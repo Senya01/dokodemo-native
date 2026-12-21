@@ -19,7 +19,7 @@ RUN = ROOT / "docs/native-run.json"
 def case_layout(tests):
     columns = [
         ("Talk", "resume-talk"), ("Lesson", "resume-lesson"), ("Series", "room-continuity"),
-        ("Invites", "room-invitations"), ("Letters", "room-letters"), ("Ending", "ending"),
+        ("Night", "room-night"), ("Invites", "room-invitations"), ("Letters", "room-letters"), ("Ending", "ending"),
         ("Answers", "answers"), ("Replies", "invitation-answers"),
     ]
     actors = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")

@@ -239,6 +239,14 @@ The room, lamp and contact handlers share the posture wait used by all five acto
 
 The test draws both endpoints of the sliding door and refrigerator with a fixed room camera. For the inner door the sliding door is already open and the camera is at its right limit. These checks cover visible changes in the Windows renderer. They do not establish frame accuracy against the PSP. A due contact prompt has a different owner from these two action timers.
 
+## Evening, sleep and waking up
+
+Rebuild the media and isolated motion fixtures from your disc. The package now includes the targets of every row in each companion's activity table, including Toro's sleeping and dreaming motions. Each actor chooses a position and then a heading. Both movements have their own completion checks. A midnight without a scheduled scene preserves the active deadlines.
+
+Run `ctest -C Release -R 'room-night$|game-room-timed-actions' --output-on-failure` with silent mode enabled. The five **Night** cells each follow one character through six completed activities. The test clock advances to 21:04, 21:10, 21:20, 07:00, 07:01 and 08:01 while the room remains loaded. The actor is still asleep at 07:00. The test checks the wake action against the actual sleep state, cancels a morning lesson, and verifies the day and contact count in the new System save. The host clock is untouched.
+
+The timer component checks changes to the television during a posture wait, unrelated actor notifications and the exact moment of the next dream draw. These tests cover spontaneous waking on the second day. Interacting with a sleeping character is a separate route.
+
 ## Invitations after a long pause
 
 The idle timer now dispatches row zero of the room event table. It shares the actor approach and input controller with ordinary conversations. The player has two game minutes to respond. Ignoring the invitation leaves the contact count unchanged. Accepting it runs the active character's callback.

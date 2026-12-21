@@ -52,7 +52,8 @@ struct ContinuousRoom : ResumeDayRoom {
         },"Room did not start a new activity after contact");
         std::cout<<"After contact "<<next<<" activity "<<room.activity_snapshot().serial
                  <<" command "<<*room.activity_snapshot().started_command<<std::endl;
-        Until([&]{return room.activity_snapshot().remaining_ticks>3;},"No ambient pause for the next contact");
+        // Some complete multi-clip actions exceed the shorter UI transition limit.
+        Until([&]{return room.activity_snapshot().remaining_ticks>3;},"No ambient pause for the next contact",6400);
     }
 };
 

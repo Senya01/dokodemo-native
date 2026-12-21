@@ -38,8 +38,8 @@ struct ResumeDayRoom {
     }
     void Rest(unsigned ticks) { while (ticks--) Step(); }
     void Key(unsigned key) { Step(); Step(key); Rest(16); }
-    template<class F> void Until(F predicate,const char* error) {
-        for (unsigned i=0;i<1800 && !predicate();++i) Step();
+    template<class F> void Until(F predicate,const char* error,unsigned limit=1800) {
+        for (unsigned i=0;i<limit && !predicate();++i) Step();
         if (!predicate()) throw std::runtime_error(error);
     }
     void Start(int source_day, int expected_day) {

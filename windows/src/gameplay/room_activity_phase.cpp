@@ -21,15 +21,17 @@ std::uint32_t StartOfDay(std::uint32_t value) {
 bool Sleeping(int mood) { return mood == 4 || mood == 5; }
 }
 
-void RoomActivityPhase::ResetRestTimes(std::uint32_t now, int mood, recovered::RngNativeOwner& rng) {
+void RoomActivityPhase::SetSleepDeadline(std::uint32_t now, recovered::RngNativeOwner& rng) {
     const auto clock = now % 1440;
-    if (!Sleeping(mood)) {
-        // 135DD uses 135CA's inclusive 21:00..07:00 window; outside it
-        // the next sleep deadline is relative to midnight.
-        sleep_ = clock >= 21 * 60 || clock <= 7 * 60
-            ? now + Between(5, 10, rng)
-            : now - clock + Between(21 * 60, 1439, rng);
-    }
+    // 135DD uses 135CA's inclusive 21:00..07:00 window. Outside it
+    // the next sleep deadline is relative to midnight.
+    sleep_ = clock >= 21 * 60 || clock <= 7 * 60
+        ? now + Between(5, 10, rng)
+        : now - clock + Between(21 * 60, 1439, rng);
+}
+
+void RoomActivityPhase::ResetRestTimes(std::uint32_t now, int mood, recovered::RngNativeOwner& rng) {
+    if (!Sleeping(mood)) SetSleepDeadline(now,rng);
     quiet_ = now + Between(2, 4, rng); // 13652
 }
 
@@ -144,7 +146,7 @@ void RoomActivityPhase::EnterUnscheduledLoop() {
 }
 
 bool RoomActivityPhase::BeginOrdinary() {
-    if (state_ == State::unloaded || state_ == State::introduction ||
+    if (state_ == State::unloaded || state_ == State::introduction || state_ == State::calendar ||
         state_ == State::ordinary || state_ == State::other_source_path) return false;
     // The event's 8DA49 (KSC 1C) unwinds the suspended VM wait to
     // the enclosing loop. It has no actor opcode of its own.
@@ -155,12 +157,12 @@ bool RoomActivityPhase::BeginOrdinary() {
     return true;
 }
 
-bool RoomActivityPhase::BeginCalendarEvent() {
-    if (state_==State::other_source_path && alternate_pc_==0x1b34) {
-        alternate_pc_=0;
-        state_=State::select;
-    }
-    return BeginOrdinary();
+void RoomActivityPhase::FinishDayRegistration(bool scheduled) {
+    if (state_ != State::calendar) throw std::logic_error("No calendar turn to resume");
+    // 8DE89 resumes the same turn after 1B34. A day without a scheduled
+    // scene keeps its deadlines and consumes no contact-cleanup draws.
+    state_ = scheduled ? State::ordinary : State::return_wait;
+    entry_delay_ = 1;
 }
 
 void RoomActivityPhase::ReleaseUnavailableContact() {
@@ -221,6 +223,12 @@ void RoomActivityPhase::Advance(std::uint32_t now, const RoomActivityFrame& fram
         if (control_started_ && frame.ready) state_=State::resume_control;
         return;
     case State::resume_control:
+        // 1379B waits separately for both switches, the position and the
+        // heading. The second random choice is made after the first return.
+        if (control_==Control::tv_off) return StartControl(Control::lamp_off,now,frame,rng);
+        if (control_==Control::lamp_off) return StartControl(Control::sleep_place,now,frame,rng);
+        if (control_==Control::sleep_place) return StartControl(Control::sleep_heading,now,frame,rng);
+        if (control_==Control::sleep_heading) return StartControl(Control::lie_down,now,frame,rng);
         if (control_==Control::light) {
             if (control_actor_!=157) return RequestControl(157,0x1388b);
             return CheckRest(now,frame,rng);
@@ -246,7 +254,10 @@ void RoomActivityPhase::CheckRoomTurn(std::uint32_t now, const RoomActivityFrame
                                       recovered::RngNativeOwner& rng) {
     // Cold event switches 9A78/9A7A are false. A changed calendar day
     // re-enters 1B34's daily event owner.
-    if (StartOfDay(now) != registered_midnight_) return OtherPath(0x1b34);
+    if (StartOfDay(now) != registered_midnight_) {
+        state_ = State::calendar;
+        return;
+    }
     if (now >= next_event_) {
         // 8DEA9 checks the mood before the outing deadline. A sleeping
         // actor only resets the timer. An awake actor calls 8D4CC(2,6).
@@ -273,11 +284,15 @@ void RoomActivityPhase::CheckRoomTurn(std::uint32_t now, const RoomActivityFrame
 
 void RoomActivityPhase::StartControl(Control control, std::uint32_t now, const RoomActivityFrame& frame,
                                      recovered::RngNativeOwner& rng) {
+    if (control==Control::tv_off && !frame.television) control=Control::lamp_off;
+    if (control==Control::lamp_off && !frame.lamp) control=Control::sleep_place;
     control_=control;
+    if (control==Control::sleep_place) return RequestControl(Between(157,161,rng),0x137b1);
+    if (control==Control::sleep_heading) return RequestControl(Between(178,185,rng),0x137c3);
     if (control==Control::long_action) long_action_=now+Between(30,240,rng); // 137EB
     if (control==Control::short_action) short_action_=now+Between(30,60,rng); // 13815
     state_=State::prepare_control;
-    posture_.Begin(1);
+    posture_.Begin(control==Control::lie_down ? 7 : control==Control::wake ? 3 : 1);
     PrepareControl(now,frame,rng);
 }
 
@@ -290,6 +305,26 @@ void RoomActivityPhase::PrepareControl(std::uint32_t now, const RoomActivityFram
         return;
     }
     switch (control_) {
+    case Control::tv_off:
+        if (!f.television) return StartControl(Control::lamp_off,now,f,rng);
+        return RequestControl(156,0x8d8c2);
+    case Control::lamp_off:
+        if (!f.lamp) return StartControl(Control::sleep_place,now,f,rng);
+        return RequestControl(154,0x8d85d);
+    case Control::sleep_place:
+    case Control::sleep_heading:
+        throw std::logic_error("Unexpected posture wait for a sleep movement");
+    case Control::lie_down:
+        mood_write_=4;
+        dream_=now+Between(5,10,rng); // 1363C, measured from the actual return
+        return FinishRest(4,0);
+    case Control::wake:
+        mood_write_=3;
+        SetSleepDeadline(now,rng);
+        // 1373F returns true, so 1389C leaves the turn before 1357E/1383D.
+        entry_delay_=1;
+        state_=State::return_wait;
+        return;
     case Control::light:
         if (f.lamp==wanted_lamp_) return CheckRest(now,f,rng);
         return RequestControl(wanted_lamp_ ? 153 : 154,wanted_lamp_ ? 0x8d851 : 0x8d85d);
@@ -328,10 +363,13 @@ void RoomActivityPhase::CheckRest(std::uint32_t now, const RoomActivityFrame& fr
     } else if (!quiet_hours && mood == 3) {
         mood_write_ = mood = 0;
     } else if (scene == 0 && Sleeping(mood) && !sleep_hours) {
-        return OtherPath(0x1372d);
+        return StartControl(Control::wake,now,frame,rng);
     } else if (scene == 0 && now >= sleep_) {
-        if (Sleeping(mood)) return OtherPath(0x1375e);
-        if (mood == 3) return OtherPath(0x1379b);
+        if (Sleeping(mood) && now>=dream_) {
+            mood= rng.NextC3234()%5==0 ? 5 : 4;
+            mood_write_=mood;
+            dream_=now+Between(5,10,rng);
+        } else if (mood == 3) return StartControl(Control::tv_off,now,frame,rng);
         // 13798 returns false immediately for the other moods.
     } else if (scene == 0 && now >= long_action_) {
         rest_sample_=now;

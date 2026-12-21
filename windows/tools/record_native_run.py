@@ -161,6 +161,20 @@ def measurements(name, output):
                 "Verified live midnight, a second-day contact, a cancelled lesson and System save" in output,
                 f"Missing contact or rollover checks for {name}")
         return {"consecutive_contacts": int(match.group(1)), "live_midnights": 1}
+    if name.endswith("-room-night"):
+        actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+        samples = re.findall(r"^Night (\d+:\d+) mood (\d+) posture (\d+) activity ([1-9]\d*) "
+                             r"controls((?: \d+)*) frame (\d+)$", output, re.MULTILINE)
+        frames = [int(s[5]) for s in samples]
+        require([s[0] for s in samples] == ["21:4", "21:10", "21:20", "7:0", "7:1", "8:1"]
+                and frames == sorted(set(frames)) and samples[0][1] == "3" and samples[1][1] == "4"
+                and all(s[1] in ("4", "5") and s[2] == "7" for s in samples[1:4])
+                and samples[4][1] == "3" and samples[5][1] == "0"
+                and f"Actor {actor} woke, cancelled a lesson and saved day 2" in output,
+                f"Missing sleep, wake or save in {name}")
+        wake = 150 if samples[3][1] == "5" else 146
+        require(samples[4][4].split()[:1] == [str(wake)], f"Wrong wake-up action in {name}")
+        return {"activities": len(samples), "wake_action": wake, "saved_day": 2}
     if name.endswith("-invitation-answers"):
         match = re.search(r"^Actor [0-4] invitation paths (\d+) errors 0 accepted answers (\d+) messages (\d+) editors (\d+)$",
                           output, re.MULTILINE)

@@ -67,6 +67,25 @@ def invitations(test, package, temporary, previous, actor):
                 f"Missing return from {route}")
 
 
+def night(test, package, temporary, previous, actor):
+    source = previous / "savedata" / SLOT
+    expected = snapshot(source)
+    require(expected.keys() == set(FILES), "Missing original first-day save")
+    install = Path(temporary) / "night"
+    shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
+    donor = install / "input" / SLOT
+    shutil.copytree(source, donor)
+    result = subprocess.run([test, install, "--session-night", donor], creationflags=subprocess.CREATE_NO_WINDOW,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200)
+    sys.stdout.buffer.write(result.stdout)
+    sys.stdout.buffer.flush()
+    require(result.returncode == 0, f"Night session exited 0x{result.returncode:08X}")
+    require(snapshot(donor) == snapshot(source) == expected, "Overnight play changed the donor")
+    require(snapshot(install / "savedata" / SLOT).keys() == set(FILES), "Missing second-day save")
+    require(result.stdout.count(f"Actor {actor} woke, cancelled a lesson and saved day 2".encode()) == 1,
+            "Missing morning activity, input or save confirmation")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("test", type=Path)
@@ -76,6 +95,7 @@ def main():
     route = parser.add_mutually_exclusive_group()
     route.add_argument("--invitations", action="store_true", help="Check prompted, timed contacts")
     route.add_argument("--letters", action="store_true", help="Check cold and live return letters")
+    route.add_argument("--night", action="store_true", help="Check sleep, midnight and a natural wake-up")
     args = parser.parse_args()
     if os.name != "nt" or os.environ.get("DOKODEMO_TEST_AUDIO") != "null":
         parser.error("Windows and DOKODEMO_TEST_AUDIO=null are required")
@@ -84,13 +104,15 @@ def main():
     test, package = (p.resolve(strict=True) for p in (args.test, args.package))
     with TemporaryDirectory(prefix="room-continuity-", dir=package.parent) as temp:
         start, same, later, boot, live = [Path(temp) / phase for phase in ("start", "same", "later", "boot", "live")]
-        for install in ((start,) if args.invitations or args.letters else (start, same, later, boot, live)):
+        for install in ((start,) if args.invitations or args.letters or args.night else (start, same, later, boot, live)):
             shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
         if args.toro:
             subprocess.run([args.toro, start, "lesson", "before"], check=True, timeout=600,
                            creationflags=subprocess.CREATE_NO_WINDOW)
         else:
             word = check(test, start, "--contact-save-write", b"saved_contact_word", args.actor)
+        if args.night:
+            return night(test, package, temp, start, args.actor)
         if args.letters:
             for in_room in (False, True):
                 require(run_letter(test, package, start / "savedata" / SLOT, args.actor, in_room),

@@ -92,6 +92,18 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             commands = [global_word(pair+i) for i in range(3)]
             require(commands == [0x90000002, 0x200000a8, 0x200000ab], "Unknown timed action alternatives")
             requests.update((script[long_pc+1], commands[1] & 0x0fffffff, commands[2] & 0x0fffffff))
+            # 137A7 and 137B9 draw separately, waiting for the first ASC
+            # before consuming the second draw. Use each companion's own globals.
+            for site, count, first in ((long_pc-0x57, 5, 157), (long_pc-0x45, 8, 178)):
+                require(at(site, "95") and at(site+3, f"80 {count:02x} 8b 11 01 89 f4")
+                        and script[site+10:site+15] == script[walk+3:walk+8]
+                        and at(site+15, "8b 23 00"), "Unexpected sleep action dispatch")
+                table_index, = struct.unpack_from("<H", script, site+1)
+                require(global_word(table_index) == 0x90000000 | count, "Bad sleep action count")
+                for i in range(count):
+                    command = global_word(table_index+1+i)
+                    require(command == 0x20000000 | (first+i), "Unexpected sleep action")
+                    requests.add(command & 0x0fffffff)
             # 8D5D0 and the equivalent posture helper precede both actions.
             requests.update((144, 145, 146, 147, 150, 151, 152))
             off = (0x8d524,0x6b3e5,0x672c8,0x6b49d,0x6b2b0)[actor]+0x39b
@@ -151,10 +163,13 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                 require(script[pc]==0x81 and at(pc+3,"51"),"Unknown named actor reply motion")
                 requests.add(struct.unpack_from("<H",script,pc+1)[0])
 
-        if 1 <= actor <= 4:
+        # Activity eligibility is evaluated by the live selector. Keep all
+        # its targets, including the sleeping and dreaming postures at home.
+        if actor < 5:
             rows = project_activity_rows(script_file, species)
             activity_ids.update(row[1] for row in struct.iter_unpack("<7H", rows[8:]))
             requests.update(activity_ids)
+        if 1 <= actor <= 4:
             depart = OUTING_ACTORS[actor][4]
             require(script[depart+0x1df] == 0x21, "Unknown actor outing preparation")
             preparation = int.from_bytes(script[depart+0x1e0:depart+0x1e3], "little")
@@ -241,20 +256,6 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                     topic_start = None
                 if topic_start is not None and op["opcode"] == 0x80 and at(pc+2, "84 8b 22 02"):
                     requests.add(script[pc+1])
-            # Scene-zero activity ASCs write actor+58 through key 5 and
-            # actor+50 through key 0/motion completion. Key 6 switches the
-            # GAME28 flag in either direction. Package the bounded row union;
-            # the live script keeps using the complete ordered selector table.
-            rows = project_activity_rows(script_file)
-            for scene, request, field58, posture, period, mood, flag in struct.iter_unpack("<7H", rows[8:]):
-                if 0 < scene < 20:
-                    # The live destination selector owns the full row and
-                    # filters these authored ASC requests at each decision.
-                    activity_ids.add(request)
-                elif (scene == 0 and field58 in (0, 1, 3, 11) and posture & 0xe and
-                        period & 0x3f and mood & 0xb and flag & 3):
-                    activity_ids.add(request)
-            requests.update(activity_ids)
             # B834/B848/B85C rebind the standard stand/walk/run DAKs by
             # A690(+54), including quiet-hours mood changes during the return.
             requests.update((2, 3, 4, 6, 7, 8, 10, 11, 12))

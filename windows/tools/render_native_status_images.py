@@ -171,12 +171,13 @@ def map_svg(data: dict) -> str:
             rect = rectangle(left + pitch * i, y, size, size, check_colors[state])
             svg.append(f'<g data-layer="test" data-status="{state}"><title>{escape(name)} · {state}</title>{rect}</g>')
 
+    step_x = (middle - margin - gap - 62) // len(layout["columns"])
     for i, column in enumerate(layout["columns"]):
-        svg.append(text(margin + 67 + i * 55, top + 16, column, 11, "#aec6db"))
+        svg.append(text(margin + 62 + i * step_x, top + 16, column, 11, "#aec6db"))
     for i, row in enumerate(layout["actors"]):
         y = top + 24 + i * step
         svg.append(text(margin + 8, y + 11, row["title"], 12))
-        test_cells(row["tests"], margin + 75, y, 55, 13)
+        test_cells(row["tests"], margin + 70, y, step_x, 13)
     for i, row in enumerate(layout["other"]):
         y = top + 8 + i * 38
         n = len(row["tests"])

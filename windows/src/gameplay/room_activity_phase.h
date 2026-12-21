@@ -27,14 +27,15 @@ struct RoomActivityFrame {
     bool ready;
     unsigned scene = 0;
     std::optional<std::uint32_t> outing_deadline; // 2875 for the current nonzero destination
+    bool television = false;
 };
 
-// The ordinary room loop reached after the cold Toro introduction.
+// The ordinary room loop shared by the five companion scripts.
 class RoomActivityPhase {
 public:
     enum class State { unloaded, introduction, return_wait, select, wait_actor, resume_actor, pause,
                        prepare_control, wait_control, resume_control, ordinary, other_source_path,
-                       invitation, return_home };
+                       invitation, return_home, calendar };
     // 1B34 returns whether the daily reset callbacks should run.
     bool RegisterDay(std::uint32_t minute);
     // Initial registration for callers entering a newly created room.
@@ -52,7 +53,7 @@ public:
     void EnterUnscheduledLoop();
     void SetAmbientDeadline(std::uint32_t minute) { next_event_=minute; }
     bool BeginOrdinary();
-    bool BeginCalendarEvent();
+    void FinishDayRegistration(bool scheduled);
     void ReleaseUnavailableContact();
     void ReturnToRoom(std::uint32_t minute, int mood, recovered::RngNativeOwner& rng,
                       bool reset_contact_timer = true);
@@ -77,9 +78,9 @@ private:
     RoomActivitySnapshot current_;
     int day_number_ = 0;
     std::optional<std::uint32_t> registered_midnight_;
-    std::uint32_t next_event_ = 0, sleep_ = 0, quiet_ = 0, long_action_ = 0, short_action_ = 0;
+    std::uint32_t next_event_ = 0, sleep_ = 0, dream_ = 0, quiet_ = 0, long_action_ = 0, short_action_ = 0;
     unsigned entry_delay_ = 0, alternate_pc_ = 0;
-    enum class Control { light, long_action, short_action };
+    enum class Control { light, long_action, short_action, tv_off, lamp_off, sleep_place, sleep_heading, lie_down, wake };
     Control control_=Control::light;
     RoomPosture posture_;
     bool first_after_cleanup_=false, wanted_lamp_=false, control_started_=false, interrupt_=false;
@@ -94,6 +95,7 @@ private:
     void RequestControl(unsigned command, unsigned site);
     void CheckRest(std::uint32_t now, const RoomActivityFrame& frame, recovered::RngNativeOwner& rng);
     void FinishRest(int mood, unsigned mood_age);
+    void SetSleepDeadline(std::uint32_t minute, recovered::RngNativeOwner& rng);
     void StartPause(recovered::RngNativeOwner& rng);
     void ResetRestTimes(std::uint32_t minute, int mood, recovered::RngNativeOwner& rng);
     void OtherPath(unsigned pc);

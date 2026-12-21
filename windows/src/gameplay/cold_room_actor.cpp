@@ -209,7 +209,8 @@ bool ColdRoomActor::RequestActivity(unsigned command) {
 }
 bool ColdRoomActor::RequestRoomControl(unsigned command) {
     if (command>=144 && command<=152) return RequestConversationControl(command);
-    return (command==153 || command==154 || command==157 || command==162 || command==168 || command==171) &&
+    return (command==153 || command==154 || (command>=156 && command<=162) ||
+            command==168 || command==171 || (command>=178 && command<=185)) &&
            commands_.count(command) && QueueCommand(command);
 }
 bool ColdRoomActor::RequestConversationControl(unsigned command) {

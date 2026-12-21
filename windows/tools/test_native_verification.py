@@ -72,6 +72,18 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             measurements("game-inu-resume-talk", "\n".join(lines).replace("minutes=5", "minutes=4"))
 
+    def test_sleep_requires_fresh_activities_and_the_matching_wake_action(self):
+        samples = (("21:4", 3), ("21:10", 4), ("21:20", 4), ("7:0", 5), ("7:1", 3), ("8:1", 0))
+        lines = [f"Night {stamp} mood {mood} posture {7 if mood>=4 else 1} activity 1 "
+                 f"controls{' 150' if stamp=='7:1' else ''} frame {i}" for i, (stamp, mood) in enumerate(samples, 1)]
+        lines.append("Actor 0 woke, cancelled a lesson and saved day 2")
+        name, log = "game-toro-room-night", "\n".join(lines)
+        self.assertEqual(measurements(name, log)["wake_action"], 150)
+        for before, after in (("saved day 2", "saved day 1"), ("Actor 0", "Actor 1"), ("frame 2", "frame 1"),
+                              ("7:0 mood 5", "7:0 mood 3"), (" 150 ", " 146 ")):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+
     def test_command_must_be_headless_and_silent(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()

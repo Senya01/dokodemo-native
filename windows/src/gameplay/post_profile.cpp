@@ -1068,7 +1068,7 @@ bool PostProfile::Data::HandleNamedOuting(unsigned minute,unsigned period,recove
 void PostProfile::Data::AdvanceRoomActivity(uint32_t minute, unsigned period, recovered::RngNativeOwner& rng) {
     const RoomActivityFrame frame{period, actor.light_on(), talk.mood(), talk.mood_age(),
                                   actor.source_field50(), actor.source_field5c(), actor.source_flag25a(),
-                                  actor.started_activity(), actor.command_ready(),scene, talk.outing_return_deadline()};
+                                  actor.started_activity(), actor.command_ready(),scene, talk.outing_return_deadline(),activity_flag};
     activity.Advance(minute, frame, rng);
     if (activity.state()==RoomActivityPhase::State::invitation) {
         const auto who=profile->actor;
@@ -1212,20 +1212,6 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                                                  {"previous_day",previous_day},{"graph_fields",27}});
         }
         actor_script_started=true;
-    } else if (alternate && !actor_departed && introduction_done && !switching && !menu.active() &&
-               !awaiting_entrance && !scheduled_room_event && talk.finished() &&
-               activity.state()!=RoomActivityPhase::State::ordinary && register_day()) {
-        if (!rng) return false;
-        const auto event=activity.ScheduledEvent(talk.ProgressFlagWords()[0].word&0x0fffffffu);
-        if (activity.day_number()<1 || event>7)
-            throw std::runtime_error("This actor's scheduled scene is not available");
-        UpdateHomeDecorations(minute,*rng);
-        if (event>=2) {
-            if (!activity.BeginCalendarEvent()) throw std::logic_error("Cannot suspend a room activity for the scheduled scene");
-            if (event==2 || event==4 || event==7) LoadScheduledCompanion();
-            scheduled_room_event=event;
-            StartRoomEvent();
-        }
     }
     if(robo && !actor_script_started) {
         if(!rng) return false;
@@ -1253,18 +1239,6 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (loaded_save) DepartureEvent("room-load-restored",{{"day",activity.day_number()},
                                          {"previous_day",previous_day},{"graph_fields",27}});
         actor_script_started=true;
-    } else if (robo && !actor_departed && introduction_done && !switching && !menu.active() && !awaiting_entrance &&
-               !scheduled_room_event && talk.finished() && activity.state()!=RoomActivityPhase::State::ordinary &&
-               register_day()) { // 6BD3D registers a new day in the running room.
-        const auto event=activity.ScheduledEvent(talk.ProgressFlagWords()[0].word & 0x0fffffffu);
-        if (activity.day_number()<1 || event>7)
-            throw std::runtime_error("Unsupported Robo stay event at 6BC4D");
-        if (event>=2) {
-            if (!activity.BeginCalendarEvent()) throw std::logic_error("Cannot suspend Robo's activity for a scheduled event");
-            if (event==2 || event==4 || event==7) LoadScheduledCompanion();
-            scheduled_room_event=event;
-            StartRoomEvent();
-        }
     }
     std::optional<unsigned> scheduled_camera;
     if (profile && profile->actor == 0 && !actor_departed && activity.state() == RoomActivityPhase::State::unloaded) {
@@ -1296,23 +1270,26 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (scheduled==1) input_gate.RequestAction(); // 8DDA3: dispatch first-day introduction.
         else if (scheduled && !scheduled_room_event)
             throw std::runtime_error("Unsupported room event at 8DD8C: "+std::to_string(scheduled));
-    } else if (profile && profile->actor==0 && !actor_departed && introduction_done && !switching &&
-               !menu.active() && !awaiting_entrance && !scheduled_room_event && talk.finished() &&
-               activity.state()==RoomActivityPhase::State::other_source_path && activity.alternate_pc()==0x1b34) {
+    }
+    // The five activity loops call daily registration at 8DE7C, 6BD3D,
+    // 67C20, 6BDF5 and 6BC08 respectively, after the previous actor wait.
+    if (profile && !actor_departed && introduction_done && !switching && !menu.active() &&
+        !awaiting_entrance && !scheduled_room_event && talk.finished() &&
+        activity.state()==RoomActivityPhase::State::calendar) {
         if (!rng) return false;
         const int previous_day=activity.day_number();
-        register_day();
+        const bool changed=register_day();
         if (activity.day_number()<1) {
             EnterDepartedRoom(previous_day,*rng);
         } else {
-            UpdateHomeDecorations(minute,*rng);
-            if (!activity.BeginCalendarEvent()) throw std::logic_error("Cannot enter Toro's new room day");
-            const auto calendar_event=activity.ScheduledEvent(talk.ProgressFlagWords()[0].word&0x0fffffffu);
-            if (calendar_event>=2) scheduled_room_event=calendar_event;
-            if (scheduled_room_event==2 || scheduled_room_event==4 || scheduled_room_event==7)
-                LoadScheduledCompanion();
-            if (scheduled_room_event) StartRoomEvent();
-            else activity.ReturnToRoom(minute,talk.mood(),*rng);
+            if (changed) UpdateHomeDecorations(minute,*rng);
+            const auto event=changed ? activity.ScheduledEvent(talk.ProgressFlagWords()[0].word&0x0fffffffu) : 0u;
+            activity.FinishDayRegistration(event>=2);
+            if (event>=2) {
+                if (event==2 || event==4 || event==7) LoadScheduledCompanion();
+                scheduled_room_event=event;
+                StartRoomEvent();
+            }
         }
     }
     if (!actor_departed && !actor.Advance(minute))

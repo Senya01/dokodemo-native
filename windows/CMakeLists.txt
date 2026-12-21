@@ -306,7 +306,7 @@ if(BUILD_TESTING)
             if(actor_id EQUAL 0)
                 list(APPEND contact_options --toro "$<TARGET_FILE:room-contact-tests>")
             endif()
-            foreach(route IN ITEMS invitations letters)
+            foreach(route IN ITEMS invitations letters night)
                 add_test(NAME game-${actor}-room-${route} COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
                     "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"

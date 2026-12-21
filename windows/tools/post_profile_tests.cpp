@@ -105,6 +105,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "roof_scene_test.inc"
 #include "room_day_resume_test.inc"
 #include "room_continuity_test.inc"
+#include "room_night_test.inc"
 #include "room_final_day_test.inc"
 #include "room_toro_stay_test.inc"
 #include "room_meeting_test.inc"
@@ -199,7 +200,14 @@ void FirstActivityPhase() {
     phase = generate(start, start, start + 121);
     Require(phase.state()==State::invitation && phase.BeginOrdinary(), "Due 2868 was ignored");
     phase = generate(start, start, start + 1440);
-    Require(phase.alternate_pc() == 0x1b34, "Date change bypassed daily event processing");
+    Require(phase.state()==State::calendar && !phase.alternate_pc() && !phase.BeginOrdinary(),
+            "Date change bypassed daily event processing");
+    const auto midnight_seed=rng.Snapshot().seed;
+    Require(phase.RegisterDay(start+1440) && phase.day_number()==2, "Daily registration was lost");
+    phase.FinishDayRegistration(false);
+    phase.Advance(start+1440,{2,false,0,0,1,0,false,{},false},rng);
+    Require(phase.state()==State::invitation && rng.Snapshot().seed==midnight_seed,
+            "An uneventful midnight reset the invitation or drew new deadlines");
     phase = generate(start, start, start, true);
     Require(phase.control_command() == 154 && !phase.snapshot().serial, "Daylight failed to request light off");
     phase = {};
@@ -2017,9 +2025,12 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 int main(int argc, char **argv) try {
     if (argc==3 && std::string_view(argv[2])=="--timed-actions") {
         FirstActivityPhase();
+        CheckSleepControls();
         NaturalTimedControls(argv[1]);
         return 0;
     }
+    if (argc==4 && std::string_view(argv[2])=="--session-night")
+        return CheckRoomNight(argv[1],argv[3]);
     if (argc==6 && std::string_view(argv[2])=="--session-invitation")
         return CheckRoomInvitation(argv[1],argv[3],std::stoul(argv[4])!=0,std::stoul(argv[5]));
     if (argc==7 && (std::string_view(argv[2])=="--session-repeat" ||

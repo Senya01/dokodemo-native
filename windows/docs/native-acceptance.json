@@ -279,7 +279,7 @@
             "room-activity",
             "room-time"
           ],
-          "expect": "All five companions enter activities, receive timed invitations, ignore or accept them and resume. Repeat contacts, load from disk and cross midnight.",
+          "expect": "All five companions start activities, respond to timed invitations and resume. Repeat contacts, load from disk and cross midnight. Follow each companion from evening through sleep to a morning lesson and System save.",
           "tests": [
             "game-room-timed-actions",
             "game-post-profile",
@@ -292,7 +292,12 @@
             "game-robo-room-continuity",
             "game-usagi-room-continuity",
             "game-inu-room-continuity",
-            "game-kaeru-room-continuity"
+            "game-kaeru-room-continuity",
+            "game-toro-room-night",
+            "game-robo-room-night",
+            "game-usagi-room-night",
+            "game-inu-room-night",
+            "game-kaeru-room-night"
           ]
         },
         {
