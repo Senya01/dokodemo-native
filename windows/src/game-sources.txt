@@ -1,0 +1,2 @@
+src/game/main_win32.cpp
+src/game/verify_startup_room.cpp

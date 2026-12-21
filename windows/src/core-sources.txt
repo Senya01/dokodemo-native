@@ -90,3 +90,5 @@ src/gameplay/room_talk_renderer.cpp
 src/gameplay/room_inventory.cpp
 src/gameplay/room_inventory_renderer.cpp
 src/gameplay/room_item_placement.cpp
+src/platform/retail_cipher_win32.cpp
+src/gameplay/retail_slot_lock_win32.cpp

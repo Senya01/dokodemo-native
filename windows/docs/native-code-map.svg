@@ -1,6 +1,6 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='930' height='729' viewBox='0 0 930 729' role='img' aria-label='Native port map'>
+<svg xmlns='http://www.w3.org/2000/svg' width='930' height='781' viewBox='0 0 930 781' role='img' aria-label='Native port map'>
 <title>Native port map with implementations, Windows build verification and code inventory</title>
-<rect x="0" y="0" width="930" height="729" fill="#10161d"/>
+<rect x="0" y="0" width="930" height="781" fill="#10161d"/>
 <g font-family='Segoe UI, Arial, sans-serif'>
 <text x="14" y="25" font-size="19" fill="#edf3f8">Native port map</text>
 <text x="14" y="48" font-size="15" fill="#edf3f8">Implementations · 68/68 basic or better · 1/68 byte-exact</text>
@@ -430,7 +430,7 @@
 <g data-layer="file" data-status="file"><title>src/core/cp932.cpp</title><rect x="22" y="626" width="7" height="7" fill="#477fac"/></g>
 <rect x="241" y="602" width="218" height="61" fill="#1b242c"/>
 <text x="249" y="619" font-size="12" fill="#edf3f8">dokodemo-core / gameplay</text>
-<text x="451" y="619" font-size="11" fill="#a9bdce" text-anchor="end">64</text>
+<text x="451" y="619" font-size="11" fill="#a9bdce" text-anchor="end">65</text>
 <g data-layer="file" data-status="file"><title>src/gameplay/controller_input.cpp</title><rect x="249" y="626" width="7" height="7" fill="#477fac"/></g>
 <g data-layer="file" data-status="file"><title>src/gameplay/boot_to_display.cpp</title><rect x="258" y="626" width="7" height="7" fill="#477fac"/></g>
 <g data-layer="file" data-status="file"><title>src/gameplay/display.cpp</title><rect x="267" y="626" width="7" height="7" fill="#477fac"/></g>
@@ -495,65 +495,70 @@
 <g data-layer="file" data-status="file"><title>src/gameplay/room_inventory.cpp</title><rect x="402" y="644" width="7" height="7" fill="#477fac"/></g>
 <g data-layer="file" data-status="file"><title>src/gameplay/room_inventory_renderer.cpp</title><rect x="411" y="644" width="7" height="7" fill="#477fac"/></g>
 <g data-layer="file" data-status="file"><title>src/gameplay/room_item_placement.cpp</title><rect x="420" y="644" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/retail_slot_lock_win32.cpp</title><rect x="429" y="644" width="7" height="7" fill="#477fac"/></g>
 <rect x="468" y="602" width="218" height="61" fill="#1b242c"/>
-<text x="476" y="619" font-size="12" fill="#edf3f8">dokodemo-core / recovered</text>
-<text x="678" y="619" font-size="11" fill="#a9bdce" text-anchor="end">23</text>
-<g data-layer="file" data-status="file"><title>src/recovered/audio_sessions.cpp</title><rect x="476" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/startup_modules.cpp</title><rect x="485" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/startup_flow_native.cpp</title><rect x="494" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/audiocodec_module_native.cpp</title><rect x="503" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/module_manager_native.cpp</title><rect x="512" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/atrac3plus_module_native.cpp</title><rect x="521" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/game_primitives.cpp</title><rect x="530" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/menu_primitives.cpp</title><rect x="539" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/calendar_native.cpp</title><rect x="548" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/service47_native.cpp</title><rect x="557" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/bulk_array_native.cpp</title><rect x="566" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/manager_queue_native.cpp</title><rect x="575" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/string_native.cpp</title><rect x="584" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/service48_native.cpp</title><rect x="593" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/context_owner_native.cpp</title><rect x="602" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/context_callback_native.cpp</title><rect x="611" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/clock_native.cpp</title><rect x="620" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/service39_native.cpp</title><rect x="629" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/producer_native.cpp</title><rect x="638" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/array98_native.cpp</title><rect x="647" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/rng_native.cpp</title><rect x="656" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/current_tables_native.cpp</title><rect x="665" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/recovered/package_storage_native.cpp</title><rect x="476" y="635" width="7" height="7" fill="#477fac"/></g>
+<text x="476" y="619" font-size="12" fill="#edf3f8">dokodemo-core / platform</text>
+<text x="678" y="619" font-size="11" fill="#a9bdce" text-anchor="end">1</text>
+<g data-layer="file" data-status="file"><title>src/platform/retail_cipher_win32.cpp</title><rect x="476" y="626" width="7" height="7" fill="#477fac"/></g>
 <rect x="695" y="602" width="218" height="61" fill="#1b242c"/>
-<text x="703" y="619" font-size="12" fill="#edf3f8">dokodemo-core / src</text>
-<text x="905" y="619" font-size="11" fill="#a9bdce" text-anchor="end">4</text>
-<g data-layer="file" data-status="file"><title>src/core_hash.cpp</title><rect x="703" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/script_vm.cpp</title><rect x="712" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/startup_probe.cpp</title><rect x="721" y="626" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/model_formats.cpp</title><rect x="730" y="626" width="7" height="7" fill="#477fac"/></g>
+<text x="703" y="619" font-size="12" fill="#edf3f8">dokodemo-core / recovered</text>
+<text x="905" y="619" font-size="11" fill="#a9bdce" text-anchor="end">23</text>
+<g data-layer="file" data-status="file"><title>src/recovered/audio_sessions.cpp</title><rect x="703" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/startup_modules.cpp</title><rect x="712" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/startup_flow_native.cpp</title><rect x="721" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/audiocodec_module_native.cpp</title><rect x="730" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/module_manager_native.cpp</title><rect x="739" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/atrac3plus_module_native.cpp</title><rect x="748" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/game_primitives.cpp</title><rect x="757" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/menu_primitives.cpp</title><rect x="766" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/calendar_native.cpp</title><rect x="775" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/service47_native.cpp</title><rect x="784" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/bulk_array_native.cpp</title><rect x="793" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/manager_queue_native.cpp</title><rect x="802" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/string_native.cpp</title><rect x="811" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/service48_native.cpp</title><rect x="820" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/context_owner_native.cpp</title><rect x="829" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/context_callback_native.cpp</title><rect x="838" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/clock_native.cpp</title><rect x="847" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/service39_native.cpp</title><rect x="856" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/producer_native.cpp</title><rect x="865" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/array98_native.cpp</title><rect x="874" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/rng_native.cpp</title><rect x="883" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/current_tables_native.cpp</title><rect x="892" y="626" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/recovered/package_storage_native.cpp</title><rect x="703" y="635" width="7" height="7" fill="#477fac"/></g>
 <rect x="14" y="672" width="218" height="43" fill="#1b242c"/>
-<text x="22" y="689" font-size="12" fill="#edf3f8">dokodemo-win32 / gameplay</text>
+<text x="22" y="689" font-size="12" fill="#edf3f8">dokodemo-core / src</text>
 <text x="224" y="689" font-size="11" fill="#a9bdce" text-anchor="end">4</text>
-<g data-layer="file" data-status="file"><title>src/gameplay/controller_input_win32.cpp</title><rect x="22" y="696" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/display_win32.cpp</title><rect x="31" y="696" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/title_bgm.cpp</title><rect x="40" y="696" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/title_effects.cpp</title><rect x="49" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/core_hash.cpp</title><rect x="22" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/script_vm.cpp</title><rect x="31" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/startup_probe.cpp</title><rect x="40" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/model_formats.cpp</title><rect x="49" y="696" width="7" height="7" fill="#477fac"/></g>
 <rect x="241" y="672" width="218" height="43" fill="#1b242c"/>
-<text x="249" y="689" font-size="12" fill="#edf3f8">dokodemo-win32 / platform</text>
+<text x="249" y="689" font-size="12" fill="#edf3f8">dokodemo-win32 / gameplay</text>
 <text x="451" y="689" font-size="11" fill="#a9bdce" text-anchor="end">4</text>
-<g data-layer="file" data-status="file"><title>src/platform/audio_ffmpeg_win32.cpp</title><rect x="249" y="696" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/platform/startup_modules_win32.cpp</title><rect x="258" y="696" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/platform/room_meeting_win32.cpp</title><rect x="267" y="696" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/platform/room_meeting_crypto_win32.cpp</title><rect x="276" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/controller_input_win32.cpp</title><rect x="249" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/display_win32.cpp</title><rect x="258" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/title_bgm.cpp</title><rect x="267" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/title_effects.cpp</title><rect x="276" y="696" width="7" height="7" fill="#477fac"/></g>
 <rect x="468" y="672" width="218" height="43" fill="#1b242c"/>
-<text x="476" y="689" font-size="12" fill="#edf3f8">dokodemo-win32 / src</text>
-<text x="678" y="689" font-size="11" fill="#a9bdce" text-anchor="end">5</text>
-<g data-layer="file" data-status="file"><title>src/audio_native.cpp</title><rect x="476" y="696" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/clock_backend_win32.cpp</title><rect x="485" y="696" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/startup_runtime_win32.cpp</title><rect x="494" y="696" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/startup_memory_backend_win32.cpp</title><rect x="503" y="696" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/rng_backend_win32.cpp</title><rect x="512" y="696" width="7" height="7" fill="#477fac"/></g>
+<text x="476" y="689" font-size="12" fill="#edf3f8">dokodemo-win32 / platform</text>
+<text x="678" y="689" font-size="11" fill="#a9bdce" text-anchor="end">4</text>
+<g data-layer="file" data-status="file"><title>src/platform/audio_ffmpeg_win32.cpp</title><rect x="476" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/platform/startup_modules_win32.cpp</title><rect x="485" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/platform/room_meeting_win32.cpp</title><rect x="494" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/platform/room_meeting_crypto_win32.cpp</title><rect x="503" y="696" width="7" height="7" fill="#477fac"/></g>
 <rect x="695" y="672" width="218" height="43" fill="#1b242c"/>
-<text x="703" y="689" font-size="12" fill="#edf3f8">dokodemo-game</text>
-<text x="905" y="689" font-size="11" fill="#a9bdce" text-anchor="end">2</text>
-<g data-layer="file" data-status="file"><title>src/game/main_win32.cpp</title><rect x="703" y="696" width="7" height="7" fill="#477fac"/></g>
-<g data-layer="file" data-status="file"><title>src/game/verify_startup_room.cpp</title><rect x="712" y="696" width="7" height="7" fill="#477fac"/></g>
+<text x="703" y="689" font-size="12" fill="#edf3f8">dokodemo-win32 / src</text>
+<text x="905" y="689" font-size="11" fill="#a9bdce" text-anchor="end">5</text>
+<g data-layer="file" data-status="file"><title>src/audio_native.cpp</title><rect x="703" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/clock_backend_win32.cpp</title><rect x="712" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/startup_runtime_win32.cpp</title><rect x="721" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/startup_memory_backend_win32.cpp</title><rect x="730" y="696" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/rng_backend_win32.cpp</title><rect x="739" y="696" width="7" height="7" fill="#477fac"/></g>
+<rect x="14" y="724" width="218" height="43" fill="#1b242c"/>
+<text x="22" y="741" font-size="12" fill="#edf3f8">dokodemo-game</text>
+<text x="224" y="741" font-size="11" fill="#a9bdce" text-anchor="end">2</text>
+<g data-layer="file" data-status="file"><title>src/game/main_win32.cpp</title><rect x="22" y="748" width="7" height="7" fill="#477fac"/></g>
+<g data-layer="file" data-status="file"><title>src/game/verify_startup_room.cpp</title><rect x="31" y="748" width="7" height="7" fill="#477fac"/></g>
 </g>
 </svg>

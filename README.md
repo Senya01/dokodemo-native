@@ -5,7 +5,7 @@
 
 **Native implementations: 68/68 basic or better, 1/68 byte-exact.** **Windows build verification: 85% (51/60).**
 
-[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=45ee109f4fa3)](windows/docs/native-coverage.html)
+[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=597226f27e02)](windows/docs/native-coverage.html)
 <!-- native-progress:end -->
 
 The figures are from recorded headless Windows Release checks. [Download the interactive map](windows/docs/native-coverage.html) or [read the acceptance scope](windows/docs/PROGRESS.md#acceptance-and-code-map).

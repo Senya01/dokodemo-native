@@ -26,14 +26,14 @@ endfunction()
 
 set(core_manifest "${CMAKE_CURRENT_SOURCE_DIR}/src/core-sources.txt")
 set(windows_manifest "${CMAKE_CURRENT_SOURCE_DIR}/src/windows-sources.txt")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${core_manifest}" "${windows_manifest}")
+set(game_manifest "${CMAKE_CURRENT_SOURCE_DIR}/src/game-sources.txt")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${core_manifest}" "${windows_manifest}" "${game_manifest}")
 file(STRINGS "${core_manifest}" core_sources)
 file(STRINGS "${windows_manifest}" windows_sources)
+file(STRINGS "${game_manifest}" game_sources)
 
-add_library(dokodemo-core STATIC
-    ${core_sources}
-    src/platform/retail_cipher_win32.cpp
-    src/gameplay/retail_slot_lock_win32.cpp)
+add_library(dokodemo-core STATIC ${core_sources})
 configure_cpp(dokodemo-core)
 target_include_directories(dokodemo-core PUBLIC src "${DOKODEMO_USER_TABLES_DIR}")
 target_link_libraries(dokodemo-core PRIVATE bcrypt)
@@ -44,7 +44,7 @@ target_include_directories(dokodemo-win32 PRIVATE src/platform/audio_ffmpeg_head
 target_compile_definitions(dokodemo-win32 PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_link_libraries(dokodemo-win32 PUBLIC dokodemo-core PRIVATE bcrypt xinput9_1_0 gdi32 winmm ws2_32 iphlpapi)
 
-add_executable(dokodemo-game WIN32 src/game/main_win32.cpp src/game/verify_startup_room.cpp)
+add_executable(dokodemo-game WIN32 ${game_sources})
 configure_cpp(dokodemo-game)
 target_compile_definitions(dokodemo-game PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_link_libraries(dokodemo-game PRIVATE dokodemo-win32 user32 gdi32 shell32)
@@ -54,8 +54,24 @@ foreach(configuration IN ITEMS DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
     set_target_properties(dokodemo-game PROPERTIES RUNTIME_OUTPUT_DIRECTORY_${configuration} "${CMAKE_BINARY_DIR}/game")
 endforeach()
 
+set(game_inventory "")
+foreach(target IN ITEMS dokodemo-core dokodemo-win32 dokodemo-game)
+    string(APPEND game_inventory "${target}\t$<JOIN:$<TARGET_PROPERTY:${target},SOURCES>,;>\n")
+endforeach()
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/native-targets-$<CONFIG>.txt" CONTENT "${game_inventory}")
+
 include(CTest)
 if(BUILD_TESTING)
+    find_package(Python3 3.10 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        set(project_args "")
+        if(CMAKE_GENERATOR MATCHES "^Visual Studio")
+            list(APPEND project_args --projects "${CMAKE_CURRENT_BINARY_DIR}")
+        endif()
+        add_test(NAME native-map-targets COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_native_targets.py"
+            --manifest "${CMAKE_CURRENT_BINARY_DIR}/native-targets-$<CONFIG>.txt" ${project_args})
+    endif()
     foreach(test IN ITEMS ksc_save_graph retail_savedata_envelope room_input_gate room_word_reading radial_wipe profile_date)
         add_executable(${test}-tests "tools/${test}_tests.cpp")
         configure_cpp(${test}-tests)

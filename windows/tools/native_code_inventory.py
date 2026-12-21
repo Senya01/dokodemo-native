@@ -85,36 +85,28 @@ def dispatch_group(boot, spec, native):
 
 
 def compilation_groups(root):
-    manifests = (("dokodemo-core", "src/core-sources.txt"), ("dokodemo-win32", "src/windows-sources.txt"))
+    manifests = (("dokodemo-core", "src/core-sources.txt"), ("dokodemo-win32", "src/windows-sources.txt"),
+                 ("dokodemo-game", "src/game-sources.txt"))
     groups = []
     seen = set()
     for name, path in manifests:
-        paths = (root / path).read_text(encoding="utf-8").split()
+        paths = (root / path).read_text(encoding="utf-8").splitlines()
+        if not paths:
+            raise ValueError(f"{path}: empty source list")
         families = {}
         for entry in paths:
             source = Path(entry)
-            if not source.is_relative_to("src") or source.suffix != ".cpp" or not (root / source).is_file():
+            if (not source.is_relative_to("src") or source.suffix != ".cpp" or
+                    source.as_posix() != entry or ".." in source.parts or not (root / source).is_file()):
                 raise ValueError(f"{path}: invalid source {entry}")
-            if entry in seen:
+            if entry.casefold() in seen:
                 raise ValueError(f"Source appears twice in game targets: {entry}")
-            seen.add(entry)
+            seen.add(entry.casefold())
             family = source.parts[1] if len(source.parts) > 2 else "src"
             families.setdefault(family, []).append({"label": source.name, "source": entry})
-        groups.extend({"title": f"{name} / {family}", "kind": "files", "items": items}
+        groups.extend({"title": name if name=="dokodemo-game" else f"{name} / {family}",
+                       "target": name, "kind": "files", "items": items}
                       for family, items in sorted(families.items()))
-    cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
-    executable = re.search(r"add_executable\(dokodemo-game\s+WIN32\s+([^)]*)\)", cmake)
-    if not executable or not executable[1].split():
-        raise ValueError("Expected dokodemo-game Windows sources")
-    items = []
-    for entry in executable[1].split():
-        source = Path(entry)
-        if entry in seen or not source.is_relative_to("src") or source.suffix != ".cpp" or not (root / source).is_file():
-            raise ValueError(f"Invalid or duplicate dokodemo-game source: {entry}")
-        seen.add(entry)
-        items.append({"label": source.name, "source": entry})
-    groups.append({"title": "dokodemo-game", "kind": "files",
-                   "items": items})
     return groups
 
 
