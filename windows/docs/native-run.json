@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "source_revision": "e0b81c0862cee9d716055875a03243c62d42f15f",
-  "completed_utc": "2026-12-21T17:37:21+00:00",
+  "source_revision": "0337cde09868c2dcc1472f27f0c6b22a59b5a19b",
+  "completed_utc": "2026-12-21T18:17:20+00:00",
   "platform": "Windows x64",
   "configuration": "Release",
   "audio": "null",
   "windows": false,
   "source": {
-    "files": 362,
-    "sha256": "10ab67e1acd7b3282ca31cff5584672f73fd97374f8e168f56465d84ca65c9c6"
+    "files": 363,
+    "sha256": "06dab00495eb42eb9d73691fec61947512c479a9a7eae685ffc8750c8337329e"
   },
-  "plan_sha256": "a489d77c8c847187fa6111f9322e4523ed7ce4ab18bd09caa89476fb572c780d",
+  "plan_sha256": "5154d61b0f4013708cf9f7d7c318587e2010a438d62f91e4785b49a02b80aecd",
   "inputs": {
     "media": {
       "files": 337,
-      "sha256": "200d8b97a9872ea81cb0cda0ccdd85c7908ad281352ddf05bccc0cbf085a708a"
+      "sha256": "3bc7ccae6da6b5fbb42bd6166e953fa3693f179188dc6ec566ed883da66cce70"
     },
     "tables": {
       "files": 2,
@@ -42,32 +42,32 @@
     }
   },
   "binaries": {
-    "audio-null-queue-tests.exe": "35773e7ec9d385982cfaf18f6d7757c9ffc497caa460d56d94f90f2b99432f35",
-    "cold-room-actor-tests.exe": "6f577c7a9d420c4dc1ebc03292023a92b8dc576a542f11c8f395936dc740a973",
-    "controller-input-tests.exe": "ac72d37b3a61504448874e43491af3b7583153c378060bf0c843fbd5487e7335",
-    "dokodemo-game.exe": "a81be58b34174471a000194362a5b36770d7f4c66764e03c9115f938bbb0635c",
-    "framebuffer-memory-tests.exe": "3d1150b3370226afae9aa9615c7c838e35991e20b5b339b296b5b6a5f0c35eb3",
-    "ksc_save_graph-tests.exe": "76b6e6178002bb3049dc4941264c3ce0c378b47f731a363dc3a14fabdb09a4d8",
-    "post-profile-tests.exe": "babbd1f88addd88a486476eb24d74ad0a40cc67a7224d2e9ae80e08ac9f183a5",
-    "profile_date-tests.exe": "ba810d73a740d736fe4f87f6d1b4efc6482dd21f28bb5ff1240aa8fd55aaecf8",
-    "radial_wipe-tests.exe": "c1fa8b6caf46e4f67757faf6737fdee4f57b90b0e2bb047f2629812133dc056a",
-    "reading-editor-tests.exe": "a5a4a714fa5286d6d7164018de9400e09e22a33073355e6088371b3b16d19234",
-    "retail-slot-recovery-tests.exe": "cd9b8ab4ab2748403aa1ecdd6a7b71f15767fcd53b91cbb52c88dd1095422b13",
-    "retail_savedata_envelope-tests.exe": "6e09f9737dff55831b0624091244390cd1a1272238850a9ee63c75bbeae135f0",
-    "room-contact-tests.exe": "eb84b9793701425ca195855243b1b0237d40b3d8535750fb3ddd9f87a65a6771",
-    "room-conversion-history-tests.exe": "862b675c68ee998a903011affd5802f5cfe2a72bb0a5b1f6e0456de0a24ecf9c",
-    "room-inventory-routes-tests.exe": "d5e039aac147055be620a231c252e531693b8878924d573a340bf980dc917c06",
-    "room-meeting-channel-tests.exe": "4de4d9d9ecbcd4dd6db41bcd74645b1d4d48f131d3219f93317c58ff281d1065",
-    "room-readoption-tests.exe": "a1e42c458718ac02b39a253a6644687583df95bebc89b051cc52af9fd32075c9",
-    "room-talk-state-tests.exe": "2960237d9d2a4e857d12212de20fb0a278070588c15d4944e341eb5d7a3d664a",
-    "room-television-tests.exe": "798012d191d7850b38adcab894d8c80fd86f61842e12fe692e2f4c32a2d494e0",
-    "room-vocabulary-tests.exe": "1d55c0a99918cb71121b9f978a6c8584aa5bb489b903571f9702a1075d04b4b8",
-    "room_input_gate-tests.exe": "43556d23055a11a4acb2acc8683e285ae728909d9d393999e1e905e7548bb714",
-    "room_word_reading-tests.exe": "db9d6187ed555e351edaa58089eb692d7f6fbdfd614e0d6ec6aeef33eb6dc991",
-    "startup-logo-sequence-tests.exe": "d1d8775abeabd4e898c2489dd1b364426361b19270291eee6aac7c25d9106a12",
-    "title-transition-tests.exe": "b30e6083820fbd68c3bc5c02f653e3ab9277e3644936bba060e020368f74730c"
+    "audio-null-queue-tests.exe": "e047d63be84edc388bcd5e1ce326ff2465d4084365cc27fae35d1fda1a475ef2",
+    "cold-room-actor-tests.exe": "28890b58fbe42e22a2663d5fbe5cfa1a4e993ee7d6ed19cd30d866e59139ce7f",
+    "controller-input-tests.exe": "cdac349aae0671ddeecd6061d7bb492fbe9f482a242d0c1bbb578e63ee31d3ba",
+    "dokodemo-game.exe": "e19b2d096282159b97c11df7e6fa5fa68b9aa0e7e969e4de98819c39879989b1",
+    "framebuffer-memory-tests.exe": "79ad4deb84b441e6b954039322a5807d6210805a67799a2efdab89d586ed7960",
+    "ksc_save_graph-tests.exe": "58b7b7a30863fb9a91c9a107ce0a8df3a4e0dd3a6cd9446cbe87e8ca65208aa0",
+    "post-profile-tests.exe": "b8b75b5b5cf3c53dc096b94e89188fd529b5876586557afb456859854b0c70fb",
+    "profile_date-tests.exe": "00c433f089d6085dc340c1c4a91d9c16e545ca48084c02880651f9787c276808",
+    "radial_wipe-tests.exe": "eaca163f931484c034415db6f51e7df55f2a1a5fb22af282662d85bd08f8df51",
+    "reading-editor-tests.exe": "c569d4cbc5f60d1226bfe0404ae2422766773edab95ef29365527c9397db4a43",
+    "retail-slot-recovery-tests.exe": "7252832196b9144a50f3b2196b2aef99fa02ec98d5ffb9360adc32ff05053965",
+    "retail_savedata_envelope-tests.exe": "fb62d37eb1a36b70ec5a4c3f50927ed846365fa73300ba54c2b71863f673e2e0",
+    "room-contact-tests.exe": "1a65a9931e29ba6eeb5479aa36cf461cd3d1377379a2bb853d5744a6ac0c9a86",
+    "room-conversion-history-tests.exe": "38bb200a7b8e1b96fe1bab3f3ecf208691e32a6c7a117f2a90f2da26b2b230e5",
+    "room-inventory-routes-tests.exe": "22f59ca01e301031cfc3a7d8ebc7c4431ce8c24af6570cc26e8dee1b953a4c42",
+    "room-meeting-channel-tests.exe": "bbfb7787a121c7cc7feb996a28be17eef2926a92d111127a01b0599c0cb9b7ac",
+    "room-readoption-tests.exe": "ff3bad0a383efa7ee6785e68b49a7a6a0969c718ea95cadbb92684c48cb1a973",
+    "room-talk-state-tests.exe": "a01e7807de88bb23fceda1f829c06188f68289a0b575bef57928e0b53f38a106",
+    "room-television-tests.exe": "b3893c1dbdf2331834c11e82cda4727968e1077daceb3add106851f2e5d4cda4",
+    "room-vocabulary-tests.exe": "d151875035999004fda268b11787013503fcc2482da09c7251eb73e28a64c631",
+    "room_input_gate-tests.exe": "ee91ccd7aa60cf72491913544ee691353be36034cb00e768af3c3ca390867869",
+    "room_word_reading-tests.exe": "ad3cf75c29d5ba5d820b431e4e46cd900870f6b32bfd99b93d4632f4ec1292f7",
+    "startup-logo-sequence-tests.exe": "8db4838605cc3448fed8cac1a3fcd0aeb8f23de773b19880f635ae2b3991757a",
+    "title-transition-tests.exe": "935891362a99361eec1ed90e92f9f8706bce0f5a2872d7f65104d725500d3a43"
   },
-  "registration_sha256": "dd0938bc2c9c5221efb316c8a673d13766c66a0827dc75e109ff4eccd4aeca24",
+  "registration_sha256": "213ba612e11b00e9034dea1408032d7c7516910857a663a5e5addede7055b428",
   "tests": {
     "native-map-targets": {
       "programs": [],
@@ -75,7 +75,7 @@
         "test_native_targets.py"
       ],
       "state": "passed",
-      "duration_ms": 80,
+      "duration_ms": 112,
       "output_sha256": "9c2c350726c450d7f76371555252c5c6f32a89f5688bc7585321016a1e803c36",
       "observations": {},
       "cmake_line": 71
@@ -86,7 +86,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 24,
+      "duration_ms": 29,
       "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "observations": {},
       "cmake_line": 79
@@ -97,7 +97,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 20,
+      "duration_ms": 87,
       "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "observations": {},
       "cmake_line": 79
@@ -108,7 +108,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 24,
+      "duration_ms": 91,
       "output_sha256": "ac73eeff5919141e66cfe708ac0aa5c9b8d0938b87a14dff7e7de1737087c793",
       "observations": {},
       "cmake_line": 79
@@ -119,7 +119,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 21,
+      "duration_ms": 87,
       "output_sha256": "20e3bc30ca1c9b4f400e63cb6eff9f6258e63b1fda83fc8d9140c0797edcc823",
       "observations": {},
       "cmake_line": 79
@@ -130,7 +130,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 28,
+      "duration_ms": 89,
       "output_sha256": "fcc19fd16bad72e01a948594f30559a816d63b6a68adbdfc1063a2859bdd65ba",
       "observations": {},
       "cmake_line": 79
@@ -141,7 +141,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 19,
+      "duration_ms": 84,
       "output_sha256": "ca00323ba0a97272e40de3db18ac81e5e4dd8c80a4c4910392ab2f0f7451092f",
       "observations": {},
       "cmake_line": 79
@@ -152,7 +152,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 23,
+      "duration_ms": 27,
       "output_sha256": "3fb4ccdec5ecaae987408318892e3cb8120bb49606f95180eceb4cade7cc7ae0",
       "observations": {},
       "cmake_line": 85
@@ -163,7 +163,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 19,
+      "duration_ms": 22,
       "output_sha256": "fc26c81eaa49bdf91d506c4979725065d4ac36be92f47640b686e525f468dfef",
       "observations": {},
       "cmake_line": 90
@@ -174,7 +174,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 702,
+      "duration_ms": 690,
       "output_sha256": "b52cb480875a52eb1f646a27ce3a2b95585c6e926defb9727820ed621cf6b9bd",
       "observations": {},
       "cmake_line": 95
@@ -187,7 +187,7 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 2842,
+      "duration_ms": 2964,
       "output_sha256": "6d24ad7d7c397b5619c037a760dfbb8a4b764945f5a1c842efe508045f7ef755",
       "observations": {},
       "cmake_line": 101
@@ -198,7 +198,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 354,
+      "duration_ms": 361,
       "output_sha256": "6eb4fed0c8a81a1f4c8b82929f410cf9d6822f747200e4e4617bacb9ecf1fa1b",
       "observations": {},
       "cmake_line": 116
@@ -209,7 +209,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 1843,
+      "duration_ms": 1946,
       "output_sha256": "78d6c6c07fe166f406e2d18a4fab8df71a648db003655b33251590a7eb8e58e1",
       "observations": {},
       "cmake_line": 123
@@ -222,8 +222,8 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 40264,
-      "output_sha256": "c6f8ec48802f26f8ca56bca65629f7516a0f83a616bf3ff74a65f13011a41035",
+      "duration_ms": 39258,
+      "output_sha256": "641642ca329ced0ccbb5e9e38fdcefdeba8890710a813b052f784383e35a554f",
       "observations": {},
       "cmake_line": 124
     },
@@ -235,7 +235,7 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 626,
+      "duration_ms": 589,
       "output_sha256": "d8a24dc3f11965209d71b270dcf764d9bb180ada0d542e145fd595b3ab1e38b8",
       "observations": {},
       "cmake_line": 127
@@ -248,7 +248,7 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 494,
+      "duration_ms": 545,
       "output_sha256": "6e21bd26c303377a0ac7eac0f995ab88b5d670a18aa25f6e6dcff75bfee2542b",
       "observations": {},
       "cmake_line": 130
@@ -261,8 +261,8 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 1662,
-      "output_sha256": "7d169d5134b9066e341829a4c4a28dad9b9ba72cd87a4b04910fdba36e71787f",
+      "duration_ms": 2901,
+      "output_sha256": "19dc9e5682da74097576b932a65ccebba9931ba11fc694c07ac7a94a17a4aae4",
       "observations": {},
       "cmake_line": 133
     },
@@ -272,7 +272,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 195824,
+      "duration_ms": 201586,
       "output_sha256": "31adb6b159d62d89dae2f5a184fd1bf0968ae550fd006a4b0166f389113eacc4",
       "observations": {},
       "cmake_line": 141
@@ -283,7 +283,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 2022,
+      "duration_ms": 2105,
       "output_sha256": "2604d935788dd5bdbb571638249e6248bf1ad3b43bf8a0dd773e54c119b3dfdf",
       "observations": {},
       "cmake_line": 142
@@ -294,7 +294,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 82,
+      "duration_ms": 83,
       "output_sha256": "f0352132a4b76bdcd647a6e4a07ef78f725dc5b2b255f1855aebc2900fefa4aa",
       "observations": {},
       "cmake_line": 144
@@ -305,7 +305,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 32,
+      "duration_ms": 33,
       "output_sha256": "83ebd652ad5c32eb08b60d17451235fe42705eac2eb5b9d3c287036d110a7d82",
       "observations": {},
       "cmake_line": 149
@@ -318,7 +318,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 133,
+      "duration_ms": 137,
       "output_sha256": "cb66c29035ab23b1b033018c1107ff2a0313068006c4fafbf1173a82f5d07525",
       "observations": {},
       "cmake_line": 153
@@ -331,7 +331,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 148759,
+      "duration_ms": 146907,
       "output_sha256": "23923bf7aabad9154d3bd03ae85748e1d39e247ade367e45ccaf434e12f46c78",
       "observations": {
         "contacts": 3,
@@ -350,7 +350,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 123390,
+      "duration_ms": 122870,
       "output_sha256": "395239eefed676ea91fe202eaaa44adda18a1b559dd651cf0016894f6a875d3a",
       "observations": {
         "contacts": 3,
@@ -370,7 +370,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 424255,
+      "duration_ms": 459798,
       "output_sha256": "3f8d8f314ff90b04bf3fe126c9d90b5470f50d2c1fb8578f5e02cd5b47e8e870",
       "observations": {
         "consecutive_contacts": 12,
@@ -386,7 +386,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 566776,
+      "duration_ms": 584572,
       "output_sha256": "e1289a561eb73a39af7186c928a0cc9e55218ea27d3e2ac256b66349bd8d537d",
       "observations": {},
       "cmake_line": 169
@@ -399,7 +399,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 272945,
+      "duration_ms": 281906,
       "output_sha256": "baaa12bada388553f0fe66bb13d5a7462ac18aace6ec25d70b681f2e5aa83a0f",
       "observations": {},
       "cmake_line": 172
@@ -412,7 +412,7 @@
         "test_slot_recovery.py"
       ],
       "state": "passed",
-      "duration_ms": 3000,
+      "duration_ms": 3250,
       "output_sha256": "d17bb47930d2beef27c40e9cf79437a0dbea765ab0875efae5d60e8e2e01d4bf",
       "observations": {},
       "cmake_line": 181
@@ -425,7 +425,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 101030,
+      "duration_ms": 102637,
       "output_sha256": "0e64760ae53e8e2a8455e67eaaa58f251cef81c62a5a0f8b48bdfce86a81faba",
       "observations": {},
       "cmake_line": 185
@@ -438,7 +438,7 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 39029,
+      "duration_ms": 42109,
       "output_sha256": "03ba43180bc27f45cecee5193d2bce232d5c0b1d54e6ff00f04fd7b8bf881e09",
       "observations": {},
       "cmake_line": 190
@@ -451,7 +451,7 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 66543,
+      "duration_ms": 68883,
       "output_sha256": "de02448cca0bb4b3ee35f6956fab376926b96728c97b144baebe63096aee82f3",
       "observations": {},
       "cmake_line": 193
@@ -464,8 +464,8 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 42545,
-      "output_sha256": "ecb98bad3b78ca228096dfc406bcf6236c8d380d2ee45ba0a4883ff52bb40a9f",
+      "duration_ms": 46866,
+      "output_sha256": "59094fe9347327dcde51268a09e3a11aaa1f1b9d0244657e4734c0ccc63c9f2e",
       "observations": {},
       "cmake_line": 196
     },
@@ -477,7 +477,7 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 126615,
+      "duration_ms": 137822,
       "output_sha256": "8a3982afc8c276450a5070d28773b4b0d4e297325790e5bbc4e2b5584afad2f7",
       "observations": {},
       "cmake_line": 199
@@ -490,7 +490,7 @@
         "test_room_readoption.py"
       ],
       "state": "passed",
-      "duration_ms": 64816,
+      "duration_ms": 69935,
       "output_sha256": "19186724ac6b93313b30aedd2d7d21cefc50b9150270d8672d9f10b11d43e542",
       "observations": {},
       "cmake_line": 208
@@ -503,8 +503,8 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 227708,
-      "output_sha256": "aa557b16a7d250a853e755d32599e03a8a3a61f9ee29189f7eb48dc6844ddfa5",
+      "duration_ms": 242730,
+      "output_sha256": "5f8b935f0eecc33ab5d91d03b777519376b14a5c0a0e026fe13f8975aeb959cf",
       "observations": {},
       "cmake_line": 215
     },
@@ -516,7 +516,7 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 270345,
+      "duration_ms": 282469,
       "output_sha256": "7ad96c4572bf594ddf4f0f5da7479149942e79599e3aae61984bd50dbe5d9fad",
       "observations": {},
       "cmake_line": 221
@@ -529,7 +529,7 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 256633,
+      "duration_ms": 275536,
       "output_sha256": "d8c483ec1ac203026a1cc503b196da86d06ec3ecd24138b2ab16cd297d1cd6ff",
       "observations": {},
       "cmake_line": 224
@@ -542,7 +542,7 @@
         "test_actor_outing_masks.py"
       ],
       "state": "passed",
-      "duration_ms": 165674,
+      "duration_ms": 176933,
       "output_sha256": "6f6f0fe1cbe0ba209c496af7eccc3abf47abfb478a866515236565cafdeba505",
       "observations": {},
       "cmake_line": 228
@@ -553,7 +553,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 84126,
+      "duration_ms": 92361,
       "output_sha256": "2af923fca63eaf0722c6cc110b35ffb75fffa5a8b6222c76cee6fc9f1d5b4cca",
       "observations": {},
       "cmake_line": 231
@@ -564,7 +564,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 82956,
+      "duration_ms": 83300,
       "output_sha256": "2022206b6d2c0c9037f1e6e9f21924df3e51614d05964bf842fccda9bbd1f01d",
       "observations": {},
       "cmake_line": 232
@@ -575,7 +575,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 42746,
+      "duration_ms": 41478,
       "output_sha256": "4737131b8c56948559cf10397b45003c719ea032e6ddf3790668b8a172bd2090",
       "observations": {},
       "cmake_line": 234
@@ -586,7 +586,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 43371,
+      "duration_ms": 41349,
       "output_sha256": "ee9efce1f7e55ddfc1fe4fcc4a63fdc4b6e64ab87a693c6de84b62e8d77b68cc",
       "observations": {},
       "cmake_line": 234
@@ -597,7 +597,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 51749,
+      "duration_ms": 50428,
       "output_sha256": "69c5edcd840179fe96db5ec6be76c7d947513073b929cde7ae584470ebb184cd",
       "observations": {},
       "cmake_line": 234
@@ -610,7 +610,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 203703,
+      "duration_ms": 207004,
       "output_sha256": "12408b76a37e7f348e0ebd39c0f7770f068f74aa685ce7d6f2f8ad2274bac212",
       "observations": {
         "contacts": 3,
@@ -629,7 +629,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 178877,
+      "duration_ms": 173798,
       "output_sha256": "53d51bff83b2f4cab935fe6874a5125afcbb08e2647ec5a5ee0c56a33423389f",
       "observations": {
         "contacts": 3,
@@ -648,7 +648,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 375701,
+      "duration_ms": 377602,
       "output_sha256": "6c0d5376f7e20f7453505982a76a7cd4f9525084a4dfe2aaa3c696919a9a7e43",
       "observations": {},
       "cmake_line": 247
@@ -661,7 +661,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 94829,
+      "duration_ms": 94594,
       "output_sha256": "906689fcce9ec57430e7167ba95257132e44f59ce0af8d7d4e9bfd479b439e0e",
       "observations": {},
       "cmake_line": 251
@@ -674,7 +674,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 518550,
+      "duration_ms": 522014,
       "output_sha256": "1f2c61fefe79924cdbb9951c215a075e2728177f561531d1e40e43fef128b72a",
       "observations": {
         "consecutive_contacts": 12,
@@ -688,7 +688,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 59860,
+      "duration_ms": 62484,
       "output_sha256": "9fc2467c53f2335b58eae0bcccf394b6e9518735ed497a64c4572674613932d2",
       "observations": {},
       "cmake_line": 259
@@ -699,7 +699,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 74528,
+      "duration_ms": 72651,
       "output_sha256": "988cc3c6317460994ab0b18b55ded856d049259fcce3bb07ef89870a5fd1af25",
       "observations": {},
       "cmake_line": 259
@@ -710,7 +710,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 74029,
+      "duration_ms": 71994,
       "output_sha256": "de79f5e4c459d0e960baf81aeb5ffe9a745ea0ae9ce21c5cde863435e08831ef",
       "observations": {},
       "cmake_line": 259
@@ -723,7 +723,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 197660,
+      "duration_ms": 194139,
       "output_sha256": "3ba77d31b9a40134f867393cef97d02ce857805a9f77d3d15c676054bb23b790",
       "observations": {
         "contacts": 3,
@@ -742,7 +742,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 158761,
+      "duration_ms": 160440,
       "output_sha256": "8cb7a43ffef0e2a6741dd6762912f1be1ce88c440464b0dc73980b2f01885159",
       "observations": {
         "contacts": 3,
@@ -761,7 +761,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 210605,
+      "duration_ms": 212965,
       "output_sha256": "13a4aa27ae90955102b36cd93726ec5078a82a0978b32060c2ffbf24fc902838",
       "observations": {},
       "cmake_line": 247
@@ -774,7 +774,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 81584,
+      "duration_ms": 79734,
       "output_sha256": "772e933557fc6ef08516b299ca114300c7437c4aca5c59d02c30a69dd29df566",
       "observations": {},
       "cmake_line": 251
@@ -787,7 +787,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 453526,
+      "duration_ms": 436738,
       "output_sha256": "f9337b7cd509e3bb0953668cd5263382b3ac7ba605ad4299c2b48752278e5fae",
       "observations": {
         "consecutive_contacts": 12,
@@ -801,7 +801,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 49880,
+      "duration_ms": 49307,
       "output_sha256": "8eac3a7cb74b6206ef1e7e06b079c8f16f4df9071c8cbeff758433133eb86e15",
       "observations": {},
       "cmake_line": 259
@@ -812,7 +812,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 61530,
+      "duration_ms": 60447,
       "output_sha256": "429637a9c35b0fb8621c8aed2666724946180c8132fad76ab1216e1ab469494f",
       "observations": {},
       "cmake_line": 259
@@ -823,7 +823,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 58690,
+      "duration_ms": 58933,
       "output_sha256": "d80990557a153e382bd67d4b21ef707cf8c046aed8fe671da036df0172d54a15",
       "observations": {},
       "cmake_line": 259
@@ -836,7 +836,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 165122,
+      "duration_ms": 158805,
       "output_sha256": "22ed1086d53fd53d32197ac85fae08ad13d3fc6328728b06d1564d54179d6598",
       "observations": {
         "contacts": 3,
@@ -855,7 +855,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 130290,
+      "duration_ms": 120042,
       "output_sha256": "a6d891a3717aac9844b802cfa5bf008bacda3f5eb5e065763b7e3aab64a40a33",
       "observations": {
         "contacts": 3,
@@ -874,7 +874,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 198104,
+      "duration_ms": 190785,
       "output_sha256": "9ef6b316894eca7bdcbca6ffa2ad3fef9a59cc724ced699267179106813b5fe0",
       "observations": {},
       "cmake_line": 247
@@ -887,7 +887,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 84926,
+      "duration_ms": 85649,
       "output_sha256": "e519a50ff0277a260c3f1f1f28f139166c9f306f3bad6bc997378989e1c63e1e",
       "observations": {},
       "cmake_line": 251
@@ -900,7 +900,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 400469,
+      "duration_ms": 427092,
       "output_sha256": "0ea23e683550479136ae3be836fd4f9ba4b4052a836e7c699661069f857dbb6d",
       "observations": {
         "consecutive_contacts": 12,
@@ -914,7 +914,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 51025,
+      "duration_ms": 48484,
       "output_sha256": "27665bba3224e4abeed164de531e34171f0c147c1e6c01185a3b39832e3ee005",
       "observations": {},
       "cmake_line": 259
@@ -925,7 +925,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 63074,
+      "duration_ms": 64085,
       "output_sha256": "a1b611d30e5bcd268f49dde738d49ecdb110e2c69ac9c584c363f22f346ce474",
       "observations": {},
       "cmake_line": 259
@@ -936,7 +936,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 63565,
+      "duration_ms": 63507,
       "output_sha256": "96f0ae612bd6965cdf685bd2d297edc7ae3671ebb40cdafa68d5bbd2d425117b",
       "observations": {},
       "cmake_line": 259
@@ -949,7 +949,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 146470,
+      "duration_ms": 143143,
       "output_sha256": "b98a4c1c894f43a336b8968a2d205f15cf81c6eb2a70db8457fdfeba366e53eb",
       "observations": {
         "contacts": 3,
@@ -968,7 +968,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 110826,
+      "duration_ms": 109326,
       "output_sha256": "67a3a2df32b65ae96e876fa230fb33cc89526b30b1c3b551a624bc6ef5ef3ea5",
       "observations": {
         "contacts": 3,
@@ -987,7 +987,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 162827,
+      "duration_ms": 181310,
       "output_sha256": "014321e4a6bd494c49633461f17aa1421bbc80bf3bf1804de962cd1076a1ba38",
       "observations": {},
       "cmake_line": 247
@@ -1000,7 +1000,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 89357,
+      "duration_ms": 84167,
       "output_sha256": "33266aced2f2f0451e158298b60fec8b6b8fb3d79409604f59ff2e5c15f63f61",
       "observations": {},
       "cmake_line": 251
@@ -1013,7 +1013,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 402265,
+      "duration_ms": 447387,
       "output_sha256": "d65f40caca6d4d4d1ef7269d6187dac781b23e95ee9f89f214f8d06c5f7f17d8",
       "observations": {
         "consecutive_contacts": 12,
@@ -1027,7 +1027,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 45348,
+      "duration_ms": 58835,
       "output_sha256": "9b9e5832a77f3f1960fc3e6279c1285c5aea6b28bf4827ae1a933704155b1b0d",
       "observations": {},
       "cmake_line": 259
@@ -1038,7 +1038,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 56273,
+      "duration_ms": 74120,
       "output_sha256": "88bc1d3d2e8a53ecbf2e8d407c5776c24d4605a03eee43af383ed5be623bda77",
       "observations": {},
       "cmake_line": 259
@@ -1049,7 +1049,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 54474,
+      "duration_ms": 70554,
       "output_sha256": "9018e30bab0588952e044ca8b3a89739bb85da12fe2596d73a5acce3887bc0fe",
       "observations": {},
       "cmake_line": 259
@@ -1071,7 +1071,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 326,
+      "duration_ms": 241,
       "output_sha256": "bb310dd87b59153d86cf4c7f8d907c07a1f9537bec90ec423a0a19862824158c",
       "observations": {},
       "cmake_line": 273
@@ -1082,7 +1082,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 27,
+      "duration_ms": 28,
       "output_sha256": "4c8917e44fe1a7a389e8d3aad766bc9e485fe3adebd23a88ec2b463be248f677",
       "observations": {},
       "cmake_line": 280
@@ -1095,7 +1095,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 128,
+      "duration_ms": 137,
       "output_sha256": "19d1cad81a96191c23eae2296190fb23a0fb2c94e15e6e53e80e9ead5d7fd293",
       "observations": {},
       "cmake_line": 284
@@ -1106,7 +1106,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 351,
+      "duration_ms": 470,
       "output_sha256": "cce2a72cfb52d089994bfe969665e2e9f810975f31f9a7e0663d2d8ba8be142c",
       "observations": {},
       "cmake_line": 290
@@ -1119,7 +1119,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 774,
+      "duration_ms": 818,
       "output_sha256": "035533cf51c957bc668e42ca3aa92807b5a48948350a37dea20f75501b0c034f",
       "observations": {},
       "cmake_line": 297
@@ -1132,7 +1132,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2046,
+      "duration_ms": 2056,
       "output_sha256": "08fb36504ad8ddc32c5d9555f15fb5c0fe0ac17f77a8afd61bfba894a6e77a22",
       "observations": {
         "paths": 3118,
@@ -1153,7 +1153,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 169145,
+      "duration_ms": 202534,
       "output_sha256": "eae2ebaf8296ba5f4a433f6a257598bd40317e2598b9487b8129f4e23368fafc",
       "observations": {},
       "cmake_line": 310
@@ -1167,7 +1167,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 115649,
+      "duration_ms": 139787,
       "output_sha256": "1446bc9f00d39419a02f1d4d2e9aef071bee9c00b448309ca180ed409edc0271",
       "observations": {},
       "cmake_line": 310
@@ -1181,12 +1181,30 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 177665,
+      "duration_ms": 200406,
       "output_sha256": "35af3614c9e1b7c7370d6749d58bbc318d58bed7d652e4499f966fa3d9514603",
       "observations": {
         "activities": 6,
         "wake_action": 150,
         "saved_day": 2
+      },
+      "cmake_line": 310
+    },
+    "game-toro-room-wake": {
+      "programs": [
+        "post-profile-tests.exe",
+        "room-contact-tests.exe"
+      ],
+      "scripts": [
+        "test_room_continuity.py"
+      ],
+      "state": "passed",
+      "duration_ms": 188146,
+      "output_sha256": "b64f8386a777f168a2fa67fcfd9ccb15fe1b7cd046701dd01e605951a655f71f",
+      "observations": {
+        "declined": 2,
+        "woken": 2,
+        "saved_contacts": 1
       },
       "cmake_line": 310
     },
@@ -1208,6 +1226,23 @@
       },
       "cmake_line": 316
     },
+    "game-toro-sleep-replies": {
+      "programs": [
+        "room-talk-state-tests.exe"
+      ],
+      "scripts": [
+        "test_room_text.py"
+      ],
+      "state": "passed",
+      "duration_ms": 248,
+      "output_sha256": "00a095d543cc93ca85e0c61fad6c131d887cdc189d0b97fa504c8a6ea03a35e0",
+      "observations": {
+        "responses": 70,
+        "paths": 145,
+        "extra_answers": 2
+      },
+      "cmake_line": 320
+    },
     "game-toro-catalog": {
       "programs": [
         "room-talk-state-tests.exe"
@@ -1216,7 +1251,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1256,
+      "duration_ms": 1262,
       "output_sha256": "18287e526c8ef77b1b051d81c93e8e66372e4fecc4b7429f56a3bd28bd04b116",
       "observations": {
         "paths": 1382,
@@ -1226,7 +1261,7 @@
         "answers": 3558,
         "non_first": 2395
       },
-      "cmake_line": 321
+      "cmake_line": 325
     },
     "game-toro-answers": {
       "programs": [
@@ -1236,7 +1271,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 5908,
+      "duration_ms": 6777,
       "output_sha256": "746785d625ea88ad18a5c528e7d55d97a2ec1cf145bf7e9d5a932e2384189410",
       "observations": {
         "paths": 7372,
@@ -1246,7 +1281,7 @@
         "answers": 11100,
         "non_first": 6883
       },
-      "cmake_line": 325
+      "cmake_line": 329
     },
     "game-robo-room-invitations": {
       "programs": [
@@ -1256,7 +1291,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 304026,
+      "duration_ms": 323670,
       "output_sha256": "371c2bf81dc3422be69275bc94d74c844cf4c55ff351c47f5dabb8fd7918f7a6",
       "observations": {},
       "cmake_line": 310
@@ -1269,7 +1304,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 149578,
+      "duration_ms": 165024,
       "output_sha256": "cfb50794c60bc073aaa778a361a086c8488fbc380f10e059c19c539525eac5e8",
       "observations": {},
       "cmake_line": 310
@@ -1282,12 +1317,29 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 275131,
+      "duration_ms": 274081,
       "output_sha256": "dd3813b8e09fbabd458dadc35cfc66abd9ddc8fcfde00b7648e289aa88d44ccb",
       "observations": {
         "activities": 6,
         "wake_action": 146,
         "saved_day": 2
+      },
+      "cmake_line": 310
+    },
+    "game-robo-room-wake": {
+      "programs": [
+        "post-profile-tests.exe"
+      ],
+      "scripts": [
+        "test_room_continuity.py"
+      ],
+      "state": "passed",
+      "duration_ms": 272704,
+      "output_sha256": "7a3a3dd29f879f10ab6b34973518889abe4ef205db398bccb75ae0814e5081bd",
+      "observations": {
+        "declined": 2,
+        "woken": 2,
+        "saved_contacts": 1
       },
       "cmake_line": 310
     },
@@ -1299,7 +1351,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 139,
+      "duration_ms": 137,
       "output_sha256": "bc1720fea2d26491e19fde181a7b1ca3e719d7623d256963cf82f5c2776246d5",
       "observations": {
         "paths": 24,
@@ -1309,6 +1361,23 @@
       },
       "cmake_line": 316
     },
+    "game-robo-sleep-replies": {
+      "programs": [
+        "room-talk-state-tests.exe"
+      ],
+      "scripts": [
+        "test_room_text.py"
+      ],
+      "state": "passed",
+      "duration_ms": 182,
+      "output_sha256": "b01078d4d2a780b8c82da172783e980768d4be574739b77f08f9ed80b4250204",
+      "observations": {
+        "responses": 33,
+        "paths": 71,
+        "extra_answers": 0
+      },
+      "cmake_line": 320
+    },
     "game-robo-catalog": {
       "programs": [
         "room-talk-state-tests.exe"
@@ -1317,7 +1386,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 655,
+      "duration_ms": 711,
       "output_sha256": "740ded13c911188bbd0065dc2095480085bb1628445c6b2c74af08ddab017d06",
       "observations": {
         "paths": 808,
@@ -1327,7 +1396,7 @@
         "answers": 1602,
         "non_first": 882
       },
-      "cmake_line": 321
+      "cmake_line": 325
     },
     "game-robo-answers": {
       "programs": [
@@ -1337,7 +1406,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2311,
+      "duration_ms": 2241,
       "output_sha256": "e8912d18641829eab641ac4c7f9eded40d07ec2b6a0996059a448406ea3bdee0",
       "observations": {
         "paths": 3597,
@@ -1347,7 +1416,7 @@
         "answers": 5833,
         "non_first": 3538
       },
-      "cmake_line": 325
+      "cmake_line": 329
     },
     "game-usagi-room-invitations": {
       "programs": [
@@ -1357,7 +1426,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 276481,
+      "duration_ms": 284180,
       "output_sha256": "aa56411962d882a82384410672ea7178f4522e795298c1ef1acf0801e5cb3dd3",
       "observations": {},
       "cmake_line": 310
@@ -1370,7 +1439,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 157814,
+      "duration_ms": 156576,
       "output_sha256": "562c8e1cd125af9be612d37101e7e05e3b5b6672cc4415295d6b78d1085a4c91",
       "observations": {},
       "cmake_line": 310
@@ -1383,12 +1452,29 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 269852,
+      "duration_ms": 270295,
       "output_sha256": "41cf5467e3a9576d2b8f5fa9f0df19f31c747e3ef2d99edd9ea861581d16f273",
       "observations": {
         "activities": 6,
         "wake_action": 146,
         "saved_day": 2
+      },
+      "cmake_line": 310
+    },
+    "game-usagi-room-wake": {
+      "programs": [
+        "post-profile-tests.exe"
+      ],
+      "scripts": [
+        "test_room_continuity.py"
+      ],
+      "state": "passed",
+      "duration_ms": 209184,
+      "output_sha256": "ffd4b61110bb6adf799a692b7cfa65ca3cd920f74206c8dd7b2ec0277f457f5d",
+      "observations": {
+        "declined": 2,
+        "woken": 2,
+        "saved_contacts": 1
       },
       "cmake_line": 310
     },
@@ -1400,7 +1486,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 128,
+      "duration_ms": 185,
       "output_sha256": "c98652e9f1f9664b8258083389e19efc01d985c3f299c6cb7a43e490dc30c26b",
       "observations": {
         "paths": 22,
@@ -1410,6 +1496,23 @@
       },
       "cmake_line": 316
     },
+    "game-usagi-sleep-replies": {
+      "programs": [
+        "room-talk-state-tests.exe"
+      ],
+      "scripts": [
+        "test_room_text.py"
+      ],
+      "state": "passed",
+      "duration_ms": 272,
+      "output_sha256": "17ceec7d0acfe405019d401143c68b0e5d4bdf761ac6c86ad09cc6c9f4580d92",
+      "observations": {
+        "responses": 144,
+        "paths": 293,
+        "extra_answers": 0
+      },
+      "cmake_line": 320
+    },
     "game-usagi-answers": {
       "programs": [
         "room-talk-state-tests.exe"
@@ -1418,7 +1521,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 4120,
+      "duration_ms": 4456,
       "output_sha256": "6e9a27a46b6a5af8b69930d119e6a8d9decb12fa0e00a80f00fa5097186574c5",
       "observations": {
         "paths": 6644,
@@ -1428,7 +1531,7 @@
         "answers": 58282,
         "non_first": 12499
       },
-      "cmake_line": 325
+      "cmake_line": 329
     },
     "game-inu-room-invitations": {
       "programs": [
@@ -1438,7 +1541,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 336051,
+      "duration_ms": 343222,
       "output_sha256": "0d24a919f386e273cc0f98856fd42cf243185215391736d5c5370622de3d9d0f",
       "observations": {},
       "cmake_line": 310
@@ -1451,7 +1554,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 140522,
+      "duration_ms": 145084,
       "output_sha256": "0195a0825e656c3be43fa342dfc8de27d45602e1cfe3a9fc4e0a5e08db4f1088",
       "observations": {},
       "cmake_line": 310
@@ -1464,12 +1567,29 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 196617,
+      "duration_ms": 194310,
       "output_sha256": "80aa1472ad7894d2891b8aeda4327e62663e58b75b65a33bad373e486c46152b",
       "observations": {
         "activities": 6,
         "wake_action": 146,
         "saved_day": 2
+      },
+      "cmake_line": 310
+    },
+    "game-inu-room-wake": {
+      "programs": [
+        "post-profile-tests.exe"
+      ],
+      "scripts": [
+        "test_room_continuity.py"
+      ],
+      "state": "passed",
+      "duration_ms": 212145,
+      "output_sha256": "7b5427a8803b1cd7635af1675bb147551359faf6fa1a2ca5fa58997171a24259",
+      "observations": {
+        "declined": 2,
+        "woken": 2,
+        "saved_contacts": 1
       },
       "cmake_line": 310
     },
@@ -1481,7 +1601,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 148,
+      "duration_ms": 153,
       "output_sha256": "1d110c038b622992312f034057ac0de429948c7dce8bebf583034f165389d22e",
       "observations": {
         "paths": 50,
@@ -1491,6 +1611,23 @@
       },
       "cmake_line": 316
     },
+    "game-inu-sleep-replies": {
+      "programs": [
+        "room-talk-state-tests.exe"
+      ],
+      "scripts": [
+        "test_room_text.py"
+      ],
+      "state": "passed",
+      "duration_ms": 189,
+      "output_sha256": "b651499b7dd2bc37880afd0a3720969047fb17a15dfa15858185d30a9fe147a7",
+      "observations": {
+        "responses": 69,
+        "paths": 143,
+        "extra_answers": 0
+      },
+      "cmake_line": 320
+    },
     "game-inu-answers": {
       "programs": [
         "room-talk-state-tests.exe"
@@ -1499,7 +1636,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1373,
+      "duration_ms": 1450,
       "output_sha256": "347e783616fc11f7b7e3d9e904490a14b68449a8339f33038a2bff2ecfc17e17",
       "observations": {
         "paths": 2692,
@@ -1509,7 +1646,7 @@
         "answers": 3836,
         "non_first": 2203
       },
-      "cmake_line": 325
+      "cmake_line": 329
     },
     "game-kaeru-room-invitations": {
       "programs": [
@@ -1519,7 +1656,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 274554,
+      "duration_ms": 291476,
       "output_sha256": "b7edb411dea22579222cf9967951480c0129cd73830e5d02f265a2f4c927aa8e",
       "observations": {},
       "cmake_line": 310
@@ -1532,7 +1669,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 156246,
+      "duration_ms": 158184,
       "output_sha256": "f164e906a262b4512b266c4929fbe8afbea678b0b05eafb23288628b9dec202f",
       "observations": {},
       "cmake_line": 310
@@ -1545,12 +1682,29 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 200296,
+      "duration_ms": 210050,
       "output_sha256": "bebe5453dccde5ab72da43098feab3d5f20812df983ccc3f941478c7aab25b61",
       "observations": {
         "activities": 6,
         "wake_action": 146,
         "saved_day": 2
+      },
+      "cmake_line": 310
+    },
+    "game-kaeru-room-wake": {
+      "programs": [
+        "post-profile-tests.exe"
+      ],
+      "scripts": [
+        "test_room_continuity.py"
+      ],
+      "state": "passed",
+      "duration_ms": 208400,
+      "output_sha256": "3e376c8e49da4869ab7a3c20dee56f4a596079f330428908a7b19ec74fd130e5",
+      "observations": {
+        "declined": 2,
+        "woken": 2,
+        "saved_contacts": 1
       },
       "cmake_line": 310
     },
@@ -1562,7 +1716,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 90665,
+      "duration_ms": 95078,
       "output_sha256": "721dfdecb2dc01e837a2b72b2834fff611c5ad23e0af73f00c77931325a155b6",
       "observations": {
         "paths": 63200,
@@ -1572,6 +1726,23 @@
       },
       "cmake_line": 316
     },
+    "game-kaeru-sleep-replies": {
+      "programs": [
+        "room-talk-state-tests.exe"
+      ],
+      "scripts": [
+        "test_room_text.py"
+      ],
+      "state": "passed",
+      "duration_ms": 210,
+      "output_sha256": "e59cff8c6a98936eb9f619f36b7f0c7ff96f2e7de87f41596285d12aad81211e",
+      "observations": {
+        "responses": 69,
+        "paths": 143,
+        "extra_answers": 0
+      },
+      "cmake_line": 320
+    },
     "game-kaeru-answers": {
       "programs": [
         "room-talk-state-tests.exe"
@@ -1580,7 +1751,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1461,
+      "duration_ms": 1692,
       "output_sha256": "6f171c909beaa490710c4ad2cc4a2ebd06cc00892f3ed73db3ec22b1749c9475",
       "observations": {
         "paths": 2948,
@@ -1590,7 +1761,7 @@
         "answers": 4336,
         "non_first": 2460
       },
-      "cmake_line": 325
+      "cmake_line": 329
     },
     "game-usagi-quiz-zero": {
       "programs": [
@@ -1600,7 +1771,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 258642,
+      "duration_ms": 281187,
       "output_sha256": "587daa3b9182bc9b2e655fb23f94b92bcbf199f2f5f015f16883372c47c8a011",
       "observations": {
         "paths": 301058,
@@ -1610,7 +1781,7 @@
         "answers": 5093378,
         "non_first": 2569218
       },
-      "cmake_line": 332
+      "cmake_line": 336
     },
     "game-usagi-quiz-seeded": {
       "programs": [
@@ -1620,7 +1791,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 245431,
+      "duration_ms": 271870,
       "output_sha256": "130a4f0733e14e6d40d4c4a4e1ac14d2c3b08620dac23e321871ff9bb7da312b",
       "observations": {
         "paths": 301058,
@@ -1630,11 +1801,11 @@
         "answers": 5093378,
         "non_first": 2569218
       },
-      "cmake_line": 332
+      "cmake_line": 336
     }
   },
-  "duration_ms": 1900000,
-  "junit_sha256": "c374a9e547d5cf01b403016478959a7f673519c7712762f8dc617ca17017531f",
-  "log_sha256": "db4701c63a41e5fa752b71565c74c11db68e0d0b0cb89338e7da57c975f7d221",
-  "record_sha256": "d18e7733de4791d0fab1a06a949f1ae40de02a2d3a2605c1ea9385a8c88d9c89"
+  "duration_ms": 2135000,
+  "junit_sha256": "369aee0c2160934547b81ccb28bb2247d8b4d1d6dfdbf354bb5272525f85a417",
+  "log_sha256": "969574c1904405d0089974532d722b21db79720a4ab5b74a41c988c23060174c",
+  "record_sha256": "0d034647b03d2ace5236ba7284b075c289fecdc528c35c0027cea12aa367f278"
 }
