@@ -25,6 +25,7 @@ enum class Draws { first, zero, seeded };
 struct Counts {
     unsigned direct{}, retried{}, runs{}, accepted{}, alternate{}, quizzes{};
     std::set<unsigned> toro_reactions;
+    unsigned joined_lines{};
 };
 
 // Replay a prefix from a fresh source dispatcher. Queue each alternative only on
@@ -42,10 +43,10 @@ struct Paths {
             Check(prefix[depth]<choices,"Replayed choices changed");
             return prefix[depth];
         }
-        // Two Usagi quizzes have 13 and 17 questions. Cover every single
-        // change and every pair against the first-answer path for these two.
+        // Two Usagi quizzes have 13 and 17 questions. For a quick run cover
+        // all single changes, pairs and triples against the first-answer path.
         if (draws!=Draws::first &&
-            (!quiz || std::count_if(previous.begin(),previous.end(),[](unsigned n){return n!=0;})<2)) {
+            (!quiz || std::count_if(previous.begin(),previous.end(),[](unsigned n){return n!=0;})<3)) {
             for (unsigned alt=1;alt<choices;++alt) {
                 Check(pending.size()<4096,"Unexpected branch count for one fallback entry");
                 auto path=previous;
@@ -114,6 +115,19 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             if (talk.message_pc()!=message) {
                 message=talk.message_pc();
                 ++lines;
+                if (paths.draws==Draws::seeded &&
+                    ((species==1 && selected==0x3e73c && message==0x3e7a8) ||
+                     (species==3 && selected==0x1b1fb && message==0x1b2ac))) {
+                    // Field 1 follows a ten-byte prefix in Robo's local 0.
+                    // Inu appends a six-byte suffix in local 1.
+                    const auto word=species==1 ? gameplay::RoomMessageWord{21,1,18,6,0x3e7b1,0}
+                                               : gameplay::RoomMessageWord{40,1,1,16,0x1b2ae,1};
+                    const auto& operands=talk.message_word_operands();
+                    Check(operands.size()==1 && operands.front()==word && talk.text().size()==(species==1?60:45) &&
+                          talk.text().substr(word.offset,word.length)==talk.vocabulary().FieldText(word.row,word.field),
+                          "The joined reply lost its word, message position or owning local");
+                    ++counts.joined_lines;
+                }
                 if (species==0 && (message==0x955a || message==0x9578 || message==0x9594)) {
                     Check(action==70 && !played.empty() && played.back()==1,
                           "Unexpected actor command or answer for the shared Toro reply");
@@ -204,6 +218,8 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             if (draws==Draws::seeded)
                 Check(totals.toro_reactions.count(0x45a48)!=0,"Missing seeded reply in topic 45A48");
         }
+        if (draws==Draws::seeded && (species==1 || species==3))
+            Check(totals.joined_lines==(species==1?3u:1u),"A joined message path was skipped");
         complete=complete && totals.direct+totals.retried==totals.runs &&
             (!answers || (totals.alternate && totals.runs>count)) && totals.quizzes==(species==2?2u:0u);
     }

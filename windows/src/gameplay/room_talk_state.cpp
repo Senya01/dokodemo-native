@@ -1533,6 +1533,15 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
     else throw std::runtime_error("Unsupported KSC assignment");
 }
 
+void RoomTalkState::AppendText(Value& text,const Value& part) {
+    // Both inline words and E0 track offsets in encoded bytes.
+    for (auto operand:part.word_operands) {
+        operand.offset+=text.text.size();
+        text.word_operands.push_back(operand);
+    }
+    text.text+=part.text;
+}
+
 RoomTalkState::Value RoomTalkState::ReadText() {
     Value text{Kind::string};
     for(unsigned c=Read(1);c;c=Read(1)) {
@@ -1550,13 +1559,13 @@ RoomTalkState::Value RoomTalkState::ReadText() {
                 continue;
             }
             Require(value.kind==Kind::string,"Unsupported KSC message operand");
-            for(auto operand : value.word_operands) {
-                operand.offset+=text.text.size();
+            const auto first=text.word_operands.size();
+            AppendText(text,value);
+            for(auto i=first;i<text.word_operands.size();++i) {
+                auto& operand=text.word_operands[i];
                 operand.control_pc=control_pc;
                 operand.local=local;
-                text.word_operands.push_back(operand);
             }
-            text.text+=value.text;
         } else if(c==0x17) {
             const auto index=Read(2);
             if(index==0x17) text.text+=suffix_;
@@ -3178,7 +3187,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             stack_.push_back({Kind::integer,~value.data}); break;
         }
         case 0xd0: case 0xe0: case 0xe1: {
-            const auto rhs=Pop(),lhs=Pop();
+            const auto rhs=Pop();
+            auto lhs=Pop();
+            if (op==0xe0 && lhs.kind==Kind::string && rhs.kind==Kind::string) {
+                // ROBO 3E773 prefixes a selected word. INU 1B27D/1B2A2 append a suffix.
+                AppendText(lhs,rhs);
+                stack_.push_back(std::move(lhs));
+                break;
+            }
             if(excursion_ && site==0x1259e && lhs.kind==Kind::calendar_time && rhs.kind==Kind::integer) {
                 stack_.push_back({Kind::calendar_time,ScriptInteger(unsigned(lhs.data)+unsigned(rhs.data))}); break;
             }

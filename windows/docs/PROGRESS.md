@@ -63,6 +63,16 @@ The test selects each original fallback entry with a fresh controlled state. It 
 
 `game-toro-answers` starts each of Toro's 1,057 entries again for every reachable answer prefix in two controlled runs. After the initial selection one run uses zero for subsequent draws and the other uses a reproducible sequence per rank. Each run uses the normal actor, moves the answer cursor, verifies the accepted choice and requires the conversation to return. The seven topics that used to stop in the second-answer handler must now reach actor command 70 and one of the shared replies. The two runs completed 3,717 and 3,655 paths. New words are declined, so these numbers apply to this dictionary, time, editor policy and random inputs.
 
+The full quick suite is `ctest -C Release -R "^game-(toro|robo|usagi|inu|kaeru)-answers$" --output-on-failure`. Each actor uses the two draw policies above. For Usagi's 13- and 17-question quizzes the quick test varies up to three answers at a time. Every other encountered answer list is expanded until the path returns. The test stops on an unexpected path limit. It checks the dictionary field, byte position and owning message for a word after a prefix in Robo's reply and before a suffix in Inu's. Mixed arithmetic and concatenation with non-string values remain rejected.
+
+| Secondary draws | Completed paths | After retry | Accepted answers | Non-first answers |
+| --- | ---: | ---: | ---: | ---: |
+| Zero | 11,668 | 94 | 41,778 | 13,852 |
+| Seeded per rank | 11,585 | 73 | 41,609 | 13,731 |
+| Total | 23,253 | 167 | 83,387 | 27,583 |
+
+These are executions. The same choice sequence can occur under both random inputs. The tests do not establish coverage of arbitrary player histories or all scripts.
+
 ## Conversation, word memo and protected save
 
 Run `cmake --build <build> --config Release --target post-profile-tests` and `ctest --test-dir <build> -C Release -R '^game-contact-to-save$' --output-on-failure` with local game media configured. In a temporary installation, the first headless process starts the first day with Robo and takes the controlled route to his ordinary lesson. It accepts a new word through the game editor, checks its spelling and reading in the memo, closes the notebook and saves from the System menu. A new process cold-loads that slot, returns to room activity and checks both strings in the live memo. The runner verifies that all six slot files remain byte-identical after loading.

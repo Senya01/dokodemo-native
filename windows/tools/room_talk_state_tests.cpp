@@ -402,6 +402,42 @@ struct RoomTalkOpcodeTests {
         }
     }
 
+    static void StringAddition() {
+        const Value left{Kind::string,0,"#\x82\xa0",0,{},{{163,1,1,2,7,5}}};
+        const Value right{Kind::string,0,"\x82\xa2!",0,{},{{164,2,0,2,11,6}}};
+        auto vm=Execute(0xe0,0,{left,right});
+        const auto& joined=vm.stack_.at(0);
+        const std::vector<RoomMessageWord> words{{163,1,1,2,7,5},{164,2,3,2,11,6}};
+        if(vm.stack_.size()!=1 || joined.kind!=Kind::string || joined.text!=left.text+right.text ||
+           joined.word_operands!=words)
+            throw std::runtime_error("KSC concatenation lost a byte offset or a word field");
+        vm.locals_[0]=joined;
+        vm.pc_=0;
+        vm.code_.at(0)={'[',0x14,0,0,']',0};
+        const auto line=vm.ReadText();
+        if(line.text!="["+joined.text+"]" ||
+           line.word_operands!=std::vector<RoomMessageWord>{{163,1,2,2,1,0},{164,2,4,2,1,0}})
+            throw std::runtime_error("A joined word lost its final message owner");
+        const Value empty{Kind::string};
+        auto flattened=Execute(std::vector<unsigned char>{0xe0,0xe0},0,{empty,left,empty});
+        if(flattened.stack_.at(0).text!=left.text || flattened.stack_.at(0).word_operands!=left.word_operands)
+            throw std::runtime_error("An empty string changed the other operand");
+        CheckValue(Execute(0xe0,0,{{Kind::integer,0x07ffffff},{Kind::integer,1}}).stack_.at(0),
+                   Kind::integer,-0x08000000,0xe0);
+        const auto reject=[](unsigned op,Value a,Value b) {
+            try { (void)Execute(op,0,{a,b}); }
+            catch(const std::runtime_error& error) {
+                if(std::string_view(error.what()).find("Expected two KSC integers")!=std::string_view::npos) return;
+                throw;
+            }
+            throw std::runtime_error("Unexpected KSC string coercion");
+        };
+        reject(0xe0,left,{Kind::integer,3});
+        reject(0xe0,{},right);
+        reject(0xd0,left,right);
+        reject(0xe1,left,right);
+    }
+
     static void CallbackReturn(unsigned char opcode,bool enable=true) {
         RoomTalkState interpreter;
         interpreter.phase_=RoomTalkState::Phase::running;
@@ -1126,6 +1162,7 @@ struct RoomTalkOpcodeTests {
         CallbackReturn(0x1c,false);
         Builtins();
         DebugText();
+        StringAddition();
         Associations();
         ProcedureArguments();
         ContextTables();

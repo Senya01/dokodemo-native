@@ -201,9 +201,14 @@ if(BUILD_TESTING)
         add_test(NAME game-room-talk-roster COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --fallback-all)
-        add_test(NAME game-toro-answers COMMAND "${Python3_EXECUTABLE}" -B
-            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
-            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --fallback-answers 0)
+        set(actor_id 0)
+        foreach(actor IN ITEMS toro robo usagi inu kaeru)
+            add_test(NAME game-${actor}-answers COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>"
+                --fallback-answers "${actor_id}")
+            math(EXPR actor_id "${actor_id} + 1")
+        endforeach()
     endif()
 
     get_property(windows_tests DIRECTORY PROPERTY TESTS)

@@ -485,6 +485,7 @@ private:
     void AdvanceBalloon(const recovered::PackageView& font);
     void AppendUnit(std::string_view unit,const recovered::PackageView& font);
     std::size_t BreakGroupEnd() const;
+    static void AppendText(Value& text,const Value& part);
     Value ReadText();
     void Message();
 };
