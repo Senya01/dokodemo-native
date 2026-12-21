@@ -1,4 +1,4 @@
-"""Exercise linked Toro stays in a new private Windows installation."""
+"""Exercise the selected actor's ending in a new private Windows installation."""
 
 import argparse
 import os
@@ -11,11 +11,16 @@ from tempfile import TemporaryDirectory
 from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
-def run_case(test, root, *arguments):
+def run_case(test, root, *arguments, milestones=()):
     run = subprocess.run([test, root, *arguments], creationflags=subprocess.CREATE_NO_WINDOW,
-                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=660)
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
     sys.stdout.buffer.write(run.stdout)
     sys.stdout.buffer.flush()
+    if run.returncode == 0:
+        remaining = run.stdout
+        for marker in milestones:
+            _, found, remaining = remaining.partition(marker)
+            require(found, f"Missing or out-of-order ending milestone {marker!r}")
     return run.returncode
 
 
@@ -49,16 +54,30 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("test", type=Path)
     parser.add_argument("package", type=Path, help="locally prepared game media")
-    parser.add_argument("--calendar", action="store_true")
+    route = parser.add_mutually_exclusive_group()
+    route.add_argument("--calendar", action="store_true")
+    route.add_argument("--actor", choices=("robo", "usagi", "inu", "kaeru"))
     args = parser.parse_args()
     if os.name != "nt" or os.environ.get("DOKODEMO_TEST_AUDIO") != "null":
         parser.error("Windows and DOKODEMO_TEST_AUDIO=null are required")
     test, package = (path.resolve(strict=True) for path in (args.test, args.package))
-    with TemporaryDirectory(prefix="toro-stay-", dir=package.parent) as directory:
+    with TemporaryDirectory(prefix=f"{args.actor or 'toro'}-stay-", dir=package.parent) as directory:
         root = Path(directory)
         shutil.copytree(package / "assets", root / "assets", copy_function=os.link)
         if args.calendar:
             return run_calendar(test, root)
+        if args.actor:
+            day13 = b"Robo penultimate cold Circle" if args.actor == "robo" else b" day 13 updates="
+            milestones = [day13, b"Verified day 13 -> 14,",
+                          b"Continue opened the departed room and word memo, then returned to the title"]
+            if args.actor == "robo":
+                milestones.extend([b"GAME75 mode 1 wrote day 14", b"Extended day 23 ran event 4",
+                                   b"Event 5 ended the extended stay", b"Continue opened the departed room"])
+            status = run_case(test, root, f"--{args.actor}-final-day", milestones=milestones)
+            if not status:
+                require(snapshot(root / "savedata" / SLOT).keys() == set(FILES),
+                        "The farewell did not leave a complete save")
+            return status
         return run_case(test, root, "--toro-ending-linked")
 
 
