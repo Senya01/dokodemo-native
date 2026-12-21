@@ -459,7 +459,7 @@
           "id": "save-all",
           "status": "basic",
           "title": "Late and alternate saves",
-          "detail": "Tests for all five characters covered ordinary departure, extension and skipping the final day. Toro-to-Robo adoption preserved a learned word and a test friend card across System Save and cold load.",
+          "detail": "Tests for all five covered departure, extension and skipping the final day. Toro-to-Robo adoption preserved a word and a test friend card. Robo, Usagi, Inu and Kaeru each saved a menu lesson, restored the word in a separate installation and returned to activity after cancelling a second lesson.",
           "evidence": "docs/PROGRESS.md"
         }
       ]

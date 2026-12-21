@@ -172,6 +172,9 @@ if(BUILD_TESTING)
         set(actor_id 0)
         foreach(actor IN ITEMS robo usagi inu kaeru)
             math(EXPR actor_id "${actor_id} + 1")
+            add_test(NAME game-${actor}-menu-save COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_contact_save.py"
+                "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --menu "${actor_id}")
             foreach(lesson IN ITEMS cancel film robot)
                 add_test(NAME game-${actor}-lesson-${lesson} COMMAND post-profile-tests
                     "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --menu-lesson "${lesson}" "${actor_id}")

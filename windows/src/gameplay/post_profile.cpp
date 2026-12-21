@@ -1236,7 +1236,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             actor.EnterWithoutInvitation();
             talk.EnterWithoutIntroduction();
             topics.ResumeDay(minute);
-            named_cleanup_minute=minute;
+            // CADF is a script-local clock. 6B801 writes it on conversation cleanup.
             awaiting_entrance=true;
         }
         if (loaded_save) DepartureEvent("room-load-restored",{{"day",activity.day_number()},

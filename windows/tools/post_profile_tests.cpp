@@ -1122,6 +1122,16 @@ void CheckRoboDatedContact(PostProfile& room,const dokodemo::recovered::PackageV
 
 enum class RoomMenuLesson { cancel, film, robot };
 
+bool IsContactGreeting(unsigned actor,unsigned pc) {
+    switch (actor) {
+    case 1:return pc==0x5bde2 || pc==0x5bdf9;
+    case 2:return pc==0x620a4 || (pc>=0x9624 && pc<0x967f);
+    case 3:return pc==0x65510 || (pc>=0x9561 && pc<0x9646);
+    case 4:return pc==0x66083 || (pc>=0xa216 && pc<0xa2d5);
+    default:return false;
+    }
+}
+
 void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageView& font,
                          dokodemo::recovered::RngNativeOwner& rng,std::vector<uint8_t>& vram,
                          const std::array<uint32_t,7>& calendar,
@@ -1140,15 +1150,6 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
         default:return false;
         }
     };
-    const auto greeting_line=[actor](unsigned pc) {
-        switch (actor) {
-        case 1:return pc==0x5bde2 || pc==0x5bdf9;
-        case 2:return pc==0x620a4 || (pc>=0x9624 && pc<0x967f);
-        case 3:return pc==0x65510 || (pc>=0x9561 && pc<0x9646);
-        case 4:return pc==0x66083 || (pc>=0xa216 && pc<0xa2d5);
-        default:return false;
-        }
-    };
     const auto initial_activity=room.activity_snapshot().serial;
     const auto serial=room.conversation_snapshot().serial+1;
     const bool cancel=lesson==RoomMenuLesson::cancel;
@@ -1163,7 +1164,7 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
             Require(std::string_view(event.name)!="actor-room-action-unavailable" && std::string_view(event.name)!="robo-room-action-unavailable",
                     "Room refused an offered lesson");
         if(status.serial==serial && status.message_revealed && !status.message.empty()) {
-            if(greeting_line(status.message_pc)) {
+            if(IsContactGreeting(actor,status.message_pc)) {
                 Require(!status.topic_pc && status.argument==1,"Unexpected greeting after lesson began");
                 greetings.insert(status.message_pc);
             }
@@ -1249,12 +1250,12 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
              <<", "<<extra_questions<<" follow-up questions, activity and memo verified\n";
 }
 
-enum class RoboSlotCheck { none, save, penultimate, final_day, contact_save };
+enum class ActorSlotCheck { none, save, penultimate, final_day, contact_save, menu_save };
 
 void CheckRoboPenultimate(const std::filesystem::path& game,
                           const dokodemo::gameplay::RetailUtilityContents& source,
                           dokodemo::gameplay::RetailSaveProfile::Calendar calendar,
-                          RoboSlotCheck check) {
+                          ActorSlotCheck check) {
     using namespace dokodemo::gameplay;
     const auto slot=game/"savedata"/"UCJS10002000";
     const auto day_one=ReadRetailSlot(slot);
@@ -1363,7 +1364,7 @@ void CheckRoboPenultimate(const std::filesystem::path& game,
         ResumeDayRoom reloaded(game,saved,run.calendar);
         reloaded.Start(13,13);
         Require(reloaded.scheduled==0,"Robo repeated the completed event after reload");
-        if (check==RoboSlotCheck::final_day) return;
+        if (check==ActorSlotCheck::final_day) return;
     }
     std::cout<<"Robo day 13 protected save, memo retained and no event replay for all three routes\n";
 }
@@ -1375,64 +1376,100 @@ void ReportContactWord(const char* checkpoint,std::string_view written,std::stri
     std::cout<<checkpoint<<" row=163 written="<<hash(written)<<" reading="<<hash(reading)<<'\n';
 }
 
-void CheckColdRoboWord(const std::filesystem::path& game,
+void CheckColdContactWord(const std::filesystem::path& game,
                        dokodemo::gameplay::RetailSaveProfile::Calendar calendar,
                        std::string_view written,std::string_view reading,
-                       const std::vector<std::uint8_t>& request) {
+                       const std::vector<std::uint8_t>& request, unsigned menu_actor=0) {
     using namespace dokodemo::gameplay;
     std::array<uint8_t,16> date{};
     for(unsigned i=0;i<6;++i) {
         date[2*i]=uint8_t(calendar[6-i]);
         date[2*i+1]=uint8_t(calendar[6-i]>>8);
     }
-    BootToDisplay boot;
+    auto storage=std::make_unique<BootToDisplay>();
+    auto& boot=*storage;
     Require(boot.Initialize() && boot.InitializeClock(date,168) &&
             boot.MountDataArchive(game/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP") &&
-            boot.PrepareTitle() && boot.Title().title_complete(),"Robo slot did not select cold room entry");
+            boot.PrepareTitle() && boot.Title().title_complete(),"Named slot did not select cold room entry");
     unsigned restored=0;
     const auto advance=[&](unsigned buttons=0) {
         if(!boot.AdvanceTitle(buttons))
-            throw std::runtime_error(boot.SaveReadBoundary()?boot.SaveReadBoundary():"Robo restart failed");
+            throw std::runtime_error(boot.SaveReadBoundary()?boot.SaveReadBoundary():"Named restart failed");
         for(const auto& event:boot.DepartureEvents()) {
             const std::string_view name=event.name;
             if(name=="room-load-restored") ++restored;
-            Require(name!="gift-received" && name!="diary-created","Robo replayed introductory rewards");
+            Require(name!="gift-received" && name!="diary-created","Named room replayed introductory rewards");
         }
     };
     for(unsigned i=0;i<1800 && !boot.RoomActivity().started_command;++i) advance();
-    Require(restored==1 && boot.RoomActivity().started_command,"Cold Robo did not start an owning room activity");
+    Require(restored==1 && boot.RoomActivity().started_command,"Cold room did not start an owning room activity");
     const auto wait=[&](unsigned ticks) { while(ticks--) advance(); };
     const auto press=[&](unsigned buttons) { advance(); advance(buttons); wait(16); };
     press(0x20); wait(22); press(0x40); press(0x40);
-    Require(boot.RoomTeaching().menu_cursor==3,"Reloaded Robo cannot open the notebook category");
+    Require(boot.RoomTeaching().menu_cursor==3,"Reloaded room cannot open the notebook category");
     press(0x2000); wait(24); press(0x40); press(0x2000);
     for(unsigned i=0;i<180 && !boot.Notebook().list_ready;++i) advance();
-    Require(boot.Notebook().resource==8 && boot.Notebook().list_ready,"Reloaded Robo memo missing");
+    Require(boot.Notebook().resource==8 && boot.Notebook().list_ready,"Reloaded room memo missing");
     press(0x80);
     const auto memo=boot.Notebook();
     Require(memo.tab==13 && memo.count==1 && memo.row==163 && memo.written==written && memo.reading==reading &&
             ReadRetailSlot(game/"savedata"/"UCJS10002000")==request,
-            "Cold Robo did not restore the exact word from its unchanged slot");
+            "Cold room did not restore the exact word from its unchanged slot");
     ReportContactWord("loaded_contact_word",memo.written,memo.reading);
+    if (!menu_actor) return;
+
+    press(0x4000);
+    for (unsigned i=0;i<240 && boot.Notebook().visible;++i) advance();
+    Require(!boot.Notebook().visible,"Cold notebook did not close");
+    const auto serial=boot.RoomConversation().serial+1;
+    const auto activity=boot.RoomActivity().serial;
+    OpenLinkedStayMenu(boot,advance);
+    wait(14);
+    press(0x2000);
+    std::set<unsigned> greetings;
+    bool editor=false;
+    for(unsigned i=0;i<4000;++i) {
+        const auto status=boot.RoomConversation();
+        Require(!status.boundary_pc,"First lesson after load stopped before returning");
+        if(status.serial==serial) {
+            Require(status.argument==1,"Lost the menu action after loading");
+            if(status.message_revealed && !status.message.empty() && IsContactGreeting(menu_actor,status.message_pc))
+                greetings.insert(status.message_pc);
+            if(status.word_entry_interactive && !editor) {
+                Require(greetings.size()==1,"Expected exactly one greeting before the cold editor");
+                editor=true;
+                press(0x8000); press(0x8000);
+            }
+            if(status.completed) break;
+        }
+        advance();
+    }
+    Require(editor && boot.RoomConversation().completed && !boot.RoomTeaching().learned_serial,
+            "Cancelling the next lesson did not return cleanly");
+    for(unsigned i=0;i<1800 && !(boot.RoomActivity().serial>activity && boot.RoomActivity().started_command);++i)
+        advance();
+    Require(boot.RoomActivity().serial>activity && boot.RoomActivity().started_command &&
+            ReadRetailSlot(game/"savedata"/"UCJS10002000")==request,"Cold lesson failed to return to activity");
+    std::cout<<"Actor "<<menu_actor<<" cold memo, timed greeting, second editor cancellation and activity verified\n";
 }
 
-int CheckColdRoboContactSlot(const std::filesystem::path& game) {
+int CheckColdContactSlot(const std::filesystem::path& game,unsigned menu_actor=0) {
     using namespace dokodemo::gameplay;
     const auto request=ReadRetailSlot(game/"savedata"/"UCJS10002000");
     const auto saved=DecodeRetailUtilityRequest(request,RetailSaveProfile{});
     const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
     const auto& word=owners.dictionary.children.at(0).children.at(163).children.at(0).children;
     const auto profile=saved.profile.ReadProfile();
-    Require(profile.actor==1 && profile.player.text()=="AKI" &&
-            !word.at(1).text.empty() && !word.at(2).text.empty(),"Missing saved Robo contact word");
-    CheckColdRoboWord(game,saved.profile.SavedAt(),word.at(1).text,word.at(2).text,request);
+    Require(profile.actor==(menu_actor ? menu_actor : 1) && profile.player.text()=="AKI" &&
+            !word.at(1).text.empty() && !word.at(2).text.empty(),"Missing saved contact word");
+    CheckColdContactWord(game,saved.profile.SavedAt(),word.at(1).text,word.at(2).text,request,menu_actor);
     return 0;
 }
 
 void CheckRoboSlot(const std::filesystem::path& game,PostProfile& room,
                    const dokodemo::recovered::PackageView& font,dokodemo::recovered::RngNativeOwner& rng,
                    const dokodemo::gameplay::TitleRenderer& keyboard,std::vector<uint8_t>& vram,
-                   dokodemo::gameplay::RetailSaveProfile::Calendar calendar,RoboSlotCheck check) {
+                   dokodemo::gameplay::RetailSaveProfile::Calendar calendar,ActorSlotCheck check) {
     using namespace dokodemo::gameplay;
     const auto slot=game/"savedata"/"UCJS10002000";
     Require(!std::filesystem::exists(slot.parent_path()),"Robo slot test requires a fresh private installation");
@@ -1470,16 +1507,16 @@ void CheckRoboSlot(const std::filesystem::path& game,PostProfile& room,
     Require(owners.progress_flags[1].children.at(0).word==0x20080000u,
             "Robo's first System save lost the default outing");
 
-    if (check==RoboSlotCheck::contact_save) {
+    if (check==ActorSlotCheck::contact_save) {
         ReportContactWord("saved_contact_word",lesson.learned_written,lesson.learned_reading);
         return;
     }
-    if (check==RoboSlotCheck::penultimate || check==RoboSlotCheck::final_day) {
+    if (check==ActorSlotCheck::penultimate || check==ActorSlotCheck::final_day) {
         CheckRoboPenultimate(game,saved,calendar,check);
         return;
     }
     ++calendar[1];
-    CheckColdRoboWord(game,calendar,lesson.learned_written,lesson.learned_reading,request);
+    CheckColdContactWord(game,calendar,lesson.learned_written,lesson.learned_reading,request);
     std::cout<<"Robo protected System Save and cold BootToDisplay returned to activity and restored word 163\n";
 
     ++calendar[4];
@@ -1501,7 +1538,7 @@ void CheckRoboSlot(const std::filesystem::path& game,PostProfile& room,
 void CheckNamedFirstDaySlot(const std::filesystem::path& game, PostProfile& room,
                             const dokodemo::recovered::PackageView& font, dokodemo::recovered::RngNativeOwner& rng,
                             std::vector<std::uint8_t>& frame, const dokodemo::gameplay::AcceptedProfile& profile,
-                            dokodemo::gameplay::RetailSaveProfile::Calendar calendar) {
+                            dokodemo::gameplay::RetailSaveProfile::Calendar calendar,bool after_menu=false) {
     using namespace dokodemo::gameplay;
     const auto slot=game/"savedata"/"UCJS10002000";
     Require(!std::filesystem::exists(slot.parent_path()),"The first-day test requires a private slot");
@@ -1536,14 +1573,23 @@ void CheckNamedFirstDaySlot(const std::filesystem::path& game, PostProfile& room
             (rows.front().children.at(0).children.at(0).word>>28)==2 &&
             !rows.front().children.at(0).children.at(1).text.empty(),
             "Protected save omitted the character or current first-day owners");
-    constexpr unsigned starting_outings[]{3,16,11};
-    const auto expected_outings=0x20000000u | (1u<<starting_outings[profile.actor-2]);
+    constexpr unsigned starting_outings[]{19,3,16,11};
+    const auto expected_outings=0x20000000u | (1u<<starting_outings[profile.actor-1]);
     Require(owners.progress_flags[1].children.at(0).word==expected_outings,
             "Character's first System save lost the default outing");
     Require(owners.day_words[0].children.at(0).word==0x20000001 &&
             owners.diary_staging.children.at(0).children.at(1).word==0x2000000c &&
-            owners.contact_count.children.at(0).word==0x20000001,
+            owners.contact_count.children.at(0).word==(after_menu?0x20000002u:0x20000001u),
             "Protected save omitted the first-day event or diary");
+    if (after_menu) {
+        const auto& word=owners.dictionary.children.at(0).children.at(163).children.at(0).children;
+        const auto lesson=room.teaching_snapshot();
+        Require(lesson.learned_serial==1 && lesson.learned_row==163 &&
+                word.at(1).text==lesson.learned_written && word.at(2).text==lesson.learned_reading,
+                "The saved dictionary differs from the accepted menu word");
+        ReportContactWord("saved_contact_word",lesson.learned_written,lesson.learned_reading);
+        return;
+    }
     ++calendar[1];
     for (int day : {1,2}) {
         std::array<std::uint8_t,16> date{};
@@ -1635,8 +1681,8 @@ void CheckNamedPenultimate(const std::filesystem::path& game, dokodemo::gameplay
     Require(!restarted.scheduled,"Day 13 repeated after its protected save");
 }
 
-int CheckRoboIntroduction(const std::filesystem::path& game,unsigned answer,bool menus=false,unsigned dated_answer=0,
-                          std::optional<RoomMenuLesson> menu_lesson={},RoboSlotCheck slot_check=RoboSlotCheck::none,
+int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,bool menus=false,unsigned dated_answer=0,
+                          std::optional<RoomMenuLesson> menu_lesson={},ActorSlotCheck slot_check=ActorSlotCheck::none,
                           unsigned actor=1) {
     using namespace dokodemo::gameplay;
     constexpr unsigned circle=0x2000,cross=0x4000;
@@ -1755,9 +1801,9 @@ int CheckRoboIntroduction(const std::filesystem::path& game,unsigned answer,bool
             std::cout<<name<<" activity "<<turn.serial<<" row="<<*turn.selected_row
                      <<" ASC="<<*turn.started_command<<" pause="<<turn.pause_ticks<<" update="<<frame<<'\n';
             if(++completed_activities==3) {
-                if(actor>=2 && slot_check!=RoboSlotCheck::none) {
+                if(actor>=2 && slot_check!=ActorSlotCheck::none && slot_check!=ActorSlotCheck::menu_save) {
                     CheckNamedFirstDaySlot(game,room,font,rng,vram,profile,calendar);
-                    if (slot_check==RoboSlotCheck::penultimate || slot_check==RoboSlotCheck::final_day)
+                    if (slot_check==ActorSlotCheck::penultimate || slot_check==ActorSlotCheck::final_day)
                         CheckNamedPenultimate(game,calendar);
                 }
                 if(menus) CheckRoboHomeMenus(room,font,rng,vram,calendar,frame+1);
@@ -1772,7 +1818,10 @@ int CheckRoboIntroduction(const std::filesystem::path& game,unsigned answer,bool
                         if(timed) calendar[2]+=5;
                         CheckRoomMenuLesson(room,font,rng,vram,calendar,keyboard,*menu_lesson,actor,timed);
                     }
-                    if(slot_check!=RoboSlotCheck::none) CheckRoboSlot(game,room,font,rng,keyboard,vram,calendar,slot_check);
+                    if(slot_check==ActorSlotCheck::menu_save)
+                        CheckNamedFirstDaySlot(game,room,font,rng,vram,profile,calendar,true);
+                    else if(slot_check!=ActorSlotCheck::none)
+                        CheckRoboSlot(game,room,font,rng,keyboard,vram,calendar,slot_check);
                 }
                 return 0;
             }
@@ -1874,12 +1923,12 @@ int main(int argc, char **argv) try {
         constexpr std::string_view penultimate[]{"--usagi-penultimate","--inu-penultimate","--kaeru-penultimate"};
         constexpr std::string_view final_day[]{"--usagi-final-day","--inu-final-day","--kaeru-final-day"};
         for (unsigned i=0;i<std::size(options);++i) {
-            if (options[i]==argv[2]) return CheckRoboIntroduction(argv[1],0,false,0,{},RoboSlotCheck::none,i+2);
-            else if (saves[i]==argv[2]) return CheckRoboIntroduction(argv[1],0,false,0,{},RoboSlotCheck::save,i+2);
-            else if (penultimate[i]==argv[2]) return CheckRoboIntroduction(argv[1],0,false,0,{},RoboSlotCheck::penultimate,i+2);
+            if (options[i]==argv[2]) return CheckNamedIntroduction(argv[1],0,false,0,{},ActorSlotCheck::none,i+2);
+            else if (saves[i]==argv[2]) return CheckNamedIntroduction(argv[1],0,false,0,{},ActorSlotCheck::save,i+2);
+            else if (penultimate[i]==argv[2]) return CheckNamedIntroduction(argv[1],0,false,0,{},ActorSlotCheck::penultimate,i+2);
             else if (final_day[i]==argv[2]) {
                 const std::filesystem::path game=argv[1];
-                if (const int status=CheckRoboIntroduction(game,0,false,0,{},RoboSlotCheck::final_day,i+2)) return status;
+                if (const int status=CheckNamedIntroduction(game,0,false,0,{},ActorSlotCheck::final_day,i+2)) return status;
                 const auto slot=game/"savedata"/"UCJS10002000";
                 const auto baseline=game/"penultimate-slot"/slot.filename();
                 std::filesystem::create_directories(baseline.parent_path());
@@ -1890,7 +1939,7 @@ int main(int argc, char **argv) try {
             }
         }
     }
-    if(argc==3 && std::string_view(argv[2])=="--robo-home") return CheckRoboIntroduction(argv[1],0,true);
+    if(argc==3 && std::string_view(argv[2])=="--robo-home") return CheckNamedIntroduction(argv[1],0,true);
     if(argc==5 && std::string_view(argv[2])=="--return-letter-slot")
         return CheckReturnLetter(argv[1],argv[3],std::stoul(argv[4]),false);
     if(argc==5 && std::string_view(argv[2])=="--return-letter-live")
@@ -1898,35 +1947,42 @@ int main(int argc, char **argv) try {
     if(argc==4 && std::string_view(argv[2])=="--robo-contact") {
         const std::string_view answer=argv[3];
         Require(answer=="1" || answer=="2","Invalid Robo contact answer");
-        return CheckRoboIntroduction(argv[1],0,false,unsigned(answer.front()-'0'));
+        return CheckNamedIntroduction(argv[1],0,false,unsigned(answer.front()-'0'));
     }
     if(argc==3 && std::string_view(argv[2])=="--robo-contact-ordinary")
-        return CheckRoboIntroduction(argv[1],0,false,3);
+        return CheckNamedIntroduction(argv[1],0,false,3);
     if(argc==3 && std::string_view(argv[2])=="--robo-contact-teach")
-        return CheckRoboIntroduction(argv[1],0,false,4);
+        return CheckNamedIntroduction(argv[1],0,false,4);
     if(argc==3 && std::string_view(argv[2])=="--contact-save-write")
-        return CheckRoboIntroduction(argv[1],0,false,4,{},RoboSlotCheck::contact_save);
+        return CheckNamedIntroduction(argv[1],0,false,4,{},ActorSlotCheck::contact_save);
     if(argc==3 && std::string_view(argv[2])=="--contact-save-read")
-        return CheckColdRoboContactSlot(argv[1]);
+        return CheckColdContactSlot(argv[1]);
+    if(argc==4 && (std::string_view(argv[2])=="--contact-save-write" ||
+                   std::string_view(argv[2])=="--contact-save-read")) {
+        const unsigned actor=unsigned(std::stoul(argv[3]));
+        Require(actor>=1 && actor<=4,"Invalid free lesson actor");
+        if(std::string_view(argv[2])=="--contact-save-read") return CheckColdContactSlot(argv[1],actor);
+        return CheckNamedIntroduction(argv[1],0,false,0,RoomMenuLesson::film,ActorSlotCheck::menu_save,actor);
+    }
     if((argc==4 && std::string_view(argv[2])=="--robo-menu-lesson") ||
        (argc==5 && std::string_view(argv[2])=="--menu-lesson")) {
         const unsigned actor=argc==4 ? 1u : unsigned(std::stoul(argv[4]));
         const std::string_view choice=argv[3];
         Require(choice=="cancel" || choice=="film" || choice=="robot","Invalid menu lesson fixture");
-        return CheckRoboIntroduction(argv[1],0,false,0,
-            choice=="cancel"?RoomMenuLesson::cancel:choice=="film"?RoomMenuLesson::film:RoomMenuLesson::robot,RoboSlotCheck::none,actor);
+        return CheckNamedIntroduction(argv[1],0,false,0,
+            choice=="cancel"?RoomMenuLesson::cancel:choice=="film"?RoomMenuLesson::film:RoomMenuLesson::robot,ActorSlotCheck::none,actor);
     }
     if(argc==4 && std::string_view(argv[2])=="--robo-introduction") {
         const auto answer=std::string_view(argv[3]);
         Require(answer=="0" || answer=="1" || answer=="2","Invalid headless Robo answer");
-        return CheckRoboIntroduction(argv[1],unsigned(answer.front()-'0'));
+        return CheckNamedIntroduction(argv[1],unsigned(answer.front()-'0'));
     }
     if (argc==3) {
         const std::string_view operation=argv[2];
         if (operation=="--robo-final-day") {
             using namespace dokodemo::gameplay;
             const std::filesystem::path game=argv[1];
-            const int prepared=CheckRoboIntroduction(game,0,false,2,RoomMenuLesson::film,RoboSlotCheck::final_day);
+            const int prepared=CheckNamedIntroduction(game,0,false,2,RoomMenuLesson::film,ActorSlotCheck::final_day);
             if (prepared) return prepared;
             const auto slot=game/"savedata"/"UCJS10002000";
             const auto baseline=game/"penultimate-slot"/slot.filename();
@@ -1940,8 +1996,8 @@ int main(int argc, char **argv) try {
             return CheckExtendedDays(game,baseline);
         }
         if (operation=="--robo-save" || operation=="--robo-penultimate")
-            return CheckRoboIntroduction(argv[1],0,false,2,RoomMenuLesson::film,
-                operation=="--robo-penultimate"?RoboSlotCheck::penultimate:RoboSlotCheck::save);
+            return CheckNamedIntroduction(argv[1],0,false,2,RoomMenuLesson::film,
+                operation=="--robo-penultimate"?ActorSlotCheck::penultimate:ActorSlotCheck::save);
     }
     if (argc==3 && std::string_view(argv[2])=="--extended-return-slot")
         return CheckExtendedReturn(argv[1]);

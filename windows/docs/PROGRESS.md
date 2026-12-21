@@ -63,6 +63,12 @@ The test selects each original fallback entry with a fresh controlled state. It 
 
 Run `cmake --build <build> --config Release --target post-profile-tests` and `ctest --test-dir <build> -C Release -R '^game-contact-to-save$' --output-on-failure` with local game media configured. In a temporary installation, the first headless process starts the first day with Robo and takes the controlled route to his ordinary lesson. It accepts a new word through the game editor, checks its spelling and reading in the memo, closes the notebook and saves from the System menu. A new process cold-loads that slot, returns to room activity and checks both strings in the live memo. The runner verifies that all six slot files remain byte-identical after loading.
 
+### Free lessons across installations
+
+Run `ctest -C Release -R "^game-(robo|usagi|inu|kaeru)-menu-save$" --output-on-failure` in the configured build directory. Each test teaches a film word from the room menu and saves through System. Only the six slot files move to the second installation. The new process checks row 163 in the live notebook, opens another lesson, waits for the character's greeting, cancels the editor and waits for the next activity. The runner compares the spelling and reading across processes and checks both slots for changes. These are offscreen first-day checks at a controlled game time.
+
+Robo's load path used to set the last conversation minute when entering the room. This suppressed the first greeting even with a correctly restored word. The contact script owns that timestamp and updates it when closing a conversation.
+
 ## Scheduled letters
 
 Event 7 uses the stored return day and completion bit `0x80`. GAME75 copies the sender's actor and names into the protected profile. The letter scene runs the recipient's own callback and stages the corresponding diary descriptor. Saving preserves the completion bit, the descriptor and the formatted text with the previous names.
