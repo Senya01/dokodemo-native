@@ -42,6 +42,7 @@ class RoomTopicTable {
     bool Load(const std::filesystem::path& directory, Actor actor,
               std::uint32_t packed_birthday, std::string& error);
     RoomEventSelection Select(unsigned key, bool mask, recovered::RngNativeOwner& rng);
+    std::vector<unsigned> Callbacks() const;
     void RecordConsumedRows(std::array<std::uint32_t,5>& words) const;
     void RemoveConsumedRows(const std::array<std::uint32_t,5>& words);
   private:

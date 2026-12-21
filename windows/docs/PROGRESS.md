@@ -77,6 +77,12 @@ These are executions. The same choice sequence can occur under both random input
 
 `ctest -C Release -R "^game-usagi-quiz-" --output-on-failure` runs the two extended checks. Each starts from the fallback selector for every input sequence. The tests verify each question's choice count and the accepted answer, then require a direct return. The 17-prompt quiz has 294,912 complete questionnaires plus one initial refusal. The 13-prompt quiz has 6,144 plus one refusal. Both the zero and seeded runs completed all 301,058 paths with 5,093,378 answers per run. These figures overlap the quick suite and cover only the two quizzes under the same controlled conditions. Use `ctest -LE extended` to skip this longer pass.
 
+### Robo's calendar and day catalog
+
+The 72 rows selected at 665DE contain 113 callback targets, including the choices inside indirect rows. The earlier package contained only two of those targets. Regenerate the local media with the current packer before testing. The RRI7 loader checks every callback against the game's event table and loads the thirteen secondary reactions of the hourly procedure. The two word prompts at 6260D and 62741 now reach the actual editor.
+
+`game-robo-catalog` enters each target directly in a controlled first-day room, cancels editors and expands the answers. Each of two draw policies completed 404 paths and consumed 801 answers. The test checks the callback bodies independently of when the room selects them. It does not cover every date, pre-existing relationship or the optional linked travel request at 13E7A.
+
 ## Conversation, word memo and protected save
 
 Run `cmake --build <build> --config Release --target post-profile-tests` and `ctest --test-dir <build> -C Release -R '^game-contact-to-save$' --output-on-failure` with local game media configured. In a temporary installation, the first headless process starts the first day with Robo and takes the controlled route to his ordinary lesson. It accepts a new word through the game editor, checks its spelling and reading in the memo, closes the notebook and saves from the System menu. A new process cold-loads that slot, returns to room activity and checks both strings in the live memo. The runner verifies that all six slot files remain byte-identical after loading.

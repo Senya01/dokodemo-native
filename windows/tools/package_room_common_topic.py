@@ -6,6 +6,7 @@ import struct
 from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
+from package_room_activity_event import event_targets
 from package_room_word_reuse import faces_word_lookup, ordinary_question_filters, project_word_reuse
 
 
@@ -95,6 +96,13 @@ def named_contact_labels(data, header, species):
     return labels
 
 
+def robo_hour_callbacks(data, h):
+    choices = table(data, h.constant_start, 0xbf2e)[1]
+    require(len(choices)==13 and all(entry >> 28 == 7 for entry in choices),
+            "Invalid ROBO hour callbacks")
+    return [entry & 0xfffffff for entry in choices]
+
+
 def collect_named_contacts(data, species, rows):
     h = parse_header(data)
     code = data[28:h.pool_start]
@@ -119,7 +127,7 @@ def collect_named_contacts(data, species, rows):
     native = {0x11b0,0x1011,0x0fdd,*native_prompt_helpers}
     if species=="ROBO":
         # This shared trait procedure is already part of the verified ROBO bundle.
-        native.add(0xb5fd)
+        native.update((0xb5fd,0xf30,0x1ea7))
     if species=="KAERU":
         native.add(0xf30)  # Ordered lookup without the temporary second condition.
     require(table(data,h.constant_start,scratch)[1]==(0,)*12,"Invalid prompted-word array")
@@ -154,7 +162,12 @@ def collect_named_contacts(data, species, rows):
             op, at = row["opcode"],row["code_offset"]
             if op not in ops:
                 return None
-            if op in (0x20,0x21):
+            # A confirmed travel request leaves the catalog. Keep its call
+            # site as a boundary until the linked outing is available.
+            if (species=="ROBO" and pc in (0x1258d,0x12630) and op==0x20 and
+                    row["references"][0]["target"]==0x13e7a):
+                continue
+            if op in (0x20,0x21) or (species=="ROBO" and op==0x8a):
                 dependency=analyze(row["references"][0]["target"])
                 if dependency is None:
                     return None
@@ -162,7 +175,8 @@ def collect_named_contacts(data, species, rows):
                 bodies.update(children)
                 local_filters.update(word_filters)
                 local_phrases.update(phrase_lists)
-            if op==0x25 and (species!="ROBO" or code[at+1:at+4]!=bytes.fromhex("982a00")):
+            if op==0x25 and (species!="ROBO" or (code[at+1:at+4]!=bytes.fromhex("982a00") and
+                    (at!=0x5e7d5 or code[at+1:at+4]!=bytes.fromhex("2ebf00")))):
                 return None
             if op==0x8b:
                 service,argc=code[at+1:at+3]
@@ -192,7 +206,7 @@ def collect_named_contacts(data, species, rows):
             if op!=0x99:
                 continue
             ct,=struct.unpack_from("<H",code,at+1)
-            if ct in (scratch,mood_tick+1):
+            if ct in (scratch,mood_tick+1) or (species=="ROBO" and ct==0x2498):
                 continue
             values=phrase_entries(data,h,ct)
             if values and len(values)<=16:
@@ -217,6 +231,14 @@ def collect_named_contacts(data, species, rows):
     for ref in topics:
         require(ref>>28==7,"Invalid named contact entry")
         merge(analyze(ref&0xfffffff))
+
+    if species=="ROBO":
+        # The calendar and day selector at 665DE is independent of the
+        # fallback list. Include indirect reactions stored by lesson frames.
+        for pc in sorted(event_targets(data,species) | set(robo_hour_callbacks(data,h))):
+            body=analyze(pc)
+            require(body is not None, f"Unresolved ROBO catalog function {pc:X}")
+            merge(body)
 
     for helper in prompt_helpers:
         for row in instructions(helper):

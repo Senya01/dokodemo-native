@@ -4394,6 +4394,8 @@ int main(int argc,char** argv) {
             if (operation=="--quiz-answers") {
                 Check(arg=="zero" || arg=="seeded","Unknown secondary draw policy");
                 CheckFallbackRoster(argv[1],font,2,arg);
+            } else if (operation=="--catalog") {
+                CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"catalog");
             } else {
                 Check(operation=="--fallback-answers" || operation=="--fallback-roster","Unknown room text test");
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),operation=="--fallback-answers"?"answers":"first");

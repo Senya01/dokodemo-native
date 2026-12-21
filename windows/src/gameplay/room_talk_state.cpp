@@ -529,7 +529,7 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
             "Truncated ROBO introduction");
     const auto format=Word(data.data(),4);
     Require(alternate_greeting_ ? format==0x34494152u || format==0x35494152u :
-            format>=0x31495252 && format<=0x36495252 && (format&0xffffff)==0x495252,
+            format>=0x31495252 && format<=0x37495252 && (format&0xffffff)==0x495252,
             "Invalid actor introduction");
     std::size_t at=4;
     auto take=[&](std::size_t length) {
@@ -637,7 +637,19 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
             reactions.push_back(pc);
         }
     }
-    if(format==0x35494152u || format==0x36495252u) {
+    if(format==0x37495252u) {
+        auto& choices=procedure_lists_[0xbf2e];
+        for(unsigned i=0;i<13;++i) {
+            const auto pc=number(4);
+            Require(code_.count(pc),"Missing ROBO hourly reaction");
+            choices.push_back(pc);
+        }
+        RoomTopicTable catalog;
+        if (!catalog.Load(dir,RoomTopicTable::Actor::robo,profile.packed_birthday,error)) return false;
+        catalog_callbacks_=catalog.Callbacks();
+        for (auto pc:catalog_callbacks_) Require(code_.count(pc),"Missing ROBO catalog function");
+    }
+    if(format==0x35494152u || format==0x36495252u || format==0x37495252u) {
         nil_inline_text_.assign(reinterpret_cast<const char*>(take(4)),4);
         Require(ScriptCharacterCount(nil_inline_text_)==2,"Invalid inline text fallback");
         constexpr std::array<std::array<unsigned,2>,4> ids{{
@@ -674,8 +686,12 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
 }
 
 bool RoomTalkState::supports_ordinary_topic(unsigned selected_pc) const {
-    if(robo_greeting_)
-        return (selected_pc==0x5bdb8 || selected_pc==0x5c7dc || selected_pc==0x5cc52) && code_.count(selected_pc);
+    if(robo_greeting_) {
+        const auto& callbacks=catalog_callbacks_;
+        const bool catalog=callbacks.empty() ? (selected_pc==0x5c7dc || selected_pc==0x5cc52)
+            : std::find(callbacks.begin(),callbacks.end(),selected_pc)!=callbacks.end();
+        return (selected_pc==0x5bdb8 || catalog) && code_.count(selected_pc);
+    }
     return (selected_pc==0x4e27 || selected_pc==0x89acc || selected_pc==0x7d43a ||
             selected_pc==0x810a0 || selected_pc==0x8121c || selected_pc==0x82bfa || selected_pc==0x8304e ||
             selected_pc==0x83569 || (selected_pc>=0x846ab && selected_pc<=0x85439)) && code_.count(selected_pc);
@@ -1688,7 +1704,8 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         phase_=Phase::done; indirect_topic_=0;
         return;
     }
-    if(target==0xf30 && (excursion_ || (ordinary_ && actor_number_==4 && pc_==0x1c2e1))) {
+    if(target==0xf30 && (excursion_ || (ordinary_ && ((actor_number_==4 && pc_==0x1c2e1) ||
+                                                   (robo_greeting_ && pc_==0x126ec))))) {
         Require(argc==1 && args[0].kind==Kind::constant_ref,"Invalid KSC ordered word lookup");
         result_={Kind::integer,vocabulary_.FirstOutingMatch(args[0].data)};
         if(excursion_ && result_.data>=0) eligibility_words_[unsigned(locals_.at(7).data)]=unsigned(result_.data);
@@ -1746,6 +1763,11 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
        pc_==(source?0x1f38u:robo_greeting_?0x1f23u:0x1f22u)) {
         Require(!argc,"Invalid last-day diary count request");
         result_={Kind::integer,int(scheduled_progress_.diary_count)};
+        return;
+    }
+    if(ordinary_ && !scheduled_room_event_ && robo_greeting_ && target==0x1ea7) {
+        Require(!argc && room_day_,"Missing adopted day for the ROBO question");
+        result_={Kind::integer,*room_day_};
         return;
     }
     if(scheduled_room_event_==3 && target==(source?0x1ebcu:robo_greeting_?0x1ea7:0x1ea6) &&

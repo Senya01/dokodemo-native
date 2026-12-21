@@ -24,8 +24,8 @@ using Answers=std::vector<unsigned>;
 enum class Draws { first, zero, seeded };
 
 struct Counts {
-    unsigned direct{}, retried{}, runs{}, accepted{}, alternate{}, quizzes{};
-    std::set<unsigned> toro_reactions;
+    unsigned direct{}, refused{}, retried{}, runs{}, accepted{}, alternate{}, quizzes{};
+    std::set<unsigned> toro_reactions, robo_prompts;
     unsigned joined_lines{};
 };
 
@@ -35,6 +35,7 @@ struct Counts {
 struct Paths {
     Draws draws;
     bool quiz;
+    bool catalog;
     std::vector<Answers> pending{Answers{}};
     Answers quiz_choices;
 
@@ -67,14 +68,17 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
              unsigned rank,unsigned selected,Paths& paths,Answers prefix,Counts& counts) {
     ++counts.runs;
     unsigned message=0,lines=0,editors=0,action=0,previous_buttons=0;
-    bool first_draw=true,answered=false;
+    bool first_draw=!paths.catalog,answered=false;
     Answers played;
     recovered::RngNativeOwner sample;
     sample.ApplyInitializerTimeT32(20261221+rank+5000*species,1,"Room fallback secondary draws");
     std::string outcome;
     try {
-        Check(species>=2 ? talk.BeginNamedContact() : talk.BeginOrdinaryTopic(talk.named_contact_entry()),
-              "Cannot enter actual fallback dispatcher");
+        if (paths.catalog)
+            Check(talk.BeginOrdinaryTopic(selected),"Missing catalog root");
+        else
+            Check(species>=2 ? talk.BeginNamedContact() : talk.BeginOrdinaryTopic(talk.named_contact_entry()),
+                  "Cannot enter actual fallback dispatcher");
         for (unsigned tick=0;tick<12000 && !talk.finished();++tick) {
             if (const auto request=talk.random_requested()) {
                 Check(!first_draw || *request==count,"Fallback selected from unexpected roster");
@@ -89,6 +93,7 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             }
             if (talk.word_entry_requested()) {
                 ++editors;
+                if (paths.catalog && species==1) counts.robo_prompts.insert(selected);
                 talk.FinishWordEntry("","");
             }
             unsigned buttons=0;
@@ -132,7 +137,7 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
                           "The joined reply lost its word, message position or owning local");
                     ++counts.joined_lines;
                 }
-                if (species==0 && (message==0x955a || message==0x9578 || message==0x9594)) {
+                if (!paths.catalog && species==0 && (message==0x955a || message==0x9578 || message==0x9594)) {
                     Check(action==70 && !played.empty() && played.back()==1,
                           "Unexpected actor command or answer for the shared Toro reply");
                     counts.toro_reactions.insert(selected);
@@ -150,11 +155,17 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
     } catch (const std::exception& failure) {
         outcome=failure.what();
     }
-    const auto history=talk.fallback_list().SaveTable();
-    const auto& entries=history.children.at(0).children;
-    const auto attempts=std::count_if(entries.begin(),entries.end(),[](const auto& cell){return cell.word!=0;});
-    Check(attempts && (entries.front().word&0x0fffffffu)==selected,
-          "The actual fallback selector did not draw the expected source entry");
+    unsigned attempts=1;
+    if (!paths.catalog) {
+        const auto history=talk.fallback_list().SaveTable();
+        const auto& entries=history.children.at(0).children;
+        attempts=unsigned(std::count_if(entries.begin(),entries.end(),[](const auto& cell){return cell.word!=0;}));
+        Check(attempts && (entries.front().word&0x0fffffffu)==selected,
+              "The actual fallback selector did not draw the expected source entry");
+    } else if (outcome=="original refusal") {
+        ++counts.refused;
+        return;
+    }
     if (outcome=="returned" && attempts==1) ++counts.direct;
     else if (outcome=="returned") ++counts.retried;
     if (paths.draws==Draws::first) {
@@ -200,8 +211,17 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     Check(base_actor.entrance_finished(),"No actor entrance before fallback suite");
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
-    const auto count=roster.CandidateCount();
-    Check(count==counts[species],"Missing full source fallback roster");
+    Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");
+    const bool catalog=mode=="catalog";
+    std::vector<unsigned> entries;
+    if (catalog) {
+        gameplay::RoomTopicTable topics;
+        if (!topics.Load(dir,gameplay::RoomTopicTable::Actor(species),profile.packed_birthday,error))
+            throw std::runtime_error(error);
+        entries=topics.Callbacks();
+        Check(species==1 && entries.size()==113,"Incomplete actor catalog");
+    }
+    const auto count=catalog ? unsigned(entries.size()) : roster.CandidateCount();
     bool complete=true;
     for (auto draws : {Draws::first,Draws::zero,Draws::seeded}) {
         if (answers ? draws==Draws::first : draws!=Draws::first) continue;
@@ -209,8 +229,8 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         Counts totals;
         for (unsigned rank=0;rank<count;++rank) {
             auto reference=roster;
-            const unsigned selected=reference.Consume(rank);
-            Paths paths{draws,species==2 && (selected==0x1ccab || selected==0x1c62b)};
+            const unsigned selected=catalog ? entries[rank] : reference.Consume(rank);
+            Paths paths{draws,!catalog && species==2 && (selected==0x1ccab || selected==0x1c62b),catalog};
             if (paths.quiz) ++totals.quizzes;
             if (full_quiz) {
                 if (!paths.quiz) continue;
@@ -248,18 +268,21 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                   << (answers ? (draws==Draws::zero ? "zero" : "seeded") : "first")
                   << ", entries " << (full_quiz?totals.quizzes:count) << ", trials " << totals.runs
                   << ", direct " << totals.direct
-                  << ", after retry " << totals.retried << ", answers " << totals.accepted
+                  << ", after retry " << totals.retried << ", refusals " << totals.refused << ", answers " << totals.accepted
                   << ", non-first " << totals.alternate << '\n';
-        if (species==0 && answers) {
+        if (!catalog && species==0 && answers) {
             for (auto topic : {0x4565du,0x3a597u,0x2f4abu,0x2dd6au,0x2cd90u,0x2cabdu})
                 Check(totals.toro_reactions.count(topic)!=0,"Toro's second answer did not reach ASC 70 and a reply");
             if (draws==Draws::seeded)
                 Check(totals.toro_reactions.count(0x45a48)!=0,"Missing seeded reply in topic 45A48");
         }
-        if (draws==Draws::seeded && (species==1 || species==3))
+        if (catalog && species==1)
+            Check(totals.robo_prompts.count(0x6260d) && totals.robo_prompts.count(0x62741),
+                  "Missing word prompt in the first-day catalog");
+        if (!catalog && draws==Draws::seeded && (species==1 || species==3))
             Check(totals.joined_lines==(species==1?3u:1u),"A joined message path was skipped");
-        complete=complete && totals.direct+totals.retried==totals.runs &&
-            (!answers || (totals.alternate && totals.runs>count)) && totals.quizzes==(species==2?2u:0u);
+        complete=complete && totals.direct+totals.retried+totals.refused==totals.runs &&
+            (!answers || (totals.alternate && totals.runs>count)) && totals.quizzes==(!catalog && species==2?2u:0u);
     }
-    Check(complete,"Incomplete source fallback roster");
+    Check(complete,"Incomplete conversation suite");
 }

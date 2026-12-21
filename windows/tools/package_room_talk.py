@@ -9,7 +9,7 @@ import struct
 from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
-from package_room_common_topic import collect_named_contacts, named_contact_labels
+from package_room_common_topic import collect_named_contacts, named_contact_labels, robo_hour_callbacks
 
 
 def project_toro_intro(bits, boot):
@@ -305,7 +305,7 @@ def project_robo_intro(bits, boot):
     require(g(0x17)>>28==5, "Expected ROBO speech suffix")
     suffix = text(g(0x17)&0xfffffff)
     sets = line_break_sets(boot)
-    out = bytearray(struct.pack("<4s6H", b"RRI6", len(blocks),len(offsets),len(phrases),
+    out = bytearray(struct.pack("<4s6H", b"RRI7", len(blocks),len(offsets),len(phrases),
                                 len(suffix),*(len(v) for v in sets))) + suffix + b"".join(sets)
     for pc, raw in sorted(blocks.items()):
         out.extend(struct.pack("<II", pc,len(raw))+raw)
@@ -317,6 +317,7 @@ def project_robo_intro(bits, boot):
         out.extend(struct.pack(f"<{len(refs)}I",*refs))
     out.extend(struct.pack("<13I", *scheduled, *departure, *reunion, *extended_eve, *extended_final,
                            *(word & 0xfffffff for word in reactions)))
+    out.extend(struct.pack("<13I", *robo_hour_callbacks(bits,h)))
     write_contact_labels(out,labels,boot)
     return bytes(out)
 

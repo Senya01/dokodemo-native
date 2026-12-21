@@ -274,7 +274,7 @@
           "id": "story-robo",
           "status": "basic",
           "title": "Robo's story",
-          "detail": "Tests covered the introduction, both penultimate days with Kuro, ordinary day 14 departure, extension, return and day 24 farewell. A cold load after farewell opened the empty room and vocabulary.",
+          "detail": "Tests covered the introduction, both penultimate days with Kuro, day 14 departure, extension, return and day 24 farewell. A cold load opened the empty room and vocabulary. The 72-row event table has 113 callbacks exercised directly with two draw policies and empty editor cancellation.",
           "evidence": "docs/PROGRESS.md"
         },
         {

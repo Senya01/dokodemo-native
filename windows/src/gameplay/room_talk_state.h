@@ -217,6 +217,7 @@ private:
     struct Frame { unsigned resume; std::vector<Value> locals; unsigned indirect_topic; };
     Phase phase_=Phase::unsupported;
     std::map<unsigned,std::vector<unsigned char>> code_;
+    std::vector<unsigned> catalog_callbacks_;
     std::map<unsigned,std::string> pool_;
     std::string nil_inline_text_;
     std::map<unsigned,std::vector<unsigned>> predicates_;

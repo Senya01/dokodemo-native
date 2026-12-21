@@ -201,6 +201,9 @@ if(BUILD_TESTING)
         add_test(NAME game-room-talk-roster COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --fallback-all)
+        add_test(NAME game-robo-catalog COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --catalog 1)
         set(actor_id 0)
         foreach(actor IN ITEMS toro robo usagi inu kaeru)
             add_test(NAME game-${actor}-answers COMMAND "${Python3_EXECUTABLE}" -B

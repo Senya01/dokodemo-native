@@ -67,6 +67,12 @@ bool RoomTopicTable::Load(const std::filesystem::path& directory, Actor actor,
     return true;
 }
 
+std::vector<unsigned> RoomTopicTable::Callbacks() const {
+    std::vector<unsigned> result;
+    for (const auto& row:rows_) result.insert(result.end(),row.entries.begin(),row.entries.end());
+    return result;
+}
+
 bool RoomActivityEvent::Load(const std::filesystem::path& directory, std::uint32_t packed_birthday,
                              std::string& error,RoomTopicTable::Actor actor) {
     *this = {};
