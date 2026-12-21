@@ -6,10 +6,43 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
+
+from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
 ACTORS = ("toro", "robo", "usagi", "inu", "kaeru")
+
+
+def run_letter(test, media, source, index, live, report=None):
+    """Run one controlled sender/recipient event against a private copy of a slot."""
+    name = ACTORS[index]
+    mode = "live" if live else "cold"
+    operation = "--return-letter-live" if live else "--return-letter-slot"
+    answer = (index + int(live)) % 2
+    expected = snapshot(source)
+    require(expected.keys() == set(FILES), "The letter source slot is incomplete")
+    with TemporaryDirectory(prefix=f"letter-{name}-", dir=media.parent) as directory:
+        install = Path(directory)
+        shutil.copytree(media / "assets", install / "assets", copy_function=os.link)
+        donor = install / "input" / SLOT
+        shutil.copytree(source, donor)
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        result = subprocess.run([test, install, operation, donor, str(answer)], timeout=900,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=flags)
+        if report:
+            (report / f"{name}-{mode}.log").write_bytes(result.stdout)
+        else:
+            sys.stdout.buffer.write(result.stdout)
+            sys.stdout.buffer.flush()
+        require(snapshot(donor) == snapshot(source) == expected, "Letter test changed its input")
+        prefix = f"Letter actor {index} {mode} choice {answer+1} descriptor ".encode()
+        passed = (result.returncode == 0 and result.stdout.count(prefix) == 1 and
+                  b" saved and cold-resumed without replay" in result.stdout and
+                  snapshot(install / "savedata" / SLOT).keys() == set(FILES))
+    print(f"{name} {mode} {'PASS' if passed else 'FAIL'}", flush=True)
+    return passed
 
 
 def main():
@@ -32,21 +65,7 @@ def main():
 
     def run(case):
         index, live = case
-        name = ACTORS[index]
-        mode = "live" if live else "cold"
-        operation = "--return-letter-live" if live else "--return-letter-slot"
-        answer = (index + int(live)) % 2
-        with TemporaryDirectory(prefix=f"letter-{name}-", dir=media.parent) as directory:
-            install = Path(directory)
-            shutil.copytree(media / "assets", install / "assets", copy_function=os.link)
-            flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-            result = subprocess.run([test, install, operation, slots[index], str(answer)],
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=flags)
-        (args.report / f"{name}-{mode}.log").write_bytes(result.stdout)
-        expected = f"Letter actor {index} {mode} choice {answer+1} descriptor ".encode()
-        passed = result.returncode == 0 and expected in result.stdout
-        print(f"{name} {mode} {'PASS' if passed else 'FAIL'}", flush=True)
-        return passed
+        return run_letter(test, media, slots[index], index, live, args.report)
 
     cases = [(i, live) for live in (False, True) for i in range(len(ACTORS))]
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:

@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from test_room_contact_save import check
+from test_room_return_letters import run_letter
 from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
@@ -72,7 +73,9 @@ def main():
     parser.add_argument("package", type=Path)
     parser.add_argument("actor", type=int, choices=range(5))
     parser.add_argument("--toro", type=Path, help="Toro's separate title and room test executable")
-    parser.add_argument("--invitations", action="store_true", help="Check prompted, timed contacts")
+    route = parser.add_mutually_exclusive_group()
+    route.add_argument("--invitations", action="store_true", help="Check prompted, timed contacts")
+    route.add_argument("--letters", action="store_true", help="Check cold and live return letters")
     args = parser.parse_args()
     if os.name != "nt" or os.environ.get("DOKODEMO_TEST_AUDIO") != "null":
         parser.error("Windows and DOKODEMO_TEST_AUDIO=null are required")
@@ -81,13 +84,18 @@ def main():
     test, package = (p.resolve(strict=True) for p in (args.test, args.package))
     with TemporaryDirectory(prefix="room-continuity-", dir=package.parent) as temp:
         start, same, later, boot, live = [Path(temp) / phase for phase in ("start", "same", "later", "boot", "live")]
-        for install in ((start,) if args.invitations else (start, same, later, boot, live)):
+        for install in ((start,) if args.invitations or args.letters else (start, same, later, boot, live)):
             shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
         if args.toro:
             subprocess.run([args.toro, start, "lesson", "before"], check=True, timeout=600,
                            creationflags=subprocess.CREATE_NO_WINDOW)
         else:
             word = check(test, start, "--contact-save-write", b"saved_contact_word", args.actor)
+        if args.letters:
+            for in_room in (False, True):
+                require(run_letter(test, package, start / "savedata" / SLOT, args.actor, in_room),
+                        "The saved letter did not return to activity")
+            return
         if args.invitations:
             return invitations(test, package, temp, start, args.actor)
         session(test, same, start, False, 12 if args.actor == 1 else 0, bool(args.toro))

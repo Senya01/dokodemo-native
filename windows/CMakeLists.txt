@@ -234,15 +234,17 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --fallback-all)
         set(actor_id 0)
         foreach(actor IN ITEMS toro robo usagi inu kaeru)
-            set(invitation_options --invitations)
+            set(contact_options)
             if(actor_id EQUAL 0)
-                list(APPEND invitation_options --toro "$<TARGET_FILE:room-contact-tests>")
+                list(APPEND contact_options --toro "$<TARGET_FILE:room-contact-tests>")
             endif()
-            add_test(NAME game-${actor}-room-invitations COMMAND "${Python3_EXECUTABLE}" -B
-                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
-                "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
-                "${actor_id}" ${invitation_options})
-            set_tests_properties(game-${actor}-room-invitations PROPERTIES LABELS "extended" TIMEOUT 3600)
+            foreach(route IN ITEMS invitations letters)
+                add_test(NAME game-${actor}-room-${route} COMMAND "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
+                    "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+                    "${actor_id}" --${route} ${contact_options})
+                set_tests_properties(game-${actor}-room-${route} PROPERTIES LABELS "extended" TIMEOUT 3600)
+            endforeach()
             add_test(NAME game-${actor}-invitation-answers COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>"
