@@ -46,9 +46,21 @@ def room_motion_effect_media(root):
     return files
 
 
-def post_profile_media(root):
+def post_profile_media(root, boot):
     room = BparArchive(root.payload(root.by_name("BG_ROOM.BPM")))
-    clips = ["TUZURA_BIG_OPEN", "TUZURA_SMALL_OPEN", "FUSUMA_ON", "FUSUMA_OFF"] + [f"LIGHT{i:02}" for i in range(1, 8)] + ["LIGHT_ON", "TV_ON", "TV_OFF"]
+    # ASC parameter 10 indexes pairs of pointers at DATA+198. Keep the
+    # original clip numbers for the existing TV, doorway and light controls.
+    ph, = struct.unpack("<I", boot.read(28, 4))
+    code, data = [struct.unpack("<I", boot.read(ph + i*32 + 4, 4))[0] for i in range(2)]
+    pairs = []
+    for i, expected in enumerate(("TV", "FUSUMA", "REIZOKO", "TOILET")):
+        pointers = struct.unpack("<4I", boot.read(data + 0x198 + i*16, 16))
+        names = [boot.read(code + ptr, 24).split(b"\0")[0].decode("ascii").upper() for ptr in pointers]
+        require(names == [f"{expected}_{key}.DAK" for key in ("ON", "OFF", "OFF", "ON")],
+                "Unexpected scene motion pair")
+        pairs.append([name[:-4] for name in names[:2]])
+    clips = (["TUZURA_BIG_OPEN", "TUZURA_SMALL_OPEN", *pairs[1]] +
+             [f"LIGHT{i:02}" for i in range(1, 8)] + ["LIGHT_ON", *pairs[0], *pairs[2], *pairs[3]])
     files = room_motion_effect_media(root)
     # The five shipped character scripts use the same date-ranged scene0
     # registration table. Singleton resource AA (wall), AB (carpet) lead

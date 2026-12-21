@@ -112,7 +112,7 @@ def game_media(iso: Iso9660, modules: list[dict]) -> dict[Path, tuple[Region, st
     files.update(scene_media(common, "GUI/TRC/TRC.CB2A", "trc-textures.bin",
                              "ee9fedd4cbf141814dbd01b4edd99aa66c88f0eb88d4079212ce300d5fe52c33",
                              "eb91b97daa8d9ad7ed3c23c5c79bc9c9df35a08495df9a46748a85d788797be6"))
-    files.update(post_profile_media(root))
+    files.update(post_profile_media(root, boot))
     files.update(cold_room_actor_media(root, boot))
     files.update(room_effects(iso, files))
     files.update(room_music(iso))

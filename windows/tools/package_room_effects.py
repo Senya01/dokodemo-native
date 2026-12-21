@@ -65,7 +65,9 @@ def room_effects(iso, files):
                 continue
             seq, = matches
             if bank != 5:
-                controller_level = 3200
+                # All five actors use the louder group 4 note in the timed
+                # room motion. Group 3 note 25 has its own, lower level.
+                controller_level = 3520 if (group, index) == (4, 25) else 3200
             elif group == 2 and index in (0, 1):
                 controller_level = 3840  # SE_SYS notes selected by KURO's DAKs.
             else:

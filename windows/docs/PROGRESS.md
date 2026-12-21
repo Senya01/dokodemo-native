@@ -182,6 +182,12 @@ The continuity group also starts a second copy of the first-day slot at 23:59, m
 
 The Toro and Robo catalog tests exercise day groups, penultimate-day selection and first versus repeat attempts over both 14- and 24-day stays. They compare selection and random draw order with independent calls to the loaded table, then run all 21 Toro and 20 Robo penultimate callbacks with controlled choices. A successful answer updates the stored progress flag. The controls supply the earlier visit flags. A full day of unattended room time is a separate scenario.
 
+## Timed room actions
+
+The room, lamp and contact handlers share the posture wait used by all five actors. Run `game-room-timed-actions` after rebuilding media from your disc. The test holds the introduction past both action deadlines, checks the actual start and return of command 162 followed by 168 or 171, and checks the sequence of eight object commands on both paths for every actor. It also checks that a ready signal from another motion cannot release the current wait.
+
+The test draws both endpoints of the sliding door and refrigerator with a fixed room camera. For the inner door the sliding door is already open and the camera is at its right limit. These checks cover visible changes in the Windows renderer. They do not establish frame accuracy against the PSP. A due contact prompt has a different owner from these two action timers.
+
 ## Open coverage
 
 Continuous routes across all characters and optional branches remain unverified. Some special branches remain open. Physical controller input, peer compatibility with a PSP and byte-accurate matching outside individually recorded checks remain unverified. The [Windows build guide](../README.md) describes the checks available with locally prepared media.

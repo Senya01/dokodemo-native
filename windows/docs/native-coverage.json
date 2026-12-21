@@ -314,14 +314,14 @@
           "id": "room-activity",
           "status": "basic",
           "title": "Autonomous activities",
-          "detail": "The current context selects a command. The actor starts, finishes and begins a new activity cycle.",
+          "detail": "The actor starts and completes selected activities. All five actors also handle two timed home actions with both alternatives, changing the sliding door, inner door and fridge during playback.",
           "evidence": "docs/PROGRESS.md"
         },
         {
           "id": "room-time",
           "status": "basic",
           "title": "Calendar, lighting and daily events",
-          "detail": "The game uses its clock and season and processes day rollover. A Windows run crossed midnight without changing system time.",
+          "detail": "A Windows run crossed midnight without changing system time. In controlled tests all five actors resume conversations, accept a cancelled lesson and save after a live transition from 23:59 to 00:00.",
           "evidence": "docs/PROGRESS.md"
         },
         {

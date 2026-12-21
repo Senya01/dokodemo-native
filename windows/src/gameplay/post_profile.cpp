@@ -224,10 +224,8 @@ struct PostProfile::Data {
     bool scheduled_camera_held = false;
     RoomMotionEffects motion_effects;
     unsigned season = 0;
-    std::optional<unsigned> television_clip;
-    std::uint32_t television_time = 0;
-    std::uint32_t light_time = 0, lamp_time = 0, paired_time = 0, door_time = 0;
-    std::optional<unsigned> door_clip;
+    RoomObjectMotions room_objects;
+    std::uint32_t light_time = 0, lamp_time = 0, paired_time = 0;
     bool music = false;
     RoofScene roof;
     RoofSigns signs;
@@ -1010,9 +1008,8 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
     } else {
         destination={};
         // Restore the room's own scene controls. Its mesh stays resident during the outing.
-        television_clip.reset();
-        door_clip.reset();
-        paired_time = lamp_time = door_time = 0;
+        room_objects={};
+        paired_time = lamp_time = 0;
     }
     const auto* placement=OutingScene::Supports(*request) ? &destination.Placement() : nullptr;
     if (!actor.AdoptScene(*request,placement)) throw std::runtime_error("Outing actor placement failed");
@@ -1073,8 +1070,11 @@ void PostProfile::Data::AdvanceRoomActivity(uint32_t minute, unsigned period, re
                                   actor.source_field50(), actor.source_field5c(), actor.source_flag25a(),
                                   actor.started_activity(), actor.command_ready(),scene, talk.outing_return_deadline()};
     activity.Advance(minute, frame, rng);
-    if (const auto command = activity.lamp_command(); command && !actor.RequestRoomControl(*command))
-        activity.RefuseLampCommand();
+    if (activity.interrupt_requested() && !actor.InterruptCommand()) activity.RefuseControl();
+    if (const auto command=activity.control_command()) {
+        if (!actor.RequestRoomControl(*command)) activity.RefuseControl();
+        else DepartureEvent("room-control-request",{{"command",int(*command)}});
+    }
     if (const auto mood = activity.mood_write()) {
         talk.SetMood(*mood);
         actor.SetMood(*mood);
@@ -1607,14 +1607,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     }
     const auto secondary_pair=secondary_visible ? secondary_actor->scene_pair_requested() : -1;
     const auto pair = secondary_pair >= 0 ? secondary_pair : actor.scene_pair_requested();
-    if (pair == 2 || pair == 3) {
-        door_clip = unsigned(pair);
-        door_time = 0;
-    }
-    if (pair == 0 || pair == 1) {
-        television_clip = 12u + unsigned(pair);
-        television_time = 0;
-    }
+    if (pair>=0) room_objects.Select(unsigned(pair));
     if (!scheduled_camera_held)
         camera.Move(actor.position(), actor.zoom_requested() || conversation.close_camera() || scheduled_camera==1u,
                     return_wide || departure_wide || conversation.wide_camera() || scheduled_camera==0u);
@@ -1624,9 +1617,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     const auto time = actor.light_on() ? lamp_time : light_time;
     std::vector<std::pair<unsigned, std::uint32_t>> clips{
         {seasonal_clip, time}, {1, paired_time}, {0, paired_time}};
-    if (door_clip) clips.emplace_back(*door_clip, door_time);
-    if (television_clip)
-        clips.emplace_back(*television_clip, television_time);
+    room_objects.Append(clips);
     RoomLighting lighting;
     const bool measuring = report_view && travel_cover == TravelCover::inactive && !switching &&
                            radius == std::hypot(240.5f,136.5f);
@@ -1723,13 +1714,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         }
     }
     paired_time = std::min(paired_time + 160, std::max(background.Duration(0), background.Duration(1)));
-    if (door_clip) door_time = std::min(door_time + 160, background.Duration(*door_clip));
-    if (television_clip) {
-        const auto duration = background.Duration(*television_clip);
-        if (!duration) throw std::runtime_error("Missing room television animation");
-        television_time = *television_clip == 12 ? (television_time + 160) % duration
-                                                : std::min(television_time + 160, duration);
-    }
+    room_objects.Advance(background);
     if (actor.light_on())
         lamp_time = std::min(lamp_time + 160, background.Duration(11));
     // 89ACC with delta 160 and seasonal speed 30 advances one DAK time unit.

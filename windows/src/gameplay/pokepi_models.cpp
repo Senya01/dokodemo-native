@@ -897,6 +897,30 @@ bool RoomMesh::DirectActorRoute(const XY& from,const XY& to) const {
 uint32_t RoomMesh::Duration(unsigned clip) const {
     return data_ && clip<data_->mesh.clips.size() ? data_->mesh.clips[clip].tracks.durationWord : 0;
 }
+
+void RoomObjectMotions::Select(unsigned value) {
+    // Pairs in the packed background are TV, sliding door, fridge and toilet.
+    constexpr unsigned first[]{12,2,14,16};
+    const unsigned pair=value/2;
+    if (pair>=std::size(first)) throw std::invalid_argument("Unknown background motion pair");
+    objects_[pair]={first[pair]+(value&1u),0};
+}
+
+void RoomObjectMotions::Append(std::vector<std::pair<unsigned,std::uint32_t>>& clips) const {
+    for (unsigned index:{1u,0u,2u,3u}) {
+        const auto& motion=objects_[index];
+        if (motion.clip) clips.emplace_back(motion.clip,motion.time);
+    }
+}
+
+void RoomObjectMotions::Advance(const RoomMesh& background) {
+    for (auto& motion:objects_) {
+        if (!motion.clip) continue;
+        const auto duration=background.Duration(motion.clip);
+        if (!duration) throw std::runtime_error("Missing room motion "+std::to_string(motion.clip));
+        motion.time=motion.clip==12 ? (motion.time+160)%duration : std::min(motion.time+160,duration);
+    }
+}
 std::vector<std::pair<unsigned,uint32_t>> RoomMesh::SoundKeys(unsigned clip) const {
     std::vector<std::pair<unsigned,uint32_t>> keys;
     for (const auto &object : data_->mesh.clips.at(clip).tracks.objects) {

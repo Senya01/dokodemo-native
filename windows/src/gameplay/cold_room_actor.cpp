@@ -208,8 +208,9 @@ bool ColdRoomActor::RequestActivity(unsigned command) {
     return activity_ids_.count(command) && QueueCommand(command);
 }
 bool ColdRoomActor::RequestRoomControl(unsigned command) {
-    return (command == 153 || command == 154 || command == 157) && commands_.count(command) &&
-           QueueCommand(command);
+    if (command>=144 && command<=152) return RequestConversationControl(command);
+    return (command==153 || command==154 || command==157 || command==162 || command==168 || command==171) &&
+           commands_.count(command) && QueueCommand(command);
 }
 bool ColdRoomActor::RequestConversationControl(unsigned command) {
     // A newly offered VM script issues its own B1D4 request. B1D4 writes
@@ -355,7 +356,7 @@ bool ColdRoomActor::Parameter(uint32_t key, uint32_t value) {
         lamp_write_ = light_;
         return true;
     case 10:
-        if (value > 3)
+        if (value > 7)
             return false;
         scene_pair_ = int(value);
         return true;
@@ -478,7 +479,8 @@ bool ColdRoomActor::Advance(std::optional<uint32_t> calendar_minute) {
             case 0x8030: {
                 const auto parameter = words.at(cursor_++), value = words.at(cursor_++);
                 if (!Parameter(parameter, value))
-                    return false;
+                    throw std::runtime_error("Unhandled actor parameter "+std::to_string(parameter)+
+                                             " value "+std::to_string(value));
                 if (parameter != 10)
                     return true;
                 break;

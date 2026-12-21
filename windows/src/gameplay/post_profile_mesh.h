@@ -85,4 +85,16 @@ class RoomMesh {
     struct Data;
     std::shared_ptr<const Data> data_;
 };
+
+// ASC parameter 10 selects one side of a motion pair. Commands for another
+// object leave the first object's playback position alone.
+class RoomObjectMotions {
+public:
+    void Select(unsigned value);
+    void Append(std::vector<std::pair<unsigned,std::uint32_t>>& clips) const;
+    void Advance(const RoomMesh& background);
+private:
+    struct Motion { unsigned clip=0; std::uint32_t time=0; };
+    std::array<Motion,4> objects_{};
+};
 } // namespace dokodemo::gameplay

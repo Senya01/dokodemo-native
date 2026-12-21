@@ -1,5 +1,6 @@
 #pragma once
 #include "room_activity_selector.h"
+#include "room_conversation_flow.h"
 #include "ksc_save_graph.h"
 #include <array>
 
@@ -30,7 +31,7 @@ struct RoomActivityFrame {
 class RoomActivityPhase {
 public:
     enum class State { unloaded, introduction, return_wait, select, wait_actor, resume_actor, pause,
-                       lamp_control, lamp_posture, wait_lamp_actor, resume_lamp_actor, ordinary, other_source_path,
+                       prepare_control, wait_control, resume_control, ordinary, other_source_path,
                        return_home };
     // 1B34 returns whether the daily reset callbacks should run.
     bool RegisterDay(std::uint32_t minute);
@@ -54,8 +55,9 @@ public:
     void ReturnToRoom(std::uint32_t minute, int mood, recovered::RngNativeOwner& rng,
                       bool reset_contact_timer = true);
     void Advance(std::uint32_t minute, const RoomActivityFrame& frame, recovered::RngNativeOwner& rng);
-    std::optional<unsigned> lamp_command() const { return lamp_request_; }
-    void RefuseLampCommand();
+    std::optional<unsigned> control_command() const { return control_request_; }
+    bool interrupt_requested() const { return interrupt_; }
+    void RefuseControl();
     void FinishSelection(const RoomActivityInputs& inputs, const RoomActivitySelection& choice,
                          bool accepted, recovered::RngNativeOwner& rng);
     State state() const { return state_; }
@@ -72,15 +74,21 @@ private:
     std::optional<std::uint32_t> registered_midnight_;
     std::uint32_t next_event_ = 0, sleep_ = 0, quiet_ = 0, long_action_ = 0, short_action_ = 0;
     unsigned entry_delay_ = 0, alternate_pc_ = 0;
-    bool first_after_cleanup_ = false, wanted_lamp_ = false, lamp_actor_started_ = false;
-    unsigned lamp_actor_ = 0;
-    std::optional<unsigned> lamp_request_;
+    enum class Control { light, long_action, short_action };
+    Control control_=Control::light;
+    RoomPosture posture_;
+    bool first_after_cleanup_=false, wanted_lamp_=false, control_started_=false, interrupt_=false;
+    std::uint32_t rest_sample_=0;
+    unsigned control_actor_=0, control_site_=0;
+    std::optional<unsigned> control_request_;
     std::optional<unsigned> first_started_;
     std::optional<int> mood_write_;
-    void CheckRoomTurn(std::uint32_t minute, const RoomActivityFrame& frame);
-    void PrepareLamp(std::uint32_t minute, const RoomActivityFrame& frame);
-    void RequestLampActor(unsigned command);
-    void CheckRest(std::uint32_t minute, int mood, unsigned mood_age, unsigned scene = 0);
+    void CheckRoomTurn(std::uint32_t minute, const RoomActivityFrame& frame, recovered::RngNativeOwner& rng);
+    void StartControl(Control control, std::uint32_t now, const RoomActivityFrame& frame, recovered::RngNativeOwner& rng);
+    void PrepareControl(std::uint32_t now, const RoomActivityFrame& frame, recovered::RngNativeOwner& rng);
+    void RequestControl(unsigned command, unsigned site);
+    void CheckRest(std::uint32_t now, const RoomActivityFrame& frame, recovered::RngNativeOwner& rng);
+    void FinishRest(int mood, unsigned mood_age);
     void StartPause(recovered::RngNativeOwner& rng);
     void ResetRestTimes(std::uint32_t minute, int mood, recovered::RngNativeOwner& rng);
     void OtherPath(unsigned pc);

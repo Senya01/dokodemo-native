@@ -149,7 +149,8 @@ bool RoomActivityPhase::BeginOrdinary() {
     // The event's 8DA49 (KSC 1C) unwinds the suspended VM wait to
     // the enclosing loop. It has no actor opcode of its own.
     current_.remaining_ticks = 0;
-    lamp_request_.reset();
+    control_request_.reset();
+    interrupt_=false;
     state_ = State::ordinary;
     return true;
 }
@@ -191,7 +192,8 @@ void RoomActivityPhase::OtherPath(unsigned pc) {
 void RoomActivityPhase::Advance(std::uint32_t now, const RoomActivityFrame& frame,
                                 recovered::RngNativeOwner& rng) {
     mood_write_.reset();
-    lamp_request_.reset();
+    control_request_.reset();
+    interrupt_=false;
     switch (state_) {
     case State::return_wait:
         if (--entry_delay_) return;
@@ -212,18 +214,22 @@ void RoomActivityPhase::Advance(std::uint32_t now, const RoomActivityFrame& fram
         // 1E768 wakes the suspended caller. The next scheduler update
         // resumes at 1384B before 2919 can consume the random draw.
         return StartPause(rng);
-    case State::lamp_control:
-    case State::lamp_posture:
-        return PrepareLamp(now, frame);
-    case State::wait_lamp_actor:
-        if (frame.started == lamp_actor_) lamp_actor_started_ = true;
-        if (lamp_actor_started_ && frame.ready) state_ = State::resume_lamp_actor;
+    case State::prepare_control:
+        return PrepareControl(now,frame,rng);
+    case State::wait_control:
+        if (frame.started==control_actor_) control_started_=true;
+        if (control_started_ && frame.ready) state_=State::resume_control;
         return;
-    case State::resume_lamp_actor:
-        // 8D862 releases 8D7DA with true. Its caller then waits for 157.
-        // After the second return it resumes at 13893, past the daylight test.
-        if (lamp_actor_ != 157) return RequestLampActor(157);
-        return CheckRest(now, frame.mood, frame.mood_age);
+    case State::resume_control:
+        if (control_==Control::light) {
+            if (control_actor_!=157) return RequestControl(157,0x1388b);
+            return CheckRest(now,frame,rng);
+        }
+        // 1380A uses the time sampled at 136AA before ASC162. The new
+        // deadline, in contrast, is relative to the actual return time.
+        if (control_==Control::long_action && rest_sample_>=short_action_)
+            return StartControl(Control::short_action,now,frame,rng);
+        return FinishRest(frame.mood,frame.mood_age);
     case State::pause:
         if (--current_.remaining_ticks) return;
         // 13856 -> 138A9 -> 8DEEA -> 8E067 restores the loop frame.
@@ -233,10 +239,11 @@ void RoomActivityPhase::Advance(std::uint32_t now, const RoomActivityFrame& fram
     default:
         return;
     }
-    CheckRoomTurn(now, frame);
+    CheckRoomTurn(now,frame,rng);
 }
 
-void RoomActivityPhase::CheckRoomTurn(std::uint32_t now, const RoomActivityFrame& frame) {
+void RoomActivityPhase::CheckRoomTurn(std::uint32_t now, const RoomActivityFrame& frame,
+                                      recovered::RngNativeOwner& rng) {
     // Cold event switches 9A78/9A7A are false. A changed calendar day
     // re-enters 1B34's daily event owner.
     if (StartOfDay(now) != registered_midnight_) return OtherPath(0x1b34);
@@ -247,52 +254,61 @@ void RoomActivityPhase::CheckRoomTurn(std::uint32_t now, const RoomActivityFrame
             return;
         }
         // 8D7DA returns false for the nonzero place type. 1387B skips 157.
-        return CheckRest(now, frame.mood, frame.mood_age, frame.scene);
+        return CheckRest(now,frame,rng);
     }
     wanted_lamp_ = frame.period < 1 || frame.period > 3;
-    if (!Sleeping(frame.mood) && wanted_lamp_ != frame.lamp) {
-        state_ = State::lamp_control;
-        return PrepareLamp(now, frame);
-    }
-    CheckRest(now, frame.mood, frame.mood_age);
+    if (!Sleeping(frame.mood) && wanted_lamp_ != frame.lamp)
+        return StartControl(Control::light,now,frame,rng);
+    CheckRest(now,frame,rng);
 }
 
-void RoomActivityPhase::PrepareLamp(std::uint32_t now, const RoomActivityFrame& frame) {
-    // 8D5D2 waits one tick and re-reads GAME45 until ASC+25A clears.
-    if (state_ == State::lamp_control && frame.locked) return;
-    state_ = State::lamp_posture;
-    // Cases 0/1: if GAME27 is zero and the caller asked for 1, 8D61F
-    // and 8D64B return directly. Other postures have their own ASCs.
-    switch (frame.posture) {
-    case 0:
-    case 1:
-        if (frame.interrupt) return OtherPath(0x8d5c1); // GAME26 and its interruption handler
-        if (frame.lamp == wanted_lamp_) return CheckRest(now, frame.mood, frame.mood_age);
-        // GAME40 is re-read at 8D82F. Camera request 2962(0) is
-        // suppressed by 296B in this already-wide room.
-        return RequestLampActor(wanted_lamp_ ? 153 : 154);
-    case 3: return OtherPath(0x8d662);
-    case 4: return OtherPath(0x8d6af);
-    case 5: return OtherPath(0x8d6e6);
-    case 7: return OtherPath(0x8d71d);
-    default:
-        // 8D75D/8D76C waits for a change and re-enters the posture switch.
+void RoomActivityPhase::StartControl(Control control, std::uint32_t now, const RoomActivityFrame& frame,
+                                     recovered::RngNativeOwner& rng) {
+    control_=control;
+    if (control==Control::long_action) long_action_=now+Between(30,240,rng); // 137EB
+    if (control==Control::short_action) short_action_=now+Between(30,60,rng); // 13815
+    state_=State::prepare_control;
+    posture_.Begin(1);
+    PrepareControl(now,frame,rng);
+}
+
+void RoomActivityPhase::PrepareControl(std::uint32_t now, const RoomActivityFrame& f,
+                                       recovered::RngNativeOwner& rng) {
+    if (!posture_.Advance({f.lamp,f.locked,f.posture,f.interrupt,f.period,f.mood,f.started,f.ready,f.scene})) {
+        interrupt_=posture_.interrupt();
+        control_request_=posture_.command();
+        control_site_=interrupt_ ? 0x8d5c1 : 0x8d524+posture_.site_offset();
         return;
     }
+    switch (control_) {
+    case Control::light:
+        if (f.lamp==wanted_lamp_) return CheckRest(now,f,rng);
+        return RequestControl(wanted_lamp_ ? 153 : 154,wanted_lamp_ ? 0x8d851 : 0x8d85d);
+    case Control::long_action:
+        // In the wide home room CT2871 is already 0, so 206D(0,true)
+        // returns before GAME80. The caller waits for the real ASC.
+        return RequestControl(162,0x13801);
+    case Control::short_action:
+        // G9692 has the two checked entries in this order.
+        return RequestControl(rng.NextC3234()%2 ? 171 : 168,0x1382a);
+    }
 }
 
-void RoomActivityPhase::RequestLampActor(unsigned command) {
-    lamp_request_ = lamp_actor_ = command;
-    lamp_actor_started_ = false;
-    state_ = State::wait_lamp_actor;
+void RoomActivityPhase::RequestControl(unsigned command,unsigned site) {
+    control_request_=control_actor_=command;
+    control_site_=site;
+    control_started_=false;
+    state_=State::wait_control;
 }
 
-void RoomActivityPhase::RefuseLampCommand() {
-    if (lamp_request_)
-        OtherPath(lamp_actor_ == 153 ? 0x8d851 : lamp_actor_ == 154 ? 0x8d85d : 0x1388b);
+void RoomActivityPhase::RefuseControl() {
+    if (interrupt_ || control_request_) OtherPath(control_site_);
 }
 
-void RoomActivityPhase::CheckRest(std::uint32_t now, int mood, unsigned mood_age, unsigned scene) {
+void RoomActivityPhase::CheckRest(std::uint32_t now, const RoomActivityFrame& frame,
+                                  recovered::RngNativeOwner& rng) {
+    const auto scene=frame.scene;
+    int mood=frame.mood;
     const auto time = now % 1440;
     const bool quiet_hours = time >= 20 * 60 || time <= 8 * 60;
     const bool sleep_hours = time >= 21 * 60 || time <= 7 * 60;
@@ -309,11 +325,16 @@ void RoomActivityPhase::CheckRest(std::uint32_t now, int mood, unsigned mood_age
         if (mood == 3) return OtherPath(0x1379b);
         // 13798 returns false immediately for the other moods.
     } else if (scene == 0 && now >= long_action_) {
-        return OtherPath(0x137eb);
+        rest_sample_=now;
+        return StartControl(Control::long_action,now,frame,rng);
     } else if (scene == 0 && now >= short_action_) {
-        return OtherPath(0x13815);
+        return StartControl(Control::short_action,now,frame,rng);
     }
 
+    FinishRest(mood,frame.mood_age);
+}
+
+void RoomActivityPhase::FinishRest(int mood, unsigned mood_age) {
     if ((mood == 1 || mood == 2) && mood_age > 600)
         mood_write_ = 0; // 1357E -> 2151(0)
     // 13857's 5994 starts false. The cold introduction does not call

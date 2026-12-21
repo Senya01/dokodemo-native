@@ -50,7 +50,7 @@ void VerifyDepartureActor(ColdRoomActor actor) {
         auto local_rng = rng;
         const RoomActivityFrame frame{5, false, 0, 0, 1, 0, false, {}, false, 12, start + 5};
         for (unsigned t = 0; t < 60; ++t) phase.Advance(now, frame, local_rng);
-        Check(!phase.lamp_command(), "Roof turn requested the scene-zero lamp");
+        Check(!phase.control_command() && !phase.interrupt_requested(), "Roof turn requested a home control");
         if (now == start + 5) {
             Check(phase.state() == RoomActivityPhase::State::select, "Returned home exactly at deadline");
         } else {

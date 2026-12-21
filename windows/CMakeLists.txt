@@ -94,6 +94,8 @@ if(BUILD_TESTING)
         configure_cpp(post-profile-tests)
         target_link_libraries(post-profile-tests PRIVATE dokodemo-win32)
         add_test(NAME game-post-profile COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+        add_test(NAME game-room-timed-actions COMMAND post-profile-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --timed-actions)
         add_executable(room-contact-tests tools/room_contact_tests.cpp src/game/verify_startup_room.cpp)
         configure_cpp(room-contact-tests)
         target_link_libraries(room-contact-tests PRIVATE dokodemo-win32)

@@ -78,6 +78,22 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             invite_motion = global_word(row+1) & 0x0fffffff
         asc = parse_asc(member(group, species + "/" + species + ".ASC"))
         requests = {1, 5, 9, 153, 154, 157, 176, 178, invite_motion}
+        if actor < 5:
+            # The idle routine can play both the long and the short action
+            # before returning to the regular activity selector.
+            long_pc = (0x137fe, 0x14266, 0x13e05, 0x14890, 0x14381)[actor]
+            short_pc = long_pc + 0x22
+            require(at(long_pc, "81 a2 00") and at(long_pc+8, "0c 8b 23 00")
+                    and script[long_pc+3:long_pc+8] == script[walk+3:walk+8]
+                    and at(short_pc, "95") and at(short_pc+3, "80 02 8b 11 01 89 f4")
+                    and script[short_pc+10:short_pc+15] == script[walk+3:walk+8]
+                    and at(short_pc+15, "8b 23 00"), "Unexpected timed action dispatch")
+            pair, = struct.unpack_from("<H", script, short_pc+1)
+            commands = [global_word(pair+i) for i in range(3)]
+            require(commands == [0x90000002, 0x200000a8, 0x200000ab], "Unknown timed action alternatives")
+            requests.update((script[long_pc+1], commands[1] & 0x0fffffff, commands[2] & 0x0fffffff))
+            # 8D5D0 and the equivalent posture helper precede both actions.
+            requests.update((144, 145, 146, 147, 150, 151, 152))
         activity_ids = set()
         if actor == 1:
             instructions = parse_code(script_file)

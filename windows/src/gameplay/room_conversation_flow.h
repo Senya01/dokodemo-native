@@ -42,6 +42,23 @@ struct RoomConversationFrame {
     unsigned scene = 0;
 };
 
+// The same script handles posture changes for contact, lighting and timed activity.
+class RoomPosture {
+public:
+    void Begin(std::optional<unsigned> target);
+    bool Advance(const RoomConversationFrame& frame);
+    std::optional<unsigned> command() const { return request_; }
+    unsigned site_offset() const { return site_; }
+    bool interrupt() const { return interrupt_; }
+private:
+    enum class State { lock, read, interrupt, wait, compare };
+    State state_ = State::lock;
+    std::optional<unsigned> target_, request_;
+    unsigned saved_=0, current_=0, site_=0;
+    bool interrupt_=false, started_=false;
+    bool Request(unsigned command, unsigned site);
+};
+
 // NEKO 8DF10/8D8CB prepares the actor before dispatching the room event argument.
 class RoomConversationFlow {
 public:
@@ -66,18 +83,17 @@ public:
     void ReleaseBoundary();
     const RoomConversationSnapshot& snapshot() const { return snapshot_; }
 private:
-    enum class State { idle, begin, attention, lamp, face, posture, posture_case, interrupt_wait,
-                       posture_compare, posture_done, wait_actor, resume_actor,
+    enum class State { idle, begin, attention, lamp, face, posture, posture_done, wait_actor, resume_actor,
                        outside, approach_wait, zoom, zoom_wait, choose, playing, finished, boundary };
     State state_ = State::idle, after_posture_ = State::idle;
     RoomConversationSnapshot snapshot_;
     std::optional<unsigned> request_;
-    State on_ready_ = State::resume_actor;
-    unsigned current_command_ = 0, delay_ = 0, saved_posture_ = 0, request_site_ = 0;
+    RoomPosture posture_;
+    unsigned current_command_ = 0, delay_ = 0, request_site_ = 0;
     bool wanted_lamp_ = false, started_ = false, close_camera_ = false;
     bool wide_camera_ = false, start_approach_ = false;
     bool interrupt_requested_ = false;
     unsigned preparation_ = 0x8d524;
-    void AskActor(unsigned command, unsigned site, State on_ready = State::resume_actor);
+    void AskActor(unsigned command, unsigned site);
 };
 }

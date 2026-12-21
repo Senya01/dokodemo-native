@@ -200,35 +200,148 @@ void FirstActivityPhase() {
     phase = generate(start, start, start + 1440);
     Require(phase.alternate_pc() == 0x1b34, "Date change bypassed daily event processing");
     phase = generate(start, start, start, true);
-    Require(phase.lamp_command() == 154 && !phase.snapshot().serial, "Daylight failed to request light off");
+    Require(phase.control_command() == 154 && !phase.snapshot().serial, "Daylight failed to request light off");
     phase = {};
     phase.Enter(start, rng);
     phase.ReturnToRoom(start, 0, rng);
     const auto before_light = rng.Snapshot().seed;
     RoomActivityFrame locked{4, false, 0, 0, 1, 0, true, {}, false};
     for (unsigned i = 0; i < 79; ++i) phase.Advance(start, locked, rng);
-    Require(!phase.lamp_command() && phase.state() == State::lamp_control && !phase.snapshot().serial &&
+    Require(!phase.control_command() && phase.state() == State::prepare_control && !phase.snapshot().serial &&
             rng.Snapshot().seed == before_light, "Busy GAME45 owner was interrupted");
     // The owner may have changed the actual light while 8D5D0 waited.
     // 8D82F re-reads GAME40, with the original caller's local target.
     locked.locked = false;
     locked.lamp = true;
     phase.Advance(start, locked, rng);
-    Require(phase.state() == State::select && !phase.lamp_command() && rng.Snapshot().seed == before_light,
+    Require(phase.state() == State::select && !phase.control_command() && rng.Snapshot().seed == before_light,
             "Light already set by its owner was requested again");
     phase = {};
     phase.Enter(start, rng);
     phase.ReturnToRoom(start, 0, rng);
     RoomActivityFrame interruptible{4, false, 0, 0, 1, 1, false, {}, true};
     for (unsigned i = 0; i < 60; ++i) phase.Advance(start, interruptible, rng);
-    Require(phase.alternate_pc() == 0x8d5c1 && !phase.lamp_command(),
-            "Unimplemented GAME26 interruption was replaced with a lamp request");
+    Require(phase.interrupt_requested() && !phase.control_command(),
+            "GAME26 interruption was replaced with a lamp request");
     phase = generate(start, start + 241, start + 241);
-    Require(phase.alternate_pc() == 0x137eb, "3DF5 was incorrectly reset after a long introduction");
+    Require(phase.control_command() == 162, "3DF5 was incorrectly reset after a long introduction");
+    const auto long_due=start+241;
+    auto timed=[&](unsigned entered,bool ready) {
+        phase.Advance(long_due,{2,false,0,0,1,0,false,entered,ready},rng);
+    };
+    expected_rng=rng;
+    timed(157,true);
+    Require(phase.state()==State::wait_control && !phase.control_command(),
+            "Ready from an unrelated command released 162");
+    timed(162,false); timed(0,true);
+    Require(phase.state()==State::resume_control && !phase.control_command(),
+            "Expected one delayed return from 162");
+    timed(0,false);
+    expected_rng.NextC3234(); // Reset the short deadline before facing.
+    const auto short_asc=expected_rng.NextC3234()%2 ? 171u : 168u;
+    Require(phase.control_command()==short_asc && rng.Snapshot().seed==expected_rng.Snapshot().seed,
+            "Short action missed after 162 or consumed an extra random draw");
+    timed(short_asc,true); timed(0,false);
+    Require(phase.state()==State::select && !phase.control_command() && !phase.snapshot().serial,
+            "Timer actions must return to the same selection pass");
     phase = generate(start, start, start, false, 2, 1, 601);
     Require(phase.mood_write() == 0, "Expired 1357E mood was sent to selector");
     phase = generate(start, start, start, false, 2, 1, 600);
     Require(!phase.mood_write(), "Mood expiry did not preserve strict greater-than comparison");
+}
+
+void TimedBackground(const dokodemo::gameplay::RoomMesh& background) {
+    using namespace dokodemo::gameplay;
+    constexpr std::array<float,16> identity{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    constexpr float fy=3.7320508f, fx=fy*272.f/480.f, zs=10500.f/10300.f;
+    std::array<float,16> view{fx,0,0,0,0,0,zs,1,0,fy,0,0,0,-980*fy,4400*zs-2080000.f/10300,4400};
+    for (unsigned pair:{2u,4u,6u}) {
+        RoomObjectMotions motions;
+        // The second doorway is behind the first one. ASC162 opens
+        // the sliding door and takes the camera to the right of the room.
+        if (pair==6) {
+            motions.Select(2);
+            view[12]=-950.f*fx;
+        }
+        const auto frame=[&](unsigned trigger) {
+            motions.Select(trigger);
+            for (unsigned ticks=0;ticks<600;++ticks) motions.Advance(background);
+            std::vector<std::pair<unsigned,std::uint32_t>> clips{{4,0},{1,0},{0,0}};
+            motions.Append(clips);
+            const auto code=trigger==2 || trigger==3 ? trigger : trigger+10;
+            Require(clips.size()==(pair==6?5u:4u) && clips.back().first==code && clips.back().second==background.Duration(code),
+                    "Background control did not end in its own pose");
+            std::vector<std::uint8_t> vram(2*1024*1024);
+            const auto light=background.Lighting(clips);
+            Require(background.Draw(clips,identity,view,vram,0,&light),"Cannot draw room motion");
+            return vram;
+        };
+        auto on=frame(pair),off=frame(pair+1);
+        unsigned changed=0;
+        for (unsigned y=0;y<272;++y) for (unsigned x=0;x<480;++x) {
+            const unsigned p=4*(y*512+x);
+            if (!std::equal(on.begin()+p,on.begin()+p+3,off.begin()+p)) ++changed;
+        }
+        std::cout << "Timed room pair " << pair << " RGB changed " << changed << std::endl;
+        Require(changed!=0,"Background motion was invisible");
+    }
+}
+
+// Hold the opening sequence past both home deadlines. After room cleanup
+// re-arms the contact timer, both action timers are still due. Use the actual
+// control programs and wait for each matching start and completion.
+void NaturalTimedControls(const std::filesystem::path& game) {
+    using namespace dokodemo::gameplay;
+    using State=RoomActivityPhase::State;
+    constexpr unsigned entry=1440u*30+9*60, now=entry+241;
+    RoomMesh background;
+    std::string load_error;
+    if (!background.Load(game/"assets/game/post-profile/bg_room.bin",load_error,true))
+        throw std::runtime_error(load_error);
+    TimedBackground(background);
+    for (unsigned species=0;species<5;++species) {
+        for (const auto seed:{168u,218u}) {
+            ColdRoomActor actor;
+            std::string error;
+            if (!actor.Load(game,species,2,error)) throw std::runtime_error(error);
+            actor.EnterWithoutInvitation();
+            for (unsigned i=0;i<1000 && !actor.entrance_finished();++i)
+                Require(actor.Advance(now),"Missing timed room actor entrance");
+            Require(actor.entrance_finished(),"Room actor failed to settle before the timer test");
+            RoomActivityPhase phase;
+            dokodemo::recovered::RngNativeOwner rng;
+            rng.ApplyInitializerTimeT32(seed,1,"Home action clock fixture");
+            phase.Enter(entry,rng);
+            phase.ReturnToRoom(now,0,rng);
+            RoomObjectMotions motions;
+            std::vector<unsigned> issued,started,pairs;
+            for (unsigned i=0;i<3500 && phase.state()!=State::select;++i) {
+                if (!actor.Advance(now)) throw std::runtime_error(actor.error());
+                if (auto cmd=actor.started_activity()) started.push_back(*cmd);
+                if (const auto pair=actor.scene_pair_requested();pair>=0) {
+                    motions.Select(unsigned(pair));
+                    pairs.push_back(unsigned(pair));
+                }
+                motions.Advance(background);
+                phase.Advance(now,{2,actor.light_on(),0,0,actor.source_field50(),actor.source_field5c(),
+                                  actor.source_flag25a(),actor.started_activity(),actor.command_ready()},rng);
+                if (phase.interrupt_requested()) Require(actor.InterruptCommand(),"Timed action interrupt failed");
+                if (const auto cmd=phase.control_command()) {
+                    if (!actor.RequestRoomControl(*cmd))
+                        throw std::runtime_error("Missing timed control "+std::to_string(*cmd)+" for "+std::to_string(species));
+                    issued.push_back(*cmd);
+                }
+            }
+            const unsigned last=seed==168 ? 171 : 168;
+            std::cout << "Timed room actor " << species << " ASC";
+            for (unsigned command:started) std::cout << ' ' << command;
+            std::cout << " ready " << actor.command_ready() << std::endl;
+            Require(issued==std::vector<unsigned>{162,last} && started==issued &&
+                    phase.state()==State::select && !phase.snapshot().serial,
+                    "Timed controls skipped a command or failed to return to the pending activity");
+            Require(pairs==std::vector<unsigned>{2,6,7,6,7,3,4,5},"Actor did not finish the room object sequence");
+        }
+    }
 }
 
 // Enter just before a room period boundary. The introductory history is
@@ -265,7 +378,7 @@ void NaturalRoomLamp(const std::filesystem::path& game, bool start_lit) {
         phase.Advance(now + 1, {after, actor.light_on(), 0, 0, actor.source_field50(),
                       actor.source_field5c(), actor.source_flag25a(), actor.started_activity(),
                       actor.command_ready()}, rng);
-        if (auto cmd = phase.lamp_command()) {
+        if (auto cmd = phase.control_command()) {
             Require(actor.RequestRoomControl(*cmd), "Actual room light request was not accepted");
             requested.push_back(*cmd);
         }
@@ -1910,6 +2023,11 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 }
 
 int main(int argc, char **argv) try {
+    if (argc==3 && std::string_view(argv[2])=="--timed-actions") {
+        FirstActivityPhase();
+        NaturalTimedControls(argv[1]);
+        return 0;
+    }
     if (argc==7 && (std::string_view(argv[2])=="--session-repeat" ||
                     std::string_view(argv[2])=="--session-next-day" ||
                     std::string_view(argv[2])=="--session-live-day"))

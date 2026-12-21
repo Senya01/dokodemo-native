@@ -2,6 +2,70 @@
 
 namespace dokodemo::gameplay {
 
+void RoomPosture::Begin(std::optional<unsigned> target) {
+    *this={};
+    target_=target;
+}
+
+bool RoomPosture::Request(unsigned command, unsigned site) {
+    request_=current_=command;
+    started_=false;
+    site_=site;
+    state_=State::wait;
+    return false;
+}
+
+bool RoomPosture::Advance(const RoomConversationFrame& f) {
+    request_.reset();
+    interrupt_=false;
+    switch (state_) {
+    case State::lock:
+        if (f.locked) return false; // 8D5D2 polls GAME45 once per update.
+        state_=State::read;
+        break;
+    case State::read: break;
+    case State::interrupt:
+        if (f.ready) state_=State::compare;
+        return false;
+    case State::wait:
+        if (f.started==current_) started_=true;
+        if (started_ && f.ready) state_=State::compare;
+        return false;
+    case State::compare:
+        // 8D75D compares the saved posture, then waits one tick before
+        // reading a fresh GAME23. A ready actor alone cannot end the wait.
+        if (target_==saved_) return true;
+        state_=State::read;
+        return false;
+    }
+    saved_=f.posture;
+    switch (saved_) {
+    case 0: case 1: case 3: case 4: case 5: case 7:
+        if (f.interrupt) {
+            interrupt_=true;
+            state_=State::interrupt;
+            return false;
+        }
+        break;
+    default:
+        state_=State::compare;
+        return false;
+    }
+    if (saved_==7) {
+        if (target_==7) return true;
+        return f.mood==5 ? Request(150,0x21d) : Request(146,0x229);
+    }
+    if (!target_) return true;
+    if (saved_<=1) {
+        if (*target_==1) return true;
+        return Request(144,0x12b);
+    }
+    if (*target_==3) return true;
+    if (saved_==3) return *target_==1 ? Request(147,0x16c) : Request(145,0x178);
+    if (saved_==4) return Request(151,0x1af);
+    return Request(152,0x1e6);
+}
+
 bool RoomConversationFlow::Begin(unsigned argument) {
     if (argument > 4 && (argument < 7 || argument > 9)) return false;
     if (state_ != State::idle && state_ != State::finished) return false;
@@ -23,9 +87,8 @@ bool RoomConversationFlow::BeginNamedContact(unsigned actor, unsigned argument) 
     return true;
 }
 
-void RoomConversationFlow::AskActor(unsigned command, unsigned site, State on_ready) {
+void RoomConversationFlow::AskActor(unsigned command, unsigned site) {
     request_site_ = site;
-    on_ready_ = on_ready;
     request_ = current_command_ = command;
     started_ = false;
     state_ = State::wait_actor;
@@ -64,6 +127,7 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
             }
             wanted_lamp_ = f.period < 1 || f.period > 3;
             if (wanted_lamp_ != f.lamp) {
+                posture_.Begin(1);
                 state_ = State::posture;
                 after_posture_ = State::lamp;
                 break;
@@ -74,57 +138,22 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
             // GAME19 at 8D784 also records the actual nearest region centre
             // outside. GAME17 uses this saved query after the ASC186 return.
             after_posture_ = query_region() ? State::face : State::outside;
+            // G9A7B and the matching four tables request an upright
+            // posture for outings and exchanges even in the near region.
+            if (after_posture_==State::outside || snapshot_.argument>=3) posture_.Begin(1);
+            else posture_.Begin(std::nullopt);
             if (after_posture_ == State::outside) wide_camera_ = true; // 8D7A5
             state_ = State::posture;
             break;
         case State::posture:
-            if (f.locked) return; // 8D5D2: wait one tick and poll GAME45 again.
-            state_ = State::posture_case;
-            break;
-        case State::posture_case: {
-            // GAME23 is read once into local 1 for this pass through 8D5F4.
-            // The face caller supplies nil; the outside and lamp callers supply 1.
-            saved_posture_ = f.posture;
-            const bool any_posture = after_posture_ == State::face;
-            switch (saved_posture_) {
-            case 0: case 1: case 3: case 4: case 5: case 7:
-                if (f.interrupt) {
-                    interrupt_requested_ = true; // 8D5C4: GAME26 on the current ASC
-                    state_ = State::interrupt_wait;
-                    return;
-                }
-                if (saved_posture_ == 7)
-                    return AskActor(f.mood == 5 ? 150 : 146,
-                                    preparation_+(f.mood == 5 ? 0x21d : 0x229),
-                                    State::posture_compare);
-                if (preparation_==0x6b3e5 && !any_posture && saved_posture_ == 1)
-                    return AskActor(144,preparation_+0x12b,State::posture_compare);
-                if (!any_posture && saved_posture_ >= 3) {
-                    if (saved_posture_ == 3) return AskActor(147, preparation_+0x16c, State::posture_compare);
-                    if (saved_posture_ == 4) return AskActor(151, preparation_+0x1af, State::posture_compare);
-                    return AskActor(152, preparation_+0x1e6, State::posture_compare);
-                }
-                state_ = State::posture_done;
-                break;
-            default:
-                state_ = State::posture_compare;
-                break;
+            if (!posture_.Advance(f)) {
+                request_=posture_.command();
+                if (request_) request_site_=preparation_+posture_.site_offset();
+                interrupt_requested_=posture_.interrupt();
+                return;
             }
+            state_ = State::posture_done;
             break;
-        }
-        case State::interrupt_wait:
-            // 8D5C7 waits for the interrupted script's own completion.
-            if (f.ready) state_ = State::posture_compare;
-            return;
-        case State::posture_compare:
-            // 8D75D compares the saved value, even if GAME26 changed the
-            // actor's posture. An unequal value waits once before fresh GAME23.
-            if (after_posture_ != State::face && saved_posture_ == 1) {
-                state_ = State::posture_done;
-                break;
-            }
-            state_ = State::posture_case;
-            return;
         case State::posture_done:
             if (after_posture_ == State::lamp) {
                 if (f.lamp != wanted_lamp_)
@@ -137,7 +166,7 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
             return AskActor(178, preparation_+0x277);
         case State::wait_actor:
             if (f.started == current_command_) started_ = true;
-            if (started_ && f.ready) state_ = on_ready_;
+            if (started_ && f.ready) state_ = State::resume_actor;
             return;
         case State::resume_actor:
             if (current_command_ == 186) {
