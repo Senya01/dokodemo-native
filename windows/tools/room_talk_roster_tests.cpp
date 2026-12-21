@@ -298,6 +298,8 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
     }
     std::cerr << "Stay calendar checks " << draws << ", penultimate callback returns " << contacts << '\n';
 }
+#include "room_sleep_response_test.inc"
+
 void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
                       const recovered::PackageView& font,unsigned actor) {
     const auto now=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0}));
@@ -421,6 +423,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     }
     Check(base_actor.entrance_finished(),"No actor entrance before fallback suite");
     if(mode=="invitation") return CheckInvitations(base,base_actor,font,species);
+    if(mode=="sleep") return CheckSleepResponses(base,base_actor,font,species);
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");

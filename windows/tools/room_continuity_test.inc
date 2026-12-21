@@ -2,8 +2,9 @@
 // the actor and input gate. Only the cross-check of G59D4 changes an input cell.
 struct ContinuousRoom : ResumeDayRoom {
     using ResumeDayRoom::ResumeDayRoom;
+    unsigned wake_prompts=0;
 
-    void Contact(bool lesson=false) {
+    void Contact(bool lesson=false,bool sleeping=false) {
         const auto activity=room.activity_snapshot().serial;
         const auto next=room.conversation_snapshot().serial+1;
         if (lesson) OpenMenu();
@@ -35,6 +36,10 @@ struct ContinuousRoom : ResumeDayRoom {
                 ++editors;
                 Step(0x8000); Step(); Step(0x8000);
             } else if (state.option_count && !answered) {
+                if (!state.wake_accepted.has_value() && !state.topic_pc && sleeping) {
+                    Require(state.option_count==2,"Unexpected wake-up options");
+                    ++wake_prompts;
+                }
                 ++replies;
                 answered=true;
                 Step(0x2000);

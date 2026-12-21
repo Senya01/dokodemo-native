@@ -115,6 +115,71 @@ def room_invitation(data, h, species, instructions):
     return entries, filters, lists
 
 
+WAKE_CHECKS = {
+    # Sleep check, current action global, choice counts for waking, dreaming, sleeping.
+    "NEKO":  (0x8d524, 0x9a77, (22,20,28)),
+    "ROBO":  (0x6b3e5, 0x95e0, (10,10,13)),
+    "USAGI": (0x672c8, 0x9875, (58,36,50)),
+    "INU":   (0x6b49d, 0x9902, (21,20,28)),
+    "KAERU": (0x6b2b0, 0x96c6, (21,20,28)),
+}
+
+
+def room_sleep_check(data, h, species, instructions):
+    """Project the three response tables selected by the pre-contact sleep check."""
+    entry, action, counts = WAKE_CHECKS[species]
+    code = data[28:h.pool_start]
+
+    def callee(offset, argc):
+        site = entry + offset
+        prefix = bytes((0x20, argc)) if argc else bytes((0x21,))
+        require(code.startswith(prefix, site), "Unknown wake call")
+        site += len(prefix)
+        return int.from_bytes(code[site:site+3], "little")
+
+    require(code.startswith(bytes.fromhex("30 02 91 00 00 80 16 84 8b f0 02"), entry) and
+            code.startswith(struct.pack("<BHB", 0x94, action, 0xb9), entry+0x23) and
+            code[entry+0x34] == code[entry+0x38] == 0x88 and
+            code.startswith(bytes.fromhex("8b 21 02 89 80 01 c0"), entry+0x3c) and
+            code.startswith(bytes.fromhex("90 01 00 70 31 87 70 31"), entry+0x88),
+            "Unknown sleep question or return")
+    camera = callee(0x4e, 1)
+    actor = callee(0x64, 1)
+    require(camera == callee(0x83, 1) and callee(0x5c, 1) == entry+0xac and
+            code.startswith(bytes.fromhex("80 03"), entry+0x5a) and
+            code.startswith(bytes.fromhex("81 b2 00"), entry+0x61) and
+            code.startswith(bytes.fromhex("8b 23 00"), entry+0x69) and
+            code.startswith(bytes.fromhex("80 2c 90 00 00 8b f0 02"), camera+0x15) and
+            code.startswith(bytes.fromhex("90 00 00 84 8b 22 02"), actor+10),
+            "Unknown camera, posture or actor control during wake-up")
+    wake, leave = callee(0x6c, 0), callee(0x7d, 1)
+    entries = {entry, wake, leave, callee(0x71, 1)}
+    if species == "ROBO":
+        # The date in one dream comes from the current KSC calendar.
+        entries.update((0x2239, 0x2206, 0x21ac))
+    lists = {}
+    for site, count in zip((wake+0x1d, leave+0xf, leave+0x17), counts):
+        op, ct, mode = struct.unpack_from("<BHB", code, site)
+        head, targets = table(data, h.constant_start, ct)
+        require(op == 0x25 and mode == 0 and ct not in lists and head == 0x90000000 | count
+                and all(v >> 28 == 7 for v in targets), "Unexpected sleep response list")
+        lists[ct] = targets
+        entries.update(v & 0x0fffffff for v in targets)
+    filters = set()
+    include = False
+    for row in instructions:
+        op = row["opcode"]
+        if op == 0x30:
+            include = row["code_offset"] in entries
+        if include and op == 0x99:
+            ct, = struct.unpack_from("<H", data, row["offset"]+1)
+            if contact_word_filter(data, h, ct):
+                filters.add(ct)
+            elif phrases := phrase_entries(data, h, ct):
+                lists[ct] = phrases
+    return entries, filters, lists
+
+
 def named_contact_labels(data, header, species):
     source_tables = {
         "ROBO": {0x609a: 4, 0x609f: 7},

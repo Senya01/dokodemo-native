@@ -554,6 +554,7 @@ struct PostProfile::Data {
     void UpdateWordEntry(std::uint32_t buttons, const recovered::PackageView* font);
     void UpdateConversation(unsigned minute, unsigned period, recovered::RngNativeOwner& rng);
     bool HandleNamedOuting(unsigned minute,unsigned period,recovered::RngNativeOwner& rng);
+    bool PrepareConversation(unsigned period);
     void UpdateNamedConversation(unsigned minute, unsigned period, recovered::RngNativeOwner& rng);
     unsigned BeginNamedTopic(unsigned minute, recovered::RngNativeOwner& rng);
     unsigned StartNamedTopicSelection(unsigned minute, recovered::RngNativeOwner& rng);
@@ -1058,7 +1059,7 @@ bool PostProfile::Data::HandleNamedOuting(unsigned minute,unsigned period,recove
         }
         conversation.Finish();
     }
-    activity.ReleaseUnavailableContact();
+    activity.ResumeRoomTurn();
     input_gate.ReleaseUnavailableContact();
     DepartureEvent("outing-unavailable",{{"activity",int(has_activity)},{"conversation",int(has_conversation)},
                                         {"site",int(activity.alternate_pc())}});
@@ -1506,7 +1507,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 input_gate.RequestAction();
                 UpdateNamedConversation(minute,period,*rng);
             } else {
-                activity.ReleaseUnavailableContact();
+                activity.ResumeRoomTurn();
                 input_gate.ReleaseUnavailableContact();
             }
         } else if (activity.state()==RoomActivityPhase::State::ordinary) {
@@ -1905,19 +1906,78 @@ unsigned PostProfile::Data::ChooseRoboTopic(unsigned minute, recovered::RngNativ
     return talk.BeginOrdinaryTopic(selection) ? 0 : topic;
 }
 
+bool PostProfile::Data::PrepareConversation(unsigned period) {
+    if (!conversation.snapshot().running) return false;
+    const unsigned sleep_site=RoomConversationFlow::sleep_checks.at(profile->actor);
+    const auto kind=profile->actor ? scene : talk.contact_location().kind;
+    const RoomConversationFrame frame{actor.light_on(),actor.source_flag25a(),actor.source_field50(),
+        actor.source_field5c(),period,talk.mood(),actor.started_activity(),actor.command_ready(),kind,activity_flag};
+    if (talk.ordinary_active()) {
+        if (const auto* posture=talk.AdvanceWakePosture(frame)) {
+            if (posture->interrupt() && !actor.InterruptCommand()) conversation.Boundary(conversation.interrupt_site());
+            if (const auto command=posture->command()) {
+                if (!actor.RequestConversationControl(*command)) conversation.Boundary(sleep_site+posture->site_offset());
+                else DepartureEvent("wake-posture",{{"command",int(*command)}});
+            }
+        }
+        return false;
+    }
+    if (const auto decision=talk.TakeSleepCheckReturn()) {
+        conversation.FinishSleepCheck(decision->wake);
+        DepartureEvent("sleep-check-return",{{"wake",int(decision->wake)},{"mood",frame.mood},
+                                             {"response",int(decision->response.value_or(0))}});
+        if (!decision->wake) {
+            // 8DEFE issues GAME3 and re-enters case 1 with no cleanup,
+            // contact count, farewell, rest-deadline redraw or 60-tick wait.
+            input_gate.FinishAction();
+            activity.ResumeRoomTurn();
+            return false;
+        }
+    }
+    if (talk.room_attention_return()) conversation.FinishAttention();
+    else if (conversation.wants_attention()) return false;
+    const bool roof_contact=scene!=0 && conversation.snapshot().argument==0;
+    conversation.Advance(frame, [&] {
+        conversation_region = SceneBackground().QueryActorRegion(actor.position());
+        if (roof_contact) DepartureEvent("contact-region", {{"inside",int(conversation_region.inside)}});
+        return conversation_region.inside;
+    }, [&] {
+        const bool arrived=actor.ConversationApproachDone();
+        if (arrived && roof_contact) DepartureEvent("contact-arrived", {{"scene",int(scene)}});
+        return arrived;
+    });
+    if (roof_contact && conversation.close_camera()) DepartureEvent("contact-zoom", {{"scene",int(scene)}});
+    if (conversation.wants_sleep_check()) {
+        const auto argument=conversation.snapshot().argument;
+        if (!talk.BeginSleepCheck(argument)) conversation.Boundary(sleep_site);
+        else DepartureEvent("sleep-check",{{"argument",int(argument)},{"mood",frame.mood}});
+    } else if (conversation.wants_attention()) {
+        if (!talk.BeginRoomAttentionMessage()) conversation.Boundary(talk.attention_entry());
+    } else if (conversation.interrupt_requested()) {
+        if (!actor.InterruptCommand()) conversation.Boundary(conversation.interrupt_site());
+    } else if (auto command = conversation.actor_request()) {
+        if (!actor.RequestConversationControl(*command)) conversation.Boundary(conversation.actor_request_site());
+        else if (roof_contact) DepartureEvent("contact-command", {{"command",int(*command)},{"site",int(conversation.actor_request_site())}});
+    } else if (conversation.start_approach()) {
+        if (!actor.BeginConversationApproach(SceneBackground(),conversation_region))
+            conversation.Boundary(conversation.approach_site());
+        else if (roof_contact) DepartureEvent("contact-approach", {{"scene",int(scene)}});
+    }
+    return conversation.wants_topic();
+}
+
 void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period, recovered::RngNativeOwner& rng) {
     const bool robo=profile->actor==1;
     auto stop=[&](unsigned pc) {
         conversation.Boundary(pc);
         conversation.ReleaseBoundary();
         talk.ReleaseOrdinaryFrontier();
-        activity.ReleaseUnavailableContact();
+        activity.ResumeRoomTurn();
         input_gate.ReleaseUnavailableContact();
         departure_wide=true;
         DepartureEvent(robo?"robo-contact-boundary":"named-contact-boundary", {{"site",int(pc)}});
     };
     if (const auto pc=talk.ordinary_frontier()) return stop(*pc);
-    if (talk.ordinary_active()) return;
     if (talk.TakeContactGreetingReturn()) {
         if (const auto boundary=StartNamedTopicSelection(minute,rng)) stop(boundary);
         return;
@@ -1928,25 +1988,9 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
         if (const auto boundary=ChooseRoboTopic(minute,rng)) stop(boundary);
         return;
     }
-    if (talk.room_attention_return()) conversation.FinishAttention();
-    else if (conversation.wants_attention()) return;
-
-    const RoomConversationFrame frame{actor.light_on(),actor.source_flag25a(),actor.source_field50(),
-        actor.source_field5c(),period,talk.mood(),actor.started_activity(),actor.command_ready(),scene,activity_flag};
-    conversation.Advance(frame,[&] {
-        conversation_region=background.QueryActorRegion(actor.position());
-        return conversation_region.inside;
-    },[&] { return actor.ConversationApproachDone(); });
+    const bool ready=PrepareConversation(period);
     if (const auto boundary=conversation.snapshot().boundary_pc) return stop(boundary);
-    if (conversation.wants_attention()) {
-        if (!talk.BeginRoomAttentionMessage()) stop(talk.attention_entry());
-    } else if (conversation.interrupt_requested()) {
-        if (!actor.InterruptCommand()) stop(conversation.interrupt_site());
-    } else if (const auto command=conversation.actor_request()) {
-        if (!actor.RequestConversationControl(*command)) stop(conversation.actor_request_site());
-    } else if (conversation.start_approach()) {
-        if (!actor.BeginConversationApproach(background,conversation_region)) stop(conversation.approach_site());
-    } else if (conversation.wants_topic()) {
+    if (ready) {
         if (conversation.snapshot().argument==6) {
             conversation.Play(talk.RoomEventWrapper());
             scheduled_room_event=0;
@@ -1972,37 +2016,7 @@ void PostProfile::Data::UpdateConversation(unsigned minute, unsigned period, rec
                                                  [&] { return talk.vocabulary().FirstContactSpecial(); }));
         return;
     }
-    if (!conversation.snapshot().running || talk.ordinary_active()) return;
-    if (talk.room_attention_return())
-        conversation.FinishAttention();
-    else if (conversation.wants_attention())
-        return;
-    const RoomConversationFrame frame{actor.light_on(), actor.source_flag25a(), actor.source_field50(),
-                                      actor.source_field5c(), period, talk.mood(), actor.started_activity(),
-                                      actor.command_ready(), talk.contact_location().kind,activity_flag};
-    const bool roof_contact=scene!=0 && conversation.snapshot().argument==0;
-    conversation.Advance(frame, [&] {
-        conversation_region = SceneBackground().QueryActorRegion(actor.position());
-        if (roof_contact) DepartureEvent("contact-region", {{"inside",int(conversation_region.inside)}});
-        return conversation_region.inside;
-    }, [&] {
-        const bool arrived=actor.ConversationApproachDone();
-        if (arrived && roof_contact) DepartureEvent("contact-arrived", {{"scene",int(scene)}});
-        return arrived;
-    });
-    if (roof_contact && conversation.close_camera()) DepartureEvent("contact-zoom", {{"scene",int(scene)}});
-    if (conversation.wants_attention()) {
-        if (!talk.BeginRoomAttentionMessage()) conversation.Boundary(0x8d3e4);
-    } else if (conversation.interrupt_requested()) {
-        if (!actor.InterruptCommand()) conversation.Boundary(0x8d5c4);
-    } else if (auto command = conversation.actor_request()) {
-        if (!actor.RequestConversationControl(*command)) conversation.Boundary(conversation.actor_request_site());
-        else if (roof_contact) DepartureEvent("contact-command", {{"command",int(*command)},{"site",int(conversation.actor_request_site())}});
-    } else if (conversation.start_approach()) {
-        if (!actor.BeginConversationApproach(SceneBackground(),conversation_region))
-            conversation.Boundary(0x8d7bf);
-        else if (roof_contact) DepartureEvent("contact-approach", {{"scene",int(scene)}});
-    } else if (conversation.wants_topic()) {
+    if (PrepareConversation(period)) {
         const auto argument = conversation.snapshot().argument;
         if (argument==6) {
             conversation.Play(talk.RoomEventWrapper());

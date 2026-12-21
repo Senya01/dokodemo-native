@@ -67,23 +67,31 @@ def invitations(test, package, temporary, previous, actor):
                 f"Missing return from {route}")
 
 
-def night(test, package, temporary, previous, actor):
+def night(test, package, temporary, previous, actor, wake):
     source = previous / "savedata" / SLOT
     expected = snapshot(source)
     require(expected.keys() == set(FILES), "Missing original first-day save")
-    install = Path(temporary) / "night"
-    shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
-    donor = install / "input" / SLOT
-    shutil.copytree(source, donor)
-    result = subprocess.run([test, install, "--session-night", donor], creationflags=subprocess.CREATE_NO_WINDOW,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200)
-    sys.stdout.buffer.write(result.stdout)
-    sys.stdout.buffer.flush()
-    require(result.returncode == 0, f"Night session exited 0x{result.returncode:08X}")
-    require(snapshot(donor) == snapshot(source) == expected, "Overnight play changed the donor")
-    require(snapshot(install / "savedata" / SLOT).keys() == set(FILES), "Missing second-day save")
-    require(result.stdout.count(f"Actor {actor} woke, cancelled a lesson and saved day 2".encode()) == 1,
-            "Missing morning activity, input or save confirmation")
+    for route in (("talk", "lesson") if wake else ("morning",)):
+        install = Path(temporary) / route
+        shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
+        donor = install / "input" / SLOT
+        shutil.copytree(source, donor)
+        if wake:
+            command = ["--session-wake", donor, route]
+            count = int(route == "talk")
+            message = (f"Actor {actor} stayed asleep then woke for {route}"
+                       f" prompts {count} saved contacts delta {count}")
+        else:
+            command = ["--session-night", donor]
+            message = f"Actor {actor} woke, cancelled a lesson and saved day 2"
+        result = subprocess.run([test, install, *command], creationflags=subprocess.CREATE_NO_WINDOW,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200)
+        sys.stdout.buffer.write(result.stdout)
+        sys.stdout.buffer.flush()
+        require(result.returncode == 0, f"Night session {route} exited 0x{result.returncode:08X}")
+        require(snapshot(donor) == snapshot(source) == expected, "Overnight play changed the donor")
+        require(snapshot(install / "savedata" / SLOT).keys() == set(FILES), "Missing night save")
+        require(result.stdout.splitlines().count(message.encode()) == 1, f"Missing {route} result")
 
 
 def main():
@@ -96,6 +104,7 @@ def main():
     route.add_argument("--invitations", action="store_true", help="Check prompted, timed contacts")
     route.add_argument("--letters", action="store_true", help="Check cold and live return letters")
     route.add_argument("--night", action="store_true", help="Check sleep, midnight and a natural wake-up")
+    route.add_argument("--wake", action="store_true", help="Decline a wake-up, then talk or cancel a lesson")
     args = parser.parse_args()
     if os.name != "nt" or os.environ.get("DOKODEMO_TEST_AUDIO") != "null":
         parser.error("Windows and DOKODEMO_TEST_AUDIO=null are required")
@@ -104,15 +113,15 @@ def main():
     test, package = (p.resolve(strict=True) for p in (args.test, args.package))
     with TemporaryDirectory(prefix="room-continuity-", dir=package.parent) as temp:
         start, same, later, boot, live = [Path(temp) / phase for phase in ("start", "same", "later", "boot", "live")]
-        for install in ((start,) if args.invitations or args.letters or args.night else (start, same, later, boot, live)):
+        for install in ((start,) if args.invitations or args.letters or args.night or args.wake else (start, same, later, boot, live)):
             shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
         if args.toro:
             subprocess.run([args.toro, start, "lesson", "before"], check=True, timeout=600,
                            creationflags=subprocess.CREATE_NO_WINDOW)
         else:
             word = check(test, start, "--contact-save-write", b"saved_contact_word", args.actor)
-        if args.night:
-            return night(test, package, temp, start, args.actor)
+        if args.night or args.wake:
+            return night(test, package, temp, start, args.actor, args.wake)
         if args.letters:
             for in_room in (False, True):
                 require(run_letter(test, package, start / "savedata" / SLOT, args.actor, in_room),

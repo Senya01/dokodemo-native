@@ -4398,6 +4398,8 @@ int main(int argc,char** argv) {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"catalog");
             } else if (operation=="--invitation") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"invitation");
+            } else if (operation=="--sleep") {
+                CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"sleep");
             } else {
                 Check(operation=="--fallback-answers" || operation=="--fallback-roster","Unknown room text test");
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),operation=="--fallback-answers"?"answers":"first");

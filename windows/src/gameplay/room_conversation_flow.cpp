@@ -74,16 +74,15 @@ bool RoomConversationFlow::Begin(unsigned argument) {
     snapshot_.serial = serial;
     snapshot_.argument = argument;
     snapshot_.running = true;
-    preparation_ = 0x8d524;
+    preparation_ = sleep_checks[0];
     state_ = State::begin;
     return true;
 }
 
 bool RoomConversationFlow::BeginNamedContact(unsigned actor, unsigned argument) {
     // Same sequence of actor requests, based at each script's mood check.
-    constexpr unsigned entry[]{0x8d524,0x6b3e5,0x672c8,0x6b49d,0x6b2b0};
-    if (actor<1 || actor>=std::size(entry) || (argument>1 && argument!=6) || !Begin(argument)) return false;
-    preparation_=entry[actor];
+    if (actor<1 || actor>=sleep_checks.size() || (argument>1 && argument!=6) || !Begin(argument)) return false;
+    preparation_=sleep_checks[actor];
     return true;
 }
 
@@ -106,7 +105,10 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
         case State::begin:
             // Case 2 first calls 8D524. The ordinary awake branch then
             // checks GAME19, GAME27 and GAME45 at the start of 8D8CB.
-            if (f.mood == 4 || f.mood == 5) return Boundary(preparation_==0x8d524 ? 0x8d542 : preparation_);
+            if (f.mood == 4 || f.mood == 5) {
+                state_=State::sleep_check;
+                return;
+            }
             if (snapshot_.argument == 4) { // 8DF16 skips 8D8CB after the mood check.
                 state_ = State::choose;
                 return;
@@ -205,6 +207,13 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
             return;
         }
     }
+}
+
+void RoomConversationFlow::FinishSleepCheck(bool wake) {
+    if (state_!=State::sleep_check) return;
+    snapshot_.wake_accepted=wake;
+    if (wake) state_=State::begin; // 8D595 has already reset the actor's mood.
+    else Finish(); // 8DEFE goes straight back to the room without a topic.
 }
 
 void RoomConversationFlow::FinishAttention() {

@@ -245,7 +245,11 @@ Rebuild the media and isolated motion fixtures from your disc. The package now i
 
 Run `ctest -C Release -R 'room-night$|game-room-timed-actions' --output-on-failure` with silent mode enabled. The five **Night** cells each follow one character through six completed activities. The test clock advances to 21:04, 21:10, 21:20, 07:00, 07:01 and 08:01 while the room remains loaded. The actor is still asleep at 07:00. The test checks the wake action against the actual sleep state, cancels a morning lesson, and verifies the day and contact count in the new System save. The host clock is untouched.
 
-The timer component checks changes to the television during a posture wait, unrelated actor notifications and the exact moment of the next dream draw. These tests cover spontaneous waking on the second day. Interacting with a sleeping character is a separate route.
+The timer component checks changes to the television during a posture wait, unrelated actor notifications and the exact moment of the next dream draw.
+
+The **Wake** cells cover direct interaction. Run `ctest -C Release -R 'room-wake$|sleep-replies$' --output-on-failure` with silent mode enabled after rebuilding the room media. Each companion starts with two copies of a first-day save. In both, the player declines to wake the companion and waits for another sleeping activity. A second conversation request offers the choice again. A lesson wakes the companion directly. The new System saves must show one added conversation in the first case and no increase after cancelling the lesson.
+
+The **Dreams** cells exercise the three response tables for waking, dreaming and sleeping. They select each entry under two draw policies, check both draws that skip a reply and start one lesson per character. These component tests check the posture change, camera request, mood and return to the caller. The counts describe a fixed dictionary and calendar.
 
 ## Invitations after a long pause
 

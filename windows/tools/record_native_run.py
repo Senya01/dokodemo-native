@@ -161,6 +161,26 @@ def measurements(name, output):
                 "Verified live midnight, a second-day contact, a cancelled lesson and System save" in output,
                 f"Missing contact or rollover checks for {name}")
         return {"consecutive_contacts": int(match.group(1)), "live_midnights": 1}
+    if name.endswith(("-room-wake", "-sleep-replies")):
+        actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+        if name.endswith("-sleep-replies"):
+            choices = (70, 33, 144, 69, 69)[actor]
+            attempts = 2 * choices + 5
+            nested = 2 if not actor else 0
+            matches = re.findall(r"^Actor (\d+) sleep responses (\d+) attempts (\d+) completed (\d+) "
+                                 r"additional answers (\d+) errors (\d+)$", output, re.MULTILINE)
+            require(matches == [tuple(map(str, (actor, choices, attempts, attempts, nested, 0)))],
+                    f"Missing or incomplete wake-up replies for {name}")
+            return {"responses": choices, "paths": attempts, "extra_answers": nested}
+        outcomes = re.findall(r"^Actor (\d+) stayed asleep then woke for (\w+) prompts (\d+) "
+                              r"saved contacts delta (\d+)$", output, re.MULTILINE)
+        rests = re.findall(r"^Night 21:10 mood 4 posture 7 activity [1-9]\d* controls(.*?) frame (\d+)$",
+                           output, re.MULTILINE)
+        require(outcomes == [(str(actor), "talk", "1", "1"), (str(actor), "lesson", "0", "0")]
+                and len(rests) == 4 and all(rests[i][0].endswith(" 145") and not rests[i+1][0]
+                and int(rests[i+1][1]) > int(rests[i][1]) for i in (0, 2)),
+                f"Missing wake choice, continued rest or save for {name}")
+        return {"declined": len(outcomes), "woken": len(outcomes), "saved_contacts": 1}
     if name.endswith("-room-night"):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         samples = re.findall(r"^Night (\d+:\d+) mood (\d+) posture (\d+) activity ([1-9]\d*) "

@@ -454,8 +454,9 @@ void RoomTalkState::LoadRoomEvents(const std::filesystem::path& dir) {
     std::vector<unsigned char> image(static_cast<std::size_t>(size));
     Require(bool(file.seekg(0).read(reinterpret_cast<char*>(image.data()),size)),"Incomplete room event resource");
     const std::string_view version(reinterpret_cast<const char*>(image.data()),4);
-    Require(version=="RLT1" || version=="RLT2","Invalid room event resource");
-    const bool invitations=version=="RLT2";
+    const bool sleep_checks=version=="RLT3";
+    const bool invitations=version=="RLT2" || sleep_checks;
+    Require(version=="RLT1" || invitations,"Invalid room event resource");
     const auto* at=image.data()+4;
     const auto* limit=image.data()+image.size();
     const auto take=[&](std::size_t count) {
@@ -476,7 +477,7 @@ void RoomTalkState::LoadRoomEvents(const std::filesystem::path& dir) {
         const auto table=read(),motion=read(),callback=read(),selector=read(),blocks=read(),strings=read();
         const auto expected=alternate_greeting_?alternate_greeting_->schedule.table:robo_greeting_?0x940bu:0x98a2u;
         const auto invite_motion=invitations?read():0, invite=invitations?read():0;
-        Require(table==expected && motion==79 && (invitations ? blocks>=5 && blocks<=128 : blocks>=2 && blocks<=3),
+        Require(table==expected && motion==79 && (invitations ? blocks>=5 && blocks<=(sleep_checks?192u:128u) : blocks>=2 && blocks<=3),
                 "Invalid room event table");
         for(unsigned i=0;i<blocks;++i) {
             const auto pc=read(),count=read();
@@ -502,13 +503,33 @@ void RoomTalkState::LoadRoomEvents(const std::filesystem::path& dir) {
             Require(value.find('\0')==value.npos && (inserted || existing->second==value),
                     "Conflicting letter text");
         }
+        std::map<unsigned,unsigned> sleep_lists;
+        if(sleep_checks) {
+            const auto& check=code_.at(RoomConversationFlow::sleep_checks.at(index));
+            constexpr unsigned actions[]{0x9a77,0x95e0,0x9875,0x9902,0x96c6};
+            Require(check.size()==0x90 && check[0x23]==0x94 && Word(check.data()+0x24,2)==actions[index] &&
+                    check[0x6c]==0x21 && check[0x7d]==0x20 && check[0x7e]==1 &&
+                    check[0x3c]==0x8b && check[0x3d]==0x21 && check[0x3e]==2,"Invalid sleep check");
+            const auto& yes=code_.at(Word(check.data()+0x6d,3));
+            const auto& no=code_.at(Word(check.data()+0x7f,3));
+            constexpr unsigned sizes[][3]{{22,20,28},{10,10,13},{58,36,50},{21,20,28},{21,20,28}};
+            const auto add_selector=[&](const auto& body,unsigned site,unsigned slot) {
+                Require(site+4<=body.size() && body[site]==0x25 && !body[site+3] &&
+                        sleep_lists.emplace(Word(body.data()+site+1,2),sizes[index][slot]).second,
+                        "Invalid wake response selector");
+            };
+            add_selector(yes,0x1d,0);
+            add_selector(no,0x0f,1);
+            add_selector(no,0x17,2);
+        }
         if(invitations) {
             const auto lists=read();
             Require(lists<=8,"Invalid invitation table count");
             for(unsigned i=0;i<lists;++i) {
                 const auto ct=read(), count=read();
-                const bool procedures=index==3 && (ct==0x95f7 || ct==0x95ff);
-                Require(ct<=65535 && count>0 && count<=16 && (!procedures || count==7),
+                const bool sleep=sleep_lists.count(ct)!=0;
+                const bool procedures=sleep || (index==3 && (ct==0x95f7 || ct==0x95ff));
+                Require(ct<=65535 && count>0 && (procedures ? count==(sleep?sleep_lists.at(ct):7u) : count<=16),
                         "Invalid invitation table");
                 std::vector<unsigned> entries;
                 for(unsigned j=0;j<count;++j) {
@@ -521,7 +542,9 @@ void RoomTalkState::LoadRoomEvents(const std::filesystem::path& dir) {
                 auto& table_list=procedures?procedure_lists_:phrase_lists_;
                 const auto [it,inserted]=table_list.try_emplace(ct,entries);
                 Require(inserted || it->second==entries,"Conflicting invitation table");
+                sleep_lists.erase(ct);
             }
+            Require(sleep_lists.empty(),"Missing wake response table");
         }
         LetterScript script{callback,selector,{}};
         for(auto& descriptor:script.descriptors) {
@@ -550,6 +573,7 @@ void RoomTalkState::LoadRoomEvents(const std::filesystem::path& dir) {
         limit=image_end;
     }
     Require(at==limit,"Unexpected return-letter resource tail");
+    has_sleep_script_=sleep_checks;
 }
 
 bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const AcceptedProfile& profile,
@@ -760,6 +784,56 @@ bool RoomTalkState::BeginOrdinaryTopic(unsigned selected_pc,bool queued) {
 unsigned RoomTalkState::greeting_entry() const { return lessons[actor_number_].greeting; }
 unsigned RoomTalkState::lesson_entry() const { return lessons[actor_number_].lesson; }
 
+bool RoomTalkState::BeginSleepCheck(unsigned argument) {
+    if (!has_sleep_script_ || sleep_check_ || phase_!=Phase::done || ordinary_ ||
+        (mood_!=4 && mood_!=5) || argument==5 || argument>9) return false;
+    const unsigned entry=RoomConversationFlow::sleep_checks.at(actor_number_);
+    sleep_check_=SleepCheck{entry,argument,{},{},{}};
+    StartTopic(entry);
+    columns_=9;
+    rows_=4;
+    return true;
+}
+
+bool RoomTalkState::CallSleepControl(unsigned target,const std::vector<Value>& args) {
+    // The full check and both reply scripts run in the VM. Only their
+    // direct calls into the camera and actor controllers need a native owner.
+    const auto entry=sleep_check_->entry;
+    const auto offset=pc_-entry;
+    if (!callers_.empty() || (offset!=0x53 && offset!=0x61 && offset!=0x69 && offset!=0x88)) return false;
+    Require(args.size()==1 && args[0].kind==Kind::integer,"Invalid sleep control");
+    const auto value=args[0].data;
+    if (offset==0x61) {
+        Require(target==entry+0xac && value==3,"Unexpected wake posture");
+        sleep_check_->posture.Begin(3);
+        phase_=Phase::wake_posture;
+    } else if (offset==0x69) {
+        constexpr unsigned actions[]{0x1346f,0x13ed7,0x13a76,0x14501,0x13ff2};
+        Require(target==actions[actor_number_] && value==178,"Unexpected wake action");
+        actor_command_=178; // 1347D issues builtin 22. Its caller owns the subsequent wait.
+    } else {
+        constexpr unsigned cameras[]{0x2962,0x2963,0x2978,0x2978,0x2978};
+        Require(target==cameras[actor_number_] && value==int(offset==0x53),"Unexpected wake camera");
+        if (outing_camera_!=unsigned(value)) scheduled_camera_request_=unsigned(value);
+    }
+    return true;
+}
+
+const RoomPosture* RoomTalkState::AdvanceWakePosture(const RoomConversationFrame& frame) {
+    if (phase_!=Phase::wake_posture) return nullptr;
+    auto& posture=sleep_check_.value().posture;
+    if (!posture.Advance(frame)) return &posture;
+    phase_=Phase::running;
+    return nullptr;
+}
+
+std::optional<RoomTalkState::SleepDecision> RoomTalkState::TakeSleepCheckReturn() {
+    if (!sleep_check_ || !sleep_check_->returned) return {};
+    const SleepDecision decision{*sleep_check_->returned,sleep_check_->response};
+    sleep_check_.reset();
+    return decision;
+}
+
 bool RoomTalkState::BeginContactGreeting() {
     const unsigned entry=greeting_entry();
     if(phase_!=Phase::done || ordinary_ ||
@@ -930,6 +1004,7 @@ void RoomTalkState::ReleaseOrdinaryFrontier() {
     selected_fallback_={};
     indirect_topic_=0;
     contact_greeting_=ContactGreeting::idle;
+    sleep_check_.reset();
     locals_.clear(); stack_.clear(); callers_.clear(); blocks_.clear();
     control_resumes_.clear();
     phase_ = Phase::done;
@@ -1673,6 +1748,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         return;
     }
     const auto argc=args.size();
+    if (sleep_check_ && CallSleepControl(target,args)) return;
     const auto* source=alternate_greeting_? &alternate_greeting_->schedule : nullptr;
     if(scheduled_room_event_==7 && letter_script_ && target==letter_script_->diary_selector &&
        pc_==letter_script_->callback+0x15) {
@@ -2873,7 +2949,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             const int id=Read(2);
             Require(!ActiveModule(),"Registered KSC global table access is not bound");
             const unsigned flags=contact_scripts[actor_number_].flags;
-            if(op==0x94 && unsigned(id)==flags)
+            if(op==0x94 && sleep_check_ && site==sleep_check_->entry+0x23)
+                stack_.push_back({Kind::integer,int(sleep_check_->argument)});
+            else if(op==0x94 && unsigned(id)==flags)
                 stack_.push_back({Kind::integer,int(intro_flags_)});
             else if(op==0x94 && unsigned(id)==flags+1 && room_day_)
                 stack_.push_back({Kind::integer,*room_day_});
@@ -3376,6 +3454,15 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         case 0x31: {
             if(callers_.empty()) {
                 if(executing_child_) { phase_=Phase::done; return; }
+                if(sleep_check_) {
+                    Require(site==sleep_check_->entry+0x8c && result_.kind==Kind::truth &&
+                            (result_.data ? mood_==0 : (mood_==4 || mood_==5)) &&
+                            stack_.empty() && blocks_.empty(),"Invalid return from wake decision");
+                    sleep_check_->returned=result_.data!=0;
+                    ordinary_=false;
+                    phase_=Phase::done;
+                    return;
+                }
                 if(contact_greeting_==ContactGreeting::playing) {
                     Require(site==lessons[actor_number_].greeting_return &&
                             result_.kind==Kind::truth && result_.data,
@@ -3892,7 +3979,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                             (unsigned(v.data)==outing_snapshot_->kind || (outing_returning_ && !v.data)),
                             "Invalid outing scene request");
                     outing_scene_request_=unsigned(v.data);
-                } else if(service.data==36 && (excursion_ || ScheduledFarewell() || contact_greeting_==ContactGreeting::playing ||
+                } else if(service.data==36 && (excursion_ || ScheduledFarewell() || sleep_check_ || contact_greeting_==ContactGreeting::playing ||
                            (robo_greeting_ && ordinary_ && site==0x350f3)) && v.kind==Kind::nil)
                     result_={Kind::integer,int(outing_period_)};
                 else if(service.data==12 && excursion_ && (site==0x13249 || site==0x133a3) &&
@@ -4189,6 +4276,10 @@ void RoomTalkState::SupplyRandom(unsigned value) {
     if(phase_!=Phase::random || value>=random_bound_) return;
     if(random_use_==RandomUse::procedure) {
         const auto target=procedure_lists_.at(pending_procedure_list_).at(value);
+        if (sleep_check_ && !executing_child_) {
+            Require(!sleep_check_->response && callers_.size()==1,"Repeated sleep response");
+            sleep_check_->response=target;
+        }
         random_use_=RandomUse::value; phase_=Phase::running;
         // Both selectors open the nested frame after the draw. Opcode 24
         // carries the arguments in caller order.

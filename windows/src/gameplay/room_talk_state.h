@@ -38,6 +38,13 @@ public:
     bool BeginOrdinaryTopic(unsigned selected_pc,bool queued=false);
     bool BeginOrdinaryTopic(const RoomEventSelection& selection);
     bool BeginContactGreeting();
+    bool BeginSleepCheck(unsigned argument);
+    const RoomPosture* AdvanceWakePosture(const RoomConversationFrame& frame);
+    struct SleepDecision {
+        bool wake;
+        std::optional<unsigned> response;
+    };
+    std::optional<SleepDecision> TakeSleepCheckReturn();
     unsigned greeting_entry() const;
     unsigned lesson_entry() const;
     unsigned named_contact_entry() const;
@@ -206,7 +213,7 @@ public:
     bool event20_cleanup_enabled() const { return event20_cleanup_; }
 private:
     friend struct RoomTalkOpcodeTests;
-    enum class Phase { unsupported,prompt,running,suspended,rendezvous,gift,inventory,random,answer_pending,answer,word_entry,outing_scene,outing_inventory,scheduled_diary,scheduled_farewell,meeting,frontier,done,failed };
+    enum class Phase { unsupported,prompt,running,suspended,rendezvous,gift,inventory,random,answer_pending,answer,word_entry,outing_scene,outing_inventory,scheduled_diary,scheduled_farewell,meeting,wake_posture,frontier,done,failed };
     enum class Kind { nil,integer,truth,frame_ref,global_ref,global_element,constant_ref,word_row,word_field,array,element,teach_field,string,code,calendar_time,context,question_row,question_field,fixed14,script_local_ref,script_local_array,association,association_ref };
     struct Value {
         Kind kind=Kind::nil;
@@ -487,6 +494,15 @@ private:
     bool robo_greeting_=false;
     unsigned actor_number_=0;
     enum class ContactGreeting { idle, playing, returned };
+    struct SleepCheck {
+        unsigned entry, argument;
+        std::optional<bool> returned;
+        RoomPosture posture;
+        std::optional<unsigned> response;
+    };
+    std::optional<SleepCheck> sleep_check_;
+    bool has_sleep_script_=false;
+    bool CallSleepControl(unsigned target,const std::vector<Value>& args);
     ContactGreeting contact_greeting_=ContactGreeting::idle;
     void StartTopic(unsigned pc);
     void AdvanceBalloon(const recovered::PackageView& font);

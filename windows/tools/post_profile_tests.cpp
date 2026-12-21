@@ -2031,6 +2031,11 @@ int main(int argc, char **argv) try {
     }
     if (argc==4 && std::string_view(argv[2])=="--session-night")
         return CheckRoomNight(argv[1],argv[3]);
+    if (argc==5 && std::string_view(argv[2])=="--session-wake") {
+        const std::string_view mode=argv[4];
+        Require(mode=="talk" || mode=="lesson","Unknown wake-up route");
+        return CheckRoomNight(argv[1],argv[3],mode=="talk"?NightRoute::talk:NightRoute::lesson);
+    }
     if (argc==6 && std::string_view(argv[2])=="--session-invitation")
         return CheckRoomInvitation(argv[1],argv[3],std::stoul(argv[4])!=0,std::stoul(argv[5]));
     if (argc==7 && (std::string_view(argv[2])=="--session-repeat" ||

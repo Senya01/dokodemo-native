@@ -306,7 +306,7 @@ if(BUILD_TESTING)
             if(actor_id EQUAL 0)
                 list(APPEND contact_options --toro "$<TARGET_FILE:room-contact-tests>")
             endif()
-            foreach(route IN ITEMS invitations letters night)
+            foreach(route IN ITEMS invitations letters night wake)
                 add_test(NAME game-${actor}-room-${route} COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
                     "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
@@ -317,6 +317,10 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>"
                 --invitation "${actor_id}")
+            add_test(NAME game-${actor}-sleep-replies COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>"
+                --sleep "${actor_id}")
             if(actor_id LESS 2)
                 add_test(NAME game-${actor}-catalog COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"

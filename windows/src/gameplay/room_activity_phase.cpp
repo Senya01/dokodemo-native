@@ -165,7 +165,7 @@ void RoomActivityPhase::FinishDayRegistration(bool scheduled) {
     entry_delay_ = 1;
 }
 
-void RoomActivityPhase::ReleaseUnavailableContact() {
+void RoomActivityPhase::ResumeRoomTurn() {
     if (state_ == State::ordinary) {
         entry_delay_ = 1;
         state_ = State::return_wait;

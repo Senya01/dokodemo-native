@@ -84,6 +84,28 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after))
 
+    def test_wake_requires_rest_and_both_contact_counters(self):
+        samples = ["Night 21:10 mood 4 posture 7 activity 1 controls 144 145 frame 12",
+                   "Night 21:10 mood 4 posture 7 activity 2 controls frame 25"]
+        rows = [f"Actor 2 stayed asleep then woke for {kind} prompts {n} saved contacts delta {n}"
+                for kind, n in (("talk", 1), ("lesson", 0))]
+        log = "\n".join([*samples, rows[0], *samples, rows[1]])
+        name = "game-usagi-room-wake"
+        self.assertEqual(measurements(name, log)["declined"], 2)
+        for bad in (log.replace("delta 0", "delta 1"), log.replace("frame 25", "frame 5"),
+                    log.replace("lesson", "talk"), log.replace("Actor 2", "Actor 0"), log + "\n" + log):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
+    def test_sleep_replies_require_every_selection_and_nested_question(self):
+        name = "game-toro-sleep-replies"
+        log = "Actor 0 sleep responses 70 attempts 145 completed 145 additional answers 2 errors 0"
+        self.assertEqual(measurements(name, log)["paths"], 145)
+        for bad in (log.replace("70", "69"), log.replace("145", "144"), log.replace("answers 2", "answers 1"),
+                    log.replace("errors 0", "errors 1"), ""):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_command_must_be_headless_and_silent(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()

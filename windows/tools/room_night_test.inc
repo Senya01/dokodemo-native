@@ -144,9 +144,41 @@ struct NightRoom : ContinuousRoom {
         Require(place!=controls.end() && controls.end()-place>=3 && place[1]>=178 && place[1]<=185 &&
                 controls.back()==145,"Sleep position, heading or lying-down action missing");
     }
+
+    void LeaveSleeping() {
+        const auto expected=room.conversation_snapshot().serial+1;
+        Step();
+        Step(0x2000);
+        bool answered=false;
+        unsigned replies=0;
+        for (unsigned tick=0;tick<6400;++tick) {
+            Step();
+            const auto state=room.conversation_snapshot();
+            Require(!state.boundary_pc,"Sleep question stopped");
+            if (state.serial<expected) continue;
+            Require(state.serial==expected && !state.argument && !state.topic_pc && !state.word_entry_interactive,
+                    "Declining a wake-up started a normal conversation");
+            if (!answered && state.option_count) {
+                Require(state.option_count==2,"Wake-up question lacks its second answer");
+                Step(0x40); Step(); Step(0x2000);
+                answered=true;
+            } else if (answered && state.message_revealed && !state.message.empty()) ++replies;
+            if (!state.completed) continue;
+            Require(answered && replies && !state.running && state.wake_accepted==false,
+                    "Missing sleep response to the second answer");
+            const auto asleep=Turn(21,10);
+            Require(asleep.inputs.mood==4 && asleep.inputs.actor_field50==7 && controls.empty(),
+                    "Declined wake-up changed the actor's rest");
+            return;
+        }
+        throw std::runtime_error("No return to the room after declining a wake-up");
+    }
 };
 
-int CheckRoomNight(const std::filesystem::path& game,const std::filesystem::path& slot) {
+enum class NightRoute { morning, talk, lesson };
+
+int CheckRoomNight(const std::filesystem::path& game,const std::filesystem::path& slot,
+                   NightRoute route=NightRoute::morning) {
     using namespace dokodemo::gameplay;
     Require(!std::filesystem::exists(game/"savedata"),"Use an isolated installation for night testing");
     const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
@@ -160,6 +192,26 @@ int CheckRoomNight(const std::filesystem::path& game,const std::filesystem::path
     std::string error;
     Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing night keyboard");
     run->FallAsleep();
+    if (route!=NightRoute::morning) {
+        const bool lesson=route==NightRoute::lesson;
+        run->LeaveSleeping();
+        run->Contact(lesson,true);
+        const auto contact=run->room.conversation_snapshot();
+        Require(contact.wake_accepted==true && run->wake_prompts==unsigned(!lesson),
+                "A new action did not follow its own wake-up path");
+        Require(run->room.activity_snapshot().inputs.actor_field50!=7,"Room remained asleep after waking up");
+        run->Save();
+        const auto stored=DecodeRetailUtilityRequest(ReadRetailSlot(game/"savedata"/"UCJS10002000"),RetailSaveProfile{});
+        const auto after=RoomSaveOwners::FromActorGraph(stored.actor);
+        Require(run->restored==1 && !run->clears && stored.profile.ReadProfile().actor==actor &&
+                stored.profile.SavedAt()==run->calendar &&
+                after.day_words[0].children.at(0).word==before.day_words[0].children.at(0).word &&
+                after.contact_count.children.at(0).word==before.contact_count.children.at(0).word+unsigned(!lesson),
+                "Rejected wake-up or cancelled lesson counted as a conversation");
+        std::cout<<"Actor "<<actor<<" stayed asleep then woke for "<<(lesson?"lesson":"talk")
+                 <<" prompts "<<run->wake_prompts<<" saved contacts delta "<<unsigned(!lesson)<<std::endl;
+        return 0;
+    }
     const auto dream=run->Turn(21,20);
     Require((dream.inputs.mood==4 || dream.inputs.mood==5) && dream.inputs.actor_field50==7,
             "A dream update unexpectedly woke the actor");

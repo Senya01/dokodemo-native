@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <optional>
 #include <functional>
 #include <string>
@@ -27,6 +28,7 @@ struct RoomConversationSnapshot {
     bool running = false, completed = false, word_entry_interactive = false;
     unsigned indirect_topic = 0;
     bool message_revealed = false, invitation_ready = false;
+    std::optional<bool> wake_accepted;
     std::string message;
     std::vector<int> word_rows;
     std::vector<RoomMessageWord> word_operands;
@@ -63,6 +65,7 @@ private:
 // NEKO 8DF10/8D8CB prepares the actor before dispatching the room event argument.
 class RoomConversationFlow {
 public:
+    static constexpr std::array<unsigned,5> sleep_checks{0x8d524,0x6b3e5,0x672c8,0x6b49d,0x6b2b0};
     bool Begin(unsigned argument = 0);
     bool BeginNamedContact(unsigned actor, unsigned argument);
     unsigned interrupt_site() const { return preparation_+0x90; }
@@ -75,6 +78,8 @@ public:
     bool start_approach() const { return start_approach_; }
     std::optional<unsigned> actor_request() const { return request_; }
     bool wants_attention() const { return state_ == State::attention; }
+    bool wants_sleep_check() const { return state_==State::sleep_check; }
+    void FinishSleepCheck(bool wake);
     void FinishAttention();
     bool close_camera() const { return close_camera_; }
     bool wants_topic() const { return state_ == State::choose; }
@@ -84,7 +89,7 @@ public:
     void ReleaseBoundary();
     const RoomConversationSnapshot& snapshot() const { return snapshot_; }
 private:
-    enum class State { idle, begin, attention, television, lamp, face, posture, posture_done, wait_actor, resume_actor,
+    enum class State { idle, begin, sleep_check, attention, television, lamp, face, posture, posture_done, wait_actor, resume_actor,
                        outside, approach_wait, zoom, zoom_wait, choose, playing, finished, boundary };
     State state_ = State::idle, after_posture_ = State::idle;
     RoomConversationSnapshot snapshot_;

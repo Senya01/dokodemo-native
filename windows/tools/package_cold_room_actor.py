@@ -9,7 +9,8 @@ from ksc_format import parse_code, parse_header
 from package_post_profile import mesh_blob
 from package_room_activity_selector import project_activity_rows
 from package_room_activity_topic import project_topic_bodies, scheduled_room_row
-from package_room_common_topic import OUTING_ACTORS, collect_named_contacts, room_invitation
+from package_room_common_topic import (OUTING_ACTORS, WAKE_CHECKS, collect_named_contacts, room_invitation,
+                                       room_sleep_check)
 from package_room_talk import (NAMED_INTROS, NAMED_PENULTIMATE, actor_event_row, named_actor_entries,
                                named_room_blocks, robo_event_row, robo_room_blocks)
 
@@ -106,12 +107,13 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                     requests.add(command & 0x0fffffff)
             # 8D5D0 and the equivalent posture helper precede both actions.
             requests.update((144, 145, 146, 147, 150, 151, 152))
-            off = (0x8d524,0x6b3e5,0x672c8,0x6b49d,0x6b2b0)[actor]+0x39b
+            off = WAKE_CHECKS[species][0]+0x39b
             require(at(off, "81 9c 00") and script[off+3:off+8] == script[walk+3:walk+8]
                     and at(off+8,"8b 23 00"), "Unexpected TV control")
             requests.add(script[off+1])
             instructions = parse_code(script_file)
             callbacks, _, _ = room_invitation(script_file,header,species,instructions)
+            callbacks.update(room_sleep_check(script_file,header,species,instructions)[0])
             inside = False
             for op in instructions:
                 pc = op["code_offset"]

@@ -54,7 +54,7 @@ public:
     void SetAmbientDeadline(std::uint32_t minute) { next_event_=minute; }
     bool BeginOrdinary();
     void FinishDayRegistration(bool scheduled);
-    void ReleaseUnavailableContact();
+    void ResumeRoomTurn();
     void ReturnToRoom(std::uint32_t minute, int mood, recovered::RngNativeOwner& rng,
                       bool reset_contact_timer = true);
     void Advance(std::uint32_t minute, const RoomActivityFrame& frame, recovered::RngNativeOwner& rng);

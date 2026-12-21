@@ -9,7 +9,8 @@ import struct
 from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
-from package_room_common_topic import collect_named_contacts, named_contact_labels, robo_hour_callbacks, room_invitation
+from package_room_common_topic import (collect_named_contacts, named_contact_labels, robo_hour_callbacks,
+                                       room_invitation, room_sleep_check)
 
 
 def project_toro_intro(bits, boot):
@@ -451,7 +452,10 @@ def project_room_events(bits, actor):
     entries = (entry, response, invite, timer, (0x2919,0x291a,0x292f,0x292f,0x292f)[actor])
     species = ("NEKO","ROBO","USAGI","INU","KAERU")[actor]
     children, _, lists = room_invitation(bits,header,species,instructions)
-    entries += tuple(sorted(children))
+    sleep, _, sleep_lists = room_sleep_check(bits,header,species,instructions)
+    for ct, targets in sleep_lists.items():
+        require(lists.setdefault(ct, targets) == targets, "Conflicting room event table")
+    entries += tuple(sorted(children | sleep))
     if actor == 4:
         entries += (0x9492,)
     blocks = named_room_blocks(bits, instructions, entries)
@@ -499,7 +503,7 @@ def project_room_events(bits, actor):
 def room_talk_media(root,boot):
     files = {}
     locals_blob = bytearray(b"RLS1")
-    letters = bytearray(b"RLT2")
+    letters = bytearray(b"RLT3")
     for index, species in enumerate(("NEKO","ROBO","USAGI","INU","KAERU")):
         archive = BparArchive(root.payload(root.by_name("KS"+species+".BPM")))
         actor = archive.payload(archive.by_name(species+".KSC"))

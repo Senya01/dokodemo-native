@@ -279,7 +279,7 @@
             "room-activity",
             "room-time"
           ],
-          "expect": "All five companions start activities, respond to timed invitations and resume. Repeat contacts, load from disk and cross midnight. Follow each companion from evening through sleep to a morning lesson and System save.",
+          "expect": "All five companions start activities, respond to timed invitations and resume. Repeat contacts, load from disk and cross midnight. Follow each companion from evening through sleep to a morning lesson and System save. Verify that the player can leave a sleeper alone and later start a conversation or lesson with the correct saved count.",
           "tests": [
             "game-room-timed-actions",
             "game-post-profile",
@@ -297,7 +297,12 @@
             "game-robo-room-night",
             "game-usagi-room-night",
             "game-inu-room-night",
-            "game-kaeru-room-night"
+            "game-kaeru-room-night",
+            "game-toro-room-wake",
+            "game-robo-room-wake",
+            "game-usagi-room-wake",
+            "game-inu-room-wake",
+            "game-kaeru-room-wake"
           ]
         },
         {
@@ -308,7 +313,7 @@
             "room-ksc",
             "room-ksc-all"
           ],
-          "expect": "Exercise all 3,118 ordinary entries with first answers. Count returns after a scripted retry separately. Explore alternative answers under two draw policies, including both long Usagi quizzes and scheduled invitations.",
+          "expect": "Exercise all 3,118 ordinary entries with first answers. Count returns after a scripted retry separately. Explore alternative answers under two draw policies, including both long Usagi quizzes and scheduled invitations. Check all three sleep response tables and the nested wake-up question.",
           "tests": [
             "game-room-talk-roster",
             "game-toro-invitation-answers",
@@ -324,7 +329,12 @@
             "game-usagi-quiz-zero",
             "game-usagi-quiz-seeded",
             "game-toro-catalog",
-            "game-robo-catalog"
+            "game-robo-catalog",
+            "game-toro-sleep-replies",
+            "game-robo-sleep-replies",
+            "game-usagi-sleep-replies",
+            "game-inu-sleep-replies",
+            "game-kaeru-sleep-replies"
           ]
         },
         {
