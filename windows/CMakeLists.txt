@@ -271,6 +271,11 @@ if(BUILD_TESTING)
         configure_cpp(room-vocabulary-tests)
         target_link_libraries(room-vocabulary-tests PRIVATE dokodemo-core)
         add_test(NAME game-room-vocabulary COMMAND room-vocabulary-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+        add_executable(room-conversion-history-tests tools/room_conversion_history_tests.cpp)
+        configure_cpp(room-conversion-history-tests)
+        target_link_libraries(room-conversion-history-tests PRIVATE dokodemo-core)
+        add_test(NAME game-word-conversion-history COMMAND room-conversion-history-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}/assets/game/post-profile")
 
         add_executable(room-talk-state-tests tools/room_talk_state_tests.cpp tools/room_topic_flag_tests.cpp
             tools/room_friends_tests.cpp tools/room_friends_exchange_tests.cpp tools/room_talk_roster_tests.cpp)

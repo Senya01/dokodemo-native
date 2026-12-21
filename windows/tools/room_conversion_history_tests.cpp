@@ -1,0 +1,94 @@
+#include "core_hash.h"
+#include "gameplay/room_word_conversion.h"
+
+#include <iostream>
+#include <stdexcept>
+
+namespace {
+using dokodemo::gameplay::RoomWordConversion;
+using Text = std::string;
+const Text prefix = "\x82\xc8"; // na
+const Text suffixes[]{"", "\x82\xc9", "\x82\xdc", "\x82\xd6", "\x82\xe0",
+                      "\x82\xaa", "\x82\xf0", "\x82\xcd", "\x82\xa9", "\x82\xab"};
+
+void check(bool valid, const char* message) {
+    if (!valid) throw std::runtime_error(message);
+}
+
+// The recorded lists use CP932 strings followed by NUL, little-endian 16-bit
+// counts and the grammatical classes of the first and last pieces in a row.
+struct Lists {
+    dokodemo::core::Sha256 digest;
+    unsigned lists=0, rows=0;
+    void number(unsigned value) {
+        check(value<=65535, "Unexpected candidate extent or class");
+        const std::uint8_t bytes[]{std::uint8_t(value), std::uint8_t(value>>8)};
+        digest.update(bytes, sizeof(bytes));
+    }
+    void text(const Text& value) {
+        digest.update(reinterpret_cast<const std::uint8_t*>(value.c_str()), value.size()+1);
+    }
+    void read(const RoomWordConversion& engine, const Text& query) {
+        const auto candidates=engine.Lookup(query);
+        check(candidates && !candidates->empty() && candidates->size()<=65535, "Missing candidate list");
+        ++lists;
+        text(query);
+        number(unsigned(candidates->size()));
+        for (const auto& entry : *candidates) {
+            ++rows;
+            text(entry.reading);
+            text(entry.written);
+            number(entry.left_pos);
+            number(entry.right_pos);
+        }
+    }
+    void verify(const char* label, const char* expected) const {
+        const auto result=dokodemo::core::hex_digest(digest.digest());
+        std::cout << label << " lists=" << lists << " candidates=" << rows << " sha256=" << result << '\n';
+        check(result==expected, "Candidate spelling, reading, class or order changed");
+    }
+};
+
+void learn(const RoomWordConversion& cold, unsigned index, unsigned alternative, const char* reference) {
+    const auto query=prefix+suffixes[index];
+    const auto candidates=cold.Lookup(query);
+    check(candidates && !candidates->empty(), "No source candidates");
+    Lists selected, loaded;
+    for (const auto& candidate : *candidates) {
+        auto engine=cold;
+        Text written, reading, composition=query;
+        check(engine.CommitCandidate(candidate,written,reading,composition,8)==true &&
+              written==candidate.written && !reading.empty() && composition.empty(), "Candidate not committed");
+        const auto bytes=engine.SaveHistory();
+        auto restored=cold;
+        check(restored.RestoreHistory(bytes) && restored.SaveHistory()==bytes, "Lost candidate history");
+        for (auto* lists : {&selected,&loaded}) {
+            const auto& converter=lists==&selected ? engine : restored;
+            lists->read(converter,query);
+            if (alternative) lists->read(converter,prefix+suffixes[alternative]);
+            lists->read(converter,prefix);
+        }
+    }
+    selected.verify("After selection",reference);
+    loaded.verify("After history reload",reference);
+}
+}
+
+int main(int argc, char** argv) try {
+    check(argc==2,"Supply the local post-profile assets");
+    RoomWordConversion cold;
+    Text error;
+    if (!cold.Load(argv[1],error)) throw std::runtime_error(error);
+    Lists original;
+    for (const auto& suffix : suffixes) original.read(cold,prefix+suffix);
+    original.verify("Cold","3d464f4dd1cc8ae7488feb5a61b331307e14a7f58f08c05606e352233daee5e5");
+    // Each selection starts from a fresh history. Also check the competing
+    // parse before the prefix for naka and naki.
+    learn(cold,1,0,"e897b5ab87b1d1d81492bd33b8f7ce9bc76afee949a237b584174211797e93ff");
+    learn(cold,8,9,"0ca44b1f42adc77c1537138ba2b99c7e5d1c2efeb59c7645709c9a3e30dc6faa");
+    learn(cold,9,8,"bf7b91404ee94002ee0319ecf176e6a3c272950a5e06caf0fb49ae855ab402d8");
+    return 0;
+} catch (const std::exception& e) {
+    std::cerr << e.what() << '\n';
+    return 1;
+}
