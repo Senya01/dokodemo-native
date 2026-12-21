@@ -147,6 +147,12 @@ if(BUILD_TESTING)
         configure_cpp(room-television-tests)
         target_link_libraries(room-television-tests PRIVATE dokodemo-core)
         add_test(NAME game-room-television COMMAND room-television-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+        add_executable(room-inventory-routes-tests tools/room_inventory_routes_tests.cpp)
+        configure_cpp(room-inventory-routes-tests)
+        target_link_libraries(room-inventory-routes-tests PRIVATE dokodemo-core)
+        add_test(NAME game-inventory-actions COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+            "$<TARGET_FILE:room-inventory-routes-tests>" --inventory)
         add_executable(room-contact-tests tools/room_contact_tests.cpp src/game/verify_startup_room.cpp)
         configure_cpp(room-contact-tests)
         target_link_libraries(room-contact-tests PRIVATE dokodemo-win32)
