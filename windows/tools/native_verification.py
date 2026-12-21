@@ -1,0 +1,192 @@
+"""Bind the feature and Windows requirement inventories to one Release run."""
+from __future__ import annotations
+
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import re
+
+from native_code_inventory import compilation_groups
+
+ROOT = Path(__file__).resolve().parents[1]
+# These report readers do not build, package, launch or test the game.
+REPORT_TOOLS = {
+    "native_verification.py", "record_native_run.py", "test_native_verification.py",
+    "render_native_coverage.py", "render_native_status_images.py",
+}
+TEST_ID = re.compile(r"[a-z0-9][a-z0-9_-]*")
+SHA256 = re.compile(r"[0-9a-f]{64}")
+REVISION = re.compile(r"[0-9a-f]{40}")
+MEDIA_INPUTS = ("media", "tables", "effects", "departed", "meeting", "outing", "recovery")
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def digest(value):
+    canonical = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def file_hash(path):
+    sha = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            sha.update(chunk)
+    return sha.hexdigest()
+
+
+def load_json(path):
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            require(key not in result, f"Duplicate key {key} in {path.name}")
+            result[key] = value
+        return result
+
+    return json.loads(path.read_bytes(), object_pairs_hook=unique)
+
+
+def source_stamp(root):
+    """Fingerprint tracked kinds of inputs, including future files, but no user data."""
+    paths = [root / "CMakeLists.txt"]
+    for folder in ("src", "scripts", "tools"):
+        for path in (root / folder).rglob("*"):
+            if not path.is_file() or "__pycache__" in path.parts:
+                continue
+            if folder == "tools":
+                if path.name in REPORT_TOOLS or path.suffix not in (".cpp", ".inc", ".h", ".hpp", ".py"):
+                    continue
+            paths.append(path)
+    entries = {p.relative_to(root).as_posix(): hashlib.sha256(
+        p.read_bytes().replace(b"\r\n", b"\n")).hexdigest() for p in paths}
+    return {"files": len(entries), "sha256": digest(entries)}
+
+
+def parts(plan):
+    return [p for module in plan["modules"] for p in module["parts"]]
+
+
+def plan_tests(plan):
+    return set(plan["prerequisites"]).union(*(p.get("tests", []) for p in parts(plan)))
+
+
+def plan_stamp(plan, features):
+    return digest({"plan": plan, "features": features})
+
+
+def check_plan(root, plan, features):
+    require(plan["schema"] == 2, "Unsupported acceptance plan")
+    units = {item["source"] for g in compilation_groups(root) for item in g["items"]}
+    tiles = [f for group in features["groups"] for f in group["items"]]
+    ids = {f["id"] for f in tiles}
+    require(ids and len(ids) == len(tiles), "Empty or duplicate feature ID")
+    for f in tiles:
+        files = f["sources"]
+        require(files and len(files) == len(set(files)) and set(files) <= units, f"Invalid native sources for {f['id']}")
+    mapped = {src for f in tiles for src in f["sources"]}
+    require(units == mapped, f"Unmapped game sources: {sorted(units - mapped)}")
+    checks = parts(plan)
+    require(checks and len(checks) == len({p["id"] for p in checks}), "Empty or duplicate requirement ID")
+    require(plan["prerequisites"] == ["native-map-targets"], "The game target comparison is required")
+    linked = set()
+    for p in checks:
+        key, tests = p["id"], p.get("tests", [])
+        require(TEST_ID.fullmatch(key) and p["expect"].strip() and p["title"].strip(), f"Invalid requirement {key}")
+        require(bool(tests) != bool(p.get("gap", "").strip()), f"{key} needs either tests or an open gap")
+        require(isinstance(tests, list) and len(tests) == len(set(tests)), f"Invalid tests for {key}")
+        require(p["tiles"] and set(p["tiles"]) <= ids, f"Unknown feature for {key}")
+        if tests:
+            linked.update(p["tiles"])
+    require(ids == linked, f"Features without an active check: {sorted(ids - linked)}")
+    require(all(TEST_ID.fullmatch(t) for t in plan_tests(plan)), "Invalid CTest name")
+
+
+def valid_stamp(stamp):
+    return set(stamp) == {"files", "sha256"} and isinstance(stamp["files"], int) and stamp["files"] > 0 and \
+        SHA256.fullmatch(stamp["sha256"])
+
+
+def validate_record(run):
+    """Reject malformed, edited or incomplete records before deriving any green cells."""
+    require(run["schema"] == 1 and run["platform"] == "Windows x64" and run["configuration"] == "Release"
+            and run["audio"] == "null" and run["windows"] is False, "Unknown verification mode")
+    require(REVISION.fullmatch(run["source_revision"]) and
+            re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00", run["completed_utc"]),
+            "Missing revision or completion time")
+    require(valid_stamp(run["source"]) and set(run["inputs"]) == set(MEDIA_INPUTS)
+            and all(valid_stamp(v) for v in run["inputs"].values()), "Missing or invalid inputs")
+    require(all(SHA256.fullmatch(run[key]) for key in
+                ("plan_sha256", "junit_sha256", "log_sha256", "registration_sha256")), "Missing log or input hash")
+    require(isinstance(run["duration_ms"], int) and run["duration_ms"] >= 0, "Invalid run duration")
+    require(run["tests"] and "dokodemo-game.exe" in run["binaries"], "No run or game executable")
+    for binary, sha in run["binaries"].items():
+        require(re.fullmatch(r"[\w-]+\.exe", binary, re.ASCII) and SHA256.fullmatch(sha), "Invalid executable record")
+    programs = set()
+    for name, result in run["tests"].items():
+        require(TEST_ID.fullmatch(name) and result["state"] in {"passed", "failed"} and
+                type(result["cmake_line"]) is int and result["cmake_line"] > 0 and
+                isinstance(result["duration_ms"], int) and result["duration_ms"] >= 0 and
+                SHA256.fullmatch(result["output_sha256"]), f"Invalid result for {name}")
+        require(all(re.fullmatch(r"[\w-]+\.py", path, re.ASCII) for path in result["scripts"]) and
+                (result["programs"] or result["scripts"]), f"Unknown runner for {name}")
+        programs.update(result["programs"])
+        require(all(TEST_ID.fullmatch(k) and type(n) is int and n >= 0
+                    for k, n in result["observations"].items()), f"Invalid counters for {name}")
+    require(programs == run["binaries"].keys(), "Programs do not match test registrations")
+    require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
+            "The run record changed. Regenerate it from a complete test log.")
+
+
+def verification(root, features, plan, run=None, local=None):
+    """Compute every state anew. No passed flags from the requirements file."""
+    check_plan(root, plan, features)
+    stale = []
+    if run is None:
+        stale.append("No Release run has been recorded.")
+    else:
+        validate_record(run)
+        if run["source"] != source_stamp(root):
+            stale.append("Build, package or test sources changed.")
+        if run["plan_sha256"] != plan_stamp(plan, features):
+            stale.append("Requirements or feature bindings changed.")
+        if plan_tests(plan) != run["tests"].keys():
+            stale.append("The registered tests differ from the plan.")
+        if local is not None:
+            for field in ("inputs", "binaries"):
+                if local[field] != run[field]:
+                    stale.append(f"Local {field} differ from the recorded run.")
+            links = {name: {k: row[k] for k in ("programs", "scripts")} for name, row in run["tests"].items()}
+            if local["commands"] != links:
+                stale.append("Local test commands use different runners.")
+
+    results = run["tests"] if run else {}
+    tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
+    verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
+    states = {}
+    for part in parts(plan):
+        if part.get("gap"):
+            state = "blocked"
+        elif not verified_targets:
+            state = "unverified"
+        else:
+            state = "passed" if all(tests[name] == "passed" for name in part["tests"]) else "failed"
+        states[part["id"]] = state
+    counts = Counter(states.values())
+    feature_status = {}
+    for group in features["groups"]:
+        for item in group["items"]:
+            related = [p["id"] for p in parts(plan) if item["id"] in p["tiles"]]
+            feature_status[item["id"]] = {"requirements": related,
+                "passed": sum(states[k] == "passed" for k in related)}
+    return {
+        "modules": plan["modules"], "prerequisites": plan["prerequisites"],
+        "states": states, "tests": tests, "features": feature_status, "stale": stale,
+        "ready": counts["passed"] == len(states), "verified_targets": verified_targets,
+        "source_revision": run["source_revision"] if run else None,
+        "game_sha256": run["binaries"]["dokodemo-game.exe"] if run else None,
+        "run": run,
+    }

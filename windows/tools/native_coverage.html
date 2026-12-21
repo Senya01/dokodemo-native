@@ -1,327 +1,578 @@
-<section id="native-coverage">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doko Demo Issyo · Native port map</title>
 <style>
-#native-coverage{font-family:Inter,Segoe UI,Arial,sans-serif;display:grid;gap:1rem;color:var(--foreground,#f0f5f8);color-scheme:light dark}
-#native-coverage *{box-sizing:border-box}
-#native-coverage .rail{display:grid;gap:.45rem;padding-bottom:.7rem;border-bottom:1px solid var(--border,#526070)}
-#native-coverage .total{font-size:1.32rem;font-variant-numeric:tabular-nums}
-#native-coverage .legend{display:flex;flex-wrap:wrap;gap:.4rem 1rem;font-size:.83rem}
-#native-coverage .legend span{display:inline-flex;gap:.35rem;align-items:center}
-#native-coverage .swatch{width:.78rem;height:.78rem;display:inline-block}
-#native-coverage .map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:.95rem .65rem;align-items:start}
-#native-coverage .group{min-width:0}
-#native-coverage .group h3{display:flex;align-items:baseline;justify-content:space-between;gap:.35rem;margin:0 0 .35rem;font-size:.91rem;font-weight:500}
-#native-coverage .count{font-variant-numeric:tabular-nums;opacity:.75;white-space:nowrap}
-#native-coverage .tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
-#native-coverage .tile{appearance:none;min-width:0;height:32px;border:0;color:var(--foreground,#f0f5f8);border-radius:2px;font:inherit;font-size:.72rem;cursor:pointer;display:grid;place-items:center;position:relative}
-#native-coverage [data-status=basic],#native-coverage [data-result=passed]{background:color-mix(in srgb,var(--green,#43ba83) 32%,var(--background,#101820))}
-#native-coverage [data-status=exact]{background:color-mix(in srgb,var(--blue,#76b6ff) 44%,var(--background,#101820))}
-#native-coverage [data-status=missing],#native-coverage [data-result=blocked]{background:color-mix(in srgb,var(--foreground,#f0f5f8) 17%,var(--background,#101820))}
-#native-coverage [data-result=failed]{background:color-mix(in srgb,#df676d 36%,var(--background,#101820))}
-#native-coverage [data-result=unverified]{background:var(--background,#101820);box-shadow:inset 0 0 0 1px var(--border,#526070)}
-#native-coverage .check-legend .swatch{display:inline-grid;place-items:center;font-size:.64rem}
-#native-coverage .tile:focus-visible,#native-coverage .tile[aria-pressed=true]{outline:2px solid var(--foreground,#f0f5f8);outline-offset:-2px;z-index:1}
-#native-coverage .detail{min-height:8.5rem;border-top:1px solid var(--border,#526070);padding-top:.7rem;display:grid;gap:.35rem;align-content:start}
-#native-coverage .detail h3,#native-coverage .detail p{margin:0;overflow-wrap:anywhere}
-#native-coverage .detail h3{font-size:1rem}
-#native-coverage .detail p{font-size:.85rem;line-height:1.45}
-#native-coverage .evidence{font-family:Consolas,monospace;opacity:.75}
-#native-coverage .verification{border-top:1px solid var(--border,#526070);padding-top:1rem;display:grid;gap:.6rem}
-#native-coverage .verification h3,#native-coverage .verification p{margin:0}
-#native-coverage .verification-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.5rem}
-#native-coverage .verification-head label{font-size:.85rem}
-#native-coverage .rail .verdict{max-width:68ch;font-size:.9rem;line-height:1.45}
-#native-coverage .check-detail{min-height:0}
-#native-coverage .check-detail h4{margin:0;overflow-wrap:anywhere;font-size:1rem}
-#native-coverage .check-detail .check-state{font-weight:650}
-#native-coverage .related{font-size:.81rem;margin:0;padding-left:1.2rem}
-#native-coverage .related li+li{margin-top:.18rem}
-#native-coverage .related a,#native-coverage .related a:visited{color:inherit;text-underline-offset:.18em}
-#native-coverage .code-inventory{display:grid;gap:.75rem;padding-bottom:.9rem;border-bottom:1px solid var(--border,#526070)}
-#native-coverage .code-inventory h2{font-size:1rem;margin:0}
-#native-coverage .code-scope{margin:0;max-width:90ch;font-size:.84rem;line-height:1.45}
-#native-coverage .code-map{gap:.55rem}
-#native-coverage .code-group{padding:.45rem;background:color-mix(in srgb,var(--foreground,#f0f5f8) 5%,var(--background,#101820))}
-#native-coverage .code-cells{display:grid;grid-template-columns:repeat(auto-fill,10px);gap:2px}
-#native-coverage .code-cell{width:100%;height:10px;padding:0;border-radius:0}
-#native-coverage [data-code=present]{background:color-mix(in srgb,var(--green,#43ba83) 65%,var(--background,#101820))}
-#native-coverage [data-code=absent]{background:color-mix(in srgb,var(--foreground,#f0f5f8) 26%,var(--background,#101820))}
-#native-coverage [data-code=file]{background:color-mix(in srgb,var(--blue,#76b6ff) 58%,var(--background,#101820))}
-#native-coverage .code-detail{min-height:4.5rem}
-#native-coverage [hidden]{display:none}
-@media(max-width:320px){#native-coverage .tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
+:root {
+  color-scheme:dark; --bg:#0d141c; --panel:#17222e; --line:#314152; --ink:#ecf2f6;
+  --muted:#a9bcce; --green:#39b873; --blue:#7abfff; --open:#7b8998; --amber:#efbe60; --red:#ff788b;
+  --mono:Consolas,"Liberation Mono",monospace;
+}
+* {box-sizing:border-box}
+body {margin:0 auto;padding:24px clamp(14px,3vw,46px) 48px;max-width:1450px;background:var(--bg);
+  color:var(--ink);font:15px/1.45 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+[hidden] {display:none!important}
+a {color:var(--blue);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover {color:white}
+button,input {font:inherit;color:inherit}
+button {border:none;cursor:pointer;background:transparent;padding:0}
+button:disabled {cursor:default}
+:focus-visible {outline:2px solid #fff;outline-offset:3px}
+h1,h2,h3,p,ul {margin:0}
+h1 {font-size:clamp(22px,3vw,31px);line-height:1.15;font-weight:650;letter-spacing:-.025em}
+h2 {font-size:18px;font-weight:600;line-height:1.3}
+h3 {font-size:14px;font-weight:600}
+code,.number,.byline,.stamp {font:13px/1.4 var(--mono);overflow-wrap:anywhere}
+header,nav,.row,.legend,.header-line,.badges,.badge,.toolbar,label,.status {
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row,.header-line,nav,header,.toolbar {justify-content:space-between}
+header {align-items:baseline}
+header span,.muted,.byline,.count,.stamp {color:var(--muted)}
+header h1 span {font-weight:400;margin-left:.35em}
+.byline {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badges {margin:18px 0 10px;gap:6px}
+.badge {overflow:hidden;gap:0;border-radius:3px;font-size:13px;line-height:1.3}
+.badge span,.badge strong {padding:6px 10px;white-space:nowrap;font-weight:500;background:var(--line)}
+.badge strong {background:var(--shade);color:#091721;font-weight:700}
+.note {font-size:14px;color:var(--muted)}
+nav {border-block:1px solid var(--line);margin:18px 0;gap:12px;padding:12px 0}
+nav a {font-size:14px;color:var(--ink);text-decoration:none;padding-block:4px}
+nav a:hover {color:var(--blue);text-decoration:underline}
+.links,.tools {display:flex;gap:clamp(12px,1.8vw,22px);align-items:center;flex-wrap:wrap}
+.tools {gap:12px;font-size:14px}
+.tools input[type=search] {background:var(--panel);border:1px solid var(--line);border-radius:4px;
+  min-width:215px;max-width:100%;padding:6px 10px}
+.tools input::placeholder {color:var(--muted);opacity:1}
+input[type=checkbox] {margin:0;width:16px;height:16px;accent-color:var(--green)}
+label {cursor:pointer}
+#reset,.link {color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+#matches {margin:-5px 0 14px;font-size:14px;color:var(--muted)}
+.layout {display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,30%,405px);align-items:start;gap:24px}
+main,aside {min-width:0}
+section {scroll-margin-top:15px}
+main>section+section,.journal {margin-top:24px;border-top:1px solid var(--line);padding-top:19px}
+.header-line {gap:6px 15px;align-items:baseline;margin-bottom:12px}
+.legend {color:var(--muted);font-size:13px;gap:5px 12px}
+.legend span,.status {display:inline-flex;align-items:center;gap:6px}
+[data-status=basic],[data-result=passed],[data-code=present] {--shade:var(--green)}
+[data-status=exact],[data-code=file] {--shade:var(--blue)}
+[data-status=missing],[data-code=absent],[data-result=blocked] {--shade:var(--open)}
+[data-result=failed] {--shade:var(--red)}
+[data-result=unverified] {--shade:var(--amber)}
+.swatch {width:11px;height:11px;display:inline-block;background:var(--shade);flex:none}
+.map {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:7px}
+.group {background:var(--panel);min-width:0;padding:9px 10px 11px}
+.group h3 {display:flex;align-items:baseline;line-height:1.25;justify-content:space-between;
+  flex-wrap:wrap;gap:4px 8px;margin-bottom:7px;font-size:13px;font-weight:500}
+.count {font:12px var(--mono);white-space:nowrap}
+.tiles {display:flex;flex-wrap:wrap;align-content:flex-start}
+@media(min-width:1150px) {
+  .implementation-map {grid-template-columns:repeat(12,minmax(0,1fr))}
+  .implementation-map .group {grid-column:span 3}
+  .implementation-map .group:nth-child(2) {grid-column:span 4}
+  .implementation-map .group:nth-child(3) {grid-column:span 5}
+  .implementation-map .group:nth-child(n+4) .tile {height:24px;width:24px}
+}
+.tile {flex:0 0 auto;position:relative;display:grid;place-items:center;width:25px;height:25px;
+  background:var(--shade);background-clip:padding-box;border:1.5px solid transparent;
+  color:#071520;font:700 13px var(--mono);scroll-margin:32px}
+.tile:hover,.tile:focus-visible,.tile[aria-pressed=true] {z-index:2;outline:2px solid white;outline-offset:0}
+.tile[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--bg)}
+.tile.related::after {content:"";position:absolute;inset:auto 2px 2px 2px;border-bottom:3px solid #091721}
+.tile[disabled] {background-color:var(--line)}
+#matrix {width:100%;border-spacing:0;border-collapse:collapse;table-layout:fixed;margin:14px 0 8px}
+th,td {padding:2px 0;text-align:center}
+th {font-size:13px;font-weight:500}
+thead th {color:var(--muted);padding-bottom:6px}
+tbody th {text-align:left;padding-left:9px}
+tbody tr:nth-child(odd) {background:var(--panel)}
+td .tile {margin:auto}
+.description {font-size:13px;margin:6px 0 12px;line-height:1.55;color:var(--muted)}
+#code .group {padding-bottom:8px}
+.code-files {margin-top:8px}
+.code-map .tile,.code-files .tile {width:24px;height:24px}
+.code-files {grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+@media(min-width:601px) {
+  #code .code-map {grid-template-columns:1.75fr 1fr}
+  .code-map .group:first-child {grid-row:span 2}
+}
+.journal summary {font-weight:600;cursor:pointer}
+.journal p {margin-top:10px;font-size:14px}
+aside {position:sticky;top:15px;max-height:calc(100vh - 30px);overflow:auto;
+  border:1px solid var(--line);background:var(--panel);scrollbar-width:thin;scrollbar-color:#556b81 var(--panel)}
+.inspector-bar {position:sticky;top:0;padding:12px 15px;z-index:1;background:var(--panel);border-bottom:1px solid var(--line)}
+.inspector-bar button {font-size:13px;color:var(--blue);min-height:26px}
+.inspector-bar button:disabled {color:var(--muted)}
+#detail {padding:15px;font-size:14px;overflow-wrap:anywhere}
+#detail h2 {margin:9px 0 10px;line-height:1.28;font-size:21px}
+#detail h3 {border-top:1px solid var(--line);padding:13px 0 6px;margin-top:16px}
+#detail p+p {margin-top:8px}
+#detail .status {font-size:13px;color:var(--shade);font-weight:600}
+#detail [data-result=blocked] {color:#cedbe9}
+#detail .muted {font-size:13px}
+#detail .readout {border-left:3px solid var(--blue);padding:3px 0 3px 10px;margin:13px 0;font-size:14px}
+#detail ul {list-style:none;padding:0}
+.jump {font-size:13px;display:flex;align-items:center;gap:8px;min-height:30px;text-align:left;width:100%}
+.jump:hover {color:var(--blue)}
+.jump span:last-child {margin-left:auto;text-align:right;font-size:12px;color:var(--muted);flex:none}
+.jump .swatch {width:9px;height:9px}
+.jump .name {min-width:0;overflow-wrap:anywhere}
+#detail details {margin:8px 0}
+summary {cursor:pointer}
+dl {display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);gap:8px 10px;margin-bottom:0;font:13px/1.45 var(--mono)}
+dt {color:var(--muted);overflow-wrap:anywhere}
+dd {margin:0;overflow-wrap:anywhere}
+dialog {width:100%;padding:0;max-width:none;max-height:83dvh;inset:auto 0 0;margin:0;
+  background:var(--panel);color:inherit;border:0;border-top:2px solid var(--line)}
+dialog::backdrop {background:#080f19a6}
+#close {display:none}
+dialog #close {display:block}
+@media(min-width:1060px) and (max-width:1140px) {
+  .map {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:930px) {
+  .layout {display:block}
+  aside {display:none}
+  .code-map .tile,.code-files .tile {width:25px;height:25px}
+}
+@media(max-width:600px) {
+  body {padding-top:16px}
+  header h1 span {display:block;margin:6px 0 2px;font-size:18px}
+  .badges {display:grid;grid-template-columns:1fr 1fr}
+  .badge span,.badge strong {padding:6px;font-size:12px}
+  .badge span {flex:1}
+  .tools {width:100%;gap:10px}
+  .tools input[type=search] {flex:1 0 100%}
+  .links {gap:4px 12px}
+  .map {grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+  .group {padding-inline:7px}
+  .group h3 {font-size:12px}
+  .tile {width:26px;height:26px}
+  #matrix th {font-size:12px}
+  #matrix th:first-child {width:53px;padding-left:4px}
+  #matrix thead th+th {writing-mode:vertical-rl;transform:rotate(180deg);height:65px;text-align:left}
+  .code-map,.code-files {grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+}
+@media(max-width:370px) {
+  .badges {display:flex}
+  .tile {width:25px;height:25px}
+  #matrix th:first-child {width:46px}
+}
+@media(forced-colors:active) {
+  .tile,.swatch {border:1px solid ButtonText}
+  .tile[aria-pressed=true] {outline:2px solid Highlight}
+}
 </style>
-<header class="rail">
-  <strong class="total"></strong>
-  <p class="verdict" aria-live="polite" style="margin:0"></p>
-  <div class="legend implementation-legend" aria-label="Implementation statuses"></div>
+</head>
+<body id="native-coverage">
+<header>
+  <h1>Doko Demo Issyo <span>Native port map</span></h1>
+  <div class="byline"><span>Windows x64 · Release</span><a id="revision"></a></div>
 </header>
-<div class="map implementation-map" aria-label="Feature groups"></div>
-<div class="detail implementation-detail" aria-live="polite">
-  <h3></h3>
-  <p class="state"></p>
-  <p class="description"></p>
-  <p class="evidence"></p>
-  <ul class="related" aria-label="Related requirements"></ul>
+<div class="badges" aria-label="Coverage totals"></div>
+<p class="note" id="verdict"></p>
+<nav aria-label="Map controls">
+  <div class="links">
+    <a href="#features">Features</a><a href="#checks">Windows checks</a><a href="#cases">Tests</a>
+    <a href="#code">Code</a><a href="#run">Run details</a>
+  </div>
+  <div class="tools">
+    <input type="search" id="find" aria-label="Find a tile, test or source file" placeholder="Find a tile, test or file" autocomplete="off">
+    <label><input id="open" class="open-only" type="checkbox">Open checks only</label>
+    <button id="reset" type="button" hidden>Clear</button>
+  </div>
+</nav>
+<p id="matches" hidden role="status"></p>
+<div class="layout">
+<main>
+<section id="features" aria-labelledby="fh">
+  <div class="header-line"><h2 id="fh">Native implementations</h2>
+  <div class="legend implementation-legend" aria-label="Feature levels"></div></div>
+  <div class="map implementation-map"></div>
+</section>
+<section id="checks" aria-labelledby="ch">
+  <div class="header-line"><h2 id="ch">Windows requirements</h2>
+  <div class="legend check-legend" aria-label="Test outcomes"></div></div>
+  <div class="map check-map"></div>
+</section>
+<section id="cases" aria-labelledby="th">
+  <div class="header-line"><h2 id="th">Release tests</h2><span id="case-count" class="muted"></span></div>
+  <table id="matrix" aria-label="Companion test results"><thead></thead><tbody></tbody></table>
+  <p class="description">Series follows consecutive contacts across saves and a change of day. Answers explores dialogue choices. Replies covers responses to timed invitations.</p>
+  <div class="map test-map"></div>
+</section>
+<section id="code" aria-labelledby="sh">
+  <div class="header-line"><h2 id="sh">Source inventory</h2><div class="legend code-legend"></div></div>
+  <p class="description">The KSC tiles show branches in the room handler. GAME lists detected IDs. The full set of possible GAME calls is unknown. A source link identifies an implementation file. It does not measure which lines ran.</p>
+  <div class="map code-map"></div>
+  <div class="map code-files"></div>
+</section>
+<section id="run" class="journal" aria-labelledby="jh">
+  <div class="header-line"><h2 id="jh">Run details</h2><span class="stamp" id="time"></span></div>
+  <p id="run-caption"></p>
+  <dl id="run-ids"></dl>
+  <p class="muted">The complete suite requires local media, generated headers and sample saves. The repository contains the test sources and summary. The full log and game files stay local.</p>
+</section>
+</main>
+<aside aria-label="Selected tile">
+  <div id="inspector">
+    <div class="row inspector-bar">
+      <button id="back" type="button" disabled>‹ Back</button>
+      <button id="locate" type="button">Show tile</button>
+      <button id="close" type="button">Close</button>
+    </div>
+    <div id="detail" aria-live="polite"></div>
+  </div>
+</aside>
 </div>
-<section class="verification" aria-labelledby="native-verification-heading">
-  <header class="verification-head">
-    <h3 id="native-verification-heading">Windows build verification</h3>
-    <label><input type="checkbox" class="open-only"> Open requirements only</label>
-  </header>
-  <p class="code-scope">Each tile is a requirement for the Windows build. Select a tile to see its checks and results.</p>
-  <div class="legend check-legend" aria-label="Verification statuses"></div>
-  <div class="map check-map" aria-label="Checks by subsystem"></div>
-  <div class="detail check-detail" aria-live="polite">
-    <h4></h4>
-    <p class="check-state"></p>
-    <p class="check-expect"></p>
-    <p class="check-gap" hidden></p>
-    <p class="check-tests evidence" hidden></p>
-    <p class="check-requires" hidden></p>
-  </div>
-</section>
-<section class="code-inventory" aria-labelledby="native-code-heading">
-  <h2 id="native-code-heading">Code inventory</h2>
-  <p class="code-scope">Each command tile represents an opcode, built-in or GAME call ID. Green tiles identify branches or ID checks in the room handler. The inventory excludes BOOT slots that share the default handler.</p>
-  <div class="legend" aria-label="Code inventory legend">
-    <span><i class="swatch" data-code="present" aria-hidden="true"></i>Branch present in room code</span>
-    <span><i class="swatch" data-code="absent" aria-hidden="true"></i>Branch absent from room code</span>
-    <span><i class="swatch" data-code="file" aria-hidden="true"></i>Windows build source file</span>
-  </div>
-  <div class="map code-map" aria-label="Commands and functions"></div>
-  <div class="map code-files" aria-label="Native build source files"></div>
-  <div class="detail code-detail" aria-live="polite">
-    <h3></h3>
-    <p class="code-state"></p>
-    <p class="code-location evidence"></p>
-  </div>
-</section>
+<dialog id="sheet" aria-label="Selected tile"></dialog>
 <script type="application/json" class="coverage-data">__NATIVE_COVERAGE_DATA__</script>
 <script>
 (() => {
-  const root = document.getElementById("native-coverage");
-  const {groups, verification, code, progress} = JSON.parse(root.querySelector(".coverage-data").textContent);
-  const codeLabels = {
-    present:"Branch present in room code",
-    absent:"Branch absent from room code",
-    file:"Windows build source file"
+  "use strict";
+  const $ = selector => document.querySelector(selector);
+  const {groups, verification:v, code, progress:p} = JSON.parse($(".coverage-data").textContent);
+  const fresh = !v.stale.length, run = v.run;
+  const repo = "https://github.com/Senya01/dokodemo-native";
+  const source = repo + "/blob/" + (fresh ? v.source_revision : "main") + "/windows/";
+  const labels = {basic:"Basic",exact:"Byte-exact",missing:"Missing",passed:"Passed",blocked:"Open",
+    unverified:"Recheck",failed:"Failed",file:"Compiled source",present:"Handler found",absent:"No handler"};
+  const color = {passed:"--green",exact:"--blue",failed:"--red",blocked:"--amber",unverified:"--amber"};
+  const el = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
   };
-  let currentCell;
-  function selectCode(cell, item, group) {
-    currentCell?.setAttribute("aria-pressed", "false");
-    currentCell = cell;
-    cell.setAttribute("aria-pressed", "true");
-    root.querySelector(".code-detail h3").textContent = group.title + " · " + item.label;
-    const label = group.kind === "selectors" ? "ID check present" : codeLabels[cell.dataset.code];
-    root.querySelector(".code-state").textContent =
-      label + (item.target ? " · BOOT target " + item.target : "");
-    root.querySelector(".code-location").textContent = item.lines?.length
-      ? item.source + ":" + item.lines.join(", ")
-      : group.kind === "files" ? item.source : "";
+  const makeLink = (url, label) => {
+    const a = el("a",label);
+    a.href=url;
+    a.target="_blank";
+    a.rel="noreferrer";
+    return a;
+  };
+  const ratio = (x,total) => x + "/" + total;
+  const percent = (x,total) => Number((100*x/total).toFixed(1)) + "%";
+  const secs = ms => (ms/1000).toLocaleString("en-US",{maximumFractionDigits:3}) + " s";
+  const short = hash => hash.slice(0,10);
+  const badge = (label,value,shade) => {
+    const node = el("div",undefined,"badge");
+    node.style.setProperty("--shade","var(" + color[shade] + ")");
+    node.append(el("span",label),el("strong",value));
+    $(".badges").append(node);
+  };
+  const badgeValue = (x,total) => percent(x,total) + " · " + ratio(x,total);
+  badge("Basic+",badgeValue(p.implemented,p.features),p.implemented===p.features?"passed":"blocked");
+  badge("Byte-exact",badgeValue(p.exact,p.features),"exact");
+  badge("Windows",fresh?badgeValue(p.passed,p.checks):"Recheck",v.ready?"passed":"blocked");
+  badge("CTest",fresh?ratio(p.test_passes,p.tests):"Pending",p.test_passes===p.tests?"passed":"blocked");
+  $("#verdict").textContent = fresh
+    ? "Basic means a representative path works. Byte-exact covers only the specified comparison. "
+      + (p.checks-p.passed) + " Windows requirements remain open. The scope excludes a full playthrough."
+    : "Needs recheck. " + v.stale.join(" ") + " The feature inventory is shown separately.";
+  if (run) {
+    $("#revision").textContent = (fresh?"Source ":"Previous source ") + short(run.source_revision);
+    $("#revision").href = repo + "/commit/" + run.source_revision;
   }
-  for (const group of code.groups) {
-    const panel = document.createElement("section");
-    panel.className = "group code-group";
-    const title = document.createElement("h3");
-    const score = document.createElement("span");
-    score.className = "count";
-    const total = group.items.length;
-    score.textContent = group.kind === "dispatch"
-      ? group.items.filter(item => item.lines.length).length + "/" + total
-      : String(total);
-    if (group.kind === "dispatch") {
-      score.title = "BOOT slots: " + group.slots + ". Slots using the default handler: " + group.fallback;
+  $("#case-count").textContent = fresh
+    ? ratio(p.test_passes,p.tests) + " passed · silent, headless" : "Needs recheck";
+  const attr = state => ["basic","exact","missing"].includes(state) ? "status"
+    : ["file","present","absent"].includes(state) ? "code" : "result";
+  const swatch = state => {
+    const node = el("i",undefined,"swatch");
+    node.dataset[attr(state)] = state;
+    node.setAttribute("aria-hidden","true");
+    return node;
+  };
+  const legend = (target, states) => {
+    for (const state of states) {
+      const row = el("span");
+      row.append(swatch(state),labels[state]);
+      $(target).append(row);
     }
-    title.append(group.title, score);
-    const cells = document.createElement("div");
-    cells.className = "code-cells";
-    for (const item of group.items) {
-      const cell = document.createElement("button");
-      cell.type = "button";
-      cell.className = "tile code-cell";
-      cell.dataset.code = group.kind === "files" ? "file" : item.lines.length ? "present" : "absent";
-      cell.title = item.label + " — " + codeLabels[cell.dataset.code];
-      cell.setAttribute("aria-label", cell.title);
-      cell.setAttribute("aria-pressed", "false");
-      cell.addEventListener("click", () => selectCode(cell, item, group));
-      cells.append(cell);
-      if (item.label === "GAME75") selectCode(cell, item, group);
+  };
+  legend(".implementation-legend",["basic","exact","missing"]);
+  legend(".check-legend",["passed","blocked","failed","unverified"]);
+  legend(".code-legend",["present","absent","file"]);
+  const entries = new Map(), tiles = new Map(), panels = [];
+  const allChecks = v.modules.flatMap(m => m.parts);
+  const id = (kind,key) => kind + "-" + key;
+  const codeKey = path => path.split("/").pop();
+  const testId = name => id("test",name);
+  const checkId = key => "native-verification-" + key;
+  const fileId = path => id("source",codeKey(path));
+  const featureId = key => id("feature",key);
+  function register(item) {
+    if (entries.has(item.id)) throw new Error("Duplicate tile " + item.id);
+    entries.set(item.id,item);
+    const button = el("button",({missing:"–",exact:"=",failed:"!",unverified:"?",blocked:"·"})[item.state] || "","tile");
+    button.type="button";
+    button.id=item.id;
+    button.dataset[attr(item.state)]=item.state;
+    button.title=item.title + " · " + labels[item.state];
+    button.setAttribute("aria-label",button.title);
+    button.setAttribute("aria-pressed","false");
+    button.addEventListener("click",()=>select(item.id));
+    tiles.set(item.id,button);
+    return button;
+  }
+  const good = row => ["passed","present","basic","exact","file"].includes(row.state);
+  function panel(selector, title, rows, plainCount=false) {
+    const node = el("div",undefined,"group");
+    const count = plainCount ? String(rows.length) : ratio(rows.filter(good).length,rows.length);
+    const caption = el("h3",title);
+    caption.append(el("span",count,"count"));
+    const grid = el("div",undefined,"tiles");
+    for (const row of rows) {
+      row.group=title;
+      grid.append(register(row));
     }
-    panel.append(title, cells);
-    root.querySelector(group.kind === "files" ? ".code-files" : ".code-map").append(panel);
-  }
-  const labels = {missing:"No native implementation", basic:"Basic implementation", exact:"Byte-exact implementation"};
-  const markers = {missing:"·",basic:"✓",exact:"≡"};
-  const all = groups.flatMap(group => group.items);
-  const amount = status => all.filter(item => item.status === status).length;
-  const ratio = (value, total) => new Intl.NumberFormat("en", {
-    style: "percent", maximumFractionDigits: 1
-  }).format(value / total) + " (" + value + "/" + total + ")";
-  root.querySelector(".total").textContent = [
-    "Basic or better " + ratio(progress.implemented, progress.features),
-    "Byte-exact " + ratio(progress.exact, progress.features),
-    "Windows build verification " + ratio(progress.passed, progress.checks),
-  ].join(" · ");
-  for (const [status, label] of Object.entries(labels)) {
-    const piece = document.createElement("span");
-    const swatch = document.createElement("i");
-    swatch.className = "swatch";
-    swatch.dataset.status = status;
-    swatch.setAttribute("aria-hidden", "true");
-    piece.append(swatch, label + " · " + amount(status));
-    root.querySelector(".implementation-legend").append(piece);
-  }
-  const checks = verification.modules.flatMap(module => module.parts);
-  const stateLabel = {passed:"Passed", blocked:"Open requirement", failed:"Test failed", unverified:"Unverified"};
-  const stateMark = {passed:"✓", blocked:"·", failed:"!", unverified:"?"};
-  const titles = new Map(checks.map(part => [part.id, part.title]));
-  const summary = {passed:0, failed:0, blocked:0, unverified:0};
-  for (const part of checks) summary[verification.states[part.id]]++;
-  const build = verification.game_sha256 ? " Baseline build " + verification.game_sha256.slice(0, 12) + "." : " No baseline run recorded.";
-  root.querySelector(".verdict").textContent =
-    (verification.ready ? "All requirements passed." : "Some requirements remain open.") + build
-    + (verification.source_revision ? " Verification snapshot " + verification.source_revision.slice(0, 7) + "." : "")
-    + (verification.supplemental ? " Results include supplemental checks." : "");
-  const checkMap = root.querySelector(".check-map");
-  const openOnly = root.querySelector(".open-only");
-  const checkDetail = root.querySelector(".check-detail");
-  const checkTiles = new Map();
-  let currentCheck;
-  function selectCheck(part, tile) {
-    currentCheck?.setAttribute("aria-pressed", "false");
-    currentCheck = tile;
-    tile.setAttribute("aria-pressed", "true");
-    checkDetail.hidden = false;
-    root.querySelector(".check-detail h4").textContent = part.title;
-    root.querySelector(".check-state").textContent = stateLabel[tile.dataset.result];
-    root.querySelector(".check-expect").textContent = part.expect;
-    const gap = root.querySelector(".check-gap");
-    gap.hidden = !(part.gap || part.evidence);
-    gap.textContent = part.gap || part.evidence || "";
-    const tests = root.querySelector(".check-tests");
-    tests.hidden = !part.tests?.length;
-    tests.textContent = (part.tests || []).map(name =>
-      name + " (" + stateLabel[verification.tests[name] || "unverified"] + ")").join(", ");
-    const dependencies = root.querySelector(".check-requires");
-    dependencies.hidden = !part.requires?.length;
-    dependencies.textContent = part.requires?.length
-      ? "Prerequisites: " + part.requires.map(id => titles.get(id)).join(", ")
-      : "";
-  }
-  for (const [status, label] of Object.entries(stateLabel)) {
-    const piece = document.createElement("span");
-    const swatch = document.createElement("i");
-    swatch.className = "swatch";
-    swatch.dataset.result = status;
-    swatch.setAttribute("aria-hidden", "true");
-    swatch.textContent = stateMark[status];
-    piece.append(swatch, label + " · " + summary[status]);
-    root.querySelector(".check-legend").append(piece);
-  }
-  for (const module of verification.modules) {
-    const panel = document.createElement("section");
-    panel.className = "group";
-    const heading = document.createElement("h3");
-    const score = document.createElement("span");
-    score.className = "count";
-    score.textContent = module.parts.filter(part => verification.states[part.id] === "passed").length + "/" + module.parts.length;
-    heading.append(module.title, score);
-    const tiles = document.createElement("div");
-    tiles.className = "tiles";
-    for (const part of module.parts) {
-      const tile = document.createElement("button");
-      tile.type = "button";
-      tile.className = "tile";
-      tile.id = "native-verification-" + part.id;
-      tile.dataset.result = verification.states[part.id];
-      tile.title = part.title + " — " + stateLabel[tile.dataset.result];
-      tile.textContent = stateMark[tile.dataset.result];
-      tile.setAttribute("aria-label", tile.title);
-      tile.setAttribute("aria-pressed", "false");
-      tile.addEventListener("click", () => selectCheck(part, tile));
-      checkTiles.set(part.id, tile);
-      tiles.append(tile);
-    }
-    panel.append(heading, tiles);
-    checkMap.append(panel);
-  }
-  function applyFilter() {
-    for (const panel of checkMap.children) {
-      const tiles = [...panel.querySelectorAll(".tile")];
-      tiles.forEach(tile => { tile.hidden = openOnly.checked && tile.dataset.result === "passed"; });
-      panel.hidden = tiles.every(tile => tile.hidden);
-    }
-    if (!currentCheck || currentCheck.hidden) {
-      const next = checks.find(part => !checkTiles.get(part.id).hidden);
-      if (next) {
-        selectCheck(next, checkTiles.get(next.id));
-      } else {
-        currentCheck?.setAttribute("aria-pressed", "false");
-        currentCheck = undefined;
-        checkDetail.hidden = true;
-      }
-    }
-  }
-  const initialCheck = checks.find(part => verification.states[part.id] !== "passed") || checks[0];
-  selectCheck(initialCheck, checkTiles.get(initialCheck.id));
-  openOnly.addEventListener("change", applyFilter);
-
-  let current;
-  function select(tile, item) {
-    current?.setAttribute("aria-pressed", "false");
-    current = tile;
-    tile.setAttribute("aria-pressed", "true");
-    root.querySelector(".implementation-detail h3").textContent = item.title;
-    root.querySelector(".state").textContent = labels[item.status];
-    root.querySelector(".description").textContent = item.detail;
-    root.querySelector(".implementation-detail .evidence").textContent = item.evidence;
-    const links = checks.filter(part => part.tiles.includes(item.id)).map(part => {
-      const entry = document.createElement("li");
-      const target = checkTiles.get(part.id);
-      const link = document.createElement("a");
-      link.href = "#" + target.id;
-      link.textContent = part.title + " (" + stateLabel[verification.states[part.id]] + ")";
-      link.addEventListener("click", event => {
-        event.preventDefault();
-        if (target.hidden) {
-          openOnly.checked = false;
-          applyFilter();
-        }
-        selectCheck(part, target);
-        target.focus();
-        target.scrollIntoView({block:"nearest"});
-      });
-      entry.append(link);
-      return entry;
-    });
-    root.querySelector(".related").replaceChildren(...links);
+    node.append(caption,grid);
+    $(selector).append(node);
+    panels.push({node,rows});
   }
   for (const group of groups) {
-    const panel = document.createElement("section");
-    panel.className = "group";
-    const title = document.createElement("h3");
-    const count = document.createElement("span");
-    count.className = "count";
-    count.textContent = group.items.filter(item => item.status !== "missing").length + "/" + group.items.length;
-    title.append(group.name, count);
-    const tiles = document.createElement("div");
-    tiles.className = "tiles";
-    for (const item of group.items) {
-      const tile = document.createElement("button");
-      tile.type = "button";
-      tile.className = "tile";
-      tile.dataset.status = item.status;
-      tile.title = item.title + " — " + labels[item.status];
-      tile.setAttribute("aria-label", tile.title);
-      tile.setAttribute("aria-pressed", "false");
-      tile.textContent = markers[item.status];
-      tile.addEventListener("click", () => select(tile, item));
-      tiles.append(tile);
-      if (item.id === "story-toro-final") select(tile, item);
-    }
-    panel.append(title, tiles);
-    root.querySelector(".implementation-map").append(panel);
+    panel(".implementation-map", group.name, group.items.map(f => ({
+      id:featureId(f.id), kind:"Feature", title:f.title, state:f.status, data:f,
+      related:[...v.features[f.id].requirements.map(checkId), ...f.sources.map(fileId)]
+    })));
   }
+  for (const group of v.modules) {
+    panel(".check-map",group.title,group.parts.map(q=>({
+      id:checkId(q.id),kind:"Requirement",title:q.title,state:v.states[q.id],data:q,
+      related:[...(q.tests||[]).map(testId), ...q.tiles.map(featureId)]
+    })));
+  }
+  const actors = v.layout.actors, columns = v.layout.columns;
+  const testRow = (t,title=t) => ({
+    id:testId(t),kind:"Test",title,state:v.tests[t],name:t,
+    related:allChecks.filter(q=>q.tests?.includes(t)).map(q=>checkId(q.id))
+  });
+  const matrixHeader=el("tr");
+  for (const title of ["",...columns]) {
+    const th=el("th",title);
+    th.scope="col";
+    matrixHeader.append(th);
+  }
+  $("#matrix thead").append(matrixHeader);
+  for (const actor of actors) {
+    const row=el("tr"), name=el("th",actor.title);
+    name.scope="row";
+    row.append(name);
+    actor.tests.forEach((test,index)=>{
+      const cell=el("td");
+      cell.append(register(testRow(test,actor.title+" · "+columns[index])));
+      row.append(cell);
+    });
+    $("#matrix tbody").append(row);
+  }
+  for (const group of v.layout.other) panel(".test-map",group.title,group.tests.map(t=>testRow(t)));
+  const features = groups.flatMap(group=>group.items);
+  for (const group of code.groups) {
+    const file=group.kind==="files", ids=group.kind==="selectors";
+    const rows=group.items.map(item => ({
+      id:file?fileId(item.source):id(group.title.startsWith("KSC op")?"opcode":ids?"game":"builtin",item.label),
+      title:file?item.label:group.title+" · "+item.label, kind:file?"File":"Handler",
+      state:file?"file":item.lines?.length?"present":"absent", data:item,
+      related:file ? features.filter(f=>f.sources.includes(item.source)).map(f=>featureId(f.id))
+                   : [fileId(item.source)]
+    }));
+    panel(file?".code-files":".code-map",group.title,rows,ids||file);
+  }
+  const definitionList = (pairs, target=el("dl")) => {
+    for (const [label,value] of pairs) target.append(el("dt",label),el("dd",value));
+    return target;
+  };
+  if (run) {
+    $("#time").textContent=run.completed_utc.slice(0,16).replace("T"," ")+" UTC · "+secs(run.duration_ms);
+    $("#run-caption").textContent=(fresh?"Recorded":"Previous")+" Windows x64 Release. "+
+        run.source.files+" source inputs, "+Object.keys(run.binaries).length+" executables, "+
+        run.inputs.media.files+" package files and four sample slots.";
+    definitionList([["Commit",run.source_revision],["Game SHA-256",v.game_sha256],
+      ["Sources",run.source.sha256],["Media",run.inputs.media.sha256],
+      ["CTest log",run.log_sha256],["Summary",run.record_sha256]],$("#run-ids"));
+  } else $("#run-caption").textContent="No Release record is attached.";
+  const detail=$("#detail"), stack=[], sheet=$("#sheet"), narrow=matchMedia("(max-width:930px)");
+  let current;
+  function rows(title,ids,parent=detail) {
+    if (!ids.length) return;
+    const list=el("ul");
+    if (title) parent.append(el("h3",title));
+    for (const key of ids) {
+      const row=entries.get(key);
+      const li=el("li"), button=el("button",undefined,"jump");
+      button.type="button";
+      const outcome=row.kind==="Test" && fresh && row.state==="passed"
+        ? secs(run.tests[row.name].duration_ms) : labels[row.state];
+      button.append(swatch(row.state),el("span",row.title,"name"),el("span",outcome));
+      button.setAttribute("aria-label",row.title+" · "+labels[row.state]);
+      button.addEventListener("click",()=>select(key,true));
+      li.append(button);
+      list.append(li);
+    }
+    parent.append(list);
+  }
+  function linkToFile(path,lines) {
+    const row=el("p",undefined,"stamp");
+    row.append(makeLink(source+path+(lines?.length?"#L"+lines[0]:""),path));
+    if (lines?.length) row.append(" · lines "+lines.join(", "));
+    detail.append(row);
+  }
+  function testDetail(item) {
+    const record = fresh && run.tests[item.name];
+    detail.append(el("code",item.name));
+    if (record) {
+      const evidence = Object.entries(record.observations);
+      detail.append(el("p",secs(record.duration_ms)+" · Windows x64 Release · "+short(v.source_revision),"muted"));
+      if (evidence.length) {
+        detail.append(el("h3","Observed in this test"),definitionList(evidence.map(
+          ([name,value])=>[name.replaceAll("_"," "),value.toLocaleString("en-US")])));
+      }
+      detail.append(el("h3","Test runner"));
+      linkToFile("CMakeLists.txt",[record.cmake_line]);
+      for (const file of record.scripts) linkToFile("tools/"+file);
+      for (const program of record.programs) {
+        detail.append(el("p",program,"stamp"));
+      }
+      const hashes=el("details");
+      hashes.append(el("summary","Output and binary hashes"),definitionList([
+        ["Output",record.output_sha256],...record.programs.map(program=>[program,run.binaries[program]])]));
+      detail.append(hashes);
+    } else detail.append(el("p","Re-run this test against the current sources and data.","readout"));
+    if (v.prerequisites.includes(item.name)) {
+      detail.append(el("p","All measured requirements depend on the comparison between the three CMake targets and the file map.","readout"));
+    }
+    rows("Requirements",item.related);
+  }
+  function inspect(item) {
+    const state=el("span",undefined,"status");
+    state.dataset[attr(item.state)]=item.state;
+    state.append(swatch(item.state),item.kind+" · "+labels[item.state]);
+    detail.replaceChildren(state,el("h2",item.title));
+    const data=item.data;
+    const related = kind => item.related.filter(key=>entries.get(key).kind===kind);
+    if (item.kind==="Feature") {
+      const stats=v.features[data.id];
+      detail.append(el("p",data.detail),
+        el("p",fresh?ratio(stats.passed,stats.requirements.length)+" linked requirements passed on "+short(v.source_revision)+"."
+          :"Current checks need a fresh run.","readout"));
+      rows("Windows checks",related("Requirement"));
+      rows("Implementation files",related("File"));
+    } else if (item.kind==="Requirement") {
+      detail.append(el("p",data.expect));
+      if (data.gap) detail.append(el("p",data.gap,"readout"));
+      else if (!fresh) detail.append(el("p",v.stale.join(" "),"readout"));
+      else if (!v.verified_targets) detail.append(el("p","The target comparison failed. Results need review.","readout"));
+      else detail.append(el("p",ratio(data.tests.filter(t=>v.tests[t]==="passed").length,data.tests.length)
+        +" checks passed on "+short(v.source_revision)+".","readout"));
+      if (data.tests) rows("Tests",related("Test"));
+      rows("Related features",related("Feature"));
+    } else if (item.kind==="Test") {
+      testDetail(item);
+    } else {
+      detail.append(el("p",item.group,"muted"));
+      linkToFile(data.source,data.lines);
+      if (data.target) detail.append(el("p","BOOT target "+data.target,"stamp"));
+      if (item.kind==="File") {
+        rows("Related features",item.related);
+        rows("Target check",v.prerequisites.map(testId));
+      } else {
+        rows("Implementation file",item.related);
+        rows("Runtime coverage",[checkId("vm-ordinary"),checkId("vm-branches")]);
+      }
+    }
+    if (fresh && item.kind!=="Test") detail.append(el("h3","Release evidence"),
+      el("p","Build "+short(v.game_sha256)+" · Run "+short(p.record),"stamp"));
+    const scroller=narrow.matches?sheet:$("aside");
+    scroller.scrollTop=0;
+  }
+  function moveInspector() {
+    if (!narrow.matches && sheet.open) sheet.close();
+    (narrow.matches?sheet:$("aside")).append($("#inspector"));
+  }
+  moveInspector();
+  narrow.addEventListener("change",moveInspector);
+  function select(key, fromLink=false, initial=false) {
+    if (!entries.has(key)) return;
+    if (current && current!==key && !initial) stack.push(current);
+    current=key;
+    const item=entries.get(key);
+    const related=new Set(item.related);
+    for (const [name,tile] of tiles) {
+      tile.setAttribute("aria-pressed",String(name===key));
+      tile.classList.toggle("related",related.has(name));
+    }
+    inspect(item);
+    $("#back").disabled=!stack.length;
+    if (!initial) {
+      if (narrow.matches && !sheet.open) sheet.showModal();
+      if (fromLink) $("#back").focus({preventScroll:true});
+      history.replaceState(null,"","#"+key);
+    }
+  }
+  $("#back").addEventListener("click",()=>{
+    if (stack.length) {
+      select(stack.pop(),false,true);
+      history.replaceState(null,"","#"+current);
+    }
+  });
+  $("#close").onclick=()=>sheet.close();
+  $("#locate").onclick=()=>{
+    clearFilters();
+    if (sheet.open) sheet.close();
+    tiles.get(current).focus({preventScroll:true});
+    tiles.get(current).scrollIntoView({block:"center"});
+  };
+  const search=$("#find"), only=$("#open");
+  const searchable=new Map();
+  for (const item of entries.values()) {
+    searchable.set(item.id,[item.id,item.title,item.name,item.group,item.data?.source,item.data?.expect,item.data?.gap,
+      item.data?.detail,...(item.data?.sources||[])].filter(Boolean).join(" ").toLowerCase());
+  }
+  function filter() {
+    const query=search.value.toLowerCase().trim();
+    let matches=0;
+    for (const [key,node] of tiles) {
+      const item=entries.get(key);
+      const show=(!only.checked || item.kind==="Requirement" && item.state!=="passed")
+                  && searchable.get(key).includes(query);
+      if (show) ++matches;
+      if (node.closest("#matrix")) node.disabled=!show;
+      else node.hidden=!show;
+    }
+    for (const {node,rows} of panels) node.hidden=rows.every(r=>tiles.get(r.id).hidden);
+    for (const tr of document.querySelectorAll("#matrix tbody tr"))
+      tr.hidden=!tr.querySelector("button:enabled");
+    const noActors=!$("#matrix button:enabled");
+    $("#matrix").hidden=noActors;
+    $("#cases .description").hidden=noActors;
+    for (const section of document.querySelectorAll("main>section:not(#run)"))
+      section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
+    $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
+    $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
+      +". Group totals include every tile.";
+  }
+  function clearFilters() {
+    search.value="";
+    only.checked=false;
+    filter();
+  }
+  search.oninput=only.onchange=filter;
+  $("#reset").onclick=()=>{clearFilters();search.focus();};
+  for (const a of document.querySelectorAll("nav a")) a.addEventListener("click",clearFilters);
+  const target=location.hash.slice(1);
+  select(entries.has(target)?target:checkId("room-frame-input"),false,true);
+  if (entries.has(target) && narrow.matches) sheet.showModal();
+  window.addEventListener("hashchange",()=>{
+    const tile=location.hash.slice(1);
+    if (entries.has(tile)) {
+      clearFilters();
+      select(tile);
+    }
+  });
 })();
 </script>
-</section>
+</body>
+</html>

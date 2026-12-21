@@ -1,14 +1,16 @@
 # dokodemo-native
 
 <!-- native-progress:start -->
-[![Native map progress](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-map-progress.svg?v=65eebeb33e0e)](windows/docs/native-coverage.html)
+[![Native map progress](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-map-progress.svg?v=cf66874febd6)](windows/docs/native-coverage.html)
 
-**Native implementations: 68/68 basic or better, 1/68 byte-exact.** **Windows build verification: 85% (51/60).**
+**68/68 tracked features have a native implementation.** Byte-exact within the recorded scope **1/68**. **51/60 Windows requirements passed (85%).**
 
-[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=597226f27e02)](windows/docs/native-coverage.html)
+[Source 59c000af42](https://github.com/Senya01/dokodemo-native/commit/59c000af42e7804db162bc2edb9577f6bee807a7) · [Release test log](windows/docs/native-run.json) · 106/106 tests passed with local inputs, no audio output and no windows.
+
+[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=9cf866f9bfa5)](windows/docs/native-coverage.html)
 <!-- native-progress:end -->
 
-The figures are from recorded headless Windows Release checks. [Download the interactive map](windows/docs/native-coverage.html) or [read the acceptance scope](windows/docs/PROGRESS.md#acceptance-and-code-map).
+[Download the interactive map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-coverage.html) and open it locally to explore source files, test conditions and results. [How to verify the report](windows/docs/PROGRESS.md#acceptance-and-code-map).
 
 An **in-progress native Windows source port of Doko Demo Issyo Portable** (Japanese v1.01, UCJS10002). Reconstructed C++ and a KSC interpreter run on Windows without a PSP CPU emulator. **The full game is not complete.** Windows is the application target. Ubuntu x86_64 headless component testing is described below; a Linux game application/window backend is not implemented. A matching PSP rebuild remains unverified.
 
@@ -18,7 +20,7 @@ The current Windows source lives in [windows/](windows/README.md). It includes t
 
 The root CMake project builds an earlier recovery application. [SOURCE_SNAPSHOT.json](SOURCE_SNAPSHOT.json) records the two checkpoints separately.
 
-## Published source checkpoint
+## Earlier recovery application
 
 Visual work now takes priority. Toro uses actor-only textured color modulation and soft diffuse shading from authored normals; these are explicit Windows approximations, not proved PSP combiner/light equations. Large room/camera/material defects and readable UI are the next visible priorities.
 

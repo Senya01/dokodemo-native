@@ -1,4 +1,8 @@
 {
+  "schema": 2,
+  "prerequisites": [
+    "native-map-targets"
+  ],
   "modules": [
     {
       "title": "Platform and package",
@@ -11,7 +15,7 @@
           ],
           "expect": "The Windows executable loads modules, reaches the title frame and joins its workers at shutdown.",
           "tests": [
-            "game-packaged-startup"
+            "game-startup-to-room"
           ]
         },
         {
@@ -33,7 +37,8 @@
           ],
           "expect": "Simulated sleep pauses the game clock and PCM. After resume, frames and audio continue from the previous position.",
           "tests": [
-            "game-power-cycle"
+            "game-startup-power",
+            "game-null-pcm"
           ]
         },
         {
@@ -60,7 +65,7 @@
           ],
           "expect": "Tests check pixel format, stride, frame capture and GDI pixels in memory.",
           "tests": [
-            "native-framebuffer"
+            "game-native-framebuffer"
           ]
         },
         {
@@ -71,7 +76,7 @@
           ],
           "expect": "Compare all 319 RGB frames of the recorded opening sequence.",
           "tests": [
-            "startup-logo-sequence"
+            "game-logo-sequence"
           ]
         },
         {
@@ -83,9 +88,8 @@
           ],
           "expect": "The title menu starts normal transitions. Tests verify rendering and the circular reveal.",
           "tests": [
-            "game-title-state",
-            "game-title-renderer",
-            "game-radial-wipe"
+            "game-title-transition",
+            "radial_wipe"
           ]
         },
         {
@@ -97,9 +101,10 @@
           ],
           "expect": "Dialogue and choices pass display tests. Menus and inventory are exercised through their own renderers.",
           "tests": [
-            "game-room-talk-renderer",
-            "game-room-answer-renderer",
-            "game-room-inventory-render"
+            "game-post-profile",
+            "game-reading-editor",
+            "game-inventory-actions",
+            "game-room-talk-state"
           ]
         },
         {
@@ -109,10 +114,10 @@
             "gfx-world",
             "room-tv"
           ],
-          "expect": "Checks cover home scene rendering and TV-driven light changes in controlled states.",
+          "expect": "Render the home scene in controlled states. Compare the room pixels before and after the TV light changes.",
           "tests": [
-            "game-post-profile",
-            "game-room-television"
+            "game-room-television",
+            "game-post-profile"
           ]
         },
         {
@@ -135,7 +140,8 @@
           ],
           "expect": "Selected EF1–EF4 and EF9 effects are checked for appearance and cleanup.",
           "tests": [
-            "game-motion-effects"
+            "game-motion-effects",
+            "game-toro-ending"
           ]
         },
         {
@@ -146,7 +152,8 @@
           ],
           "expect": "Selected camera transitions and approach branches execute in the room renderer.",
           "tests": [
-            "game-post-profile"
+            "game-post-profile",
+            "game-room-timed-actions"
           ]
         },
         {
@@ -176,7 +183,7 @@
           "expect": "Button mapping and software recovery after loss of focus or device pass regression checks.",
           "tests": [
             "controller-input",
-            "game-room-input-gate"
+            "room_input_gate"
           ]
         },
         {
@@ -189,9 +196,10 @@
           ],
           "expect": "Checks cover routing buttons in menus, entering words, editing readings, confirming and cancelling.",
           "tests": [
-            "game-room-menu",
-            "game-room-word-entry",
-            "game-room-word-reading"
+            "game-room-menus",
+            "game-reading-editor",
+            "room_word_reading",
+            "game-room-talk-state"
           ]
         },
         {
@@ -201,7 +209,7 @@
             "input-gamepad"
           ],
           "expect": "A physical XInput controller operates the menu and game and recovers after reconnection.",
-          "gap": "The software adapter passed. No physical controllers were detected on the test system."
+          "gap": "This run checks input mapping and software recovery. Physical disconnection and reconnection require a controller."
         }
       ]
     },
@@ -217,7 +225,7 @@
           ],
           "expect": "The native worker produces nonzero PCM after startup. The check uses a null sink.",
           "tests": [
-            "game-packaged-audio"
+            "game-startup-audio"
           ]
         },
         {
@@ -228,7 +236,7 @@
           ],
           "expect": "A music voice starts at the correct title event and changes to the next track.",
           "tests": [
-            "game-title-bgm"
+            "game-title-transition"
           ]
         },
         {
@@ -239,9 +247,11 @@
             "audio-null",
             "prx-sas"
           ],
-          "expect": "Tests verify duration, pause, looping, volume and voice completion through the null sink.",
+          "expect": "Using the silent audio sink, check PCM duration, pause, looping, volume and voice completion.",
           "tests": [
-            "game-null-pcm"
+            "game-null-pcm",
+            "game-startup-power",
+            "game-title-transition"
           ]
         },
         {
@@ -269,11 +279,20 @@
             "room-activity",
             "room-time"
           ],
-          "expect": "Selected room scenarios check activity choice, conditional repeats, timers and return of control.",
+          "expect": "All five companions enter activities, receive timed invitations, ignore or accept them and resume. Repeat contacts, load from disk and cross midnight.",
           "tests": [
-            "game-room-activity-selector",
-            "game-room-activity-event",
-            "game-post-profile"
+            "game-room-timed-actions",
+            "game-post-profile",
+            "game-toro-room-invitations",
+            "game-robo-room-invitations",
+            "game-usagi-room-invitations",
+            "game-inu-room-invitations",
+            "game-kaeru-room-invitations",
+            "game-toro-room-continuity",
+            "game-robo-room-continuity",
+            "game-usagi-room-continuity",
+            "game-inu-room-continuity",
+            "game-kaeru-room-continuity"
           ]
         },
         {
@@ -284,10 +303,23 @@
             "room-ksc",
             "room-ksc-all"
           ],
-          "expect": "All 3118 ordinary entries return control. A scripted topic change after declining an entry is counted separately.",
+          "expect": "Exercise all 3,118 ordinary entries with first answers. Count returns after a scripted retry separately. Explore alternative answers under two draw policies, including both long Usagi quizzes and scheduled invitations.",
           "tests": [
             "game-room-talk-roster",
-            "game-room-fallback-list"
+            "game-toro-invitation-answers",
+            "game-toro-answers",
+            "game-robo-invitation-answers",
+            "game-robo-answers",
+            "game-usagi-invitation-answers",
+            "game-usagi-answers",
+            "game-inu-invitation-answers",
+            "game-inu-answers",
+            "game-kaeru-invitation-answers",
+            "game-kaeru-answers",
+            "game-usagi-quiz-zero",
+            "game-usagi-quiz-seeded",
+            "game-toro-catalog",
+            "game-robo-catalog"
           ]
         },
         {
@@ -299,7 +331,7 @@
             "room-contact"
           ],
           "expect": "Trace command and procedure outcomes across vocabulary states, dates, answers and locations. Distinguish expected declines from unsupported paths.",
-          "gap": "Ordinary topics and selected special paths are listed. The procedure, outcome and transition inventory for all five characters is incomplete."
+          "gap": "The ordinary roster, two draw policies and selected special branches leave other dates, vocabulary states, locations and outcomes unverified."
         },
         {
           "id": "world-reactivity",
@@ -312,8 +344,8 @@
           "expect": "The actual components handle selected TV changes, item placement and the in-game options screen.",
           "tests": [
             "game-room-television",
-            "game-room-item-placement",
-            "game-post-profile"
+            "game-inventory-actions",
+            "game-room-menus"
           ]
         }
       ]
@@ -327,10 +359,28 @@
           "tiles": [
             "words-learn"
           ],
-          "expect": "Tests cover acceptance, refusal and selecting an accepted word again in conversation.",
+          "expect": "Exercise free lessons and cancellation with all five companions. Check acceptance, refusal, editing and selecting a learned word in a conversation.",
           "tests": [
             "game-room-talk-state",
-            "game-room-learned-word"
+            "game-post-profile",
+            "game-room-vocabulary",
+            "game-robo-lesson-cancel",
+            "game-robo-lesson-film",
+            "game-robo-lesson-robot",
+            "game-usagi-lesson-cancel",
+            "game-usagi-lesson-film",
+            "game-usagi-lesson-robot",
+            "game-inu-lesson-cancel",
+            "game-inu-lesson-film",
+            "game-inu-lesson-robot",
+            "game-kaeru-lesson-cancel",
+            "game-kaeru-lesson-film",
+            "game-kaeru-lesson-robot",
+            "game-toro-resume-lesson",
+            "game-robo-resume-lesson",
+            "game-usagi-resume-lesson",
+            "game-inu-resume-lesson",
+            "game-kaeru-resume-lesson"
           ]
         },
         {
@@ -341,9 +391,8 @@
           ],
           "expect": "Test layouts, grouped entry, confirm, cancel and reading updates.",
           "tests": [
-            "game-room-word-entry",
-            "game-room-word-reading",
-            "game-room-word-renderer"
+            "game-reading-editor",
+            "room_word_reading"
           ]
         },
         {
@@ -353,11 +402,10 @@
             "words-nj",
             "words-nj-wide"
           ],
-          "expect": "Check single and compound queries, classes, reading limits and competing analyses.",
+          "expect": "Compare single and compound conversions, grammatical classes, alternate analyses and selection history on the recorded queries.",
           "tests": [
-            "game-room-word-conversion",
-            "game-room-word-multi",
-            "game-room-word-competing"
+            "game-word-conversion-history",
+            "game-room-vocabulary"
           ]
         },
         {
@@ -369,8 +417,9 @@
           ],
           "expect": "Tests check vocabulary and tabs. A room test verifies the first diary entry is created and retained in state.",
           "tests": [
-            "game-room-notebook",
-            "game-post-profile"
+            "game-room-menus",
+            "game-post-profile",
+            "game-contact-to-save"
           ]
         },
         {
@@ -399,9 +448,7 @@
           ],
           "expect": "Check the active slot, placement and storage, discard confirm and decline, gift marking and filtering.",
           "tests": [
-            "game-inventory",
-            "game-room-inventory-save",
-            "game-room-item-placement"
+            "game-inventory-actions"
           ]
         },
         {
@@ -409,12 +456,12 @@
           "title": "Home menu",
           "tiles": [
             "room-options",
-            "room-outing",
-            "meet-menu"
+            "room-outing"
           ],
-          "expect": "A focused test verifies opening options, applying, cancelling and returning control.",
+          "expect": "Open the room options, change them, cancel or apply them, return to play and exercise the outing menu.",
           "tests": [
-            "game-room-menu"
+            "game-room-menus",
+            "game-out-and-back"
           ]
         },
         {
@@ -427,8 +474,9 @@
           ],
           "expect": "The KSC scenario checks departure, roof and return requests. A room component loads roof resources separately.",
           "tests": [
-            "game-room-talk-state",
-            "game-post-profile"
+            "game-post-profile",
+            "game-out-and-back",
+            "game-named-outing-roofs"
           ]
         },
         {
@@ -452,14 +500,7 @@
             "room-roof-contact"
           ],
           "expect": "Eligible destinations are reachable by all five characters with valid inputs. Menus, tasks, return and repeat outings work at the location.",
-          "gap": "Toro's 15 ordinary destinations passed. The other four characters passed their default destinations and the roof, including manual and automatic return. A prepared roof flag and eligible learned word persisted through System save and a cold load. Unlocking new destinations in conversation, other locations, seasonal coverage and location-specific tasks remain open.",
-          "tests": [
-            "game-starting-outings",
-            "game-out-and-back",
-            "game-named-outings",
-            "game-named-outing-roofs",
-            "game-room-talk-state"
-          ]
+          "gap": "The route tests cover the ordinary Toro list and selected locations for four other characters. Destination unlocks, seasonal conditions and location-specific tasks still have gaps."
         }
       ]
     },
@@ -472,12 +513,21 @@
           "tiles": [
             "story-roster"
           ],
-          "expect": "Dedicated tests check the form, dates, field handoff and carousel images.",
+          "expect": "Move through the carousel, compare successive frames, complete the profile and check the chosen character and player fields in the saved slot for all five companions.",
           "tests": [
-            "game-profile-date",
-            "game-profile-fields",
-            "game-profile-adoption",
-            "game-title-renderer"
+            "profile_date",
+            "game-title-transition",
+            "game-startup-to-room",
+            "game-toro-resume-talk",
+            "game-robo-resume-talk",
+            "game-usagi-resume-talk",
+            "game-inu-resume-talk",
+            "game-kaeru-resume-talk",
+            "game-toro-resume-lesson",
+            "game-robo-resume-lesson",
+            "game-usagi-resume-lesson",
+            "game-inu-resume-lesson",
+            "game-kaeru-resume-lesson"
           ]
         },
         {
@@ -488,7 +538,8 @@
           ],
           "expect": "The introduction, gift and initial conversations return control to the room.",
           "tests": [
-            "game-room-talk-state",
+            "game-startup-to-room",
+            "game-toro-resume-talk",
             "game-post-profile"
           ]
         },
@@ -501,9 +552,9 @@
           "expect": "Selected introduction, saving, penultimate day and farewell tests reach their expected returns.",
           "tests": [
             "game-robo-introduction",
-            "game-robo-save",
-            "game-robo-penultimate",
-            "game-robo-final-day"
+            "game-robo-menu-save",
+            "game-robo-room-continuity",
+            "game-robo-ending"
           ]
         },
         {
@@ -515,9 +566,9 @@
           "expect": "Selected introduction, saving, penultimate day and farewell tests reach their expected returns.",
           "tests": [
             "game-usagi-introduction",
-            "game-usagi-save",
-            "game-usagi-penultimate",
-            "game-usagi-final-day"
+            "game-usagi-menu-save",
+            "game-usagi-room-continuity",
+            "game-usagi-ending"
           ]
         },
         {
@@ -529,9 +580,9 @@
           "expect": "Selected introduction, saving, penultimate day and farewell tests reach their expected returns.",
           "tests": [
             "game-inu-introduction",
-            "game-inu-save",
-            "game-inu-penultimate",
-            "game-inu-final-day"
+            "game-inu-menu-save",
+            "game-inu-room-continuity",
+            "game-inu-ending"
           ]
         },
         {
@@ -543,9 +594,9 @@
           "expect": "Selected introduction, saving, penultimate day and farewell tests reach their expected returns.",
           "tests": [
             "game-kaeru-introduction",
-            "game-kaeru-save",
-            "game-kaeru-penultimate",
-            "game-kaeru-final-day"
+            "game-kaeru-menu-save",
+            "game-kaeru-room-continuity",
+            "game-kaeru-ending"
           ]
         },
         {
@@ -555,9 +606,12 @@
             "story-toro-days",
             "story-toro-penultimate"
           ],
-          "expect": "Next-day cases and the room graph preserve the calendar and diary data.",
+          "expect": "Cross midnight with a live room and resume a saved stay. Check the calendar, diary state and an entry created by the room.",
           "tests": [
-            "game-room-scene-rows"
+            "game-toro-room-continuity",
+            "game-seam-calendar",
+            "game-toro-ending",
+            "game-room-menus"
           ]
         },
         {
@@ -568,7 +622,7 @@
             "story-toro-final",
             "story-toro-extension"
           ],
-          "expect": "A fresh slot reaches the penultimate day, both endings, cold loading and Continue on the tested build.",
+          "expect": "From a new slot reach the penultimate day and both ordinary and extended departures under controlled dates. Cold load and use Continue.",
           "tests": [
             "game-toro-ending"
           ],
@@ -587,7 +641,11 @@
           ],
           "expect": "The scheduled letter, return to player control and a later cold load work for all applicable characters.",
           "tests": [
-            "game-return-letter"
+            "game-toro-room-letters",
+            "game-robo-room-letters",
+            "game-usagi-room-letters",
+            "game-inu-room-letters",
+            "game-kaeru-room-letters"
           ],
           "evidence": "All 10 prepared-slot routes passed: cold entry and a day change in the active room, two routes for each of the five characters."
         },
@@ -618,9 +676,8 @@
           ],
           "expect": "Check serialization, integrity, payload protection and controlled rejection of damaged data.",
           "tests": [
-            "game-ksc-save-graph",
-            "game-retail-savedata-envelope",
-            "game-retail-save-slot"
+            "ksc_save_graph",
+            "retail_savedata_envelope"
           ]
         },
         {
@@ -631,14 +688,19 @@
             "save-graph",
             "story-toro-days"
           ],
-          "expect": "Robo, Usagi, Inu and Kaeru write a protected slot from the room. Cold loading restores state. Graph and inventory formats are checked separately.",
+          "expect": "Write room saves and restore them after a cold start for all five companions. Check inventory rows and the vocabulary in the restored state.",
           "tests": [
-            "game-robo-save",
-            "game-usagi-save",
-            "game-inu-save",
-            "game-kaeru-save",
-            "game-room-inventory-save",
-            "game-room-scene-rows"
+            "game-robo-menu-save",
+            "game-usagi-menu-save",
+            "game-inu-menu-save",
+            "game-kaeru-menu-save",
+            "game-inventory-actions",
+            "game-room-vocabulary",
+            "game-toro-room-continuity",
+            "game-robo-room-continuity",
+            "game-usagi-room-continuity",
+            "game-inu-room-continuity",
+            "game-kaeru-room-continuity"
           ]
         },
         {
@@ -650,8 +712,7 @@
           ],
           "expect": "The matrix covers damage to each file, failures in each replacement phase, access denial and cold loading again.",
           "tests": [
-            "game-save-recovery",
-            "retail_savedata_envelope"
+            "game-save-recovery"
           ],
           "evidence": "Tests covered corruption, missing files and staging damage across all six members, 11 exceptions, 11 process exits and six Windows sharing conflicts. Cold processes checked the recovered generation and file integrity."
         }
@@ -684,9 +745,10 @@
             "meet-menu",
             "meet-shiritory-gate"
           ],
-          "expect": "Check prepared questions, shiritori eligibility and leaving the menu through the implemented routes.",
+          "expect": "Prepare and remove a question, check shiritori eligibility and leave the meeting menu.",
           "tests": [
-            "game-room-talk-state"
+            "game-room-talk-state",
+            "game-peer-shiritori"
           ]
         },
         {
@@ -721,8 +783,7 @@
           ],
           "expect": "Check offers, wins, losses, cancellation, invalid moves and return to autonomous play.",
           "tests": [
-            "game-peer-shiritori",
-            "game-room-talk-state"
+            "game-peer-shiritori"
           ],
           "evidence": "Game-menu offer, wins and losses on loopback, and cancellation without a partner passed. Invalid links, repeats and final ん were sent through the test channel and rejected. All cases restored room control and saved word flags were checked."
         },
@@ -735,7 +796,7 @@
             "prx-adhoc"
           ],
           "expect": "Peer discovery and exchange work across Windows hosts on an ordinary network, including loss of connectivity.",
-          "gap": "Loopback passed. This suite has yet to run across two independent Windows hosts."
+          "gap": "The peer checks run on loopback. A second Windows host and a real network interruption are still needed."
         }
       ]
     },
@@ -751,9 +812,24 @@
             "gfx-camera",
             "gfx-actor"
           ],
-          "expect": "One room controller handles the actor turn, button choices and dialogue. A new autonomous activity starts after return. Frames render to both buffers.",
+          "expect": "With each companion start both an ordinary contact and a lesson at minute 4, at minute 5 and on cold load. Verify the greeting at 5 and on load, the requested action, return of control and the next activity. Check both room buffers separately.",
           "tests": [
-            "game-post-profile"
+            "game-post-profile",
+            "game-toro-resume-talk",
+            "game-robo-resume-talk",
+            "game-usagi-resume-talk",
+            "game-inu-resume-talk",
+            "game-kaeru-resume-talk",
+            "game-toro-resume-lesson",
+            "game-robo-resume-lesson",
+            "game-usagi-resume-lesson",
+            "game-inu-resume-lesson",
+            "game-kaeru-resume-lesson",
+            "game-toro-room-continuity",
+            "game-robo-room-continuity",
+            "game-usagi-room-continuity",
+            "game-inu-room-continuity",
+            "game-kaeru-room-continuity"
           ],
           "requires": [
             "clock-scheduler",
@@ -796,7 +872,11 @@
             "save-game"
           ],
           "tests": [
-            "game-contact-to-save"
+            "game-contact-to-save",
+            "game-robo-menu-save",
+            "game-usagi-menu-save",
+            "game-inu-menu-save",
+            "game-kaeru-menu-save"
           ],
           "evidence": "Robo's ordinary conversation taught the word. Row 163 was present in the live notebook before saving. A second cold process verified the spelling and reading and all six files matched."
         },
@@ -815,7 +895,10 @@
             "clock-scheduler"
           ],
           "tests": [
-            "game-out-and-back"
+            "game-out-and-back",
+            "game-starting-outings",
+            "game-named-outings",
+            "game-named-outing-roofs"
           ],
           "evidence": "All 15 ordinary Toro destinations passed the manual round trip and resumed activities in both scenes. A second roof trip passed automatic return after the deadline. Eligibility was prepared in memory."
         },
@@ -875,241 +958,5 @@
         }
       ]
     }
-  ],
-  "states": {
-    "startup": "passed",
-    "media": "passed",
-    "suspend": "passed",
-    "windows-device": "blocked",
-    "framebuffer": "passed",
-    "logos": "passed",
-    "title-ui": "passed",
-    "text-ui": "passed",
-    "world-light": "passed",
-    "actor-motion": "passed",
-    "motion-fx": "passed",
-    "camera": "passed",
-    "render-matrix": "blocked",
-    "input-policy": "passed",
-    "input-dialog-flow": "passed",
-    "xinput-device": "blocked",
-    "decode": "passed",
-    "music": "passed",
-    "voices": "passed",
-    "sound-matrix": "blocked",
-    "clock-scheduler": "passed",
-    "vm-ordinary": "passed",
-    "vm-branches": "blocked",
-    "world-reactivity": "passed",
-    "lesson": "passed",
-    "kana-edit": "passed",
-    "kana-nj": "passed",
-    "notebook-diary": "passed",
-    "language-matrix": "blocked",
-    "inventory-actions": "passed",
-    "room-menus": "passed",
-    "roof-flow": "passed",
-    "destination-media": "passed",
-    "destination-matrix": "blocked",
-    "adoption": "passed",
-    "toro-intro": "passed",
-    "robo-days": "passed",
-    "usagi-days": "passed",
-    "inu-days": "passed",
-    "kaeru-days": "passed",
-    "toro-calendar": "passed",
-    "toro-ending": "passed",
-    "return-letter": "passed",
-    "re-adopt": "passed",
-    "save-format": "passed",
-    "save-game": "passed",
-    "save-recovery": "passed",
-    "peer-transport": "passed",
-    "peer-menu": "passed",
-    "peer-card": "passed",
-    "peer-gift": "passed",
-    "peer-shiritori": "passed",
-    "peer-network": "blocked",
-    "room-frame-input": "passed",
-    "startup-to-room": "passed",
-    "contact-to-save": "passed",
-    "out-and-back": "passed",
-    "seam-calendar": "passed",
-    "seam-links": "passed",
-    "model-completeness": "blocked"
-  },
-  "tests": {
-    "controller-input": "passed",
-    "game-destination-scenes": "passed",
-    "game-inu-final-day": "passed",
-    "game-inu-introduction": "passed",
-    "game-inu-penultimate": "passed",
-    "game-inu-save": "passed",
-    "game-inventory": "passed",
-    "game-kaeru-final-day": "passed",
-    "game-kaeru-introduction": "passed",
-    "game-kaeru-penultimate": "passed",
-    "game-kaeru-save": "passed",
-    "game-ksc-save-graph": "passed",
-    "game-motion-effects": "passed",
-    "game-network-channel": "passed",
-    "game-null-pcm": "passed",
-    "game-packaged-audio": "passed",
-    "game-packaged-startup": "passed",
-    "game-post-profile": "passed",
-    "game-power-cycle": "passed",
-    "game-profile-adoption": "passed",
-    "game-profile-date": "passed",
-    "game-profile-fields": "passed",
-    "game-radial-wipe": "passed",
-    "game-relocated-startup": "passed",
-    "game-retail-save-slot": "passed",
-    "game-retail-savedata-envelope": "passed",
-    "game-robo-final-day": "passed",
-    "game-robo-introduction": "passed",
-    "game-robo-penultimate": "passed",
-    "game-robo-save": "passed",
-    "game-room-activity-event": "passed",
-    "game-room-activity-selector": "passed",
-    "game-room-actor": "passed",
-    "game-room-answer-renderer": "passed",
-    "game-room-fallback-list": "passed",
-    "game-room-input-gate": "passed",
-    "game-room-inventory-render": "passed",
-    "game-room-inventory-save": "passed",
-    "game-room-item-placement": "passed",
-    "game-room-learned-word": "passed",
-    "game-room-menu": "passed",
-    "game-room-notebook": "passed",
-    "game-room-scene-rows": "passed",
-    "game-room-talk-renderer": "passed",
-    "game-room-talk-roster": "passed",
-    "game-room-talk-state": "passed",
-    "game-room-television": "passed",
-    "game-room-word-competing": "passed",
-    "game-room-word-conversion": "passed",
-    "game-room-word-entry": "passed",
-    "game-room-word-multi": "passed",
-    "game-room-word-reading": "passed",
-    "game-room-word-renderer": "passed",
-    "game-title-bgm": "passed",
-    "game-title-renderer": "passed",
-    "game-title-state": "passed",
-    "game-usagi-final-day": "passed",
-    "game-usagi-introduction": "passed",
-    "game-usagi-penultimate": "passed",
-    "game-usagi-save": "passed",
-    "native-framebuffer": "passed",
-    "startup-logo-sequence": "passed",
-    "game-return-letter": "passed",
-    "game-readoption": "passed",
-    "game-out-and-back": "passed",
-    "game-startup-to-room": "passed",
-    "game-contact-to-save": "passed",
-    "game-peer-card": "passed",
-    "game-peer-gift": "passed",
-    "game-peer-shiritori": "passed",
-    "game-seam-links": "passed",
-    "game-save-recovery": "passed",
-    "game-toro-ending": "passed",
-    "game-seam-calendar": "passed",
-    "game-starting-outings": "passed",
-    "game-named-outings": "passed",
-    "game-named-outing-roofs": "passed"
-  },
-  "game_sha256": "9de6a9b8d7660d2ff163ff21c03042d3d4120ef8b96f4c8f08cc9d3c1d211289",
-  "ready": false,
-  "source_revision": "b45b7cb4fee0fab9b1bdfa1b41d760b590cd4b29",
-  "scope": "Local Windows Release acceptance snapshot, executed without windows or audio output.",
-  "supplemental": {
-    "game-return-letter": {
-      "test_binary_sha256": "af43061f4d6e1d7558d6400a9855c9fd9d3cfe6dd597b0b74fdb11b02ba07324",
-      "letter_media_sha256": "6f84397fc3df43202d1092dee93e4d52aeb3e628204f8d7d07ec01ee3a6bcec5",
-      "routes_passed": 10,
-      "routes_total": 10,
-      "scope": "Windows Release, headless, null audio, locally prepared day-three slots, cold entry and one-second midnight transition."
-    },
-    "game-readoption": {
-      "test_binary_sha256": "d9f9a63beb9638b9163f0cc22a0b1fe239bd026f6a941ce06cfa8cd0c997cbef",
-      "routes_passed": 1,
-      "routes_total": 1,
-      "scope": "Windows Release, headless, null audio, completed Toro slot with a learned word and a controlled friend card. Empty room, title, Robo adoption, System save and independent cold notebook."
-    },
-    "game-out-and-back": {
-      "test_binary_sha256": "0df0c8a5445619f55e7df7d892099bd24fc91314a2ef77410c0ec66807ffcc71",
-      "routes_passed": 15,
-      "routes_total": 15,
-      "scope": "Windows Release, headless, null audio. Toro's ordinary destinations, eligibility prepared in memory, native menu, manual return and activities in both scenes. A second roof trip checked a new away activity one minute before and at the deadline, then no-input return one minute later."
-    },
-    "game-startup-to-room": {
-      "game_sha256": "348a6df59a1c49fedccd1204b6c4df8f543b78d84366df86d2445c457d82d2e4",
-      "routes_passed": 1,
-      "routes_total": 1,
-      "scope": "Windows Release, fresh temporary installation with local media and decoder. Normal startup worker and game frame path, no window, null audio, midday room clock and controlled input."
-    },
-    "game-contact-to-save": {
-      "test_binary_sha256": "71854d2a9c89e3fd6e59a3742de66d8d19f83455ef60ffc3f66535d7151f9e50",
-      "routes_passed": 1,
-      "routes_total": 1,
-      "scope": "Windows Release, headless, null audio. Controlled Robo room calendar and inputs, native contact and lesson, memo, System save, separate process cold load and exact slot preservation."
-    },
-    "game-peer-card": {
-      "test_binary_sha256": "9eb69e60c1dc1904f1649e11db922af89fa8904b3d4eca95cd8f4137d96a4023",
-      "routes_passed": 2,
-      "routes_total": 2,
-      "scope": "Windows Release, headless, null audio. Loopback card exchange with System Save and two cold processes, plus no-partner cancellation, on local protected Toro fixtures."
-    },
-    "game-peer-gift": {
-      "test_binary_sha256": "b9f34b2473593ca00935cc7ba2f7b5cfefcd87cec17e6faf8138f32389723703",
-      "routes_passed": 3,
-      "routes_total": 3,
-      "scope": "Windows Release, headless, null audio. Loopback gift exchange, no-partner cancellation and bilateral prepared abort before commit; five cold processes and intact six-file slots."
-    },
-    "game-peer-shiritori": {
-      "test_binary_sha256": "07590ffef189242a8150b3ccbfbfeda276c5cd2a9d4143f15a8e94c6723133ba",
-      "routes_passed": 5,
-      "routes_total": 5,
-      "scope": "Windows Release, headless, null audio. One two-player loopback match, no-partner cancellation and three rejected moves at the game channel boundary, with room return and persisted word-use checks."
-    },
-    "game-seam-links": {
-      "test_binary_sha256": "6fcd785cb82b26dcd86d724ffbdde76573ae467392d876829535b042d7cd500b",
-      "routes_passed": 1,
-      "routes_total": 1,
-      "scope": "Windows Release, headless, null audio. One linked four-visit route with two protected slots on loopback. Controlled cancellation before commit; System menu saves between operations, then two separate cold loads."
-    },
-    "game-save-recovery": {
-      "test_binary_sha256": "0ec74d79b9cb360360ce58f1ab146fb70b16dbac0c0f3af7ab15ba83ce4b8e0f",
-      "scope": "Windows Release, independent headless processes, null audio. Local protected donor and two test generations. Six files with three fault cases each, 11 thrown faults, 11 process exits, six sharing denials, and orphan staging and backup checks."
-    },
-    "game-toro-ending": {
-      "test_binary_sha256": "d6ff59932311a038aec4ca15766b7f0d1fd1e26ddfba0979d998bab3dd4781e8",
-      "routes_passed": 2,
-      "routes_total": 2,
-      "scope": "Windows Release, headless, null audio. Fresh Toro adoption and native daily saves; ordinary and extended endings branched from day 13. Controlled time, answers and extended-stay qualification before the fork; cold Continue in both branches."
-    },
-    "game-seam-calendar": {
-      "test_binary_sha256": "79e45dc65c7172cada506e1221a069948713c9edc400640781791f29eaeec9a4",
-      "routes_passed": 1,
-      "routes_total": 1,
-      "scope": "Windows Release, headless and null audio. Four independent processes used the same temporary installation. A real System save was staged as the previous generation with an incomplete sibling. Recovery preserved all six files. Controlled in-game month rollover, diary, days 2–14, farewell and cold Continue with restricted room controls."
-    },
-    "game-starting-outings": {
-      "test_binary_sha256": "54eb9700271fba91e6ce29968e3320adf0aee87953b39a2eecc1235efed9b76e",
-      "routes_passed": 4,
-      "routes_total": 4,
-      "scope": "Windows Release, headless and null audio. Independent new rooms for Robo, Usagi, Inu and Kaeru each wrote the source-backed initial destination flag in a protected System save. Robo retained the flag through a day-two save."
-    },
-    "game-named-outings": {
-      "test_binary_sha256": "0df0c8a5445619f55e7df7d892099bd24fc91314a2ef77410c0ec66807ffcc71",
-      "routes_passed": 4,
-      "routes_total": 4,
-      "scope": "Windows Release, headless and null audio. Fresh protected saves, four cancellations and eight round trips across Robo, Usagi, Inu and Kaeru. Ordered departure motions, rendered arrivals, manual and automatic return, and new home activities. Automatic return uses a controlled clock, with away activities one minute before and at the deadline and no input one minute after. Usagi's route uses a controlled learned word."
-    },
-    "game-named-outing-roofs": {
-      "test_binary_sha256": "31f4d38a0a56cf2450bb7689dede46a842412fb5977de81ad63e3114a9384a6d",
-      "routes_passed": 4,
-      "routes_total": 4,
-      "scope": "Windows Release, headless and null audio. Robo, Usagi, Inu and Kaeru each cancelled and then took two roof trips with manual and automatic return. The test supplies the roof flag and an eligible learned word in a decoded copy of each starting slot. System save and a fresh room loaded from its protected bytes preserve the roof option."
-    }
-  }
+  ]
 }

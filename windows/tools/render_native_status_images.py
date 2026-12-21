@@ -11,21 +11,21 @@ def acceptance_counts(verification: dict) -> tuple[int, int]:
     return sum(status == "passed" for status in results), len(results)
 
 
-def _badge(title: str, success: int, total: int, scope: str, complete: bool) -> str:
-    percent = format_progress_percent(success, total)
-    label = escape(f"{title} {percent}, {success} of {total} {scope}")
+def _badge(title: str, success: int, total: int, scope: str, complete: bool, stale=False) -> str:
+    percent = "Recheck" if stale else format_progress_percent(success, total)
+    label = escape(f"{title} needs rechecking" if stale else f"{title} {percent}, {success} of {total} {scope}")
     color = "#257944" if complete else "#e8ba25"
     ink = "#fff" if complete else "#171717"
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="173" height="25" viewBox="0 0 173 25" role="img" aria-label="{label}">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="187" height="25" viewBox="0 0 187 25" role="img" aria-label="{label}">
   <title>{label}</title>
-  <clipPath id="badge"><rect width="173" height="25" rx="4"/></clipPath>
+  <clipPath id="badge"><rect width="187" height="25" rx="4"/></clipPath>
   <g clip-path="url(#badge)">
     <rect width="121" height="25" fill="#444b55"/>
-    <rect x="121" width="52" height="25" fill="{color}"/>
+    <rect x="121" width="66" height="25" fill="{color}"/>
   </g>
   <g font-family="Verdana, sans-serif" font-size="11" text-anchor="middle">
     <text x="60.5" y="16.5" fill="#fff">{escape(title)}</text>
-    <text x="147" y="16.5" fill="{ink}" font-weight="bold">{percent}</text>
+    <text x="154" y="16.5" fill="{ink}" font-weight="bold">{percent}</text>
   </g>
 </svg>
 """
@@ -33,7 +33,8 @@ def _badge(title: str, success: int, total: int, scope: str, complete: bool) -> 
 
 def badge_svg(verification: dict) -> str:
     passed, total = acceptance_counts(verification)
-    return _badge("Windows acceptance", passed, total, "requirements verified", verification["ready"])
+    return _badge("Windows checks", passed, total, "requirements verified", verification["ready"],
+                  bool(verification["stale"]))
 
 
 def code_badge_svg(code: dict) -> str:
@@ -57,17 +58,20 @@ def map_badge_svg(progress: dict) -> str:
     passed, checks = progress["passed"], progress["checks"]
     basic_percent = format_progress_percent(implemented, features)
     exact_percent = format_progress_percent(exact, features)
-    acceptance_percent = format_progress_percent(passed, checks)
+    stale = progress["stale"]
+    acceptance_percent = "Recheck" if stale else format_progress_percent(passed, checks)
     label = (f"Native map: basic or better {basic_percent} ({implemented}/{features}), "
              f"byte-exact {exact_percent} ({exact}/{features}), "
              f"Windows build verification {acceptance_percent} ({passed}/{checks})")
-    green = ("#257944", "#fff")
-    amber = ("#e8ba25", "#171717")
+    green = ("#197440", "#fff")
+    amber = ("#efbe60", "#10161d")
+    tests = "pending" if stale else f"{progress['test_passes']}/{progress['tests']}"
     segments = (
-        ("Native map", 90, "#444b55", "#fff"),
+        ("Native map", 90, "#333f4d", "#fff"),
         (f"Basic+ {basic_percent}", 102, *(green if implemented == features else amber)),
-        (f"Byte-exact {exact_percent}", 112, "#295b84", "#fff"),
-        (f"Windows checks {acceptance_percent}", 136, *(green if passed == checks else amber)),
+        (f"Byte-exact {exact_percent}", 112, "#245486", "#fff"),
+        (f"Windows checks {acceptance_percent}", 160, *(green if passed == checks else amber)),
+        (f"CTest {tests}", 113, "#333f4d", "#fff"),
     )
     width = sum(segment[1] for segment in segments)
     elements = [f'<title>{escape(label)}</title>',
@@ -86,12 +90,16 @@ def map_badge_svg(progress: dict) -> str:
 def map_svg(data: dict) -> str:
     """Draw the implementations, acceptance checks and code inventory in one tile map."""
     features, verification, code = data["groups"], data["verification"], data["code"]
-    feature_colors = {"basic": "#2f9b53", "exact": "#72b9ff", "missing": "#63707a"}
-    check_colors = {"passed": "#2f9b53", "blocked": "#63707a",
-                    "failed": "#d55e66", "unverified": "#333e48"}
-    code_colors = {"present": "#2f9b53", "absent": "#63707a", "file": "#477fac"}
+    feature_colors = {"basic": "#39b873", "exact": "#7abfff", "missing": "#738292"}
+    check_colors = {"passed": "#39b873", "blocked": "#738292",
+                    "failed": "#fa7687", "unverified": "#efbe60"}
+    code_colors = {"present": "#39b873", "absent": "#738292", "file": "#629bce"}
     width, gap, margin = 930, 9, 14
-    svg = [text(margin, 25, "Native port map", 19)]
+    progress = data["progress"]
+    source = "Needs recheck" if progress["stale"] else (
+        f"Source {progress['revision'][:10]}  ·  Run {progress['record'][:10]}")
+    svg = [text(margin, 25, "Native port map", 19),
+           text(width - margin, 24, "Windows x64 Release  ·  " + source, 12, "#aec6db", end=True)]
 
     def section(y, heading, legend):
         svg.append(text(margin, y, heading, 15))
@@ -121,7 +129,6 @@ def map_svg(data: dict) -> str:
             top += height + gap
         return top
 
-    progress = data["progress"]
     implemented, exact, features_total = (progress[key] for key in ("implemented", "exact", "features"))
     feature_title = f"Implementations · {implemented}/{features_total} basic or better · {exact}/{features_total} byte-exact"
     top = section(48, feature_title, (
@@ -135,9 +142,10 @@ def map_svg(data: dict) -> str:
         feature_panels.append((group["name"], f"{count}/{len(items)}", items))
     top = panels(feature_panels, feature_colors, 4, top, 13, "implementation")
 
-    top = section(top + 11, f'Windows build verification · {progress["passed"]}/{progress["checks"]} passed', (
+    count_text = "needs recheck" if progress["stale"] else f'{progress["passed"]}/{progress["checks"]} passed'
+    top = section(top + 11, f'Windows requirements · {count_text}', (
         (check_colors["passed"], "Passed"), (check_colors["blocked"], "Open requirement"),
-        (check_colors["failed"], "Test failed"), (check_colors["unverified"], "Unverified"),
+        (check_colors["failed"], "Test failed"), (check_colors["unverified"], "Needs recheck"),
     ))
     states = verification["states"]
     check_panels = []
@@ -147,7 +155,39 @@ def map_svg(data: dict) -> str:
         check_panels.append((module["title"], f"{count}/{len(items)}", items))
     top = panels(check_panels, check_colors, 3, top, 13, "acceptance")
 
-    top = section(top + 11, "Code inventory", (
+    layout, results = verification["layout"], verification["tests"]
+    tests = "needs recheck" if progress["stale"] else f'{progress["test_passes"]}/{progress["tests"]} passed'
+    svg.append(text(margin, top + 11, f"Release tests · {tests} · local inputs, silent and headless", 15))
+    top += 20
+    step = 18
+    middle = 528
+    height = 15 + (1 + len(layout["actors"])) * step
+    svg.extend((rectangle(margin, top, middle - margin - gap, height, "#1b242c"),
+                rectangle(middle, top, width - margin - middle, height, "#1b242c")))
+
+    def test_cells(names, left, y, pitch, size):
+        for i, name in enumerate(names):
+            state = results[name]
+            rect = rectangle(left + pitch * i, y, size, size, check_colors[state])
+            svg.append(f'<g data-layer="test" data-status="{state}"><title>{escape(name)} · {state}</title>{rect}</g>')
+
+    for i, column in enumerate(layout["columns"]):
+        svg.append(text(margin + 67 + i * 55, top + 16, column, 11, "#aec6db"))
+    for i, row in enumerate(layout["actors"]):
+        y = top + 24 + i * step
+        svg.append(text(margin + 8, y + 11, row["title"], 12))
+        test_cells(row["tests"], margin + 75, y, 55, 13)
+    for i, row in enumerate(layout["other"]):
+        y = top + 8 + i * 38
+        n = len(row["tests"])
+        passed = sum(results[t] == "passed" for t in row["tests"])
+        svg.append(text(middle + 8, y + 10, row["title"], 12))
+        svg.append(text(width - margin - 8, y + 10, f"{passed}/{n}", 11, "#aec6db", end=True))
+        pitch = min(11, (width - margin - middle - 16) // n)
+        test_cells(row["tests"], middle + 8, y + 16, pitch, pitch - 2)
+    top += height + gap
+
+    top = section(top + 11, "Source inventory · static coverage", (
         (code_colors["present"], "Branch or ID check present"),
         (code_colors["absent"], "Branch absent"), (code_colors["file"], "Windows source file"),
     ))
@@ -160,13 +200,14 @@ def map_svg(data: dict) -> str:
         else:
             items = [(item["label"], "present" if item["lines"] else "absent") for item in group["items"]]
             count = sum(state == "present" for _, state in items)
-            commands.append((name, f"{count}/{len(items)}", items))
+            label = f"{count} found" if group["kind"] == "selectors" else f"{count}/{len(items)}"
+            commands.append((name, label, items))
     top = panels(commands, code_colors, 3, top, 8, "dispatch")
     bottom = panels(files, code_colors, 4, top, 7, "file")
     height = bottom + margin - gap
     return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
             f"viewBox='0 0 {width} {height}' role='img' aria-label='Native port map'>\n"
             "<title>Native port map with implementations, Windows build verification and code inventory</title>\n"
-            + rectangle(0, 0, width, height, "#10161d")
+            + rectangle(0, 0, width, height, "#0d141c")
             + "\n<g font-family='Segoe UI, Arial, sans-serif'>\n"
             + "\n".join(svg) + "\n</g>\n</svg>\n")

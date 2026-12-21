@@ -1,0 +1,287 @@
+"""Record a local, complete headless Windows CTest run without publishing fixtures."""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import subprocess
+import xml.etree.ElementTree as ET
+
+from native_verification import (
+    ROOT, REVISION, check_plan, digest, file_hash, load_json,
+    plan_stamp, plan_tests, require, source_stamp,
+)
+
+
+def folder_stamp(root):
+    require(root.is_dir(), f"Missing input directory {root}")
+    entries = {p.relative_to(root).as_posix(): file_hash(p)
+               for p in root.rglob("*") if p.is_file()}
+    require(entries, f"Empty input directory {root}")
+    return {"files": len(entries), "sha256": digest(entries)}
+
+
+def build_config(build):
+    cache = (build / "CMakeCache.txt").read_text(encoding="utf-8").splitlines()
+    values = {line.split(":", 1)[0]: line.partition("=")[2] for line in cache
+              if not line.startswith(("#", "//")) and "=" in line}
+    require(values.get("CMAKE_PROJECT_NAME") == "dokodemo_windows" and
+            values.get("CMAKE_GENERATOR_PLATFORM") == "x64" and
+            values.get("CMAKE_GENERATOR") == "Visual Studio 17 2022",
+            "Use the Windows x64 VS 2022 Release build")
+    names = {"media": "DOKODEMO_GAME_TEST_MEDIA_DIR", "tables": "DOKODEMO_USER_TABLES_DIR",
+             "effects": "DOKODEMO_GAME_EFFECT_TEST_DIR"}
+    for kind in ("departed", "meeting", "outing", "recovery"):
+        names[kind] = f"DOKODEMO_GAME_{kind.upper()}_TEST_SLOT"
+    missing = [key for key in names.values() if not values.get(key)]
+    require(not missing, f"Full local input set required. Missing {missing}")
+    inputs = {key: Path(values[name]).resolve(strict=True) for key, name in names.items()}
+    require(not (inputs["media"] / "savedata").exists(), "Do not use a player installation")
+    return Path(values["CMAKE_HOME_DIRECTORY"]).resolve(strict=True), inputs
+
+
+def command_links(test, build, source, images):
+    name, command = test["name"], test.get("command", [])
+    props = {p["name"]: p["value"] for p in test["properties"]}
+    require(command and test.get("config") == "Release" and not props.get("DISABLED"),
+            f"{name} must be built and enabled in Release")
+    flags = [v for v in props.get("ENVIRONMENT", []) if v.startswith("DOKODEMO_TEST_AUDIO=")]
+    require(flags == ["DOKODEMO_TEST_AUDIO=null"] and not props.get("ENVIRONMENT_MODIFICATION"),
+            f"{name} is missing the null audio setting")
+    programs, scripts = [], []
+    for arg in command:
+        path = Path(arg)
+        if path.suffix.lower() not in {".exe", ".py"}:
+            continue
+        path = path.resolve(strict=True)
+        if path.suffix.lower() == ".py":
+            require(path.parent == source / "tools", f"Unexpected test script for {name}")
+            scripts.append(path.name)
+        elif path.name.lower() not in {"python.exe", "python3.exe"}:
+            require(path.parent in {build / "Release", build / "game"}, f"Wrong test build for {name}")
+            old = images.setdefault(path.name, path)
+            require(old == path, f"Ambiguous program name {path.name}")
+            programs.append(path.name)
+    require(programs or scripts, f"Missing test runner for {name}")
+    if "dokodemo-game.exe" in programs:
+        require(scripts == ["test_windows_startup.py"], f"Expected headless startup wrapper for {name}")
+    return {"programs": programs, "scripts": scripts}
+
+
+def registrations(listing, source):
+    graph = listing["backtraceGraph"]
+    lines = (source / "CMakeLists.txt").read_text(encoding="utf-8").splitlines()
+    sites = {}
+    for test in listing["tests"]:
+        node = graph["nodes"][test["backtrace"]]
+        location = Path(graph["files"][node["file"]]).resolve(strict=True)
+        line = node["line"]
+        require(location == source / "CMakeLists.txt" and graph["commands"][node["command"]] == "add_test"
+                and 0 < line <= len(lines) and lines[line - 1].lstrip().startswith("add_test("),
+                f"Invalid CMake registration for {test['name']}")
+        sites[test["name"]] = line
+    return sites
+
+
+def snapshot(build, site, ctest, sites=None):
+    """Read the actual CMake cache and CTest command lines on both sides of the run."""
+    require(os.name == "nt" and os.environ.get("DOKODEMO_TEST_AUDIO") == "null",
+            "Set DOKODEMO_TEST_AUDIO=null before capturing the Windows build")
+    source, inputs = build_config(build)
+    plan = load_json(site / "docs/native-acceptance.json")
+    features = load_json(site / "docs/native-coverage.json")
+    check_plan(site, plan, features)
+    stamp = source_stamp(source)
+    require(stamp == source_stamp(site), "The build and map have different source inputs")
+    listing = subprocess.check_output(
+        [ctest, "--test-dir", build, "-C", "Release", "--show-only=json-v1"],
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    listing = json.loads(listing)
+    if sites is not None:
+        sites.update(registrations(listing, source))
+    tests = listing["tests"]
+    names = {t["name"] for t in tests}
+    expected = plan_tests(plan)
+    require(len(names) == len(tests), "Duplicate CTest registration")
+    require(names == expected, f"Test list drift. Missing {sorted(expected - names)}, unmapped {sorted(names - expected)}")
+    images = {}
+    commands = {t["name"]: command_links(t, build, source, images) for t in tests}
+    require(images.get("dokodemo-game.exe") == build / "game/dokodemo-game.exe" and
+            b"DOKODEMO_NULL_PCM_V1" in images["dokodemo-game.exe"].read_bytes(),
+            "Use a reviewed headless-capable game binary")
+    return {
+        "source": stamp,
+        "plan_sha256": plan_stamp(plan, features),
+        "inputs": {name: folder_stamp(path) for name, path in inputs.items()},
+        "binaries": {name: file_hash(path) for name, path in sorted(images.items())},
+        "commands": commands,
+        "registration_sha256": digest(tests),
+    }
+
+
+def begin(build, revision, receipt, junit, ctest):
+    require(REVISION.fullmatch(revision), "Specify the full source commit ID")
+    require(not junit.exists(), "Use a new private JUnit path for this run")
+    data = {"source_revision": revision, "build": str(build), "junit": str(junit),
+            "before": snapshot(build, ROOT, ctest)}
+    require(not junit.exists(), "JUnit output appeared before the run began")
+    with receipt.open("x", encoding="utf-8", newline="\n") as out:
+        json.dump(data, out, indent=2)
+    print(f"Recorded {len(data['before']['commands'])} tests from {revision[:12]}")
+
+def elapsed_ms(raw):
+    seconds = float(raw)
+    require(math.isfinite(seconds) and 0 <= seconds < 86400 * 30, "Invalid CTest time")
+    return round(seconds * 1000)
+
+
+def measurements(name, output):
+    """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name.endswith(("-resume-talk", "-resume-lesson")):
+        contacts = re.findall(r"^greetings=([01]) topic=0x[0-9a-f]+ answers=(\d+) editor=([01]) completed=1$",
+                              output, re.MULTILINE)
+        phases = re.findall(r"^room (live|reload) minutes=([0-9]+) action=(talk|lesson)$", output, re.MULTILINE)
+        action = name.rsplit("-", 1)[-1]
+        resumes = len(re.findall(r"^room resumed ASC \d+$", output, re.MULTILINE))
+        require(phases == [("live", "4", action), ("reload", "0", action), ("live", "5", action)] and
+                [r[0] for r in contacts] == ["0", "1", "1"] and resumes == 3,
+                f"Missing timed or cold contact results for {name}")
+        return {"contacts": len(contacts), "greetings": 2, "resumes": resumes,
+                "answers": sum(int(r[1]) for r in contacts), "editors": sum(int(r[2]) for r in contacts)}
+    if name.endswith("-room-continuity"):
+        match = re.search(r"^Verified (\d+) room contacts, diary timer, next-day contact, System saves and cold lesson$",
+                          output, re.MULTILINE)
+        require(match and int(match.group(1)) >= 12 and
+                "Verified live midnight, a second-day contact, a cancelled lesson and System save" in output,
+                f"Missing contact or rollover checks for {name}")
+        return {"consecutive_contacts": int(match.group(1)), "live_midnights": 1}
+    if name.endswith("-invitation-answers"):
+        match = re.search(r"^Actor [0-4] invitation paths (\d+) errors 0 accepted answers (\d+) messages (\d+) editors (\d+)$",
+                          output, re.MULTILINE)
+        require(match and int(match.group(1)) > 0, f"Missing invitation paths for {name}")
+        return dict(zip(("paths", "answers", "messages", "editors"), map(int, match.groups())))
+    if name == "game-room-talk-roster" or name.endswith(("-answers", "-catalog")) or "-quiz-" in name:
+        samples = re.findall(r"^Actor ([0-4]) (first|zero|seeded), entries (\d+), trials (\d+), direct (\d+), "
+                             r"after retry (\d+), refusals (\d+), answers (\d+), non-first (\d+)$", output, re.MULTILINE)
+        require(samples and len({r[:2] for r in samples}) == len(samples), f"Invalid dialogue results for {name}")
+        for row in samples:
+            require(int(row[3]) == sum(map(int, row[4:7])), "Dialogue totals disagree")
+        if name == "game-room-talk-roster":
+            require({(int(r[0]), r[1]) for r in samples} == {(i, "first") for i in range(5)}
+                    and sum(int(r[2]) for r in samples) == 3118 and all(int(r[2]) == int(r[3]) and
+                    int(r[6]) == 0 for r in samples), "Incomplete ordinary roster")
+        elif "-quiz-" in name:
+            require(len(samples) == 1 and samples[0][1] == name.split("-")[-1] and
+                    int(samples[0][2]) == 2, f"Missing full quizzes for {name}")
+        else:
+            require(len(samples) == 2 and {r[1] for r in samples} == {"zero", "seeded"},
+                    f"Missing dialogue policy for {name}")
+        return {key: sum(int(row[i]) for row in samples) for i, key in enumerate(
+            ("paths", "direct", "retries", "declined", "answers", "non_first"), 3)}
+    return {}
+
+
+def read_logs(xml_bytes, verbose_bytes, commands):
+    """Keep the per-test text digest. JUnit itself limits the output of long tests."""
+    suite = ET.fromstring(xml_bytes)
+    require(suite.tag == "testsuite" and int(suite.get("tests")) == len(commands),
+            "Expected one complete CTest suite")
+    cases = suite.findall("testcase")
+    require(len(cases) == len(commands) and {c.get("name") for c in cases} == set(commands),
+            "Missing, duplicate or unexpected test in JUnit")
+    verbose = verbose_bytes.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    starts = re.findall(r"^\s*Start\s+(\d+): ([a-z0-9_-]+)\s*$", verbose, re.MULTILINE)
+    require(len(starts) == len(commands) and {name for _, name in starts} == set(commands)
+            and len({i for i, _ in starts}) == len(starts), "Expected one verbose log entry per test")
+    by_number = {i: name for i, name in starts}
+    ends = re.findall(r"^\s*\d+/(\d+) Test\s+#(\d+): ([a-z0-9_-]+) [ .]*(Passed|\*\*\*).*?$",
+                      verbose, re.MULTILINE)
+    require(len(ends) == len(commands) and {name for _, _, name, _ in ends} == set(commands)
+            and all(by_number.get(i) == name and int(total) == len(commands) for total, i, name, _ in ends),
+            "Incomplete CTest console results")
+    passed = {name for _, _, name, state in ends if state == "Passed"}
+    text = {name: [] for name in commands}
+    for line in verbose.splitlines():
+        index, sep, body = line.partition(": ")
+        if sep and index in by_number:
+            text[by_number[index]].append(body)
+    results = {}
+    for case in cases:
+        name = case.get("name")
+        state = case.get("status")
+        require((name in passed) == (state == "run"), f"Console and JUnit disagree for {name}")
+        require(state in ("run", "fail") and case.find("skipped") is None and case.find("error") is None,
+                f"{name} did not run")
+        require((state == "fail") == (case.find("failure") is not None), f"Inconsistent JUnit result for {name}")
+        lines = text[name]
+        require(" DOKODEMO_TEST_AUDIO=null" in lines, f"Silent mode absent from log for {name}")
+        cut = next((i + 1 for i, line in enumerate(lines) if line.startswith("Test timeout computed to be:")), None)
+        require(cut is not None, f"Missing CTest output for {name}")
+        output = "\n".join(lines[cut:])
+        results[name] = {
+            **commands[name],
+            "state": "passed" if state == "run" else "failed",
+            "duration_ms": elapsed_ms(case.get("time")),
+            "output_sha256": hashlib.sha256(output.encode()).hexdigest(),
+            "observations": measurements(name, output) if state == "run" else {},
+        }
+    require(sum(c["state"] == "failed" for c in results.values()) == int(suite.get("failures"))
+            and not any(int(suite.get(k, "0")) for k in ("skipped", "errors", "disabled")),
+            "JUnit summary disagrees with test results")
+    return results, elapsed_ms(suite.get("time"))
+
+
+def finish(receipt, output, ctest):
+    data = load_json(receipt)
+    junit = Path(data["junit"])
+    log = junit.with_suffix(".log")
+    require(all(p.stat().st_mtime_ns >= receipt.stat().st_mtime_ns for p in (junit, log)), "Outdated results")
+    sites = {}
+    current = snapshot(Path(data["build"]), ROOT, ctest, sites)
+    require(data["before"] == current, "Sources, inputs, registration or binaries changed during the run")
+    xml_bytes, verbose = junit.read_bytes(), log.read_bytes()
+    tests, duration = read_logs(xml_bytes, verbose, current.pop("commands"))
+    for name in tests:
+        tests[name]["cmake_line"] = sites[name]
+    run = {
+        "schema": 1, "source_revision": data["source_revision"],
+        "completed_utc": datetime.fromtimestamp(junit.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"),
+        "platform": "Windows x64", "configuration": "Release", "audio": "null", "windows": False,
+        **current, "tests": tests, "duration_ms": duration,
+        "junit_sha256": hashlib.sha256(xml_bytes).hexdigest(),
+        "log_sha256": hashlib.sha256(verbose).hexdigest(),
+    }
+    run["record_sha256"] = digest(run)
+    from native_verification import validate_record
+    validate_record(run)
+    output.write_text(json.dumps(run, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(f"{sum(t['state']=='passed' for t in tests.values())}/{len(tests)} passed. Record {run['record_sha256']}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ctest", type=Path, default="ctest")
+    commands = parser.add_subparsers(dest="action", required=True)
+    capture = commands.add_parser("begin", help="Snapshot all binaries, configured inputs and tests")
+    capture.add_argument("build", type=Path)
+    capture.add_argument("revision")
+    capture.add_argument("receipt", type=Path, help="New private JSON file outside the repository")
+    capture.add_argument("junit", type=Path, help="Future CTest JUnit file, with matching .log alongside it")
+    publish = commands.add_parser("finish", help="Read the log and output a portable summary")
+    publish.add_argument("receipt", type=Path)
+    publish.add_argument("output", type=Path)
+    args = parser.parse_args()
+    if args.action == "begin":
+        begin(args.build.resolve(strict=True), args.revision, args.receipt, args.junit.resolve(), args.ctest)
+    else:
+        finish(args.receipt, args.output, args.ctest)
+
+
+if __name__ == "__main__":
+    main()

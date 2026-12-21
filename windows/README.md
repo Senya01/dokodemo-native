@@ -39,7 +39,7 @@ The decoder installer also accepts `--wheel <path-to-pinned-wheel>` for offline 
 
 ## Optional local-media tests
 
-Prepare the game media into `build/game` using the command above. Point CMake at the prepared package and run the tests without opening a game window.
+Prepare a clean copy of the game media with no player saves. Point CMake at the prepared package and run the tests without opening a game window. The [full verification procedure](docs/PROGRESS.md#record-a-fresh-release) also needs the four local slot inputs and the isolated motion fixture.
 
 ```powershell
 $env:DOKODEMO_TEST_AUDIO = 'null'
@@ -50,6 +50,8 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 The conversation roster test covers all 3,118 entries under controlled inputs. The room tests draw to memory. Keep save files and any local test fixtures in ignored directories.
+
+To check the published map against the repository and recorded run without launching any game binaries, use `python -B tools/render_native_coverage.py --published --check`. The [interactive map](docs/native-coverage.html) links feature tiles to checks, commands and implementation files.
 
 To check the Windows peer transport on loopback, run the following command with a fresh output directory and `DOKODEMO_TEST_AUDIO=null` already set.
 

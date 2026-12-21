@@ -8,49 +8,98 @@
           "status": "basic",
           "title": "Native Windows startup",
           "detail": "The package uses local assets, opens the ordinary game window and loads the room.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/game/main_win32.cpp",
+            "src/recovered/startup_flow_native.cpp",
+            "src/startup_memory_backend_win32.cpp",
+            "src/recovered/startup_modules.cpp",
+            "src/platform/startup_modules_win32.cpp",
+            "src/recovered/module_manager_native.cpp",
+            "src/startup_probe.cpp",
+            "src/recovered/array98_native.cpp",
+            "src/gameplay/boot_to_display.cpp"
+          ]
         },
         {
           "id": "boot-logos",
           "status": "exact",
           "title": "319 opening frames",
           "detail": "All 319 consecutive 480×272 RGB frames match for the recorded input sequence. This result covers the opening logos.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/first_frame.cpp",
+            "src/gameplay/first_frame_logos.cpp"
+          ]
         },
         {
           "id": "boot-title",
           "status": "basic",
           "title": "Title menu and reveal",
-          "detail": "Select Menu leads to Poképi selection. Four points in the reveal were compared.",
-          "evidence": "docs/PROGRESS.md"
+          "detail": "Select Menu leads to companion selection. The title test checks the circular reveal, menu controls and music events.",
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/gui_title_state.cpp",
+            "src/gameplay/title_renderer.cpp",
+            "src/gameplay/radial_wipe.cpp",
+            "src/recovered/menu_primitives.cpp"
+          ]
         },
         {
           "id": "boot-storage",
           "status": "basic",
           "title": "Local asset loading",
           "detail": "The build extracts the required archives from a local ISO. The Windows package starts from a fresh extraction.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/recovered/package_storage_native.cpp",
+            "src/core_hash.cpp"
+          ]
         },
         {
           "id": "boot-words",
           "status": "basic",
           "title": "Fonts and Japanese text",
           "detail": "The ordinary window displays dialogue, menu labels and a name from a notebook entry.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/core/cp932.cpp",
+            "src/recovered/string_native.cpp",
+            "src/gameplay/room_talk_renderer.cpp",
+            "src/gameplay/room_answer_renderer.cpp"
+          ]
         },
         {
           "id": "boot-scheduler",
           "status": "basic",
           "title": "Game updates and timers",
           "detail": "Room tests verified waits, actual activity start and resumption after dialogue.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/recovered/manager_queue_native.cpp",
+            "src/recovered/producer_native.cpp",
+            "src/recovered/current_tables_native.cpp",
+            "src/recovered/context_owner_native.cpp",
+            "src/recovered/context_callback_native.cpp",
+            "src/recovered/service39_native.cpp",
+            "src/recovered/service47_native.cpp",
+            "src/recovered/service48_native.cpp",
+            "src/recovered/clock_native.cpp",
+            "src/gameplay/boot_to_display.cpp"
+          ]
         },
         {
           "id": "boot-platform",
           "status": "basic",
           "title": "Suspend and resume",
           "detail": "The Windows sleep handler pauses the game clock and PCM. A headless Release test resumed at the next frame after a simulated hour of sleep. Physical wake remains unverified.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/startup_runtime_win32.cpp",
+            "src/game/main_win32.cpp",
+            "src/clock_backend_win32.cpp",
+            "src/audio_native.cpp"
+          ]
         }
       ]
     },
@@ -62,77 +111,130 @@
           "status": "basic",
           "title": "Window and framebuffer",
           "detail": "The ordinary Win32 window presents 480×272 frames and handles WM_CLOSE.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/display.cpp",
+            "src/gameplay/display_win32.cpp"
+          ]
         },
         {
           "id": "gfx-ui",
           "status": "basic",
           "title": "Backgrounds, menus and layers",
           "detail": "The title reveal, dialogue windows, inventory and notebook run through their normal paths.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/title_renderer.cpp",
+            "src/gameplay/room_menu.cpp",
+            "src/gameplay/room_notebook_renderer.cpp",
+            "src/gameplay/room_inventory_renderer.cpp",
+            "src/gameplay/room_options_renderer.cpp",
+            "src/gameplay/room_word_renderer.cpp"
+          ]
         },
         {
           "id": "gfx-world",
           "status": "basic",
           "title": "Room geometry, materials and lighting",
           "detail": "The room, item models and seasonal lighting work. Shadow and arbitrary-frame parity remain open.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_scene_models.cpp",
+            "src/gameplay/room_scene_rows.cpp",
+            "src/gameplay/pokepi_raster.cpp"
+          ]
         },
         {
           "id": "gfx-actor",
           "status": "basic",
           "title": "Poképi rigs and animation",
           "detail": "All five models load in component tests. Kuro's commands also run in Toro's events.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/cold_room_actor.cpp",
+            "src/gameplay/pokepi_models.cpp",
+            "src/gameplay/pokepi_raster.cpp",
+            "src/model_formats.cpp"
+          ]
         },
         {
           "id": "gfx-ef9",
           "status": "basic",
           "title": "EF9 effect in Toro's farewell",
           "detail": "Two runs of the original EF9 model and animation completed. Eight frames differed from a control with a transparent texture.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_motion_effects.cpp",
+            "src/gameplay/cold_room_actor.cpp"
+          ]
         },
         {
           "id": "gfx-motion-effects",
           "status": "basic",
           "title": "Other DAK visual events",
           "detail": "EF1–EF4 and EF9 run from the original DAK trigger through rendering and cleanup. Tests covered 13 selected ASC commands on six models and Toro's normal farewell.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_motion_effects.cpp",
+            "src/gameplay/cold_room_actor.cpp"
+          ]
         },
         {
           "id": "gfx-camera",
           "status": "basic",
           "title": "Camera and speech placement",
           "detail": "Checks covered approach, the dialogue shot, the return to a wide shot and the next turn.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_conversation_flow.cpp"
+          ]
         },
         {
           "id": "gfx-roof",
           "status": "basic",
           "title": "Roof and scene transitions",
           "detail": "Home, roof, panorama and return work. Component tests covered three roof resource variants.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/roof_scene.cpp",
+            "src/gameplay/roof_signs.cpp"
+          ]
         },
         {
           "id": "gfx-destinations",
           "status": "basic",
           "title": "Other game scenes",
           "detail": "54 scene registrations rendered in memory. All 15 destinations in Toro's ordinary list supported travel and return. Robo, Usagi, Inu and Kaeru each returned manually and automatically from their default destination and the roof. The roof test uses a prepared unlocked destination and learned word. Other destinations and location-specific tasks remain open.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_scene_models.cpp",
+            "src/gameplay/roof_scene.cpp",
+            "src/gameplay/post_profile.cpp"
+          ]
         },
         {
           "id": "input-keyboard",
           "status": "basic",
           "title": "Keyboard input and cancel priority",
           "detail": "Normal keys work in menus, ASK prompts, editors and transitions. Tests cover new key presses and held buttons.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/controller_input.cpp",
+            "src/game/main_win32.cpp",
+            "src/gameplay/room_input_gate.cpp"
+          ]
         },
         {
           "id": "input-gamepad",
           "status": "basic",
           "title": "XInput controller support",
           "detail": "The Windows adapter, button layout and disconnect recovery were tested. Windows detected no physical device across its four ports.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/controller_input.cpp",
+            "src/gameplay/controller_input_win32.cpp"
+          ]
         }
       ]
     },
@@ -144,84 +246,127 @@
           "status": "basic",
           "title": "Background music",
           "detail": "Native Windows voices, event-triggered BGM and track changes. Tests run with a null audio sink.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/title_bgm.cpp",
+            "src/audio_native.cpp"
+          ]
         },
         {
           "id": "audio-se",
           "status": "basic",
           "title": "Sound effects and volume",
           "detail": "Coverage includes menu cues, actor sounds and SE/BGM volume controls.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/title_effects.cpp",
+            "src/audio_native.cpp"
+          ]
         },
         {
           "id": "audio-null",
           "status": "basic",
           "title": "Silent test output",
           "detail": "A fresh Release build verified PCM, looping, pause, volume and completion through the null sink.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/audio_native.cpp"
+          ]
         },
         {
           "id": "prx-atrac",
           "status": "basic",
           "title": "libatrac3plus and decoding",
           "detail": "The native Windows FFmpeg path consumes original ATRAC data. The check covers high-level decoding.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/recovered/atrac3plus_module_native.cpp",
+            "src/recovered/audio_sessions.cpp",
+            "src/platform/audio_ffmpeg_win32.cpp"
+          ]
         },
         {
           "id": "prx-codec",
           "status": "basic",
           "title": "audiocodec and Media Engine contract",
           "detail": "The native worker allocates the input buffer, opens the decoder, verifies PCM and releases decoder state. Tests covered 25 ATRAC3 streams and the ATRAC3+ SND0.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/recovered/audiocodec_module_native.cpp",
+            "src/recovered/audio_sessions.cpp",
+            "src/platform/audio_ffmpeg_win32.cpp"
+          ]
         },
         {
           "id": "prx-sas",
           "status": "basic",
           "title": "sc_sascore and mixing",
           "detail": "Windows handles game voices and volume controls. Full PSP API coverage remains open.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/audio_native.cpp"
+          ]
         },
         {
           "id": "prx-ifhandle",
           "status": "basic",
           "title": "ifhandle",
           "detail": "The Windows host discovers a peer instance. Interface selection and delivery were tested on loopback.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/platform/room_meeting_win32.cpp"
+          ]
         },
         {
           "id": "prx-pspnet",
           "status": "basic",
           "title": "pspnet",
           "detail": "Two independent Windows processes used Winsock for discovery, connection and bidirectional transfer.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/platform/room_meeting_win32.cpp"
+          ]
         },
         {
           "id": "prx-memab",
           "status": "basic",
           "title": "memab",
           "detail": "The host negotiates an ephemeral key and protects data with AES-GCM. Tests rejected altered packets, mismatched keys and invalid frame numbers.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/platform/room_meeting_crypto_win32.cpp"
+          ]
         },
         {
           "id": "prx-auth",
           "status": "basic",
           "title": "pspnet_adhoc_auth",
           "detail": "Two processes confirm the same session key before trading. Checks cover version, mode, location and both IDs.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/platform/room_meeting_crypto_win32.cpp",
+            "src/platform/room_meeting_win32.cpp"
+          ]
         },
         {
           "id": "prx-adhoc",
           "status": "basic",
           "title": "pspnet_adhoc",
           "detail": "The transport sent 2048 bytes in each direction and exchanged in-game cards between two instances.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/platform/room_meeting_win32.cpp"
+          ]
         },
         {
           "id": "prx-adhocctl",
           "status": "basic",
           "title": "pspnet_adhocctl",
           "detail": "Tests covered matching mode and location, rejecting a different mode, peer closure and cancelling a wait to return to the room.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/platform/room_meeting_win32.cpp"
+          ]
         }
       ]
     },
@@ -233,77 +378,136 @@
           "status": "basic",
           "title": "Poképi selection and profile setup",
           "detail": "The carousel uses the game models. Profile entry covers nickname, player name, gender, date and other fields. Toro's native window route was verified.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/profile_adoption.cpp",
+            "src/gameplay/profile_date.cpp",
+            "src/gameplay/profile_fields.cpp",
+            "src/gameplay/nickname_owner.cpp",
+            "src/gameplay/gui_title_state.cpp",
+            "src/game/verify_startup_room.cpp"
+          ]
         },
         {
           "id": "story-toro-gift",
           "status": "basic",
           "title": "Toro's arrival and introduction",
           "detail": "The first conversation, gift, placement choice and farewell lead to an activity in the room.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_inventory.cpp",
+            "src/gameplay/room_talk_state.cpp"
+          ]
         },
         {
           "id": "story-toro-days",
           "status": "basic",
           "title": "Toro's ordinary days",
           "detail": "Independent processes verified the natural day 1 to day 2 rollover, a learned word and diary, saving and reloading.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_calendar_items.cpp",
+            "src/gameplay/room_activity_event.cpp",
+            "src/gameplay/post_profile.cpp",
+            "src/recovered/calendar_native.cpp"
+          ]
         },
         {
           "id": "story-toro-penultimate",
           "status": "basic",
           "title": "Toro's penultimate day",
           "detail": "Kuro, four choices, return to activity, protected save and independent continuation on day 13.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_activity_event.cpp",
+            "src/gameplay/room_talk_state.cpp"
+          ]
         },
         {
           "id": "story-toro-final",
           "status": "basic",
           "title": "Toro's last day",
           "detail": "The ordinary day 14 departure exercised seven choices, two EF9 flashes, GAME75 completion, protected saving and a cold load into the title menu. Frames were rendered to memory.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_messages.cpp"
+          ]
         },
         {
           "id": "story-toro-extension",
           "status": "basic",
           "title": "Toro's extended stay and return",
           "detail": "Controlled slots verified extension to day 24, cold return, the penultimate day with Kuro and a protected final save. The former event 7 gap is tracked separately in acceptance.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_activity_event.cpp",
+            "src/gameplay/room_messages.cpp"
+          ]
         },
         {
           "id": "story-robo",
           "status": "basic",
           "title": "Robo's story",
           "detail": "Tests covered the introduction, both penultimate days with Kuro, day 14 departure, extension, return and day 24 farewell. A cold load opened the empty room and vocabulary. The 72-row event table has 113 callbacks exercised directly with two draw policies and empty editor cancellation.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_conversation_flow.cpp"
+          ]
         },
         {
           "id": "story-usagi",
           "status": "basic",
           "title": "Usagi's story",
           "detail": "Tests covered the introduction, day 13 with Kuro, ordinary departure, extension to day 24 and cold loading after departure. Broad conversation coverage is tracked separately.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_conversation_flow.cpp"
+          ]
         },
         {
           "id": "story-inu",
           "status": "basic",
           "title": "Inu's story",
           "detail": "Tests covered the introduction, day 13 with Kuro, ordinary departure, extension to day 24 and cold loading after departure. Broad conversation coverage is tracked separately.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_conversation_flow.cpp"
+          ]
         },
         {
           "id": "story-kaeru",
           "status": "basic",
           "title": "Kaeru's story",
           "detail": "Tests covered the introduction, day 13 with Kuro, ordinary departure, extension to day 24 and cold loading after departure. Broad conversation coverage is tracked separately.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_conversation_flow.cpp"
+          ]
         },
         {
           "id": "story-after",
           "status": "basic",
           "title": "Departure, title and replay",
           "detail": "Cold Continue from the farewell save opens the empty room. Tests checked a learned word through the restricted menu and returning to the title. Re-adoption is tracked separately in acceptance.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_messages.cpp",
+            "src/gameplay/boot_to_display.cpp"
+          ]
         }
       ]
     },
@@ -315,84 +519,152 @@
           "status": "basic",
           "title": "Autonomous activities",
           "detail": "The actor starts and completes selected activities. All five actors also handle two timed home actions with both alternatives, changing the sliding door, inner door and fridge during playback.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_activity_phase.cpp",
+            "src/gameplay/room_activity_selector.cpp",
+            "src/gameplay/room_activity_event.cpp",
+            "src/gameplay/cold_room_actor.cpp",
+            "src/recovered/rng_native.cpp",
+            "src/rng_backend_win32.cpp"
+          ]
         },
         {
           "id": "room-time",
           "status": "basic",
           "title": "Calendar, lighting and daily events",
           "detail": "All five actors can invite the player to talk after a long pause. The two-minute prompt supports a reply or expiry. Separate controlled checks resume conversations, cancel a lesson and save across a live transition from 23:59 to 00:00.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/recovered/clock_native.cpp",
+            "src/recovered/calendar_native.cpp",
+            "src/gameplay/room_messages.cpp",
+            "src/gameplay/room_activity_phase.cpp",
+            "src/gameplay/room_calendar_items.cpp"
+          ]
         },
         {
           "id": "room-contact",
           "status": "basic",
           "title": "Ordinary conversation",
           "detail": "Toro and Robo load all 137 and 113 distinct catalog callbacks respectively. Controlled tests cover alternate answers and scripted refusals. Sustained room sessions check twelve contacts, a cancelled lesson, a save and the next day. Dictionary and relationship variants remain open.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_conversation_flow.cpp",
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_activity_topic_history.cpp",
+            "src/gameplay/room_activity_event.cpp",
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_talk_renderer.cpp",
+            "src/gameplay/room_answer_renderer.cpp"
+          ]
         },
         {
           "id": "room-ksc",
           "status": "basic",
           "title": "Supported KSC commands",
           "detail": "Home routes execute the saved scripts natively and report unsupported operations.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_talk_state.cpp",
+            "src/script_vm.cpp",
+            "src/recovered/bulk_array_native.cpp"
+          ]
         },
         {
           "id": "room-ksc-all",
           "status": "basic",
           "title": "Other KSC procedures and topics",
-          "detail": "All 3118 ordinary entries across the five Poképi returned with first answers. Two controlled draw policies also completed 23253 paths with 27583 non-first answers. The quick suite changes up to three answers per long Usagi quiz and cancels word editors. Other states and special scripts have partial coverage.",
-          "evidence": "docs/PROGRESS.md"
+          "detail": "All 3,118 ordinary topic entries have a first-answer test. Two controlled draw policies explore alternatives. The two longest Usagi quizzes also have full answer-tree tests. Dates, vocabulary, declined editors and special topics remain bounded.",
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_activity_topic_history.cpp",
+            "src/gameplay/room_fallback_list.cpp",
+            "src/gameplay/room_vocabulary.cpp"
+          ]
         },
         {
           "id": "room-tv",
           "status": "basic",
           "title": "TV and scene lighting",
           "detail": "A component test verified directional lighting changes driven by TV state.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_scene_models.cpp",
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/cold_room_actor.cpp"
+          ]
         },
         {
           "id": "room-inventory",
           "status": "basic",
           "title": "Inventory and placement",
           "detail": "The flow covers a real gift, inspection, placement, storage, cancel and reopening.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_inventory.cpp",
+            "src/gameplay/room_inventory_renderer.cpp",
+            "src/gameplay/room_item_placement.cpp",
+            "src/gameplay/room_scene_rows.cpp"
+          ]
         },
         {
           "id": "room-discard",
           "status": "basic",
           "title": "Discarding gifts",
           "detail": "Yes removes the item from both lists. Declining preserves the item and focus.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_inventory.cpp",
+            "src/gameplay/room_inventory_renderer.cpp"
+          ]
         },
         {
           "id": "room-trade-mark",
           "status": "basic",
           "title": "Marking gifts for exchange",
           "detail": "A marked gift appears in the relevant tab and can be unmarked.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_inventory.cpp",
+            "src/gameplay/room_inventory_renderer.cpp"
+          ]
         },
         {
           "id": "room-options",
           "status": "basic",
           "title": "Options",
           "detail": "Text speed, sound effects and music. The same session covers cancel, decline, apply and reopen.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_options.cpp",
+            "src/gameplay/room_options_renderer.cpp"
+          ]
         },
         {
           "id": "room-outing",
           "status": "basic",
           "title": "Roof outing and return",
           "detail": "Toro starts an autonomous activity on the roof. Both the return menu and the game clock can bring him back to a new activity at home.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_menu.cpp",
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_talk_state.cpp"
+          ]
         },
         {
           "id": "room-roof-contact",
           "status": "basic",
           "title": "Roof interactions",
           "detail": "Dialogue with choices, notebook, diary and return to the same location.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/roof_scene.cpp",
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_conversation_flow.cpp"
+          ]
         }
       ]
     },
@@ -404,63 +676,113 @@
           "status": "basic",
           "title": "Word lessons",
           "detail": "All five actors can start a menu lesson. Checks include cancelling, accepting a word, opening the memo and resuming activity. Selected conversations can reuse learned words.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_learned_word.cpp",
+            "src/gameplay/room_word_traits.cpp",
+            "src/gameplay/room_vocabulary.cpp",
+            "src/gameplay/room_talk_state.cpp"
+          ]
         },
         {
           "id": "words-editor",
           "status": "basic",
           "title": "On-screen layouts and cancel",
           "detail": "Kana, alternate layout, ABC and digits. Tests cover an empty entry, the 16-character limit and cancel.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_word_entry.cpp",
+            "src/gameplay/room_word_reading.cpp",
+            "src/gameplay/room_word_renderer.cpp"
+          ]
         },
         {
           "id": "words-nj",
           "status": "basic",
           "title": "NJ conversion and history",
           "detail": "Cold and warm candidate lists, compound readings and reranking after a selection within the session.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_word_conversion.cpp",
+            "src/gameplay/room_word_history.cpp"
+          ]
         },
         {
           "id": "words-nj-wide",
           "status": "basic",
           "title": "Expanded NJ lookup and persistent history",
           "detail": "Hiragana queries up to eight characters search 57,718 entries using NJCON grammar. History survives save and reload. Full PSP ranking, NJYOMI and multi-block entries remain open.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_word_conversion.cpp",
+            "src/gameplay/room_word_history.cpp"
+          ]
         },
         {
           "id": "words-notebook",
           "status": "basic",
           "title": "Word memo",
           "detail": "Reading and date tabs, editing a reading, declining and confirming deletion, and reusing the freed slot.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_notebook.cpp",
+            "src/gameplay/room_notebook_extra.cpp",
+            "src/gameplay/room_notebook_renderer.cpp"
+          ]
         },
         {
           "id": "words-diary",
           "status": "basic",
           "title": "Diary",
           "detail": "Blank daytime page, evening reveal and previous pages after cold loading. Coverage is limited to the recorded dates.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_notebook_diary.cpp",
+            "src/gameplay/room_notebook_renderer.cpp",
+            "src/gameplay/room_messages.cpp"
+          ]
         },
         {
           "id": "save-slot",
           "status": "basic",
           "title": "Protected saving and Continue",
           "detail": "Six files are written and copied. Windows and the quiet reference loaded the transferred slot. A failed write preserves the previous generation.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/retail_save_slot.cpp",
+            "src/gameplay/retail_savedata_envelope.cpp",
+            "src/gameplay/retail_savedata_crypto.cpp",
+            "src/platform/retail_cipher_win32.cpp",
+            "src/gameplay/retail_slot_lock_win32.cpp",
+            "src/gameplay/retail_slot_files.cpp"
+          ]
         },
         {
           "id": "save-graph",
           "status": "basic",
           "title": "Room state and vocabulary",
           "detail": "Toro's graph restores vocabulary, inventory, placed items, questions and counters through their owners.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/ksc_save_graph.cpp",
+            "src/gameplay/room_save_owners.cpp",
+            "src/gameplay/room_exchange_save.cpp",
+            "src/gameplay/room_rumor_save.cpp",
+            "src/gameplay/retail_save_profile.cpp"
+          ]
         },
         {
           "id": "save-all",
           "status": "basic",
           "title": "Late and alternate saves",
           "detail": "Tests for all five covered departure, extension and skipping the final day. Toro-to-Robo adoption preserved a word and a test friend card. Robo, Usagi, Inu and Kaeru each saved a menu lesson, restored the word in a separate installation and returned to activity after cancelling a second lesson.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/boot_to_display.cpp",
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/room_save_owners.cpp",
+            "src/gameplay/retail_save_slot.cpp"
+          ]
         }
       ]
     },
@@ -472,42 +794,71 @@
           "status": "basic",
           "title": "Friends menu and prepared questions",
           "detail": "Prepare a preset or custom question, remove it, and reopen the question card on the roof.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_friends.cpp",
+            "src/gameplay/room_friends_banner.cpp",
+            "src/gameplay/room_menu.cpp"
+          ]
         },
         {
           "id": "meet-shiritory-gate",
           "status": "basic",
           "title": "Shiritori eligibility",
           "detail": "Word lessons and editing a final kana ん change eligibility. Tests covered the offer, destination choices and cancelling the meeting.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_friends.cpp",
+            "src/gameplay/room_vocabulary.cpp",
+            "src/gameplay/room_word_reading.cpp"
+          ]
         },
         {
           "id": "meet-session",
           "status": "basic",
           "title": "Two-player meeting",
           "detail": "Two players chose the same place and opened a shared session. With no partner, Escape restored room control and activity.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/platform/room_meeting_win32.cpp",
+            "src/platform/room_meeting_crypto_win32.cpp"
+          ]
         },
         {
           "id": "meet-cards",
           "status": "basic",
           "title": "Card exchange",
           "detail": "Both instances displayed the peer card in the notebook, wrote a protected save and opened it after cold loading.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_friends.cpp",
+            "src/gameplay/room_record_exchange.cpp",
+            "src/gameplay/room_exchange_save.cpp"
+          ]
         },
         {
           "id": "meet-gifts",
           "status": "basic",
           "title": "Gift exchange",
           "detail": "Two processes chose gifts, received their peer's item and checked both items after System Save and cold load. Cancellation preserved the previous item.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_record_exchange.cpp",
+            "src/gameplay/room_inventory.cpp",
+            "src/gameplay/room_exchange_save.cpp"
+          ]
         },
         {
           "id": "meet-shiritory-play",
           "status": "basic",
           "title": "Playing shiritori",
           "detail": "Two ordinary game controllers played six words from test vocabularies. Tests covered win, loss, remembering used words and cancellation.",
-          "evidence": "docs/PROGRESS.md"
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_shiritori.cpp",
+            "src/gameplay/room_talk_state.cpp",
+            "src/recovered/game_primitives.cpp"
+          ]
         }
       ]
     }

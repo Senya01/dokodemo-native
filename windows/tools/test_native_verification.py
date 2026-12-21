@@ -1,0 +1,199 @@
+"""Self-tests for the offline report reader. No game files or executables required."""
+from copy import deepcopy
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+from native_verification import (
+    MEDIA_INPUTS, ROOT, check_plan, digest, load_json, parts, plan_stamp, plan_tests,
+    source_stamp, validate_record, verification,
+)
+from record_native_run import command_links, folder_stamp, measurements, read_logs
+from render_native_coverage import build
+from render_native_status_images import map_svg
+
+SUMMARY = ROOT / "docs/native-run.json"
+
+
+def minimal_logs():
+    return (
+        b'<testsuite tests="1" failures="0" time="1">'
+        b'<testcase name="example" status="run" time="0.5"/></testsuite>',
+        b"Start 1: example\n1:  DOKODEMO_TEST_AUDIO=null\n1: Test timeout computed to be: 60\n"
+        b"1: An example\n1/1 Test #1: example .... Passed  0.50 sec\n",
+        {"example": {"scripts": ["example.py"], "programs": []}},
+    )
+
+
+class JournalTests(unittest.TestCase):
+    def test_reads_timings_and_hashes_only(self):
+        tests, elapsed = read_logs(*minimal_logs())
+        self.assertEqual(elapsed, 1000)
+        self.assertEqual(tests["example"]["duration_ms"], 500)
+        self.assertNotIn("An example", str(tests))
+
+    def test_duplicate_missing_disabled_and_inconsistent_tests(self):
+        xml, log, commands = minimal_logs()
+        examples = [
+            (xml.replace(b"example", b"unmapped"), log),
+            (xml.replace(b' time="0.5"', b' time="NaN"'), log),
+            (xml.replace(b'status="run"', b'status="notrun"'), log),
+            (xml.replace(b'/>', b'><skipped/></testcase>'), log),
+            (xml.replace(b'/>', b'><failure/></testcase>'), log),
+            (xml.replace(b"</testsuite>", b'<testcase name="example"/></testsuite>'), log),
+            (xml, log.replace(b"AUDIO=null", b"AUDIO=other")),
+            (xml, log.replace(b"Passed", b"***Failed")),
+            (xml, log.replace(b"Start 1", b"Start 2")),
+            (xml, log + log),
+        ]
+        for data, console in examples:
+            with self.subTest(data=data, console=console):
+                with self.assertRaises(ValueError):
+                    read_logs(data, console, commands)
+
+    def test_failed_checks_are_not_passes(self):
+        xml, log, commands = minimal_logs()
+        xml = xml.replace(b'failures="0"', b'failures="1"').replace(b'"run"', b'"fail"')
+        tests, _ = read_logs(xml.replace(b'/>', b'><failure/></testcase>'), log.replace(b"Passed", b"***Failed"), commands)
+        self.assertEqual(tests["example"]["state"], "failed")
+
+    def test_contact_and_calendar_require_observed_phases(self):
+        for name in ("game-toro-resume-talk", "game-inu-resume-lesson", "game-toro-room-continuity",
+                     "game-room-talk-roster", "game-usagi-quiz-zero", "game-toro-invitation-answers"):
+            with self.assertRaises(ValueError):
+                measurements(name, "passed")
+        lines = [
+            f"room {mode} minutes={n} action=talk\ngreetings={g} topic=0x1 answers=1 editor=0 completed=1\nroom resumed ASC 1"
+            for mode, n, g in (("live", 4, 0), ("reload", 0, 1), ("live", 5, 1))
+        ]
+        self.assertEqual(measurements("game-inu-resume-talk", "\n".join(lines))["resumes"], 3)
+        with self.assertRaises(ValueError):
+            measurements("game-inu-resume-talk", "\n".join(lines).replace("minutes=5", "minutes=4"))
+
+    def test_command_must_be_headless_and_silent(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            exe = root / "game/dokodemo-game.exe"
+            exe.parent.mkdir()
+            exe.touch()
+            test = {"name": "example", "command": [str(exe)], "config": "Release",
+                    "properties": [{"name": "ENVIRONMENT", "value": ["DOKODEMO_TEST_AUDIO=null"]}]}
+            with self.assertRaisesRegex(ValueError, "headless startup"):
+                command_links(test, root, root, {})
+            test["properties"] = []
+            with self.assertRaisesRegex(ValueError, "null audio"):
+                command_links(test, root, root, {})
+
+    def test_source_and_input_stamps(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "CMakeLists.txt").write_bytes(b"example\n")
+            for folder in ("tools", "src", "scripts", "assets"):
+                (root / folder).mkdir()
+            before = source_stamp(root)
+            code = root / "src/example.cpp"
+            code.write_bytes(b"example\n")
+            after = source_stamp(root)
+            self.assertNotEqual(before, after)
+            code.write_bytes(b"example\r\n")
+            self.assertEqual(after, source_stamp(root))
+            code.write_bytes(b"change\n")
+            self.assertNotEqual(after, source_stamp(root))
+            code.unlink()
+            self.assertEqual(before, source_stamp(root))
+            media = root / "assets/example"
+            media.write_bytes(b"one")
+            stamp = folder_stamp(media.parent)
+            media.write_bytes(b"two")
+            self.assertNotEqual(stamp, folder_stamp(media.parent))
+            self.assertEqual(before, source_stamp(root))
+
+
+class MapTests(unittest.TestCase):
+    def setUp(self):
+        self.features = load_json(ROOT / "docs/native-coverage.json")
+        self.plan = load_json(ROOT / "docs/native-acceptance.json")
+
+    def test_missing_proof_never_preserves_passes(self):
+        view = verification(ROOT, self.features, self.plan)
+        self.assertTrue(view["stale"])
+        self.assertNotIn("passed", view["states"].values())
+        self.assertNotIn("passed", view["tests"].values())
+
+    def test_rejects_bad_links(self):
+        self.features["groups"][0]["items"][0]["sources"].append("src/unknown.cpp")
+        with self.assertRaises(ValueError):
+            check_plan(ROOT, self.plan, self.features)
+
+    def test_rejects_incomplete_criteria(self):
+        for bad in ([], ["unknown name"], ["game-room-menus"] * 2):
+            plan = deepcopy(self.plan)
+            parts(plan)[0]["tests"] = bad
+            with self.assertRaises(ValueError):
+                check_plan(ROOT, plan, self.features)
+
+    def test_svg_counts_and_companion_matrix(self):
+        _, _, data = build()
+        layout = data["verification"]["layout"]
+        cells = [t for group in layout["actors"] + layout["other"] for t in group["tests"]]
+        self.assertCountEqual(cells, plan_tests(self.plan))
+        svg = ET.fromstring(map_svg(data))
+        for layer, key in (("implementation", "features"), ("acceptance", "checks"), ("test", "tests")):
+            self.assertEqual(len(svg.findall(f".//*[@data-layer='{layer}']")), data["progress"][key])
+
+
+@unittest.skipUnless(SUMMARY.is_file(), "No local Release summary")
+class PublishedRunTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = load_json(ROOT / "docs/native-acceptance.json")
+        self.features = load_json(ROOT / "docs/native-coverage.json")
+        self.run = load_json(SUMMARY)
+        validate_record(self.run)
+
+    def view(self, local=None):
+        return verification(ROOT, self.features, self.plan, self.run, local)
+
+    def test_incomplete_or_altered_record_is_rejected(self):
+        del self.run["tests"]["native-map-targets"]
+        with self.assertRaises(ValueError):
+            self.view()
+
+    def test_source_or_plan_drift_invalidates_checkmarks(self):
+        with patch("native_verification.source_stamp", return_value={"files": 1, "sha256": "0"*64}):
+            self.assertNotIn("passed", self.view()["states"].values())
+        parts(self.plan)[0]["expect"] += " Condition changed."
+        self.assertNotEqual(plan_stamp(self.plan, self.features), self.run["plan_sha256"])
+        self.assertNotIn("passed", self.view()["states"].values())
+
+    def test_private_input_drift(self):
+        local = {"commands": {name: {k: t[k] for k in ("scripts", "programs")} for name, t in self.run["tests"].items()},
+                 "binaries": deepcopy(self.run["binaries"]), "inputs": deepcopy(self.run["inputs"])}
+        for name in MEDIA_INPUTS:
+            with self.subTest(name=name):
+                changed = deepcopy(local)
+                changed["inputs"][name]["sha256"] = "0"*64
+                self.assertIn("Local inputs differ from the recorded run.", self.view(changed)["stale"])
+        local["binaries"]["dokodemo-game.exe"] = "0"*64
+        self.assertIn("Local binaries differ from the recorded run.", self.view(local)["stale"])
+
+    def test_failure_follows_test_links(self):
+        if self.view()["stale"]:
+            self.skipTest("Report already needs a fresh run")
+        name = "game-toro-resume-talk"
+        self.run["tests"][name]["state"] = "failed"
+        del self.run["record_sha256"]
+        self.run["record_sha256"] = digest(self.run)
+        view = self.view()
+        for part in parts(self.plan):
+            if name in part.get("tests", []):
+                self.assertEqual(view["states"][part["id"]], "failed")
+        self.run["tests"]["native-map-targets"]["state"] = "failed"
+        del self.run["record_sha256"]
+        self.run["record_sha256"] = digest(self.run)
+        self.assertNotIn("passed", self.view()["states"].values())
+
+
+if __name__ == "__main__":
+    unittest.main()
