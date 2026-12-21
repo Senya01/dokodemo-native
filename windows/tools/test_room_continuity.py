@@ -13,7 +13,7 @@ from test_room_contact_save import check
 from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
-def session(test, install, previous, next_day, minutes, toro=False):
+def session(test, install, previous, next_day, minutes, toro=False, live=False):
     source = previous / "savedata" / SLOT
     saved = snapshot(source)
     require(saved.keys() == set(FILES), "Missing a file in the source slot")
@@ -21,6 +21,9 @@ def session(test, install, previous, next_day, minutes, toro=False):
     shutil.copytree(source, donor)
     number = 1 if next_day else 12
     mode = "--session-next-day" if next_day else "--session-repeat"
+    if live:
+        require(next_day and not minutes, "Live rollover requires the next-day route")
+        mode = "--session-live-day"
     result = subprocess.run([test, install, mode, donor, str(number), "-1", str(minutes)],
                             creationflags=subprocess.CREATE_NO_WINDOW, timeout=1800,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -31,6 +34,8 @@ def session(test, install, previous, next_day, minutes, toro=False):
     activity = re.findall(rb"^After contact (\d+) activity \d+ command \d+\r?$", result.stdout, re.M)
     require(list(map(int, activity)) == list(range(1, number + 2)), "Missing activity after contact or cancelled lesson")
     require(b"After save day %d " % (2 if next_day else 1) in result.stdout, "Missing saved day")
+    if live:
+        require(result.stdout.count(b"Live 23:59 to 00:00 activity ") == 1, "Missing live midnight")
     if toro and not next_day:
         require(re.search(rb"^Contact 10 topic 85a28 .* completed 1 ", result.stdout, re.M),
                 "The saved-room regression did not reach and finish Toro's tenth topic")
@@ -50,8 +55,8 @@ def main():
         parser.error("--toro applies exactly to actor 0")
     test, package = (p.resolve(strict=True) for p in (args.test, args.package))
     with TemporaryDirectory(prefix="room-continuity-", dir=package.parent) as temp:
-        start, same, later, boot = [Path(temp) / phase for phase in ("start", "same", "later", "boot")]
-        for install in (start, same, later, boot):
+        start, same, later, boot, live = [Path(temp) / phase for phase in ("start", "same", "later", "boot", "live")]
+        for install in (start, same, later, boot, live):
             shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
         if args.toro:
             subprocess.run([args.toro, start, "lesson", "before"], check=True, timeout=600,
@@ -72,6 +77,10 @@ def main():
                     "The word did not survive both sessions")
         require(snapshot(restored) == snapshot(source) == before, "Cold memo verification changed the slot")
         print("Verified 12 room contacts, diary timer, next-day contact, System saves and cold lesson")
+        # Independent branch from the same first-day save. No reload between
+        # the two clock readings or before the two contacts.
+        session(test, live, start, True, 0, live=True)
+        print("Verified live midnight, a second-day contact, a cancelled lesson and System save")
 
 
 if __name__ == "__main__":

@@ -36,6 +36,7 @@ class RoomTalkState {
 public:
     bool Load(const std::filesystem::path& post_profile,const AcceptedProfile& profile,std::string& error);
     bool BeginOrdinaryTopic(unsigned selected_pc,bool queued=false);
+    bool BeginOrdinaryTopic(const RoomEventSelection& selection);
     bool BeginContactGreeting();
     unsigned greeting_entry() const;
     unsigned lesson_entry() const;
@@ -143,6 +144,7 @@ public:
     std::array<KscSaveValue,3> ContactHistoryTables() const;
     // Cells 6 and 13 are tagged progress flags read by the same script owner.
     std::array<KscSaveValue,2> ProgressFlagWords() const;
+    unsigned progress_flags() const { return intro_flags_; }
     void RestoreContactHistory(const std::array<KscSaveValue,3>& tables,
                                const std::array<KscSaveValue,2>& progress);
     bool supports_ordinary_topic(unsigned selected_pc) const;
@@ -274,6 +276,7 @@ private:
     int trait_row_=-1;
     Value selected_fallback_;
     bool queued_root_=false;
+    unsigned topic_success_mask_=0;
     unsigned scheduled_room_event_=0;
     std::uint32_t scheduled_midnight_=0;
     ScheduledProgress scheduled_progress_{};

@@ -70,7 +70,8 @@ struct Paths {
 
 void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
              const recovered::PackageView& font,unsigned species,unsigned count,
-             unsigned rank,unsigned selected,Paths& paths,Answers prefix,Counts& counts) {
+             unsigned rank,unsigned selected,Paths& paths,Answers prefix,Counts& counts,
+             const gameplay::RoomEventSelection* visit=nullptr) {
     ++counts.runs;
     unsigned message=0,lines=0,editors=0,action=0,previous_buttons=0;
     bool first_draw=!paths.catalog,answered=false;
@@ -93,7 +94,9 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             Check(words.AcceptReserved(row) && words.CountMatches(0xe027)==1,
                   "Missing eligible compound for 86CD6");
         }
-        if (paths.catalog)
+        if (visit)
+            Check(talk.BeginOrdinaryTopic(*visit),"Missing penultimate-day selection");
+        else if (paths.catalog)
             Check(talk.BeginOrdinaryTopic(selected),"Missing catalog root");
         else
             Check(species>=2 ? talk.BeginNamedContact() : talk.BeginOrdinaryTopic(talk.named_contact_entry()),
@@ -205,6 +208,12 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
     } catch (const std::exception& failure) {
         outcome=failure.what();
     }
+    if (visit) {
+        const unsigned mask=visit->progress_on_success;
+        Check((outcome=="returned" || outcome=="original refusal") &&
+              (talk.ProgressFlagWords()[0].word&mask)==(outcome=="returned" ? mask : 0u),
+              "Incorrect saved flags after the penultimate-day topic");
+    }
     unsigned attempts=1;
     if (!paths.catalog) {
         const auto history=talk.fallback_list().SaveTable();
@@ -228,6 +237,66 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
         for (auto answer:played) std::cerr << answer+1 << ' ';
         std::cerr << outcome << '\n';
     }
+}
+void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageView& font,
+                   const gameplay::RoomTalkState& base, const gameplay::ColdRoomActor& actor,
+                   const gameplay::RoomTopicTable& topics, unsigned species) {
+    using namespace gameplay;
+    RoomActivityEvent event;
+    std::string error;
+    if (!event.Load(dir,0,error,RoomTopicTable::Actor(species))) throw std::runtime_error(error);
+    recovered::RngNativeOwner init;
+    init.ApplyInitializerTimeT32(168,1,"Stay day contact tests");
+    unsigned draws=0, contacts=0;
+    for (unsigned end:{14u,24u}) {
+        const unsigned required=end==14 ? 2 : 16;
+        const unsigned seen=end==14 ? 512 : 1024;
+        // Verify all four admission cases including a mismatched visit, a
+        // repeated attempt and calendar groups without a matching callback.
+        for (unsigned day=1;day<=end;++day) for (unsigned flags:{0u,required,required|seen,required^18u}) {
+            for (unsigned i=0;i<32;++i) {
+                auto actual=event;
+                actual.SetStayDay(day,end,flags);
+                init.NextC3234();
+                auto rng=init, reference=init;
+                auto table=topics;
+                RoomEventSelection expected;
+                if (day==end-1 && (flags&required) && reference.NextC3234()%100 < ((flags&seen) ? 50u : 100u))
+                    expected=table.Select(end==14?200:201,false,reference);
+                const auto early=actual.SelectPenultimateTopic(rng);
+                Check(early.topic_pc==expected.topic_pc && early.selected_row==expected.selected_row &&
+                      early.eligible_rows==expected.eligible_rows && early.progress_on_success==(early.topic_pc ? seen : 0),
+                      "Wrong scheduled visit category or seen threshold");
+                expected={};
+                if (reference.NextC3234()%100 < (day==1 ? 50u : 10u) && day!=end-1)
+                    expected=table.Select(1+day/3,false,reference);
+                const auto group=actual.SelectDayGroup(rng);
+                Check(group.topic_pc==expected.topic_pc && group.selected_row==expected.selected_row &&
+                      group.eligible_rows==expected.eligible_rows && rng.NextC3234()==reference.NextC3234(),
+                      "Wrong day group or random draw order");
+                ++draws;
+            }
+        }
+        auto current=event;
+        current.SetStayDay(end-1,end,required);
+        auto talk=base;
+        auto progress=talk.ProgressFlagWords();
+        progress[0].word|=required;
+        talk.RestoreContactHistory(talk.ContactHistoryTables(),progress);
+        talk.SetRoomDay(end-1);
+        const auto count=species==0 && end==14 ? 11u : 10u;
+        for (unsigned i=0;i<count;++i) {
+            const auto selection=current.SelectPenultimateTopic(init);
+            Check(selection.topic_pc && selection.selected_row && selection.progress_on_success==seen,
+                  "No pending topic on the first attempt");
+            Paths paths{Draws::zero,false,true};
+            Counts totals;
+            RunPath(talk,actor,font,species,count,i,*selection.topic_pc,paths,{},totals,&selection);
+            ++contacts;
+        }
+        Check(!current.SelectPenultimateTopic(init).topic_pc,"Consumed direct topic was selected twice");
+    }
+    std::cerr << "Stay calendar checks " << draws << ", penultimate callback returns " << contacts << '\n';
 }
 } // namespace
 
@@ -268,6 +337,18 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         gameplay::RoomTopicTable topics;
         if (!topics.Load(dir,gameplay::RoomTopicTable::Actor(species),profile.packed_birthday,error))
             throw std::runtime_error(error);
+        if (!species) {
+            gameplay::RoomActivityEvent live;
+            if (!live.Load(dir,profile.packed_birthday,error)) throw std::runtime_error(error);
+            live.StartActorScript(720);
+            live.FinishIntroduction(720);
+            auto unregistered=live;
+            Check(unregistered.SelectTeaching(2160).boundary_pc==0x1b34,
+                  "A new date was admitted before the calendar callback");
+            live.ResetMessageDay(2160);
+            Check(live.SelectTeaching(2160).greeting,"Registered day still blocked the next contact");
+        }
+        CheckStayDays(dir,font,base,base_actor,topics,species);
         entries=topics.Callbacks();
         Check((species==1 && entries.size()==113) ||
               (species==0 && entries.size()==141 && std::set<unsigned>(entries.begin(),entries.end()).size()==137),

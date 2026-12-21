@@ -326,7 +326,7 @@ struct PostProfile::Data {
     std::uint32_t named_cleanup_minute = 0;
     int robo_next_hour_topic = 0;
     RoomPendingTopics robo_pending_topics;
-    enum class RoboTopicStage { first_word, calendar, day_class, alternative, fallback, exhausted };
+    enum class RoboTopicStage { penultimate, first_word, calendar, day_class, alternative, fallback, exhausted };
     RoboTopicStage robo_topic_stage = RoboTopicStage::calendar;
     bool robo_hour_topic = false;
     bool loaded_save = false, awaiting_entrance = false, return_to_title = false;
@@ -1800,7 +1800,7 @@ void PostProfile::Data::OpenTopic(const RoomEventSelection& selection) {
         conversation.Play(*selection.topic_pc);
         const bool started = *selection.topic_pc == 0x8dba ? talk.BeginTeaching()
                            : *selection.topic_pc == 0x12f39 ? talk.BeginHomeInvitation()
-                           : talk.BeginOrdinaryTopic(*selection.topic_pc, selection.queued);
+                           : talk.BeginOrdinaryTopic(selection);
         if (!started) conversation.Boundary(*selection.topic_pc);
     } else if (selection.finished) {
         if (!talk.BeginOrdinaryFarewell()) conversation.Boundary(0x899f9);
@@ -1843,7 +1843,8 @@ unsigned PostProfile::Data::StartNamedTopicSelection(unsigned minute, recovered:
     }
     talk.vocabulary().BeginConversation(); // 67904 -> 0FD1
     robo_hour_topic=false;
-    robo_topic_stage=RoboTopicStage::first_word;
+    topics.SetStayDay(activity.day_number(),activity.last_day(),talk.progress_flags());
+    robo_topic_stage=RoboTopicStage::penultimate;
     if (const auto queued=robo_pending_topics.Pop(rng)) { // 67D3C -> 2574
         conversation.Play(*queued);
         DepartureEvent("robo-contact-topic", {{"topic",int(*queued)},{"row",-1},{"site",0x2574}});
@@ -1859,6 +1860,10 @@ unsigned PostProfile::Data::ChooseRoboTopic(unsigned minute, recovered::RngNativ
     unsigned site=0x665de;
     for (;;) {
         switch (robo_topic_stage) {
+        case RoboTopicStage::penultimate:
+            robo_topic_stage=RoboTopicStage::first_word;
+            selection=topics.SelectPenultimateTopic(rng);
+            break;
         case RoboTopicStage::first_word: {
             robo_topic_stage=RoboTopicStage::calendar;
             auto& vocabulary=talk.vocabulary();
@@ -1878,8 +1883,7 @@ unsigned PostProfile::Data::ChooseRoboTopic(unsigned minute, recovered::RngNativ
             break;
         case RoboTopicStage::day_class:
             robo_topic_stage=RoboTopicStage::alternative;
-            if (rng.NextC3234()%100<(activity.day_number()==1 ? 50u : 10u))
-                selection=topics.SelectCatalogTopic(activity.day_number(),false,rng); // 67DF7 / 67E16
+            selection=topics.SelectDayGroup(rng); // 67DF7 / 67E16
             break;
         case RoboTopicStage::alternative: {
             robo_topic_stage=RoboTopicStage::fallback;
@@ -1921,7 +1925,7 @@ unsigned PostProfile::Data::ChooseRoboTopic(unsigned minute, recovered::RngNativ
     conversation.Play(topic);
     DepartureEvent("robo-contact-topic", {{"topic",int(topic)},
        {"row",selection.selected_row ? int(*selection.selected_row) : -1},{"site",int(site)}});
-    return talk.BeginOrdinaryTopic(topic) ? 0 : topic;
+    return talk.BeginOrdinaryTopic(selection) ? 0 : topic;
 }
 
 void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period, recovered::RngNativeOwner& rng) {
@@ -2043,6 +2047,7 @@ void PostProfile::Data::UpdateConversation(unsigned minute, unsigned period, rec
             location.select_home_offer=[this](unsigned mode,recovered::RngNativeOwner& owner) {
                 return talk.SelectHomeInvitation(mode,RoomPeriod(season,clock[3],clock[2]),owner);
             };
+            topics.SetStayDay(activity.day_number(),activity.last_day(),talk.progress_flags());
             OpenTopic(topics.SelectConversation(clock[5], clock[4], minute, rng,
                                                 [&] { return talk.vocabulary().FirstContactSpecial(); },
                                                 reset_vocabulary, std::move(location)));

@@ -32,6 +32,7 @@ struct RoomEventSelection {
     bool finished = false;
     bool greeting = false;
     bool queued = false;
+    unsigned progress_on_success = 0;
 };
 
 // Builtin 60 scans a script-owned callback table. The caller owns which
@@ -51,13 +52,16 @@ class RoomTopicTable {
     unsigned capacity_ = 0;
 };
 
-// Room conversations in a new Toro game. The main flow owns admission and the
-// camera, and the topic owner supplies the actual callback and farewell returns.
+// The main flow owns admission and the camera. The topic owner supplies
+// the actual callback and farewell returns.
 class RoomActivityEvent {
   public:
     bool Load(const std::filesystem::path& post_profile, std::uint32_t packed_birthday, std::string& error,
               RoomTopicTable::Actor actor=RoomTopicTable::Actor::toro);
     RoomEventSelection SelectCatalogTopic(unsigned key, bool mask, recovered::RngNativeOwner& rng);
+    void SetStayDay(int day, int last_day, unsigned progress);
+    RoomEventSelection SelectPenultimateTopic(recovered::RngNativeOwner& rng);
+    RoomEventSelection SelectDayGroup(recovered::RngNativeOwner& rng);
     KscSaveValue ContactCountSaveWord() const;
     unsigned total_contacts() const { return total_contacts_; }
     static void ValidateContactCount(const KscSaveValue& word);
@@ -104,13 +108,14 @@ class RoomActivityEvent {
     // false return. A topic or a missing dictionary input remains with its owner.
     RoomEventSelection ResumeAfterEmptyWordLookup(recovered::RngNativeOwner& rng);
   private:
-    enum class Stage { unloaded, introduction, idle, greeting, queued, word, calendar, day, fallback, terminal, direct_menu };
+    enum class Stage { unloaded, introduction, idle, greeting, queued, penultimate, word, calendar, day, fallback, terminal, direct_menu };
     Stage stage_ = Stage::unloaded;
     RoomTopicTable::Actor actor_ = RoomTopicTable::Actor::toro;
     RoomTopicTable topic_table_;
     RoomPendingTopics pending_callbacks_;
     std::optional<unsigned> pending_topic_;
-    std::uint32_t cleanup_minute_ = 0, minute_ = 0, first_day_ = 0, hour_topic_after_ = 0;
+    std::uint32_t cleanup_minute_ = 0, minute_ = 0, registered_day_ = 0, hour_topic_after_ = 0;
+    unsigned stay_day_ = 1, last_day_ = 14, progress_ = 0;
     RoomContactLocation location_;
     std::array<std::uint32_t,5> saved_topic_rows_{};
     std::optional<std::uint32_t> home_timer_start_, outing_timer_start_;
@@ -130,6 +135,8 @@ class RoomActivityEvent {
     RoomEventSelection Continue(recovered::RngNativeOwner& rng);
     RoomEventSelection AfterQueue(recovered::RngNativeOwner& rng,
                                  const std::function<std::optional<bool>()>& first_contact_special);
+    RoomEventSelection AfterPenultimate(recovered::RngNativeOwner& rng,
+                                       const std::function<std::optional<bool>()>& first_contact_special);
     std::optional<RoomEventSelection> Begin(std::uint32_t minute, bool teaching);
     RoomEventSelection Dispatch(unsigned month, unsigned day, std::uint32_t minute,
                                 recovered::RngNativeOwner& rng,

@@ -212,6 +212,7 @@ void RoomActivityEvent::StartActorScript(std::uint32_t minute) {
 
 void RoomActivityEvent::ResetMessageDay(std::uint32_t minute) {
     // 1C43/1C47 run together when 1B34 changes the registered day.
+    registered_day_=minute/1440;
     messages_.Clear();
     counted_contacts_=0;
     message_timer_start_=minute;
@@ -219,7 +220,7 @@ void RoomActivityEvent::ResetMessageDay(std::uint32_t minute) {
 
 void RoomActivityEvent::ResumeDay(std::uint32_t registered_minute) {
     if (stage_!=Stage::introduction) throw std::logic_error("Unexpected resumed topic dispatcher");
-    first_day_=registered_minute/1440;
+    registered_day_=registered_minute/1440;
     // CT E1F2 starts at zero on script load. Only room cleanup (8D940)
     // writes the time, so the first resumed contact can include a greeting.
     stage_=Stage::idle;
@@ -228,7 +229,7 @@ void RoomActivityEvent::ResumeDay(std::uint32_t registered_minute) {
 void RoomActivityEvent::FinishIntroduction(std::uint32_t minute) {
     if (stage_ == Stage::introduction) {
         cleanup_minute_ = minute;    // 8D940..8D947 sets ctx28[E1F2].
-        first_day_ = minute / 1440;
+        registered_day_ = minute / 1440;
         CountContact();               // Cold 898A2..898A6 -> 89961(true).
         stage_ = Stage::idle;
     }
@@ -260,6 +261,33 @@ RoomEventSelection RoomTopicTable::Select(unsigned key, bool mask, recovered::Rn
 
 RoomEventSelection RoomActivityEvent::SelectCatalogTopic(unsigned key, bool mask, recovered::RngNativeOwner& rng) {
     return topic_table_.Select(key, mask, rng);
+}
+
+void RoomActivityEvent::SetStayDay(int day, int last_day, unsigned progress) {
+    if (day<1 || day>last_day) throw std::logic_error("No active stay for an ordinary contact");
+    stay_day_=unsigned(day);
+    last_day_=unsigned(last_day);
+    progress_=progress;
+}
+
+RoomEventSelection RoomActivityEvent::SelectPenultimateTopic(recovered::RngNativeOwner& rng) {
+    // NEKO 89D5F/89DC1, ROBO 67C76/67CD8. The scheduled visit must
+    // already have returned. Even the guaranteed first attempt draws once.
+    if (stay_day_!=last_day_-1) return {};
+    const bool extended=last_day_!=14;
+    if (!(progress_ & (extended ? 0x10u : 2u))) return {};
+    const unsigned seen=extended ? 0x400u : 0x200u;
+    if (rng.NextC3234()%100 >= ((progress_&seen) ? 50u : 100u)) return {};
+    auto selection=SelectCatalogTopic(extended ? 201 : 200,false,rng);
+    if (selection.topic_pc) selection.progress_on_success=seen;
+    return selection;
+}
+
+RoomEventSelection RoomActivityEvent::SelectDayGroup(recovered::RngNativeOwner& rng) {
+    // The threshold roll precedes the penultimate-day exclusion inside
+    // NEKO 89CDD and ROBO 67BF4. The table key uses integer division.
+    if (rng.NextC3234()%100 >= (stay_day_==1 ? 50u : 10u) || stay_day_==last_day_-1) return {};
+    return SelectCatalogTopic(stay_day_/3+1,false,rng);
 }
 
 RoomEventSelection RoomActivityEvent::Choose(unsigned key, bool mask, recovered::RngNativeOwner& rng) {
@@ -340,7 +368,7 @@ std::optional<RoomEventSelection> RoomActivityEvent::Begin(std::uint32_t minute,
     if (stage_ != Stage::idle) throw std::logic_error("Room conversation already owned");
     teaching_ = teaching;
     stage_ = Stage::terminal;
-    if (minute / 1440 != first_day_) return Boundary(0x1b34);
+    if (minute / 1440 != registered_day_) return Boundary(0x1b34);
     if (std::int64_t(minute) - cleanup_minute_ >= 5) {
         auto preface = Routine(0x7d4cc);
         preface.greeting = true;
@@ -426,8 +454,17 @@ RoomEventSelection RoomActivityEvent::Dispatch(unsigned month, unsigned day, std
 
 RoomEventSelection RoomActivityEvent::AfterQueue(recovered::RngNativeOwner& rng,
                                                 const std::function<std::optional<bool>()>& first_contact_special) {
-    // 89E2F follows a false 2573 return. On this first-day path, day 1
-    // differs from 59A4 - 1 (13), and 2876 is nil, so 89A8A returns false.
+    if (auto topic=SelectPenultimateTopic(rng); topic.topic_pc) {
+        stage_=Stage::penultimate;
+        pending_topic_=topic.topic_pc;
+        return topic;
+    }
+    return AfterPenultimate(rng,first_contact_special);
+}
+
+RoomEventSelection RoomActivityEvent::AfterPenultimate(recovered::RngNativeOwner& rng,
+                                              const std::function<std::optional<bool>()>& first_contact_special) {
+    // 89E5F falls through to the word lookup when CT2876 is nil.
     if (rng.NextC3234() % 100 <= 40) {
         stage_ = Stage::word;
         if (first_contact_special && first_contact_special() == false)
@@ -454,6 +491,7 @@ RoomEventSelection RoomActivityEvent::ResumeAfterRejectedTopic(unsigned returned
     pending_topic_.reset();
     hourly_topic_ = false;
     if (stage_ == Stage::queued) return AfterQueue(rng, first_contact_special);
+    if (stage_ == Stage::penultimate) return AfterPenultimate(rng, first_contact_special);
     if (returned_topic == 0x7d43a) {
         RoomEventSelection out;
         awaiting_cleanup_ = true;
@@ -539,10 +577,9 @@ RoomEventSelection RoomActivityEvent::Continue(recovered::RngNativeOwner& rng) {
                 }
             }
         }
-        // 89ED3..89EE3 chooses the day group (day / 3 + 1).
-        if (rng.NextC3234() % 100 < 50) {
-            auto topic = Choose(1, false, rng);
-            if (topic.topic_pc) return topic;
+        if (auto topic=SelectDayGroup(rng); topic.topic_pc) {
+            pending_topic_=topic.topic_pc;
+            return topic;
         }
     }
     if (stage_ == Stage::fallback) {

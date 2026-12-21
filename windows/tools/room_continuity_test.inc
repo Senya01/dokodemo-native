@@ -57,7 +57,7 @@ struct ContinuousRoom : ResumeDayRoom {
 };
 
 int CheckRoomSequence(const std::filesystem::path& game,const std::filesystem::path& slot,
-                      unsigned attempts,int override_count,int elapsed,bool next_day) {
+                      unsigned attempts,int override_count,int elapsed,bool next_day,bool live_day) {
     using namespace dokodemo::gameplay;
     const auto request=ReadRetailSlot(slot);
     auto saved=DecodeRetailUtilityRequest(request,RetailSaveProfile{});
@@ -84,12 +84,29 @@ int CheckRoomSequence(const std::filesystem::path& game,const std::filesystem::p
     }
     std::cout<<"Actor "<<actor<<" day "<<day<<" contacts "<<(word&0x0fffffffu)<<" hour "<<clock[3]
              <<" minute "<<clock[2]<<std::endl;
-    auto run=std::make_unique<ContinuousRoom>(game,saved,clock);
+    auto starting=clock;
+    if (live_day) {
+        starting=saved.profile.SavedAt();
+        starting[3]=23;
+        starting[2]=59;
+        clock[3]=clock[2]=0;
+    }
+    auto run=std::make_unique<ContinuousRoom>(game,saved,starting);
     run->keyboard=std::make_unique<TitleRenderer>();
     std::string error;
     Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing SOFTKEY for conversation test");
-    run->Start(day,day+next_day);
+    run->Start(day,day+(next_day && !live_day));
     run->Until([&]{return run->room.activity_snapshot().remaining_ticks>3;},"Missing first ambient pause");
+    if (live_day) {
+        const auto activity=run->room.activity_snapshot().serial;
+        run->calendar=clock;
+        run->Until([&]{
+            const auto state=run->room.activity_snapshot();
+            return run->clears && state.serial>activity && state.started_command && state.remaining_ticks>3;
+        },"Room did not start a new activity after midnight");
+        Require(run->clears==1 && run->restored==1,"Calendar transition repeated on a live day change");
+        std::cout << "Live 23:59 to 00:00 activity " << *run->room.activity_snapshot().started_command << std::endl;
+    }
     const unsigned start=clock[3]*60+clock[2];
     const auto& timer=owners.message_counter.children.at(0).children;
     unsigned diary_count=next_day ? 0u : (timer.at(0).word&mask);

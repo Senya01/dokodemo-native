@@ -176,6 +176,12 @@ The four `game-<actor>-room-continuity` tests start from a menu lesson and a Sys
 
 The tests distinguish the cumulative contact total from the ten-contact diary timer and the two twenty-contact timers. Robo's sequence advances the clock by a minute per call. His diary counter resets once while his lifetime count goes from two to fourteen. Other actors hold the game clock steady during the first sequence. This covers fixed choices and one calendar transition with each actor. Run the group with `ctest --test-dir <build> -C Release -R 'room-continuity$' --output-on-failure`.
 
+## Live calendar and late conversations
+
+The continuity group also starts a second copy of the first-day slot at 23:59, moves the component clock to 00:00 and stays in the room. All five characters must start another activity, finish a conversation, return from a cancelled lesson and save the second day. A separate check verifies that a contact on an unregistered date is still refused.
+
+The Toro and Robo catalog tests exercise day groups, penultimate-day selection and first versus repeat attempts over both 14- and 24-day stays. They compare selection and random draw order with independent calls to the loaded table, then run all 21 Toro and 20 Robo penultimate callbacks with controlled choices. A successful answer updates the stored progress flag. The controls supply the earlier visit flags. A full day of unattended room time is a separate scenario.
+
 ## Open coverage
 
 Continuous routes across all characters and optional branches remain unverified. Some special branches remain open. Physical controller input, peer compatibility with a PSP and byte-accurate matching outside individually recorded checks remain unverified. The [Windows build guide](../README.md) describes the checks available with locally prepared media.

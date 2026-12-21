@@ -700,6 +700,15 @@ bool RoomTalkState::supports_ordinary_topic(unsigned selected_pc) const {
             std::find(catalog_callbacks_.begin(),catalog_callbacks_.end(),selected_pc)!=catalog_callbacks_.end());
 }
 
+bool RoomTalkState::BeginOrdinaryTopic(const RoomEventSelection& selection) {
+    const unsigned mask=selection.progress_on_success;
+    if (!selection.topic_pc || (mask && (selection.queued || !selection.selected_row ||
+        (mask!=0x200 && mask!=0x400)))) return false;
+    if (!BeginOrdinaryTopic(*selection.topic_pc,selection.queued)) return false;
+    topic_success_mask_=mask;
+    return true;
+}
+
 bool RoomTalkState::BeginOrdinaryTopic(unsigned selected_pc,bool queued) {
     if(phase_!=Phase::done || ordinary_ ||
        (queued?!code_.count(selected_pc):!supports_ordinary_topic(selected_pc))) return false;
@@ -871,6 +880,7 @@ std::optional<bool> RoomTalkState::TakeScheduledReturn() {
 }
 
 void RoomTalkState::StartTopic(unsigned pc) {
+    topic_success_mask_=0;
     phase_=Phase::running; pc_=pc;
     ordinary_=true; ordinary_return_=ordinary_rejected_=false;
     frontier_.reset();
@@ -881,6 +891,7 @@ void RoomTalkState::StartTopic(unsigned pc) {
 
 void RoomTalkState::ReleaseOrdinaryFrontier() {
     if (!ordinary_ || phase_ != Phase::frontier) return;
+    topic_success_mask_=0;
     ordinary_ = false;
     direct_teaching_=false;
     if(reserved_word_>=0) vocabulary_.ReleaseWord(std::exchange(reserved_word_,-1));
@@ -3374,6 +3385,12 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     message_wait_=closing_=new_line_=false; appearance_=scroll_=0;
                     columns_=9; rows_=4; attention_=false; attention_return_=true;
                     phase_=Phase::done; return;
+                }
+                if (topic_success_mask_) {
+                    // 89DB2/89E14 and 67CC9/67D2B mark only a true root
+                    // return, before any shared farewell can use the flags.
+                    if (result_.kind==Kind::truth && result_.data) intro_flags_|=topic_success_mask_;
+                    topic_success_mask_=0;
                 }
                 if(ordinary_ && (farewell_ || (result_.kind==Kind::truth && !result_.data))) {
                     ordinary_rejected_=!farewell_;

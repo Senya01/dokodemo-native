@@ -1911,9 +1911,11 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 
 int main(int argc, char **argv) try {
     if (argc==7 && (std::string_view(argv[2])=="--session-repeat" ||
-                    std::string_view(argv[2])=="--session-next-day"))
+                    std::string_view(argv[2])=="--session-next-day" ||
+                    std::string_view(argv[2])=="--session-live-day"))
         return CheckRoomSequence(argv[1],argv[3],std::stoul(argv[4]),std::stoi(argv[5]),std::stoi(argv[6]),
-                                 std::string_view(argv[2])=="--session-next-day");
+                                 std::string_view(argv[2])!="--session-repeat",
+                                 std::string_view(argv[2])=="--session-live-day");
     if(argc==3) {
         if(std::string_view(argv[2])=="--named-penultimate-from-slot") {
             using namespace dokodemo::gameplay;
