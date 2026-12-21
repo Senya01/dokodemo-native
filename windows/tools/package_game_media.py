@@ -179,11 +179,35 @@ def package_game_media(output: Path) -> None:
     print(f"Verified {len(files)} native game media files in {output}")
 
 
+def package_effect_fixture(output: Path) -> None:
+    """Keep test-only actor commands out of the playable package."""
+    output = output.resolve()
+    require(not output.exists(), "Use a new directory separate from the game for the effect fixture")
+    with reference_iso(None) as (_, iso, _):
+        disc = BparArchive(iso.read_file(BP_PATH), alignment=2048)
+        boot = iso.read_file("PSP_GAME/SYSDIR/BOOT.BIN")
+        files = cold_room_actor_media(disc, boot, effect_test=True)
+        expected = {Path(f"assets/game/post-profile/actor-{i}.{ext}")
+                    for i in range(6) for ext in ("bin", "ascbin")}
+        require(files.keys() == expected, "Incomplete motion-effect fixture")
+        output.mkdir(parents=True)
+        for path, (data, digest) in files.items():
+            dest = output / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data.read(0, data.size))
+            require(hash_file(dest) == digest, f"Effect fixture differs from source: {path}")
+    print(f"Verified motion-effect commands for six actors in {output}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="game package directory")
+    parser.add_argument("--effect-fixture", action="store_true", help="only prepare the isolated motion test inputs")
     args = parser.parse_args()
     try:
-        package_game_media(args.output)
+        if args.effect_fixture:
+            package_effect_fixture(args.output)
+        else:
+            package_game_media(args.output)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"Game media packaging failed: {error}")
