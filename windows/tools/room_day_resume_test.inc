@@ -147,8 +147,10 @@ int CheckNamedContactSlot(const std::filesystem::path& game,const std::filesyste
     return 0;
 }
 
+enum class DestinationFixture { initial, roof, lesson, ineligible };
+
 int CheckDestinationSlot(const std::filesystem::path& install,const std::filesystem::path& input,
-                         unsigned scene,bool extra=false) {
+                         unsigned scene,DestinationFixture fixture=DestinationFixture::initial) {
     using namespace dokodemo::gameplay;
     const auto original=ReadRetailSlot(input);
     auto saved=DecodeRetailUtilityRequest(original,RetailSaveProfile{});
@@ -156,7 +158,10 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
     Require(actor<=4,"The outing slot has an unknown actor");
     const bool named=actor!=0;
     const bool check_deadline=named || scene==12;
-    Require(!extra || (named && scene==12),"Additional route requires an alternate actor and a roof destination");
+    const bool extra=fixture!=DestinationFixture::initial;
+    const bool ineligible=fixture==DestinationFixture::ineligible;
+    const bool learned=fixture==DestinationFixture::lesson || ineligible;
+    Require(!extra || (named && (learned || scene==12)),"Invalid additional destination");
     Require((scene>=1 && scene<=13) || scene==17 || scene==18 || (named && scene>=14 && scene<=19),
             "The ordinary destination roster does not include this scene");
     Require(!std::filesystem::exists(install/"savedata"),
@@ -184,7 +189,16 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
             // The input slot on disk is unchanged.
             owners.progress_flags[1].children.at(0).word=0x20000000u|(1u<<scene);
         }
-        if(extra || actor==2) {
+        if(learned) {
+            const auto& fields=owners.dictionary.children.at(0).children.at(163).children.at(0).children;
+            const bool food=!ineligible && (scene==11 || scene==15 || scene==16 || scene==18);
+            Require(!fields.at(1).text.empty() && !fields.at(2).text.empty() &&
+                    (fields.at(0).word&0x24)==0x24 && fields.at(3).word==0x20000001u &&
+                    fields.at(7).word==0x20000000u+(food?128u:8u) &&
+                    fields.at(8).word==0x20000000u+(food?2u:4u) && (fields.at(12).word&6),
+                    "Invalid destination lesson word");
+            saved.actor=owners.ToActorGraph();
+        } else if(extra || actor==2) {
             // The cafe and the additional roofs require learned vocabulary.
             // Give a donor word the relevant classification in the test graph.
             auto& rows=owners.dictionary.children.at(0).children;
@@ -217,6 +231,7 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
     int arrival_minute=-1,deadline=-1;
     std::vector<int> motions;
     std::string unavailable;
+    bool saw_refusal=false,resumed_after_refusal=false;
     auto step=[&](unsigned key=0) {
         run.Step(key);
         for (const auto& event:run.room.departure_events()) {
@@ -241,6 +256,14 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         if (status.boundary_pc)
             throw std::runtime_error("Destination source boundary "+std::to_string(status.boundary_pc));
         const auto activity=run.room.activity_snapshot();
+        if(ineligible && status.argument==3) {
+            constexpr unsigned refused_at[]{0,0x13bd1,0x1379c,0x1420c,0x13d12};
+            Require(!status.option_count && status.chosen_option<0,"Ineligible word enabled a destination");
+            if(status.running && status.message_revealed && !status.message.empty() &&
+               status.message_pc==refused_at[actor]) saw_refusal=true;
+            if(saw_refusal && status.completed && !activity.inputs.scene &&
+               activity.started_command && activity.serial>initial_serial) resumed_after_refusal=true;
+        }
         if (handed_off && !returned && activity.inputs.scene==scene && activity.started_command &&
             activity.serial>initial_serial) {
             away=*activity.started_command;
@@ -267,10 +290,21 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         key(0x40);
         Require(run.room.teaching_snapshot().menu_cursor==1,"Missing outing menu entry");
         key(0x2000);
+        if(ineligible) {
+            until([&]{return resumed_after_refusal;},"No refusal and resumed activity for an ineligible word");
+            return;
+        }
         until([&]{return run.room.conversation_snapshot().option_count>=2;},"No eligible destination choice");
     };
     if(named) {
         open_outing();
+        if(ineligible) {
+            Require(!arrived && !handed_off && !returned && motions.empty() && unavailable.empty() &&
+                    ReadRetailSlot(input)==original && !std::filesystem::exists(install/"savedata"),
+                    "Refused outing changed the scene or a slot");
+            std::cout<<"Actor "<<actor<<" destination "<<scene<<" refused occupation and resumed at home\n";
+            return 0;
+        }
         const auto cancel=run.room.conversation_snapshot().option_count;
         key(0x10);
         key(0x2000);
@@ -339,6 +373,13 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         const auto reloaded=RoomSaveOwners::FromActorGraph(cold.actor);
         Require(reloaded.progress_flags[1].children.at(0).word==owners.progress_flags[1].children.at(0).word &&
                 cold.profile.ReadProfile().actor==actor,"System save lost the additional destination");
+        if(learned) {
+            const auto& prior=owners.dictionary.children.at(0).children.at(163).children.at(0).children;
+            const auto& after=reloaded.dictionary.children.at(0).children.at(163).children.at(0).children;
+            Require(prior.at(1).text==after.at(1).text && prior.at(2).text==after.at(2).text &&
+                    prior.at(7).word==after.at(7).word && prior.at(8).word==after.at(8).word,
+                    "System save changed the spelling, reading or category");
+        }
         ResumeDayRoom independent(install,cold,run.calendar);
         independent.Start(day,day);
         independent.OpenMenu();

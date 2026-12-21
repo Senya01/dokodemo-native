@@ -255,6 +255,10 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}")
             set_tests_properties(game-${actor}-room-continuity PROPERTIES LABELS "extended" TIMEOUT 4800)
+            add_test(NAME game-${actor}-additional-outings COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_outings.py"
+                "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --extra "${actor}" --jobs 2)
+            set_tests_properties(game-${actor}-additional-outings PROPERTIES LABELS "extended" TIMEOUT 5400 PROCESSORS 2)
             foreach(lesson IN ITEMS cancel film robot)
                 add_test(NAME game-${actor}-lesson-${lesson} COMMAND post-profile-tests
                     "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --menu-lesson "${lesson}" "${actor_id}")

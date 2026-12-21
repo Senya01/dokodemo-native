@@ -520,7 +520,7 @@
             "room-roof-contact"
           ],
           "expect": "Eligible destinations are reachable by all five characters with valid inputs. Menus, tasks, return and repeat outings work at the location.",
-          "gap": "The route tests cover the ordinary Toro list and selected locations for four other characters. Destination unlocks, seasonal conditions and location-specific tasks still have gaps."
+          "gap": "The route tests isolate the unlock flags. Earning each destination in ordinary play, seasonal conditions and location-specific tasks still have gaps."
         }
       ]
     },
@@ -908,7 +908,7 @@
             "room-outing",
             "room-activity"
           ],
-          "expect": "A headless path opens the menu, changes scenes and restores control and the next activity at home.",
+          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary.",
           "requires": [
             "roof-flow",
             "destination-media",
@@ -918,9 +918,13 @@
             "game-out-and-back",
             "game-starting-outings",
             "game-named-outings",
-            "game-named-outing-roofs"
+            "game-named-outing-roofs",
+            "game-robo-additional-outings",
+            "game-usagi-additional-outings",
+            "game-inu-additional-outings",
+            "game-kaeru-additional-outings"
           ],
-          "evidence": "All 15 ordinary Toro destinations passed the manual round trip and resumed activities in both scenes. A second roof trip passed automatic return after the deadline. Eligibility was prepared in memory."
+          "evidence": "Toro uses a prepared slot. The four other actors have separate starting, roof and additional routes. The additional routes learn words from the menu, then isolate one unlocked destination in a copy of the slot."
         },
         {
           "id": "seam-calendar",

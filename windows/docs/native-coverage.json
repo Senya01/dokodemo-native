@@ -205,7 +205,7 @@
           "id": "gfx-destinations",
           "status": "basic",
           "title": "Other game scenes",
-          "detail": "54 scene registrations rendered in memory. All 15 destinations in Toro's ordinary list supported travel and return. Robo, Usagi, Inu and Kaeru each returned manually and automatically from their default destination and the roof. The roof test uses a prepared unlocked destination and learned word. Other destinations and location-specific tasks remain open.",
+          "detail": "54 scene registrations rendered in memory. All five companions travelled to 15 kinds of destination and returned home. The 52 additional routes use occupation or food lessons and isolated unlock flags. Earning every unlock and completing local tasks remain open.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_scene_models.cpp",

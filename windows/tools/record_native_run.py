@@ -16,6 +16,7 @@ from native_verification import (
     ROOT, REVISION, check_plan, digest, file_hash, load_json,
     plan_stamp, plan_tests, require, source_stamp,
 )
+from room_outing_cases import EXTRA_OUTINGS
 
 
 def folder_stamp(root):
@@ -161,6 +162,28 @@ def measurements(name, output):
                 "Verified live midnight, a second-day contact, a cancelled lesson and System save" in output,
                 f"Missing contact or rollover checks for {name}")
         return {"consecutive_contacts": int(match.group(1)), "live_midnights": 1}
+    if name.endswith("-additional-outings"):
+        actor, scenes, food = EXTRA_OUTINGS[name.split("-")[1]]
+        live = re.findall(r"^Actor (\d+) separate lesson (\w+), 4 follow-up questions, activity and memo verified$",
+                          output, re.MULTILINE)
+        lessons = re.findall(r"^Saved actor (\d+) learned (\w+) fields 28708 1 (\d+) (\d+) 132$",
+                             output, re.MULTILINE)
+        trips = re.findall(r"^Actor (\d+) trip ([12]) destination (\d+) model \d+ RGB \d+ ASC \d+ then home ASC \d+"
+                           r".*?, (manual|automatic) return, deadline (?:[5-9]|10) minutes from departure$",
+                           output, re.MULTILINE)
+        cold = re.findall(r"^Actor (\d+) destination (\d+) survived System save and cold menu$", output, re.MULTILINE)
+        refused = re.findall(r"^Actor (\d+) destination (\d+) refused occupation and resumed at home$",
+                             output, re.MULTILINE)
+        require(live == [(str(actor), "occupation"), (str(actor), "food")]
+                and lessons == [(str(actor), "occupation", "8", "4"), (str(actor), "food", "128", "2")]
+                and len(set(scenes)) == 13 and set(food) <= set(scenes)
+                and trips == [(str(actor), trip, str(scene), route) for scene in scenes
+                              for trip, route in (("1", "manual"), ("2", "automatic"))]
+                and cold == [(str(actor), str(scene)) for scene in scenes]
+                and refused == [(str(actor), str(scene)) for scene in food],
+                f"Missing lesson, outing, refusal or cold restore for {name}")
+        return {"lessons": len(lessons), "destinations": len(scenes), "trips": len(trips),
+                "cold_menus": len(cold), "refusals": len(refused)}
     if name.endswith("-lesson-categories"):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         rows = re.findall(r"^Actor (\d+) completed lessons (\d+) alternatives (\d+) paths (\d+) "

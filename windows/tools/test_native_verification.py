@@ -116,6 +116,24 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_extra_outings_need_both_trips_and_cold_menus_for_every_scene(self):
+        name = "game-robo-additional-outings"
+        lines = []
+        for course, fields in (("occupation", "8 4"), ("food", "128 2")):
+            lines.append(f"Actor 1 separate lesson {course}, 4 follow-up questions, activity and memo verified")
+            lines.append(f"Saved actor 1 learned {course} fields 28708 1 {fields} 132")
+        for scene in (1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 14, 15, 16):
+            for trip, how in enumerate(("manual", "automatic"), 1):
+                lines.append(f"Actor 1 trip {trip} destination {scene} model {31+3*scene} RGB 130560 ASC 336 "
+                             f"then home ASC 368, {how} return, deadline 7 minutes from departure")
+            lines.append(f"Actor 1 destination {scene} survived System save and cold menu")
+        for scene in (11, 15, 16):
+            lines.append(f"Actor 1 destination {scene} refused occupation and resumed at home")
+        self.assertEqual(measurements(name, "\n".join(lines))["trips"], 26)
+        for index in range(len(lines)):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(lines[:index] + lines[index+1:]))
+
     def test_command_must_be_headless_and_silent(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()

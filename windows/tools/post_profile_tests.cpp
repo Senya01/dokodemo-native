@@ -1243,7 +1243,7 @@ void CheckRoboDatedContact(PostProfile& room,const dokodemo::recovered::PackageV
              <<", "<<prompts<<" prompts, activity and word memo verified\n";
 }
 
-enum class RoomMenuLesson { cancel, film, robot };
+enum class RoomMenuLesson : unsigned { cancel=0, occupation=3, robot=5, food=8, film=11 };
 
 
 void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageView& font,
@@ -1323,7 +1323,7 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
         } else if(status.option_count==19) {
             Require(!category,"Unexpected repeated category selection");
             category=true;
-            const auto choice=lesson==RoomMenuLesson::robot?5u:11u;
+            const auto choice=unsigned(lesson);
             for(unsigned i=1;i<choice;++i) tap(down);
             tap(circle);
         } else if(status.option_count) {
@@ -1342,8 +1342,9 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
              <<" row="<<record.learned_row<<" written="<<record.learned_written.size()
              <<" reading="<<record.learned_reading.size()<<" followups="<<extra_questions<<'\n';
     Require(editor && resumed,"menu lesson did not return from its editor and start another activity");
+    const unsigned expected_questions=lesson==RoomMenuLesson::food || lesson==RoomMenuLesson::occupation ? 4u : 3u;
     Require(cancel ? !category && !extra_questions && !farewell && !record.learned_serial
-                   : category && extra_questions==3 && farewell && record.learned_serial==1 &&
+                   : category && extra_questions==expected_questions && farewell && record.learned_serial==1 &&
                      record.learned_row==163 && record.learned_written==written && record.learned_reading==reading,
             "Wrong cancellation or learned word result from separate lesson");
     tap(right); rest(22); tap(down); tap(down);
@@ -1360,7 +1361,9 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
     tap(0x4000);
     for (unsigned i=0;i<120 && room.notebook_snapshot().visible;++i) step(0);
     Require(!room.notebook_snapshot().visible,"memo did not return to the room");
-    std::cout<<"Actor "<<actor<<" separate lesson "<<(cancel?"cancelled":lesson==RoomMenuLesson::film?"film":"robot")
+    const auto label=cancel?"cancelled":lesson==RoomMenuLesson::film?"film":lesson==RoomMenuLesson::robot?"robot":
+                     lesson==RoomMenuLesson::occupation?"occupation":"food";
+    std::cout<<"Actor "<<actor<<" separate lesson "<<label
              <<", "<<extra_questions<<" follow-up questions, activity and memo verified\n";
 }
 
@@ -2092,6 +2095,26 @@ int main(int argc, char **argv) try {
         return CheckNamedIntroduction(argv[1],0,false,4,{},ActorSlotCheck::contact_save);
     if(argc==3 && std::string_view(argv[2])=="--contact-save-read")
         return CheckColdContactSlot(argv[1]);
+    if(argc==5 && std::string_view(argv[2])=="--outing-lesson-save") {
+        const unsigned actor=unsigned(std::stoul(argv[3]));
+        const std::string_view category=argv[4];
+        Require(actor>=1 && actor<=4 && (category=="occupation" || category=="food"),"Invalid outing lesson");
+        const bool food=category=="food";
+        const auto result=CheckNamedIntroduction(argv[1],0,false,0,food?RoomMenuLesson::food:RoomMenuLesson::occupation,
+                                                 ActorSlotCheck::menu_save,actor);
+        if(result) return result;
+        using namespace dokodemo::gameplay;
+        const auto slot=std::filesystem::path(argv[1])/"savedata"/"UCJS10002000";
+        const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
+        const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+        const auto& word=owners.dictionary.children.at(0).children.at(163).children.at(0).children;
+        std::cout<<"Saved actor "<<actor<<" learned "<<category<<" fields";
+        for(unsigned field:{0u,3u,7u,8u,12u}) std::cout<<" "<<(word.at(field).word&0x0fffffffu);
+        std::cout<<std::endl;
+        Require(word.at(7).word==0x20000000u+(food?128u:8u) && (word.at(12).word&6) &&
+                (word.at(0).word&0x24)==0x24,"Lesson did not create an eligible learned word");
+        return 0;
+    }
     if(argc==4 && (std::string_view(argv[2])=="--contact-save-write" ||
                    std::string_view(argv[2])=="--contact-save-read")) {
         const unsigned actor=unsigned(std::stoul(argv[3]));
@@ -2195,7 +2218,11 @@ int main(int argc, char **argv) try {
     if (argc==5 && std::string_view(argv[2])=="--destination-slot")
         return CheckDestinationSlot(argv[1],argv[3],std::stoul(argv[4]));
     if (argc==4 && std::string_view(argv[2])=="--additional-roof-slot")
-        return CheckDestinationSlot(argv[1],argv[3],12,true);
+        return CheckDestinationSlot(argv[1],argv[3],12,DestinationFixture::roof);
+    if (argc==5 && std::string_view(argv[2])=="--additional-outing-slot")
+        return CheckDestinationSlot(argv[1],argv[3],std::stoul(argv[4]),DestinationFixture::lesson);
+    if (argc==5 && std::string_view(argv[2])=="--ineligible-outing-slot")
+        return CheckDestinationSlot(argv[1],argv[3],std::stoul(argv[4]),DestinationFixture::ineligible);
     if (argc==3 && std::string_view(argv[2])=="--destination-resources") return CheckDestinationResources(argv[1]);
     if (argc==4 && std::string_view(argv[2])=="--next-day-slot") return CheckNextDaySlot(argv[1],argv[3]);
     if (argc==4 && std::string_view(argv[2])=="--penultimate-clock")

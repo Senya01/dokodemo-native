@@ -499,6 +499,8 @@ def actor_outing_source(root, spec):
             and code[shuffle+0x28:shuffle+0x3f] == bytes.fromhex("9000009001008b110189f5")*2 + b"\x78",
             f"{name} outing menu shuffle changed")
     rows = tuple(outing_rows(data, h, roster))
+    require(len({row[0] & 0x0fffffff for row in rows if row[0] & 0x0fffffff}) == 15,
+            f"{name} expected 15 destination kinds")
     require(any(row[0] == (0x20000000 | kind) for row in rows)
             and periods[kind] & 0x3f, f"{name} starting destination absent from roster")
     return data, h, 1 << kind, periods, indices, rows

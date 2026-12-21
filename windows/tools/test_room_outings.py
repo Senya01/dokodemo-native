@@ -9,6 +9,8 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from room_outing_cases import EXTRA_OUTINGS
+
 
 def run_named(test, package, jobs, roofs):
     actors = (("robo", 19), ("usagi", 3), ("inu", 16), ("kaeru", 11))
@@ -43,6 +45,41 @@ def run_named(test, package, jobs, roofs):
     return int(passed != len(actors))
 
 
+def run_additional(test, package, jobs, actor):
+    """Reuse fresh lessons. Only the unlocked destination is set by the component."""
+    number, scenes, food = EXTRA_OUTINGS[actor]
+    slot = Path("savedata/UCJS10002000")
+    with TemporaryDirectory(prefix=f"extra-{actor}-", dir=package.parent) as directory:
+        root = Path(directory)
+
+        def launch(folder, *operation):
+            install = root / folder
+            shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
+            return subprocess.run([test, install, *operation], creationflags=subprocess.CREATE_NO_WINDOW,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200)
+
+        def show(result):
+            sys.stdout.buffer.write(result.stdout)
+            sys.stdout.buffer.flush()
+            return result.returncode == 0
+
+        for category in ("occupation", "food"):
+            if not show(launch(category, "--outing-lesson-save", str(number), category)):
+                return 1
+
+        def play(case):
+            scene, blocked = case
+            lesson = "food" if scene in food and not blocked else "occupation"
+            option = "--ineligible-outing-slot" if blocked else "--additional-outing-slot"
+            return launch(f"scene-{scene}-{lesson}", option, root / lesson / slot, str(scene))
+
+        cases = [(scene, False) for scene in scenes] + [(scene, True) for scene in food]
+        with ThreadPoolExecutor(max_workers=jobs) as workers:
+            passed = sum(show(result) for result in workers.map(play, cases))
+        print(f"{actor} completed {passed}/{len(cases)} additional outing checks")
+        return int(passed != len(cases))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("test", type=Path, help="freshly built post-profile-tests")
@@ -50,12 +87,17 @@ def main():
     parser.add_argument("slot", nargs="?", type=Path, help="Toro save directory with a learned word in row 163")
     parser.add_argument("--named", action="store_true", help="Create new saves and use the other four characters")
     parser.add_argument("--roofs", action="store_true", help="Test an additional unlocked roof for each named actor")
+    parser.add_argument("--extra", choices=EXTRA_OUTINGS, help="Test all other destinations with live lessons")
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
     if os.name != "nt" or os.environ.get("DOKODEMO_TEST_AUDIO") != "null" or args.jobs < 1:
         parser.error("Windows, DOKODEMO_TEST_AUDIO=null and a positive job count are required")
     test = args.test.resolve(strict=True)
     package = args.package.resolve(strict=True)
+    if args.extra:
+        if args.named or args.roofs or args.slot:
+            parser.error("--extra creates its own lessons and saves.")
+        return run_additional(test, package, args.jobs, args.extra)
     if args.roofs and not args.named:
         parser.error("--roofs requires --named.")
     if args.named:
