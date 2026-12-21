@@ -38,6 +38,13 @@
 using dokodemo::gameplay::PostProfile;
 
 namespace {
+// A profile is about 68 KiB. Keep the decoded value off main's stack
+// while unrelated test paths call the game and write further saves.
+auto DecodeTestSlot(const std::vector<std::uint8_t>& bytes) {
+    using namespace dokodemo::gameplay;
+    return std::make_unique<RetailUtilityContents>(DecodeRetailUtilityRequest(bytes,RetailSaveProfile{}));
+}
+
 constexpr std::size_t surface = 512 * 272 * 4;
 void Require(bool value, const char *message) {
     if (!value)
@@ -2051,9 +2058,8 @@ int main(int argc, char **argv) try {
         if(std::string_view(argv[2])=="--named-penultimate-from-slot") {
             using namespace dokodemo::gameplay;
             const std::filesystem::path game=argv[1];
-            const auto saved=DecodeRetailUtilityRequest(
-                ReadRetailSlot(game/"savedata"/"UCJS10002000"),RetailSaveProfile{});
-            CheckNamedPenultimate(game,saved.profile.SavedAt());
+            const auto saved=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
+            CheckNamedPenultimate(game,saved->profile.SavedAt());
             return 0;
         }
         constexpr std::string_view options[]{"--usagi-introduction","--inu-introduction","--kaeru-introduction"};
@@ -2105,8 +2111,8 @@ int main(int argc, char **argv) try {
         if(result) return result;
         using namespace dokodemo::gameplay;
         const auto slot=std::filesystem::path(argv[1])/"savedata"/"UCJS10002000";
-        const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
-        const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+        const auto saved=DecodeTestSlot(ReadRetailSlot(slot));
+        const auto owners=RoomSaveOwners::FromActorGraph(saved->actor);
         const auto& word=owners.dictionary.children.at(0).children.at(163).children.at(0).children;
         std::cout<<"Saved actor "<<actor<<" learned "<<category<<" fields";
         for(unsigned field:{0u,3u,7u,8u,12u}) std::cout<<" "<<(word.at(field).word&0x0fffffffu);
@@ -2235,11 +2241,11 @@ int main(int argc, char **argv) try {
         using namespace dokodemo::gameplay;
         std::ifstream file(argv[3],std::ios::binary);
         const std::vector<uint8_t> bytes(std::istreambuf_iterator<char>(file),{});
-        const auto saved=DecodeRetailUtilityRequest(bytes,RetailSaveProfile{});
-        auto calendar=saved.profile.SavedAt();
+        const auto saved=DecodeTestSlot(bytes);
+        auto calendar=saved->profile.SavedAt();
         PostProfile room;
         std::string error;
-        if (!room.Load(argv[1],saved,calendar,error)) throw std::runtime_error(error);
+        if (!room.Load(argv[1],*saved,calendar,error)) throw std::runtime_error(error);
         const auto font=RoomFont(argv[1]);
         dokodemo::recovered::RngNativeOwner rng;
         rng.ApplyInitializerTimeT32(168,1,"component resumed room entrance");

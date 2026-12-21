@@ -37,7 +37,8 @@ def run_named(test, package, jobs, roofs):
         passed = 0
         with ThreadPoolExecutor(max_workers=jobs) as workers:
             for (actor, _), result in zip(actors, workers.map(run, actors)):
-                print(f"{actor} {label}: {'failed' if result.returncode else 'passed'}", flush=True)
+                state = f"failed with 0x{result.returncode:08X}" if result.returncode else "passed"
+                print(f"{actor} {label}: {state}", flush=True)
                 sys.stdout.buffer.write(result.stdout)
                 sys.stdout.buffer.flush()
                 passed += result.returncode == 0
@@ -58,13 +59,15 @@ def run_additional(test, package, jobs, actor):
             return subprocess.run([test, install, *operation], creationflags=subprocess.CREATE_NO_WINDOW,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200)
 
-        def show(result):
+        def show(label, result):
             sys.stdout.buffer.write(result.stdout)
             sys.stdout.buffer.flush()
+            if result.returncode:
+                print(f"{actor} {label} exited with 0x{result.returncode:08X}", flush=True)
             return result.returncode == 0
 
         for category in ("occupation", "food"):
-            if not show(launch(category, "--outing-lesson-save", str(number), category)):
+            if not show(category, launch(category, "--outing-lesson-save", str(number), category)):
                 return 1
 
         def play(case):
@@ -75,7 +78,8 @@ def run_additional(test, package, jobs, actor):
 
         cases = [(scene, False) for scene in scenes] + [(scene, True) for scene in food]
         with ThreadPoolExecutor(max_workers=jobs) as workers:
-            passed = sum(show(result) for result in workers.map(play, cases))
+            passed = sum(show(f"destination {scene} {'refusal' if blocked else 'trip'}", result)
+                         for (scene, blocked), result in zip(cases, workers.map(play, cases)))
         print(f"{actor} completed {passed}/{len(cases)} additional outing checks")
         return int(passed != len(cases))
 

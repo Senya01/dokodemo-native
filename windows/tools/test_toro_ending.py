@@ -16,7 +16,9 @@ def run_case(test, root, *arguments, milestones=()):
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
     sys.stdout.buffer.write(run.stdout)
     sys.stdout.buffer.flush()
-    if run.returncode == 0:
+    if run.returncode:
+        print(f"{arguments[0]} exited with 0x{run.returncode:08X}", flush=True)
+    else:
         remaining = run.stdout
         for marker in milestones:
             _, found, remaining = remaining.partition(marker)
