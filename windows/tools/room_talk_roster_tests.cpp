@@ -298,6 +298,98 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
     }
     std::cerr << "Stay calendar checks " << draws << ", penultimate callback returns " << contacts << '\n';
 }
+void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
+                      const recovered::PackageView& font,unsigned actor) {
+    const auto now=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0}));
+    unsigned answers=0,cases=0,editors=0,errors=0;
+    std::set<unsigned> messages;
+    // Visit each of the dog's seven procedure pairs. Other actors have
+    // their own lists and word filters. A policy fixes the draw, never the answer.
+    for(unsigned policy=0;policy<8;++policy) {
+        Paths paths{Draws::zero,false,false};
+        while(!paths.pending.empty()) {
+            const auto prefix=paths.pending.back();
+            paths.pending.pop_back();
+            // KAERU can alternate two three-way commands for four rounds
+            // before a starting score of 100 reaches zero (30–80 per hit).
+            // These fixed draws always score on one side of each round.
+            Check(++cases<=131072,"Unbounded invitation answer sequence");
+            auto talk=base;
+            auto body=base_actor;
+            auto played=Answers{};
+            unsigned action=0,message=0,previous=0;
+            bool offered=false,hidden=false,confirm=false,confirmed=false,answered=false,returned=false,timer=false;
+            try {
+                Check(talk.BeginScheduledRoomEvent(0,now-720,{1,1,now,{}}),"No invitation row");
+                for(unsigned frame=0;frame<10000 && !returned;++frame) {
+                    if(auto bound=talk.random_requested()) {
+                        Check(*bound>0,"Invalid invitation random range");
+                        talk.SupplyRandom(policy%*bound);
+                    }
+                    if(auto wait=talk.TakeScheduledActivityDeadline()) {
+                        Check(!timer && *wait==now+15+policy,"Wrong ambient timer draw");
+                        timer=true;
+                    }
+                    if(auto visible=talk.TakeScheduledNavigation()) {
+                        Check(timer && !hidden && *visible!=offered,"Invitation visibility out of order");
+                        if(*visible) offered=confirm=true;
+                        else hidden=true;
+                    }
+                    if(auto command=talk.TakeScheduledActorCommand(0)) {
+                        action=*command;
+                        Check(body.Request(action),"Missing invitation command");
+                    }
+                    Check(!talk.TakeScheduledActorCommand(1),"Unexpected second character in invitation");
+                    if(talk.word_entry_requested()) {
+                        ++editors;
+                        talk.FinishWordEntry("","");
+                    }
+                    unsigned buttons=confirm?0x2000:0;
+                    if(talk.answer_interactive() && !answered && !previous) {
+                        const auto count=static_cast<unsigned>(talk.answer_options().size());
+                        const auto selected=paths.Target(played,prefix,count);
+                        if(talk.answer_cursor()==selected) {
+                            answered=true;
+                            played.push_back(selected);
+                            buttons=0x2000;
+                            ++answers;
+                        } else buttons=0x40;
+                    }
+                    if(!talk.answer_visible()) answered=false;
+                    if(!body.Advance()) throw std::runtime_error(body.error());
+                    talk.Step(buttons,true,body.command_ready(),&font,false,confirm);
+                    if(!talk.error().empty()) throw std::runtime_error(talk.error());
+                    if(auto site=talk.ordinary_frontier()) throw std::runtime_error("Missing call "+std::to_string(*site));
+                    if(buttons==0x2000 && !confirm)
+                        Check(talk.last_answer()==int(played.back()+1),"Invitation answer was not consumed");
+                    previous=buttons;
+                    confirmed|=confirm;
+                    confirm=false;
+                    if(talk.message_revealed() && !talk.text().empty()) {
+                        message=talk.message_pc();
+                        messages.insert(message);
+                    }
+                    if(auto counted=talk.TakeScheduledReturn()) {
+                        Check(*counted && !talk.scheduled_room_event_active(),"Invitation cleanup lost its owner");
+                        returned=true;
+                    }
+                }
+                Check(timer && offered && confirmed && hidden && message && returned && played.size()>=prefix.size(),
+                      "Invitation did not complete");
+            } catch(const std::exception& e) {
+                if(++errors<=12) {
+                    std::cerr<<"Actor "<<actor<<" draw "<<policy<<" command "<<action
+                             <<" message "<<std::hex<<message<<std::dec<<" answers ";
+                    for(auto n:played) std::cerr<<n+1;
+                    std::cerr<<" "<<e.what()<<'\n';
+                }
+            }
+        }
+    }
+    std::cout<<"Actor "<<actor<<" invitation paths "<<cases<<" errors "<<errors
+             <<" accepted answers "<<answers<<" messages "<<messages.size()<<" editors "<<editors<<std::endl;
+    Check(!errors && answers && cases>8,"Invitation answer coverage incomplete");
+}
 } // namespace
 
 void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::PackageView& font,
@@ -328,6 +420,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         if (!base_actor.Advance()) throw std::runtime_error(base_actor.error());
     }
     Check(base_actor.entrance_finished(),"No actor entrance before fallback suite");
+    if(mode=="invitation") return CheckInvitations(base,base_actor,font,species);
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");

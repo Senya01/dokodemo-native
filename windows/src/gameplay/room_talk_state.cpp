@@ -287,7 +287,7 @@ bool RoomTalkState::Load(const std::filesystem::path& dir,const AcceptedProfile&
             outing_enabled_=1u<<named_starting_outings[p.actor-1];
             if(!LoadNamedGreeting(dir,p,error)) return false;
             LoadNamedOutings(dir);
-            LoadReturnLetter(dir);
+            LoadRoomEvents(dir);
             return true;
         }
         std::ifstream file(dir/"toro-introduction.bin",std::ios::binary|std::ios::ate);
@@ -440,21 +440,22 @@ bool RoomTalkState::Load(const std::filesystem::path& dir,const AcceptedProfile&
         global_arrays_[0x243f].resize(6);
         global_arrays_[0x243f][0]={Kind::integer,0}; // 8E166, initial room selector.
         if(code_.count(0x13219)) LoadOutings(dir);
-        LoadReturnLetter(dir);
+        LoadRoomEvents(dir);
         phase_=Phase::prompt;
         return true;
     } catch(const std::exception& e) { error=e.what(); return false; }
 }
 
-void RoomTalkState::LoadReturnLetter(const std::filesystem::path& dir) {
+void RoomTalkState::LoadRoomEvents(const std::filesystem::path& dir) {
     std::ifstream file(dir/"room-return-letters.bin",std::ios::binary|std::ios::ate);
     if(!file) return; // Existing media can still run stays without event 7.
     const auto size=file.tellg();
-    Require(size>=24 && size<=32768,"Invalid return-letter resource size");
+    Require(size>=24 && size<=262144,"Invalid room event resource size");
     std::vector<unsigned char> image(static_cast<std::size_t>(size));
-    Require(bool(file.seekg(0).read(reinterpret_cast<char*>(image.data()),size)) &&
-            std::string_view(reinterpret_cast<const char*>(image.data()),4)=="RLT1",
-            "Invalid return-letter resource");
+    Require(bool(file.seekg(0).read(reinterpret_cast<char*>(image.data()),size)),"Incomplete room event resource");
+    const std::string_view version(reinterpret_cast<const char*>(image.data()),4);
+    Require(version=="RLT1" || version=="RLT2","Invalid room event resource");
+    const bool invitations=version=="RLT2";
     const auto* at=image.data()+4;
     const auto* limit=image.data()+image.size();
     const auto take=[&](std::size_t count) {
@@ -474,7 +475,9 @@ void RoomTalkState::LoadReturnLetter(const std::filesystem::path& dir) {
         limit=next;
         const auto table=read(),motion=read(),callback=read(),selector=read(),blocks=read(),strings=read();
         const auto expected=alternate_greeting_?alternate_greeting_->schedule.table:robo_greeting_?0x940bu:0x98a2u;
-        Require(table==expected && motion==79 && blocks>=2 && blocks<=3,"Invalid letter event table");
+        const auto invite_motion=invitations?read():0, invite=invitations?read():0;
+        Require(table==expected && motion==79 && (invitations ? blocks>=5 && blocks<=128 : blocks>=2 && blocks<=3),
+                "Invalid room event table");
         for(unsigned i=0;i<blocks;++i) {
             const auto pc=read(),count=read();
             const auto* body=take(count);
@@ -499,6 +502,27 @@ void RoomTalkState::LoadReturnLetter(const std::filesystem::path& dir) {
             Require(value.find('\0')==value.npos && (inserted || existing->second==value),
                     "Conflicting letter text");
         }
+        if(invitations) {
+            const auto lists=read();
+            Require(lists<=8,"Invalid invitation table count");
+            for(unsigned i=0;i<lists;++i) {
+                const auto ct=read(), count=read();
+                const bool procedures=index==3 && (ct==0x95f7 || ct==0x95ff);
+                Require(ct<=65535 && count>0 && count<=16 && (!procedures || count==7),
+                        "Invalid invitation table");
+                std::vector<unsigned> entries;
+                for(unsigned j=0;j<count;++j) {
+                    const auto word=read(), offset=word&0x0fffffffu;
+                    Require(procedures ? word>>28==7 && code_.count(offset)
+                                       : word>>28==5 && pool_.count(offset),
+                            "Missing invitation procedure or phrase");
+                    entries.push_back(offset);
+                }
+                auto& table_list=procedures?procedure_lists_:phrase_lists_;
+                const auto [it,inserted]=table_list.try_emplace(ct,entries);
+                Require(inserted || it->second==entries,"Conflicting invitation table");
+            }
+        }
         LetterScript script{callback,selector,{}};
         for(auto& descriptor:script.descriptors) {
             descriptor.id=read();
@@ -513,6 +537,13 @@ void RoomTalkState::LoadReturnLetter(const std::filesystem::path& dir) {
                 Word(body.data()+0x12,3)==selector,"Incomplete return-letter entry");
         auto& rows=global_arrays_[table];
         rows.resize(8);
+        if(invitations) {
+            constexpr unsigned expected_invite[]{0x893f0,0x67307,0x63230,0x67440,0x67239};
+            Require(invite_motion==85 && invite==expected_invite[index] && code_.count(invite) &&
+                    code_.count(RoomEventWrapper()-0xfc),"Invalid room invitation");
+            rows[0]={Kind::array,0,{},0,std::make_shared<std::vector<Value>>(
+                std::initializer_list<Value>{{Kind::integer,int(invite_motion)},{Kind::code,int(invite)}})};
+        }
         rows[7]={Kind::array,0,{},0,std::make_shared<std::vector<Value>>(
             std::initializer_list<Value>{{Kind::integer,int(motion)},{Kind::code,int(callback)}})};
         letter_script_=std::move(script);
@@ -747,9 +778,9 @@ bool RoomTalkState::TakeContactGreetingReturn() {
 }
 
 bool RoomTalkState::BeginScheduledRoomEvent(unsigned event, std::uint32_t midnight, ScheduledProgress progress) {
-    const unsigned entry=alternate_greeting_?alternate_greeting_->schedule.wrapper:robo_greeting_?0x6779au:0x89883u;
+    const unsigned entry=RoomEventWrapper();
     const auto rows=global_arrays_.find(alternate_greeting_?alternate_greeting_->schedule.table:robo_greeting_?0x940bu:0x98a2u);
-    if(event<2 || event>7 || phase_!=Phase::done || ordinary_ || !code_.count(entry) ||
+    if(event==1 || event>7 || phase_!=Phase::done || ordinary_ || !code_.count(entry) ||
        rows==global_arrays_.end() || rows->second.size()<=event || rows->second[event].kind!=Kind::array) return false;
     scheduled_room_event_=event;
     scheduled_midnight_=midnight;
@@ -1510,7 +1541,7 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
     else if(alternate_greeting_ && ScheduledFarewell() && ref.kind==Kind::global_ref &&
             value.kind==Kind::integer) {
         const auto& live=alternate_greeting_->schedule;
-        const unsigned offset=pc_-live.callbacks[scheduled_room_event_-2];
+        const unsigned offset=pc_-live.callbacks[*scheduled_room_event_-2];
         if(unsigned(ref.data)==live.midnight_global-1 &&
            ((scheduled_room_event_==3 && ((offset==0x66 && value.data==0) ||
                                           (offset==0x90 && value.data>14))) ||
@@ -1651,11 +1682,13 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         else result_={Kind::truth,0};
         return;
     }
-    if(scheduled_room_event_ && ((robo_greeting_ && target==0x1a89 && pc_==0x676b5) ||
-                                 (source && target==0x1a9e && pc_==source->callbacks[0]+0x9a))) {
+    if(scheduled_room_event_ && target==(source?0x1a9eu:robo_greeting_?0x1a89u:0x1a88u) &&
+       ((pc_==RoomEventWrapper()-0xfc+0x17 && (scheduled_room_event_==0 || robo_greeting_)) ||
+         (source && pc_==source->callbacks[0]+0x9a))) {
         Require(argc==2 && args[0].kind==Kind::calendar_time &&
-                args[1].kind==Kind::integer && args[1].data==0,"Invalid ROBO ambient deadline");
+                args[1].kind==Kind::integer && args[1].data==0,"Invalid ambient deadline");
         scheduled_activity_deadline_=unsigned(args[0].data)&0x0fffffffu;
+        result_={Kind::truth,1};
         return;
     }
     if(scheduled_room_event_ && ((target==0x1aac && pc_==0x8995d) ||
@@ -1812,7 +1845,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         return;
     }
     if(source && scheduled_room_event_>=2 && target==alternate_greeting_->diary) {
-        const auto entry=source->callbacks.at(scheduled_room_event_-2);
+        const auto entry=source->callbacks.at(*scheduled_room_event_-2);
         const auto offset=pc_-entry;
         const unsigned priority=scheduled_room_event_==3 && offset==0x6f ? 0x700000 :
                                 scheduled_room_event_==5 && offset==0x57 ? 0x800000 :
@@ -2658,7 +2691,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.clear();
                 locals_.clear();
                 ordinary_=false;
-                scheduled_room_event_=0;
+                scheduled_room_event_.reset();
                 farewell_stage_=FarewellStage::complete;
                 phase_=Phase::done;
                 return;
@@ -2870,7 +2903,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if(friends_introduction_ && index==0x2873)
                 stack_.push_back(skip_farewell_?Value{Kind::integer,2}:Value{});
             else if(scheduled_room_event_ && index==(alternate_greeting_?alternate_greeting_->schedule.event_cell:robo_greeting_?0x291bu:0x2867u))
-                stack_.push_back({Kind::integer,int(scheduled_room_event_)});
+                stack_.push_back({Kind::integer,int(*scheduled_room_event_)});
             else if(scheduled_room_event_ && index==(alternate_greeting_?alternate_greeting_->schedule.event_cell-1:robo_greeting_?0x291au:0x2866u) && scheduled_deadline_)
                 stack_.push_back(*scheduled_deadline_);
             else if(scheduled_room_event_ && index==(alternate_greeting_?alternate_greeting_->skip_farewell+1:robo_greeting_?0x2928u:0x2874u))
@@ -2946,6 +2979,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             // The packer checks all three label tables against the NEKO forms.
             const auto trait_table=unsigned(array.data)-lessons[actor_number_].first_label+lessons[0].first_label;
             if(array.kind==Kind::array) stack_.push_back(array.cells->at(index.data));
+            else if(scheduled_room_event_==0 && actor_number_==3 && array.kind==Kind::constant_ref &&
+                    (array.data==0x95f7 || array.data==0x95ff) && index.kind==Kind::integer)
+                stack_.push_back({Kind::code,int(procedure_lists_.at(array.data).at(index.data))});
             else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==0x2b0c) {
                 const unsigned label=phrase_lists_.at(0x2b0c).at(index.data);
                 auto row=std::make_shared<std::vector<Value>>(1,Value{Kind::string,0,pool_.at(label)});
@@ -3243,10 +3279,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                lhs.kind==Kind::integer && rhs.kind==Kind::calendar_time) {
                 stack_.push_back({Kind::calendar_time,ScriptInteger(unsigned(lhs.data)+unsigned(rhs.data))}); break;
             }
-            if(scheduled_room_event_ && (named ? site==named->callbacks[0]+0x11 || site==named->callbacks[0]+0x93 ||
+            if(scheduled_room_event_ && (site==RoomEventWrapper()-0xfc+0x10 ||
+                                       (named ? site==named->callbacks[0]+0x11 || site==named->callbacks[0]+0x93 ||
                                                     site==named->callbacks[2]+0x12 :
                                          robo_greeting_ ? site==0x6762c || site==0x6766e || site==0x676ae :
-                                                        site==0x89715 || site==0x89757) && op==0xe0 &&
+                                                        site==0x89715 || site==0x89757)) && op==0xe0 &&
                lhs.kind==Kind::calendar_time && rhs.kind==Kind::integer) {
                 stack_.push_back({Kind::calendar_time,ScriptInteger(unsigned(lhs.data)+unsigned(rhs.data))}); break;
             }
@@ -3350,9 +3387,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 }
                 if(scheduled_room_event_) {
                     const unsigned flag=scheduled_room_event_==7?128:scheduled_room_event_==6?8:scheduled_room_event_==4?16:2;
-                    Require(site==(alternate_greeting_?alternate_greeting_->schedule.wrapper+0xe3:robo_greeting_?0x6787du:0x89966u) && (intro_flags_&flag) && scheduled_count_contact_ &&
+                    Require(site==RoomEventWrapper()+0xe3 && (scheduled_room_event_==0 || (intro_flags_&flag)) && scheduled_count_contact_ &&
                             blocks_.empty(),"Incomplete scheduled room return");
-                    scheduled_room_event_=0;
+                    scheduled_room_event_.reset();
                     ordinary_=false; indirect_topic_=0; scheduled_return_=true;
                     phase_=Phase::done; return;
                 }

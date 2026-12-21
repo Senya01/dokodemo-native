@@ -50,7 +50,10 @@ public:
         std::optional<unsigned> letter_sender;
     };
     bool BeginScheduledRoomEvent(unsigned event, std::uint32_t midnight, ScheduledProgress progress);
-    bool scheduled_room_event_active() const { return scheduled_room_event_ != 0; }
+    bool scheduled_room_event_active() const { return scheduled_room_event_.has_value(); }
+    unsigned RoomEventWrapper() const {
+        return alternate_greeting_?alternate_greeting_->schedule.wrapper:robo_greeting_?0x6779au:0x89883u;
+    }
     std::optional<bool> TakeScheduledNavigation();
     std::optional<RoomSound> TakeScheduledSound();
     struct FarewellSites { unsigned game75, game46, reset; };
@@ -277,7 +280,7 @@ private:
     Value selected_fallback_;
     bool queued_root_=false;
     unsigned topic_success_mask_=0;
-    unsigned scheduled_room_event_=0;
+    std::optional<unsigned> scheduled_room_event_; // Zero is the room's invitation, not an empty slot.
     std::uint32_t scheduled_midnight_=0;
     ScheduledProgress scheduled_progress_{};
     struct LetterScript {
@@ -286,12 +289,12 @@ private:
         std::array<Descriptor,5> descriptors;
     };
     std::optional<LetterScript> letter_script_;
-    void LoadReturnLetter(const std::filesystem::path& dir);
+    void LoadRoomEvents(const std::filesystem::path& dir);
     unsigned farewell_mode_=0;
     bool ScheduledFarewell() const { return scheduled_room_event_==3 || scheduled_room_event_==5; }
     unsigned FarewellReturnPc() const {
         if (alternate_greeting_)
-            return alternate_greeting_->schedule.callbacks[scheduled_room_event_-2] +
+            return alternate_greeting_->schedule.callbacks[*scheduled_room_event_-2] +
                    (scheduled_room_event_==5 ? 0x76 : 0x9e);
         if (robo_greeting_) return scheduled_room_event_==5 ? 0x67618 : 0x6759f;
         return scheduled_room_event_==5 ? 0x89701 : 0x89688;

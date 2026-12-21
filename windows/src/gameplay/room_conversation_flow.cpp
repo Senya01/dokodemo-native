@@ -67,7 +67,7 @@ bool RoomPosture::Advance(const RoomConversationFrame& f) {
 }
 
 bool RoomConversationFlow::Begin(unsigned argument) {
-    if (argument > 4 && (argument < 7 || argument > 9)) return false;
+    if (argument==5 || argument>9) return false;
     if (state_ != State::idle && state_ != State::finished) return false;
     const auto serial = snapshot_.serial + 1;
     snapshot_ = {};
@@ -82,7 +82,7 @@ bool RoomConversationFlow::Begin(unsigned argument) {
 bool RoomConversationFlow::BeginNamedContact(unsigned actor, unsigned argument) {
     // Same sequence of actor requests, based at each script's mood check.
     constexpr unsigned entry[]{0x8d524,0x6b3e5,0x672c8,0x6b49d,0x6b2b0};
-    if (actor<1 || actor>=std::size(entry) || argument>1 || !Begin(argument)) return false;
+    if (actor<1 || actor>=std::size(entry) || (argument>1 && argument!=6) || !Begin(argument)) return false;
     preparation_=entry[actor];
     return true;
 }
@@ -115,9 +115,16 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
                 state_ = State::attention;
                 return;
             }
-            // Circle (0), teaching (1), and outing (3) all skip 8D868
-            // because 8D906 compares G9A77 with 6.
-            state_ = State::lamp;
+            state_ = State::television;
+            break;
+        case State::television:
+            // Only action 6 calls 8D868(false). After standing, GAME28
+            // is sampled again before the actor can switch the TV off.
+            if (snapshot_.argument==6 && !f.scene && f.television) {
+                posture_.Begin(1);
+                after_posture_=State::television;
+                state_=State::posture;
+            } else state_=State::lamp;
             break;
         case State::lamp:
             // 2192 supplies the current place kind. 8D7E8 returns before GAME36/GAME40 away from home.
@@ -155,6 +162,11 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
             state_ = State::posture_done;
             break;
         case State::posture_done:
+            if (after_posture_==State::television) {
+                if (f.television) return AskActor(156,preparation_+0x39e);
+                state_=State::lamp;
+                break;
+            }
             if (after_posture_ == State::lamp) {
                 if (f.lamp != wanted_lamp_)
                     return AskActor(wanted_lamp_ ? 153 : 154,
@@ -174,7 +186,7 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
                 state_ = State::approach_wait;
                 return;
             }
-            state_ = current_command_ == 178 ? State::zoom : State::face;
+            state_ = current_command_ == 178 ? State::zoom : current_command_==156 ? State::lamp : State::face;
             break;
         case State::approach_wait:
             if (!approach_done()) return; // GAME18 at 8D7C8, wait one tick and poll again
@@ -196,7 +208,7 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
 }
 
 void RoomConversationFlow::FinishAttention() {
-    if (state_ == State::attention) state_ = State::lamp;
+    if (state_ == State::attention) state_ = State::television;
 }
 
 void RoomConversationFlow::Play(unsigned pc) {

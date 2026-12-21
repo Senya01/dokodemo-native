@@ -42,12 +42,37 @@ def session(test, install, previous, next_day, minutes, toro=False, live=False):
     require(snapshot(install / "savedata" / SLOT).keys() == set(FILES), "Incomplete destination slot")
 
 
+def invitations(test, package, temporary, previous, actor):
+    """Run three independent continuations of a real first-day System save."""
+    source = previous / "savedata" / SLOT
+    expected = snapshot(source)
+    require(expected.keys() == set(FILES), "Missing initial invitation slot")
+    for route, reply, answer in (("ignore", 0, 0), ("first", 1, 0), ("second", 1, 1)):
+        install = Path(temporary) / route
+        shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
+        donor = install / "input" / SLOT
+        shutil.copytree(source, donor)
+        print(f"Actor {actor} route {route}", flush=True)
+        result = subprocess.run([test, install, "--session-invitation", donor, str(reply), str(answer)],
+                                creationflags=subprocess.CREATE_NO_WINDOW, timeout=900,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        sys.stdout.buffer.write(result.stdout)
+        sys.stdout.buffer.flush()
+        require(result.returncode == 0, f"{route} exited 0x{result.returncode:08X}")
+        require(snapshot(donor) == snapshot(source) == expected, f"{route} changed the donor")
+        require(snapshot(install / "savedata" / SLOT).keys() == set(FILES), f"{route} incomplete slot")
+        require(result.stdout.count(f"Actor {actor} invited after activity ".encode()) == 1 and
+                result.stdout.count(b"Invitation, lesson cancellation and saved contact count verified") == 1,
+                f"Missing return from {route}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("test", type=Path)
     parser.add_argument("package", type=Path)
     parser.add_argument("actor", type=int, choices=range(5))
     parser.add_argument("--toro", type=Path, help="Toro's separate title and room test executable")
+    parser.add_argument("--invitations", action="store_true", help="Check prompted, timed contacts")
     args = parser.parse_args()
     if os.name != "nt" or os.environ.get("DOKODEMO_TEST_AUDIO") != "null":
         parser.error("Windows and DOKODEMO_TEST_AUDIO=null are required")
@@ -56,13 +81,15 @@ def main():
     test, package = (p.resolve(strict=True) for p in (args.test, args.package))
     with TemporaryDirectory(prefix="room-continuity-", dir=package.parent) as temp:
         start, same, later, boot, live = [Path(temp) / phase for phase in ("start", "same", "later", "boot", "live")]
-        for install in (start, same, later, boot, live):
+        for install in ((start,) if args.invitations else (start, same, later, boot, live)):
             shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
         if args.toro:
             subprocess.run([args.toro, start, "lesson", "before"], check=True, timeout=600,
                            creationflags=subprocess.CREATE_NO_WINDOW)
         else:
             word = check(test, start, "--contact-save-write", b"saved_contact_word", args.actor)
+        if args.invitations:
+            return invitations(test, package, temp, start, args.actor)
         session(test, same, start, False, 12 if args.actor == 1 else 0, bool(args.toro))
         session(test, later, same, True, 0)
         source = later / "savedata" / SLOT

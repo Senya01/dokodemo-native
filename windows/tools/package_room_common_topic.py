@@ -80,6 +80,41 @@ NAMED_PROMPTS = {
 }
 
 
+def room_invitation(data, h, species, instructions):
+    """Dependencies of the row-zero room event, including its indirect choices."""
+    roots = {
+        "NEKO": (0x88aaf,0x88d1e,0x88ae8,0x88bf1),
+        "ROBO": (0x6666a,0x66fb2,0x666e0,0x66e02,0x66f47),
+        "USAGI": (0x62630,0x62d2a,0x62670,0x629c1,0x62a26,0x62807,0x62b44,0x62835),
+        "INU": (0x659c1,0x66d8f,0x659fb,0x98b6,0x9f5a),
+        "KAERU": (0x66537,0x66da5,0x6656d,0x66cdd,0x66cbc,0x666ce,0x66710,0x66904,
+                  0xa773,0x66896,0x667bb,0x669f4,0x66b02,0x66be6),
+    }
+    entries = set(roots[species])
+    lists = {}
+    if species=="INU":
+        # A draw selects the same column from the two seven-entry tables.
+        for ct in (0x95f7,0x95ff):
+            _, targets = table(data,h.constant_start,ct)
+            require(len(targets)==7 and all(pc>>28==7 for pc in targets),
+                    "Invalid dog invitation procedures")
+            lists[ct] = targets
+            entries.update(pc & 0x0fffffff for pc in targets)
+    filters = set()
+    include = False
+    for row in instructions:
+        if row["opcode"]==0x30:
+            include = row["code_offset"] in entries
+        if not include or row["opcode"]!=0x99:
+            continue
+        ct, = struct.unpack_from("<H",data,row["offset"]+1)
+        if contact_word_filter(data,h,ct):
+            filters.add(ct)
+        elif phrases:=phrase_entries(data,h,ct):
+            lists[ct] = phrases
+    return entries, filters, lists
+
+
 def named_contact_labels(data, header, species):
     source_tables = {
         "ROBO": {0x609a: 4, 0x609f: 7},

@@ -214,6 +214,19 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --fallback-all)
         set(actor_id 0)
         foreach(actor IN ITEMS toro robo usagi inu kaeru)
+            set(invitation_options --invitations)
+            if(actor_id EQUAL 0)
+                list(APPEND invitation_options --toro "$<TARGET_FILE:room-contact-tests>")
+            endif()
+            add_test(NAME game-${actor}-room-invitations COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
+                "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+                "${actor_id}" ${invitation_options})
+            set_tests_properties(game-${actor}-room-invitations PROPERTIES LABELS "extended" TIMEOUT 3600)
+            add_test(NAME game-${actor}-invitation-answers COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>"
+                --invitation "${actor_id}")
             if(actor_id LESS 2)
                 add_test(NAME game-${actor}-catalog COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"

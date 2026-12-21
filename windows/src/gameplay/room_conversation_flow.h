@@ -40,6 +40,7 @@ struct RoomConversationFrame {
     std::optional<unsigned> started;
     bool ready;
     unsigned scene = 0;
+    bool television = false;
 };
 
 // The same script handles posture changes for contact, lighting and timed activity.
@@ -83,7 +84,7 @@ public:
     void ReleaseBoundary();
     const RoomConversationSnapshot& snapshot() const { return snapshot_; }
 private:
-    enum class State { idle, begin, attention, lamp, face, posture, posture_done, wait_actor, resume_actor,
+    enum class State { idle, begin, attention, television, lamp, face, posture, posture_done, wait_actor, resume_actor,
                        outside, approach_wait, zoom, zoom_wait, choose, playing, finished, boundary };
     State state_ = State::idle, after_posture_ = State::idle;
     RoomConversationSnapshot snapshot_;

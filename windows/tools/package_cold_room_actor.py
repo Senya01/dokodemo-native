@@ -9,7 +9,7 @@ from ksc_format import parse_code, parse_header
 from package_post_profile import mesh_blob
 from package_room_activity_selector import project_activity_rows
 from package_room_activity_topic import project_topic_bodies, scheduled_room_row
-from package_room_common_topic import OUTING_ACTORS, collect_named_contacts
+from package_room_common_topic import OUTING_ACTORS, collect_named_contacts, room_invitation
 from package_room_talk import (NAMED_INTROS, NAMED_PENULTIMATE, actor_event_row, named_actor_entries,
                                named_room_blocks, robo_event_row, robo_room_blocks)
 
@@ -94,9 +94,21 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             requests.update((script[long_pc+1], commands[1] & 0x0fffffff, commands[2] & 0x0fffffff))
             # 8D5D0 and the equivalent posture helper precede both actions.
             requests.update((144, 145, 146, 147, 150, 151, 152))
+            off = (0x8d524,0x6b3e5,0x672c8,0x6b49d,0x6b2b0)[actor]+0x39b
+            require(at(off, "81 9c 00") and script[off+3:off+8] == script[walk+3:walk+8]
+                    and at(off+8,"8b 23 00"), "Unexpected TV control")
+            requests.add(script[off+1])
+            instructions = parse_code(script_file)
+            callbacks, _, _ = room_invitation(script_file,header,species,instructions)
+            inside = False
+            for op in instructions:
+                pc = op["code_offset"]
+                if op["opcode"]==0x30:
+                    inside = pc in callbacks
+                if inside and op["opcode"]==0x80 and at(pc+2,"84 8b 22 02"):
+                    requests.add(script[pc+1])
         activity_ids = set()
         if actor == 1:
-            instructions = parse_code(script_file)
             blocks = robo_room_blocks(script_file,instructions)
             contacts, _, _=collect_named_contacts(script_file,species,instructions)
             blocks.update(named_room_blocks(script_file,instructions,contacts))
@@ -118,7 +130,6 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                         start <= pc < start+len(data) for start,data in blocks.items()):
                     requests.add(script[pc+1])
         if species in NAMED_INTROS:
-            instructions = parse_code(script_file)
             contacts, _, _=collect_named_contacts(script_file,species,instructions)
             blocks = named_room_blocks(script_file, instructions, set(named_actor_entries(species)) | contacts)
             _, motion, scene, _ = NAMED_PENULTIMATE[species]
@@ -217,7 +228,6 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                 requests.add(script[pc+1])
             # Include reactions in shared helpers as well as the selected topics.
             # For example 94E8's affirmative branch requests ASC 99 at 94FF.
-            instructions = parse_code(script_file)
             topic_blocks, _ = project_topic_bodies(script_file, instructions)
             for event in (2, 3, 6, 4, 5):
                 scheduled_motion, _ = scheduled_room_row(script_file, header, event)

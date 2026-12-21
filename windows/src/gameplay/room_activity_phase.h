@@ -13,6 +13,8 @@ struct RoomActivitySnapshot {
     unsigned pause_ticks = 0, remaining_ticks = 0, eligible_rows = 0;
     int effective_field58 = 0;
     bool actor_wait_released = false;
+    unsigned boundary_pc = 0;
+    std::optional<unsigned> waiting_control;
 };
 
 struct RoomActivityFrame {
@@ -32,7 +34,7 @@ class RoomActivityPhase {
 public:
     enum class State { unloaded, introduction, return_wait, select, wait_actor, resume_actor, pause,
                        prepare_control, wait_control, resume_control, ordinary, other_source_path,
-                       return_home };
+                       invitation, return_home };
     // 1B34 returns whether the daily reset callbacks should run.
     bool RegisterDay(std::uint32_t minute);
     // Initial registration for callers entering a newly created room.
@@ -56,6 +58,9 @@ public:
                       bool reset_contact_timer = true);
     void Advance(std::uint32_t minute, const RoomActivityFrame& frame, recovered::RngNativeOwner& rng);
     std::optional<unsigned> control_command() const { return control_request_; }
+    std::optional<unsigned> waiting_control() const {
+        return state_==State::wait_control ? std::optional<unsigned>{control_actor_} : std::nullopt;
+    }
     bool interrupt_requested() const { return interrupt_; }
     void RefuseControl();
     void FinishSelection(const RoomActivityInputs& inputs, const RoomActivitySelection& choice,

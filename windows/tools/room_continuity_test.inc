@@ -56,6 +56,111 @@ struct ContinuousRoom : ResumeDayRoom {
     }
 };
 
+int CheckRoomInvitation(const std::filesystem::path& game,const std::filesystem::path& slot,
+                        bool reply,unsigned option) {
+    using namespace dokodemo::gameplay;
+    const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
+    const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+    const auto start=saved.profile.SavedAt();
+    const auto first=start[3]*60+start[2];
+    const auto day=owners.day_words[0].children.at(0).word&0x0fffffffu;
+    const auto actor=saved.profile.ReadProfile().actor;
+    Require(actor<=4 && first+123<1440 && !std::filesystem::exists(game/"savedata"),
+            "An isolated day slot with two hours of daylight is required");
+    auto run=std::make_unique<ContinuousRoom>(game,saved,start);
+    run->keyboard=std::make_unique<TitleRenderer>();
+    std::string error;
+    Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing SOFTKEY for room invitation");
+    run->Start(day,day);
+    run->Until([&]{return run->room.activity_snapshot().remaining_ticks>3;},"No activity before invitation");
+    const auto before=run->room.activity_snapshot().serial;
+    const auto elapsed=[&](unsigned minutes) {
+        run->calendar[3]=(first+minutes)/60;
+        run->calendar[2]=(first+minutes)%60;
+    };
+    unsigned offered=0,hidden=0,returned=0,replies=0,last=0,messages=0;
+    const auto step=[&](unsigned buttons=0) {
+        run->Step(buttons);
+        for(const auto& event:run->room.departure_events()) {
+            const std::string_view name=event.name;
+            if(name=="room-control-request" || name=="scheduled-room-return")
+                std::cout<<name<<" "<<event.values.front().second<<" at "<<run->frames<<std::endl;
+            if(name=="scheduled-navigation") {
+                for(const auto& [key,value]:event.values)
+                    if(std::string_view(key)=="show") ++(value?offered:hidden);
+            } else if(name=="scheduled-room-return" || name=="scheduled-room-event") {
+                for(const auto& [key,value]:event.values)
+                    if(std::string_view(key)=="event") Require(!value,"Expected the ambient event row");
+                if(name=="scheduled-room-return") ++returned;
+            }
+        }
+        const auto status=run->room.conversation_snapshot();
+        if(status.boundary_pc) throw std::runtime_error("Invitation boundary "+std::to_string(status.boundary_pc));
+        if(status.message_revealed && !status.message.empty() && status.message_pc!=last) {
+            ++messages; last=status.message_pc;
+            std::cout<<"Message "<<std::hex<<last<<std::dec<<" at "<<run->frames<<std::endl;
+        }
+        return status;
+    };
+    elapsed(121);
+    for(unsigned i=0;i<1800 && !offered;++i) step();
+    Require(run->scheduled==1 && offered==1 && !hidden,"Timer stopped before the first room invitation");
+    std::cout<<"Actor "<<actor<<" invited after activity "<<before<<" at "<<run->frames<<std::endl;
+    elapsed(122);
+    for(unsigned i=0;i<80;++i) step();
+    Require(!hidden && !returned,"Two-minute invitation timed out early");
+    if(reply) step(0x2000);
+    else elapsed(123);
+    bool answered=false;
+    for(unsigned i=0;i<8000 && !returned;++i) {
+        const auto status=step();
+        if(status.option_count && !answered) {
+            Require(reply,"Ignored invitation entered a question");
+            if(!replies && option) {
+                Require(option<status.option_count,"Missing requested invitation option");
+                for(unsigned j=0;j<option;++j) { step(0x40); step(); }
+            }
+            const auto response=step(0x2000);
+            Require(response.chosen_option==int(!replies?option+1:1),"Wrong invitation answer");
+            ++replies;
+            answered=true;
+        } else if(!status.option_count) answered=false;
+        if(status.word_entry_interactive) { step(0x8000); step(); step(0x8000); }
+    }
+    Require(offered==1 && hidden==1 && returned==1 && run->scheduled==1 &&
+            (reply?messages>0:!replies),"Invitation did not return through its own handler");
+    const auto resumed=[&]{
+        const auto state=run->room.activity_snapshot();
+        return state.serial>before && state.started_command && state.remaining_ticks>3;
+    };
+    // Both timed controls can be due after the invitation. ASC162 alone
+    // takes over 1400 updates on some actors before ASC168/171 and a new draw.
+    for(unsigned i=0;i<6400 && !resumed();++i) {
+        step();
+        if (run->room.activity_snapshot().boundary_pc) break;
+    }
+    if(!resumed()) {
+        const auto state=run->room.activity_snapshot();
+        std::cerr<<"Activity "<<state.serial<<" selected "<<state.selected_command.value_or(0)
+                 <<" started "<<state.started_command.value_or(0)<<" pause "<<state.pause_ticks
+                 <<" remaining "<<state.remaining_ticks<<" invitations "<<run->scheduled
+                 <<" waiting "<<state.waiting_control.value_or(0)<<" boundary "<<std::hex<<state.boundary_pc<<std::dec
+                 <<" intro "<<run->room.introduction_finished()<<std::endl;
+        throw std::runtime_error("Activity did not resume after invitation");
+    }
+    std::cout<<"Reply "<<reply<<" messages "<<messages<<" answers "<<replies
+             <<" next activity "<<*run->room.activity_snapshot().started_command<<std::endl;
+    run->Contact(true);
+    run->Save();
+    const auto check=DecodeRetailUtilityRequest(ReadRetailSlot(game/"savedata"/"UCJS10002000"),RetailSaveProfile{});
+    const auto after=RoomSaveOwners::FromActorGraph(check.actor);
+    Require(check.profile.SavedAt()==run->calendar && run->scheduled==1 &&
+            after.contact_count.children.at(0).word==owners.contact_count.children.at(0).word+reply,
+            "Expired invitation counted as a conversation or accepted invitation was lost");
+    std::cout<<"Invitation, lesson cancellation and saved contact count verified"<<std::endl;
+    return 0;
+}
+
 int CheckRoomSequence(const std::filesystem::path& game,const std::filesystem::path& slot,
                       unsigned attempts,int override_count,int elapsed,bool next_day,bool live_day) {
     using namespace dokodemo::gameplay;

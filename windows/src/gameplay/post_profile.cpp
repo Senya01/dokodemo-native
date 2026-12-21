@@ -329,7 +329,7 @@ struct PostProfile::Data {
     bool robo_hour_topic = false;
     bool loaded_save = false, awaiting_entrance = false, return_to_title = false;
     bool actor_departed = false;
-    unsigned scheduled_room_event = 0;
+    std::optional<unsigned> scheduled_room_event;
     std::filesystem::path game_directory;
     RoomActivitySelector activities;
     RoomActivityPhase activity;
@@ -1070,6 +1070,13 @@ void PostProfile::Data::AdvanceRoomActivity(uint32_t minute, unsigned period, re
                                   actor.source_field50(), actor.source_field5c(), actor.source_flag25a(),
                                   actor.started_activity(), actor.command_ready(),scene, talk.outing_return_deadline()};
     activity.Advance(minute, frame, rng);
+    if (activity.state()==RoomActivityPhase::State::invitation) {
+        const auto who=profile->actor;
+        if (!(who ? conversation.BeginNamedContact(who,6) : conversation.Begin(6)) || !activity.BeginOrdinary())
+            throw std::logic_error("Cannot start the room invitation");
+        input_gate.RequestAction();
+        return;
+    }
     if (activity.interrupt_requested() && !actor.InterruptCommand()) activity.RefuseControl();
     if (const auto command=activity.control_command()) {
         if (!actor.RequestRoomControl(*command)) activity.RefuseControl();
@@ -1103,10 +1110,13 @@ void PostProfile::Data::StartRoomEvent() {
     const auto sender=save_profile.ReadLetterSender();
     const RoomTalkState::ScheduledProgress progress{topics.total_contacts(),save_profile.MainDiaryCount(),
         CalendarMinute(profile->adopted_at),sender?std::optional<unsigned>{sender->actor}:std::nullopt};
-    if (!talk.BeginScheduledRoomEvent(scheduled_room_event,midnight,progress))
-        throw std::runtime_error("Missing scheduled room event media: "+std::to_string(scheduled_room_event));
-    input_gate.RequestAction();
-    DepartureEvent("scheduled-room-event", {{"event",int(scheduled_room_event)},{"day",activity.day_number()}});
+    const unsigned event=scheduled_room_event.value();
+    if (!talk.BeginScheduledRoomEvent(event,midnight,progress))
+        throw std::runtime_error("Missing scheduled room event media: "+std::to_string(event));
+    // Row zero entered the action gate before its approach. Posting a
+    // second request here would consume the first input after the return.
+    if (event!=0) input_gate.RequestAction();
+    DepartureEvent("scheduled-room-event", {{"event",int(event)},{"day",activity.day_number()}});
 }
 
 bool PostProfile::Data::StageDiary(const std::vector<RoomTalkState::ScheduledDiary>& requests,
@@ -1193,7 +1203,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (!actor_departed) activity.Enter(minute,*rng);
         if (loaded_save && !actor_departed) {
             if (event==2 || event==4 || event==7) LoadScheduledCompanion();
-            scheduled_room_event=event>=2?event:0;
+            if (event>=2) scheduled_room_event=event;
             actor.EnterWithoutInvitation();
             talk.EnterWithoutIntroduction();
             topics.ResumeDay(minute);
@@ -1233,7 +1243,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (!actor_departed) activity.Enter(minute,*rng); // 6BCC1..6BCD1
         if (loaded_save && !actor_departed && event!=1) {
             if (event==2 || event==4 || event==7) LoadScheduledCompanion();
-            scheduled_room_event=event;
+            if (event>=2) scheduled_room_event=event;
             actor.EnterWithoutInvitation();
             talk.EnterWithoutIntroduction();
             topics.ResumeDay(minute);
@@ -1281,7 +1291,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             talk.EnterWithoutIntroduction();
             topics.ResumeDay(minute);
             awaiting_entrance=true;
-            scheduled_room_event=scheduled;
+            if (scheduled>=2) scheduled_room_event=scheduled;
         }
         if (scheduled==1) input_gate.RequestAction(); // 8DDA3: dispatch first-day introduction.
         else if (scheduled && !scheduled_room_event)
@@ -1297,7 +1307,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         } else {
             UpdateHomeDecorations(minute,*rng);
             if (!activity.BeginCalendarEvent()) throw std::logic_error("Cannot enter Toro's new room day");
-            scheduled_room_event=activity.ScheduledEvent(talk.ProgressFlagWords()[0].word&0x0fffffffu);
+            const auto calendar_event=activity.ScheduledEvent(talk.ProgressFlagWords()[0].word&0x0fffffffu);
+            if (calendar_event>=2) scheduled_room_event=calendar_event;
             if (scheduled_room_event==2 || scheduled_room_event==4 || scheduled_room_event==7)
                 LoadScheduledCompanion();
             if (scheduled_room_event) StartRoomEvent();
@@ -1390,9 +1401,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 travel_cover=*open ? TravelCover::opening : TravelCover::closing;
             AdvanceFarewell();
             if (talk.TakeFarewellComplete()) {
-                DepartureEvent("scheduled-farewell-complete", {{"event",int(scheduled_room_event)},
+                DepartureEvent("scheduled-farewell-complete", {{"event",int(*scheduled_room_event)},
                                {"day",activity.day_number()},{"site",int(talk.farewell_sites().reset)}});
-                scheduled_room_event=0;
+                scheduled_room_event.reset();
                 return_to_title=true;
                 return true;
             }
@@ -1485,8 +1496,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             activity.ReturnToRoom(minute,talk.mood(),*rng);
             introduction_done=true;
             return_wide=true;
-            DepartureEvent("scheduled-room-return", {{"event",int(scheduled_room_event)},{"day",activity.day_number()}});
-            scheduled_room_event=0;
+            if (scheduled_room_event==0) conversation.Finish();
+            DepartureEvent("scheduled-room-return", {{"event",int(scheduled_room_event.value())},{"day",activity.day_number()}});
+            scheduled_room_event.reset();
         } else if (scheduled_room_event) {
             // The pending source callback owns the scene until its enclosing return.
         } else if (return_wide) {
@@ -1538,8 +1550,11 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             activity.ReturnToRoom(minute,talk.mood(),*rng);
             introduction_done=true;
             return_wide=true;
-            DepartureEvent("scheduled-room-return", {{"event",int(scheduled_room_event)},{"day",activity.day_number()}});
-            scheduled_room_event=0;
+            if (scheduled_room_event==0) conversation.Finish();
+            DepartureEvent("scheduled-room-return", {{"event",int(scheduled_room_event.value())},{"day",activity.day_number()}});
+            scheduled_room_event.reset();
+        } else if (scheduled_room_event) {
+            // Including row zero, the scheduled wrapper owns the invitation and its return.
         } else if (talk.wide_camera_requested() || talk.ordinary_source_return()) {
             introduction_done = true;
             unsigned boundary = 0;
@@ -1940,7 +1955,7 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
     else if (conversation.wants_attention()) return;
 
     const RoomConversationFrame frame{actor.light_on(),actor.source_flag25a(),actor.source_field50(),
-        actor.source_field5c(),period,talk.mood(),actor.started_activity(),actor.command_ready(),0};
+        actor.source_field5c(),period,talk.mood(),actor.started_activity(),actor.command_ready(),scene,activity_flag};
     conversation.Advance(frame,[&] {
         conversation_region=background.QueryActorRegion(actor.position());
         return conversation_region.inside;
@@ -1955,6 +1970,11 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
     } else if (conversation.start_approach()) {
         if (!actor.BeginConversationApproach(background,conversation_region)) stop(conversation.approach_site());
     } else if (conversation.wants_topic()) {
+        if (conversation.snapshot().argument==6) {
+            conversation.Play(talk.RoomEventWrapper());
+            scheduled_room_event=0;
+            return StartRoomEvent();
+        }
         if (const auto boundary=BeginNamedTopic(minute,rng)) stop(boundary);
     }
 }
@@ -1982,7 +2002,7 @@ void PostProfile::Data::UpdateConversation(unsigned minute, unsigned period, rec
         return;
     const RoomConversationFrame frame{actor.light_on(), actor.source_flag25a(), actor.source_field50(),
                                       actor.source_field5c(), period, talk.mood(), actor.started_activity(),
-                                      actor.command_ready(), talk.contact_location().kind};
+                                      actor.command_ready(), talk.contact_location().kind,activity_flag};
     const bool roof_contact=scene!=0 && conversation.snapshot().argument==0;
     conversation.Advance(frame, [&] {
         conversation_region = SceneBackground().QueryActorRegion(actor.position());
@@ -2007,6 +2027,11 @@ void PostProfile::Data::UpdateConversation(unsigned minute, unsigned period, rec
         else if (roof_contact) DepartureEvent("contact-approach", {{"scene",int(scene)}});
     } else if (conversation.wants_topic()) {
         const auto argument = conversation.snapshot().argument;
+        if (argument==6) {
+            conversation.Play(talk.RoomEventWrapper());
+            scheduled_room_event=0;
+            return StartRoomEvent();
+        }
         if (argument == 0 || argument == 1 || argument == 3) {
             talk.SetMood(0); // Ordinary/teaching and 13219 initialize mood.
             actor.SetMood(0);
@@ -2073,7 +2098,12 @@ std::optional<unsigned> PostProfile::first_activity() const {
 }
 
 RoomActivitySnapshot PostProfile::activity_snapshot() const {
-    return data_ ? data_->activity.snapshot() : RoomActivitySnapshot{};
+    if (!data_) return {};
+    const auto& activity=data_->activity;
+    auto status=activity.snapshot();
+    status.boundary_pc=activity.alternate_pc();
+    status.waiting_control=activity.waiting_control();
+    return status;
 }
 
 bool PostProfile::introduction_finished() const { return data_ && data_->introduction_done; }

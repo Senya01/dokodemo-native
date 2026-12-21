@@ -9,7 +9,7 @@ import struct
 from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
-from package_room_common_topic import collect_named_contacts, named_contact_labels, robo_hour_callbacks
+from package_room_common_topic import collect_named_contacts, named_contact_labels, robo_hour_callbacks, room_invitation
 
 
 def project_toro_intro(bits, boot):
@@ -429,18 +429,35 @@ LETTER_LAYOUTS = (
 )
 
 
-def project_return_letter(bits, actor):
+def project_room_events(bits, actor):
     header = parse_header(bits)
     table, diary, entry, response, selector = LETTER_LAYOUTS[actor]
     motion, callback = actor_event_row(bits, header, table, 7)
     require(motion == 79 and callback == entry and bits[28+entry+16:28+entry+21] ==
             bytes((0x20, 1)) + selector.to_bytes(3, "little"),
             "Unexpected scheduled letter callback")
+    # Row zero is a spontaneous invitation. The same action-6 wrapper runs
+    # on all five actors. Its first branch calls the actor's own 15–120
+    # minute timer before opening the two-minute confirmation window.
+    invite_motion, invite = actor_event_row(bits, header, table, 0)
+    wrapper = (0x89883, 0x6779a, 0x636c3, 0x678d3, 0x676cc)[actor]
+    timer = wrapper - 0xfc
+    code = bits[28:header.pool_start]
+    require(invite_motion == 85 and invite == (0x893f0, 0x67307, 0x63230, 0x67440, 0x67239)[actor] and
+            code[wrapper+0x33:wrapper+0x37] == b"\x21" + timer.to_bytes(3, "little") and
+            code[timer+6:timer+10] == bytes((0x80, 15, 0x80, 120)),
+            "Unexpected spontaneous room invitation")
     instructions = parse_code(bits)
-    entries = (entry, response, 0x9492) if actor == 4 else (entry, response)
+    entries = (entry, response, invite, timer, (0x2919,0x291a,0x292f,0x292f,0x292f)[actor])
+    species = ("NEKO","ROBO","USAGI","INU","KAERU")[actor]
+    children, _, lists = room_invitation(bits,header,species,instructions)
+    entries += tuple(sorted(children))
+    if actor == 4:
+        entries += (0x9492,)
     blocks = named_room_blocks(bits, instructions, entries)
-    strings = sorted({ref["target"] for row in contact_rows(instructions, blocks)
-                      for ref in row["references"] if ref["kind"] == "pool"})
+    strings = {ref["target"] for row in contact_rows(instructions, blocks)
+               for ref in row["references"] if ref["kind"] == "pool"}
+    strings.update(word&0x0fffffff for cells in lists.values() for word in cells if word>>28==5)
 
     def text(offset):
         start = header.pool_start + offset
@@ -463,12 +480,16 @@ def project_return_letter(bits, actor):
         descriptors[sender] = (index, text(g(row+6) & 0xfffffff))
     require(len(descriptors) == 5, "Missing letter sender descriptor")
 
-    out = bytearray(struct.pack("<6I", table, motion, entry, selector, len(blocks), len(strings)))
+    out = bytearray(struct.pack("<8I", table, motion, entry, selector, len(blocks), len(strings),
+                                invite_motion, invite))
     for pc, body in sorted(blocks.items()):
         out.extend(struct.pack("<2I", pc, len(body)) + body)
-    for offset in strings:
+    for offset in sorted(strings):
         raw = text(offset)
         out.extend(struct.pack("<2I", offset, len(raw)) + raw)
+    out.extend(struct.pack("<I", len(lists)))
+    for ct, cells in sorted(lists.items()):
+        out.extend(struct.pack("<2I", ct, len(cells)) + struct.pack(f"<{len(cells)}I", *cells))
     for sender in range(5):
         index, raw = descriptors[sender]
         out.extend(struct.pack("<2I", index, len(raw)) + raw)
@@ -478,7 +499,7 @@ def project_return_letter(bits, actor):
 def room_talk_media(root,boot):
     files = {}
     locals_blob = bytearray(b"RLS1")
-    letters = bytearray(b"RLT1")
+    letters = bytearray(b"RLT2")
     for index, species in enumerate(("NEKO","ROBO","USAGI","INU","KAERU")):
         archive = BparArchive(root.payload(root.by_name("KS"+species+".BPM")))
         actor = archive.payload(archive.by_name(species+".KSC"))
@@ -492,7 +513,7 @@ def room_talk_media(root,boot):
         image = Region(projected)
         files[Path(f"assets/game/post-profile/{name}-introduction.bin")] = image, image.sha256()
         locals_blob.extend(project_local_table(bits))
-        letter = project_return_letter(bits, index)
+        letter = project_room_events(bits, index)
         letters.extend(struct.pack("<I", len(letter)) + letter)
     locals_image = Region(bytes(locals_blob))
     files[Path("assets/game/post-profile/room-ksc-locals.bin")] = locals_image, locals_image.sha256()

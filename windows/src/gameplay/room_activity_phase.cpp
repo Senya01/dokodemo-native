@@ -247,7 +247,16 @@ void RoomActivityPhase::CheckRoomTurn(std::uint32_t now, const RoomActivityFrame
     // Cold event switches 9A78/9A7A are false. A changed calendar day
     // re-enters 1B34's daily event owner.
     if (StartOfDay(now) != registered_midnight_) return OtherPath(0x1b34);
-    if (now >= next_event_) return OtherPath(0x8dea9);
+    if (now >= next_event_) {
+        // 8DEA9 checks the mood before the outing deadline. A sleeping
+        // actor only resets the timer. An awake actor calls 8D4CC(2,6).
+        if (!Sleeping(frame.mood)) {
+            state_=State::invitation;
+            return;
+        }
+        next_event_=now+Between(15,120,rng);
+        return CheckRest(now,frame,rng);
+    }
     if (frame.scene) {
         if (frame.outing_deadline && now > *frame.outing_deadline) {
             state_ = State::return_home; // 125A1 -> 8DED9 -> 8D4CC(2,4)

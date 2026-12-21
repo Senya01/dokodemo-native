@@ -186,7 +186,7 @@ void FirstActivityPhase() {
             "Empty 13554 result failed to bypass 13848 and take one pause draw");
     for (unsigned i = 1; i < pause; ++i) ordinary({}, false);
     phase.Advance(start + 121, {2, false, 0, 0, 1, 0, false, {}, false}, rng);
-    Require(phase.alternate_pc() == 0x8dea9 && phase.snapshot().serial == 3 &&
+    Require(phase.state() == State::invitation && phase.snapshot().serial == 3 &&
             rng.Snapshot().seed == expected_rng.Snapshot().seed,
             "Repeated dispatch ignored the live deadline or consumed an extra draw");
 
@@ -196,7 +196,7 @@ void FirstActivityPhase() {
             phase.snapshot().selected_command == 371 && !phase.snapshot().started_command,
             "Unsupported ASC lost the actual request");
     phase = generate(start, start, start + 121);
-    Require(phase.alternate_pc() == 0x8dea9, "Due 2868 was ignored");
+    Require(phase.state()==State::invitation && phase.BeginOrdinary(), "Due 2868 was ignored");
     phase = generate(start, start, start + 1440);
     Require(phase.alternate_pc() == 0x1b34, "Date change bypassed daily event processing");
     phase = generate(start, start, start, true);
@@ -2028,6 +2028,8 @@ int main(int argc, char **argv) try {
         NaturalTimedControls(argv[1]);
         return 0;
     }
+    if (argc==6 && std::string_view(argv[2])=="--session-invitation")
+        return CheckRoomInvitation(argv[1],argv[3],std::stoul(argv[4])!=0,std::stoul(argv[5]));
     if (argc==7 && (std::string_view(argv[2])=="--session-repeat" ||
                     std::string_view(argv[2])=="--session-next-day" ||
                     std::string_view(argv[2])=="--session-live-day"))

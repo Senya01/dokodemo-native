@@ -11,7 +11,7 @@ from iso_reader import Region
 
 
 def check(game: Path, executable: Path, inventory: bool, title=False, fallback_all=False, answers=None, quiz=None,
-          catalog=None):
+          catalog=None, invitation=None):
     data = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     assets = game / "assets/game"
     with TemporaryDirectory(prefix="dokodemo-xft-") as temporary:
@@ -30,6 +30,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             args.extend(["--quiz-answers", quiz])
         if catalog is not None:
             args.extend(["--catalog", str(catalog)])
+        if invitation is not None:
+            args.extend(["--invitation", str(invitation)])
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         result = subprocess.run([executable, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 creationflags=flags)
@@ -49,6 +51,7 @@ if __name__ == "__main__":
     roster.add_argument("--fallback-answers", type=int, choices=range(5))
     roster.add_argument("--quiz-answers", choices=("zero", "seeded"))
     roster.add_argument("--catalog", type=int, choices=range(5))
+    roster.add_argument("--invitation", type=int, choices=range(5))
     args = parser.parse_args()
     check(args.game.resolve(), args.executable.resolve(), args.inventory, args.title, args.fallback_all,
-          args.fallback_answers, args.quiz_answers, args.catalog)
+          args.fallback_answers, args.quiz_answers, args.catalog, args.invitation)

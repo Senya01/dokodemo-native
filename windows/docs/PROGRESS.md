@@ -188,6 +188,15 @@ The room, lamp and contact handlers share the posture wait used by all five acto
 
 The test draws both endpoints of the sliding door and refrigerator with a fixed room camera. For the inner door the sliding door is already open and the camera is at its right limit. These checks cover visible changes in the Windows renderer. They do not establish frame accuracy against the PSP. A due contact prompt has a different owner from these two action timers.
 
+## Invitations after a long pause
+
+The idle timer now dispatches row zero of the room event table. It shares the actor approach and input controller with ordinary conversations. The player has two game minutes to respond. Ignoring the invitation leaves the contact count unchanged. Accepting it runs the active character's callback.
+
+After rebuilding the game media, run `ctest -C Release -R 'invitation-answers$|room-invitations$' --output-on-failure`. These tests use no audio device or window.
+
+* Each of the five `room-invitations` checks starts from a real first-day System save and runs three independent continuations. The component clock advances by 121 minutes. One route ignores the invitation, two routes take different first answers. Each checks activity resumption, a cancelled lesson, the new save and the contact count. The six donor files must remain unchanged.
+* Each `invitation-answers` check replays the interactive options with eight fixed draw policies, including every column in the dog's two procedure tables. The current cold-dictionary fixture executes 16, 24, 22, 50 and 63,200 paths in actor order. The frog's repeated three-way battle choices account for most of them. The test cancels requested editors. These totals count executions, including repeated selections. Random histories and different learned dictionaries can produce other paths.
+
 ## Open coverage
 
 Continuous routes across all characters and optional branches remain unverified. Some special branches remain open. Physical controller input, peer compatibility with a PSP and byte-accurate matching outside individually recorded checks remain unverified. The [Windows build guide](../README.md) describes the checks available with locally prepared media.

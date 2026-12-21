@@ -321,7 +321,7 @@
           "id": "room-time",
           "status": "basic",
           "title": "Calendar, lighting and daily events",
-          "detail": "A Windows run crossed midnight without changing system time. In controlled tests all five actors resume conversations, accept a cancelled lesson and save after a live transition from 23:59 to 00:00.",
+          "detail": "All five actors can invite the player to talk after a long pause. The two-minute prompt supports a reply or expiry. Separate controlled checks resume conversations, cancel a lesson and save across a live transition from 23:59 to 00:00.",
           "evidence": "docs/PROGRESS.md"
         },
         {
