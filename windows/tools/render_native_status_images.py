@@ -44,8 +44,8 @@ def code_badge_svg(code: dict) -> str:
                   matched==len(entries))
 
 
-def text(x, y, value, size=13, color="#edf3f8", end=False):
-    anchor = ' text-anchor="end"' if end else ""
+def text(x, y, value, size=13, color="#edf3f8", end=False, center=False):
+    anchor = ' text-anchor="end"' if end else ' text-anchor="middle"' if center else ""
     return f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}"{anchor}>{escape(value)}</text>'
 
 
@@ -160,7 +160,7 @@ def map_svg(data: dict) -> str:
     svg.append(text(margin, top + 11, f"Release tests · {tests} · local inputs, silent and headless", 15))
     top += 20
     step = 18
-    middle = 627
+    middle = 699
     height = 15 + (1 + len(layout["actors"])) * step
     svg.extend((rectangle(margin, top, middle - margin - gap, height, "#1b242c"),
                 rectangle(middle, top, width - margin - middle, height, "#1b242c")))
@@ -171,21 +171,26 @@ def map_svg(data: dict) -> str:
             rect = rectangle(left + pitch * i, y, size, size, check_colors[state])
             svg.append(f'<g data-layer="test" data-status="{state}"><title>{escape(name)} · {state}</title>{rect}</g>')
 
-    step_x = (middle - margin - gap - 62) // len(layout["columns"])
+    step_x = (middle - margin - gap - 51) // len(layout["columns"])
+    first = margin + 49 + step_x // 2
     for i, column in enumerate(layout["columns"]):
-        svg.append(text(margin + 62 + i * step_x, top + 16, column, 11, "#aec6db"))
+        svg.append(text(first + i * step_x, top + 16, column, 11, "#aec6db", center=True))
     for i, row in enumerate(layout["actors"]):
         y = top + 24 + i * step
         svg.append(text(margin + 8, y + 11, row["title"], 12))
-        test_cells(row["tests"], margin + 70, y, step_x, 13)
+        test_cells(row["tests"], first - 6, y, step_x, 13)
     for i, row in enumerate(layout["other"]):
         y = top + 8 + i * 38
         n = len(row["tests"])
         passed = sum(results[t] == "passed" for t in row["tests"])
         svg.append(text(middle + 8, y + 10, row["title"], 12))
         svg.append(text(width - margin - 8, y + 10, f"{passed}/{n}", 11, "#aec6db", end=True))
-        pitch = min(11, (width - margin - middle - 16) // n)
-        test_cells(row["tests"], middle + 8, y + 16, pitch, pitch - 2)
+        span = width - margin - middle - 16
+        columns = max(1, n if n * 11 <= span else (n + 1) // 2)
+        pitch = min(11, span // columns)
+        for i in range(0, n, columns):
+            test_cells(row["tests"][i:i + columns], middle + 8,
+                       y + 16 + (i // columns) * pitch, pitch, pitch - 2)
     top += height + gap
 
     top = section(top + 11, "Source inventory · static coverage", (

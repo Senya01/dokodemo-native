@@ -21,6 +21,11 @@ struct ResumeDayRoom {
             throw std::runtime_error(room.last_error());
         for (const auto& event:room.departure_events()) {
             const std::string_view name=event.name;
+            if (name=="named-contact-rejected") {
+                for (const auto& [key,value]:event.values) if (std::string_view(key)=="topic")
+                    std::cout<<"Rejected "<<room.conversation_snapshot().serial<<" topic "
+                             <<std::hex<<value<<std::dec<<'\n';
+            }
             if (name=="robo-contact-topic" || name=="named-contact-topic") {
                 int site=0, row=-1, topic=0;
                 for (const auto& [key,value]:event.values) {

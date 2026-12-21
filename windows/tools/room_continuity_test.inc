@@ -10,7 +10,7 @@ struct ContinuousRoom : ResumeDayRoom {
         if (lesson) OpenMenu();
         Step();
         Step(0x2000);
-        unsigned replies=0,messages=0,last_pc=0,editors=0,topic=0,last_topic=0;
+        unsigned replies=0,messages=0,last_pc=0,editors=0,topic=0;
         bool answered=false;
         for (unsigned i=0;i<12000;++i) {
             Step();
@@ -23,10 +23,8 @@ struct ContinuousRoom : ResumeDayRoom {
             }
             if (state.serial<next) continue;
             Require(state.serial==next && state.argument==unsigned(lesson),"Contact owner changed");
-            if (state.topic_pc && state.topic_pc!=last_topic) {
-                last_topic=state.topic_pc;
-                if (!topic) topic=last_topic;
-            }
+            // A declined script can select a new topic in this same contact.
+            if (state.topic_pc) topic=state.topic_pc;
             if (state.message_revealed && !state.message.empty() && state.message_pc!=last_pc) {
                 ++messages;
                 last_pc=state.message_pc;

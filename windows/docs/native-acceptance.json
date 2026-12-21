@@ -410,12 +410,23 @@
           "id": "kana-edit",
           "title": "Keyboards and reading edits",
           "tiles": [
-            "words-editor"
+            "words-editor",
+            "words-notebook"
           ],
-          "expect": "Test layouts, grouped entry, confirm, cancel and reading updates.",
+          "expect": "Test layouts, grouped entry, confirm and cancel. For each companion, teach a converted word, correct the reading in conversation, check the reply and reload the saved memo in a separate process.",
           "tests": [
             "game-reading-editor",
-            "room_word_reading"
+            "room_word_reading",
+            "game-toro-reading-confirmation",
+            "game-robo-reading-confirmation",
+            "game-usagi-reading-confirmation",
+            "game-inu-reading-confirmation",
+            "game-kaeru-reading-confirmation",
+            "game-toro-reading-resume",
+            "game-robo-reading-resume",
+            "game-usagi-reading-resume",
+            "game-inu-reading-resume",
+            "game-kaeru-reading-resume"
           ]
         },
         {

@@ -48,6 +48,7 @@ public:
     unsigned greeting_entry() const;
     unsigned lesson_entry() const;
     unsigned named_contact_entry() const;
+    unsigned reading_entry() const;
     unsigned attention_entry() const;
     bool BeginNamedContact();
     bool TakeContactGreetingReturn();

@@ -1250,7 +1250,7 @@ void CheckRoboDatedContact(PostProfile& room,const dokodemo::recovered::PackageV
              <<", "<<prompts<<" prompts, activity and word memo verified\n";
 }
 
-enum class RoomMenuLesson : unsigned { cancel=0, occupation=3, robot=5, food=8, film=11 };
+enum class RoomMenuLesson : unsigned { cancel=0, occupation=3, robot=5, food=8, film=11, converted=14 };
 
 
 void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageView& font,
@@ -1259,10 +1259,11 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
                          const dokodemo::gameplay::TitleRenderer& keyboard,RoomMenuLesson lesson,unsigned actor,
                          bool greeting_due) {
     constexpr unsigned circle=0x2000, right=0x20, down=0x40, square=0x8000;
-    constexpr unsigned entry[]{0,0x8e05,0x8e05,0x8da4,0x8d2d};
-    Require(actor>0 && actor<std::size(entry),"Invalid menu lesson actor");
+    constexpr unsigned entry[]{0x8dba,0x8e05,0x8e05,0x8da4,0x8d2d};
+    Require(actor<std::size(entry),"Invalid menu lesson actor");
     const auto final_line=[actor](unsigned pc) {
         switch (actor) {
+        case 0:return pc==0x7d5fa || pc==0x7d617;
         case 1:return pc==0x5bea5 || pc==0x5bec3 || pc==0x5beec || pc==0x5bf03 || pc==0x5bf1d;
         case 2:return pc==0x6215c || pc==0x6217a || pc==0x621af ||
                       (pc>=0x9e37 && pc<=0x9e63) || (pc>=0x9695 && pc<=0x96c4);
@@ -1274,6 +1275,11 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
     const auto initial_activity=room.activity_snapshot().serial;
     const auto serial=room.conversation_snapshot().serial+1;
     const bool cancel=lesson==RoomMenuLesson::cancel;
+    const bool converted=lesson==RoomMenuLesson::converted;
+    // The first memo explanation ends with CT2873/2927/246D/2503 = 2
+    // for Toro, Robo, Inu and Kaeru. Usagi also plays the normal farewell.
+    constexpr unsigned memo_end[]{0x466d,0x468e,0x46a3,0x4597,0x4568};
+    bool explained=false;
     unsigned frame=0;
     std::set<unsigned> greetings;
     bool farewell=false;
@@ -1288,6 +1294,10 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
             if(IsContactGreeting(actor,status.message_pc)) {
                 Require(!status.topic_pc && status.argument==1,"Unexpected greeting after lesson began");
                 greetings.insert(status.message_pc);
+            }
+            if(converted && status.message_pc==memo_end[actor]) {
+                Require(!farewell,"Memo explanation was played after farewell");
+                explained=true;
             }
             farewell|=final_line(status.message_pc);
         }
@@ -1319,7 +1329,16 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
                 tap(circle); rest(4);
                 Require(room.teaching_snapshot().picking,"menu lesson did not show the kana group");
                 tap(circle);
-                tap(square); tap(square);
+                if(converted) {
+                    const auto choices=room.teaching_snapshot();
+                    Require(choices.candidate_count==24 && choices.candidates.at(9)=="\x96\xbc" &&
+                            choices.composition=="\x82\xc8","Missing candidate from the initial kana");
+                    tap(0x1000); tap(down); tap(down); tap(right);
+                    Require(room.teaching_snapshot().candidate_index==9,"Wrong conversion candidate");
+                    tap(circle); tap(square);
+                } else {
+                    tap(square); tap(square);
+                }
                 const auto draft=room.teaching_snapshot();
                 written=draft.written; reading=draft.reading;
                 Require(written.size()==2 && reading.size()==2 && !draft.learned_serial,
@@ -1349,9 +1368,13 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
              <<" row="<<record.learned_row<<" written="<<record.learned_written.size()
              <<" reading="<<record.learned_reading.size()<<" followups="<<extra_questions<<'\n';
     Require(editor && resumed,"menu lesson did not return from its editor and start another activity");
-    const unsigned expected_questions=lesson==RoomMenuLesson::food || lesson==RoomMenuLesson::occupation ? 4u : 3u;
+    const unsigned expected_questions=converted || lesson==RoomMenuLesson::food || lesson==RoomMenuLesson::occupation ? 4u : 3u;
+    if(converted) {
+        std::cout<<"Actor "<<actor<<" memo explanation "<<explained<<" separate farewell "<<farewell<<'\n';
+        Require(explained,"Missing the end of the first memo explanation");
+    }
     Require(cancel ? !category && !extra_questions && !farewell && !record.learned_serial
-                   : category && extra_questions==expected_questions && farewell && record.learned_serial==1 &&
+                   : category && extra_questions==expected_questions && farewell==(!converted || actor==2) && record.learned_serial==1 &&
                      record.learned_row==163 && record.learned_written==written && record.learned_reading==reading,
             "Wrong cancellation or learned word result from separate lesson");
     tap(right); rest(22); tap(down); tap(down);
@@ -1368,7 +1391,7 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
     tap(0x4000);
     for (unsigned i=0;i<120 && room.notebook_snapshot().visible;++i) step(0);
     Require(!room.notebook_snapshot().visible,"memo did not return to the room");
-    const auto label=cancel?"cancelled":lesson==RoomMenuLesson::film?"film":lesson==RoomMenuLesson::robot?"robot":
+    const auto label=cancel?"cancelled":converted?"converted":lesson==RoomMenuLesson::film?"film":lesson==RoomMenuLesson::robot?"robot":
                      lesson==RoomMenuLesson::occupation?"occupation":"food";
     std::cout<<"Actor "<<actor<<" separate lesson "<<label
              <<", "<<extra_questions<<" follow-up questions, activity and memo verified\n";
@@ -2032,6 +2055,8 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
     std::cout<<"Usagi, Inu and Kaeru dictionary, source saying selection, diary and cold room load verified\n";
 }
 
+#include "room_reading_slot_test.inc"
+
 int main(int argc, char **argv) try {
     if (argc==3 && std::string_view(argv[2])=="--timed-actions") {
         FirstActivityPhase();
@@ -2101,6 +2126,13 @@ int main(int argc, char **argv) try {
         return CheckNamedIntroduction(argv[1],0,false,4,{},ActorSlotCheck::contact_save);
     if(argc==3 && std::string_view(argv[2])=="--contact-save-read")
         return CheckColdContactSlot(argv[1]);
+    if(argc==4 && (std::string_view(argv[2])=="--session-reading" ||
+                   std::string_view(argv[2])=="--session-reading-cold"))
+        return CheckReadingSlot(argv[1],argv[3],std::string_view(argv[2])=="--session-reading-cold");
+    if(argc==4 && std::string_view(argv[2])=="--reading-lesson-save")
+        return SaveReadingLesson(argv[1],unsigned(std::stoul(argv[3])));
+    if(argc==4 && std::string_view(argv[2])=="--session-toro-lesson")
+        return SaveReadingLesson(argv[1],0,argv[3]);
     if(argc==5 && std::string_view(argv[2])=="--outing-lesson-save") {
         const unsigned actor=unsigned(std::stoul(argv[3]));
         const std::string_view category=argv[4];

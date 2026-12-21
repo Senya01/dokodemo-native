@@ -106,6 +106,37 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_reading_checks_bind_both_addresses_and_all_branches(self):
+        name = "game-toro-reading-confirmation"
+        log = ("Reading correction 4e27 echo c266 one keyboard, three answers, memo row 163 tab 5\n"
+               "Actor 0 reading paths 5 from learned row 163")
+        self.assertEqual(measurements(name, log)["paths"], 5)
+        for bad in (log.replace("4e27", "4e20"), log.replace("c266", "ce00"), log.replace("paths 5", "paths 4"),
+                    log.replace("Actor 0", "Actor 1"), log.replace("tab 5", "tab 13"), log + "\n" + log, ""):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
+    def test_reading_cannot_mix_lessons_actors_or_reversed_transfers(self):
+        name = "game-usagi-reading-resume"
+        rows = [
+            "Actor 2 memo explanation 1 separate farewell 1",
+            "Actor 2 separate lesson converted, 4 follow-up questions, activity and memo verified",
+            "Actor 2 converted word saved with pending reading at 163",
+            "Selection 1 site 63d9c topic 4e74 row -1",
+            "Actor 2 reading topic 4e74 echo c165 answers 3 editor 1 memo row 163 activity 422 uses 0 to 1",
+            "Actor 2 cold memo row 163 confirmed",
+            "Actor 2 lesson, edit and cold memo in separate processes with two six-file transfers",
+        ]
+        log = "\n".join(rows)
+        self.assertEqual(measurements(name, log)["cold_memos"], 1)
+        for bad in (log.replace("Actor 2", "Actor 1", 1), log.replace("farewell 1", "farewell 0"),
+                    log.replace("63d9c", "67fac"), log.replace("activity 422", "activity 0"),
+                    log.replace("echo c165", "echo cb98"), log.replace("uses 0", "uses 1"),
+                    log.replace("editor 1", "editor 2"), "\n".join(rows[:-2] + rows[-2:][::-1]),
+                    "\n".join(rows[1:]), log + "\n" + rows[-1]):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_lesson_paths_require_all_answers_from_the_selected_actor(self):
         name = "game-kaeru-lesson-categories"
         log = "Actor 4 completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0"
@@ -136,6 +167,29 @@ class JournalTests(unittest.TestCase):
                                       ("day 1 contacts 2", "day 1 contacts 1")):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(fragment, replacement, 1))
+
+    def test_ineligible_reading_is_rejected_before_the_same_contact_continues(self):
+        name = "game-inu-room-continuity"
+        lines = ["Actor 3 day 1 contacts 2 hour 11 minute 37"]
+        choices = [("65935", "51d23", 62), ("65935", "5b8a6", 29)]
+        choices += [("67fd1", "654e7", -1)] * 10 + [("6beb5", "8da4", -1)]
+        for i, (site, topic, row) in enumerate(choices, 1):
+            if i == 3:
+                lines += ["Selection 3 site 67fac topic 4d85 row -1", "Rejected 3 topic 4d85"]
+            lines += [f"Selection {i} site {site} topic {topic} row {row}",
+                      f"Contact {i} topic {topic} last 123 messages 2 answers 1 editors 1 completed 1 frame {i}",
+                      f"After contact {i} activity {i} command 368"]
+        lines += ["After save day 1 contacts 14 diary 4 expected 4 resets 1",
+                  "Verified 12 room contacts, diary timer, next-day contact, System saves and cold lesson",
+                  "Verified live midnight, a second-day contact, a cancelled lesson and System save"]
+        log = "\n".join(lines)
+        self.assertEqual(measurements(name, log)["reading_skips"], 1)
+        for bad in (log.replace("Rejected 3 topic 4d85\n", ""), log.replace("Rejected 3", "Rejected 2"),
+                    log.replace("site 67fac", "site 67fd1"), log.replace("Rejected 3 topic 4d85", "Rejected 3 topic 654e7"),
+                    log.replace("Contact 3 topic 654e7", "Contact 3 topic 4d85"),
+                    log.replace("Selection 3 site 67fd1 topic 654e7 row -1", "Selection 3 site 65935 topic 5b8a6 row 29")):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
 
     def test_calendar_requires_both_policies_and_returns_for_each_actor(self):
         name = "game-usagi-catalog"

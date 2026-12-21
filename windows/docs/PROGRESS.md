@@ -160,6 +160,15 @@ The room tests check the choice of callback independently. In the first twelve c
 
 Run `cmake --build <build> --config Release --target post-profile-tests` and `ctest --test-dir <build> -C Release -R '^game-contact-to-save$' --output-on-failure` with local game media configured. In a temporary installation, the first headless process starts the first day with Robo and takes the controlled route to his ordinary lesson. It accepts a new word through the game editor, checks its spelling and reading in the memo, closes the notebook and saves from the System menu. A new process cold-loads that slot, returns to room activity and checks both strings in the live memo. The runner verifies that all six slot files remain byte-identical after loading.
 
+### Reading questions and corrected words
+
+The **Edit** and **Load** columns check different parts of a reading question. Regenerate the local media with the current packer. The four alternate scripts need their reading procedures and associated dictionary filters. Reproduce both columns with `ctest -C Release -R "reading-(confirmation|resume)$" --output-on-failure` in the configured build directory.
+
+* **Edit** runs five responses for each companion using the script and a freshly taught word. It checks confirmation, deferral, cancelling the keyboard, editing again and appending a kana. The accepted correction must reach the reply and the notebook without replacing the spelling.
+* **Load** starts with a keyboard conversion and a System save. The next process takes only the six slot files, corrects the reading through the ordinary room conversation, checks the spoken text and the memo, resumes an activity and saves. A fresh process reads only the resulting six files and checks the confirmed word in the live notebook. Toro has an extra initial process for title and room setup. These offscreen tests use controlled draws after loading so each character reaches the question. They do not measure its frequency in normal play.
+
+The separate Inu continuity test also exercises a declined question. The lesson's reading is already confirmed. Its third contact must reject the reading script, select the ordinary topic, finish that topic and start the next activity. The release reader checks the order and contact number.
+
 ### Free lessons across installations
 
 Run `ctest -C Release -R "^game-(robo|usagi|inu|kaeru)-menu-save$" --output-on-failure` in the configured build directory. Each test teaches a film word from the room menu and saves through System. Only the six slot files move to the second installation. The new process checks row 163 in the live notebook, opens another lesson, waits for the character's greeting, cancels the editor and waits for the next activity. The runner compares the spelling and reading across processes and checks both slots for changes. These are offscreen first-day checks at a controlled game time.

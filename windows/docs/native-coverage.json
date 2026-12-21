@@ -688,7 +688,7 @@
           "id": "words-editor",
           "status": "basic",
           "title": "On-screen layouts and cancel",
-          "detail": "Kana, alternate layout, ABC and digits. Tests cover an empty entry, the 16-character limit and cancel.",
+          "detail": "Kana, alternate layout, ABC and digits. Checks include an empty entry, the 16-character limit and cancel. Each companion can ask about a reading and use the accepted correction in the next reply.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_word_entry.cpp",
@@ -722,7 +722,7 @@
           "id": "words-notebook",
           "status": "basic",
           "title": "Word memo",
-          "detail": "Reading and date tabs, editing a reading, declining and confirming deletion, and reusing the freed slot.",
+          "detail": "Reading and date tabs, editing a reading, declining and confirming deletion, and reusing the freed slot. A cold-load check preserves the spelling and corrected reading for each companion.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_notebook.cpp",

@@ -211,6 +211,14 @@ _SELECTORS = {
     "KAERU": (0x67c6c, 0x29fb, 0x2a0a, 0x25c1),
 }
 
+# Reader, question, correction dialog and the actor's type-2 keyboard.
+_READINGS = {
+    "ROBO":  (0x4e20, 0x4cf9, 0x4c89, 0x492b),
+    "USAGI": (0x4e74, 0x4d44, 0x4cd4, 0x4976),
+    "INU":   (0x4d85, 0x4c55, 0x4be5, 0x4887),
+    "KAERU": (0x4d47, 0x4c17, 0x4ba7, 0x4849),
+}
+
 
 def selector_filters(data, species):
     """Check the common draw order and resolve the actor's three filters."""
@@ -235,7 +243,13 @@ def selector_filters(data, species):
             f"{species} unexpected contact draw")
     lookup(pair+5, primary, False)
     lookup(pair+0x1e, secondary, False)
-    lookup(target(root+0x139, 0)+5, reading, True)
+    reader, question, repair, keyboard = _READINGS[species]
+    require(target(root+0x139, 0) == reader and target(reader+0x21, 1) == question and
+            target(question+0x42, 1) == target(question+0xae, 1) == 0x1488 and
+            target(question+0x79, 1) == repair and target(repair+0x2b, 3) == keyboard and
+            code[repair+0x23:repair+0x2b] == bytes.fromhex("9103009002008002"),
+            f"{species} unexpected reading check or keyboard owner")
+    lookup(reader+5, reading, True)
     day = target(root+0xc0, 1)
     require(day == target(root+0xdf, 1)
             and target(day+0x24, 2) == target(target(root+0x54, 1)+0x16, 2)
@@ -304,6 +318,7 @@ def collect_named_contacts(data, species, rows):
     # Outings have separate ownership and may use F30 in other procedures.
     ordered_lookups = {"ROBO": (0x126e7,), "USAGI": (0x122c3,), "INU": (0x12cfa,),
                        "KAERU": (0x12836,0x1c2dc)}[species]
+    reader, question, repair, _ = _READINGS[species]
 
     def analyze_body(pc):
         commands=instructions(pc)
@@ -319,6 +334,10 @@ def collect_named_contacts(data, species, rows):
                     row["references"][0]["target"]==travel):
                 continue
             if op in (0x20,0x21) or (species=="ROBO" and op==0x8a):
+                # The native reading refresh and keyboard calls were checked
+                # against this script's exact arguments in selector_filters.
+                if (pc==question and at in (question+0x42,question+0xae)) or (pc==repair and at==repair+0x2b):
+                    continue
                 if row["references"][0]["target"]==0xf30:
                     if op!=0x20 or at not in ordered_lookups or code[at+1]!=1 or code[at-3]!=0x99:
                         return None
@@ -395,6 +414,9 @@ def collect_named_contacts(data, species, rows):
 
     # Calendar callbacks and the fallback list are distinct. A ROBO hour
     # callback can also register a later response in the lesson frame.
+    reading_body = analyze(reader)
+    require(reading_body is not None, f"Unresolved {species} reading question")
+    merge(reading_body)
     catalog = event_targets(data,species)
     if species=="ROBO":
         catalog.update(robo_hour_callbacks(data,h))

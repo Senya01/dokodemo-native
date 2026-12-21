@@ -18,6 +18,8 @@
 using namespace dokodemo;
 
 void CheckInuAddress(const gameplay::RoomTalkState&,std::string_view);
+void CheckReadingRoutes(gameplay::RoomTalkState&, const gameplay::ColdRoomActor&,
+                        const recovered::PackageView&, unsigned, const std::filesystem::path&);
 
 namespace {
 void Check(bool ok,const char* why) { if (!ok) throw std::runtime_error(why); }
@@ -437,6 +439,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="invitation") return CheckInvitations(base,base_actor,font,species);
     if(mode=="sleep") return CheckSleepResponses(base,base_actor,font,species);
     if(mode=="categories") return CheckLessonChoices(base,base_actor,font,species);
+    if(mode=="readings") return CheckReadingRoutes(base,base_actor,font,species,game);
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");

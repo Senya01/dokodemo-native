@@ -15,7 +15,7 @@ SELECTORS = {
 def first_series(output, actor):
     """Match each selection to its completion and next activity before the first save."""
     rows = iter(line for line in output.splitlines() if line.startswith(
-        ("Selection ", "Contact ", "After contact ", "After save day ")) or
+        ("Selection ", "Rejected ", "Contact ", "After contact ", "After save day ")) or
         re.match(r"^Actor \d+ day ", line))
 
     def take(expression):
@@ -29,9 +29,18 @@ def first_series(output, actor):
     previous_frame = previous_activity = 0
     catalog = []
     ordinary = 0
+    skipped = 0
     for number in range(1, 14):
         if actor:
+            # The film lesson has a confirmed reading. Inu's third contact
+            # checks it, returns false, then enters the ordinary dispatcher.
+            if actor == 3 and number == 3:
+                take("Selection 3 site 67fac topic 4d85 row -1")
+                take("Rejected 3 topic 4d85")
+                skipped += 1
             site, chosen, row = take(rf"Selection {number} site ([0-9a-f]+) topic ([0-9a-f]+) row (-?\d+)")
+            if actor == 3 and number == 3 and (site, chosen, row) != ("67fd1", "654e7", "-1"):
+                raise ValueError("Missing fallback after the ineligible reading")
         topic, editors, frame = take(
             rf"Contact {number} topic ([0-9a-f]+) last [0-9a-f]+ messages [1-9]\d* answers \d+ "
             r"editors (\d+) completed 1 frame (\d+)")
@@ -65,5 +74,5 @@ def first_series(output, actor):
     if actor:
         if not ordinary or len(set(catalog)) < 2:
             raise ValueError("Expected distinct calendar topics and the ordinary fallback")
-        result.update(catalog_picks=len(catalog), fallback_picks=ordinary)
+        result.update(catalog_picks=len(catalog), fallback_picks=ordinary, reading_skips=skipped)
     return result

@@ -1612,22 +1612,34 @@ void MemoLesson(const std::filesystem::path& dir,const recovered::PackageView& f
     }
 }
 
-// Component entry at the ordinary script's real 4E27 callback. The window
-// check enters through the room menu/Circle and leaves topic selection to it.
+// The selector, initial question, proposal and acknowledgement have
+// distinct source addresses in each actor's script.
 enum class ReadingAnswer { confirm, defer, cancel_edit, retry_edit, append_kana };
 void ReadingQuestion(gameplay::RoomTalkState talk,const recovered::PackageView& font,
                      const std::string& spelling,const std::string& reading,ReadingAnswer answer,
-                     gameplay::RoomWordEntry* keyboard=nullptr) {
+                     gameplay::RoomWordEntry* keyboard=nullptr,unsigned actor=0,
+                     gameplay::ColdRoomActor* body=nullptr) {
+    struct Sites { unsigned select, written, reading, correct, preview, proposed, echo; };
+    static constexpr Sites sites[]{
+        {0x4e27,0x41fd,0x4212,0x4230,0x4287,0x429e,0xc266},
+        {0x4e20,0x4242,0x425f,0x4280,0x42d9,0x42ed,0xcd78},
+        {0x4e74,0x41fa,0x4217,0x423f,0x429f,0x42b5,0xc165},
+        {0x4d85,0x40f0,0x410d,0x4131,0x419b,0x41af,0xcec7},
+        {0x4d47,0x40c2,0x40e0,0x4106,0x4163,0x4177,0xcb98},
+    };
+    Check(actor<std::size(sites),"Unknown reading script");
+    const auto& site=sites[actor];
     auto& words=talk.vocabulary();
     const int row=int(*talk.learned_word_row());
     words.BeginConversation();
-    Check(talk.BeginOrdinaryTopic(0x4e27),"Start ordinary reading question");
+    Check(talk.BeginOrdinaryTopic(site.select),"Start ordinary reading question");
     std::vector<unsigned> asks;
     unsigned last=0,previous_buttons=0,editors=0;
     const std::string edited=answer==ReadingAnswer::append_kana?reading+"\x82\xc8":"1A";
     bool answered=false,saw_written=false,saw_reading=false,saw_echo=false;
     std::vector<unsigned> correction_preview;
     for(unsigned tick=0;tick<9000 && !talk.finished();++tick) {
+        if(body && !body->Advance()) throw std::runtime_error(body->error());
         if(auto bound=talk.random_requested()) {
             Check(*bound!=0,"Unexpected empty draw while checking a learned reading");
             talk.SupplyRandom(0);
@@ -1669,29 +1681,33 @@ void ReadingQuestion(gameplay::RoomTalkState talk,const recovered::PackageView& 
             if(second && talk.answer_cursor()==0) buttons=0x40;
             else { buttons=0x2000; answered=true; asks.push_back(talk.message_pc()); }
         }
-        talk.Step(buttons,true,true,&font);
+        talk.Step(buttons,true,!body || body->command_ready(),&font);
+        if(body) {
+            if(auto cmd=talk.actor_command()) Check(body->Request(*cmd),"Unsupported reading gesture");
+            body->SetMood(talk.mood());
+        }
         previous_buttons=buttons;
         if(!talk.error().empty()) throw std::runtime_error(talk.error());
         if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Unresolved reading question at " + std::to_string(*pc));
         if(talk.message_pc()==last) continue;
         last=talk.message_pc();
-        if(answer==ReadingAnswer::append_kana && (last==0x4287 || last==0x429e)) {
-            const auto& expected=last==0x4287?spelling:edited;
+        if(answer==ReadingAnswer::append_kana && (last==site.preview || last==site.proposed)) {
+            const auto& expected=last==site.preview?spelling:edited;
             Check(talk.text().find(expected)!=std::string_view::npos && words.FieldText(row,2)==reading,
                   "Correction preview did not show the proposed spelling/reading before acceptance");
             correction_preview.push_back(last);
         }
-        if(last==0xc266) {
+        if(last==site.echo) {
             const auto& operands=talk.message_word_operands();
             Check(operands.size()==1 && operands.front().row==row && operands.front().field==2 &&
-                  operands.front().control_pc==0xc268 && operands.front().local==0 &&
+                  operands.front().control_pc==site.echo+2 && operands.front().local==0 &&
                   talk.text().substr(operands.front().offset,operands.front().length)==words.FieldText(row,2),
                   "Reading acknowledgement did not repeat this row's current reading");
             saw_echo=true;
         }
-        if(last==0x41fd || last==0x4212) {
+        if(last==site.written || last==site.reading) {
             Check(talk.message_word_rows()==std::vector<int>{row},"Substitution lost its selected dictionary row");
-            if(last==0x41fd) saw_written=talk.text().find(spelling)!=std::string::npos;
+            if(last==site.written) saw_written=talk.text().find(spelling)!=std::string::npos;
             else saw_reading=talk.text().find(reading)!=std::string::npos;
         }
     }
@@ -1707,8 +1723,8 @@ void ReadingQuestion(gameplay::RoomTalkState talk,const recovered::PackageView& 
     Check(editors==(answer==ReadingAnswer::retry_edit?2u:changed || answer==ReadingAnswer::cancel_edit?1u:0u),"Reading editor count");
     Check(bool(words.FieldInt(row,0)&0x2000)==confirmed,"Reading confirmation flag after answer");
     if(answer==ReadingAnswer::append_kana) {
-        Check(correction_preview==std::vector<unsigned>{0x4287,0x429e} &&
-              asks==std::vector<unsigned>{0x4212,0x4230,0x429e},
+        Check(correction_preview==std::vector<unsigned>{site.preview,site.proposed} &&
+              asks==std::vector<unsigned>{site.reading,site.correct,site.proposed},
               "Unexpected reading editor confirmation or question order");
         gameplay::RoomNotebook memo;
         memo.Open(words,0);
@@ -1720,14 +1736,15 @@ void ReadingQuestion(gameplay::RoomTalkState talk,const recovered::PackageView& 
         const auto* item=memo.selected_item();
         Check(memo.list_ready() && memo.tab()==5 && memo.count()==1 && item && int(item->row)==row &&
               item->written==spelling && item->reading==edited,"Notebook did not read back the corrected row");
-        std::cout<<"4E27 correction: one keyboard, three answers, current field 2 at C266, memo row "<<row<<" tab 5\n";
+        std::cout<<"Reading correction "<<std::hex<<site.select<<" echo "<<site.echo<<std::dec
+                 <<" one keyboard, three answers, memo row "<<row<<" tab 5\n";
     }
     if(!confirmed) words.ChangeMemoReading(row,edited);
     words.BeginConversation();
-    Check(talk.BeginOrdinaryTopic(0x4e27),"Recheck confirmed or edited row");
+    Check(talk.BeginOrdinaryTopic(site.select),"Recheck confirmed or edited row");
     talk.Step(0,true,true,&font);
     Check(talk.finished() && talk.ordinary_rejected() && !talk.random_requested(),
-          "Previously confirmed or edited reading still offered by 4E27");
+          "Previously confirmed or edited reading still offered");
 }
 
 void ClothingStory(gameplay::RoomTalkState talk,const recovered::PackageView& font,std::optional<unsigned> queued,
@@ -4366,6 +4383,28 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
     }
 }
 }
+void CheckReadingRoutes(gameplay::RoomTalkState& talk, const gameplay::ColdRoomActor& actor,
+                        const recovered::PackageView& font, unsigned species, const std::filesystem::path& game) {
+    const std::string written="\x8b\x83\x82\xab", reading="\x82\xc8\x82\xab";
+    std::vector<unsigned> messages,answers;
+    Check(talk.BeginTeaching(),"No free lesson before reading question");
+    FinishTeaching(talk,font,written,reading,{14},messages,answers);
+    Check(talk.finished() && talk.ordinary_source_return() && talk.learned_word_row()==163u &&
+          talk.vocabulary().FieldText(163,1)==written && talk.vocabulary().FieldText(163,2)==reading,
+          "Missing fresh word with distinct spelling and reading");
+    gameplay::RoomWordEntry keyboard;
+    std::string error;
+    if(!keyboard.Load(game/"assets/game/title",error)) throw std::runtime_error(error);
+    unsigned completed=0;
+    for (auto answer:{ReadingAnswer::confirm,ReadingAnswer::defer,ReadingAnswer::cancel_edit,
+                      ReadingAnswer::retry_edit,ReadingAnswer::append_kana}) {
+        auto body=actor;
+        ReadingQuestion(talk,font,written,reading,answer,&keyboard,species,&body);
+        ++completed;
+    }
+    std::cout<<"Actor "<<species<<" reading paths "<<completed<<" from learned row 163\n";
+}
+
 void CheckFallbackRoster(const std::filesystem::path&, const recovered::PackageView&, unsigned,
                          std::string_view mode="first");
 void CheckFriendsIntroduction(const std::filesystem::path&, const recovered::PackageView&);
@@ -4409,6 +4448,8 @@ int main(int argc,char** argv) {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"sleep");
             } else if (operation=="--categories") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"categories");
+            } else if (operation=="--readings") {
+                CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"readings");
             } else {
                 Check(operation=="--fallback-answers" || operation=="--fallback-roster","Unknown room text test");
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),operation=="--fallback-answers"?"answers":"first");

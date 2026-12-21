@@ -19,6 +19,7 @@ RUN = ROOT / "docs/native-run.json"
 def case_layout(tests):
     columns = [
         ("Talk", "resume-talk"), ("Lesson", "resume-lesson"), ("Types", "lesson-categories"),
+        ("Edit", "reading-confirmation"), ("Load", "reading-resume"),
         ("Series", "room-continuity"), ("Dates", "catalog"),
         ("Night", "room-night"), ("Wake", "room-wake"), ("Invites", "room-invitations"),
         ("Letters", "room-letters"), ("Ending", "ending"), ("Answers", "answers"),

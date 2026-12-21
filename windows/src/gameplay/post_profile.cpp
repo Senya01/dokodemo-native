@@ -1896,6 +1896,14 @@ unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNati
                     if (selection.topic_pc) named_hour_topic=minute;
                 }
             } else if (roll<23) {
+                // 11B0 inside each actor's selector draws and marks one word.
+                // An empty result returns false and continues at the fallback.
+                if (talk.supports_ordinary_topic(talk.reading_entry())) {
+                    selection.topic_pc=talk.reading_entry();
+                    site=route.entry+0x139;
+                    break;
+                }
+                // Old media did not include this procedure.
                 auto& vocabulary=talk.vocabulary();
                 const auto count=vocabulary.Candidates(route.reading_filter,0,true);
                 vocabulary.FinishLookup(count ? rng.NextC3234()%count : 0);
@@ -2004,6 +2012,7 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
     }
     if (talk.ordinary_rejected()) {
         if (!robo && !talk.has_contact_catalog()) return stop(talk.named_contact_entry());
+        DepartureEvent("named-contact-rejected", {{"topic",int(conversation.snapshot().topic_pc)}});
         named_hour_topic.reset();
         if (const auto boundary=ChooseNamedTopic(minute,rng)) stop(boundary);
         return;

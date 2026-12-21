@@ -123,8 +123,14 @@ constexpr ActorContactScript contact_scripts[]{
     {0x66058,0x9723,0x601c,0x2508,0x2502,0x6b170,0x6b68a,0x20bb,0x489a,0x4849,0x8715,0x18ba,0x24b5,0x59a6},
 };
 
-// Each actor's startup enables one destination kind. Local media preparation
-// checks these values against the original KSC startup calls.
+// The selector owns the word draw. Only the correction dialog can resume
+// a type-2 keyboard with an existing reading.
+struct ReadingScript { unsigned entry, keyboard_return; };
+constexpr ReadingScript readings[]{
+    {0x4e27,0x4cb7}, {0x4e20,0x4cb9}, {0x4e74,0x4d04},
+    {0x4d85,0x4c15}, {0x4d47,0x4bd7}
+};
+
 // Each actor owns a different script address space. A free lesson can finish
 // after cancellation, an early response, or the full trait conversation.
 struct LessonScript {
@@ -747,7 +753,10 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
     return true;
 }
 
+unsigned RoomTalkState::reading_entry() const { return readings[actor_number_].entry; }
+
 bool RoomTalkState::supports_ordinary_topic(unsigned selected_pc) const {
+    if(selected_pc==reading_entry()) return code_.count(selected_pc)!=0;
     if(robo_greeting_) {
         const auto& callbacks=catalog_callbacks_;
         const bool catalog=callbacks.empty() ? (selected_pc==0x5c7dc || selected_pc==0x5cc52)
@@ -755,7 +764,7 @@ bool RoomTalkState::supports_ordinary_topic(unsigned selected_pc) const {
         return (selected_pc==0x5bdb8 || catalog) && code_.count(selected_pc);
     }
     return code_.count(selected_pc) &&
-           ((!alternate_greeting_ && (selected_pc==0x4e27 || selected_pc==0x89acc || selected_pc==0x7d43a)) ||
+           ((!alternate_greeting_ && (selected_pc==0x89acc || selected_pc==0x7d43a)) ||
             std::find(catalog_callbacks_.begin(),catalog_callbacks_.end(),selected_pc)!=catalog_callbacks_.end());
 }
 
@@ -2081,7 +2090,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
     if(target==contact.keyboard) {
         Require(argc==3 && args[1].kind==Kind::string && args[2].kind==Kind::integer,
                 "Invalid word keyboard arguments");
-        if(args[2].data!=2 || pc_!=0x4cb7) {
+        if(args[2].data!=2 || !ordinary_ || pc_!=readings[actor_number_].keyboard_return) {
             const bool question=friends_introduction_ && (pc_==0xcf85 || pc_==0xd176);
             const bool suffix=actor_number_==0 && ordinary_ && pc_==0x74784 && args[2].data==1;
             Require(args[1].text.empty() && (suffix || (args[2].data==0 && (reserved_word_>=0 || question))),

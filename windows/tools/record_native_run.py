@@ -143,8 +143,45 @@ def elapsed_ms(raw):
     return round(seconds * 1000)
 
 
+def reading_measurements(name, output):
+    actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+    entry = ("4e27", "4e20", "4e74", "4d85", "4d47")[actor]
+    echo = ("c266", "cd78", "c165", "cec7", "cb98")[actor]
+    if name.endswith("-reading-confirmation"):
+        lines = [line for line in output.splitlines() if line.startswith(("Reading correction ", "Actor "))]
+        require(lines == [
+            f"Reading correction {entry} echo {echo} one keyboard, three answers, memo row 163 tab 5",
+            f"Actor {actor} reading paths 5 from learned row 163",
+        ], f"Missing branches or mismatched response for {name}")
+        return {"paths": 5, "answers_on_edit": 3, "editors_on_edit": 1}
+
+    # The four alternate scripts report the named selector. Toro uses
+    # RoomActivityEvent. Both must execute the script and consume field 2.
+    farewell = int(actor == 2)
+    expected = [
+        f"Actor {actor} memo explanation 1 separate farewell {farewell}",
+        f"Actor {actor} separate lesson converted, 4 follow-up questions, activity and memo verified",
+        f"Actor {actor} converted word saved with pending reading at 163",
+    ]
+    if actor:
+        site = ("", "67e73", "63d9c", "67fac", "67da5")[actor]
+        expected.append(f"Selection 1 site {site} topic {entry} row -1")
+    expected += [
+        f"Actor {actor} reading topic {entry} echo {echo} answers 3 editor 1 memo row 163 activity ASC uses 0 to 1",
+        f"Actor {actor} cold memo row 163 confirmed",
+        f"Actor {actor} lesson, edit and cold memo in separate processes with two six-file transfers",
+    ]
+    actual = [re.sub(r" activity [1-9]\d* uses ", " activity ASC uses ", line)
+              for line in output.splitlines() if line.startswith(("Actor ", "Selection "))]
+    require(actual == expected, f"Missing or out-of-order reading, return or cold transfer for {name}")
+    return {"lessons": 1, "followups": 4, "answers": 3, "editors": 1, "resumes": 1,
+            "uses": 1, "saved_slots": 2, "cold_memos": 1}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name.endswith(("-reading-confirmation", "-reading-resume")):
+        return reading_measurements(name, output)
     if name.endswith(("-resume-talk", "-resume-lesson")):
         contacts = re.findall(r"^greetings=([01]) topic=0x[0-9a-f]+ answers=(\d+) editor=([01]) completed=1$",
                               output, re.MULTILINE)
