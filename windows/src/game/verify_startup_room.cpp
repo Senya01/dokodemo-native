@@ -36,7 +36,8 @@ void Await(BootToDisplay& boot, Ready ready, const char* error) {
     Require(ready(), error);
 }
 
-void AdoptToro(BootToDisplay& boot) {
+void AdoptCompanion(BootToDisplay& boot, unsigned actor) {
+    Require(actor<5, "Invalid companion");
     const auto& title = boot.Title();
     const auto panel = [&](unsigned index) { return title.panel() == index && title.interactive(); };
     const auto finish_name = [&] {
@@ -51,6 +52,17 @@ void AdoptToro(BootToDisplay& boot) {
     Press(boot, circle);
     Await(boot, [&] { return panel(2) && title.actor_x(0) == 0; }, "Missing character selection");
     Require(title.selected_actor() == 0, "Expected Toro as the initial selection");
+    // Visit the selected actor through the carousel, keeping each movement and
+    // its completion separate from the input that opens the nickname editor.
+    std::vector<std::uint32_t> prior, current;
+    for (unsigned next=1; next<=actor; ++next) {
+        Require(boot.Screen().CopyPixels(prior), "Missing carousel frame");
+        Press(boot, 0x20);
+        Await(boot, [&] { return panel(2) && title.selected_actor()==next &&
+                                title.actor_visible(next) && title.actor_x(next)==0; },
+              "Selected actor did not reach the center");
+        Require(boot.Screen().CopyPixels(current) && current!=prior, "Static carousel image");
+    }
     Press(boot, circle);
     Await(boot, [&] { return panel(3); }, "Missing nickname editor");
     finish_name();
@@ -76,19 +88,20 @@ void AdoptToro(BootToDisplay& boot) {
     Rest(boot, 24);
     Press(boot, circle);
     Await(boot, [&] { return title.title_complete(); }, "The completed profile did not enter the room");
-    Require(!title.replacing_slot() && title.selected_actor() == 0, "The title did not adopt a new Toro");
-    std::printf("verified_toro_profile at_frame=%u\n", boot.TitleFrame());
+    Require(!title.replacing_slot() && title.selected_actor()==actor, "Title selection changed during adoption");
+    if (!actor) std::printf("verified_toro_profile at_frame=%u\n", boot.TitleFrame());
+    else std::printf("verified_profile actor=%u at_frame=%u\n", actor, boot.TitleFrame());
 }
 }
 
-void VerifyStartupRoom(BootToDisplay& boot) {
+void VerifyStartupRoom(BootToDisplay& boot, unsigned actor) {
     // Keep the room in the midday period while advancing the test's frames.
     // The startup worker still used the Windows clock to initialize the session.
     auto calendar = boot.Calendar();
     calendar[1] = calendar[2] = 0;
     calendar[3] = 12;
     boot.SetUpdateCalendar(calendar);
-    AdoptToro(boot);
+    AdoptCompanion(boot,actor);
 
     unsigned gifts = 0, diaries = 0, previous = 0;
     bool invited = false, bag_closed = false;

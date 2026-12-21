@@ -2,7 +2,9 @@
 #include "game/verify_startup_room.h"
 #include "gameplay/boot_to_display.h"
 #include "gameplay/retail_slot_files.h"
+#include "room_greeting_check.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -10,6 +12,7 @@
 #include <set>
 #include <stdexcept>
 #include <string_view>
+#include <vector>
 
 namespace {
 using namespace dokodemo::gameplay;
@@ -21,7 +24,20 @@ void Require(bool condition, const char* message) {
 
 #include "room_session_controls.inc"
 
-void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, unsigned minutes) {
+// These two branches return true immediately after their last message.
+// Check every displayed line, including the follow-up, instead of asking
+// the player to choose an answer that the script never offers.
+bool Monologue(unsigned actor, unsigned topic, const std::vector<unsigned>& lines) {
+    if (actor==3 && topic==0x654e7)
+        return lines==std::vector<unsigned>{0x2a3a,0x1dc32,0x1dc48,0x1dcb2,0x1dcc9,
+                                             0x1dcee,0x1dd03,0x1dd2f,0x1dd52,0x1dd7b,0xa682};
+    if (actor==4 && topic==0x66058 && lines.size()==7)
+        return (lines[4]==0x3a98c || lines[4]==0x3a9ac) &&
+            lines==std::vector<unsigned>{0x29d5,0x3a8f4,0x3a913,0x3a94e,lines[4],0x3a9c8,0x960a};
+    return false;
+}
+
+void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, unsigned minutes, unsigned actor) {
     const auto slot=install/"savedata"/"UCJS10002000";
     Require(cold==std::filesystem::is_directory(slot),"Unexpected starting slot");
     auto boot=std::make_unique<BootToDisplay>();
@@ -50,7 +66,7 @@ void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, 
     if (cold) {
         Require(boot->Title().title_complete(),"No automatic continuation");
     } else {
-        VerifyStartupRoom(*boot);
+        VerifyStartupRoom(*boot,actor);
         SaveLinkedStayRoom(*boot,step,saves);
         for (unsigned i=0;i<60;++i) step();
     }
@@ -59,8 +75,11 @@ void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, 
     Require(ready() && loads==unsigned(cold),"Room did not resume exactly once");
     const auto bytes=ReadRetailSlot(slot);
     auto clock=boot->Calendar();
-    Require(DecodeRetailUtilityRequest(bytes,RetailSaveProfile{}).profile.SavedAt()==clock &&
-            clock[2]==0 && clock[3]==12,"Unexpected calendar at the saved room");
+    const auto saved=DecodeRetailUtilityRequest(bytes,RetailSaveProfile{}).profile;
+    const auto profile=saved.ReadProfile();
+    Require(saved.SavedAt()==clock && clock[2]==0 && clock[3]==12,"Unexpected calendar at the saved room");
+    Require(profile.actor==actor && profile.player.text()=="AKI" && profile.phone.text()=="123" &&
+            !profile.nickname.text().empty(),"Room save lost the selected character or profile");
     clock[2]=minutes;
     boot->SetUpdateCalendar(clock);
     const auto serial=boot->RoomConversation().serial+1;
@@ -73,9 +92,11 @@ void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, 
         for (int i=0;i<14;++i) step();
     }
     tap(circle);
-    bool editor=false,body=false;
+    bool editor=false;
     unsigned answers=0;
     std::set<unsigned> greetings;
+    std::vector<unsigned> lines;
+    const auto shown=[&](unsigned pc) { return std::find(lines.begin(),lines.end(),pc)!=lines.end(); };
     for (unsigned i=0;i<6000;++i) {
         const auto c=boot->RoomConversation();
         if (c.boundary_pc) {
@@ -86,15 +107,23 @@ void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, 
         Require(c.serial==serial && c.argument==unsigned(lesson),"Contact changed owner");
         if (c.completed) break;
         if (c.message_revealed && !c.message.empty()) {
-            if (c.message_pc>=0x7d445 && c.message_pc<0x7d4cc) {
-                Require(!body && !editor && !c.topic_pc,"Late or mislabelled greeting");
+            if (IsContactGreeting(actor,c.message_pc)) {
+                Require(lines.empty() && !editor && !c.topic_pc,"Late or mislabelled greeting");
                 greetings.insert(c.message_pc);
-            } else if (c.topic_pc) body=true;
+            } else if (c.topic_pc) {
+                if (lines.empty() || lines.back()!=c.message_pc) lines.push_back(c.message_pc);
+            }
         }
         if (c.word_entry_interactive) {
-            const bool teaching=lesson && c.topic_pc==0x8dba && boot->RoomTeaching().menu_result==0;
-            const bool lunch=!lesson && c.topic_pc==0x83569 && answers==2;
-            Require(!editor && (teaching || lunch),
+            static constexpr unsigned entries[]{0x8dba,0x8e05,0x8e05,0x8da4,0x8d2d};
+            const bool teaching=lesson && c.topic_pc==entries[actor] && boot->RoomTeaching().menu_result==0;
+            const bool lunch=!lesson && !actor && c.topic_pc==0x83569 && answers==2;
+            std::cout<<"editor topic=0x"<<std::hex<<c.topic_pc<<std::dec<<" answers="<<answers<<'\n';
+            // Both ROBO prompts call 9405. A cancelled edit returns -1 to the topic.
+            const bool robo_prompt=!lesson && actor==1 && answers==1 &&
+                ((c.topic_pc==0x6260d && shown(0x62623)) ||
+                 (c.topic_pc==0x6203f && shown(0x620df)));
+            Require(!editor && (teaching || lunch || robo_prompt),
                     "Unexpected word editor");
             editor=true;
             tap(square);
@@ -109,7 +138,8 @@ void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, 
              <<" answers="<<answers<<" editor="<<editor<<" completed="<<c.completed<<std::endl;
     Require(c.completed && c.serial==serial && !c.boundary_pc,"Contact did not finish");
     Require(greetings.size()==unsigned(cold || minutes>=5),"Wrong elapsed-time greeting");
-    Require(lesson ? editor && !boot->RoomTeaching().learned_serial : body && answers>0,
+    Require(lesson ? editor && !boot->RoomTeaching().learned_serial :
+            !lines.empty() && (answers || Monologue(actor,c.topic_pc,lines)),
             "The original request was lost after the greeting");
     for (unsigned i=0;i<1800 && !(boot->RoomActivity().serial>activity &&
                                       boot->RoomActivity().started_command);++i) step();
@@ -125,11 +155,13 @@ int main(int argc, char** argv) try {
     std::size_t length=0;
     Require(!getenv_s(&length,audio,sizeof(audio),"DOKODEMO_TEST_AUDIO") &&
             length==sizeof(audio) && std::string_view(audio)=="null","Tests require null audio");
-    Require(argc==4,"Usage: room-contact-tests install talk|lesson before|due|reload");
+    Require(argc==4 || argc==5,"Usage: room-contact-tests install talk|lesson before|due|reload [actor]");
+    const auto actor=argc==5 ? std::stoul(argv[4]) : 0u;
+    Require(actor<5,"Unknown actor");
     const std::string_view action=argv[2], when=argv[3];
     Require(action=="talk" || action=="lesson","Unknown room action");
     Require(when=="before" || when=="due" || when=="reload","Unknown timing");
-    CheckContact(argv[1],action=="lesson",when=="reload",when=="before"?4:when=="due"?5:0);
+    CheckContact(argv[1],action=="lesson",when=="reload",when=="before"?4:when=="due"?5:0,actor);
     return 0;
 } catch (const std::exception& error) {
     std::cerr<<error.what()<<'\n';

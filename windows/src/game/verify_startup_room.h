@@ -2,5 +2,5 @@
 
 namespace dokodemo::gameplay {
 class BootToDisplay;
-void VerifyStartupRoom(BootToDisplay& boot);
+void VerifyStartupRoom(BootToDisplay& boot, unsigned actor=0);
 }

@@ -1,5 +1,6 @@
 #include "gameplay/boot_to_display.h"
 #include "game/verify_startup_room.h"
+#include "room_greeting_check.h"
 #include "gameplay/post_profile.h"
 #include "gameplay/retail_save_slot.h"
 #include "gameplay/retail_slot_files.h"
@@ -1236,15 +1237,6 @@ void CheckRoboDatedContact(PostProfile& room,const dokodemo::recovered::PackageV
 
 enum class RoomMenuLesson { cancel, film, robot };
 
-bool IsContactGreeting(unsigned actor,unsigned pc) {
-    switch (actor) {
-    case 1:return pc==0x5bde2 || pc==0x5bdf9;
-    case 2:return pc==0x620a4 || (pc>=0x9624 && pc<0x967f);
-    case 3:return pc==0x65510 || (pc>=0x9561 && pc<0x9646);
-    case 4:return pc==0x66083 || (pc>=0xa216 && pc<0xa2d5);
-    default:return false;
-    }
-}
 
 void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageView& font,
                          dokodemo::recovered::RngNativeOwner& rng,std::vector<uint8_t>& vram,
