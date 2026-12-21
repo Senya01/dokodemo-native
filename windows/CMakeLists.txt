@@ -109,6 +109,12 @@ if(BUILD_TESTING)
             add_test(NAME game-startup-to-room COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_windows_startup.py"
                 "$<TARGET_FILE:dokodemo-game>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+            add_test(NAME game-startup-audio COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_windows_startup.py"
+                "$<TARGET_FILE:dokodemo-game>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --probe audio)
+            add_test(NAME game-startup-power COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_windows_startup.py"
+                "$<TARGET_FILE:dokodemo-game>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --probe power)
         endif()
 
         add_executable(post-profile-tests tools/post_profile_tests.cpp src/game/verify_startup_room.cpp)
