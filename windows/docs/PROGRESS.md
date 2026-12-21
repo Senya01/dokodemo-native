@@ -73,6 +73,10 @@ The full quick suite is `ctest -C Release -R "^game-(toro|robo|usagi|inu|kaeru)-
 
 These are executions. The same choice sequence can occur under both random inputs. The tests do not establish coverage of arbitrary player histories or all scripts.
 
+### Usagi's long quizzes
+
+`ctest -C Release -R "^game-usagi-quiz-" --output-on-failure` runs the two extended checks. Each starts from the fallback selector for every input sequence. The tests verify each question's choice count and the accepted answer, then require a direct return. The 17-prompt quiz has 294,912 complete questionnaires plus one initial refusal. The 13-prompt quiz has 6,144 plus one refusal. Both the zero and seeded runs completed all 301,058 paths with 5,093,378 answers per run. These figures overlap the quick suite and cover only the two quizzes under the same controlled conditions. Use `ctest -LE extended` to skip this longer pass.
+
 ## Conversation, word memo and protected save
 
 Run `cmake --build <build> --config Release --target post-profile-tests` and `ctest --test-dir <build> -C Release -R '^game-contact-to-save$' --output-on-failure` with local game media configured. In a temporary installation, the first headless process starts the first day with Robo and takes the controlled route to his ordinary lesson. It accepts a new word through the game editor, checks its spelling and reading in the memo, closes the notebook and saves from the System menu. A new process cold-loads that slot, returns to room activity and checks both strings in the live memo. The runner verifies that all six slot files remain byte-identical after loading.

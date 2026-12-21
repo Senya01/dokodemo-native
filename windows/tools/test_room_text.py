@@ -10,7 +10,7 @@ from extract_bpar import BparArchive
 from iso_reader import Region
 
 
-def check(game: Path, executable: Path, inventory: bool, title=False, fallback_all=False, answers=None):
+def check(game: Path, executable: Path, inventory: bool, title=False, fallback_all=False, answers=None, quiz=None):
     data = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     assets = game / "assets/game"
     with TemporaryDirectory(prefix="dokodemo-xft-") as temporary:
@@ -25,6 +25,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             args.append("--fallback-all")
         if answers is not None:
             args.extend(["--fallback-answers", str(answers)])
+        if quiz:
+            args.extend(["--quiz-answers", quiz])
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         result = subprocess.run([executable, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 creationflags=flags)
@@ -42,6 +44,7 @@ if __name__ == "__main__":
     roster = parser.add_mutually_exclusive_group()
     roster.add_argument("--fallback-all", action="store_true")
     roster.add_argument("--fallback-answers", type=int, choices=range(5))
+    roster.add_argument("--quiz-answers", choices=("zero", "seeded"))
     args = parser.parse_args()
     check(args.game.resolve(), args.executable.resolve(), args.inventory, args.title, args.fallback_all,
-          args.fallback_answers)
+          args.fallback_answers, args.quiz_answers)

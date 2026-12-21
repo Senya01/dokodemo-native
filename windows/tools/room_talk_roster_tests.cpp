@@ -12,6 +12,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace dokodemo;
@@ -35,10 +36,13 @@ struct Paths {
     Draws draws;
     bool quiz;
     std::vector<Answers> pending{Answers{}};
+    Answers quiz_choices;
 
     unsigned Target(const Answers& previous,const Answers& prefix,unsigned choices) {
         const auto depth=previous.size();
         Check(choices>0,"Empty interactive answer list");
+        if (!quiz_choices.empty())
+            Check(depth<prefix.size() && choices==quiz_choices.at(depth),"Unexpected quiz answer list");
         if (depth<prefix.size()) {
             Check(prefix[depth]<choices,"Replayed choices changed");
             return prefix[depth];
@@ -138,6 +142,7 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
         if (outcome.empty()) {
             Check(played.size()>=prefix.size() && std::equal(prefix.begin(),prefix.end(),played.begin()),
                   "Answer prefix was not reached");
+            if (!paths.quiz_choices.empty()) Check(played==prefix,"Different quiz sequence");
             if (talk.ordinary_source_return()) outcome="returned";
             else if (talk.ordinary_rejected()) outcome="original refusal";
             else outcome="unfinished";
@@ -166,7 +171,9 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
 } // namespace
 
 void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::PackageView& font,
-                         unsigned species,bool answers) {
+                         unsigned species,std::string_view mode) {
+    const bool answers=mode!="first";
+    const bool full_quiz=mode=="zero" || mode=="seeded";
     constexpr unsigned counts[]{1057,512,490,512,547};
     Check(species<std::size(counts),"Invalid actor number");
     const auto game=dir.parent_path().parent_path().parent_path();
@@ -198,18 +205,49 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     bool complete=true;
     for (auto draws : {Draws::first,Draws::zero,Draws::seeded}) {
         if (answers ? draws==Draws::first : draws!=Draws::first) continue;
+        if (full_quiz && (draws==Draws::zero)!=(mode=="zero")) continue;
         Counts totals;
         for (unsigned rank=0;rank<count;++rank) {
             auto reference=roster;
             const unsigned selected=reference.Consume(rank);
             Paths paths{draws,species==2 && (selected==0x1ccab || selected==0x1c62b)};
             if (paths.quiz) ++totals.quizzes;
+            if (full_quiz) {
+                if (!paths.quiz) continue;
+                // BI 21 choice counts, including the initial invitation.
+                // Recheck the arity at every prompt and play each sequence
+                // from the original selector. No VM snapshots are shared.
+                paths.quiz_choices=selected==0x1ccab ?
+                    Answers{2,2,2,2,2,2,4,3,2,2,2,2,2,3,2,2,2} :
+                    Answers{2,3,2,2,2,2,2,2,2,2,2,2,2};
+                const auto before=totals.direct;
+                const auto run=[&](const Answers& sequence) {
+                    RunPath(base,base_actor,font,species,count,rank,selected,paths,sequence,totals);
+                    Check(totals.runs==totals.direct,"Quiz did not return directly");
+                };
+                run({1}); // Decline the invitation.
+                Answers sequence(paths.quiz_choices.size(),0);
+                for (;;) {
+                    run(sequence);
+                    auto n=sequence.size()-1;
+                    while (n && ++sequence[n]==paths.quiz_choices[n]) {
+                        sequence[n]=0;
+                        --n;
+                    }
+                    if (!n) break;
+                }
+                Check(totals.direct-before==(selected==0x1ccab?294913u:6145u),"Incomplete quiz product");
+                std::cerr << "Quiz " << std::hex << selected << std::dec
+                          << ", complete paths " << totals.direct-before << '\n';
+                continue;
+            }
             for (size_t trial=0;trial<paths.pending.size();++trial)
                 RunPath(base,base_actor,font,species,count,rank,selected,paths,paths.pending[trial],totals);
         }
         std::cerr << "Actor " << species << " "
                   << (answers ? (draws==Draws::zero ? "zero" : "seeded") : "first")
-                  << ", entries " << count << ", trials " << totals.runs << ", direct " << totals.direct
+                  << ", entries " << (full_quiz?totals.quizzes:count) << ", trials " << totals.runs
+                  << ", direct " << totals.direct
                   << ", after retry " << totals.retried << ", answers " << totals.accepted
                   << ", non-first " << totals.alternate << '\n';
         if (species==0 && answers) {

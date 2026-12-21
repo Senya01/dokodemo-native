@@ -209,6 +209,13 @@ if(BUILD_TESTING)
                 --fallback-answers "${actor_id}")
             math(EXPR actor_id "${actor_id} + 1")
         endforeach()
+        foreach(draws IN ITEMS zero seeded)
+            add_test(NAME game-usagi-quiz-${draws} COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>"
+                --quiz-answers "${draws}")
+            set_tests_properties(game-usagi-quiz-${draws} PROPERTIES LABELS "extended" TIMEOUT 2400)
+        endforeach()
     endif()
 
     get_property(windows_tests DIRECTORY PROPERTY TESTS)

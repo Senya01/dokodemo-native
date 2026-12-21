@@ -4359,7 +4359,8 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
     }
 }
 }
-void CheckFallbackRoster(const std::filesystem::path&, const recovered::PackageView&, unsigned, bool=false);
+void CheckFallbackRoster(const std::filesystem::path&, const recovered::PackageView&, unsigned,
+                         std::string_view mode="first");
 void CheckFriendsIntroduction(const std::filesystem::path&, const recovered::PackageView&);
 void CheckFriendsExchange(const std::filesystem::path&, const recovered::PackageView&);
 
@@ -4389,9 +4390,14 @@ int main(int argc,char** argv) {
         lease->known.resize(lease->data.size(),1);
         auto font=recovered::PackageStorage::Attach(lease,lease->data.size());
         if (argc==5) {
-            const bool answers=std::string_view(argv[3])=="--fallback-answers";
-            Check(answers || std::string_view(argv[3])=="--fallback-roster","Unknown room text test");
-            CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),answers);
+            const std::string_view operation=argv[3], arg=argv[4];
+            if (operation=="--quiz-answers") {
+                Check(arg=="zero" || arg=="seeded","Unknown secondary draw policy");
+                CheckFallbackRoster(argv[1],font,2,arg);
+            } else {
+                Check(operation=="--fallback-answers" || operation=="--fallback-roster","Unknown room text test");
+                CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),operation=="--fallback-answers"?"answers":"first");
+            }
             return 0;
         }
         if (argc==4) {
