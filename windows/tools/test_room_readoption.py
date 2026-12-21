@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("test", type=Path, help="freshly built post-profile-tests")
+    parser.add_argument("test", type=Path, help="freshly built room-readoption-tests")
     parser.add_argument("package", type=Path, help="locally prepared Windows game package")
     parser.add_argument("slot", type=Path, help="completed Toro save directory with a learned word")
     args = parser.parse_args()
@@ -27,13 +27,13 @@ def main():
         install = Path(directory)
         shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
         result = subprocess.run(
-            [test, install, "--replacement-slot", slot],
+            [test, install, slot],
             creationflags=subprocess.CREATE_NO_WINDOW, timeout=480,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )
     sys.stdout.buffer.write(result.stdout)
     if result.returncode:
-        print(f"post-profile-tests exited with 0x{result.returncode:08X}")
+        print(f"room-readoption-tests exited with 0x{result.returncode:08X}")
     return int(result.returncode != 0)
 
 

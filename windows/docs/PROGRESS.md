@@ -74,7 +74,7 @@ The test prepares day-three checkpoints in temporary slots. It advances the test
 
 The headless test opens the empty room and checks the previous Pokepi's word memo. It returns to the title, checks the two cancellation paths, adopts Robo, and saves through the System menu. An independent cold loader opens both the inherited word and the friend card. The local Toro donor must be a completed stay with a lesson in row 163. The test adds a controlled friend card to a temporary copy.
 
-Configure the Windows CMake build with local media and `-DOKODEMO_GAME_DEPARTED_TEST_SLOT=<UCJS10002000 directory>`, build `post-profile-tests`, then run `ctest --test-dir <build> -C Release -R '^game-readoption$' --output-on-failure`. CTest sets the null audio mode and the runner creates a temporary installation next to the prepared package.
+Configure the Windows CMake build with local media and `-DOKODEMO_GAME_DEPARTED_TEST_SLOT=<UCJS10002000 directory>`, build `room-readoption-tests`, then run `ctest --test-dir <build> -C Release -R '^game-readoption$' --output-on-failure`. CTest sets the null audio mode and the runner creates a temporary installation next to the prepared package.
 
 ## Outings and return to the room
 

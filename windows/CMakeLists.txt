@@ -138,9 +138,12 @@ if(BUILD_TESTING)
         endif()
         set(DOKODEMO_GAME_DEPARTED_TEST_SLOT "" CACHE PATH "Local completed Toro slot for the new adoption test")
         if(DOKODEMO_GAME_DEPARTED_TEST_SLOT)
+            add_executable(room-readoption-tests tools/room_readoption_tests.cpp)
+            configure_cpp(room-readoption-tests)
+            target_link_libraries(room-readoption-tests PRIVATE dokodemo-win32)
             add_test(NAME game-readoption COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_readoption.py"
-                "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+                "$<TARGET_FILE:room-readoption-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
                 "${DOKODEMO_GAME_DEPARTED_TEST_SLOT}")
         endif()
         set(DOKODEMO_GAME_OUTING_TEST_SLOT "" CACHE PATH "Local Toro slot with a learned word for the outing routes")

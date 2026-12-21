@@ -1,3 +1,28 @@
+// Keep replacement and departed-room startup on their own test stack.
+#include "gameplay/boot_to_display.h"
+#include "gameplay/profile_date.h"
+#include "gameplay/retail_save_slot.h"
+#include "gameplay/retail_slot_files.h"
+#include "gameplay/room_save_owners.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <string_view>
+#include <vector>
+
+namespace {
+void Require(bool value, const char* message) {
+    if (!value) throw std::runtime_error(message);
+}
+
+#include "room_departed_check.inc"
+
 int CheckReplacementSlot(const std::filesystem::path& install,const std::filesystem::path& source) {
     using namespace dokodemo::gameplay;
     namespace fs=std::filesystem;
@@ -223,4 +248,17 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
             "Cold notebook did not open the inherited card or changed the slot");
     std::cout<<"Cold notebook reopened both the inherited word and friend card\n";
     return 0;
+}
+}
+
+int main(int argc, char** argv) try {
+    char audio[5]{};
+    std::size_t length=0;
+    Require(!getenv_s(&length,audio,sizeof(audio),"DOKODEMO_TEST_AUDIO") &&
+            length==sizeof(audio) && std::string_view(audio)=="null","Tests require null audio");
+    Require(argc==3,"Usage: room-readoption-tests install completed-slot");
+    return CheckReplacementSlot(argv[1],argv[2]);
+} catch (const std::exception& error) {
+    std::cerr<<error.what()<<'\n';
+    return 1;
 }

@@ -105,7 +105,6 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_day_resume_test.inc"
 #include "room_final_day_test.inc"
 #include "room_toro_stay_test.inc"
-#include "room_replacement_slot_test.inc"
 #include "room_meeting_test.inc"
 void FirstActivityPhase() {
     using namespace dokodemo::gameplay;
@@ -1957,8 +1956,6 @@ int main(int argc, char **argv) try {
         return CheckRecordExchange(argv[1],argv[3],unsigned(std::stoul(argv[4])),unsigned(std::stoul(argv[5])),
                                    mode,gate,BadShiritoriMove::none,true);
     }
-    if (argc==4 && std::string_view(argv[2])=="--replacement-slot")
-        return CheckReplacementSlot(argv[1],argv[3]);
     if (argc==4 && std::string_view(argv[2])=="--expired-stay-slot")
         return CheckExpiredStay(argv[1],argv[3]);
     if (argc==4 && std::string_view(argv[2])=="--named-extended-days-slot")
