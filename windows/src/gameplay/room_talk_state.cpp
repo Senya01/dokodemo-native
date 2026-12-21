@@ -666,7 +666,7 @@ bool RoomTalkState::supports_ordinary_topic(unsigned selected_pc) const {
         return (selected_pc==0x5bdb8 || selected_pc==0x5c7dc || selected_pc==0x5cc52) && code_.count(selected_pc);
     return (selected_pc==0x4e27 || selected_pc==0x89acc || selected_pc==0x7d43a ||
             selected_pc==0x810a0 || selected_pc==0x8121c || selected_pc==0x82bfa || selected_pc==0x8304e ||
-            (selected_pc>=0x846ab && selected_pc<=0x85439)) && code_.count(selected_pc);
+            selected_pc==0x83569 || (selected_pc>=0x846ab && selected_pc<=0x85439)) && code_.count(selected_pc);
 }
 
 bool RoomTalkState::BeginOrdinaryTopic(unsigned selected_pc,bool queued) {
@@ -686,17 +686,21 @@ bool RoomTalkState::BeginOrdinaryTopic(unsigned selected_pc,bool queued) {
     return true;
 }
 
-bool RoomTalkState::BeginRoboContactGreeting() {
-    if(!robo_greeting_ || phase_!=Phase::done || ordinary_ || !code_.count(0x5bdc3)) return false;
-    StartTopic(0x5bdc3);
-    robo_contact_greeting_=true;
+bool RoomTalkState::BeginContactGreeting() {
+    const unsigned entry=robo_greeting_ ? 0x5bdc3 : 0x7d4cc;
+    if(alternate_greeting_ || phase_!=Phase::done || ordinary_ ||
+       contact_greeting_!=ContactGreeting::idle || !code_.count(entry)) return false;
+    StartTopic(entry);
+    contact_greeting_=ContactGreeting::playing;
     columns_=9;
     rows_=4;
     return true;
 }
 
-bool RoomTalkState::TakeRoboContactGreetingReturn() {
-    return std::exchange(robo_contact_greeting_return_,false);
+bool RoomTalkState::TakeContactGreetingReturn() {
+    if (contact_greeting_!=ContactGreeting::returned) return false;
+    contact_greeting_=ContactGreeting::idle;
+    return true;
 }
 
 bool RoomTalkState::BeginScheduledRoomEvent(unsigned event, std::uint32_t midnight, ScheduledProgress progress) {
@@ -849,7 +853,7 @@ void RoomTalkState::ReleaseOrdinaryFrontier() {
     frontier_.reset();
     selected_fallback_={};
     indirect_topic_=0;
-    robo_contact_greeting_=false;
+    contact_greeting_=ContactGreeting::idle;
     locals_.clear(); stack_.clear(); callers_.clear(); blocks_.clear();
     control_resumes_.clear();
     phase_ = Phase::done;
@@ -3259,11 +3263,12 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         case 0x31: {
             if(callers_.empty()) {
                 if(executing_child_) { phase_=Phase::done; return; }
-                if(robo_contact_greeting_) {
-                    Require(site==0x5be18 && result_.kind==Kind::truth && result_.data,
-                            "Unexpected Robo contact greeting return");
-                    robo_contact_greeting_=ordinary_=false;
-                    robo_contact_greeting_return_=true;
+                if(contact_greeting_==ContactGreeting::playing) {
+                    Require(site==(robo_greeting_ ? 0x5be18u : 0x7d4e4u) &&
+                            result_.kind==Kind::truth && result_.data,
+                            "Unexpected contact greeting return");
+                    ordinary_=false;
+                    contact_greeting_=ContactGreeting::returned;
                     phase_=Phase::done;
                     return;
                 }
@@ -3767,7 +3772,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                             (unsigned(v.data)==outing_snapshot_->kind || (outing_returning_ && !v.data)),
                             "Invalid outing scene request");
                     outing_scene_request_=unsigned(v.data);
-                } else if(service.data==36 && (excursion_ || ScheduledFarewell() || robo_contact_greeting_ ||
+                } else if(service.data==36 && (excursion_ || ScheduledFarewell() || contact_greeting_==ContactGreeting::playing ||
                            (robo_greeting_ && ordinary_ && site==0x350f3)) && v.kind==Kind::nil)
                     result_={Kind::integer,int(outing_period_)};
                 else if(service.data==12 && excursion_ && (site==0x13249 || site==0x133a3) &&

@@ -328,7 +328,7 @@
           "id": "room-contact",
           "status": "basic",
           "title": "Ordinary conversation",
-          "detail": "Greeting, topic selection, answers, dialogue, farewell and return to activity. Multiple consecutive contacts were verified.",
+          "detail": "Toro resumes conversations and lessons after the five-minute greeting and a cold load. The lunch prompt can open the food editor. Repeated contacts and returns to activity have dedicated checks.",
           "evidence": "docs/PROGRESS.md"
         },
         {

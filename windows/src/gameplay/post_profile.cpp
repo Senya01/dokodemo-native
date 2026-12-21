@@ -1840,7 +1840,7 @@ void PostProfile::Data::OpenTopic(const RoomEventSelection& selection) {
             {"boundary",int(selection.boundary_pc)}});
     }
     if (selection.greeting) {
-        conversation.Boundary(0x7d4cc);
+        if (!talk.BeginContactGreeting()) conversation.Boundary(0x7d4cc);
     } else if (selection.topic_pc) {
         conversation.Play(*selection.topic_pc);
         const bool started = *selection.topic_pc == 0x8dba ? talk.BeginTeaching()
@@ -1860,7 +1860,7 @@ unsigned PostProfile::Data::BeginRoboTopic(unsigned minute, recovered::RngNative
     actor.SetMood(0);
     // 678D2 has a separate greeting when CT CADF is five minutes old.
     if (SignedTimeOperand(minute)-SignedTimeOperand(robo_cleanup_minute)>=5)
-        return talk.BeginRoboContactGreeting() ? 0 : 0x5bdc3;
+        return talk.BeginContactGreeting() ? 0 : 0x5bdc3;
     return StartRoboTopicSelection(minute,rng);
 }
 
@@ -1967,7 +1967,7 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
     };
     if (const auto pc=talk.ordinary_frontier()) return stop(*pc);
     if (talk.ordinary_active()) return;
-    if (talk.TakeRoboContactGreetingReturn()) {
+    if (talk.TakeContactGreetingReturn()) {
         if (const auto boundary=StartRoboTopicSelection(minute,rng)) stop(boundary);
         return;
     }
@@ -2010,6 +2010,12 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
 void PostProfile::Data::UpdateConversation(unsigned minute, unsigned period, recovered::RngNativeOwner& rng) {
     if (auto pc = talk.ordinary_frontier()) {
         conversation.Boundary(*pc);
+        return;
+    }
+    if (talk.TakeContactGreetingReturn()) {
+        OpenTopic(topics.ResumeAfterGreeting(clock[5],clock[4],minute,rng,
+            [&] { return talk.vocabulary().FirstContactSpecial(); },
+            [&] { talk.vocabulary().BeginConversation(); }));
         return;
     }
     if (talk.ordinary_rejected()) {

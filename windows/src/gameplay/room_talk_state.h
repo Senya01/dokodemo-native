@@ -36,11 +36,11 @@ class RoomTalkState {
 public:
     bool Load(const std::filesystem::path& post_profile,const AcceptedProfile& profile,std::string& error);
     bool BeginOrdinaryTopic(unsigned selected_pc,bool queued=false);
-    bool BeginRoboContactGreeting();
+    bool BeginContactGreeting();
     unsigned named_contact_entry() const;
     unsigned attention_entry() const;
     bool BeginNamedContact();
-    bool TakeRoboContactGreetingReturn();
+    bool TakeContactGreetingReturn();
     struct ScheduledProgress {
         unsigned contacts, diary_count;
         std::uint32_t adoption_minute;
@@ -477,7 +477,8 @@ private:
     bool LoadNamedGreeting(const std::filesystem::path& dir,const AcceptedProfile& profile,std::string& error);
     bool robo_greeting_=false;
     unsigned actor_number_=0;
-    bool robo_contact_greeting_=false, robo_contact_greeting_return_=false;
+    enum class ContactGreeting { idle, playing, returned };
+    ContactGreeting contact_greeting_=ContactGreeting::idle;
     void StartTopic(unsigned pc);
     void AdvanceBalloon(const recovered::PackageView& font);
     void AppendUnit(std::string_view unit,const recovered::PackageView& font);

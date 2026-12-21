@@ -94,6 +94,14 @@ if(BUILD_TESTING)
         configure_cpp(post-profile-tests)
         target_link_libraries(post-profile-tests PRIVATE dokodemo-win32)
         add_test(NAME game-post-profile COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+        add_executable(room-contact-tests tools/room_contact_tests.cpp src/game/verify_startup_room.cpp)
+        configure_cpp(room-contact-tests)
+        target_link_libraries(room-contact-tests PRIVATE dokodemo-win32)
+        foreach(action IN ITEMS talk lesson)
+            add_test(NAME game-toro-resume-${action} COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_resume_contact.py"
+                "$<TARGET_FILE:room-contact-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${action}")
+        endforeach()
         add_test(NAME game-toro-ending COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_toro_ending.py"
             "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")

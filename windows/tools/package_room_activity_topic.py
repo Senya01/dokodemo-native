@@ -49,6 +49,13 @@ def project_topic_bodies(data, rows):
     teaching=(0x8dba,0x8af9,0x8a57,0x87f8,0x7fe9,0x7f28,0x7b32,0x7c8b,0x71f6,0x715e,0x8134,0x8895,0x8947,0x89b6,0x4dd5,0x4414,0x3fad,0x4182,0x6abe,0x3e19,0xbfe)
     starts=[r['code_offset'] for r in rows if r['opcode']==0x30]
     ranges.extend((s,starts[starts.index(s)+1]) for s in teaching)
+    # 899BB runs the greeting before either a lesson or an ordinary topic.
+    # Its last-contact minute is a script cell, reset when the script loads.
+    require(struct.unpack_from("<I", data, h.constant_start+4*0xe1f2)[0] == 0x20000000 and
+            code[0x899e9:0x899ed] == b"\x21" + (0x7d4cc).to_bytes(3, "little"),
+            "Unexpected Toro contact clock or greeting call")
+    for greeting in (0x7d4cc, 0x7d445, 0x25b2):
+        ranges.append((greeting, starts[starts.index(greeting)+1]))
     # 8DFB1 calls the shared action-6 owner. Event 2 reads G98A2[2].
     _, callback = scheduled_room_row(data, h)
     scheduled = (0x89883, 0x8940d, 0x1a44, 0x1ed8, 0x89434, 0x89257, 0x8927e,

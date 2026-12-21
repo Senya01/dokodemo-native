@@ -34,6 +34,12 @@ With local media configured, build the Release target `post-profile-tests` and r
 
 Run `cmake --build <build> --config Release --target dokodemo-game` and `ctest --test-dir <build> -C Release -R '^game-startup-to-room$' --output-on-failure`. This test is registered when the local media directory also contains the prepared decoder. It copies the newly built executable to an isolated installation with links to the local media, sends input to the title and room controllers, and renders only to memory. The game's worker opens all nine modules, then the verifier checks the first visible RGB frame. The route enters all seven profile fields, accepts Toro, closes the gift list and verifies that his first independent room activity finishes and schedules its pause. The room clock is held at midday inside the test.
 
+## Toro's first contact after loading
+
+Run `ctest -C Release -R "^game-toro-resume-(talk|lesson)$" --output-on-failure` in a Windows test build with local media and null audio. The tests drive the room controller with buttons and an in-game clock. Each action runs at four and five minutes after the last contact, and in a new process given only the six files from System Save. The script resets its contact timer when loaded.
+
+The four-minute controls skip the greeting. Both five-minute and both cold runs show it once before the requested action. In the five-minute conversation Toro asks about lunch, accepts two replies and opens the food editor. Cancelling an empty editor returns to the room. All six paths require a new activity and leave the saved files unchanged. The checks use a November first-day room at noon and locally prepared media.
+
 ## Ordinary conversation roster
 
 The test selects each original fallback entry with a fresh controlled state. It picks the first answer and cancels word entry if offered. Each run verifies that the actual selector chose the expected entry before checking for a room return. A return after a retry means that the script declined the selected topic and the dispatcher chose another.

@@ -47,14 +47,14 @@ def ordinary_question_filters(data):
     require(code[0x2b79] == 0x99 and code[0x2b7c:0x2b83] == bytes.fromhex("84 86 20 03 b0 11 00"),
             "Wrong gesture lookup arguments")
     filters.append(int.from_bytes(code[0x2b7a:0x2b7c], "little"))
-    # The occupation lesson passes one predicate to 92E2. Its two follow-up
-    # nouns are ordinary display-word lookups with distinct fallbacks.
-    require(code[0x1d6c8] == 0x99 and code[0x1d6cb:0x1d6d0] == bytes.fromhex("20 01 e2 92 00"),
-            "Wrong occupation teaching predicate owner")
-    filters.append(int.from_bytes(code[0x1d6c9:0x1d6cb], "little"))
+    # Occupation and lunch both pass a teaching predicate to 92E2.
+    for pc in (0x1d6c8, 0x8372b):
+        require(code[pc] == 0x99 and code[pc+3:pc+8] == bytes.fromhex("20 01 e2 92 00"),
+                "Wrong teaching predicate owner")
+        filters.append(int.from_bytes(code[pc+1:pc+3], "little"))
     # Display-word lookups with a primary filter and a fallback string.
     for pc in (0x1d726, 0x1d73b, 0x55f3a, 0x66008, 0x3f113, 0x2e373, 0x75293, 0x3aedb,
-               0x59de4, 0x59df9, 0x59e0e, 0x2031d, 0x810ae, 0x810c3, 0x8122a, 0x8543e, 0x85453,
+               0x59de4, 0x59df9, 0x59e0e, 0x2031d, 0x810ae, 0x810c3, 0x8122a, 0x83677, 0x8543e, 0x85453,
                0x57ff5, 0x653a6, 0x653bb, 0x6dc41, 0x5a92e, 0x5db24, 0x5db39, 0x77844, 0x5f303, 0x3494a):
         require(code[pc] == 0x99 and code[pc+3:pc+5] == b"\x84\x88"
                 and code[pc+8:pc+16] == bytes.fromhex("84 87 86 20 06 8c 12 00"),
@@ -136,6 +136,8 @@ def project_word_reuse(data, rows):
              (0x66d5f,0x66ebb),
              # Scheduled morning conversation, its prelude and the two-string choice.
              (0x82bfa,0x82cb0), (0x8304e,0x830aa), (0x823b6,0x823fc), (0x2945,0x2962),
+             # The lunchtime prompt may open the contextual food editor.
+             (0x83569,0x83947),
              # November conversations about voices in the grass and autumn colours.
              (0x810a0,0x8121c), (0x8121c,0x812e3),
              # The nuisance-call story changes Toro's mood only on the second answer.

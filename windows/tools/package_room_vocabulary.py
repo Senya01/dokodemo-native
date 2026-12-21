@@ -80,7 +80,8 @@ def project(script, dictionary, *, robo=False, alternate=None):
         exclusions = (0x7d71,0x7d80)
     else:
         common_filters, common_exclusions = common_topic_vocabulary(script)
-        filters = sorted({*FILTERS, *common_filters, 0x286A})
+        # 25B2 selects one of three greeting word groups using the current period.
+        filters = sorted({*FILTERS, *common_filters, 0x286A, 0x289D, 0x28C0, 0x28D3})
         exclusions = sorted({0xD01B, 0xD04F, 0xD074, 0xD08B, 0xDE6F}.union(common_exclusions))
     if robo or alternate:
         species = "ROBO" if robo else next(name for name, layout in ALTERNATE_LAYOUTS.items() if layout==alternate)

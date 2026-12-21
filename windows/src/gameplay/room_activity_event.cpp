@@ -213,6 +213,8 @@ void RoomActivityEvent::ResetMessageDay(std::uint32_t minute) {
 void RoomActivityEvent::ResumeDay(std::uint32_t registered_minute) {
     if (stage_!=Stage::introduction) throw std::logic_error("Unexpected resumed topic dispatcher");
     first_day_=registered_minute/1440;
+    // CT E1F2 starts at zero on script load. Only room cleanup (8D940)
+    // writes the time, so the first resumed contact can include a greeting.
     stage_=Stage::idle;
 }
 
