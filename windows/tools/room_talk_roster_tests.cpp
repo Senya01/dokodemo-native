@@ -26,6 +26,8 @@ enum class Draws { first, zero, seeded };
 struct Counts {
     unsigned direct{}, refused{}, retried{}, runs{}, accepted{}, alternate{}, quizzes{};
     std::set<unsigned> toro_reactions, robo_prompts;
+    std::set<unsigned> suffix_outputs;
+    unsigned suffix_cancels{}, suffix_retries{}, split_words{};
     unsigned joined_lines{};
 };
 
@@ -39,7 +41,7 @@ struct Paths {
     std::vector<Answers> pending{Answers{}};
     Answers quiz_choices;
 
-    unsigned Target(const Answers& previous,const Answers& prefix,unsigned choices) {
+    unsigned Target(const Answers& previous,const Answers& prefix,unsigned choices,bool repeated_suffix=false) {
         const auto depth=previous.size();
         Check(choices>0,"Empty interactive answer list");
         if (!quiz_choices.empty())
@@ -53,6 +55,9 @@ struct Paths {
         if (draws!=Draws::first &&
             (!quiz || std::count_if(previous.begin(),previous.end(),[](unsigned n){return n!=0;})<3)) {
             for (unsigned alt=1;alt<choices;++alt) {
+                // NEKO 74935 goes back to the same five options. Traverse
+                // that edge once per path, then exercise both ways out.
+                if (repeated_suffix && alt==1) continue;
                 Check(pending.size()<4096,"Unexpected branch count for one fallback entry");
                 auto path=previous;
                 path.push_back(alt);
@@ -70,10 +75,24 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
     unsigned message=0,lines=0,editors=0,action=0,previous_buttons=0;
     bool first_draw=!paths.catalog,answered=false;
     Answers played;
+    unsigned suffix_questions=0,suffix_choice=0;
+    std::string expected_suffix;
+    const bool split_word=paths.catalog && species==0 && selected==0x86cd6 && paths.draws==Draws::seeded;
+    const std::string first_half="A\x82\xc8",second_half="B\x82\xabZ";
+    bool first_seen=false;
     recovered::RngNativeOwner sample;
     sample.ApplyInitializerTimeT32(20261221+rank+5000*species,1,"Room fallback secondary draws");
     std::string outcome;
     try {
+        if (split_word) {
+            auto& words=talk.vocabulary();
+            const int row=words.ReserveWord();
+            Check(row==163,"Expected the first free row for the split-word fixture");
+            words.InitializeReserved(row,first_half+second_half,"\x82\xc8\x82\xab");
+            words.WriteNumber(row,12,2);
+            Check(words.AcceptReserved(row) && words.CountMatches(0xe027)==1,
+                  "Missing eligible compound for 86CD6");
+        }
         if (paths.catalog)
             Check(talk.BeginOrdinaryTopic(selected),"Missing catalog root");
         else
@@ -94,15 +113,27 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             if (talk.word_entry_requested()) {
                 ++editors;
                 if (paths.catalog && species==1) counts.robo_prompts.insert(selected);
-                talk.FinishWordEntry("","");
+                if (paths.catalog && species==0 && selected==0x74a19 && paths.draws==Draws::seeded) {
+                    expected_suffix="\x82\xc9";
+                    talk.FinishWordEntry(expected_suffix,expected_suffix);
+                } else talk.FinishWordEntry("","");
             }
             unsigned buttons=0;
             if (talk.answer_interactive() && !answered && !previous_buttons) {
-                const auto target=paths.Target(played,prefix,unsigned(talk.answer_options().size()));
+                const bool suffix=paths.catalog && species==0 && selected==0x74a19 && message==0x74903;
+                const auto target=paths.Target(played,prefix,unsigned(talk.answer_options().size()),
+                                               suffix && suffix_questions>0);
                 if (talk.answer_cursor()!=target) buttons=0x40;
                 else {
                     buttons=0x2000;
                     answered=true;
+                    if (suffix) ++suffix_questions;
+                    if (paths.catalog && species==0 && selected==0x74a19 && message==0x747a4) {
+                        Check(talk.answer_options().size()==5,"Suffix menu lost an option");
+                        if (suffix_questions) ++counts.suffix_retries;
+                        suffix_choice=target+1;
+                        expected_suffix=target<3 ? talk.answer_options()[target] : std::string{};
+                    }
                     played.push_back(target);
                 }
             }
@@ -124,6 +155,25 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             if (talk.message_pc()!=message) {
                 message=talk.message_pc();
                 ++lines;
+                if (paths.catalog && species==0 && selected==0x74a19) {
+                    if (message==0x74895) {
+                        Check(suffix_choice==5 && editors && expected_suffix.empty(),"Bad custom suffix cancellation");
+                        ++counts.suffix_cancels;
+                    } else if (message==0x74986) {
+                        Check(!expected_suffix.empty() && talk.text().find(expected_suffix)!=std::string::npos,
+                              "Accepted suffix missing from Toro's reply");
+                        counts.suffix_outputs.insert(suffix_choice);
+                    }
+                }
+                if (split_word && message==0x86dd6) {
+                    Check(talk.text().find(first_half)!=std::string::npos,"Wrong initial substring");
+                    first_seen=true;
+                }
+                if (split_word && message==0x86e06) {
+                    Check(first_seen && talk.text().find(second_half)!=std::string::npos,
+                          "The two-argument substring dropped the rest of the word");
+                    ++counts.split_words;
+                }
                 if (paths.draws==Draws::seeded &&
                     ((species==1 && selected==0x3e73c && message==0x3e7a8) ||
                      (species==3 && selected==0x1b1fb && message==0x1b2ac))) {
@@ -219,7 +269,9 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         if (!topics.Load(dir,gameplay::RoomTopicTable::Actor(species),profile.packed_birthday,error))
             throw std::runtime_error(error);
         entries=topics.Callbacks();
-        Check(species==1 && entries.size()==113,"Incomplete actor catalog");
+        Check((species==1 && entries.size()==113) ||
+              (species==0 && entries.size()==141 && std::set<unsigned>(entries.begin(),entries.end()).size()==137),
+              "Incomplete actor catalog");
     }
     const auto count=catalog ? unsigned(entries.size()) : roster.CandidateCount();
     bool complete=true;
@@ -279,6 +331,15 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         if (catalog && species==1)
             Check(totals.robo_prompts.count(0x6260d) && totals.robo_prompts.count(0x62741),
                   "Missing word prompt in the first-day catalog");
+        if (catalog && species==0) {
+            std::cerr << "Suffix outputs " << totals.suffix_outputs.size() << ", cancelled " << totals.suffix_cancels
+                      << ", retry menus " << totals.suffix_retries << ", split words " << totals.split_words << '\n';
+            const bool custom=draws==Draws::seeded;
+            Check((totals.split_words!=0)==custom,"Split-word and empty-lookup cases did not differ");
+            Check(totals.suffix_outputs.count(1) && totals.suffix_outputs.count(2) && totals.suffix_outputs.count(3) &&
+                  totals.suffix_outputs.count(5)==unsigned(custom) && (totals.suffix_cancels>0)==!custom &&
+                  totals.suffix_retries,"Missing preset, custom answer, cancellation or retry");
+        }
         if (!catalog && draws==Draws::seeded && (species==1 || species==3))
             Check(totals.joined_lines==(species==1?3u:1u),"A joined message path was skipped");
         complete=complete && totals.direct+totals.retried+totals.refused==totals.runs &&

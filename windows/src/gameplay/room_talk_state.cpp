@@ -434,6 +434,9 @@ bool RoomTalkState::Load(const std::filesystem::path& dir,const AcceptedProfile&
         pool_[0xa207]=farewell_word_;
         nickname_=p.nickname.text(); player_=p.player.text();
         if(!vocabulary_.Load(dir,p,error) || !fallback_list_.Load(dir,error) || !traits_.Load(dir,error)) return false;
+        RoomTopicTable catalog;
+        if (!catalog.Load(dir,RoomTopicTable::Actor::toro,p.packed_birthday,error)) return false;
+        catalog_callbacks_=catalog.Callbacks();
         global_arrays_[0x243f].resize(6);
         global_arrays_[0x243f][0]={Kind::integer,0}; // 8E166, initial room selector.
         if(code_.count(0x13219)) LoadOutings(dir);
@@ -692,9 +695,9 @@ bool RoomTalkState::supports_ordinary_topic(unsigned selected_pc) const {
             : std::find(callbacks.begin(),callbacks.end(),selected_pc)!=callbacks.end();
         return (selected_pc==0x5bdb8 || catalog) && code_.count(selected_pc);
     }
-    return (selected_pc==0x4e27 || selected_pc==0x89acc || selected_pc==0x7d43a ||
-            selected_pc==0x810a0 || selected_pc==0x8121c || selected_pc==0x82bfa || selected_pc==0x8304e ||
-            selected_pc==0x83569 || (selected_pc>=0x846ab && selected_pc<=0x85439)) && code_.count(selected_pc);
+    return !alternate_greeting_ && code_.count(selected_pc) &&
+           (selected_pc==0x4e27 || selected_pc==0x89acc || selected_pc==0x7d43a ||
+            std::find(catalog_callbacks_.begin(),catalog_callbacks_.end(),selected_pc)!=catalog_callbacks_.end());
 }
 
 bool RoomTalkState::BeginOrdinaryTopic(unsigned selected_pc,bool queued) {
@@ -1519,8 +1522,9 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
              (ref.data==(robo_greeting_?0x59ae:0x59a6) && pc_==(robo_greeting_?0x67606u:0x896efu) &&
               value.data>=3 && value.data<=10)))
         scheduled_stay_writes_[ref.data==(robo_greeting_?0x59ae:0x59a6)]=unsigned(value.data);
-    else if(robo_greeting_ && ordinary_ && ref.kind==Kind::global_ref && ref.data==0x17 &&
-            (pc_==0x56bd3 || pc_==0x56a4c || pc_==0x56a08)) {
+    else if(ordinary_ && ref.kind==Kind::global_ref && ref.data==0x17 &&
+            ((robo_greeting_ && (pc_==0x56bd3 || pc_==0x56a4c || pc_==0x56a08)) ||
+             (actor_number_==0 && (pc_==0x74823 || pc_==0x74975 || pc_==0x74b8c)))) {
         Require(value.kind==Kind::string,"Invalid conversation speech suffix");
         suffix_=std::move(value.text);
     }
@@ -1704,7 +1708,8 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         phase_=Phase::done; indirect_topic_=0;
         return;
     }
-    if(target==0xf30 && (excursion_ || (ordinary_ && ((actor_number_==4 && pc_==0x1c2e1) ||
+    if(target==0xf30 && (excursion_ || (ordinary_ && ((actor_number_==0 && pc_==0x11cf5) ||
+                                                   (actor_number_==4 && pc_==0x1c2e1) ||
                                                    (robo_greeting_ && pc_==0x126ec))))) {
         Require(argc==1 && args[0].kind==Kind::constant_ref,"Invalid KSC ordered word lookup");
         result_={Kind::integer,vocabulary_.FirstOutingMatch(args[0].data)};
@@ -1770,12 +1775,14 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         result_={Kind::integer,*room_day_};
         return;
     }
-    if(scheduled_room_event_==3 && target==(source?0x1ebcu:robo_greeting_?0x1ea7:0x1ea6) &&
-       (pc_==(source?0x1f4eu:robo_greeting_?0x1f39u:0x1f38u) || (source && argc==0))) {
-        Require(!argc && calendar_minute_,"Invalid last-day elapsed time request");
+    const bool elapsed_question=actor_number_==0 && ordinary_ && target==0x1ea6 &&
+                                (pc_==0x874ec || pc_==0x8789d);
+    if(elapsed_question || (scheduled_room_event_==3 && target==(source?0x1ebcu:robo_greeting_?0x1ea7:0x1ea6) &&
+       (pc_==(source?0x1f4eu:robo_greeting_?0x1f39u:0x1f38u) || (source && argc==0)))) {
+        Require(!argc && calendar_minute_ && (!elapsed_question || adoption_minute_),"Missing elapsed time operand");
         // GAME20(3) is the adoption clock. 1EA6 subtracts its midnight,
         // divides the signed minute difference by 1440, and adds one.
-        const int adoption=ScriptInteger(scheduled_progress_.adoption_minute);
+        const int adoption=ScriptInteger(elapsed_question ? *adoption_minute_ : scheduled_progress_.adoption_minute);
         const auto elapsed=ScriptInteger(*calendar_minute_-unsigned(adoption-adoption%1440));
         result_={Kind::integer,elapsed/1440+1};
         return;
@@ -1948,7 +1955,8 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
                 "Invalid word keyboard arguments");
         if(args[2].data!=2 || pc_!=0x4cb7) {
             const bool question=friends_introduction_ && (pc_==0xcf85 || pc_==0xd176);
-            Require(args[2].data==0 && args[1].text.empty() && (reserved_word_>=0 || question),
+            const bool suffix=actor_number_==0 && ordinary_ && pc_==0x74784 && args[2].data==1;
+            Require(args[1].text.empty() && (suffix || (args[2].data==0 && (reserved_word_>=0 || question))),
                     "Unsupported word keyboard owner");
         }
         auto destination=Dereference(args[0]);
@@ -3592,8 +3600,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 const auto time=Pop();
                 Require(time.kind==Kind::calendar_time,"Expected a KSC time for the weekday");
                 result_={Kind::integer,(time.data/1440+5)%7}; // BOOT 692BC–69340.
-            } else if(id==0x52 && argc==3) {
-                const auto length=Pop(),start=Pop();
+            } else if(id==0x52 && (argc==3 || argc==2)) {
+                const auto length=argc==3 ? Pop() : Value{};
+                const auto start=Pop();
                 auto value=Pop();
                 Require(value.kind==Kind::string && start.kind==Kind::integer &&
                         (length.kind==Kind::integer || length.kind==Kind::nil),"Invalid KSC substring operands");

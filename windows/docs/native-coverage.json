@@ -328,7 +328,7 @@
           "id": "room-contact",
           "status": "basic",
           "title": "Ordinary conversation",
-          "detail": "Toro resumes conversations and lessons after the five-minute greeting and a cold load. The lunch prompt can open the food editor. Repeated contacts and returns to activity have dedicated checks.",
+          "detail": "Toro and Robo load all 137 and 113 distinct catalog callbacks respectively. Controlled tests cover alternate answers and scripted refusals. Sustained room sessions check twelve contacts, a cancelled lesson, a save and the next day. Dictionary and relationship variants remain open.",
           "evidence": "docs/PROGRESS.md"
         },
         {

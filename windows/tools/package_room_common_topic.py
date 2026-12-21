@@ -648,17 +648,26 @@ def collect(data):
     flow_ops = ops | {0x12,0x13,0x25,-1,0x4e,0x67,0x81,0x82,0x8a,0x91,0x95,0xc2,0xc3,0xc4,
                       0xbc,0xc5,0xc8,0xc9,0xd0,0xd2,0xd4,0xe0,0xe1,0xf4,0xf5}
 
-    for raw in candidates:
+    # Calendar, day class, month and clock entries can run alongside D090.
+    # The first day and five hand-reviewed prompts are projected separately.
+    catalog=event_targets(data,"NEKO")
+    separate={0x846ab,0x848f9,0x84b63,0x84d7a,0x84e93,0x84f41,0x8506d,0x8528b,0x85439}
+    helpers={0x11129,0x111d5,0x11222,0x112fd,0x114a8,0x114e6,0x1173e,0x11787,
+             0x117f2,0x11810,0x11a79,0x11ab9,0x7476f,0x7479c,0x7d98f,0x7f71e}
+    additional=(catalog-separate-carried.keys()) | helpers
+    catalog_calls=calls | helpers | {0xf30,0x2246,0x2254,0x22f5,0x2945,0x2b74,0x4929,0x13412}
+    for raw in (*candidates,*sorted(additional)):
         pc = raw & 0x0fffffff
+        is_catalog=pc in additional
         block, commands = body(pc)
         if selected.get(pc)==block:
             continue
         local_filters, local_phrases = set(), set()
         for i, r in enumerate(commands):
             op, at = r["opcode"], r["code_offset"]
-            if op not in flow_ops:
+            if op not in flow_ops and not (is_catalog and op in (0x83,0xb3,0xb8,0xb9,0xd1)):
                 break
-            if op in (0x20,0x21) and r["references"][0]["target"] not in calls:
+            if op in (0x20,0x21) and r["references"][0]["target"] not in (catalog_calls if is_catalog else calls):
                 break
             if op == 0x25 and (code[at+3]!=0 or struct.unpack_from("<H",code,at+1)[0]
                                not in (0x29c6,0x29ca,0x75f6)):
@@ -666,9 +675,11 @@ def collect(data):
             if op == 0x8b:
                 service, argc = code[at+1:at+3]
                 if (service,argc) not in ((0x22,2),(0x23,0),(0x11,1),(0x63,2),(0x52,3)) and not (
-                    service==0x21 and 1<=argc<=10
+                    service==0x21 and 1<=argc<=10 or pc==0x86cd6 and (service,argc) in ((0x53,1),(0x52,2))
                 ):
                     break
+            if op in (0x94,0x95) and pc in (0x7479c,0x74a19) and code[at+1:at+3]==b"\x17\0":
+                continue
             if op == 0x94 and struct.unpack_from("<H",code,at+1)[0] not in (0x15,0x16,0x59a3):
                 break
             if op == 0x95 and struct.unpack_from("<H",code,at+1)[0] not in (0x3dd2,0x59a8,0x59af,0x59b6):
@@ -679,7 +690,7 @@ def collect(data):
             if op != 0x99:
                 continue
             ct, = struct.unpack_from("<H",code,at+1)
-            if ct in (0x2446,0x2873):
+            if ct in (0x2446,0x2873) or (ct==0x243f and pc in (0x11b96,0x11c39)):
                 continue
             if i+1<len(commands) and code[r["end"]-28:r["end"]-25]==bytes.fromhex("8b6302"):
                 _, terms=table(data,h.constant_start,ct)
@@ -704,6 +715,8 @@ def collect(data):
                     strings[offset]=data[start:data.index(0,start,h.pool_end)]
                 # A phrase array may also serve as 128C's spelling exclusions.
                 excludes.add(ct)
+    for pc in additional:
+        require(selected.get(pc)==body(pc)[0], f"Unresolved NEKO catalog function {pc:X}")
     return selected, strings, tuple(sorted(filters)), tuple(sorted(excludes))
 
 

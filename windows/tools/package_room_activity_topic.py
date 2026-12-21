@@ -6,6 +6,7 @@ from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
 from package_room_secondary_topics import project_secondary_topics
+from package_room_activity_event import event_targets
 from package_room_common_topic import common_topic_exclusions, phrase_entries, project_common_topic, table
 from package_room_trait_topic import project_trait_topic
 from package_room_teaching_category import project_teaching_category
@@ -83,6 +84,7 @@ def project_topic_bodies(data, rows):
     reuse,reuse_strings=project_word_reuse(data,rows)
     blocks.update(reuse)
     strings.update(reuse_strings)
+    require(event_targets(data, "NEKO") <= blocks.keys(), "Incomplete Toro room catalog")
     return blocks, strings
 
 

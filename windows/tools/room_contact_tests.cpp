@@ -25,7 +25,14 @@ void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, 
     const auto slot=install/"savedata"/"UCJS10002000";
     Require(cold==std::filesystem::is_directory(slot),"Unexpected starting slot");
     auto boot=std::make_unique<BootToDisplay>();
-    const std::array<std::uint8_t,16> initial{0xea,0x07,11,0,30,0,12};
+    std::array<std::uint8_t,16> initial{0xea,0x07,11,0,30,0,12};
+    if (cold) {
+        const auto date=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{}).profile.SavedAt();
+        for (unsigned i=0;i<6;++i) {
+            initial[2*i]=std::uint8_t(date[6-i]);
+            initial[2*i+1]=std::uint8_t(date[6-i]>>8);
+        }
+    }
     Require(boot->Initialize() && boot->InitializeClock(initial,168) &&
             boot->MountDataArchive(install/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP") &&
             boot->PrepareTitle(),"Room startup failed");

@@ -77,6 +77,14 @@ These are executions. The same choice sequence can occur under both random input
 
 `ctest -C Release -R "^game-usagi-quiz-" --output-on-failure` runs the two extended checks. Each starts from the fallback selector for every input sequence. The tests verify each question's choice count and the accepted answer, then require a direct return. The 17-prompt quiz has 294,912 complete questionnaires plus one initial refusal. The 13-prompt quiz has 6,144 plus one refusal. Both the zero and seeded runs completed all 301,058 paths with 5,093,378 answers per run. These figures overlap the quick suite and cover only the two quizzes under the same controlled conditions. Use `ctest -LE extended` to skip this longer pass.
 
+### Toro's calendar and day catalog
+
+The 118 rows at 88A23 reference 141 choices, with 137 distinct callbacks. Rebuild local media for this revision. The packer follows the rows and checks the procedure bodies. The native dispatcher reads the same callback list as the selector.
+
+`game-toro-catalog` exercises each choice directly. With zero draws, 651 paths completed and six returned a scripted refusal. With seeded draws, 720 completed and five refused. The second fixture supplies a mixed-width five-character word to 86CD6 and checks both halves in the dialogue. For 74A19 it enters a custom speech suffix and checks the reply. The zero-draw fixture cancels that editor. Both check three presets and one trip back through the retry menu. The test stops expanding the retry cycle after that trip. Acceptance of linked travel and other dictionary states remains separate.
+
+`game-toro-room-continuity` creates a first-day slot from the title, plays twelve contacts, cancels the lesson, saves, advances a day and repeats a contact and a lesson before another save and cold boot. In the fixed first-day sequence the tenth talk must enter and complete 85A28. This is the regression for the missing callback that formerly stopped the room. All input and display work runs offscreen.
+
 ### Robo's calendar and day catalog
 
 The 72 rows selected at 665DE contain 113 callback targets, including the choices inside indirect rows. The earlier package contained only two of those targets. Regenerate the local media with the current packer before testing. The RRI7 loader checks every callback against the game's event table and loads the thirteen secondary reactions of the hourly procedure. The two word prompts at 6260D and 62741 now reach the actual editor.

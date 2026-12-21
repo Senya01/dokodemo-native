@@ -102,6 +102,11 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_resume_contact.py"
                 "$<TARGET_FILE:room-contact-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${action}")
         endforeach()
+        add_test(NAME game-toro-room-continuity COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
+            "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" 0
+            --toro "$<TARGET_FILE:room-contact-tests>")
+        set_tests_properties(game-toro-room-continuity PROPERTIES LABELS "extended" TIMEOUT 4800)
         add_test(NAME game-toro-ending COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_toro_ending.py"
             "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
@@ -205,11 +210,13 @@ if(BUILD_TESTING)
         add_test(NAME game-room-talk-roster COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --fallback-all)
-        add_test(NAME game-robo-catalog COMMAND "${Python3_EXECUTABLE}" -B
-            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
-            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --catalog 1)
         set(actor_id 0)
         foreach(actor IN ITEMS toro robo usagi inu kaeru)
+            if(actor_id LESS 2)
+                add_test(NAME game-${actor}-catalog COMMAND "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
+                    "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --catalog "${actor_id}")
+            endif()
             add_test(NAME game-${actor}-answers COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>"

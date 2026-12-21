@@ -440,7 +440,8 @@ void BoundaryCalls(const std::filesystem::path& dir,const Font& font) {
         if(i) after_yes.CheckNote(i,"");
     }
     FixtureDirectory fixture;
-    for(const char* name:{"toro-introduction.bin","neko-vocabulary.bin","toro-fallback-list.bin","toro-trait-labels.bin","toro-outings.bin"})
+    for(const char* name:{"toro-introduction.bin","neko-vocabulary.bin","toro-fallback-list.bin","toro-trait-labels.bin",
+                          "toro-outings.bin","toro-room-events.bin"})
         std::filesystem::copy_file(dir/name,fixture.Add(name));
     std::ifstream input(dir/"toro-topics.bin",std::ios::binary);
     std::vector<unsigned char> image{std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>{}};
