@@ -1,0 +1,114 @@
+#include "gameplay/boot_to_display.h"
+#include "gameplay/title_bgm.h"
+#include "gameplay/title_effects.h"
+#include "platform/audio_ffmpeg_win32.h"
+#include "startup_runtime_win32.h"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <iostream>
+#include <stdexcept>
+#include <thread>
+
+namespace {
+using namespace dokodemo;
+using namespace dokodemo::gameplay;
+using namespace std::chrono_literals;
+using Path = std::filesystem::path;
+
+void check(bool valid, const char* message) {
+    if (!valid) throw std::runtime_error(message);
+}
+
+void check_reveal(const Display& display, unsigned frame) {
+    // Recorded original bounds, in LCD coordinates with exclusive right and bottom.
+    struct Sample { unsigned frame, left, top, right, bottom; };
+    static constexpr Sample samples[] = {
+        {360,480,272,0,0}, {361,212,108,267,163}, {365,175,71,304,200},
+        {370,129,25,350,246}, {375,83,0,396,272}, {380,37,0,442,272}, {400,0,0,480,272},
+    };
+    for (const auto& sample : samples) {
+        if (sample.frame != frame) continue;
+        std::vector<std::uint32_t> scanout;
+        check(display.CopyPixels(scanout), "No reveal scanout");
+        unsigned left=480, top=272, right=0, bottom=0;
+        for (unsigned y=0; y<272; ++y) {
+            for (unsigned x=0; x<480; ++x) {
+                if (!(scanout.at(480*y+x) & 0xffffff)) continue;
+                left=std::min(left,x);
+                top=std::min(top,y);
+                right=std::max(right,x+1);
+                bottom=std::max(bottom,y+1);
+            }
+        }
+        std::cout << "Reveal " << frame << " bounds " << left << ' ' << top << ' ' << right << ' ' << bottom << '\n';
+        check(left==sample.left && top==sample.top && right==sample.right && bottom==sample.bottom,
+              "Unexpected title reveal");
+    }
+}
+
+void test_transition(StartupCoordinator& session, BootToDisplay& boot, const Path& root) {
+    TitleBgm music(session, root / "assets/audio");
+    TitleEffects effects(root / "assets/audio");
+    check(music.Prepare(0) && music.Prepare(1) && !music.Playing(), "Track preparation or initial silence");
+    std::array<unsigned,2> submissions{};
+    unsigned played = 0;
+    check(boot.TitleFrame() == 0, "Startup handed off after the first frame");
+    for (unsigned display = 37; display <= 620; ++display) {
+        const auto buttons = display >= 512 && display < 515 ? 0x2000u : 0u;
+        check(boot.AdvanceTitle(buttons, effects.CharacterVoicePlaying()), "Title advance");
+        check_reveal(boot.Screen(), display);
+        const auto sounds = boot.RequestedEffects();
+        for (int sequence : {4,0,1,2,3,5,6,7,8,9,10,11}) {
+            if (sounds & (1u << sequence)) {
+                check(effects.Play(sequence), "Title sound did not play");
+                played |= 1u << sequence;
+            }
+        }
+        if (boot.Title().bgm_fade_requested()) check(music.FadeOut(), "Menu music fade");
+        const int bank = boot.RequestedMusic();
+        if (bank >= 0) {
+            std::cout << "Music " << bank << " at display " << display << '\n';
+            check(bank <= 1 && submissions[bank] == 0, "Unexpected or repeated title music");
+            check(music.Start(bank) && music.Playing(), "Requested music did not start");
+            submissions[bank] = display;
+        }
+        check(music.DuckForCharacter(boot.Title().duck_bgm()), "Character mix");
+        if (display < 393) check(!music.Playing(), "Playback before title request");
+        if (display == 510) check(boot.Title().panel() == 0 && boot.Title().interactive(), "Select Menu");
+    }
+    check(submissions == std::array<unsigned,2>{393,585}, "Unexpected title or guide event");
+    check(played && music.Playing() && boot.Title().panel() == 2 && boot.Title().interactive(),
+          "Pokepi selection with music and confirmation sound");
+    music.Stop();
+    check(!music.Playing(), "Track remains active");
+}
+}
+
+int wmain(int argc, wchar_t** argv) try {
+    using namespace dokodemo;
+    using namespace std::chrono_literals;
+    check(argc == 2 && audio::Win32Player::UsesNullOutput(), "Need the null audio backend and game directory");
+    const Path root = std::filesystem::canonical(argv[1]);
+    check(!std::filesystem::exists(root / "savedata"), "Use a fresh install for the title test");
+    const auto decoder = root / "decoder";
+    StartupRuntimeOptions options{(root / "assets/iso").wstring()};
+    options.atrac_decoder_factory = audio::LoadFfmpegAtracDecoder(
+        decoder / "avcodec-63-2756d4fffb772585dcdece87427716a4.dll",
+        decoder / "avutil-61-e540ec7976bbd26a4a94dc737be3001c.dll");
+    StartupRuntimeStatus status;
+    auto session = StartupCoordinator::Create(options, status);
+    check(session && status && session->Start(), "Startup worker");
+    const auto deadline = std::chrono::steady_clock::now() + 30s;
+    while (!session->BootDisplay() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(2ms);
+    auto boot = session->BootDisplay();
+    check(bool(boot), "Boot timeout");
+    test_transition(*session, *boot, root);
+    check(bool(session->Close()) && !std::filesystem::exists(root / "savedata"), "Shutdown");
+    return 0;
+} catch (const std::exception& e) {
+    std::cerr << e.what() << '\n';
+    return 1;
+}

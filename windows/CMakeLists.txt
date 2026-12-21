@@ -116,6 +116,11 @@ if(BUILD_TESTING)
         add_test(NAME game-logo-sequence COMMAND startup-logo-sequence-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}/assets/game/title")
         if(EXISTS "${DOKODEMO_GAME_TEST_MEDIA_DIR}/decoder")
+            add_executable(title-transition-tests tools/title_transition_tests.cpp)
+            configure_cpp(title-transition-tests)
+            target_compile_definitions(title-transition-tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+            target_link_libraries(title-transition-tests PRIVATE dokodemo-win32)
+            add_test(NAME game-title-transition COMMAND title-transition-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
             add_test(NAME game-startup-to-room COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_windows_startup.py"
                 "$<TARGET_FILE:dokodemo-game>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
