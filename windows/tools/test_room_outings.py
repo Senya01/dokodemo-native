@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from room_outing_cases import EXTRA_OUTINGS
+from test_slot_recovery import FILES, require, snapshot
 
 
 def run_named(test, package, jobs, roofs):
@@ -66,20 +67,33 @@ def run_additional(test, package, jobs, actor):
                 print(f"{actor} {label} exited with 0x{result.returncode:08X}", flush=True)
             return result.returncode == 0
 
+        lessons = {}
         for category in ("occupation", "food"):
             if not show(category, launch(category, "--outing-lesson-save", str(number), category)):
                 return 1
+            lessons[category] = snapshot(root / category / slot)
+            require(lessons[category].keys() == set(FILES), "Incomplete outing lesson")
 
         def play(case):
             scene, blocked = case
             lesson = "food" if scene in food and not blocked else "occupation"
             option = "--ineligible-outing-slot" if blocked else "--additional-outing-slot"
-            return launch(f"scene-{scene}-{lesson}", option, root / lesson / slot, str(scene))
+            # Slot reads also hold the parent directory's exclusive lock.
+            # Keep each worker's input separate from its System save.
+            folder = f"scene-{scene}-{lesson}"
+            source = root / folder / "input" / slot.name
+            shutil.copytree(root / lesson / slot, source)
+            require(snapshot(source) == lessons[lesson], "Outing slot copy changed the lesson")
+            result = launch(folder, option, source, str(scene))
+            require(snapshot(source) == lessons[lesson], "Outing test changed its input slot")
+            return result
 
         cases = [(scene, False) for scene in scenes] + [(scene, True) for scene in food]
         with ThreadPoolExecutor(max_workers=jobs) as workers:
             passed = sum(show(f"destination {scene} {'refusal' if blocked else 'trip'}", result)
                          for (scene, blocked), result in zip(cases, workers.map(play, cases)))
+        for lesson, expected in lessons.items():
+            require(snapshot(root / lesson / slot) == expected, "Original outing lesson changed")
         print(f"{actor} completed {passed}/{len(cases)} additional outing checks")
         return int(passed != len(cases))
 
