@@ -161,6 +161,13 @@ def measurements(name, output):
                 "Verified live midnight, a second-day contact, a cancelled lesson and System save" in output,
                 f"Missing contact or rollover checks for {name}")
         return {"consecutive_contacts": int(match.group(1)), "live_midnights": 1}
+    if name.endswith("-lesson-categories"):
+        actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+        rows = re.findall(r"^Actor (\d+) completed lessons (\d+) alternatives (\d+) paths (\d+) "
+                          r"answers (\d+) errors (\d+)$", output, re.MULTILINE)
+        require(rows == [(str(actor), "19", "614", "633", "5496", "0")],
+                f"Missing or incomplete lesson paths for {name}")
+        return {"categories": 18, "redo": 1, "alternatives": 614, "paths": 633, "answers": 5496}
     if name.endswith(("-room-wake", "-sleep-replies")):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         if name.endswith("-sleep-replies"):

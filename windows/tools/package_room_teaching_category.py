@@ -1,25 +1,70 @@
-"""Project NEKO's category questions and responses for learning a new word."""
+"""Project the category and follow-up questions for free word lessons."""
 from bisect import bisect_left
 
 from iso_reader import require
 from ksc_format import parse_code, parse_header
 
 
-# Exact KSC function entries. Stop at the next decoded function (some endings
-# jump back to a question instead of ending in a linear return instruction).
-_QUESTIONS = (
-    0x3E19, 0x77F8, 0x3CB7, 0x5B1F, 0x6102,  # opening and category ASK
-    0x8108, 0x746B, 0x733A, 0x7237, 0x8161, 0x71A1, 0x4BE4, 0x43E0,
-    0x5AF8, 0x594F, 0x586C, 0x59E3, 0x58CC,  # action direction and subtype
-    0x5845, 0x570B, 0x564D, 0x57AB, 0x56B8,  # type and number of participants for category 16
-    0x5E9B, 0x5E00, 0x5C65, 0x5BE6, 0x5D67, 0x5D07,  # place type, organization and shop subtypes
-    0x6066, 0x600F,  # food subtype question and row update
-)
-_PERSON = (
-    0x49DE, 0x004E, 0x0046, 0x42E1, 0x42FE, 0x4335, 0x43A8, 0x43C3,
-    0x50CD, 0x4F77, 0x4E50, 0x502E, 0x4F24, 0x519C, 0x50F4,
-)
-_WORD = (0x6ABE, 0x6970, 0x68DE, 0x6A3D, 0x67E8)
+# Each actor has its own category selector, subtype dispatcher, personal
+# details dialogue, display-name reader, keyboard, menu labels and follow-up.
+_CATEGORIES = {
+    "NEKO":  (0x77f8, 0x7b32, 0x49de, 0x497a, 0x4929, 0x3cb7, 0x8161),
+    "ROBO":  (0x7845, 0x7b7d, 0x49e0, 0x497c, 0x492b, 0x3ca1, 0x81ac),
+    "USAGI": (0x7845, 0x7b7d, 0x4a2b, 0x49c7, 0x4976, 0x3cdc, 0x81ac),
+    "INU":   (0x77d6, 0x7b14, 0x493c, 0x48d8, 0x4887, 0x3cd0, 0x814b),
+    "KAERU": (0x7763, 0x7a9f, 0x48fe, 0x489a, 0x4849, 0x3ba6, 0x80d4),
+}
+
+
+def category_entries(species, rows, script):
+    """Include the actor's complete category call graph, including redo paths."""
+    root, subtype, person, display, keyboard, menu, follow = _CATEGORIES[species]
+    starts = [i for i, row in enumerate(rows) if row["opcode"] == 0x30]
+    bounds = {rows[i]["code_offset"]: (i, end) for i, end in zip(starts, starts[1:])}
+    pending = [root, subtype, person, follow]
+    result = set()
+    while pending:
+        pc = pending.pop()
+        # Text input and the display name have native owners. The shared
+        # begin/end helpers already belong to each actor's room module.
+        if pc in result or pc in (display, keyboard, 0x46, 0x4e):
+            continue
+        require(pc in bounds and 0x3800 <= pc < 0x9000, f"{species} unknown lesson call {pc:x}")
+        i, end = bounds[pc]
+        require(rows[end-1]["opcode"] == 0x31, "Incomplete category procedure")
+        result.add(pc)
+        for row in rows[i:end]:
+            if row["opcode"] in (0x20, 0x21):
+                target, = row["references"]
+                require(target["kind"] == "code", "Invalid category target")
+                pending.append(target["target"])
+    require(len(result) == 61 and menu in result, f"{species} category graph changed")
+    first, end = bounds[menu]
+    require(end > first+20 and all(r["opcode"] == 0x88 for r in rows[first+1:first+20])
+            and script[rows[first+20]["offset"]:rows[first+20]["end"]] == b"\x8b\x21\x13",
+            f"{species} expected a 19-item category menu")
+    return result
+
+
+def category_predicates(species, script, rows):
+    """BI63 tests a single row against a flat list of field comparisons."""
+    entries = category_entries(species, rows, script)
+    predicates = set()
+    selected = False
+    for i, op in enumerate(rows):
+        if op["opcode"] == 0x30:
+            selected = op["code_offset"] in entries
+        if not selected or op["opcode"] != 0x8b or script[op["offset"]+1:op["end"]] != b"\x63\x02":
+            continue
+        previous = rows[i-1]
+        require(previous["opcode"] == 0x99, f"{species} missing category condition")
+        predicates.add(int.from_bytes(script[previous["offset"]+1:previous["end"]], "little"))
+    require(len(predicates) == 10, f"{species} unexpected BI63 category conditions")
+    return predicates
+
+
+# Additional NEKO entry, reaction and registration helpers.
+_QUESTIONS = (0x46, 0x4e, 0x3e19, 0x7237, 0x733a, 0x746b, 0x8108)
 _REACTIONS = (
     0x0BFE, 0x0281, 0x03D6, 0x0420, 0x0B40,  # category names used by 3FAD
     0x8C80, 0x8CC7, 0x8D7B, 0x8BFD, 0x47BE, 0x4818, 0x4860, 0x48A4,
@@ -42,7 +87,7 @@ def project_teaching_category(data, rows=None):
             code[0x7B86:0x7B98] == bytes.fromhex("95d23d900000f48008f58002679000007031"),
             "Unexpected teaching category ASK or robot subcategory")
     blocks, strings = {}, {}
-    for start in _QUESTIONS + _PERSON + _WORD + _REACTIONS:
+    for start in sorted(category_entries('NEKO', rows, data) | set(_QUESTIONS + _REACTIONS)):
         i = bisect_left(entries, start)
         require(i + 1 < len(entries) and entries[i] == start, "Missing NEKO teaching function")
         end = entries[i + 1]

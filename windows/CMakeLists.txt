@@ -321,6 +321,10 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>"
                 --sleep "${actor_id}")
+            add_test(NAME game-${actor}-lesson-categories COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>"
+                --categories "${actor_id}")
             if(actor_id LESS 2)
                 add_test(NAME game-${actor}-catalog COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"

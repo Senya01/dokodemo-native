@@ -374,11 +374,16 @@
           "tiles": [
             "words-learn"
           ],
-          "expect": "Exercise free lessons and cancellation with all five companions. Check acceptance, refusal, editing and selecting a learned word in a conversation.",
+          "expect": "Exercise all 18 categories, redo and cancellation with each companion. Check follow-up answers, word storage, refusal, editing and using a learned word in a conversation.",
           "tests": [
             "game-room-talk-state",
             "game-post-profile",
             "game-room-vocabulary",
+            "game-toro-lesson-categories",
+            "game-robo-lesson-categories",
+            "game-usagi-lesson-categories",
+            "game-inu-lesson-categories",
+            "game-kaeru-lesson-categories",
             "game-robo-lesson-cancel",
             "game-robo-lesson-film",
             "game-robo-lesson-robot",

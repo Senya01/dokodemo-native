@@ -106,6 +106,16 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_lesson_paths_require_all_answers_from_the_selected_actor(self):
+        name = "game-kaeru-lesson-categories"
+        log = "Actor 4 completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0"
+        self.assertEqual(measurements(name, log)["paths"], 633)
+        for bad in (log.replace("Actor 4", "Actor 1"), log.replace("19", "18"), log.replace("614", "0"),
+                    log.replace("633", "632"), log.replace("5496", "5495"), log.replace("errors 0", "errors 1"),
+                    log + "\n" + log, ""):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_command_must_be_headless_and_silent(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()

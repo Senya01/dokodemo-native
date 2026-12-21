@@ -145,7 +145,8 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                     requests.add(script[pc+1])
         if species in NAMED_INTROS:
             contacts, _, _=collect_named_contacts(script_file,species,instructions)
-            blocks = named_room_blocks(script_file, instructions, set(named_actor_entries(species)) | contacts)
+            blocks = named_room_blocks(script_file, instructions,
+                                       set(named_actor_entries(species, instructions, script_file)) | contacts)
             _, motion, scene, _ = NAMED_PENULTIMATE[species]
             motion_call = f"2001{motion.to_bytes(3, 'little').hex()}"
             for op in instructions:

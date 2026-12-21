@@ -251,6 +251,8 @@ The **Wake** cells cover direct interaction. Run `ctest -C Release -R 'room-wake
 
 The **Dreams** cells exercise the three response tables for waking, dreaming and sleeping. They select each entry under two draw policies, check both draws that skip a reply and start one lesson per character. These component tests check the posture change, camera request, mood and return to the caller. The counts describe a fixed dictionary and calendar.
 
+The **Types** cells cover the 18 word categories and the option to enter another word. Rebuild the room media and run `ctest -C Release -R 'lesson-categories$' --output-on-failure` with silent mode enabled. Each actor uses its own lesson procedures and dictionary filters. The test supplies the same kana at the editor boundary, checks the primary category and subtype, then replays choices to explore a different answer at each new question. Every path checks the learned spelling, reading and return to the caller. The 633 paths per character use one fixed draw policy and coalesce repeated questions with the same message and options. Other words and combinations of earlier answers can expose more paths.
+
 ## Invitations after a long pause
 
 The idle timer now dispatches row zero of the room event table. It shares the actor approach and input controller with ordinary conversations. The player has two game minutes to respond. Ignoring the invitation leaves the contact count unchanged. Accepting it runs the active character's callback.

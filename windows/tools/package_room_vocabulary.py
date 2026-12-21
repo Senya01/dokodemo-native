@@ -5,6 +5,7 @@ from pathlib import Path
 from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_dic, parse_header
+from package_room_teaching_category import category_predicates
 from package_room_common_topic import (OUTING_ACTORS, collect_named_contacts, common_topic_vocabulary,
                                        contact_predicate_terms, outing_rows, room_invitation, room_sleep_check)
 
@@ -99,7 +100,7 @@ def project(script, dictionary, *, robo=False, alternate=None):
         _, generic_filters, generic_phrases=collect_named_contacts(script,species,instructions)
         roster=next(spec[6] for spec in OUTING_ACTORS if spec[0]==species)
         outing_filters={ref & 65535 for row in outing_rows(script,h,roster) for ref in row[1:3] if ref}
-        filters=sorted(set(filters)|generic_filters|outing_filters)
+        filters=sorted(set(filters)|generic_filters|outing_filters|category_predicates(species,script,instructions))
         exclusions=sorted(set(exclusions)|generic_phrases.keys())
     _, invite_filters, _ = room_invitation(script,h,species,instructions)
     _, sleep_filters, sleep_lists = room_sleep_check(script,h,species,instructions)
