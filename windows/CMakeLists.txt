@@ -192,7 +192,7 @@ if(BUILD_TESTING)
         add_test(NAME game-room-vocabulary COMMAND room-vocabulary-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
 
         add_executable(room-talk-state-tests tools/room_talk_state_tests.cpp tools/room_topic_flag_tests.cpp
-            tools/room_friends_tests.cpp tools/room_friends_exchange_tests.cpp)
+            tools/room_friends_tests.cpp tools/room_friends_exchange_tests.cpp tools/room_talk_roster_tests.cpp)
         configure_cpp(room-talk-state-tests)
         target_link_libraries(room-talk-state-tests PRIVATE dokodemo-core)
         add_test(NAME game-room-talk-state COMMAND "${Python3_EXECUTABLE}" -B
@@ -201,6 +201,9 @@ if(BUILD_TESTING)
         add_test(NAME game-room-talk-roster COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --fallback-all)
+        add_test(NAME game-toro-answers COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --fallback-answers 0)
     endif()
 
     get_property(windows_tests DIRECTORY PROPERTY TESTS)

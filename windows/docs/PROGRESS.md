@@ -59,6 +59,10 @@ The test selects each original fallback entry with a fresh controlled state. It 
 | Kaeru | 547 | 538 | 9 |
 | **Total** | **3,118** | **3,094** | **24** |
 
+### Alternate answers
+
+`game-toro-answers` starts each of Toro's 1,057 entries again for every reachable answer prefix in two controlled runs. After the initial selection one run uses zero for subsequent draws and the other uses a reproducible sequence per rank. Each run uses the normal actor, moves the answer cursor, verifies the accepted choice and requires the conversation to return. The seven topics that used to stop in the second-answer handler must now reach actor command 70 and one of the shared replies. The two runs completed 3,717 and 3,655 paths. New words are declined, so these numbers apply to this dictionary, time, editor policy and random inputs.
+
 ## Conversation, word memo and protected save
 
 Run `cmake --build <build> --config Release --target post-profile-tests` and `ctest --test-dir <build> -C Release -R '^game-contact-to-save$' --output-on-failure` with local game media configured. In a temporary installation, the first headless process starts the first day with Robo and takes the controlled route to his ordinary lesson. It accepts a new word through the game editor, checks its spelling and reading in the memo, closes the notebook and saves from the System menu. A new process cold-loads that slot, returns to room activity and checks both strings in the live memo. The runner verifies that all six slot files remain byte-identical after loading.

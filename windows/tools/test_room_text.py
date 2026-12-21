@@ -3,13 +3,14 @@ import argparse
 import mmap
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 from extract_bpar import BparArchive
 from iso_reader import Region
 
 
-def check(game: Path, executable: Path, inventory: bool, title=False, fallback_all=False):
+def check(game: Path, executable: Path, inventory: bool, title=False, fallback_all=False, answers=None):
     data = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     assets = game / "assets/game"
     with TemporaryDirectory(prefix="dokodemo-xft-") as temporary:
@@ -22,8 +23,14 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         args = [assets, font, temporary] if inventory else [assets / ("title" if title else "post-profile"), font]
         if fallback_all:
             args.append("--fallback-all")
+        if answers is not None:
+            args.extend(["--fallback-answers", str(answers)])
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        subprocess.run([executable, *args], check=True, creationflags=flags)
+        result = subprocess.run([executable, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                creationflags=flags)
+        sys.stdout.buffer.write(result.stdout)
+        sys.stdout.buffer.flush()
+        result.check_returncode()
 
 
 if __name__ == "__main__":
@@ -32,6 +39,9 @@ if __name__ == "__main__":
     parser.add_argument("executable", type=Path)
     parser.add_argument("--inventory", action="store_true")
     parser.add_argument("--title", action="store_true")
-    parser.add_argument("--fallback-all", action="store_true")
+    roster = parser.add_mutually_exclusive_group()
+    roster.add_argument("--fallback-all", action="store_true")
+    roster.add_argument("--fallback-answers", type=int, choices=range(5))
     args = parser.parse_args()
-    check(args.game.resolve(), args.executable.resolve(), args.inventory, args.title, args.fallback_all)
+    check(args.game.resolve(), args.executable.resolve(), args.inventory, args.title, args.fallback_all,
+          args.fallback_answers)

@@ -1,0 +1,211 @@
+#include "gameplay/room_talk_state.h"
+#include "gameplay/cold_room_actor.h"
+#include "recovered/calendar_native.h"
+#include "recovered/clock_native.h"
+#include "recovered/package_storage_native.h"
+#include "recovered/rng_native.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+#include <iterator>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+using namespace dokodemo;
+
+namespace {
+void Check(bool ok,const char* why) { if (!ok) throw std::runtime_error(why); }
+
+using Answers=std::vector<unsigned>;
+enum class Draws { first, zero, seeded };
+
+struct Counts {
+    unsigned direct{}, retried{}, runs{}, accepted{}, alternate{}, quizzes{};
+    std::set<unsigned> toro_reactions;
+};
+
+// Replay a prefix from a fresh source dispatcher. Queue each alternative only on
+// the run that first discovers that question. An ordinary refusal can lead to
+// another question in a different topic, so keep its prefix in the same run.
+struct Paths {
+    Draws draws;
+    bool quiz;
+    std::vector<Answers> pending{Answers{}};
+
+    unsigned Target(const Answers& previous,const Answers& prefix,unsigned choices) {
+        const auto depth=previous.size();
+        Check(choices>0,"Empty interactive answer list");
+        if (depth<prefix.size()) {
+            Check(prefix[depth]<choices,"Replayed choices changed");
+            return prefix[depth];
+        }
+        // Two Usagi quizzes have 13 and 17 questions. Cover every single
+        // change and every pair against the first-answer path for these two.
+        if (draws!=Draws::first &&
+            (!quiz || std::count_if(previous.begin(),previous.end(),[](unsigned n){return n!=0;})<2)) {
+            for (unsigned alt=1;alt<choices;++alt) {
+                Check(pending.size()<4096,"Unexpected branch count for one fallback entry");
+                auto path=previous;
+                path.push_back(alt);
+                pending.push_back(std::move(path));
+            }
+        }
+        return 0;
+    }
+};
+
+void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
+             const recovered::PackageView& font,unsigned species,unsigned count,
+             unsigned rank,unsigned selected,Paths& paths,Answers prefix,Counts& counts) {
+    ++counts.runs;
+    unsigned message=0,lines=0,editors=0,action=0,previous_buttons=0;
+    bool first_draw=true,answered=false;
+    Answers played;
+    recovered::RngNativeOwner sample;
+    sample.ApplyInitializerTimeT32(20261221+rank+5000*species,1,"Room fallback secondary draws");
+    std::string outcome;
+    try {
+        Check(species>=2 ? talk.BeginNamedContact() : talk.BeginOrdinaryTopic(talk.named_contact_entry()),
+              "Cannot enter actual fallback dispatcher");
+        for (unsigned tick=0;tick<12000 && !talk.finished();++tick) {
+            if (const auto request=talk.random_requested()) {
+                Check(!first_draw || *request==count,"Fallback selected from unexpected roster");
+                const auto pick=first_draw ? rank :
+                    (paths.draws==Draws::seeded && *request ? sample.NextC3234()%*request : 0u);
+                first_draw=false;
+                talk.SupplyRandom(pick);
+            }
+            if (const auto boundary=talk.ordinary_frontier()) {
+                outcome="source boundary at "+std::to_string(*boundary);
+                break;
+            }
+            if (talk.word_entry_requested()) {
+                ++editors;
+                talk.FinishWordEntry("","");
+            }
+            unsigned buttons=0;
+            if (talk.answer_interactive() && !answered && !previous_buttons) {
+                const auto target=paths.Target(played,prefix,unsigned(talk.answer_options().size()));
+                if (talk.answer_cursor()!=target) buttons=0x40;
+                else {
+                    buttons=0x2000;
+                    answered=true;
+                    played.push_back(target);
+                }
+            }
+            if (!talk.answer_visible()) answered=false;
+            if (const auto requested=talk.actor_command()) {
+                action=*requested;
+                if (!actor.Request(action))
+                    throw std::runtime_error("Missing actor command "+std::to_string(action));
+            }
+            if (!actor.Advance()) throw std::runtime_error("Actor update "+std::to_string(action)+": "+actor.error());
+            talk.Step(buttons,true,actor.command_ready(),&font);
+            previous_buttons=buttons;
+            if (!talk.error().empty()) throw std::runtime_error(talk.error());
+            if (buttons==0x2000) {
+                Check(talk.last_answer()==int(played.back()+1),"Answer was not consumed");
+                ++counts.accepted;
+                counts.alternate+=played.back()!=0;
+            }
+            if (talk.message_pc()!=message) {
+                message=talk.message_pc();
+                ++lines;
+                if (species==0 && (message==0x955a || message==0x9578 || message==0x9594)) {
+                    Check(action==70 && !played.empty() && played.back()==1,
+                          "Unexpected actor command or answer for the shared Toro reply");
+                    counts.toro_reactions.insert(selected);
+                }
+            }
+        }
+        if (outcome.empty()) {
+            Check(played.size()>=prefix.size() && std::equal(prefix.begin(),prefix.end(),played.begin()),
+                  "Answer prefix was not reached");
+            if (talk.ordinary_source_return()) outcome="returned";
+            else if (talk.ordinary_rejected()) outcome="original refusal";
+            else outcome="unfinished";
+        }
+    } catch (const std::exception& failure) {
+        outcome=failure.what();
+    }
+    const auto history=talk.fallback_list().SaveTable();
+    const auto& entries=history.children.at(0).children;
+    const auto attempts=std::count_if(entries.begin(),entries.end(),[](const auto& cell){return cell.word!=0;});
+    Check(attempts && (entries.front().word&0x0fffffffu)==selected,
+          "The actual fallback selector did not draw the expected source entry");
+    if (outcome=="returned" && attempts==1) ++counts.direct;
+    else if (outcome=="returned") ++counts.retried;
+    if (paths.draws==Draws::first) {
+        std::cout << rank << '\t' << std::hex << selected << '\t' << message << std::dec
+                  << '\t' << lines << '\t' << played.size() << '\t' << editors << '\t' << attempts
+                  << '\t' << outcome << '\n';
+    } else if (outcome!="returned") {
+        std::cerr << "Rank " << rank << ", topic " << std::hex << selected << ", message " << message
+                  << std::dec << ", choices ";
+        for (auto answer:played) std::cerr << answer+1 << ' ';
+        std::cerr << outcome << '\n';
+    }
+}
+} // namespace
+
+void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::PackageView& font,
+                         unsigned species,bool answers) {
+    constexpr unsigned counts[]{1057,512,490,512,547};
+    Check(species<std::size(counts),"Invalid actor number");
+    const auto game=dir.parent_path().parent_path().parent_path();
+    gameplay::AcceptedProfile profile{};
+    profile.actor=species;
+    profile.adopted_at={0,0,0,12,19,11,2026};
+    profile.nickname.Assign("Pokepi");
+    profile.player.Assign("Nana");
+    gameplay::RoomTalkState base;
+    gameplay::ColdRoomActor base_actor;
+    std::string error;
+    if (!base.Load(dir,profile,error) || !base_actor.Load(game,species,2,error))
+        throw std::runtime_error(error);
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(168,1,"Room fallback roster fixture");
+    base.vocabulary().StartActorScript(rng.NextC3234(),&rng);
+    base.EnterWithoutIntroduction();
+    base.SetRoomDay(1);
+    base.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0})));
+    base_actor.EnterWithoutInvitation();
+    for (unsigned i=0;i<512 && !base_actor.entrance_finished();++i) {
+        if (!base_actor.Advance()) throw std::runtime_error(base_actor.error());
+    }
+    Check(base_actor.entrance_finished(),"No actor entrance before fallback suite");
+    gameplay::RoomFallbackList roster;
+    if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
+    const auto count=roster.CandidateCount();
+    Check(count==counts[species],"Missing full source fallback roster");
+    bool complete=true;
+    for (auto draws : {Draws::first,Draws::zero,Draws::seeded}) {
+        if (answers ? draws==Draws::first : draws!=Draws::first) continue;
+        Counts totals;
+        for (unsigned rank=0;rank<count;++rank) {
+            auto reference=roster;
+            const unsigned selected=reference.Consume(rank);
+            Paths paths{draws,species==2 && (selected==0x1ccab || selected==0x1c62b)};
+            if (paths.quiz) ++totals.quizzes;
+            for (size_t trial=0;trial<paths.pending.size();++trial)
+                RunPath(base,base_actor,font,species,count,rank,selected,paths,paths.pending[trial],totals);
+        }
+        std::cerr << "Actor " << species << " "
+                  << (answers ? (draws==Draws::zero ? "zero" : "seeded") : "first")
+                  << ", entries " << count << ", trials " << totals.runs << ", direct " << totals.direct
+                  << ", after retry " << totals.retried << ", answers " << totals.accepted
+                  << ", non-first " << totals.alternate << '\n';
+        if (species==0 && answers) {
+            for (auto topic : {0x4565du,0x3a597u,0x2f4abu,0x2dd6au,0x2cd90u,0x2cabdu})
+                Check(totals.toro_reactions.count(topic)!=0,"Toro's second answer did not reach ASC 70 and a reply");
+            if (draws==Draws::seeded)
+                Check(totals.toro_reactions.count(0x45a48)!=0,"Missing seeded reply in topic 45A48");
+        }
+        complete=complete && totals.direct+totals.retried==totals.runs &&
+            (!answers || (totals.alternate && totals.runs>count)) && totals.quizzes==(species==2?2u:0u);
+    }
+    Check(complete,"Incomplete source fallback roster");
+}

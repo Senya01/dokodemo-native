@@ -4321,108 +4321,8 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
         Check(talk.TakeOutingRoomRequest() && !talk.TakeOutingRoomRequest(),"GAME12(0) not single-use");
     }
 }
-
-
-void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned species) {
-    const auto game=dir.parent_path().parent_path().parent_path();
-    gameplay::AcceptedProfile profile{};
-    profile.actor=species;
-    profile.adopted_at={0,0,0,12,19,11,2026};
-    profile.nickname.Assign("Pokepi");
-    profile.player.Assign("Nana");
-    gameplay::RoomTalkState base;
-    gameplay::ColdRoomActor base_actor;
-    std::string error;
-    if (!base.Load(dir,profile,error) || !base_actor.Load(game,species,2,error))
-        throw std::runtime_error(error);
-    recovered::RngNativeOwner rng;
-    rng.ApplyInitializerTimeT32(168,1,"Room fallback roster fixture");
-    base.vocabulary().StartActorScript(rng.NextC3234(),&rng);
-    base.EnterWithoutIntroduction();
-    base.SetRoomDay(1);
-    base.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0})));
-    base_actor.EnterWithoutInvitation();
-    for (unsigned i=0;i<512 && !base_actor.entrance_finished();++i) {
-        if (!base_actor.Advance()) throw std::runtime_error(base_actor.error());
-    }
-    Check(base_actor.entrance_finished(),"No actor entrance before fallback suite");
-    gameplay::RoomFallbackList roster;
-    if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
-    const auto count=roster.CandidateCount();
-    constexpr unsigned counts[]{1057,512,490,512,547};
-    Check(species<std::size(counts) && count==counts[species],"Missing full source fallback roster");
-    unsigned first_return=0, retry_return=0;
-    for (unsigned rank=0;rank<count;++rank) {
-        auto talk=base;
-        auto actor=base_actor;
-        auto reference=roster;
-        const unsigned selected=reference.Consume(rank);
-        unsigned last_message=0,questions=0,lines=0,editors=0,action=0;
-        bool first_draw=true,answered=false;
-        unsigned previous_buttons=0;
-        std::string outcome;
-        try {
-            Check(species>=2 ? talk.BeginNamedContact() : talk.BeginOrdinaryTopic(talk.named_contact_entry()),
-                  "Cannot enter actual fallback dispatcher");
-            for (unsigned tick=0;tick<12000 && !talk.finished();++tick) {
-                if (const auto request=talk.random_requested()) {
-                    const auto pick=first_draw?rank:0u;
-                    Check(!first_draw || *request==count,"Fallback selected from unexpected roster");
-                    first_draw=false;
-                    talk.SupplyRandom(pick);
-                }
-                if (const auto boundary=talk.ordinary_frontier()) {
-                    outcome="source boundary at "+std::to_string(*boundary);
-                    break;
-                }
-                if(talk.word_entry_requested()) {
-                    ++editors;
-                    talk.FinishWordEntry("","");
-                }
-                if(talk.answer_interactive() && !answered && !previous_buttons) {
-                    previous_buttons=0x2000;
-                    answered=true;
-                    ++questions;
-                } else previous_buttons=0;
-                if (!talk.answer_visible()) answered=false;
-                if (const auto requested=talk.actor_command()) {
-                    action=*requested;
-                    if (!actor.Request(action))
-                        throw std::runtime_error("Missing actor command "+std::to_string(action));
-                }
-                if (!actor.Advance()) throw std::runtime_error("Actor update "+std::to_string(action)+": "+actor.error());
-                talk.Step(previous_buttons,true,actor.command_ready(),&font);
-                if (!talk.error().empty()) throw std::runtime_error(talk.error());
-                if (talk.message_pc()!=last_message) {
-                    last_message=talk.message_pc();
-                    ++lines;
-                }
-            }
-            if (outcome.empty()) {
-                if (talk.ordinary_source_return()) outcome="returned";
-                else if (talk.ordinary_rejected()) outcome="original refusal";
-                else outcome="unfinished";
-            }
-        } catch(const std::exception& failure) {
-            outcome=failure.what();
-        }
-        const auto history=talk.fallback_list().SaveTable();
-        const auto& entries=history.children.front().children;
-        const auto attempts=std::count_if(entries.begin(),entries.end(),[](const auto& cell){return cell.word!=0;});
-        Check(attempts && (entries.front().word&0x0fffffffu)==selected,
-              "The actual fallback selector did not draw the expected source entry");
-        if(outcome=="returned" && attempts==1) ++first_return;
-        else if(outcome=="returned") ++retry_return;
-        std::cout << rank << '\t' << std::hex << selected << '\t' << last_message << std::dec
-                  << '\t' << lines << '\t' << questions << '\t' << editors << '\t' << attempts
-                  << '\t' << outcome << '\n';
-    }
-    std::cerr << "Actor " << species << ": " << first_return << " direct, " << retry_return
-              << " after source retry, " << count << " entries\n";
-    Check(first_return+retry_return==count,"Incomplete source fallback roster");
 }
-
-}
+void CheckFallbackRoster(const std::filesystem::path&, const recovered::PackageView&, unsigned, bool=false);
 void CheckFriendsIntroduction(const std::filesystem::path&, const recovered::PackageView&);
 void CheckFriendsExchange(const std::filesystem::path&, const recovered::PackageView&);
 
@@ -4452,8 +4352,9 @@ int main(int argc,char** argv) {
         lease->known.resize(lease->data.size(),1);
         auto font=recovered::PackageStorage::Attach(lease,lease->data.size());
         if (argc==5) {
-            Check(std::string_view(argv[3])=="--fallback-roster","Unknown room text test");
-            CheckFallbackRoster(argv[1],font,std::stoul(argv[4]));
+            const bool answers=std::string_view(argv[3])=="--fallback-answers";
+            Check(answers || std::string_view(argv[3])=="--fallback-roster","Unknown room text test");
+            CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),answers);
             return 0;
         }
         if (argc==4) {

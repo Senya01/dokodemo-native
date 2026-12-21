@@ -524,6 +524,12 @@ def collect(data):
                0x97a3,0x96fb,0x9655,0x95af,0x9b4a,0x9ae4,0x9a71,0x99fb,
                0x1ea6,0x2445,0x233f,0x21ab,0xad2a,0xad13,0xacbb,0xab1b):
         include(pc, *body(pc))
+    # All three follow-up handlers can ask Toro to react to the second answer.
+    # Keep the actual ASC 70 request, random reply and delay in the script.
+    reaction = 0x9544
+    require(all(code[site:site+4] == b"\x21" + reaction.to_bytes(3, "little")
+                for site in (0x9650, 0x96f6, 0x979e)), "Unexpected Toro answer handler")
+    include(reaction, *body(reaction))
     require(table(data,h.constant_start,0x2a44)[1]==(
         0x20000000,0x20000006,0,0x20000000,0x20000007,0x20000010,
         0x20000001,0x20000000,0,0x20000003,0x20000000,0,0x20000005,0x20000000,0),
