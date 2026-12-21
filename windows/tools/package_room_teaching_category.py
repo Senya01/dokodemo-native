@@ -46,6 +46,42 @@ def category_entries(species, rows, script):
     return result
 
 
+def location_lesson_entries(species, rows, script):
+    """Follow the location question, both replies and the shared category labels."""
+    location, call, question = {
+        "NEKO":  (0x243f, 0x8ee8, 0x81a0),
+        "ROBO":  (0x2498, 0x8f33, 0x81eb),
+        "USAGI": (0x2130, 0x8f30, 0x81eb),
+        "INU":   (0x2012, 0x8ed2, 0x818a),
+        "KAERU": (0x20b4, 0x8e5b, 0x8113),
+    }[species]
+    code = script[28:parse_header(script).pool_start]
+    require(code[call-6:call+5] == b"\x99" + location.to_bytes(2, "little") +
+            b"\x80\x02\xf4\x20\x02" + question.to_bytes(3, "little"),
+            f"{species} expected a location word and a two-argument question")
+    starts = [i for i, row in enumerate(rows) if row["opcode"] == 0x30]
+    blocks = {rows[i]["code_offset"]: (i, end) for i, end in zip(starts, starts[1:])}
+    display = _CATEGORIES[species][3]
+    pending, result = [question], set()
+    while pending:
+        pc = pending.pop()
+        if pc in result or pc in (display, 0x12e7):
+            continue
+        begin, end = blocks[pc]
+        result.add(pc)
+        require(rows[end-1]["opcode"] == 0x31, "Incomplete location lesson procedure")
+        for row in rows[begin:end]:
+            if row["opcode"] in (0x20, 0x21):
+                target, = row["references"]
+                require(target["kind"] == "code", "Invalid location lesson call")
+                pending.append(target["target"])
+    require(len(result) == 19 and 0xbfe in result and
+            code[question+0x54:question+0x57] == b"\x8b\x21\x02" and
+            code[question+0x65:question+0x6a] == b"\x20\x02\xe7\x12\x00",
+            f"{species} unexpected question or word group assignment")
+    return result
+
+
 def category_predicates(species, script, rows):
     """BI63 tests a single row against a flat list of field comparisons."""
     entries = category_entries(species, rows, script)
@@ -87,7 +123,8 @@ def project_teaching_category(data, rows=None):
             code[0x7B86:0x7B98] == bytes.fromhex("95d23d900000f48008f58002679000007031"),
             "Unexpected teaching category ASK or robot subcategory")
     blocks, strings = {}, {}
-    for start in sorted(category_entries('NEKO', rows, data) | set(_QUESTIONS + _REACTIONS)):
+    entries_needed = category_entries('NEKO', rows, data) | set(_QUESTIONS + _REACTIONS)
+    for start in sorted(entries_needed | location_lesson_entries('NEKO', rows, data)):
         i = bisect_left(entries, start)
         require(i + 1 < len(entries) and entries[i] == start, "Missing NEKO teaching function")
         end = entries[i + 1]

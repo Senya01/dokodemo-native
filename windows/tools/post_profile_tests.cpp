@@ -1949,7 +1949,7 @@ int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,boo
             std::cout<<name<<" activity "<<turn.serial<<" row="<<*turn.selected_row
                      <<" ASC="<<*turn.started_command<<" pause="<<turn.pause_ticks<<" update="<<frame<<'\n';
             if(++completed_activities==3) {
-                if(actor>=2 && slot_check!=ActorSlotCheck::none && slot_check!=ActorSlotCheck::menu_save) {
+                if(!dated_answer && !menu_lesson && slot_check!=ActorSlotCheck::none) {
                     CheckNamedFirstDaySlot(game,room,font,rng,vram,profile,calendar);
                     if (slot_check==ActorSlotCheck::penultimate || slot_check==ActorSlotCheck::final_day)
                         CheckNamedPenultimate(game,calendar);
@@ -2058,6 +2058,7 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 
 #include "room_reading_slot_test.inc"
 #include "room_rumor_slot_test.inc"
+#include "room_location_lesson_test.inc"
 
 int main(int argc, char **argv) try {
     if (argc==3 && std::string_view(argv[2])=="--timed-actions") {
@@ -2138,6 +2139,12 @@ int main(int argc, char **argv) try {
         return SaveReadingLesson(argv[1],unsigned(std::stoul(argv[3])));
     if(argc==4 && std::string_view(argv[2])=="--session-toro-lesson")
         return SaveReadingLesson(argv[1],0,argv[3]);
+    if(argc==3 && std::string_view(argv[2])=="--robo-initial-save")
+        return CheckNamedIntroduction(argv[1],0,false,0,{},ActorSlotCheck::save);
+    if(argc==4 && std::string_view(argv[2])=="--session-location-cold")
+        return CheckColdLocation(argv[1],argv[3]);
+    if(argc==4 && std::string_view(argv[2])=="--session-location-lesson")
+        return CheckLocationLesson(argv[1],argv[3]);
     if(argc==5 && std::string_view(argv[2])=="--outing-lesson-save") {
         const unsigned actor=unsigned(std::stoul(argv[3]));
         const std::string_view category=argv[4];

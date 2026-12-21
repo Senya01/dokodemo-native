@@ -204,8 +204,34 @@ def rumor_measurements(name, output):
             "incomplete_refusals": 1, "cold_fallbacks": 1, "saved_slots": 2}
 
 
+def location_measurements(name, output):
+    actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+    scene, no, yes = ((12, "451c", "44d0"), (19, "4555", "4511"), (3, "4528", "44e1"),
+                      (16, "4437", "43ee"), (11, "43f6", "43ad"))[actor]
+    lines = [line for line in output.splitlines()
+             if line.startswith(("Actor ", "Location lesson ", "Home lesson "))]
+    require(len(lines) == 7, f"Missing or repeated location lesson for {name}")
+    start = re.fullmatch(rf"Actor {actor} scene {scene} location (\d+)", lines[0])
+    require(start and int(start[1]) < 163, f"Wrong destination or source row for {name}")
+    place = int(start[1])
+    expected = [
+        f"Location lesson 163 accepted 0 reply {no} away ASC",
+        f"Location lesson 164 accepted 1 reply {yes} away ASC",
+        "Home lesson 165 without location ASC",
+        f"Actor {actor} location {place} group 0 saved with row 164 only",
+        f"Actor {actor} cold location {place} linked 164 memo 3 return",
+        f"Actor {actor} location lessons verified in three processes with two six-file transfers",
+    ]
+    actual = [re.sub(r" (ASC|return) [1-9]\d*$", r" \1", line) for line in lines[1:]]
+    require(actual == expected, f"Unverified location choice, return or cold word for {name}")
+    return {"site": scene, "location_row": place, "away_lessons": 2, "linked": 1,
+            "home_lessons": 1, "cold_entries": 3, "saved_slots": 2}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name.endswith("-location-lesson"):
+        return location_measurements(name, output)
     if name.endswith("-rumors"):
         return rumor_measurements(name, output)
     if name.endswith(("-reading-confirmation", "-reading-resume")):

@@ -11,8 +11,10 @@ from tempfile import TemporaryDirectory
 from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
-def run(test, install, action, arg):
-    result = subprocess.run([test, install, action, str(arg)], stdout=subprocess.PIPE,
+def run(test, install, action, *args):
+    require(os.name == "nt" and os.environ.get("DOKODEMO_TEST_AUDIO") == "null",
+            "Room tests require the silent Windows backend")
+    result = subprocess.run([test, install, action, *map(str, args)], stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW,
                             timeout=600)
     sys.stdout.buffer.write(result.stdout)

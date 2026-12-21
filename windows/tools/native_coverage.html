@@ -152,7 +152,7 @@ dialog #close {display:block}
   .tile {width:26px;height:26px}
   .code-map,.code-files {grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
 }
-@media(max-width:900px),(min-width:931px) and (max-width:1310px) {
+@media(min-width:586px) and (max-width:1375px) {
   #matrix th {font-size:12px}
   #matrix th:first-child {width:53px;padding-left:4px}
   #matrix thead th+th {writing-mode:vertical-rl;transform:rotate(180deg);height:65px;text-align:left}
@@ -161,9 +161,12 @@ dialog #close {display:block}
 @media(max-width:370px) {
   .badges {display:flex}
   .tile {width:25px;height:25px}
-  #cases {margin-inline:-8px}
-  #cases > :not(table) {margin-inline:8px}
-  #matrix th:first-child {width:44px;padding-left:2px;font-size:11px}
+}
+@media(max-width:585px) {
+  #matrix th {font-size:12px}
+  #matrix th:first-child {width:72px;padding-left:5px}
+  #matrix thead th {font-weight:600}
+  #matrix .tile {height:34px;width:min(90%,44px)}
 }
 @media(forced-colors:active) {
   .tile,.swatch {border:1px solid ButtonText}
@@ -355,24 +358,36 @@ dialog #close {display:block}
     id:testId(t),kind:"Test",title,state:v.tests[t],name:t,
     related:allChecks.filter(q=>q.tests?.includes(t)).map(q=>checkId(q.id))
   });
-  const matrixHeader=el("tr");
-  for (const title of ["",...columns]) {
-    const th=el("th",title);
-    th.scope="col";
-    matrixHeader.append(th);
+  const narrowMatrix=matchMedia("(max-width:585px)");
+  const companionNames=actors.map(actor=>actor.title);
+  const cells=actors.map(actor=>actor.tests.map((test,index)=>{
+    const cell=el("td");
+    cell.append(register(testRow(test,actor.title+" · "+columns[index])));
+    return cell;
+  }));
+  function layoutMatrix() {
+    // Keep the original buttons and their selection when rotating a phone.
+    const focused=$("#matrix button:focus");
+    const narrow=narrowMatrix.matches;
+    const across=narrow?companionNames:columns, down=narrow?columns:companionNames;
+    const header=el("tr");
+    header.append(el("th"));
+    for (const title of across) {
+      const th=el("th",title);
+      th.scope="col";
+      header.append(th);
+    }
+    $("#matrix thead").replaceChildren(header);
+    $("#matrix tbody").replaceChildren(...down.map((title,i)=>{
+      const row=el("tr"), name=el("th",title);
+      name.scope="row";
+      row.append(name,...across.map((_,j)=>narrow?cells[j][i]:cells[i][j]));
+      return row;
+    }));
+    focused?.focus({preventScroll:true});
   }
-  $("#matrix thead").append(matrixHeader);
-  for (const actor of actors) {
-    const row=el("tr"), name=el("th",actor.title);
-    name.scope="row";
-    row.append(name);
-    actor.tests.forEach((test,index)=>{
-      const cell=el("td");
-      cell.append(register(testRow(test,actor.title+" · "+columns[index])));
-      row.append(cell);
-    });
-    $("#matrix tbody").append(row);
-  }
+  layoutMatrix();
+  narrowMatrix.addEventListener("change",layoutMatrix);
   for (const group of v.layout.other) panel(".test-map",group.title,group.tests.map(t=>testRow(t)));
   const features = groups.flatMap(group=>group.items);
   for (const group of code.groups) {

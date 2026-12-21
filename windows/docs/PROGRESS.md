@@ -160,6 +160,14 @@ The room tests check the choice of callback independently. In the first twelve c
 
 Run `cmake --build <build> --config Release --target post-profile-tests` and `ctest --test-dir <build> -C Release -R '^game-contact-to-save$' --output-on-failure` with local game media configured. In a temporary installation, the first headless process starts the first day with Robo and takes the controlled route to his ordinary lesson. It accepts a new word through the game editor, checks its spelling and reading in the memo, closes the notebook and saves from the System menu. A new process cold-loads that slot, returns to room activity and checks both strings in the live memo. The runner verifies that all six slot files remain byte-identical after loading.
 
+### Learning words away from home
+
+The **Place** column covers all five companions. Rebuild the local media with the current packer and run `ctest -C Release -R "location-lesson$" --output-on-failure` in the silent test environment.
+
+* Each test starts from a System save created before the first lesson. Travel uses the companion's original unlocked destination. The question must display both the new spelling and the word chosen for that location.
+* Decline the association for the first word and accept it for the second. Return home, teach a third word and save again. The saved relation must include just the existing location word and the second lesson. A fresh process reads only the resulting six files, opens the notebook and checks all three spellings and readings before resuming activity.
+* This checks the initial trip for each companion. Other destinations, larger groups and later changes to the dictionary need separate checks.
+
 ### Saved rumors
 
 The **Rumor** column checks what happens to a local story already in a saved room. Rebuild the media and run `ctest -C Release -R "rumors$" --output-on-failure` with silent mode enabled.

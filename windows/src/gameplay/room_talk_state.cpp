@@ -1437,6 +1437,14 @@ bool RoomTalkState::FinishOutingScene(unsigned selector) {
     // The actual scene owner releases the caller suspended by the callback.
     outing_current_scene_=selector; outing_scene_request_.reset(); phase_=Phase::running;
     if(named_outing_stage_!=NamedOutingStage::inactive) {
+        // The free lesson reads the active descriptor at [0] and the selected
+        // word at [2]. Publish them only at the actual scene handoff.
+        const auto location=actor_number_==1 ? 0x2498u : alternate_greeting_->schedule.location_cell;
+        auto& current=global_arrays_.at(location);
+        Require(outing_snapshot_ && (!selector || selector==outing_snapshot_->kind),
+                "Actor outing lost its destination at transfer");
+        current.at(0)={Kind::integer,selector ? int(outing_snapshot_->destination) : 0};
+        current.at(2)=selector ? Value{Kind::integer,int(outing_snapshot_->word)} : Value{};
         if(!selector) named_outing_deadline_.reset();
         if(calendar_minute_) StampContactLocation(*calendar_minute_);
         named_outing_stage_=NamedOutingStage::arrived;

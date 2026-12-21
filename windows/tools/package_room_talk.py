@@ -9,7 +9,7 @@ import struct
 from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
-from package_room_teaching_category import category_entries
+from package_room_teaching_category import category_entries, location_lesson_entries
 from package_room_common_topic import (collect_named_contacts, named_contact_labels, robo_hour_callbacks,
                                        room_invitation, room_sleep_check, rumor_callbacks)
 
@@ -182,14 +182,16 @@ def named_actor_entries(species, instructions, bits):
     shared = (0x46, 0x4e, 0x1a5a, 0x1eee, 0x2083, 0x2177, 0x2193, 0x21a8, 0x21e8,
               0x2202, 0x222c, 0x223d, 0x226a, 0x292f, 0x2978)
     return tuple(sorted({*entries, *shared, 0x1f1b, callback, motion, scene, *bodies, *calendar, farewell, *extra,
-                         *MENU_LESSONS[species], *category_entries(species, instructions, bits), 0x25c8, *CONTACT_GREETINGS[species]}))
+                         *MENU_LESSONS[species], *category_entries(species, instructions, bits),
+                         *location_lesson_entries(species, instructions, bits), 0x25c8, *CONTACT_GREETINGS[species]}))
 
 
 def robo_room_blocks(bits, instructions):
     return named_room_blocks(bits, instructions,
         (*ROBO_INTRO_BLOCKS, *ROBO_CONTACT_BLOCKS, *ROBO_LESSON_BLOCKS,
          *ROBO_PENULTIMATE_BLOCKS, *ROBO_FINAL_DAY_BLOCKS, *ROBO_EXTENSION_BLOCKS,
-         *sorted(category_entries("ROBO", instructions, bits))))
+         *sorted(category_entries("ROBO", instructions, bits) |
+                 location_lesson_entries("ROBO", instructions, bits))))
 
 
 def named_room_blocks(bits, instructions, entries):

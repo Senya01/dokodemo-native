@@ -382,7 +382,7 @@
           "tiles": [
             "words-learn"
           ],
-          "expect": "Exercise all 18 categories, redo and cancellation with each companion. Check follow-up answers, word storage, refusal, editing and using a learned word in a conversation.",
+          "expect": "Exercise all 18 categories, redo and cancellation with each companion. Check follow-up answers, word storage, refusal, editing and reuse. At the starting destination, decline one word association and accept another. Teach a third word at home and check all three in the saved memo.",
           "tests": [
             "game-room-talk-state",
             "game-post-profile",
@@ -392,6 +392,11 @@
             "game-usagi-lesson-categories",
             "game-inu-lesson-categories",
             "game-kaeru-lesson-categories",
+            "game-toro-location-lesson",
+            "game-robo-location-lesson",
+            "game-usagi-location-lesson",
+            "game-inu-location-lesson",
+            "game-kaeru-location-lesson",
             "game-robo-lesson-cancel",
             "game-robo-lesson-film",
             "game-robo-lesson-robot",

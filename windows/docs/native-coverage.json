@@ -676,7 +676,7 @@
           "id": "words-learn",
           "status": "basic",
           "title": "Word lessons",
-          "detail": "All five actors can start a menu lesson. Checks include cancelling, accepting a word, opening the memo and resuming activity. Selected conversations can reuse learned words.",
+          "detail": "Each companion can learn at home and on a trip. A word can be associated with the current destination. The Place column checks both answers, another home lesson and the three saved words on a fresh load.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_learned_word.cpp",

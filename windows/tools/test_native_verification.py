@@ -106,6 +106,27 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_location_lessons_require_both_branches_and_same_cold_group(self):
+        log = (
+            "Actor 3 scene 16 location 4\n"
+            "Location lesson 163 accepted 0 reply 4437 away ASC 905\n"
+            "Location lesson 164 accepted 1 reply 43ee away ASC 409\n"
+            "Home lesson 165 without location ASC 345\n"
+            "Actor 3 location 4 group 0 saved with row 164 only\n"
+            "Actor 3 cold location 4 linked 164 memo 3 return 396\n"
+            "Actor 3 location lessons verified in three processes with two six-file transfers")
+        name = "game-inu-location-lesson"
+        self.assertEqual(measurements(name, log)["location_row"], 4)
+        for before, after in (("3 scene", "4 scene"), ("scene 16", "scene 12"), ("4437", "43ee"),
+                              ("location 4", "location 163"), ("accepted 1", "accepted 0"),
+                              ("Home lesson 165", "Home lesson 164"), ("return 396", "return 0"),
+                              ("cold location 4", "cold location 5"), ("row 164 only", "row 163 only")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+        for bad in (log + "\n" + log, "\n".join(reversed(log.splitlines())), ""):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_rumor_binding_checks_reaction_set_returns_and_next_load(self):
         log = (
             "Actor 3 rumors 67b1c paths 960 reactions 6 consumed 960 partial refused 1\n"
