@@ -37,6 +37,8 @@ public:
     bool Load(const std::filesystem::path& post_profile,const AcceptedProfile& profile,std::string& error);
     bool BeginOrdinaryTopic(unsigned selected_pc,bool queued=false);
     bool BeginContactGreeting();
+    unsigned greeting_entry() const;
+    unsigned lesson_entry() const;
     unsigned named_contact_entry() const;
     unsigned attention_entry() const;
     bool BeginNamedContact();

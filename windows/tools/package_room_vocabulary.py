@@ -72,6 +72,14 @@ def project(script, dictionary, *, robo=False, alternate=None):
                     bytes.fromhex("5191020099") + struct.pack("<H", secondary) + b"\x51")
         require(script[28+0x17a3:28+0x17a3+len(operands)] == operands, "Unknown alternate saying selector")
         filters += ALTERNATE_INTRO_FILTERS[sayings]
+        # 25C8: evening, morning and daytime. The ten flat BI63 predicates
+        # below are referenced when a free lesson asks about a learned word.
+        period, lesson = {
+            0x251c: ((0x25b1, 0x25d4, 0x25e7), 0x266a),
+            0x23fa: ((0x2497, 0x24b4, 0x24c4), 0x2547),
+            0x2498: ((0x252d, 0x2550, 0x2563), 0x25e6),
+        }[sayings]
+        filters += (*period, lesson, *(lesson+offset for offset in range(0x31, 0x70, 7)))
     elif robo:
         filters = (0x28e1,0x28eb,0x291e,0x2951,0x2974,0x2987,0x29e5,0x2bec,0x2bfb,
                    0x2a0a,0x2a3b,0x2a42,0x2a49,0x2a50,0x2a57,0x2a5e,0x2a65,0x2a6c,0x2a73,

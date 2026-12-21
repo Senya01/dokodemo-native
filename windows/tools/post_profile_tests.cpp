@@ -1120,30 +1120,61 @@ void CheckRoboDatedContact(PostProfile& room,const dokodemo::recovered::PackageV
              <<", "<<prompts<<" prompts, activity and word memo verified\n";
 }
 
-enum class RoboMenuLesson { cancel, film, robot };
+enum class RoomMenuLesson { cancel, film, robot };
 
-void CheckRoboMenuLesson(PostProfile& room,const dokodemo::recovered::PackageView& font,
+void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageView& font,
                          dokodemo::recovered::RngNativeOwner& rng,std::vector<uint8_t>& vram,
                          const std::array<uint32_t,7>& calendar,
-                         const dokodemo::gameplay::TitleRenderer& keyboard,RoboMenuLesson lesson) {
+                         const dokodemo::gameplay::TitleRenderer& keyboard,RoomMenuLesson lesson,unsigned actor,
+                         bool greeting_due) {
     constexpr unsigned circle=0x2000, right=0x20, down=0x40, square=0x8000;
+    constexpr unsigned entry[]{0,0x8e05,0x8e05,0x8da4,0x8d2d};
+    Require(actor>0 && actor<std::size(entry),"Invalid menu lesson actor");
+    const auto final_line=[actor](unsigned pc) {
+        switch (actor) {
+        case 1:return pc==0x5bea5 || pc==0x5bec3 || pc==0x5beec || pc==0x5bf03 || pc==0x5bf1d;
+        case 2:return pc==0x6215c || pc==0x6217a || pc==0x621af ||
+                      (pc>=0x9e37 && pc<=0x9e63) || (pc>=0x9695 && pc<=0x96c4);
+        case 3:return pc>=0xa60c && pc<=0xa884;
+        case 4:return pc==0xa4a7 || (pc>=0x95a4 && pc<=0x9813);
+        default:return false;
+        }
+    };
+    const auto greeting_line=[actor](unsigned pc) {
+        switch (actor) {
+        case 1:return pc==0x5bde2 || pc==0x5bdf9;
+        case 2:return pc==0x620a4 || (pc>=0x9624 && pc<0x967f);
+        case 3:return pc==0x65510 || (pc>=0x9561 && pc<0x9646);
+        case 4:return pc==0x66083 || (pc>=0xa216 && pc<0xa2d5);
+        default:return false;
+        }
+    };
     const auto initial_activity=room.activity_snapshot().serial;
-    const bool cancel=lesson==RoboMenuLesson::cancel;
+    const auto serial=room.conversation_snapshot().serial+1;
+    const bool cancel=lesson==RoomMenuLesson::cancel;
     unsigned frame=0;
+    std::set<unsigned> greetings;
     bool farewell=false;
     auto step=[&](unsigned buttons) {
         if(!room.Draw(vram,(++frame%2)*surface,buttons,&font,&rng,&calendar,&keyboard))
-            throw std::runtime_error("Robo menu lesson update "+std::to_string(frame)+": "+room.last_error());
+            throw std::runtime_error("menu lesson update "+std::to_string(frame)+": "+room.last_error());
         const auto status=room.conversation_snapshot();
-        if(status.message_revealed)
-            farewell|=status.message_pc==0x5bea5 || status.message_pc==0x5bec3 || status.message_pc==0x5beec ||
-                      status.message_pc==0x5bf03 || status.message_pc==0x5bf1d;
+        for (const auto& event:room.departure_events())
+            Require(std::string_view(event.name)!="actor-room-action-unavailable" && std::string_view(event.name)!="robo-room-action-unavailable",
+                    "Room refused an offered lesson");
+        if(status.serial==serial && status.message_revealed && !status.message.empty()) {
+            if(greeting_line(status.message_pc)) {
+                Require(!status.topic_pc && status.argument==1,"Unexpected greeting after lesson began");
+                greetings.insert(status.message_pc);
+            }
+            farewell|=final_line(status.message_pc);
+        }
     };
     const auto tap=[&](unsigned input) { step(0); step(input); step(0); };
     const auto rest=[&](unsigned ticks) { for(unsigned i=0;i<ticks;++i) step(0); };
     tap(right); rest(22);
     Require(room.teaching_snapshot().menu_open && room.teaching_snapshot().menu_cursor==0,
-            "Robo room menu did not offer a separate lesson");
+            "room menu did not offer a separate lesson");
     tap(circle);
 
     bool editor=false,category=false,resumed=false;
@@ -1153,29 +1184,31 @@ void CheckRoboMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
         const auto status=room.conversation_snapshot();
         if(status.boundary_pc) {
             std::ostringstream reason;
-            reason<<"Separate Robo lesson frontier "<<std::hex<<status.boundary_pc;
+            reason<<"Separate lesson frontier "<<std::hex<<status.boundary_pc;
             throw std::runtime_error(reason.str());
         }
         if(status.word_entry_interactive && !editor) {
-            Require(status.argument==1 && status.topic_pc==0x8e05 && room.teaching_snapshot().menu_result==0,
-                    "Robo editor belongs to the wrong room action");
+            Require(status.serial==serial && status.argument==1 && status.topic_pc==entry[actor] &&
+                    room.teaching_snapshot().menu_result==0,
+                    "editor belongs to the wrong room action");
+            Require(greetings.size()==unsigned(greeting_due),"Wrong greeting before the menu editor");
             editor=true;
             if(!cancel) {
                 tap(circle); rest(4);
-                Require(room.teaching_snapshot().picking,"Robo menu lesson did not show the kana group");
+                Require(room.teaching_snapshot().picking,"menu lesson did not show the kana group");
                 tap(circle);
                 tap(square); tap(square);
                 const auto draft=room.teaching_snapshot();
                 written=draft.written; reading=draft.reading;
                 Require(written.size()==2 && reading.size()==2 && !draft.learned_serial,
-                        "Robo editor committed the word before the lesson accepted it");
+                        "editor committed the word before the lesson accepted it");
             }
             tap(square);
             if(cancel) tap(square);
         } else if(status.option_count==19) {
             Require(!category,"Unexpected repeated category selection");
             category=true;
-            const auto choice=lesson==RoboMenuLesson::robot?5u:11u;
+            const auto choice=lesson==RoomMenuLesson::robot?5u:11u;
             for(unsigned i=1;i<choice;++i) tap(down);
             tap(circle);
         } else if(status.option_count) {
@@ -1189,30 +1222,30 @@ void CheckRoboMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
         }
     }
     const auto record=room.teaching_snapshot();
-    std::cout<<"Robo lesson result category="<<category
+    std::cout<<"lesson result greetings="<<greetings.size()<<" category="<<category
              <<" farewell="<<farewell<<" serial="<<record.learned_serial
              <<" row="<<record.learned_row<<" written="<<record.learned_written.size()
              <<" reading="<<record.learned_reading.size()<<" followups="<<extra_questions<<'\n';
-    Require(editor && resumed,"Robo menu lesson did not return from its editor and start another activity");
+    Require(editor && resumed,"menu lesson did not return from its editor and start another activity");
     Require(cancel ? !category && !extra_questions && !farewell && !record.learned_serial
                    : category && extra_questions==3 && farewell && record.learned_serial==1 &&
                      record.learned_row==163 && record.learned_written==written && record.learned_reading==reading,
-            "Wrong cancellation or learned word result from separate Robo lesson");
+            "Wrong cancellation or learned word result from separate lesson");
     tap(right); rest(22); tap(down); tap(down);
-    Require(room.teaching_snapshot().menu_cursor==3,"Robo menu lesson did not return control to the room");
+    Require(room.teaching_snapshot().menu_cursor==3,"menu lesson did not return control to the room");
     tap(circle); rest(24); tap(down); tap(circle);
     for(unsigned i=0;i<180 && !room.notebook_snapshot().list_ready;++i) step(0);
     Require(room.notebook_snapshot().resource==8 && room.notebook_snapshot().list_ready,
-            "Robo menu lesson did not reopen the word memo");
+            "menu lesson did not reopen the word memo");
     tap(0x80);
     const auto memo=room.notebook_snapshot();
     Require(memo.tab==13 && (cancel ? memo.count==0 :
             memo.count==1 && memo.row==163 && memo.written==record.learned_written && memo.reading==record.learned_reading),
-            "Robo memo disagreed with the result of its separate lesson");
+            "memo disagreed with the result of its separate lesson");
     tap(0x4000);
     for (unsigned i=0;i<120 && room.notebook_snapshot().visible;++i) step(0);
-    Require(!room.notebook_snapshot().visible,"Robo memo did not return to the room");
-    std::cout<<"Robo 8E05 separate lesson "<<(cancel?"cancelled":lesson==RoboMenuLesson::film?"film":"robot")
+    Require(!room.notebook_snapshot().visible,"memo did not return to the room");
+    std::cout<<"Actor "<<actor<<" separate lesson "<<(cancel?"cancelled":lesson==RoomMenuLesson::film?"film":"robot")
              <<", "<<extra_questions<<" follow-up questions, activity and memo verified\n";
 }
 
@@ -1603,7 +1636,7 @@ void CheckNamedPenultimate(const std::filesystem::path& game, dokodemo::gameplay
 }
 
 int CheckRoboIntroduction(const std::filesystem::path& game,unsigned answer,bool menus=false,unsigned dated_answer=0,
-                          std::optional<RoboMenuLesson> menu_lesson={},RoboSlotCheck slot_check=RoboSlotCheck::none,
+                          std::optional<RoomMenuLesson> menu_lesson={},RoboSlotCheck slot_check=RoboSlotCheck::none,
                           unsigned actor=1) {
     using namespace dokodemo::gameplay;
     constexpr unsigned circle=0x2000,cross=0x4000;
@@ -1734,7 +1767,11 @@ int CheckRoboIntroduction(const std::filesystem::path& game,unsigned answer,bool
                     Require(keyboard.LoadSoftkey(game/"assets/game/title",keyboard_error),"Missing original SOFTKEY");
                     if(dated_answer) CheckRoboDatedContact(room,font,rng,vram,calendar,dated_answer==2?2:1,
                                                            keyboard,dated_answer==3,dated_answer==4);
-                    if(menu_lesson) CheckRoboMenuLesson(room,font,rng,vram,calendar,keyboard,*menu_lesson);
+                    if(menu_lesson) {
+                        const bool timed=!dated_answer && *menu_lesson==RoomMenuLesson::film;
+                        if(timed) calendar[2]+=5;
+                        CheckRoomMenuLesson(room,font,rng,vram,calendar,keyboard,*menu_lesson,actor,timed);
+                    }
                     if(slot_check!=RoboSlotCheck::none) CheckRoboSlot(game,room,font,rng,keyboard,vram,calendar,slot_check);
                 }
                 return 0;
@@ -1871,11 +1908,13 @@ int main(int argc, char **argv) try {
         return CheckRoboIntroduction(argv[1],0,false,4,{},RoboSlotCheck::contact_save);
     if(argc==3 && std::string_view(argv[2])=="--contact-save-read")
         return CheckColdRoboContactSlot(argv[1]);
-    if(argc==4 && std::string_view(argv[2])=="--robo-menu-lesson") {
+    if((argc==4 && std::string_view(argv[2])=="--robo-menu-lesson") ||
+       (argc==5 && std::string_view(argv[2])=="--menu-lesson")) {
+        const unsigned actor=argc==4 ? 1u : unsigned(std::stoul(argv[4]));
         const std::string_view choice=argv[3];
-        Require(choice=="cancel" || choice=="film" || choice=="robot","Invalid Robo menu lesson fixture");
+        Require(choice=="cancel" || choice=="film" || choice=="robot","Invalid menu lesson fixture");
         return CheckRoboIntroduction(argv[1],0,false,0,
-            choice=="cancel"?RoboMenuLesson::cancel:choice=="film"?RoboMenuLesson::film:RoboMenuLesson::robot);
+            choice=="cancel"?RoomMenuLesson::cancel:choice=="film"?RoomMenuLesson::film:RoomMenuLesson::robot,RoboSlotCheck::none,actor);
     }
     if(argc==4 && std::string_view(argv[2])=="--robo-introduction") {
         const auto answer=std::string_view(argv[3]);
@@ -1887,7 +1926,7 @@ int main(int argc, char **argv) try {
         if (operation=="--robo-final-day") {
             using namespace dokodemo::gameplay;
             const std::filesystem::path game=argv[1];
-            const int prepared=CheckRoboIntroduction(game,0,false,2,RoboMenuLesson::film,RoboSlotCheck::final_day);
+            const int prepared=CheckRoboIntroduction(game,0,false,2,RoomMenuLesson::film,RoboSlotCheck::final_day);
             if (prepared) return prepared;
             const auto slot=game/"savedata"/"UCJS10002000";
             const auto baseline=game/"penultimate-slot"/slot.filename();
@@ -1901,7 +1940,7 @@ int main(int argc, char **argv) try {
             return CheckExtendedDays(game,baseline);
         }
         if (operation=="--robo-save" || operation=="--robo-penultimate")
-            return CheckRoboIntroduction(argv[1],0,false,2,RoboMenuLesson::film,
+            return CheckRoboIntroduction(argv[1],0,false,2,RoomMenuLesson::film,
                 operation=="--robo-penultimate"?RoboSlotCheck::penultimate:RoboSlotCheck::save);
     }
     if (argc==3 && std::string_view(argv[2])=="--extended-return-slot")

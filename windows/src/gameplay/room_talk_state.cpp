@@ -125,6 +125,21 @@ constexpr ActorContactScript contact_scripts[]{
 
 // Each actor's startup enables one destination kind. Local media preparation
 // checks these values against the original KSC startup calls.
+// Each actor owns a different script address space. A free lesson can finish
+// after cancellation, an early response, or the full trait conversation.
+struct LessonScript {
+    unsigned greeting, greeting_return, lesson;
+    std::array<unsigned,3> returns;
+    unsigned trait_question, trait_repeat, trait_record, first_label, trait_loop;
+};
+constexpr LessonScript lessons[]{
+    {0x7d4cc,0x7d4e4,0x8dba,{0x8df0,0x8e5f,0x8f21},0xa9c5,0xa942,0xa8a2,0x2a9e,0},
+    {0x5bdc3,0x5be18,0x8e05,{0x8e3b,0x8eaa,0x8f6c},0xb4a7,0xb424,0xb384,0x2b9a,0xb5fd},
+    {0x62079,0x620b9,0x8e05,{0x8e38,0x8ea7,0x8f69},0xa8f8,0xa875,0xa7d5,0x2834,0xaa4e},
+    {0x654f2,0x6552a,0x8da4,{0x8dda,0x8e49,0x8f0b},0xb5f1,0xb56e,0xb4ce,0x27c3,0xb747},
+    {0x66063,0x660a8,0x8d2d,{0x8d63,0x8dd2,0x8e94},0xb2cd,0xb24a,0xb1aa,0x29a9,0xb423},
+};
+static_assert(std::size(lessons)==std::size(contact_scripts));
 constexpr unsigned named_starting_outings[]{19,3,16,11};
 static_assert(std::size(named_starting_outings)+1==std::size(contact_scripts));
 
@@ -539,11 +554,12 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
     for(unsigned i=0;i<blocks;++i) {
         const auto pc=number(4), length=number(4);
         const auto* body=take(length);
-        const bool trait_loop=pc==0xb5fdu && length>=4 && Word(body+length-4,4)==0x00b65710;
+        const bool trait_loop=pc==lessons[actor_number_].trait_loop && length>=0x5a+4 &&
+            body[length-4]==0x10 && Word(body+length-3,3)==pc+0x5a;
         Require(pc>=previous_end && pc<=0xffffff && length<=0x1000000-pc && length>=3 && body[0]==0x30 &&
                 (body[length-1]==0x31 || trait_loop || (pc==0x6b88b && body[length-1]==0x1b) ||
                  (alternate_greeting_ && pc+11==alternate_greeting_->schedule.farewell && body[length-1]==0x1b)),
-                "Invalid ROBO procedure");
+                "Invalid named room procedure");
         code_[pc].assign(body,body+length);
         previous_end=pc+length;
     }
@@ -648,13 +664,9 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
     robo_greeting_=!alternate_greeting_;
     for (unsigned bank=0;bank<contact_globals.size();++bank)
         global_arrays_[ContactGlobal(bank)].resize(contact_sizes[bank]);
-    if(alternate_greeting_) return true;
     if(!traits_.Load(dir,error)) return false;
-    for (const unsigned id : {0x2a0au,0x2a3bu,0x2a42u,0x2a49u,0x2a50u,0x2a57u,0x2a5eu,0x2a65u,0x2a6cu,0x2a73u}) {
-        if (!vocabulary_.HasPredicate(id)) continue;
-        const auto cells=vocabulary_.PredicateGroup(id,0);
-        predicates_[id].assign(cells.begin(),cells.end());
-    }
+    // BI63 on a named script reads its own vocabulary directly.
+    if(alternate_greeting_) return true;
     // 6C022..6C028 writes the home kind to the initially empty descriptor.
     global_arrays_[0x2498].resize(6);
     global_arrays_[0x2498][0]={Kind::integer,0};
@@ -686,9 +698,12 @@ bool RoomTalkState::BeginOrdinaryTopic(unsigned selected_pc,bool queued) {
     return true;
 }
 
+unsigned RoomTalkState::greeting_entry() const { return lessons[actor_number_].greeting; }
+unsigned RoomTalkState::lesson_entry() const { return lessons[actor_number_].lesson; }
+
 bool RoomTalkState::BeginContactGreeting() {
-    const unsigned entry=robo_greeting_ ? 0x5bdc3 : 0x7d4cc;
-    if(alternate_greeting_ || phase_!=Phase::done || ordinary_ ||
+    const unsigned entry=greeting_entry();
+    if(phase_!=Phase::done || ordinary_ ||
        contact_greeting_!=ContactGreeting::idle || !code_.count(entry)) return false;
     StartTopic(entry);
     contact_greeting_=ContactGreeting::playing;
@@ -1267,12 +1282,12 @@ bool RoomTalkState::TakeOutingRoomRequest() {
 }
 
 bool RoomTalkState::BeginTeaching() {
-    const auto entry=robo_greeting_?0x8e05u:0x8dbau;
+    const auto entry=lesson_entry();
     if(phase_!=Phase::done || ordinary_ || !code_.count(entry)) return false;
     StartTopic(entry);
     direct_teaching_=true;
     counted_contact_=false;
-    if(robo_greeting_) { columns_=9; rows_=4; }
+    if(actor_number_) { columns_=9; rows_=4; }
     return true;
 }
 
@@ -1842,8 +1857,9 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         result_={Kind::string,0,std::move(form.text),0,{}, {{args[0].data,form.field,0,form.field_bytes}}};
         return;
     }
-    const bool new_trait=target==(robo_greeting_?0xb4a7u:0xa9c5u);
-    const bool repeated_trait=target==(robo_greeting_?0xb424u:0xa942u);
+    const auto& lesson=lessons[actor_number_];
+    const bool new_trait=target==lesson.trait_question;
+    const bool repeated_trait=target==lesson.trait_repeat;
     if(new_trait || repeated_trait) {
         Require(argc==1 && args[0].kind==Kind::integer,"Missing word for trait selection");
         trait_row_=args[0].data;
@@ -1855,7 +1871,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         } else { random_use_=RandomUse::repeated_trait; random_bound_=22; }
         phase_=Phase::random; return;
     }
-    if(target==(robo_greeting_?0xb384u:0xa8a2u)) {
+    if(target==lesson.trait_record) {
         Require(argc==3 && args[0].kind==Kind::integer && args[1].kind==Kind::integer && args[2].kind==Kind::truth,
                 "Invalid answer to word trait");
         vocabulary_.RecordTrait(args[0].data,args[1].data,args[2].data!=0);
@@ -1939,12 +1955,14 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         const int row=args[0].data;
         vocabulary_.WriteNumber(row,0,vocabulary_.FieldInt(row,0)|32); return;
     }
-    if(target==(robo_greeting_?0x67910u:0x899f9u) && direct_teaching_) {
+    if(direct_teaching_ && target==(alternate_greeting_ ? alternate_greeting_->schedule.contact_cleanup :
+                                    robo_greeting_ ? 0x67910u : 0x899f9u)) {
         Require(argc==2 && args[1].kind==Kind::truth,"Invalid teaching farewell");
         counted_contact_=args[1].data!=0;
         vocabulary_.BeginConversation();
         if(skip_farewell_) { actor_command_=74; return; }
-        target=robo_greeting_?0x5be76:0x7d548; args.clear();
+        target=alternate_greeting_ ? alternate_greeting_->farewell : robo_greeting_ ? 0x5be76 : 0x7d548;
+        args.clear();
     }
     if(ordinary_ && !code_.count(target)) {
         frontier_=target; phase_=Phase::frontier; return;
@@ -2793,7 +2811,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         case 0x98: {
             const auto index=Read(2);
             if(index==0) stack_.push_back({Kind::truth,event20_cleanup_}); // event 20 at 8DC38
-            else if(robo_greeting_ && index==0x291d) stack_.push_back({Kind::integer,0}); // Cold local room.
+            else if(actor_number_ && index==(alternate_greeting_?alternate_greeting_->schedule.event_cell+2:0x291du))
+                stack_.push_back({Kind::integer,0}); // Cold local room.
             else if(excursion_ && index==0x2874) stack_.push_back({Kind::integer,int(outing_camera_)});
             else if(excursion_ && index==0x2871) stack_.push_back(outing_script_cells_.at(index));
             else if(friends_introduction_ && (index==0x2d54 || index==0x2869))
@@ -2874,8 +2893,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back(ActiveScriptLocals().at(array.depth+1+unsigned(index.data)));
                 break;
             }
-            // The two actor scripts address the same verified trait forms at different slots.
-            const auto trait_table=unsigned(array.data)-(robo_greeting_?0xfcu:0u);
+            // The packer checks all three label tables against the NEKO forms.
+            const auto trait_table=unsigned(array.data)-lessons[actor_number_].first_label+lessons[0].first_label;
             if(array.kind==Kind::array) stack_.push_back(array.cells->at(index.data));
             else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==0x2b0c) {
                 const unsigned label=phrase_lists_.at(0x2b0c).at(index.data);
@@ -2887,7 +2906,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if(array.kind==Kind::constant_ref && array.data==0x28f6 && index.kind==Kind::integer)
                 stack_.push_back({Kind::integer,int(outing_period_masks_.at(index.data))});
             else if(array.kind==Kind::constant_ref && index.kind==Kind::integer &&
-                    (array.data==0x243f || (scheduled_room_event_ && alternate_greeting_ &&
+                    (array.data==0x243f || (alternate_greeting_ &&
                                            unsigned(array.data)==alternate_greeting_->schedule.location_cell)))
                 stack_.push_back(global_arrays_.at(array.data).at(index.data));
             else if(robo_greeting_ && array.kind==Kind::constant_ref && array.data==0x2498 &&
@@ -3264,7 +3283,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             if(callers_.empty()) {
                 if(executing_child_) { phase_=Phase::done; return; }
                 if(contact_greeting_==ContactGreeting::playing) {
-                    Require(site==(robo_greeting_ ? 0x5be18u : 0x7d4e4u) &&
+                    Require(site==lessons[actor_number_].greeting_return &&
                             result_.kind==Kind::truth && result_.data,
                             "Unexpected contact greeting return");
                     ordinary_=false;
@@ -3297,8 +3316,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     phase_=Phase::done; return;
                 }
                 if(direct_teaching_) {
-                    Require(robo_greeting_ ? (site==0x8e3b || site==0x8eaa || site==0x8f6c)
-                                          : (site==0x8df0 || site==0x8e5f || site==0x8f21),
+                    const auto& returns=lessons[actor_number_].returns;
+                    Require(std::find(returns.begin(),returns.end(),site)!=returns.end(),
                             "Unexpected teaching root return");
                     direct_teaching_=ordinary_=false; ordinary_return_=true; phase_=Phase::done; return;
                 }

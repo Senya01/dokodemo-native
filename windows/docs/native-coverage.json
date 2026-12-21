@@ -403,7 +403,7 @@
           "id": "words-learn",
           "status": "basic",
           "title": "Word lessons",
-          "detail": "Learn a word, choose its category, see the response and record it. Ordinary conversation can reuse the word.",
+          "detail": "All five actors can start a menu lesson. Checks include cancelling, accepting a word, opening the memo and resuming activity. Selected conversations can reuse learned words.",
           "evidence": "docs/PROGRESS.md"
         },
         {

@@ -169,6 +169,15 @@ if(BUILD_TESTING)
             add_test(NAME game-${actor}-introduction COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --${actor}-introduction)
         endforeach()
 
+        set(actor_id 0)
+        foreach(actor IN ITEMS robo usagi inu kaeru)
+            math(EXPR actor_id "${actor_id} + 1")
+            foreach(lesson IN ITEMS cancel film robot)
+                add_test(NAME game-${actor}-lesson-${lesson} COMMAND post-profile-tests
+                    "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --menu-lesson "${lesson}" "${actor_id}")
+            endforeach()
+        endforeach()
+
         add_executable(cold-room-actor-tests tools/cold_room_actor_tests.cpp)
         configure_cpp(cold-room-actor-tests)
         target_link_libraries(cold-room-actor-tests PRIVATE dokodemo-core)

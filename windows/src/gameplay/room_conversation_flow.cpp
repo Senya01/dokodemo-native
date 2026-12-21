@@ -10,14 +10,16 @@ bool RoomConversationFlow::Begin(unsigned argument) {
     snapshot_.serial = serial;
     snapshot_.argument = argument;
     snapshot_.running = true;
-    robo_ = false;
+    preparation_ = 0x8d524;
     state_ = State::begin;
     return true;
 }
 
-bool RoomConversationFlow::BeginRoboContact(unsigned argument) {
-    if (argument>1 || !Begin(argument)) return false;
-    robo_ = true;
+bool RoomConversationFlow::BeginNamedContact(unsigned actor, unsigned argument) {
+    // Same sequence of actor requests, based at each script's mood check.
+    constexpr unsigned entry[]{0x8d524,0x6b3e5,0x672c8,0x6b49d,0x6b2b0};
+    if (actor<1 || actor>=std::size(entry) || argument>1 || !Begin(argument)) return false;
+    preparation_=entry[actor];
     return true;
 }
 
@@ -41,7 +43,7 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
         case State::begin:
             // Case 2 first calls 8D524. The ordinary awake branch then
             // checks GAME19, GAME27 and GAME45 at the start of 8D8CB.
-            if (f.mood == 4 || f.mood == 5) return Boundary(robo_ ? 0x6b3e5 : 0x8d542);
+            if (f.mood == 4 || f.mood == 5) return Boundary(preparation_==0x8d524 ? 0x8d542 : preparation_);
             if (snapshot_.argument == 4) { // 8DF16 skips 8D8CB after the mood check.
                 state_ = State::choose;
                 return;
@@ -93,15 +95,14 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
                 }
                 if (saved_posture_ == 7)
                     return AskActor(f.mood == 5 ? 150 : 146,
-                                    robo_ ? (f.mood == 5 ? 0x6b602 : 0x6b60e)
-                                          : (f.mood == 5 ? 0x8d741 : 0x8d74d),
+                                    preparation_+(f.mood == 5 ? 0x21d : 0x229),
                                     State::posture_compare);
-                if (robo_ && !any_posture && saved_posture_ == 1)
-                    return AskActor(144,0x6b510,State::posture_compare);
+                if (preparation_==0x6b3e5 && !any_posture && saved_posture_ == 1)
+                    return AskActor(144,preparation_+0x12b,State::posture_compare);
                 if (!any_posture && saved_posture_ >= 3) {
-                    if (saved_posture_ == 3) return AskActor(147, robo_ ? 0x6b551 : 0x8d690, State::posture_compare);
-                    if (saved_posture_ == 4) return AskActor(151, robo_ ? 0x6b594 : 0x8d6d3, State::posture_compare);
-                    return AskActor(152, robo_ ? 0x6b5cb : 0x8d70a, State::posture_compare);
+                    if (saved_posture_ == 3) return AskActor(147, preparation_+0x16c, State::posture_compare);
+                    if (saved_posture_ == 4) return AskActor(151, preparation_+0x1af, State::posture_compare);
+                    return AskActor(152, preparation_+0x1e6, State::posture_compare);
                 }
                 state_ = State::posture_done;
                 break;
@@ -128,13 +129,12 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
             if (after_posture_ == State::lamp) {
                 if (f.lamp != wanted_lamp_)
                     return AskActor(wanted_lamp_ ? 153 : 154,
-                                    robo_ ? (wanted_lamp_ ? 0x6b712 : 0x6b71e)
-                                          : (wanted_lamp_ ? 0x8d851 : 0x8d85d));
+                                    preparation_+(wanted_lamp_ ? 0x32d : 0x339));
                 state_ = State::face;
                 break;
             }
-            if (after_posture_ == State::outside) return AskActor(186, robo_ ? 0x6b675 : 0x8d7b4);
-            return AskActor(178, robo_ ? 0x6b65c : 0x8d79b);
+            if (after_posture_ == State::outside) return AskActor(186, preparation_+0x290);
+            return AskActor(178, preparation_+0x277);
         case State::wait_actor:
             if (f.started == current_command_) started_ = true;
             if (started_ && f.ready) state_ = on_ready_;

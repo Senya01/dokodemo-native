@@ -46,7 +46,9 @@ struct RoomConversationFrame {
 class RoomConversationFlow {
 public:
     bool Begin(unsigned argument = 0);
-    bool BeginRoboContact(unsigned argument=0);
+    bool BeginNamedContact(unsigned actor, unsigned argument);
+    unsigned interrupt_site() const { return preparation_+0x90; }
+    unsigned approach_site() const { return preparation_+0x29b; }
     void Advance(const RoomConversationFrame& frame, const std::function<bool()>& query_region,
                  const std::function<bool()>& approach_done);
     bool wide_camera() const { return wide_camera_; }
@@ -75,7 +77,7 @@ private:
     bool wanted_lamp_ = false, started_ = false, close_camera_ = false;
     bool wide_camera_ = false, start_approach_ = false;
     bool interrupt_requested_ = false;
-    bool robo_ = false;
+    unsigned preparation_ = 0x8d524;
     void AskActor(unsigned command, unsigned site, State on_ready = State::resume_actor);
 };
 }

@@ -65,7 +65,7 @@ def room_word_traits_media(root):
         return trait_forms(region.read(0, region.size), tables)
 
     toro = forms("NEKO", (0x2A9E, 0x2AB5, 0x2ACC))
-    robo = forms("ROBO", (0x2B9A, 0x2BB1, 0x2BC8))
-    require(robo == toro, "Trait forms differ between ROBO and NEKO")
+    for actor, first in (("ROBO", 0x2b9a), ("USAGI", 0x2834), ("INU", 0x27c3), ("KAERU", 0x29a9)):
+        require(forms(actor, (first, first+23, first+46)) == toro, f"Trait forms differ between {actor} and NEKO")
     blob = Region(toro)
     return {Path("assets/game/post-profile/toro-trait-labels.bin"): (blob, blob.sha256())}

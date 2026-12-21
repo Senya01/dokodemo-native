@@ -323,7 +323,7 @@ struct PostProfile::Data {
     bool word_open = false;
     bool introduction_done = false;
     bool actor_script_started = false;
-    std::uint32_t robo_cleanup_minute = 0;
+    std::uint32_t named_cleanup_minute = 0;
     int robo_next_hour_topic = 0;
     RoomPendingTopics robo_pending_topics;
     enum class RoboTopicStage { first_word, calendar, day_class, alternative, fallback, exhausted };
@@ -557,8 +557,8 @@ struct PostProfile::Data {
     void UpdateConversation(unsigned minute, unsigned period, recovered::RngNativeOwner& rng);
     bool HandleNamedOuting(unsigned minute,unsigned period,recovered::RngNativeOwner& rng);
     void UpdateNamedConversation(unsigned minute, unsigned period, recovered::RngNativeOwner& rng);
-    unsigned BeginRoboTopic(unsigned minute, recovered::RngNativeOwner& rng);
-    unsigned StartRoboTopicSelection(unsigned minute, recovered::RngNativeOwner& rng);
+    unsigned BeginNamedTopic(unsigned minute, recovered::RngNativeOwner& rng);
+    unsigned StartNamedTopicSelection(unsigned minute, recovered::RngNativeOwner& rng);
     unsigned ChooseRoboTopic(unsigned minute, recovered::RngNativeOwner& rng);
     void OpenTopic(const RoomEventSelection& selection);
     bool DrawScene(std::vector<std::uint8_t> &vram, std::size_t offset, std::uint32_t buttons,
@@ -871,10 +871,7 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
             case 4: room.SwitchTo(Data::View::notebook); break;
             case 6: room.SwitchTo(Data::View::diary); break;
             }
-        } else if (named_actor && (unavailable_travel ||
-                            room.pending_input == RoomInputEvent::friends_action ||
-                            (room.profile->actor>=2 && (room.pending_input == RoomInputEvent::teaching ||
-                                                        room.pending_input == RoomInputEvent::ordinary)))) {
+        } else if (named_actor && (unavailable_travel || room.pending_input == RoomInputEvent::friends_action)) {
             // The native menu owns its input until the closed-menu event
             // returns. Unported actor callbacks must release that owner.
             room.input_gate.FinishAction();
@@ -1239,7 +1236,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             actor.EnterWithoutInvitation();
             talk.EnterWithoutIntroduction();
             topics.ResumeDay(minute);
-            robo_cleanup_minute=minute;
+            named_cleanup_minute=minute;
             awaiting_entrance=true;
         }
         if (loaded_save) DepartureEvent("room-load-restored",{{"day",activity.day_number()},
@@ -1484,54 +1481,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     const bool named_outing=(alternate || robo) && !actor_departed && !switching && introduction_done &&
                             !scheduled_room_event && rng && talk.has_named_outings() &&
                             HandleNamedOuting(minute,RoomPeriod(season,clock[3],clock[2]),*rng);
-    if (alternate && !actor_departed && !switching && !named_outing) {
-        if (!rng) return false;
-        if (const auto counted=talk.TakeScheduledReturn()) {
-            if (*counted) topics.CountContact();
-            input_gate.FinishAction();
-            activity.ReturnToRoom(minute,talk.mood(),*rng);
-            introduction_done=true;
-            return_wide=true;
-            DepartureEvent("scheduled-room-return", {{"event",int(scheduled_room_event)},{"day",activity.day_number()}});
-            scheduled_room_event=0;
-        } else if (scheduled_room_event) {
-            // The source scene continues to own the room until its wrapper returns.
-        } else if (return_wide) {
-            introduction_done=(talk.ProgressFlagWords()[0].word&1)!=0;
-            if (introduction_done) {
-                topics.FinishIntroduction(minute);
-                input_gate.FinishAction();
-            }
-            activity.ReturnToRoom(minute,talk.mood(),*rng);
-        } else if (talk.ordinary_source_return()) {
-            topics.CountContact();
-            talk.vocabulary().BeginConversation();
-            conversation.Finish();
-            input_gate.FinishAction();
-            activity.ReturnToRoom(minute,talk.mood(),*rng);
-            return_wide=true;
-            DepartureEvent("named-contact-return",{{"contacts",int(topics.total_contacts())}});
-        } else if (introduction_done) {
-            const auto period=RoomPeriod(season,clock[3],clock[2]);
-            if (pending_input==RoomInputEvent::ordinary) {
-                if (activity.BeginOrdinary() && conversation.Begin()) {
-                    input_gate.RequestAction();
-                    UpdateNamedConversation(minute,period,*rng);
-                } else {
-                    activity.ReleaseUnavailableContact();
-                    input_gate.ReleaseUnavailableContact();
-                }
-            } else if (activity.state()==RoomActivityPhase::State::ordinary) {
-                UpdateNamedConversation(minute,period,*rng);
-            } else AdvanceRoomActivity(minute,period,*rng);
-        }
-    }
-    if (robo && !actor_departed && !switching && !named_outing) {
+    if ((alternate || robo) && !actor_departed && !switching && !named_outing) {
         if (!rng) return false;
         const auto period=RoomPeriod(season,clock[3],clock[2]);
         if (const auto counted=talk.TakeScheduledReturn()) {
             if (*counted) topics.CountContact();
-            robo_cleanup_minute=minute;
+            named_cleanup_minute=minute;
             input_gate.FinishAction();
             activity.ReturnToRoom(minute,talk.mood(),*rng);
             introduction_done=true;
@@ -1542,23 +1497,27 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             // The pending source callback owns the scene until its enclosing return.
         } else if (return_wide) {
             introduction_done=(talk.ProgressFlagWords()[0].word&1)!=0;
-            topics.FinishIntroduction(minute);
-            talk.vocabulary().BeginConversation();
-            robo_cleanup_minute=minute;
+            if (introduction_done) {
+                topics.FinishIntroduction(minute);
+                if (alternate) input_gate.FinishAction();
+            }
+            if (robo) talk.vocabulary().BeginConversation();
+            named_cleanup_minute=minute;
             activity.ReturnToRoom(minute,talk.mood(),*rng);
         } else if (talk.ordinary_source_return()) {
             if (conversation.snapshot().argument==0 || talk.counted_contact()) topics.CountContact();
-            if (robo_hour_topic) robo_next_hour_topic=SignedTimeOperand(minute+180); // 67C63
-            robo_cleanup_minute=minute; // 6B801 stamps CT CADF after the contact finishes.
+            if (robo && robo_hour_topic) robo_next_hour_topic=SignedTimeOperand(minute+180); // 67C63
+            named_cleanup_minute=minute; // 6B801 stamps CT CADF after the contact finishes.
             talk.vocabulary().BeginConversation(); // 6B7F5 -> 0FD1
             conversation.Finish();
             input_gate.FinishAction();
             activity.ReturnToRoom(minute,talk.mood(),*rng);
             return_wide=true;
-            DepartureEvent("robo-contact-return", {{"site",0x6b7f3},{"contacts",int(topics.total_contacts())}});
-        } else if (pending_input==RoomInputEvent::ordinary || pending_input==RoomInputEvent::teaching) {
+            if (robo) DepartureEvent("robo-contact-return", {{"site",0x6b7f3},{"contacts",int(topics.total_contacts())}});
+            else DepartureEvent("named-contact-return",{{"contacts",int(topics.total_contacts())}});
+        } else if (introduction_done && (pending_input==RoomInputEvent::ordinary || pending_input==RoomInputEvent::teaching)) {
             const auto argument=pending_input==RoomInputEvent::teaching ? 1u : 0u;
-            if (activity.BeginOrdinary() && conversation.BeginRoboContact(argument)) {
+            if (activity.BeginOrdinary() && conversation.BeginNamedContact(profile->actor,argument)) {
                 input_gate.RequestAction();
                 UpdateNamedConversation(minute,period,*rng);
             } else {
@@ -1567,7 +1526,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             }
         } else if (activity.state()==RoomActivityPhase::State::ordinary) {
             UpdateNamedConversation(minute,period,*rng);
-        } else {
+        } else if (introduction_done) {
             AdvanceRoomActivity(minute,period,*rng);
         }
     }
@@ -1854,25 +1813,38 @@ void PostProfile::Data::OpenTopic(const RoomEventSelection& selection) {
     }
 }
 
-unsigned PostProfile::Data::BeginRoboTopic(unsigned minute, recovered::RngNativeOwner& rng) {
-    if (activity.day_number()<1 || topics.total_contacts()>9) return 0x67d3a;
+unsigned PostProfile::Data::BeginNamedTopic(unsigned minute, recovered::RngNativeOwner& rng) {
+    if (profile->actor==1 && conversation.snapshot().argument==0 &&
+        (activity.day_number()<1 || topics.total_contacts()>9)) return 0x67d3a;
     talk.SetMood(0);
     actor.SetMood(0);
-    // 678D2 has a separate greeting when CT CADF is five minutes old.
-    if (SignedTimeOperand(minute)-SignedTimeOperand(robo_cleanup_minute)>=5)
-        return talk.BeginContactGreeting() ? 0 : 0x5bdc3;
-    return StartRoboTopicSelection(minute,rng);
+    // Each named script checks its own cleanup time before clearing word marks.
+    if (SignedTimeOperand(minute)-SignedTimeOperand(named_cleanup_minute)>=5)
+        return talk.BeginContactGreeting() ? 0 : talk.greeting_entry();
+    return StartNamedTopicSelection(minute,rng);
 }
 
-unsigned PostProfile::Data::StartRoboTopicSelection(unsigned minute, recovered::RngNativeOwner& rng) {
+unsigned PostProfile::Data::StartNamedTopicSelection(unsigned minute, recovered::RngNativeOwner& rng) {
+    const bool robo=profile->actor==1;
+    if (conversation.snapshot().argument==1) {
+        constexpr unsigned callers[]{0,0x6bdfd,0x67ce0,0x6beb5,0x6bcc8};
+        talk.vocabulary().BeginConversation();
+        const auto lesson=talk.lesson_entry();
+        conversation.Play(lesson);
+        DepartureEvent(robo ? "robo-contact-topic" : "named-contact-topic",
+                       {{"topic",int(lesson)},{"row",-1},{"site",int(callers[profile->actor])}});
+        robo_hour_topic=false;
+        return talk.BeginTeaching() ? 0 : lesson;
+    }
+    if (!robo) {
+        const auto topic=talk.named_contact_entry();
+        conversation.Play(topic);
+        if (!talk.BeginNamedContact()) return topic;
+        DepartureEvent("named-contact-topic",{{"topic",int(topic)}});
+        return 0;
+    }
     talk.vocabulary().BeginConversation(); // 67904 -> 0FD1
     robo_hour_topic=false;
-    if (conversation.snapshot().argument==1) {
-        constexpr unsigned direct_lesson=0x8e05;
-        conversation.Play(direct_lesson);
-        DepartureEvent("robo-contact-topic", {{"topic",int(direct_lesson)},{"row",-1},{"site",0x6bdfd}});
-        return talk.BeginTeaching() ? 0 : direct_lesson;
-    }
     robo_topic_stage=RoboTopicStage::first_word;
     if (const auto queued=robo_pending_topics.Pop(rng)) { // 67D3C -> 2574
         conversation.Play(*queued);
@@ -1968,7 +1940,7 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
     if (const auto pc=talk.ordinary_frontier()) return stop(*pc);
     if (talk.ordinary_active()) return;
     if (talk.TakeContactGreetingReturn()) {
-        if (const auto boundary=StartRoboTopicSelection(minute,rng)) stop(boundary);
+        if (const auto boundary=StartNamedTopicSelection(minute,rng)) stop(boundary);
         return;
     }
     if (talk.ordinary_rejected()) {
@@ -1990,20 +1962,13 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
     if (conversation.wants_attention()) {
         if (!talk.BeginRoomAttentionMessage()) stop(talk.attention_entry());
     } else if (conversation.interrupt_requested()) {
-        if (!actor.InterruptCommand()) stop(0x6b475);
+        if (!actor.InterruptCommand()) stop(conversation.interrupt_site());
     } else if (const auto command=conversation.actor_request()) {
         if (!actor.RequestConversationControl(*command)) stop(conversation.actor_request_site());
     } else if (conversation.start_approach()) {
-        if (!actor.BeginConversationApproach(background,conversation_region)) stop(0x6b680);
+        if (!actor.BeginConversationApproach(background,conversation_region)) stop(conversation.approach_site());
     } else if (conversation.wants_topic()) {
-        if (robo) {
-            if (const auto boundary=BeginRoboTopic(minute,rng)) stop(boundary);
-        } else {
-            const auto topic=talk.named_contact_entry();
-            conversation.Play(topic);
-            if (!talk.BeginNamedContact()) stop(topic);
-            else DepartureEvent("named-contact-topic",{{"topic",int(topic)}});
-        }
+        if (const auto boundary=BeginNamedTopic(minute,rng)) stop(boundary);
     }
 }
 

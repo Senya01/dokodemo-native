@@ -125,13 +125,62 @@ NAMED_CALENDAR_BODIES = {
               (0x62f85, 0x6325e, 0x63527, 0x639e5, 0x6b566, 0x6b5f4)),
 }
 
+# The first teaching choice in the room calls the actor's free lesson. Prompted
+# word entry reuses the same editor, but does not include these category,
+# reaction and trait routines. Keep the PCs in each actor's own address space.
+MENU_LESSONS = {
+    "USAGI": (0x8e05, 0x3cdc, 0x3e3e, 0x419d, 0x4557, 0x46c2, 0x486e, 0x48b6, 0x48f7, 0x492b,
+              0x4952, 0x63e9, 0x644d, 0x64ed, 0x6559, 0x71ab, 0x7845, 0x7b7d, 0x7f73, 0x8034,
+              0x8bfb, 0x8c48, 0x8ccb, 0x8d12, 0x8dc6, 0xa79e, 0xa7bd, 0xaa4e, 0xabee, 0xac46, 0xac5d),
+    "INU": (0x8da4, 0x3cd0, 0x3e32, 0x408e, 0x4466, 0x45be, 0x4775, 0x47c3, 0x4806, 0x483b,
+            0x4862, 0x631b, 0x637f, 0x641f, 0x648b, 0x70fb, 0x77d6, 0x7b14, 0x7f12, 0x7fd3,
+            0x8b9a, 0x8be7, 0x8c6a, 0x8cb1, 0x8d65, 0x9fcd, 0xb499, 0xb4b8, 0xb747, 0xb8e7, 0xb93f, 0xb956),
+    "KAERU": (0x8d2d, 0x3ba6, 0x3d08, 0x406a, 0x4427, 0x4591, 0x4735, 0x4783, 0x47c6, 0x47fb,
+              0x4822, 0x62e6, 0x634a, 0x63ed, 0x6459, 0x70c3, 0x7763, 0x7a9f, 0x7e9b, 0x7f5c,
+              0x8b23, 0x8b70, 0x8bf3, 0x8c3a, 0x8cee, 0xb16a, 0xb18d, 0xb423, 0xb5c3, 0xb61b, 0xb632),
+}
+CONTACT_GREETINGS = {
+    "USAGI": (0x62079, 0x9624),
+    "INU": (0x654f2, 0x9561),
+    "KAERU": (0x66063, 0xa216),
+}
+
+
+def check_room_contact(bits, h, species):
+    # Validate the time check, following lesson call and actor request sites
+    # independently of the native code that consumes the projected procedures.
+    caller, setup, stamp, preparation = {
+        "ROBO": (0x6bdfd, 0x678d2, 0x6b801, 0x6b3e5),
+        "USAGI": (0x67ce0, 0x637fb, 0x676e4, 0x672c8),
+        "INU": (0x6beb5, 0x67a0b, 0x6b8b9, 0x6b49d),
+        "KAERU": (0x6bcc8, 0x67804, 0x6b6cc, 0x6b2b0),
+    }[species]
+    greeting = 0x5bdc3 if species == "ROBO" else CONTACT_GREETINGS[species][0]
+    lesson = 0x8e05 if species == "ROBO" else MENU_LESSONS[species][0]
+    code = bits[28:h.pool_start]
+    clock = code[setup+0x1c:setup+0x1e]
+    require(code[caller-4:caller+4] == b"\x21" + setup.to_bytes(3, "little") + b"\x21" + lesson.to_bytes(3, "little")
+            and code[setup+0x1b] == 0x98
+            and code[setup+0x1e:setup+0x26] == bytes.fromhex("8b09008980052003")
+            and code[setup+0x2e:setup+0x32] == b"\x21" + greeting.to_bytes(3, "little")
+            and code[stamp:stamp+8] == b"\x99" + clock + bytes.fromhex("8b09008951")
+            and struct.unpack_from("<I", bits, h.constant_start+4*int.from_bytes(clock, "little"))[0] == 0x20000000,
+            "Unexpected contact timer or lesson caller for " + species)
+    for offset, command in ((0x12b, 144), (0x16c, 147), (0x1af, 151), (0x1e6, 152), (0x21d, 150),
+                            (0x229, 146), (0x277, 178), (0x290, 186), (0x32d, 153), (0x339, 154)):
+        site = preparation+offset
+        require(code[site-3:site+2] == struct.pack("<BHBB", 0x81, command, 0x20, 1),
+                "Unexpected contact posture command for " + species)
+
+
 def named_actor_entries(species):
     entries = NAMED_INTROS[species][2]
     callback, motion, scene, bodies = NAMED_PENULTIMATE[species]
     calendar, farewell, _, extra = NAMED_CALENDAR_BODIES[species]
     shared = (0x46, 0x4e, 0x1a5a, 0x1eee, 0x2083, 0x2177, 0x2193, 0x21a8, 0x21e8,
               0x2202, 0x222c, 0x223d, 0x226a, 0x292f, 0x2978)
-    return tuple(sorted({*entries, *shared, 0x1f1b, callback, motion, scene, *bodies, *calendar, farewell, *extra}))
+    return tuple(sorted({*entries, *shared, 0x1f1b, callback, motion, scene, *bodies, *calendar, farewell, *extra,
+                         *MENU_LESSONS[species], 0x25c8, *CONTACT_GREETINGS[species]}))
 
 
 def robo_room_blocks(bits, instructions):
@@ -150,8 +199,10 @@ def named_room_blocks(bits, instructions, entries):
         while j < len(instructions) and instructions[j]["opcode"] != 0x30:
             j += 1
         ending = instructions[j-1]
-        require(ending["opcode"] == 0x31 or
-                (entry == 0xb5fd and bits[ending["offset"]:ending["end"]] == bytes.fromhex("1057b600")) or
+        # A question about a learned trait loops back to its own question selector.
+        repeat = entry in (0xb5fd, 0xaa4e, 0xb747, 0xb423) and entry+0x5a in by_pc and (
+            bits[ending["offset"]:ending["end"]] == b"\x10" + (entry+0x5a).to_bytes(3, "little"))
+        require(ending["opcode"] == 0x31 or repeat or
                 (entry in (0x6b88b, 0x6776e, 0x6b943, 0x6b756) and ending["opcode"] == 0x1b),
                 "Unterminated named room routine")
         blocks[entry] = bits[instructions[i]["offset"]:instructions[j-1]["end"]]
@@ -200,6 +251,7 @@ def write_contact_labels(bundle, labels, boot):
 
 def project_robo_intro(bits, boot):
     h = parse_header(bits)
+    check_room_contact(bits, h, "ROBO")
     def word(base, i):
         return struct.unpack_from("<I", bits, base+4*i)[0]
     def text(offset):
@@ -270,6 +322,7 @@ def project_robo_intro(bits, boot):
 
 def project_named_intro(bits, boot, species):
     h = parse_header(bits)
+    check_room_contact(bits, h, species)
     table, entry, _ = NAMED_INTROS[species]
     require(actor_event_row(bits, h, table, 1) == (85, entry),
             "Unknown first-day motion or callback for " + species)

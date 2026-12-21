@@ -40,6 +40,12 @@ Run `ctest -C Release -R "^game-toro-resume-(talk|lesson)$" --output-on-failure`
 
 The four-minute controls skip the greeting. Both five-minute and both cold runs show it once before the requested action. In the five-minute conversation Toro asks about lunch, accepts two replies and opens the food editor. Cancelling an empty editor returns to the room. All six paths require a new activity and leave the saved files unchanged. The checks use a November first-day room at noon and locally prepared media.
 
+## Menu lessons for the other four characters
+
+The shared room controller prepares the actor, plays the actor's timed greeting when due, then dispatches the requested action. The script owns the category questions, acceptance, cancellation and farewell. The media builder checks each script's five-minute condition, menu caller, actor commands and trait label tables.
+
+With locally prepared media, run `ctest -C Release -R "^game-(robo|usagi|inu|kaeru)-lesson-" --output-on-failure`. The twelve checks start at the introduction, wait for three activities and open the first menu item with buttons. Each actor has an empty cancellation, a film lesson five minutes later on the game clock and a robot lesson with no greeting due. Each case uses a fresh room. Both accepted paths check the three follow-up answers, row 163 and the actual spelling and reading in the notebook. Cancellation checks the empty notebook. Every case requires a return to activity and fresh menu input. These cases cover two of the nineteen category choices.
+
 ## Ordinary conversation roster
 
 The test selects each original fallback entry with a fresh controlled state. It picks the first answer and cancels word entry if offered. Each run verifies that the actual selector chose the expected entry before checking for a room return. A return after a retry means that the script declined the selected topic and the dispatcher chose another.
