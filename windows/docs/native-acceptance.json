@@ -313,7 +313,7 @@
             "room-ksc",
             "room-ksc-all"
           ],
-          "expect": "Exercise all 3,118 ordinary entries with first answers. Count returns after a scripted retry separately. Explore alternate answers under two draw policies, the five calendar catalogs, both long Usagi quizzes and scheduled invitations. Check all three sleep response tables and the nested wake-up question.",
+          "expect": "Exercise all 3,118 ordinary entries with first answers. Count returns after a scripted retry separately. Explore alternate answers under two draw policies, the five calendar catalogs, both long Usagi quizzes and scheduled invitations. Check all three sleep response tables and the nested wake-up question. Exercise six local rumor reactions per companion, save and confirm the next load skips the consumed pair.",
           "tests": [
             "game-room-talk-roster",
             "game-toro-invitation-answers",
@@ -337,7 +337,12 @@
             "game-robo-sleep-replies",
             "game-usagi-sleep-replies",
             "game-inu-sleep-replies",
-            "game-kaeru-sleep-replies"
+            "game-kaeru-sleep-replies",
+            "game-toro-rumors",
+            "game-robo-rumors",
+            "game-usagi-rumors",
+            "game-inu-rumors",
+            "game-kaeru-rumors"
           ]
         },
         {

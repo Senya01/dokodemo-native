@@ -160,6 +160,13 @@ The room tests check the choice of callback independently. In the first twelve c
 
 Run `cmake --build <build> --config Release --target post-profile-tests` and `ctest --test-dir <build> -C Release -R '^game-contact-to-save$' --output-on-failure` with local game media configured. In a temporary installation, the first headless process starts the first day with Robo and takes the controlled route to his ordinary lesson. It accepts a new word through the game editor, checks its spelling and reading in the memo, closes the notebook and saves from the System menu. A new process cold-loads that slot, returns to room activity and checks both strings in the live memo. The runner verifies that all six slot files remain byte-identical after loading.
 
+### Saved rumors
+
+The **Rumor** column checks what happens to a local story already in a saved room. Rebuild the media and run `ctest -C Release -R "rumors$" --output-on-failure` with silent mode enabled.
+
+* Each actor reads two fields from one of three slots. Tests leave the middle slot incomplete, check both complete pairs, both answers to each question and six script reactions. Toro, Robo, Usagi and Kaeru each have 288 paths. Inu has 960 because an extra phrase can occur once or twice. Each test also checks that the script declines a table with no complete pair.
+* The room test starts from a real System save and fills only the local rumor table in memory. It checks the speaker, both fields, the answers, the next activity and a second save. A fresh process reads only the resulting six files. The consumed pair is gone, the incomplete slot remains and the same draw reaches the ordinary list. This does not test receipt from a peer.
+
 ### Reading questions and corrected words
 
 The **Edit** and **Load** columns check different parts of a reading question. Regenerate the local media with the current packer. The four alternate scripts need their reading procedures and associated dictionary filters. Reproduce both columns with `ctest -C Release -R "reading-(confirmation|resume)$" --output-on-failure` in the configured build directory.

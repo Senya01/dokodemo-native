@@ -106,6 +106,26 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_rumor_binding_checks_reaction_set_returns_and_next_load(self):
+        log = (
+            "Actor 3 rumors 67b1c paths 960 reactions 6 consumed 960 partial refused 1\n"
+            "Actor 3 separate lesson film, 3 follow-up questions, activity and memo verified\n"
+            "Selection 1 site 67fc3 topic 67b1c row -1\n"
+            "Actor 3 rumor topic 67b1c answers 2 pair 2 consumed activity 422\n"
+            "Selection 1 site 67fd1 topic 654e7 row -1\n"
+            "Actor 3 cold rumor fallback 654e7 complete 0 partial 1\n"
+            "Actor 3 rumor and cold fallback in separate processes with two six-file transfers")
+        name = "game-inu-rumors"
+        self.assertEqual(measurements(name, log)["paths"], 960)
+        for before, after in (("960", "288"), ("67fc3", "67fd1"), ("6 consumed", "5 consumed"),
+                              ("activity 422", "activity 0"), ("pair 2", "pair 1"), ("complete 0", "complete 1"),
+                              ("partial 1", "partial 0"), ("Actor 3", "Actor 2"), ("654e7", "67b1c")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+        for bad in (log + "\n" + log, "\n".join(reversed(log.splitlines())), ""):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_reading_checks_bind_both_addresses_and_all_branches(self):
         name = "game-toro-reading-confirmation"
         log = ("Reading correction 4e27 echo c266 one keyboard, three answers, memo row 163 tab 5\n"

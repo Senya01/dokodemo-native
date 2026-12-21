@@ -11,7 +11,7 @@ from iso_reader import Region
 
 
 def check(game: Path, executable: Path, inventory: bool, title=False, fallback_all=False, answers=None, quiz=None,
-          catalog=None, invitation=None, sleep=None, categories=None, readings=None):
+          catalog=None, invitation=None, sleep=None, categories=None, readings=None, rumors=None):
     data = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     assets = game / "assets/game"
     with TemporaryDirectory(prefix="dokodemo-xft-") as temporary:
@@ -38,6 +38,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             args.extend(["--categories", str(categories)])
         if readings is not None:
             args.extend(["--readings", str(readings)])
+        if rumors is not None:
+            args.extend(["--rumors", str(rumors)])
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         result = subprocess.run([executable, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 creationflags=flags)
@@ -61,7 +63,8 @@ if __name__ == "__main__":
     roster.add_argument("--sleep", type=int, choices=range(5))
     roster.add_argument("--categories", type=int, choices=range(5))
     roster.add_argument("--readings", type=int, choices=range(5))
+    roster.add_argument("--rumors", type=int, choices=range(5))
     args = parser.parse_args()
     check(args.game.resolve(), args.executable.resolve(), args.inventory, args.title, args.fallback_all,
           args.fallback_answers, args.quiz_answers, args.catalog, args.invitation, args.sleep, args.categories,
-          args.readings)
+          args.readings, args.rumors)

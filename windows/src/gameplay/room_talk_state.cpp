@@ -131,6 +131,12 @@ constexpr ReadingScript readings[]{
     {0x4d85,0x4c15}, {0x4d47,0x4bd7}
 };
 
+struct RumorScript { unsigned entry, take_pair, reactions; };
+constexpr RumorScript rumor_scripts[]{
+    {0x89acc,0x27ee,0xd4fb}, {0x679e3,0x27ef,0xbccf}, {0x6390c,0x2804,0x9a97},
+    {0x67b1c,0x2804,0x94b2}, {0x67915,0x2804,0x9947}
+};
+
 // Each actor owns a different script address space. A free lesson can finish
 // after cancellation, an early response, or the full trait conversation.
 struct LessonScript {
@@ -594,8 +600,9 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
     Require(bool(file.seekg(0).read(reinterpret_cast<char*>(data.data()),data.size())),
             "Truncated ROBO introduction");
     const auto format=Word(data.data(),4);
-    Require(alternate_greeting_ ? format==0x34494152u || format==0x35494152u || format==0x36494152u :
-            format>=0x31495252 && format<=0x37495252 && (format&0xffffff)==0x495252,
+    const unsigned version=(format>>24)-'0';
+    Require(alternate_greeting_ ? (format&0xffffff)==0x494152 && version>=4 && version<=7 :
+            (format&0xffffff)==0x495252 && version>=1 && version<=8,
             "Invalid actor introduction");
     std::size_t at=4;
     auto take=[&](std::size_t length) {
@@ -703,7 +710,7 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
             reactions.push_back(pc);
         }
     }
-    if(format==0x37495252u) {
+    if(!alternate_greeting_ && version>=7) {
         auto& choices=procedure_lists_[0xbf2e];
         for(unsigned i=0;i<13;++i) {
             const auto pc=number(4);
@@ -711,13 +718,24 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
             choices.push_back(pc);
         }
     }
-    if(format==0x37495252u || format==0x36494152u) {
+    if(version>=(alternate_greeting_?7u:8u)) {
+        const auto& route=rumor_scripts[actor_number_];
+        auto& choices=procedure_lists_[route.reactions];
+        Require(code_.count(route.entry) && choices.empty(),"Invalid rumor selector");
+        for(unsigned i=0;i<6;++i) {
+            const auto pc=number(4);
+            Require(code_.count(pc) && std::find(choices.begin(),choices.end(),pc)==choices.end(),
+                    "Invalid rumor reaction");
+            choices.push_back(pc);
+        }
+    }
+    if(version>=(alternate_greeting_?6u:7u)) {
         RoomTopicTable catalog;
         if (!catalog.Load(dir,RoomTopicTable::Actor(profile.actor),profile.packed_birthday,error)) return false;
         catalog_callbacks_=catalog.Callbacks();
         for (auto pc:catalog_callbacks_) Require(code_.count(pc),"Missing actor catalog function");
     }
-    if(format==0x35494152u || format==0x36494152u || format==0x36495252u || format==0x37495252u) {
+    if(version>=(alternate_greeting_?5u:6u)) {
         nil_inline_text_.assign(reinterpret_cast<const char*>(take(4)),4);
         Require(ScriptCharacterCount(nil_inline_text_)==2,"Invalid inline text fallback");
         constexpr std::array<std::array<unsigned,2>,4> ids{{
@@ -754,9 +772,14 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
 }
 
 unsigned RoomTalkState::reading_entry() const { return readings[actor_number_].entry; }
+unsigned RoomTalkState::rumor_entry() const { return rumor_scripts[actor_number_].entry; }
 
 bool RoomTalkState::supports_ordinary_topic(unsigned selected_pc) const {
     if(selected_pc==reading_entry()) return code_.count(selected_pc)!=0;
+    if(selected_pc==rumor_entry()) {
+        const auto it=procedure_lists_.find(rumor_scripts[actor_number_].reactions);
+        return code_.count(selected_pc) && it!=procedure_lists_.end() && it->second.size()==6;
+    }
     if(robo_greeting_) {
         const auto& callbacks=catalog_callbacks_;
         const bool catalog=callbacks.empty() ? (selected_pc==0x5c7dc || selected_pc==0x5cc52)
@@ -764,7 +787,7 @@ bool RoomTalkState::supports_ordinary_topic(unsigned selected_pc) const {
         return (selected_pc==0x5bdb8 || catalog) && code_.count(selected_pc);
     }
     return code_.count(selected_pc) &&
-           ((!alternate_greeting_ && (selected_pc==0x89acc || selected_pc==0x7d43a)) ||
+           ((!alternate_greeting_ && selected_pc==0x7d43a) ||
             std::find(catalog_callbacks_.begin(),catalog_callbacks_.end(),selected_pc)!=catalog_callbacks_.end());
 }
 
@@ -2053,7 +2076,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         return;
     }
     if(target==0xfd1) { vocabulary_.BeginConversation(); return; }
-    if(target==0x27ee) {
+    if(target==rumor_scripts[actor_number_].take_pair) {
         Require(argc==2,"Expected two rumor output references");
         random_bound_=rumors_.candidates();
         if (!random_bound_) { SupplyRumor(args[0],args[1],0); return; }

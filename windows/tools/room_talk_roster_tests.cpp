@@ -24,6 +24,8 @@ void CheckReadingRoutes(gameplay::RoomTalkState&, const gameplay::ColdRoomActor&
 namespace {
 void Check(bool ok,const char* why) { if (!ok) throw std::runtime_error(why); }
 
+#include "room_rumor_routes_test.inc"
+
 using Answers=std::vector<unsigned>;
 enum class Draws { first, zero, seeded };
 
@@ -440,6 +442,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="sleep") return CheckSleepResponses(base,base_actor,font,species);
     if(mode=="categories") return CheckLessonChoices(base,base_actor,font,species);
     if(mode=="readings") return CheckReadingRoutes(base,base_actor,font,species,game);
+    if(mode=="rumors") return CheckRumors(base,base_actor,font,species);
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");

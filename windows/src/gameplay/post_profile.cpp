@@ -1909,7 +1909,10 @@ unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNati
                 vocabulary.FinishLookup(count ? rng.NextC3234()%count : 0);
                 if (count) return route.reading_question;
             } else if (roll<58 && talk.rumors().candidates()) {
-                return route.rumor;
+                if (!talk.supports_ordinary_topic(talk.rumor_entry())) return route.rumor;
+                selection.topic_pc=talk.rumor_entry();
+                site=route.entry+0x150;
+                break;
             }
             break;
         }

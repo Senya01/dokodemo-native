@@ -178,8 +178,36 @@ def reading_measurements(name, output):
             "uses": 1, "saved_slots": 2, "cold_memos": 1}
 
 
+def rumor_measurements(name, output):
+    actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+    entry = ("89acc", "679e3", "6390c", "67b1c", "67915")[actor]
+    fallback = ("7d43a", "5bdb8", "6206e", "654e7", "66058")[actor]
+    site = (0, 0x67e8a, 0x63db3, 0x67fc3, 0x67dbc)[actor]
+    paths = 960 if actor == 3 else 288
+    expected = [f"Actor {actor} rumors {entry} paths {paths} reactions 6 consumed {paths} partial refused 1"]
+    if actor:
+        expected += [
+            f"Actor {actor} separate lesson film, 3 follow-up questions, activity and memo verified",
+            f"Selection 1 site {site:x} topic {entry} row -1",
+        ]
+    expected.append(f"Actor {actor} rumor topic {entry} answers 2 pair 2 consumed activity ASC")
+    if actor:
+        expected.append(f"Selection 1 site {site+14:x} topic {fallback} row -1")
+    expected += [
+        f"Actor {actor} cold rumor fallback {fallback} complete 0 partial 1",
+        f"Actor {actor} rumor and cold fallback in separate processes with two six-file transfers",
+    ]
+    actual = [re.sub(r" activity [1-9]\d*$", " activity ASC", line)
+              for line in output.splitlines() if line.startswith(("Actor ", "Selection ", "Rejected "))]
+    require(actual == expected, f"Incomplete rumor responses or saved consumption for {name}")
+    return {"paths": paths, "responses": 6, "answers_per_path": 2, "consumed": paths,
+            "incomplete_refusals": 1, "cold_fallbacks": 1, "saved_slots": 2}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name.endswith("-rumors"):
+        return rumor_measurements(name, output)
     if name.endswith(("-reading-confirmation", "-reading-resume")):
         return reading_measurements(name, output)
     if name.endswith(("-resume-talk", "-resume-lesson")):

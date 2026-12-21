@@ -7,6 +7,7 @@ from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
 from package_room_activity_event import event_targets
+from package_room_secondary_topics import check_rumor_owner
 from package_room_word_reuse import faces_word_lookup, ordinary_question_filters, project_word_reuse
 
 
@@ -220,6 +221,24 @@ _READINGS = {
 }
 
 
+# Zero-argument entry, conversation, indirect reaction site and script table.
+_RUMORS = {
+    "ROBO":  (0x679e3, 0x5c190, 0x5c1ff, 0xbccf),
+    "USAGI": (0x6390c, 0x6248e, 0x62504, 0x9a97),
+    "INU":   (0x67b1c, 0x65823, 0x65898, 0x94b2),
+    "KAERU": (0x67915, 0x66399, 0x6640e, 0x9947),
+}
+
+
+def rumor_callbacks(data, h, species):
+    _, _, site, ct = _RUMORS[species]
+    head, items = table(data, h.constant_start, ct)
+    require(struct.unpack_from("<BHB", data, 28+site) == (0x25, ct, 0)
+            and head == 0x90000006 and len(set(items)) == 6 and all(v >> 28 == 7 for v in items),
+            f"{species} unexpected rumor reactions")
+    return tuple(v & 0x0fffffff for v in items)
+
+
 def selector_filters(data, species):
     """Check the common draw order and resolve the actor's three filters."""
     code = data[28:parse_header(data).pool_start]
@@ -250,6 +269,12 @@ def selector_filters(data, species):
             code[repair+0x23:repair+0x2b] == bytes.fromhex("9103009002008002"),
             f"{species} unexpected reading check or keyboard owner")
     lookup(reader+5, reading, True)
+    rumor, body, _, _ = _RUMORS[species]
+    take = check_rumor_owner(data, parse_header(data), species)
+    require(target(root+0x150, 0) == rumor and target(rumor+8, 2) == take
+            and code[rumor+2:rumor+8] == bytes.fromhex("910000910100")
+            and target(rumor+0x20, 2) == body,
+            f"{species} unexpected rumor selector or pair references")
     day = target(root+0xc0, 1)
     require(day == target(root+0xdf, 1)
             and target(day+0x24, 2) == target(target(root+0x54, 1)+0x16, 2)
@@ -319,6 +344,7 @@ def collect_named_contacts(data, species, rows):
     ordered_lookups = {"ROBO": (0x126e7,), "USAGI": (0x122c3,), "INU": (0x12cfa,),
                        "KAERU": (0x12836,0x1c2dc)}[species]
     reader, question, repair, _ = _READINGS[species]
+    rumor, story, reaction, _ = _RUMORS[species]
 
     def analyze_body(pc):
         commands=instructions(pc)
@@ -334,9 +360,9 @@ def collect_named_contacts(data, species, rows):
                     row["references"][0]["target"]==travel):
                 continue
             if op in (0x20,0x21) or (species=="ROBO" and op==0x8a):
-                # The native reading refresh and keyboard calls were checked
-                # against this script's exact arguments in selector_filters.
-                if (pc==question and at in (question+0x42,question+0xae)) or (pc==repair and at==repair+0x2b):
+                # Only the native calls validated by selector_filters.
+                if ((pc==question and at in (question+0x42,question+0xae)) or
+                        (pc==repair and at==repair+0x2b) or (pc==rumor and at==rumor+8)):
                     continue
                 if row["references"][0]["target"]==0xf30:
                     if op!=0x20 or at not in ordered_lookups or code[at+1]!=1 or code[at-3]!=0x99:
@@ -349,6 +375,8 @@ def collect_named_contacts(data, species, rows):
                 bodies.update(children)
                 local_filters.update(word_filters)
                 local_phrases.update(phrase_lists)
+            if op==0x25 and pc==story and at==reaction:
+                continue
             if op==0x25 and (species!="ROBO" or (code[at+1:at+4]!=bytes.fromhex("982a00") and
                     (at!=0x5e7d5 or code[at+1:at+4]!=bytes.fromhex("2ebf00")))):
                 return None
@@ -412,11 +440,15 @@ def collect_named_contacts(data, species, rows):
         require(ref>>28==7,"Invalid named contact entry")
         merge(analyze(ref&0xfffffff))
 
-    # Calendar callbacks and the fallback list are distinct. A ROBO hour
-    # callback can also register a later response in the lesson frame.
     reading_body = analyze(reader)
     require(reading_body is not None, f"Unresolved {species} reading question")
     merge(reading_body)
+    for pc in (rumor, *rumor_callbacks(data, h, species)):
+        body = analyze(pc)
+        require(body is not None, f"Unresolved {species} rumor call at {pc:x}")
+        merge(body)
+    # Calendar callbacks and the fallback list are distinct. A ROBO hour
+    # callback can also register a later response in the lesson frame.
     catalog = event_targets(data,species)
     if species=="ROBO":
         catalog.update(robo_hour_callbacks(data,h))

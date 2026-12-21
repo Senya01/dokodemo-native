@@ -5,6 +5,7 @@
 #include "gameplay/retail_save_slot.h"
 #include "gameplay/retail_slot_files.h"
 #include "gameplay/room_save_owners.h"
+#include "gameplay/room_fallback.h"
 #include "gameplay/room_vocabulary.h"
 #include "gameplay/room_messages.h"
 #include "gameplay/room_inventory.h"
@@ -2056,6 +2057,7 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 }
 
 #include "room_reading_slot_test.inc"
+#include "room_rumor_slot_test.inc"
 
 int main(int argc, char **argv) try {
     if (argc==3 && std::string_view(argv[2])=="--timed-actions") {
@@ -2126,6 +2128,9 @@ int main(int argc, char **argv) try {
         return CheckNamedIntroduction(argv[1],0,false,4,{},ActorSlotCheck::contact_save);
     if(argc==3 && std::string_view(argv[2])=="--contact-save-read")
         return CheckColdContactSlot(argv[1]);
+    if(argc==4 && (std::string_view(argv[2])=="--session-rumor" ||
+                   std::string_view(argv[2])=="--session-rumor-cold"))
+        return CheckRumorSlot(argv[1],argv[3],std::string_view(argv[2])=="--session-rumor-cold");
     if(argc==4 && (std::string_view(argv[2])=="--session-reading" ||
                    std::string_view(argv[2])=="--session-reading-cold"))
         return CheckReadingSlot(argv[1],argv[3],std::string_view(argv[2])=="--session-reading-cold");

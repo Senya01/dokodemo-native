@@ -160,7 +160,7 @@ def map_svg(data: dict) -> str:
     svg.append(text(margin, top + 11, f"Release tests · {tests} · local inputs, silent and headless", 15))
     top += 20
     step = 18
-    middle = 699
+    middle = 733
     height = 15 + (1 + len(layout["actors"])) * step
     svg.extend((rectangle(margin, top, middle - margin - gap, height, "#1b242c"),
                 rectangle(middle, top, width - margin - middle, height, "#1b242c")))
