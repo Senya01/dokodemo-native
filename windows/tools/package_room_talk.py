@@ -381,7 +381,7 @@ def project_named_intro(bits, boot, species):
         return bits[at:bits.index(0, at, h.pool_end)]
     suffix = text(suffix_ref(0x17))
     breaks = line_break_sets(boot)
-    result = bytearray(struct.pack("<4s6H", b"RAI5", len(blocks), len(offsets), len(phrases),
+    result = bytearray(struct.pack("<4s6H", b"RAI6", len(blocks), len(offsets), len(phrases),
                                    len(suffix), *(len(values) for values in breaks)))
     result.extend(suffix + b"".join(breaks))
     for pc, raw in sorted(blocks.items()):

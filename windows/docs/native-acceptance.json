@@ -313,7 +313,7 @@
             "room-ksc",
             "room-ksc-all"
           ],
-          "expect": "Exercise all 3,118 ordinary entries with first answers. Count returns after a scripted retry separately. Explore alternative answers under two draw policies, including both long Usagi quizzes and scheduled invitations. Check all three sleep response tables and the nested wake-up question.",
+          "expect": "Exercise all 3,118 ordinary entries with first answers. Count returns after a scripted retry separately. Explore alternate answers under two draw policies, the five calendar catalogs, both long Usagi quizzes and scheduled invitations. Check all three sleep response tables and the nested wake-up question.",
           "tests": [
             "game-room-talk-roster",
             "game-toro-invitation-answers",
@@ -330,6 +330,9 @@
             "game-usagi-quiz-seeded",
             "game-toro-catalog",
             "game-robo-catalog",
+            "game-usagi-catalog",
+            "game-inu-catalog",
+            "game-kaeru-catalog",
             "game-toro-sleep-replies",
             "game-robo-sleep-replies",
             "game-usagi-sleep-replies",

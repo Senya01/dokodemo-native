@@ -17,6 +17,7 @@ from native_verification import (
     plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS
+from room_series import first_series
 
 
 def folder_stamp(root):
@@ -158,10 +159,11 @@ def measurements(name, output):
     if name.endswith("-room-continuity"):
         match = re.search(r"^Verified (\d+) room contacts, diary timer, next-day contact, System saves and cold lesson$",
                           output, re.MULTILINE)
-        require(match and int(match.group(1)) >= 12 and
+        require(match and int(match.group(1)) == 12 and
                 "Verified live midnight, a second-day contact, a cancelled lesson and System save" in output,
                 f"Missing contact or rollover checks for {name}")
-        return {"consecutive_contacts": int(match.group(1)), "live_midnights": 1}
+        actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+        return {**first_series(output, actor), "live_midnights": 1}
     if name.endswith("-additional-outings"):
         actor, scenes, food = EXTRA_OUTINGS[name.split("-")[1]]
         live = re.findall(r"^Actor (\d+) separate lesson (\w+), 4 follow-up questions, activity and memo verified$",
@@ -246,8 +248,19 @@ def measurements(name, output):
         else:
             require(len(samples) == 2 and {r[1] for r in samples} == {"zero", "seeded"},
                     f"Missing dialogue policy for {name}")
-        return {key: sum(int(row[i]) for row in samples) for i, key in enumerate(
+        totals = {key: sum(int(row[i]) for row in samples) for i, key in enumerate(
             ("paths", "direct", "retries", "declined", "answers", "non_first"), 3)}
+        if name.endswith("-catalog"):
+            actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+            topics = (141, 113, 124, 135, 113)[actor]
+            returns = (21, 20, 24, 33, 25)[actor]
+            days = re.findall(r"^Stay calendar checks (\d+), penultimate callback returns (\d+)$",
+                              output, re.MULTILINE)
+            require(days == [("4864", str(returns))] and all(
+                int(r[0]) == actor and int(r[2]) == topics and int(r[4]) >= topics and
+                0 < int(r[8]) <= int(r[7]) for r in samples), f"Invalid calendar exercise for {name}")
+            totals.update(topics=topics, calendar_checks=int(days[0][0]), penultimate_returns=returns)
+        return totals
     return {}
 
 

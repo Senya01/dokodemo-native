@@ -116,6 +116,41 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_series_binds_the_selection_completion_and_new_activity(self):
+        name = "game-usagi-room-continuity"
+        lines = ["Actor 2 day 1 contacts 2 hour 11 minute 37"]
+        selections = [("625a4", "4f919", 7), ("625a4", "4f4cf", 4)]
+        selections += [("63dc1", "6206e", -1)] * 10 + [("67ce0", "8e05", -1)]
+        for i, (site, topic, row) in enumerate(selections, 1):
+            lines += [f"Selection {i} site {site} topic {topic} row {row}",
+                      f"Contact {i} topic {topic} last 123 messages 2 answers 1 editors 1 completed 1 frame {i}",
+                      f"After contact {i} activity {i} command 368"]
+        lines += ["After save day 1 contacts 14 diary 4 expected 4 resets 1",
+                  "Verified 12 room contacts, diary timer, next-day contact, System saves and cold lesson",
+                  "Verified live midnight, a second-day contact, a cancelled lesson and System save"]
+        log = "\n".join(lines)
+        self.assertEqual(measurements(name, log)["catalog_picks"], 2)
+        for fragment, replacement in (("4f919", "6206e"), ("site 625a4", "site 65935"),
+                                      ("row 4", "row 7"), ("After contact 5", "After contact 6"),
+                                      ("activity 13", "activity 12"), ("resets 1", "resets 0"),
+                                      ("day 1 contacts 2", "day 1 contacts 1")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(fragment, replacement, 1))
+
+    def test_calendar_requires_both_policies_and_returns_for_each_actor(self):
+        name = "game-usagi-catalog"
+        checks = "Stay calendar checks 4864, penultimate callback returns 24"
+        row = ("Actor 2 zero, entries 124, trials 499, direct 498, after retry 0, "
+               "refusals 1, answers 1119, non-first 613")
+        log = "\n".join((checks, row, row.replace("zero", "seeded")))
+        for bad in (log.replace("Actor 2", "Actor 1", 1), log.replace("124", "113", 1),
+                    log.replace("4864", "0"), log.replace("returns 24", "returns 23"),
+                    log.replace("seeded", "zero"), log.replace(checks, ""), log + "\n" + checks):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+        values = measurements(name, log)
+        self.assertEqual((values["topics"], values["penultimate_returns"], values["declined"]), (124, 24, 2))
+
     def test_extra_outings_need_both_trips_and_cold_menus_for_every_scene(self):
         name = "game-robo-additional-outings"
         lines = []

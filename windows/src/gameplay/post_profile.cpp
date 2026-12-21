@@ -53,6 +53,20 @@ constexpr Matrix identity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 constexpr std::size_t pixels = 512 * 272;
 constexpr unsigned season_rows[]{1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0};
 
+// The four catalog selectors have the same ordering and draw limits. Their
+// procedure addresses and word predicates belong to their own scripts.
+struct NamedSelector {
+    unsigned entry, catalog, queue, month;
+    unsigned first_filter, next_filter, reading_filter;
+    unsigned first_question, reading_question, rumor;
+};
+constexpr std::array<NamedSelector,4> named_selectors{{
+    {0x67d3a,0x665de,0x2574,0x67bce, 0x2bec,0x2bfb,0x29e5, 0x11568,0x4cf9,0x5c190},
+    {0x63c63,0x625a4,0x2589,0x63af7, 0x2886,0x2895,0x2645, 0x1095e,0x4d44,0x6248e},
+    {0x67e73,0x65935,0x2589,0x67d07, 0x2815,0x2824,0x2522, 0x117db,0x4c55,0x65823},
+    {0x67c6c,0x664ab,0x2589,0x67b00, 0x29fb,0x2a0a,0x25c1, 0x113cc,0x4c17,0x66399},
+}};
+
 // 709C chooses the solar table on the seventh of each month. 7398
 // classifies the half-open intervals between that table's time endpoints.
 unsigned RoomPeriod(unsigned row, unsigned hour, unsigned minute) {
@@ -322,11 +336,11 @@ struct PostProfile::Data {
     bool introduction_done = false;
     bool actor_script_started = false;
     std::uint32_t named_cleanup_minute = 0;
-    int robo_next_hour_topic = 0;
-    RoomPendingTopics robo_pending_topics;
-    enum class RoboTopicStage { penultimate, first_word, calendar, day_class, alternative, fallback, exhausted };
-    RoboTopicStage robo_topic_stage = RoboTopicStage::calendar;
-    bool robo_hour_topic = false;
+    int named_next_hour_topic = 0;
+    RoomPendingTopics named_pending_topics;
+    enum class NamedTopicStage { penultimate, first_word, calendar, day_class, alternative, fallback, exhausted };
+    NamedTopicStage named_topic_stage = NamedTopicStage::calendar;
+    std::optional<unsigned> named_hour_topic;
     bool loaded_save = false, awaiting_entrance = false, return_to_title = false;
     bool actor_departed = false;
     std::optional<unsigned> scheduled_room_event;
@@ -558,7 +572,7 @@ struct PostProfile::Data {
     void UpdateNamedConversation(unsigned minute, unsigned period, recovered::RngNativeOwner& rng);
     unsigned BeginNamedTopic(unsigned minute, recovered::RngNativeOwner& rng);
     unsigned StartNamedTopicSelection(unsigned minute, recovered::RngNativeOwner& rng);
-    unsigned ChooseRoboTopic(unsigned minute, recovered::RngNativeOwner& rng);
+    unsigned ChooseNamedTopic(unsigned minute, recovered::RngNativeOwner& rng);
     void OpenTopic(const RoomEventSelection& selection);
     bool DrawScene(std::vector<std::uint8_t> &vram, std::size_t offset, std::uint32_t buttons,
                    const recovered::PackageView *font, recovered::RngNativeOwner *rng, const TitleRenderer *softkey);
@@ -1410,7 +1424,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             }
         }
         for(const auto topic : talk.TakeTopicEnqueues()) {
-            if (profile->actor==1) robo_pending_topics.Enqueue(topic);
+            if (profile->actor) named_pending_topics.Enqueue(topic);
             else topics.Enqueue(topic);
         }
         if (talk.consumed())
@@ -1492,7 +1506,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             const bool counted=conversation.snapshot().argument==0 || talk.counted_contact();
             if (const auto boundary=topics.FinishExternalContact(minute,counted))
                 throw std::runtime_error("Unsupported named contact cleanup "+std::to_string(boundary));
-            if (robo && robo_hour_topic) robo_next_hour_topic=SignedTimeOperand(minute+180); // 67C63
+            // Re-arm from the selector's original minute after an accepted reply.
+            if (named_hour_topic) named_next_hour_topic=SignedTimeOperand(*named_hour_topic+180);
+            named_hour_topic.reset();
             named_cleanup_minute=minute; // 6B801 stamps CT CADF after the contact finishes.
             talk.vocabulary().BeginConversation(); // 6B7F5 -> 0FD1
             conversation.Finish();
@@ -1790,8 +1806,8 @@ void PostProfile::Data::OpenTopic(const RoomEventSelection& selection) {
 unsigned PostProfile::Data::BeginNamedTopic(unsigned minute, recovered::RngNativeOwner& rng) {
     // ROBO 67957 increments G59D4 cumulatively. Only the separate timed
     // G59CF counter is tested at 6795E. 67D3A admits later conversations.
-    if (profile->actor==1 && conversation.snapshot().argument==0 && activity.day_number()<1)
-        return 0x67d3a;
+    if (conversation.snapshot().argument==0 && activity.day_number()<1)
+        return named_selectors.at(profile->actor-1).entry;
     talk.SetMood(0);
     actor.SetMood(0);
     // Each named script checks its own cleanup time before clearing word marks.
@@ -1809,10 +1825,10 @@ unsigned PostProfile::Data::StartNamedTopicSelection(unsigned minute, recovered:
         conversation.Play(lesson);
         DepartureEvent(robo ? "robo-contact-topic" : "named-contact-topic",
                        {{"topic",int(lesson)},{"row",-1},{"site",int(callers[profile->actor])}});
-        robo_hour_topic=false;
+        named_hour_topic.reset();
         return talk.BeginTeaching() ? 0 : lesson;
     }
-    if (!robo) {
+    if (!robo && !talk.has_contact_catalog()) {
         const auto topic=talk.named_contact_entry();
         conversation.Play(topic);
         if (!talk.BeginNamedContact()) return topic;
@@ -1820,89 +1836,93 @@ unsigned PostProfile::Data::StartNamedTopicSelection(unsigned minute, recovered:
         return 0;
     }
     talk.vocabulary().BeginConversation(); // 67904 -> 0FD1
-    robo_hour_topic=false;
+    named_hour_topic.reset();
     topics.SetStayDay(activity.day_number(),activity.last_day(),talk.progress_flags());
-    robo_topic_stage=RoboTopicStage::penultimate;
-    if (const auto queued=robo_pending_topics.Pop(rng)) { // 67D3C -> 2574
+    named_topic_stage=NamedTopicStage::penultimate;
+    if (const auto queued=named_pending_topics.Pop(rng)) {
         conversation.Play(*queued);
-        DepartureEvent("robo-contact-topic", {{"topic",int(*queued)},{"row",-1},{"site",0x2574}});
+        DepartureEvent(robo?"robo-contact-topic":"named-contact-topic",
+                       {{"topic",int(*queued)},{"row",-1},{"site",int(named_selectors.at(profile->actor-1).queue)}});
         return talk.BeginOrdinaryTopic(*queued,true) ? 0 : *queued;
     }
-    return ChooseRoboTopic(minute,rng);
+    return ChooseNamedTopic(minute,rng);
 }
 
-unsigned PostProfile::Data::ChooseRoboTopic(unsigned minute, recovered::RngNativeOwner& rng) {
+unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNativeOwner& rng) {
     const int now=SignedTimeOperand(minute);
     const auto date=recovered::CalendarBcdDate68FE0(now);
     RoomEventSelection selection;
-    unsigned site=0x665de;
+    const auto& route=named_selectors.at(profile->actor-1);
+    unsigned site=route.catalog;
     for (;;) {
-        switch (robo_topic_stage) {
-        case RoboTopicStage::penultimate:
-            robo_topic_stage=RoboTopicStage::first_word;
+        switch (named_topic_stage) {
+        case NamedTopicStage::penultimate:
+            named_topic_stage=NamedTopicStage::first_word;
             selection=topics.SelectPenultimateTopic(rng);
             break;
-        case RoboTopicStage::first_word: {
-            robo_topic_stage=RoboTopicStage::calendar;
+        case NamedTopicStage::first_word: {
+            named_topic_stage=NamedTopicStage::calendar;
             auto& vocabulary=talk.vocabulary();
             // The cold local room has no incoming partner topic (679A1).
             if (rng.NextC3234()%100<=40) {
-                for (unsigned filter : {0x2becu,0x2bfbu}) {
+                for (unsigned filter : {route.first_filter,route.next_filter}) {
                     const auto count=vocabulary.Candidates(filter,0,false);
                     vocabulary.FinishLookup(count ? rng.NextC3234()%count : 0); // B829
-                    if (count) return 0x11568;
+                    if (count) return route.first_question;
                 }
             }
             break;
         }
-        case RoboTopicStage::calendar:
-            robo_topic_stage=RoboTopicStage::day_class;
+        case NamedTopicStage::calendar:
+            named_topic_stage=NamedTopicStage::day_class;
             selection=topics.SelectCatalogTopic(date&0xffffu,false,rng); // 67BAA
             break;
-        case RoboTopicStage::day_class:
-            robo_topic_stage=RoboTopicStage::alternative;
+        case NamedTopicStage::day_class:
+            named_topic_stage=NamedTopicStage::alternative;
             selection=topics.SelectDayGroup(rng); // 67DF7 / 67E16
             break;
-        case RoboTopicStage::alternative: {
-            robo_topic_stage=RoboTopicStage::fallback;
+        case NamedTopicStage::alternative: {
+            named_topic_stage=NamedTopicStage::fallback;
             const auto roll=rng.NextC3234()%100; // 67E24 tests this one result in order.
             if (roll<10) {
                 const auto month=10*((date>>12)&15)+((date>>8)&15);
-                if (month<1 || month>12) return 0x67bce;
+                if (month<1 || month>12) return route.month;
                 selection=topics.SelectCatalogTopic(1u<<(15+month),true,rng);
             } else if (roll<20) {
-                if (robo_next_hour_topic<now) {
+                if (named_next_hour_topic<now) {
                     const auto time=recovered::CalendarBcdTime6912C(now);
                     const auto hour=10*((time>>12)&15)+((time>>8)&15);
                     selection=topics.SelectCatalogTopic(100+hour/3,false,rng);
-                    robo_hour_topic=selection.topic_pc.has_value();
+                    if (selection.topic_pc) named_hour_topic=minute;
                 }
             } else if (roll<23) {
                 auto& vocabulary=talk.vocabulary();
-                const auto count=vocabulary.Candidates(0x29e5,0,true); // 4E20
+                const auto count=vocabulary.Candidates(route.reading_filter,0,true);
                 vocabulary.FinishLookup(count ? rng.NextC3234()%count : 0);
-                if (count) return 0x4cf9;
+                if (count) return route.reading_question;
             } else if (roll<58 && talk.rumors().candidates()) {
-                return 0x5c190; // 679E3 passes a real pair to this procedure.
+                return route.rumor;
             }
             break;
         }
-        case RoboTopicStage::fallback:
-            robo_topic_stage=RoboTopicStage::exhausted;
-            robo_hour_topic=false;
-            selection.topic_pc=0x5bdb8;
-            site=0x67e98;
+        case NamedTopicStage::fallback:
+            named_topic_stage=NamedTopicStage::exhausted;
+            named_hour_topic.reset();
+            selection.topic_pc=talk.named_contact_entry();
+            site=route.entry+0x15e;
             break;
-        case RoboTopicStage::exhausted:
-            return 0x67e9c;
+        case NamedTopicStage::exhausted:
+            return route.entry+0x162;
         }
         if (selection.topic_pc) break;
     }
 
     const auto topic=*selection.topic_pc;
     conversation.Play(topic);
-    DepartureEvent("robo-contact-topic", {{"topic",int(topic)},
+    DepartureEvent(profile->actor==1?"robo-contact-topic":"named-contact-topic", {{"topic",int(topic)},
        {"row",selection.selected_row ? int(*selection.selected_row) : -1},{"site",int(site)}});
+    if (profile->actor>=2 && topic==talk.named_contact_entry())
+        return talk.BeginNamedContact() ? 0 : topic;
     return talk.BeginOrdinaryTopic(selection) ? 0 : topic;
 }
 
@@ -1983,9 +2003,9 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
         return;
     }
     if (talk.ordinary_rejected()) {
-        if (!robo) return stop(talk.named_contact_entry());
-        robo_hour_topic=false;
-        if (const auto boundary=ChooseRoboTopic(minute,rng)) stop(boundary);
+        if (!robo && !talk.has_contact_catalog()) return stop(talk.named_contact_entry());
+        named_hour_topic.reset();
+        if (const auto boundary=ChooseNamedTopic(minute,rng)) stop(boundary);
         return;
     }
     const bool ready=PrepareConversation(period);

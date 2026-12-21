@@ -9,12 +9,13 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from room_series import first_series
 from test_room_contact_save import check
 from test_room_return_letters import run_letter
 from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
-def session(test, install, previous, next_day, minutes, toro=False, live=False):
+def session(test, install, previous, next_day, minutes, actor=None, live=False):
     source = previous / "savedata" / SLOT
     saved = snapshot(source)
     require(saved.keys() == set(FILES), "Missing a file in the source slot")
@@ -37,9 +38,8 @@ def session(test, install, previous, next_day, minutes, toro=False, live=False):
     require(b"After save day %d " % (2 if next_day else 1) in result.stdout, "Missing saved day")
     if live:
         require(result.stdout.count(b"Live 23:59 to 00:00 activity ") == 1, "Missing live midnight")
-    if toro and not next_day:
-        require(re.search(rb"^Contact 10 topic 85a28 .* completed 1 ", result.stdout, re.M),
-                "The saved-room regression did not reach and finish Toro's tenth topic")
+    if not next_day:
+        first_series(result.stdout.decode("utf-8", errors="replace"), actor)
     require(snapshot(install / "savedata" / SLOT).keys() == set(FILES), "Incomplete destination slot")
 
 
@@ -129,7 +129,7 @@ def main():
             return
         if args.invitations:
             return invitations(test, package, temp, start, args.actor)
-        session(test, same, start, False, 12 if args.actor == 1 else 0, bool(args.toro))
+        session(test, same, start, False, 12 if args.actor else 0, args.actor)
         session(test, later, same, True, 0)
         source = later / "savedata" / SLOT
         before = snapshot(source)

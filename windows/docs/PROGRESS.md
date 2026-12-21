@@ -142,6 +142,20 @@ The 72 rows selected at 665DE contain 113 callback targets, including the choice
 
 `game-robo-catalog` enters each target directly in a controlled first-day room, cancels editors and expands the answers. Each of two draw policies completed 404 paths and consumed 801 answers. The test checks the callback bodies independently of when the room selects them. It does not cover every date, pre-existing relationship or the optional linked travel request at 13E7A.
 
+### Calendar conversations for Usagi, Inu and Kaeru
+
+The room previously went straight to these three characters' ordinary dispatchers. The RAI6 media package now includes their calendar callbacks, prompts and filters. Regenerate the local media before running the new tests. The older RAI4 and RAI5 bundles retain the original limited route. Inu's address question can now change the name used in conversation while keeping the player's original profile name.
+
+Run `ctest -C Release -R 'catalog$|resume-talk$|room-continuity$' --output-on-failure`. The catalog tests enter the callbacks directly with controlled inputs. The following counts combine two draw policies. Refusals are valid script outcomes and are counted separately from returns.
+
+| Companion | Entries per policy | Paths | Returns | Refusals |
+| --- | ---: | ---: | ---: | ---: |
+| Usagi | 124 | 998 | 996 | 2 |
+| Inu | 135 | 732 | 732 | 0 |
+| Kaeru | 113 | 660 | 660 | 0 |
+
+The room tests check the choice of callback independently. In the first twelve calls they pair each selected row with the topic that completed and the next activity. The four saved runs for Robo, Usagi, Inu and Kaeru picked 25 catalog topics and reached the ordinary dispatcher 23 times. The timed greeting checks cover three messages-only branches and five routes through an empty editor, including the reply after cancellation. Linked travel requests, partner rumors and other learned-word combinations have separate entry conditions.
+
 ## Conversation, word memo and protected save
 
 Run `cmake --build <build> --config Release --target post-profile-tests` and `ctest --test-dir <build> -C Release -R '^game-contact-to-save$' --output-on-failure` with local game media configured. In a temporary installation, the first headless process starts the first day with Robo and takes the controlled route to his ordinary lesson. It accepts a new word through the game editor, checks its spelling and reading in the memo, closes the notebook and saves from the System menu. A new process cold-loads that slot, returns to room activity and checks both strings in the live memo. The runner verifies that all six slot files remain byte-identical after loading.
@@ -227,13 +241,13 @@ The test controls the game clock and scripted choices. The extended branch prepa
 
 The four `game-<actor>-room-continuity` tests start from a menu lesson and a System save in a temporary installation. The same saved character answers 12 consecutive calls, returns to an activity after every call, opens and cancels a lesson, and saves. A second session advances the game calendar by one day, starts another conversation, cancels the lesson and saves again. A cold boot using only those six files checks the word, greeting, editor and return to activity.
 
-The tests distinguish the cumulative contact total from the ten-contact diary timer and the two twenty-contact timers. Robo's sequence advances the clock by a minute per call. His diary counter resets once while his lifetime count goes from two to fourteen. Other actors hold the game clock steady during the first sequence. This covers fixed choices and one calendar transition with each actor. Run the group with `ctest --test-dir <build> -C Release -R 'room-continuity$' --output-on-failure`.
+The tests distinguish the cumulative contact total from the ten-contact diary timer and the two twenty-contact timers. Robo, Usagi, Inu and Kaeru advance by one game minute per call. Each diary counter resets once while the cumulative count goes from two to fourteen. Toro holds the clock steady during the first sequence to repeat the tenth-call case. Run the group with `ctest --test-dir <build> -C Release -R 'room-continuity$' --output-on-failure`.
 
 ## Live calendar and late conversations
 
 The continuity group also starts a second copy of the first-day slot at 23:59, moves the component clock to 00:00 and stays in the room. All five characters must start another activity, finish a conversation, return from a cancelled lesson and save the second day. A separate check verifies that a contact on an unregistered date is still refused.
 
-The Toro and Robo catalog tests exercise day groups, penultimate-day selection and first versus repeat attempts over both 14- and 24-day stays. They compare selection and random draw order with independent calls to the loaded table, then run all 21 Toro and 20 Robo penultimate callbacks with controlled choices. A successful answer updates the stored progress flag. The controls supply the earlier visit flags. A full day of unattended room time is a separate scenario.
+The five catalog tests exercise day groups and first versus repeat attempts over both 14- and 24-day stays. Each checks 4,864 combinations of day, visit flags and random draws against independent calls to the loaded table. They then run 21 Toro, 20 Robo, 24 Usagi, 33 Inu and 25 Kaeru callbacks for the day before departure. A successful answer updates the stored progress flag. The controls supply the earlier visit flags. A full day of unattended room time is a separate scenario.
 
 ## Timed room actions
 

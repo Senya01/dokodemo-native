@@ -158,6 +158,7 @@ public:
     void RestoreContactHistory(const std::array<KscSaveValue,3>& tables,
                                const std::array<KscSaveValue,2>& progress);
     bool supports_ordinary_topic(unsigned selected_pc) const;
+    bool has_contact_catalog() const { return !catalog_callbacks_.empty(); }
     bool ordinary_active() const { return ordinary_; }
     bool ordinary_source_return() const { return ordinary_return_; }
     bool ordinary_rejected() const { return ordinary_rejected_; }
@@ -427,7 +428,7 @@ private:
     Value DictionaryField(int row,int field) const;
     std::vector<Value> stack_,locals_;
     std::vector<Frame> callers_;
-    std::string nickname_,player_,suffix_,farewell_word_,error_;
+    std::string nickname_,player_,adopted_player_,suffix_,farewell_word_,error_;
     std::array<std::vector<unsigned>,2> break_classes_;
     std::string message_;
     unsigned indirect_topic_=0, message_indirect_topic_=0;

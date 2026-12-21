@@ -19,6 +19,10 @@ using namespace dokodemo;
 
 namespace dokodemo::gameplay {
 struct RoomTalkOpcodeTests {
+    static void CheckAddress(const RoomTalkState& talk,std::string_view expected) {
+        if(talk.player_!=expected || talk.adopted_player_!="Nana")
+            throw std::runtime_error("INU address or adopted name did not match the answer");
+    }
     using Value = RoomTalkState::Value;
     using Kind = RoomTalkState::Kind;
 
@@ -1221,6 +1225,9 @@ struct RoomTalkOpcodeTests {
 };
 }
 
+void CheckInuAddress(const gameplay::RoomTalkState& talk,std::string_view expected) {
+    gameplay::RoomTalkOpcodeTests::CheckAddress(talk,expected);
+}
 void CheckFaceQuestions(const std::filesystem::path&,const recovered::PackageView&,gameplay::RoomTalkState);
 namespace {
 void Check(bool value,const char* what) { if(!value) throw std::runtime_error(what); }

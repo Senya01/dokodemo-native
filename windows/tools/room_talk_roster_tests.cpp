@@ -17,6 +17,8 @@
 
 using namespace dokodemo;
 
+void CheckInuAddress(const gameplay::RoomTalkState&,std::string_view);
+
 namespace {
 void Check(bool ok,const char* why) { if (!ok) throw std::runtime_error(why); }
 
@@ -28,7 +30,7 @@ struct Counts {
     std::set<unsigned> toro_reactions, robo_prompts;
     std::set<unsigned> suffix_outputs;
     unsigned suffix_cancels{}, suffix_retries{}, split_words{};
-    unsigned joined_lines{};
+    unsigned joined_lines{},renamed{},kept_name{};
 };
 
 // Replay a prefix from a fresh source dispatcher. Queue each alternative only on
@@ -168,6 +170,8 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
                         counts.suffix_outputs.insert(suffix_choice);
                     }
                 }
+                if (paths.catalog && species==3 && selected==0x5705c && message==0x5726d)
+                    Check(talk.text().find("Na\x82\xe8\x82\xf1")!=std::string::npos,"Wrong INU address shown");
                 if (split_word && message==0x86dd6) {
                     Check(talk.text().find(first_half)!=std::string::npos,"Wrong initial substring");
                     first_seen=true;
@@ -200,6 +204,12 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
         if (outcome.empty()) {
             Check(played.size()>=prefix.size() && std::equal(prefix.begin(),prefix.end(),played.begin()),
                   "Answer prefix was not reached");
+            if (paths.catalog && species==3 && selected==0x5705c) {
+                Check(played.size()==2,"Missing INU name question");
+                const bool changed=!played.back();
+                CheckInuAddress(talk,changed?"Na\x82\xe8\x82\xf1":"Nana");
+                ++(changed?counts.renamed:counts.kept_name);
+            }
             if (!paths.quiz_choices.empty()) Check(played==prefix,"Different quiz sequence");
             if (talk.ordinary_source_return()) outcome="returned";
             else if (talk.ordinary_rejected()) outcome="original refusal";
@@ -284,7 +294,8 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
         progress[0].word|=required;
         talk.RestoreContactHistory(talk.ContactHistoryTables(),progress);
         talk.SetRoomDay(end-1);
-        const auto count=species==0 && end==14 ? 11u : 10u;
+        constexpr unsigned counts[][2]={{11,10},{10,10},{10,14},{14,19},{13,12}};
+        const auto count=counts[species][end==24];
         for (unsigned i=0;i<count;++i) {
             const auto selection=current.SelectPenultimateTopic(init);
             Check(selection.topic_pc && selection.selected_row && selection.progress_on_success==seen,
@@ -448,8 +459,9 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         }
         CheckStayDays(dir,font,base,base_actor,topics,species);
         entries=topics.Callbacks();
-        Check((species==1 && entries.size()==113) ||
-              (species==0 && entries.size()==141 && std::set<unsigned>(entries.begin(),entries.end()).size()==137),
+        constexpr unsigned totals[]{141,113,124,135,113},distinct[]{137,113,116,133,113};
+        Check(entries.size()==totals[species] &&
+              std::set<unsigned>(entries.begin(),entries.end()).size()==distinct[species],
               "Incomplete actor catalog");
     }
     const auto count=catalog ? unsigned(entries.size()) : roster.CandidateCount();
@@ -507,6 +519,8 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             if (draws==Draws::seeded)
                 Check(totals.toro_reactions.count(0x45a48)!=0,"Missing seeded reply in topic 45A48");
         }
+        if (catalog && species==3)
+            Check(totals.renamed==6 && totals.kept_name==6,"Missing INU player name choices");
         if (catalog && species==1)
             Check(totals.robo_prompts.count(0x6260d) && totals.robo_prompts.count(0x62741),
                   "Missing word prompt in the first-day catalog");

@@ -547,7 +547,7 @@
           "id": "room-contact",
           "status": "basic",
           "title": "Ordinary conversation",
-          "detail": "Toro and Robo load all 137 and 113 distinct catalog callbacks respectively. Controlled tests cover alternate answers and scripted refusals. Sustained room sessions check twelve contacts, a cancelled lesson, a save and the next day. Dictionary and relationship variants remain open.",
+          "detail": "All five companions select calendar topics. The Dates column checks 626 catalog entries under two draw policies. Series verifies twelve calls, an activity after every call, a cancelled lesson, saving and another day. Dictionary and relationship variants remain open.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_conversation_flow.cpp",

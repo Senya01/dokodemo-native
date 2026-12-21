@@ -21,6 +21,16 @@ struct ResumeDayRoom {
             throw std::runtime_error(room.last_error());
         for (const auto& event:room.departure_events()) {
             const std::string_view name=event.name;
+            if (name=="robo-contact-topic" || name=="named-contact-topic") {
+                int site=0, row=-1, topic=0;
+                for (const auto& [key,value]:event.values) {
+                    if (std::string_view(key)=="topic") topic=value;
+                    if (std::string_view(key)=="row") row=value;
+                    if (std::string_view(key)=="site") site=value;
+                }
+                std::cout<<"Selection "<<room.conversation_snapshot().serial<<" site "<<std::hex<<site
+                         <<" topic "<<topic<<std::dec<<" row "<<row<<'\n';
+            }
             if (name=="room-load-restored") {
                 ++restored;
                 for (const auto& [field,value]:event.values) {

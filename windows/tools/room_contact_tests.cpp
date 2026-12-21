@@ -24,10 +24,17 @@ void Require(bool condition, const char* message) {
 
 #include "room_session_controls.inc"
 
-// These two branches return true immediately after their last message.
-// Check every displayed line, including the follow-up, instead of asking
-// the player to choose an answer that the script never offers.
+// Check every displayed line on a route with no player decision.
 bool Monologue(unsigned actor, unsigned topic, const std::vector<unsigned>& lines) {
+    if (actor==2 && topic==0x58eee)
+        return lines==std::vector<unsigned>{0x58ef6,0x58f0c,0x58fbc,0x59089,
+                                             0x59098,0x590b4,0x590d3,0x621af};
+    if (actor==3 && topic==0x5f231)
+        return lines==std::vector<unsigned>{0x5f239,0x5f24c,0x5f2f1,0x5f3be,
+                                             0x5f3cd,0x5f3f4,0xa62b};
+    if (actor==4 && topic==0x54f82)
+        return lines==std::vector<unsigned>{0x54f9f,0x54fc3,0x54fe6,0x55019,0x55094,
+                                             0x55199,0x551ab,0x551d3,0x551fc,0x95a4};
     if (actor==3 && topic==0x654e7)
         return lines==std::vector<unsigned>{0x2a3a,0x1dc32,0x1dc48,0x1dcb2,0x1dcc9,
                                              0x1dcee,0x1dd03,0x1dd2f,0x1dd52,0x1dd7b,0xa682};
@@ -93,6 +100,16 @@ void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, 
     }
     tap(circle);
     bool editor=false;
+    struct Prompt { unsigned actor, topic, before, after, end; };
+    static constexpr Prompt prompts[]{
+        {2,0x4f4cf,0x4f4e9,0x3fc0,0x96ab},
+        {2,0x4f779,0x4f78b,0x3fda,0x9695},
+        {3,0x51eb6,0x51f2f,0x3f92,0xa682},
+        {3,0x654e7,0x3717d,0x3f92,0xa682},
+        {4,0x66058,0x92fc,0x3e8a,0x95da}
+    };
+    const Prompt* cancelled=nullptr;
+    size_t before_cancel=0;
     unsigned answers=0;
     std::set<unsigned> greetings;
     std::vector<unsigned> lines;
@@ -123,7 +140,15 @@ void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, 
             const bool robo_prompt=!lesson && actor==1 && answers==1 &&
                 ((c.topic_pc==0x6260d && shown(0x62623)) ||
                  (c.topic_pc==0x6203f && shown(0x620df)));
-            Require(!editor && (teaching || lunch || robo_prompt),
+            if (!lesson && answers==1 && !lines.empty()) {
+                for (const auto& prompt:prompts) {
+                    if (actor==prompt.actor && c.topic_pc==prompt.topic && lines.back()==prompt.before) {
+                        cancelled=&prompt;
+                        before_cancel=lines.size();
+                    }
+                }
+            }
+            Require(!editor && (teaching || lunch || robo_prompt || cancelled),
                     "Unexpected word editor");
             editor=true;
             tap(square);
@@ -138,6 +163,14 @@ void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, 
              <<" answers="<<answers<<" editor="<<editor<<" completed="<<c.completed<<std::endl;
     Require(c.completed && c.serial==serial && !c.boundary_pc,"Contact did not finish");
     Require(greetings.size()==unsigned(cold || minutes>=5),"Wrong elapsed-time greeting");
+    std::cout<<"Ordered messages";
+    for(unsigned line:lines) std::cout<<" "<<std::hex<<line;
+    std::cout<<std::dec<<std::endl;
+    if (cancelled) {
+        Require(c.topic_pc==cancelled->topic && answers==1 && lines.size()==before_cancel+2 &&
+                lines[before_cancel]==cancelled->after && lines.back()==cancelled->end &&
+                !boot->RoomTeaching().learned_serial,"Missing response to cancelled editor");
+    }
     Require(lesson ? editor && !boot->RoomTeaching().learned_serial :
             !lines.empty() && (answers || Monologue(actor,c.topic_pc,lines)),
             "The original request was lost after the greeting");

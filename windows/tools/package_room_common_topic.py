@@ -203,6 +203,50 @@ def robo_hour_callbacks(data, h):
     return [entry & 0xfffffff for entry in choices]
 
 
+# Entrypoint, two alternatives in the first word lookup, reading check.
+_SELECTORS = {
+    "ROBO":  (0x67d3a, 0x2bec, 0x2bfb, 0x29e5),
+    "USAGI": (0x63c63, 0x2886, 0x2895, 0x2645),
+    "INU":   (0x67e73, 0x2815, 0x2824, 0x2522),
+    "KAERU": (0x67c6c, 0x29fb, 0x2a0a, 0x25c1),
+}
+
+
+def selector_filters(data, species):
+    """Check the common draw order and resolve the actor's three filters."""
+    code = data[28:parse_header(data).pool_start]
+    root, primary, secondary, reading = _SELECTORS[species]
+
+    def target(site, argc):
+        size = 1 if not argc else 2
+        require(code[site:site+size] == (b"\x21" if not argc else bytes((0x20, argc))),
+                f"{species} unexpected selector call at {site:x}")
+        return int.from_bytes(code[site+size:site+size+3], "little")
+
+    def lookup(site, expected, mark):
+        require(code[site:site+3] == b"\x99" + expected.to_bytes(2, "little")
+                and code[site+3:site+5] == bytes((0x84, 0x87 if mark else 0x86))
+                and target(site+5, 3) == 0x11b0, f"{species} unexpected contact filter {expected:x}")
+
+    first = target(root+0x46, 0)
+    helper = target(first+0x14, 1)
+    pair = target(helper+0x0f, 0)
+    require(code[first+2:first+11] == bytes.fromhex("80648b1101898028c4"),
+            f"{species} unexpected contact draw")
+    lookup(pair+5, primary, False)
+    lookup(pair+0x1e, secondary, False)
+    lookup(target(root+0x139, 0)+5, reading, True)
+    day = target(root+0xc0, 1)
+    require(day == target(root+0xdf, 1)
+            and target(day+0x24, 2) == target(target(root+0x54, 1)+0x16, 2)
+            and target(root+0x15e, 0) == NAMED_CONTACTS[species][1],
+            f"{species} unexpected calendar or fallback selector")
+    for offset, threshold in ((0xb6, 50), (0xd5, 10), (0xf7, 10), (0x113, 20), (0x12f, 23), (0x146, 58)):
+        require(code[root+offset:root+offset+3] == bytes((0x80, threshold, 0xc2)),
+                f"{species} unexpected selection threshold at {root+offset:x}")
+    return {primary, secondary, reading}
+
+
 def collect_named_contacts(data, species, rows):
     h = parse_header(data)
     code = data[28:h.pool_start]
@@ -211,7 +255,7 @@ def collect_named_contacts(data, species, rows):
     starts = [r["code_offset"] for r in rows if r["opcode"]==0x30] + [len(code)]
     entries = set(starts[:-1])
     _, topics = table(data,h.constant_start,roster)
-    ops = {0x10,0x11,0x12,0x13,-1,0x20,0x21,0x25,0x30,0x31,0x44,0x48,0x4e,0x50,0x51,0x53,
+    ops = {0x10,0x11,0x12,0x13,-1,0x20,0x21,0x25,0x30,0x31,0x44,0x48,0x4e,0x50,0x51,0x53,0x5d,
            0x55,0x65,0x67,0x70,0x80,0x81,0x82,0x83,0x84,0x85,0x86,0x87,0x88,0x89,0x8a,0x8b,0x8e,
            0x90,0x91,0x94,0x95,0x99,0xb2,0xb3,0xb4,0xb8,0xb9,0xbb,0xbc,0xbd,0xc0,0xc1,0xc2,0xc3,0xc4,0xc5,0xc8,0xc9,
            0xd0,0xd1,0xd2,0xd4,0xe0,0xe1,0xe2,0xe3,0xf0,0xf4,0xf5,0xf6}
@@ -227,16 +271,16 @@ def collect_named_contacts(data, species, rows):
     native = {0x11b0,0x1011,0x0fdd,*native_prompt_helpers}
     if species=="ROBO":
         # This shared trait procedure is already part of the verified ROBO bundle.
-        native.update((0xb5fd,0xf30,0x1ea7))
-    if species=="KAERU":
-        native.add(0xf30)  # Ordered lookup without the temporary second condition.
+        native.update((0xb5fd,0x1ea7))
+    if species=="INU":
+        native.add(0x1ebc)
     require(table(data,h.constant_start,scratch)[1]==(0,)*12,"Invalid prompted-word array")
     def instructions(pc):
         i=bisect_left(starts,pc)
         require(starts[i]==pc,"Missing named actor procedure")
         return rows[bisect_left(pcs,pc):bisect_left(pcs,starts[i+1])]
     admitted = {entry,dispatcher,attention,*helpers}
-    filters, phrases = set(), {}
+    filters, phrases = selector_filters(data,species), {}
     analyses = {}
     analyzing = set()
     supported_calls = helpers | native
@@ -254,6 +298,13 @@ def collect_named_contacts(data, species, rows):
         analyses[pc] = result
         return result
 
+    first, travel = {"ROBO": (0x1258d,0x13e7a),"USAGI": (0x12169,0x13a19),
+                     "INU": (0x12ba0,0x144a4),"KAERU": (0x126dc,0x13f95)}[species]
+    # The ordinary F30 handler accepts one filter reference at these sites.
+    # Outings have separate ownership and may use F30 in other procedures.
+    ordered_lookups = {"ROBO": (0x126e7,), "USAGI": (0x122c3,), "INU": (0x12cfa,),
+                       "KAERU": (0x12836,0x1c2dc)}[species]
+
     def analyze_body(pc):
         commands=instructions(pc)
         local_filters, local_phrases = set(), {}
@@ -264,10 +315,14 @@ def collect_named_contacts(data, species, rows):
                 return None
             # A confirmed travel request leaves the catalog. Keep its call
             # site as a boundary until the linked outing is available.
-            if (species=="ROBO" and pc in (0x1258d,0x12630) and op==0x20 and
-                    row["references"][0]["target"]==0x13e7a):
+            if (pc in (first,first+0xa3) and op==0x20 and
+                    row["references"][0]["target"]==travel):
                 continue
             if op in (0x20,0x21) or (species=="ROBO" and op==0x8a):
+                if row["references"][0]["target"]==0xf30:
+                    if op!=0x20 or at not in ordered_lookups or code[at+1]!=1 or code[at-3]!=0x99:
+                        return None
+                    continue
                 dependency=analyze(row["references"][0]["target"])
                 if dependency is None:
                     return None
@@ -283,6 +338,10 @@ def collect_named_contacts(data, species, rows):
                 if species=="ROBO" and pc==0x35023 and at==0x350f3:
                     require((service,argc)==(0xf0,2),"Unknown room period query")
                     continue
+                if species=="KAERU" and pc==0x5822b and at==0x583dc:
+                    require((service,argc)==(0xf0,2) and code[at-3:at]==bytes.fromhex("801784"),
+                            "Unknown actor state query")
+                    continue
                 if (service,argc) not in ((0x22,2),(0x23,0),(0x11,1),(0x53,1),(0x52,3),(0x63,2),
                                          (4,1),(9,0),(10,1),(11,1),(12,1)) and not (
                     service==0x21 and 1<=argc<=10
@@ -295,6 +354,8 @@ def collect_named_contacts(data, species, rows):
                 if species=="ROBO" and (slot,pc) in ((9,0x37865),(0x17,0x56ae5),
                                                       (0x17,0x56a31),(0x17,0x569fe)):
                     continue
+                if species=="INU" and (slot,pc,at)==(9,0x51083,0x510b1):
+                    continue
                 if slot not in live_arrays:
                     return None
             if op==0xf6:
@@ -306,7 +367,7 @@ def collect_named_contacts(data, species, rows):
             if op!=0x99:
                 continue
             ct,=struct.unpack_from("<H",code,at+1)
-            if ct in (scratch,mood_tick+1) or (species=="ROBO" and ct==0x2498):
+            if ct in (scratch,mood_tick+1) or ct==scratch-7:
                 continue
             values=phrase_entries(data,h,ct)
             if values and len(values)<=16:
@@ -332,13 +393,15 @@ def collect_named_contacts(data, species, rows):
         require(ref>>28==7,"Invalid named contact entry")
         merge(analyze(ref&0xfffffff))
 
+    # Calendar callbacks and the fallback list are distinct. A ROBO hour
+    # callback can also register a later response in the lesson frame.
+    catalog = event_targets(data,species)
     if species=="ROBO":
-        # The calendar and day selector at 665DE is independent of the
-        # fallback list. Include indirect reactions stored by lesson frames.
-        for pc in sorted(event_targets(data,species) | set(robo_hour_callbacks(data,h))):
-            body=analyze(pc)
-            require(body is not None, f"Unresolved ROBO catalog function {pc:X}")
-            merge(body)
+        catalog.update(robo_hour_callbacks(data,h))
+    for pc in sorted(catalog):
+        body=analyze(pc)
+        require(body is not None, f"Unresolved {species} catalog function {pc:X}")
+        merge(body)
 
     for helper in prompt_helpers:
         for row in instructions(helper):

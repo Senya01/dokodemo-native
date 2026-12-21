@@ -152,10 +152,11 @@ dialog #close {display:block}
   .tile {width:26px;height:26px}
   .code-map,.code-files {grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
 }
-@media(max-width:760px),(min-width:931px) and (max-width:1115px) {
+@media(max-width:850px),(min-width:931px) and (max-width:1240px) {
   #matrix th {font-size:12px}
   #matrix th:first-child {width:53px;padding-left:4px}
   #matrix thead th+th {writing-mode:vertical-rl;transform:rotate(180deg);height:65px;text-align:left}
+  #matrix .tile {width:min(100%,26px);height:28px}
 }
 @media(max-width:370px) {
   .badges {display:flex}
@@ -163,7 +164,6 @@ dialog #close {display:block}
   #cases {margin-inline:-8px}
   #cases > :not(table) {margin-inline:8px}
   #matrix th:first-child {width:44px;padding-left:2px;font-size:11px}
-  #matrix .tile {width:min(100%,24px);height:28px}
 }
 @media(forced-colors:active) {
   .tile,.swatch {border:1px solid ButtonText}
@@ -205,7 +205,7 @@ dialog #close {display:block}
 <section id="cases" aria-labelledby="th">
   <div class="header-line"><h2 id="th">Release tests</h2><span id="case-count" class="muted"></span></div>
   <table id="matrix" aria-label="Companion test results"><thead></thead><tbody></tbody></table>
-  <p class="description">Types covers word categories and follow-up questions. Series follows consecutive contacts across saves. Night tracks sleep through morning. Wake checks declining, then starting a conversation or lesson. Answers explores dialogue choices. Replies covers timed invitations. Dreams checks the sleep and wake-up responses.</p>
+  <p class="description">Types covers word categories and follow-up questions. Series follows consecutive contacts across saves. Dates checks calendar topics and the day before departure. Night tracks sleep through morning. Wake checks declining, then starting a conversation or lesson. Answers explores dialogue choices. Replies covers timed invitations. Dreams checks the sleep and wake-up responses.</p>
   <div class="map test-map"></div>
 </section>
 <section id="code" aria-labelledby="sh">
