@@ -100,6 +100,11 @@ if(BUILD_TESTING)
            NOT EXISTS "${DOKODEMO_GAME_TEST_MEDIA_DIR}/assets/iso/PSP_GAME/USRDIR/data/DATA.BP")
             message(FATAL_ERROR "Prepare game media with tools/package_game_media.py before enabling local-media tests.")
         endif()
+        add_executable(startup-logo-sequence-tests tools/startup_logo_sequence_tests.cpp)
+        configure_cpp(startup-logo-sequence-tests)
+        target_link_libraries(startup-logo-sequence-tests PRIVATE dokodemo-core)
+        add_test(NAME game-logo-sequence COMMAND startup-logo-sequence-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}/assets/game/title")
         if(EXISTS "${DOKODEMO_GAME_TEST_MEDIA_DIR}/decoder")
             add_test(NAME game-startup-to-room COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_windows_startup.py"
