@@ -162,6 +162,12 @@ With local media configured, build `post-profile-tests` in Release and run `ctes
 
 The test controls the game clock and scripted choices. The extended branch prepares the qualifying friendship counters, dictionary and diary at the day-13 fork; it then advances through the regular extended days and events 6, 4 and 5 in the game loop. This connects Toro's main stay and both endings on Release with local media.
 
+## Conversations across room saves
+
+The four `game-<actor>-room-continuity` tests start from a menu lesson and a System save in a temporary installation. The same saved character answers 12 consecutive calls, returns to an activity after every call, opens and cancels a lesson, and saves. A second session advances the game calendar by one day, starts another conversation, cancels the lesson and saves again. A cold boot using only those six files checks the word, greeting, editor and return to activity.
+
+The tests distinguish the cumulative contact total from the ten-contact diary timer and the two twenty-contact timers. Robo's sequence advances the clock by a minute per call. His diary counter resets once while his lifetime count goes from two to fourteen. Other actors hold the game clock steady during the first sequence. This covers fixed choices and one calendar transition with each actor. Run the group with `ctest --test-dir <build> -C Release -R 'room-continuity$' --output-on-failure`.
+
 ## Open coverage
 
 Continuous routes across all characters and optional branches remain unverified. Some special branches remain open. Physical controller input, peer compatibility with a PSP and byte-accurate matching outside individually recorded checks remain unverified. The [Windows build guide](../README.md) describes the checks available with locally prepared media.

@@ -1170,6 +1170,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     const auto minute = CurrentMinute();
     const bool robo=profile && profile->actor==1;
     const bool alternate=profile && profile->actor>=2;
+    const auto register_day=[&] {
+        if (!activity.RegisterDay(minute)) return false;
+        topics.ResetMessageDay(minute);
+        RecordTable("diary-staging-clear",topics.messages().SaveTable(),{{"root",26}});
+        return true;
+    };
     if(alternate && !actor_script_started) {
         if (!rng) return false;
         if (!loaded_save) {
@@ -1177,8 +1183,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             topics.StartActorScript(minute);
         }
         const auto previous_day=activity.day_number();
-        if (activity.RegisterDay(minute))
-            topics.ResetMessageDay(minute);
+        register_day();
         const auto event=activity.ScheduledEvent(talk.ProgressFlagWords()[0].word&0x0fffffffu);
         if (loaded_save && activity.day_number()<1)
             EnterDepartedRoom(previous_day,*rng);
@@ -1198,10 +1203,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         }
         actor_script_started=true;
     } else if (alternate && !actor_departed && introduction_done && !switching && !menu.active() &&
-               !awaiting_entrance && !scheduled_room_event &&
-               activity.RegisterDay(minute)) {
+               !awaiting_entrance && !scheduled_room_event && talk.finished() &&
+               activity.state()!=RoomActivityPhase::State::ordinary && register_day()) {
         if (!rng) return false;
-        topics.ResetMessageDay(minute);
         const auto event=activity.ScheduledEvent(talk.ProgressFlagWords()[0].word&0x0fffffffu);
         if (activity.day_number()<1 || event>7)
             throw std::runtime_error("This actor's scheduled scene is not available");
@@ -1220,10 +1224,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             topics.StartActorScript(minute);
         }
         const int previous_day=activity.day_number();
-        if (activity.RegisterDay(minute)) { // 6BFFB -> 1B35
-            topics.ResetMessageDay(minute);
-            RecordTable("diary-staging-clear",topics.messages().SaveTable(),{{"root",26}});
-        }
+        register_day(); // 6BFFB -> 1B35
         const unsigned event=activity.ScheduledEvent(talk.ProgressFlagWords()[0].word & 0x0fffffffu);
         if (loaded_save && activity.day_number()<1)
             EnterDepartedRoom(previous_day,*rng);
@@ -1244,9 +1245,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         actor_script_started=true;
     } else if (robo && !actor_departed && introduction_done && !switching && !menu.active() && !awaiting_entrance &&
                !scheduled_room_event && talk.finished() && activity.state()!=RoomActivityPhase::State::ordinary &&
-               activity.RegisterDay(minute)) { // 6BD3D registers a new day in the running room.
-        topics.ResetMessageDay(minute);
-        RecordTable("diary-staging-clear",topics.messages().SaveTable(),{{"root",26}});
+               register_day()) { // 6BD3D registers a new day in the running room.
         const auto event=activity.ScheduledEvent(talk.ProgressFlagWords()[0].word & 0x0fffffffu);
         if (activity.day_number()<1 || event>7)
             throw std::runtime_error("Unsupported Robo stay event at 6BC4D");
@@ -1267,10 +1266,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             topics.StartActorScript(minute);
         }
         const int previous_day = activity.day_number();
-        if (activity.RegisterDay(minute)) { // 8E13A calls 1B34 before calendar/model setup.
-            topics.ResetMessageDay(minute);
-            RecordTable("diary-staging-clear", topics.messages().SaveTable(), {{"root",26}});
-        }
+        register_day(); // 8E13A calls 1B34 before calendar/model setup.
         if (loaded_save) {
             if (activity.day_number() < 1) EnterDepartedRoom(previous_day,*rng);
             DepartureEvent("room-load-restored", {{"day",activity.day_number()},
@@ -1295,10 +1291,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                activity.state()==RoomActivityPhase::State::other_source_path && activity.alternate_pc()==0x1b34) {
         if (!rng) return false;
         const int previous_day=activity.day_number();
-        if (activity.RegisterDay(minute)) {
-            topics.ResetMessageDay(minute);
-            RecordTable("diary-staging-clear",topics.messages().SaveTable(),{{"root",26}});
-        }
+        register_day();
         if (activity.day_number()<1) {
             EnterDepartedRoom(previous_day,*rng);
         } else {
@@ -1485,7 +1478,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (!rng) return false;
         const auto period=RoomPeriod(season,clock[3],clock[2]);
         if (const auto counted=talk.TakeScheduledReturn()) {
-            if (*counted) topics.CountContact();
+            if (const auto boundary=topics.FinishExternalContact(minute,*counted))
+                throw std::runtime_error("Unsupported scheduled cleanup procedure "+std::to_string(boundary));
             named_cleanup_minute=minute;
             input_gate.FinishAction();
             activity.ReturnToRoom(minute,talk.mood(),*rng);
@@ -1505,7 +1499,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             named_cleanup_minute=minute;
             activity.ReturnToRoom(minute,talk.mood(),*rng);
         } else if (talk.ordinary_source_return()) {
-            if (conversation.snapshot().argument==0 || talk.counted_contact()) topics.CountContact();
+            const bool counted=conversation.snapshot().argument==0 || talk.counted_contact();
+            if (const auto boundary=topics.FinishExternalContact(minute,counted))
+                throw std::runtime_error("Unsupported named contact cleanup "+std::to_string(boundary));
             if (robo && robo_hour_topic) robo_next_hour_topic=SignedTimeOperand(minute+180); // 67C63
             named_cleanup_minute=minute; // 6B801 stamps CT CADF after the contact finishes.
             talk.vocabulary().BeginConversation(); // 6B7F5 -> 0FD1
@@ -1535,7 +1531,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         const auto period = RoomPeriod(season, clock[3], clock[2]);
         HandleTravel(period, *rng);
         if (const auto scheduled_return=talk.TakeScheduledReturn()) {
-            const auto boundary=topics.FinishScheduledEvent(minute,*scheduled_return);
+            const auto boundary=topics.FinishExternalContact(minute,*scheduled_return);
             if (boundary)
                 throw std::runtime_error("Unsupported scheduled cleanup procedure "+std::to_string(boundary));
             input_gate.FinishAction();
@@ -1814,8 +1810,10 @@ void PostProfile::Data::OpenTopic(const RoomEventSelection& selection) {
 }
 
 unsigned PostProfile::Data::BeginNamedTopic(unsigned minute, recovered::RngNativeOwner& rng) {
-    if (profile->actor==1 && conversation.snapshot().argument==0 &&
-        (activity.day_number()<1 || topics.total_contacts()>9)) return 0x67d3a;
+    // ROBO 67957 increments G59D4 cumulatively. Only the separate timed
+    // G59CF counter is tested at 6795E. 67D3A admits later conversations.
+    if (profile->actor==1 && conversation.snapshot().argument==0 && activity.day_number()<1)
+        return 0x67d3a;
     talk.SetMood(0);
     actor.SetMood(0);
     // Each named script checks its own cleanup time before clearing word marks.

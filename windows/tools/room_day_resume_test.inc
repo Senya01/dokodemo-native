@@ -4,6 +4,7 @@ struct ResumeDayRoom {
     PostProfile room;
     dokodemo::recovered::PackageView font;
     dokodemo::recovered::RngNativeOwner rng;
+    std::unique_ptr<dokodemo::gameplay::TitleRenderer> keyboard;
     std::vector<std::uint8_t> frame = std::vector<std::uint8_t>(2*1024*1024);
     unsigned frames=0, saves=0, clears=0, restored=0, scheduled=0;
     int previous=-1, day=-1;
@@ -16,7 +17,7 @@ struct ResumeDayRoom {
         if (!room.Load(install,saved,calendar,error)) throw std::runtime_error(error);
     }
     void Step(unsigned buttons=0) {
-        if (!room.Draw(frame,(frames++%2)*surface,buttons,&font,&rng,&calendar))
+        if (!room.Draw(frame,(frames++%2)*surface,buttons,&font,&rng,&calendar,keyboard.get()))
             throw std::runtime_error(room.last_error());
         for (const auto& event:room.departure_events()) {
             const std::string_view name=event.name;

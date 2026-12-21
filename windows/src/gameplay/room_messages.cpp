@@ -75,12 +75,11 @@ bool RoomMessages::RecordDiary(unsigned descriptor_id, std::string_view text, un
     return true;
 }
 
-std::uint32_t RoomMessages::ContactSelectionBoundary() const {
+bool RoomMessages::NeedsCalendarSelection() const {
     // A496 tests [0] first. The normal first-day GAME71 flag is zero.
-    if (fields_[0].word & mask) return 0;
+    if (fields_[0].word & mask) return false;
     // A39C asks A168 before examining G408F for a calendar match.
-    if (!AdmitsPriority(0x400000)) return 0;
-    return 0xa366; // The next selector requires live G408F descriptor flags and the current date.
+    return AdmitsPriority(0x400000);
 }
 
 KscSaveValue RoomMessages::SaveTable() const {

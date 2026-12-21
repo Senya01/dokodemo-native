@@ -103,6 +103,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 
 #include "roof_scene_test.inc"
 #include "room_day_resume_test.inc"
+#include "room_continuity_test.inc"
 #include "room_final_day_test.inc"
 #include "room_toro_stay_test.inc"
 #include "room_meeting_test.inc"
@@ -1909,6 +1910,10 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 }
 
 int main(int argc, char **argv) try {
+    if (argc==7 && (std::string_view(argv[2])=="--session-repeat" ||
+                    std::string_view(argv[2])=="--session-next-day"))
+        return CheckRoomSequence(argv[1],argv[3],std::stoul(argv[4]),std::stoi(argv[5]),std::stoi(argv[6]),
+                                 std::string_view(argv[2])=="--session-next-day");
     if(argc==3) {
         if(std::string_view(argv[2])=="--named-penultimate-from-slot") {
             using namespace dokodemo::gameplay;

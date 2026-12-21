@@ -78,6 +78,7 @@ bool RoomActivityEvent::Load(const std::filesystem::path& directory, std::uint32
     *this = {};
     if (!topic_table_.Load(directory, actor, packed_birthday, error))
         return false;
+    actor_=actor;
     stage_ = Stage::introduction;
     return true;
 }
@@ -303,9 +304,9 @@ unsigned RoomActivityEvent::FinishConversation(std::uint32_t minute, bool count_
     return CompleteContact(minute,count_contact);
 }
 
-unsigned RoomActivityEvent::FinishScheduledEvent(std::uint32_t minute, bool count_contact) {
+unsigned RoomActivityEvent::FinishExternalContact(std::uint32_t minute, bool count_contact) {
     if (stage_ != Stage::idle || pending_topic_ || awaiting_cleanup_)
-        throw std::logic_error("Scheduled event cannot retire a different conversation");
+        throw std::logic_error("External contact cannot retire a different conversation");
     return CompleteContact(minute,count_contact);
 }
 
@@ -314,16 +315,19 @@ unsigned RoomActivityEvent::CompleteContact(std::uint32_t minute, bool count_con
         CountContact();
         if (counted_contacts_>=message_threshold && !message_timer_start_) {
             stage_=Stage::terminal;
-            return 0x1ddf; // Reached a timer without an initialized source clock.
+            constexpr unsigned timer[]{0x1ddf,0x1de0,0x1df5,0x1df5,0x1df5};
+            return timer[unsigned(actor_)]; // Missing initialized source clock.
         }
         if (message_timer_start_ && CounterDue(counted_contacts_,message_threshold,message_interval,
                                                 *message_timer_start_,minute)) {
-            // 89A51 resets before 89A5F, including when A496 returns false.
+            // Reset before trying the diary selector, even on a refusal.
+            // NEKO 89A51, ROBO 67968, USAGI 63891, INU 67AA1, KAERU 6789A.
             counted_contacts_=0;
             message_timer_start_=minute;
-            if (const auto boundary=messages_.ContactSelectionBoundary()) {
+            if (messages_.NeedsCalendarSelection()) {
+                constexpr unsigned selector[]{0xa366,0xae44,0xa2a2,0xaf9d,0xac6e};
                 stage_=Stage::terminal;
-                return boundary;
+                return selector[unsigned(actor_)];
             }
         }
     }

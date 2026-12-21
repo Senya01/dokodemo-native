@@ -19,7 +19,7 @@ public:
     KscSaveValue UsedDescriptorsSaveTable() const;
     void RestoreUsedDescriptors(const KscSaveValue& ref);
     bool RecordDiary(unsigned descriptor_id, std::string_view text, unsigned priority);
-    std::uint32_t ContactSelectionBoundary() const;
+    bool NeedsCalendarSelection() const;
     KscSaveValue SaveTable() const;
     static void ValidateSaveTable(const KscSaveValue& ref);
     void RestoreSaveTable(const KscSaveValue& ref);
