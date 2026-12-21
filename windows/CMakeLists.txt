@@ -92,6 +92,11 @@ if(BUILD_TESTING)
     add_executable(room-meeting-channel-tests tools/room_meeting_channel_tests.cpp)
     configure_cpp(room-meeting-channel-tests)
     target_link_libraries(room-meeting-channel-tests PRIVATE dokodemo-win32)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME game-network-channel COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_meetings.py"
+            channel "$<TARGET_FILE:room-meeting-channel-tests>")
+    endif()
 
     set(DOKODEMO_GAME_TEST_MEDIA_DIR "" CACHE PATH "Optional game package containing locally prepared media")
     if(DOKODEMO_GAME_TEST_MEDIA_DIR)
