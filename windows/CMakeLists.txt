@@ -271,6 +271,12 @@ if(BUILD_TESTING)
         configure_cpp(room-vocabulary-tests)
         target_link_libraries(room-vocabulary-tests PRIVATE dokodemo-core)
         add_test(NAME game-room-vocabulary COMMAND room-vocabulary-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+        add_executable(reading-editor-tests tools/reading_editor_tests.cpp)
+        configure_cpp(reading-editor-tests)
+        target_link_libraries(reading-editor-tests PRIVATE dokodemo-core)
+        add_test(NAME game-reading-editor COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+            "$<TARGET_FILE:reading-editor-tests>" --title)
         add_executable(room-conversion-history-tests tools/room_conversion_history_tests.cpp)
         configure_cpp(room-conversion-history-tests)
         target_link_libraries(room-conversion-history-tests PRIVATE dokodemo-core)

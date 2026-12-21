@@ -3,13 +3,11 @@
 #include "gameplay/room_calendar_items.h"
 #include "gameplay/room_scene_models.h"
 #include "gameplay/room_scene_rows.h"
-#include "recovered/package_storage_native.h"
+#include "test_font.h"
 #include "recovered/rng_native.h"
 
 #include <algorithm>
-#include <fstream>
 #include <iostream>
-#include <iterator>
 #include <stdexcept>
 
 namespace {
@@ -20,22 +18,6 @@ constexpr unsigned circle=0x2000, cross=0x4000, right=0x20, down=0x40;
 void check(bool valid, const char* message) {
     if (!valid) throw std::runtime_error(message);
 }
-
-class Font final : public recovered::PackageStorageLease {
-public:
-    explicit Font(const char* path) {
-        std::ifstream input(path, std::ios::binary);
-        bytes.assign(std::istreambuf_iterator<char>(input), {});
-        check(!bytes.empty(), "No inventory font");
-        known.assign(bytes.size(), 1);
-    }
-    bool Span(recovered::PackageStorageSpan& result, std::string&) const override {
-        result={bytes.data(),known.data(),bytes.size(),reinterpret_cast<std::uintptr_t>(bytes.data()),
-                1,1,1,0,true,false};
-        return true;
-    }
-    mutable std::vector<std::uint8_t> bytes, known;
-};
 
 void key(RoomInventory& bag, unsigned button) {
     bag.Step(button);
@@ -94,8 +76,7 @@ int main(int argc, char** argv) try {
     scene.Load(media);
     calendar.Update(0x261119,0x261119,0x800101);
     if (!models.Bind(media,calendar,scene,bag,error)) throw std::runtime_error(error);
-    auto storage=std::make_shared<Font>(argv[2]);
-    const auto font=dokodemo::recovered::PackageStorage::Attach(storage,storage->bytes.size());
+    const auto font=dokodemo::load_test_font(argv[2]);
     const auto draw=[&] {
         std::vector<std::uint8_t> pixels(512*272*4);
         check(renderer.Draw(bag,font,pixels,0), "Cannot draw the active inventory");
