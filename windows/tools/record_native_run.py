@@ -572,7 +572,8 @@ def question_measurements(name, output):
     require(name in {f"game-{a}-first-questions" for a in actors}, f"Unknown question actor in {name}")
     actor = actors.index(name.split("-")[1])
     log = iter(line for line in output.splitlines() if line.startswith(
-        ("Question actor ", "Question slot actor ", "Verified actor ", "Timed script ", "Timed introduction ")) or
+        ("Question actor ", "Question slot actor ", "Verified actor ", "Timed script ", "Timed introduction ",
+         "Owner introduction ", "Name retry ")) or
         re.match(r"^Actor \d+ prepared,", line))
     for boundary, ticks in enumerate((3679, 3754)):
         require(next(log, "") == f"Timed script ticks {ticks} draws 28 boundary {boundary} motions 17",
@@ -580,22 +581,36 @@ def question_measurements(name, output):
     require(next(log, "") == f"Actor {actor} prepared, kept and withdrew the custom question",
             f"Missing custom question check in {name}")
     lines = 0
-    for stage, choices in enumerate(((4, 1), (4, 5), (4,))):
+    for stage, choices in enumerate(((4, 1), (4, 2, 5), (4, 3))):
         for visit, count in enumerate(choices):
             if stage==0 and visit==1:
                 timed = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
                                      r"idle (\d+) banners closed", next(log, ""))
                 require(timed and 3630 < int(timed[1]) < 6000 and int(timed[3]) == int(timed[2])+1,
                         f"Invalid introduction timeout in {name}")
+            if stage==2 and visit==1:
+                retry = re.fullmatch(rf"Name retry actor {actor} editor (\d+) reopened (\d+) retry (\d+)",
+                                     next(log, ""))
+                require(retry and int(retry[1])+60 < int(retry[2]) < int(retry[3]) < 6000,
+                        f"Invalid empty name retry in {name}")
+            if stage and visit==1:
+                owner = re.fullmatch(rf"Owner introduction actor {actor} early ([1-9]\d*) prompt ([1-9]\d*) "
+                                     r"reply ([1-9]\d*) mentions 2 banners closed", next(log, ""))
+                require(owner and int(owner[1])+1 < int(owner[2]) < int(owner[3]) <= int(owner[2])+600,
+                        f"Invalid response during the introduction in {name}")
+                if stage==2:
+                    require(int(owner[3]) < int(retry[1]), f"Retry without choosing the editor in {name}")
             step = re.fullmatch(rf"Question actor {actor} stage {stage} visit {visit} choices {count} "
                                 r"lines ([1-9]\d*) ASC [1-9]\d*", next(log, ""))
             require(step, f"Missing question visit {visit} in stage {stage} of {name}")
             lines += int(step[1])
-        require(next(log, "") == f"Question slot actor {actor} stage {stage} prepared {int(stage == 0)} fields 140",
+        require(next(log, "") == f"Question slot actor {actor} stage {stage} prepared {int(stage == 0)} fields 140 unchanged cards 100",
                 f"Wrong question table after stage {stage} of {name}")
     require(next(log, "") == f"Verified actor {actor} birthday question across three saves and two restarts"
             and next(log, None) is None, f"Missing or repeated question result in {name}")
-    return {"custom_questions": 1, "room_visits": 5, "answers": 18, "messages": lines,
+    return {"custom_questions": 1, "room_visits": 7, "answers": 23, "messages": lines,
+            "owner_replies": 2, "blank_names": 1, "retry_delay": int(retry[2])-int(retry[1]),
+            "card_checks": 300,
             "wait_ticks": int(timed[1]), "idle_actions": int(timed[2]), "scripted_motions": 17,
             "saved_fields": 420, "system_saves": 3, "cold_restarts": 2}
 

@@ -17,7 +17,8 @@ def questions(room, package, root, previous, actor):
         shutil.copytree(package/"assets", current/"assets", copy_function=os.link)
         source, slot, before = copy_slot(previous, current/"input"/SLOT)
         result = run(room, current, "--session-"+mode, slot)
-        line = f"Question slot actor {actor} stage {stage} prepared {int(stage == 0)} fields 140"
+        line = (f"Question slot actor {actor} stage {stage} prepared {int(stage == 0)} "
+                "fields 140 unchanged cards 100")
         require(result.splitlines().count(line.encode()) == 1, "Missing saved introduction result")
         require(before == snapshot(slot) == snapshot(source), "Question changed its input slot")
         require(snapshot(current/"savedata"/SLOT).keys() == set(FILES), "Missing saved question slot")

@@ -400,8 +400,9 @@ def named_room_blocks(bits, instructions, entries):
         # returns to its first item after initializing its local arrays.
         question_retry = entry in (0x112bc,0x106b2,0x1152f,0x11120)
         edit_retry = entry in (0xdb69,0xcf5f,0xdddc,0xd9cd)
+        identity_retry = entry in (0xbafc,0xaf4d,0xbc46,0xb922)
         retry = entry+(2 if question_retry else 11)
-        loop = (question_retry or edit_retry) and retry in by_pc and (
+        loop = (question_retry or edit_retry or identity_retry) and retry in by_pc and (
             bits[ending["offset"]:ending["end"]] == b"\x10"+retry.to_bytes(3,"little"))
         require(ending["opcode"] == 0x31 or repeat or dispatch or cancel or loop or
                 (entry in (0x6b88b, 0x6776e, 0x6b943, 0x6b756) and ending["opcode"] == 0x1b),

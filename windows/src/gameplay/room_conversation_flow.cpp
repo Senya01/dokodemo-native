@@ -1,4 +1,5 @@
 #include "room_conversation_flow.h"
+#include <stdexcept>
 
 namespace dokodemo::gameplay {
 
@@ -77,6 +78,15 @@ bool RoomConversationFlow::Begin(unsigned argument) {
     preparation_ = sleep_checks[0];
     state_ = State::begin;
     return true;
+}
+
+void RoomConversationFlow::ReturnToIntroduction() {
+    if(state_!=State::playing || !snapshot_.running || snapshot_.argument!=2)
+        throw std::logic_error("No active introduction to resume");
+    // (12,5) returns from mode 3 to mode 2. Run the normal approach again,
+    // retaining the serial and owner of the menu command.
+    snapshot_.topic_pc=0;
+    state_=State::begin;
 }
 
 bool RoomConversationFlow::BeginNamedContact(unsigned actor, unsigned argument) {

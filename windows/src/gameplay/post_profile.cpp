@@ -841,7 +841,8 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
         }
         room.pending_input = room.input_gate.Step(buttons, {active, open,
                               !active || room.awaiting_entrance || room.talk.busy_for_room_input() ||
-                                  room.word_open || (named_actor && !room.talk.finished() && !room.talk.scheduled_room_event_active()),
+                                  room.word_open || (named_actor && !room.talk.finished() &&
+                                      !room.talk.scheduled_room_event_active() && !room.talk.waiting_for_introduction()),
                               true, !room.actor_departed}, menu_result);
         const bool unavailable_travel=(!room.talk.has_named_outings() || !room.introduction_done ||
                                        room.scheduled_room_event) &&
@@ -1372,7 +1373,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         const bool answer_was_ready = talk.answer_interactive();
         const unsigned previous_answer = talk.answer_cursor();
         talk.Step(buttons, actor.talk_ready(), actor.command_ready(), font, actor.invitation_expired(),
-                  profile->actor>=1 && !talk.scheduled_room_event_active()
+                  profile->actor>=1 && !talk.scheduled_room_event_active() && !talk.waiting_for_introduction()
                       ? std::nullopt : std::optional<bool>(pending_input == RoomInputEvent::during_action), rng,
                   secondary_actor && secondary_actor->command_ready());
         if (const auto meeting=talk.meeting_request()) UpdateMeeting(*meeting,buttons,minute);
@@ -1999,6 +2000,7 @@ unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNati
 
 bool PostProfile::Data::PrepareConversation(unsigned period) {
     if (!conversation.snapshot().running) return false;
+    if (talk.TakeIntroductionReturn()) conversation.ReturnToIntroduction();
     const unsigned sleep_site=RoomConversationFlow::sleep_checks.at(profile->actor);
     const auto kind=profile->actor ? scene : talk.contact_location().kind;
     const RoomConversationFrame frame{actor.light_on(),actor.source_flag25a(),actor.source_field50(),
@@ -2085,7 +2087,8 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
     if (ready) {
         const auto argument=conversation.snapshot().argument;
         if (argument==2) {
-            const auto entry=introductions[profile->actor].entry;
+            const auto& route=introductions[profile->actor];
+            const auto entry=talk.resuming_introduction()?route.visit:route.entry;
             conversation.Play(entry);
             if(!talk.BeginFriendsIntroduction()) stop(entry);
             return;
@@ -2138,6 +2141,11 @@ void PostProfile::Data::UpdateConversation(unsigned minute, unsigned period, rec
             const auto outing = topics.SelectOuting(returning);
             conversation.Play(*outing.topic_pc);
             if (!(returning ? talk.BeginOutingReturn() : talk.BeginOuting(period))) conversation.Boundary(*outing.topic_pc);
+        } else if (argument==2 && talk.resuming_introduction()) {
+            // 8DF29 keeps the existing friends action until the final 8D932.
+            const auto entry=introductions[0].visit;
+            conversation.Play(entry);
+            if(!talk.BeginFriendsIntroduction()) conversation.Boundary(entry);
         } else if (argument == 2 || (argument >= 7 && argument <= 9)) {
             const auto action = topics.SelectFriendsAction(argument);
             conversation.Play(*action.topic_pc);

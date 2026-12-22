@@ -894,7 +894,18 @@ def introduction_wait(data, h, root):
     require(conditions == (0x20000000, 0x20000006, 0x20000001) and
             actions == tuple(v for i in range(7) for v in (0x20000000+i, 0x20000000, 0)),
             "Unexpected temporary question cleanup")
-    return {call(entry+0x9a), resume, idle, finish, clear}
+    # Event (12,5) returns to the player branch of the same room dispatcher.
+    # Follow the actor-specific addresses for the identity question and reply.
+    visit = call(root+0x174)
+    greeting, identity = call(visit+2), call(visit+0x14)
+    choices, owner = call(identity+0x11, 1), call(identity+0x26)
+    name = call(identity+0x5d)
+    require(call(choices+5) == call(entry+0x15) and choices == call(entry+0x15)+0x11
+            and call(identity+0x30, 2) == call(root+0x1bd, 2)
+            and call(identity+0x8b) == owner, "Inconsistent local introduction route")
+    return {call(entry+0x9a), resume, idle, finish, clear, visit, greeting, call(greeting+0xb, 1),
+            identity, choices, owner, name, call(identity+2), call(owner+7), call(owner+0x1a),
+            call(identity+0x6b), call(name+7), call(identity+0x42)}
 
 
 def collect(data):

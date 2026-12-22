@@ -70,6 +70,7 @@ public:
     static constexpr std::array<unsigned,5> sleep_checks{0x8d524,0x6b3e5,0x672c8,0x6b49d,0x6b2b0};
     bool Begin(unsigned argument = 0);
     bool BeginNamedContact(unsigned actor, unsigned argument);
+    void ReturnToIntroduction();
     unsigned interrupt_site() const { return preparation_+0x90; }
     unsigned approach_site() const { return preparation_+0x29b; }
     void Advance(const RoomConversationFrame& frame, const std::function<bool()>& query_region,

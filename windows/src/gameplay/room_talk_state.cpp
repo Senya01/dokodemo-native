@@ -653,8 +653,9 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
         const auto& question=introductions[actor_number_];
         const bool editor=pc==question.editor && length==0x1e7;
         const bool choose=pc+0x531==question.entry && length==0xfc;
-        const bool retry=(editor || choose) && body[length-4]==0x10 &&
-                         Word(body+length-3,3)==pc+(editor?11:2);
+        const bool identify=pc==route.count_cards+0x11 && length==0xe0;
+        const bool retry=(editor || choose || identify) && body[length-4]==0x10 &&
+                         Word(body+length-3,3)==pc+(choose?2:11);
         Require(pc>=previous_end && pc<=0xffffff && length<=0x1000000-pc && length>=3 && body[0]==0x30 &&
                 (body[length-1]==0x31 || trait_loop || dispatcher || cancel || retry || (pc==0x6b88b && body[length-1]==0x1b) ||
                  (alternate_greeting_ && pc+11==alternate_greeting_->schedule.farewell && body[length-1]==0x1b)),
@@ -2384,8 +2385,10 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
                 "Invalid word keyboard arguments");
         if(args[2].data!=2 || !ordinary_ || pc_!=readings[actor_number_].keyboard_return) {
             const bool question=friends_introduction_ && (pc_==intro.subject+0x14 || pc_==intro.editor+0x15f);
+            const bool visitor=introduction_phase_==IntroductionPhase::identity && pc_==intro.EnterName()+0x19;
             const bool suffix=actor_number_==0 && ordinary_ && pc_==0x74784 && args[2].data==1;
-            Require(args[1].text.empty() && (suffix || (args[2].data==0 && (reserved_word_>=0 || question))),
+            Require(args[1].text.empty() && (suffix || (visitor && args[2].data==1) ||
+                    (args[2].data==0 && (reserved_word_>=0 || question))),
                     "Unsupported word keyboard owner");
         }
         auto destination=Dereference(args[0]);
@@ -3289,7 +3292,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         case 0x98: {
             const auto index=Read(2);
             if(index==0) stack_.push_back({Kind::truth,event20_cleanup_}); // event 20 at 8DC38
-            else if(friends_introduction_ && (index==intro.friend_count || index==intro.mode || index==intro.deadline))
+            else if(friends_introduction_ && (index==intro.friend_count || index==intro.mode || index==intro.mode+14 ||
+                                             index==intro.deadline))
                 stack_.push_back(friends_cells_.at(index));
             else if(actor_number_ && index==(alternate_greeting_?alternate_greeting_->schedule.event_cell+2:0x291du))
                 stack_.push_back({Kind::integer,0}); // Cold local room.
@@ -4386,6 +4390,12 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     Require(v.kind==Kind::nil,"Invalid introduction release");
                     // FinishAction releases the input owner on return to the room.
                 }
+                else if(introduction_phase_==IntroductionPhase::identity && service.data==43 &&
+                        (site==intro.visit+0x11 || site==intro.visit+0x21)) {
+                    Require(v.kind==Kind::integer && v.data==(site==intro.visit+0x21?1:0),
+                            "Invalid introduction reply prompt");
+                    scheduled_navigation_=bool(v.data);
+                }
                 else if(friends_introduction_ && service.data==43 &&
                         (site==friends.resume+0x62 || site==friends.resume+0x3b)) {
                     Require(v.kind==Kind::integer && v.data==(site==friends.resume+0x62?1:0),
@@ -4393,7 +4403,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     scheduled_navigation_=bool(v.data);
                 }
                 else if(friends_introduction_ && service.data==42 &&
-                        (site==friends.dispatcher+0x19a || site==friends.dispatcher+0x1c5 || site==friends.resume+0x35)) {
+                        (site==friends.dispatcher+0x19a || site==friends.dispatcher+0x1c5 ||
+                         site==friends.resume+0x35 || site==intro.visit+0x2b)) {
                     Require(v.kind==Kind::integer && v.data==(site==friends.dispatcher+0x19a?1:0),
                             "Invalid SYOUKAI channel-1 request");
                     friends_banner_=bool(v.data);
@@ -4647,6 +4658,10 @@ void RoomTalkState::StepRoom(std::uint32_t buttons,std::uint32_t edges,bool acto
     if(named_outing_stage_!=NamedOutingStage::inactive) {
         Require(rng!=nullptr,"Actor outing requires game RNG");
         AdvanceNamedOuting(*rng,actor_ready);
+        return;
+    }
+    if(waiting_for_introduction() && invitation_event.value_or(false)) {
+        InterruptIntroduction();
         return;
     }
     if(scheduled_room_event_ && invitation_event.value_or(false) && scheduled_deadline_ &&

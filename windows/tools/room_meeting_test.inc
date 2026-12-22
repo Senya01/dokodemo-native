@@ -104,6 +104,11 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
     };
     check(owners,stage==1);
     ResumeDayRoom run(game,saved,clock);
+    if(stage==2) {
+        run.keyboard=std::make_unique<TitleRenderer>();
+        std::string error;
+        if(!run.keyboard->LoadSoftkey(game/"assets/game/title",error)) throw std::runtime_error(error);
+    }
     run.Start(day,day);
     struct Choice { unsigned rows,cursor; std::string first; };
     const std::string offer="\x82\xb2\x8f\xd0\x89\xee \x8e\x6e\x82\xdf\x82\xe9";
@@ -111,7 +116,9 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
     const std::string finish="\x8e\xbf\x96\xe2\x82\xcc\x97\x70\x88\xd3\x82\xa8\x82\xed\x82\xe8";
     const std::string birthday="\x92\x61\x90\xb6\x93\xfa";
     const std::string keep=birthday+"\x82\xf0\x95\xb7\x82\xb1\x82\xa4\x81\x49";
-    for(unsigned visit=0;visit<(stage==2?1u:2u);++visit) {
+    for(unsigned visit=0;visit<(stage==1?3u:2u);++visit) {
+        const bool retry=stage==2 && visit==1;
+        const bool owner=visit==1 && stage!=0;
         const bool start=stage==0 && visit==1;
         const auto activity=run.room.activity_snapshot().serial;
         auto next=run.room.conversation_snapshot().serial+1;
@@ -121,10 +128,15 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
         run.Key(0x2000); run.Rest(30);
         run.Key(0x2000);
         std::vector<Choice> menu{{3,1,offer},{2,0,recipient}};
-        if(stage==1) menu.push_back({2,visit,keep});
+        if(stage==1) menu.push_back({2,visit==2?1u:0u,keep});
         if(stage!=1 || visit) menu.push_back({5,stage==0?1u:0u,finish});
         menu.push_back({3,2,offer});
         if(start) menu={{3,0,offer}};
+        if(owner) menu={{3,0,offer},{2,1,"\x82\xcd\x82\xb6\x82\xdf\x82\xc4\x82\xcc\x90\x6c"}};
+        if(retry) menu.insert(menu.begin()+1,Choice{2,0,menu.back().first}); // First-time visitor, then player.
+        const std::string player(saved.profile.ReadProfile().player.text());
+        unsigned blocked=0,press=0,reply=0,player_messages=0;
+        unsigned editor=0,reopen=0,retry_at=0;
         unsigned asked=0,lines=0,last=0;
         unsigned waiting=0,actions=0,idles=0;
         bool visible=false,complete=false;
@@ -132,9 +144,36 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
             const auto view=run.room.conversation_snapshot();
             if(view.boundary_pc) throw std::runtime_error("Introduction stopped at "+std::to_string(view.boundary_pc));
             Require(view.serial==next && view.argument==2,"Introduction lost the room controller");
+            if(retry && view.word_entry_interactive) {
+                Require(asked==2 && !editor && !view.introduction_navigation && view.introduction_title,
+                        "Wrong name editor during an introduction");
+                editor=tick;
+                run.Step(0x8000);run.Step();run.Step(0x8000);
+                continue;
+            }
             if(view.introduction_navigation) {
-                Require(start && view.introduction_title,"Unexpected introduction prompt");
+                if(retry && editor && !reopen) {
+                    Require(tick>editor+60 && asked==2,"Introduction did not pause before restarting");
+                    reopen=tick;
+                }
+                if(reopen && !retry_at && !view.message_pc && tick>=reopen+12) {
+                    retry_at=tick;
+                    run.Step(0x2000);
+                    continue;
+                }
+                Require((start || owner) && view.introduction_title,"Unexpected introduction prompt");
                 ++waiting;
+                if(owner && !blocked && view.message_pc) {
+                    blocked=tick;
+                    run.Step(0x2000); // Last words are still on screen.
+                    continue;
+                }
+                if(owner && !press && !view.message_pc && waiting>=12) {
+                    Require(blocked && tick>blocked+1,"Introduction did not wait for the speech panel");
+                    press=tick;
+                    run.Step(0x2000);
+                    continue;
+                }
                 if(view.dialogue_motion) {
                     if(*view.dialogue_motion==74) ++idles;
                     else ++actions;
@@ -142,12 +181,21 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
             }
             if(view.message_revealed && view.message_pc!=last && !view.displayed_lines.empty()) {
                 last=view.message_pc;
+                if(owner && asked==menu.size() && reply && view.message.find(player)!=std::string::npos) ++player_messages;
                 ++lines;
                 visible|=SpeechPanelDrawn(run);
             }
             if(view.option_count) {
                 Require(asked<menu.size(),"Unexpected introduction question");
                 const auto& choice=menu[asked++];
+                if(owner && asked>=2) {
+                    Require(press && !view.introduction_navigation && view.introduction_title &&
+                            view.displayed_options.at(1).find(player)!=std::string::npos,
+                            "Missing player name in finish option");
+                    if(asked==2) reply=tick;
+                    else Require(retry && retry_at && tick>retry_at && tick<=retry_at+600,
+                                 "No fresh identity question after a blank name");
+                }
                 Require(view.option_count==choice.rows && view.displayed_options.front()==choice.first,
                         "Wrong local introduction choices");
                 if(stage==0 && asked==3)
@@ -158,6 +206,8 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
                         "The introduction did not accept the requested option");
                 continue;
             }
+            if(owner && press && !reply && tick>press+600)
+                throw std::runtime_error("No identity question after Circle during introduction");
             if(view.completed) {
                 complete=true;
                 break;
@@ -166,6 +216,18 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
         }
         Require(visible && lines && asked==menu.size(),"Incomplete introduction exchange");
         Require(complete,"Menu conversation still active after the introduction");
+        if(owner) {
+            const auto closed=run.room.conversation_snapshot();
+            Require(reply>press && player_messages==2 && !closed.introduction_title &&
+                    !closed.introduction_navigation,"Missing introduction owner response");
+            if(retry) {
+                Require(editor>reply && reopen && retry_at,"Missing resumed introduction after a blank name");
+                std::cout<<"Name retry actor "<<actor<<" editor "<<editor<<" reopened "<<reopen
+                         <<" retry "<<retry_at<<std::endl;
+            }
+            std::cout<<"Owner introduction actor "<<actor<<" early "<<blocked<<" prompt "<<press<<" reply "<<reply
+                     <<" mentions "<<player_messages<<" banners closed"<<std::endl;
+        }
         if(start) {
             const auto closed=run.room.conversation_snapshot();
             Require(waiting>3630 && !closed.introduction_title && !closed.introduction_navigation &&
@@ -184,11 +246,17 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
     const auto actual=DecodeRetailUtilityRequest(ReadRetailSlot(game/"savedata"/"UCJS10002000"),RetailSaveProfile{});
     const auto after=RoomSaveOwners::FromActorGraph(actual.actor);
     check(after,stage==0);
+    for(unsigned row=600;row<700;++row) {
+        const auto& original=owners.dictionary.children.at(0).children.at(row).children.at(0);
+        const auto& restored=after.dictionary.children.at(0).children.at(row).children.at(0);
+        Require(EncodeKscSaveGraph(original)==EncodeKscSaveGraph(restored),
+                "A local introduction changed a visitor card");
+    }
     Require(after.contact_count.children.at(0).word==owners.contact_count.children.at(0).word,
             "Preparing a question advanced the contact counter");
     Require(EncodeKscSaveGraph(after.inventory.children.at(0))==EncodeKscSaveGraph(owners.inventory.children.at(0)),
             "Preparing a question changed the inventory");
-    std::cout<<"Question slot actor "<<actor<<" stage "<<stage<<" prepared "<<(stage==0)<<" fields 140"<<std::endl;
+    std::cout<<"Question slot actor "<<actor<<" stage "<<stage<<" prepared "<<(stage==0)<<" fields 140 unchanged cards 100"<<std::endl;
     return 0;
 }
 

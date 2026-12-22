@@ -14,6 +14,26 @@ unsigned CountIntroductionFriends(const RoomVocabulary& vocabulary) {
     return count;
 }
 
+void RoomTalkState::InterruptIntroduction() {
+    const auto& route=friends_routes[actor_number_];
+    if(!ordinary_ || !friends_introduction_ || !blocks_.empty() ||
+       (!callers_.empty() && callers_.front().resume!=route.dispatcher+0x294))
+        throw std::logic_error("No introduction action to interrupt");
+    // Event (12,5) at 8DA78 changes the controller and raises an unwind.
+    // Only the active wait and its local action can own this call chain.
+    callers_.clear(); locals_.clear(); stack_.clear(); result_={};
+    actor_wait_=false; delay_=script_deadline_=0;
+    scheduled_navigation_=false;
+    ordinary_=false; phase_=Phase::done;
+    introduction_phase_=IntroductionPhase::return_requested;
+}
+
+bool RoomTalkState::TakeIntroductionReturn() {
+    if(introduction_phase_!=IntroductionPhase::return_requested) return false;
+    introduction_phase_=IntroductionPhase::approach;
+    return true;
+}
+
 bool RoomTalkState::CallIntroduction(unsigned target, const std::vector<Value>& args) {
     const auto& menu=friends_routes[actor_number_];
     const auto& intro=introductions[actor_number_];
@@ -27,12 +47,15 @@ bool RoomTalkState::CallIntroduction(unsigned target, const std::vector<Value>& 
            !callers_.empty() || !stack_.empty() || !blocks_.empty())
             throw std::runtime_error("Unbalanced introduction return");
         const auto mode=friends_cells_.at(intro.mode);
-        if(mode.kind!=Kind::integer || mode.data!=int(!friend_timer_requested_) ||
+        const bool repeat=introduction_phase_==IntroductionPhase::identity && mode.data==1;
+        if(mode.kind!=Kind::integer || (!repeat && mode.data!=int(!friend_timer_requested_)) ||
            (closing && friend_timer_requested_))
             throw std::runtime_error("Invalid introduction mode");
+        if(repeat) friend_timer_requested_=false;
         if(friend_timer_requested_) {
             // Cancellation has already played the farewell. The room applies
             // the contact timer and returns the camera to its normal view.
+            introduction_phase_=IntroductionPhase::menu;
             friends_introduction_=ordinary_=false;
             ordinary_return_=true; phase_=Phase::done; indirect_topic_=0;
             return true;
@@ -127,6 +150,15 @@ bool RoomTalkState::has_introduction_script() const {
 bool RoomTalkState::BeginFriendsIntroduction() {
     if(phase_!=Phase::done || ordinary_ || !has_introduction_script()) return false;
     const auto& route=introductions[actor_number_];
+    if(introduction_phase_==IntroductionPhase::approach) {
+        if(!friends_introduction_) throw std::logic_error("Lost the introduction menu");
+        introduction_phase_=IntroductionPhase::identity;
+        pc_=friends_routes[actor_number_].dispatcher+0x174;
+        phase_=Phase::running; indirect_topic_=route.visit;
+        ordinary_=true; ordinary_return_=ordinary_rejected_=false;
+        last_answer_=-1; delay_=0; result_={};
+        return true;
+    }
     // The room owns the approach. Resume in the dispatcher's argument-2 branch.
     pc_=friends_routes[actor_number_].dispatcher+0x196;
     phase_=Phase::running; indirect_topic_=route.entry;

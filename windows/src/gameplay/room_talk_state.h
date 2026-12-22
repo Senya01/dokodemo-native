@@ -131,6 +131,9 @@ public:
     bool FinishOutingInventoryRestore();
     bool BeginTeaching();
     bool BeginFriendsIntroduction();
+    bool waiting_for_introduction() const { return introduction_phase_==IntroductionPhase::waiting; }
+    bool TakeIntroductionReturn();
+    bool resuming_introduction() const { return introduction_phase_==IntroductionPhase::approach; }
     bool has_introduction_script() const;
     bool has_exchange_script() const;
     bool BeginFriendsExchange(unsigned argument,const RoomInventory& inventory);
@@ -279,8 +282,9 @@ private:
     RoomVocabulary vocabulary_;
     bool first_day_diary_request_ = false;
     bool friends_introduction_=false,friend_timer_requested_=false;
-    enum class IntroductionPhase { menu, start, waiting, close };
+    enum class IntroductionPhase { menu, start, waiting, return_requested, approach, identity, close };
     IntroductionPhase introduction_phase_=IntroductionPhase::menu;
+    void InterruptIntroduction();
     bool CallIntroduction(unsigned target, const std::vector<Value>& args);
     bool AdvanceIntroduction();
     int ClearQuestionDrafts();

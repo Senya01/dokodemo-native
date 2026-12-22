@@ -794,7 +794,7 @@
           "id": "meet-menu",
           "status": "basic",
           "title": "Friends menu and prepared questions",
-          "detail": "Each companion handles all three offers. Ask checks a custom question, 17 waiting actions and a timeout. A birthday question survives the wait and a restart, then stays removed after another save and restart.",
+          "detail": "Each companion handles all three offers. Ask checks custom questions, 17 waiting actions, a timeout and a reply after an empty visitor name. A birthday question survives a restart and stays removed after another save and restart.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_friends.cpp",

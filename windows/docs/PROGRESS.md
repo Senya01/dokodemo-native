@@ -354,6 +354,14 @@ Run `ctest -C Release -R 'first-questions$' --output-on-failure` for these five 
 
 The script check supplies the two extremes of the delay draw and visits all 17 moves in the local action list. One run reaches exactly 3,600 updates at the end of a move, so another move must run. The separate room check uses the actor's animation completion signal and records the actual duration. No peer is created during the wait.
 
+### Answering an introduction
+
+After a restart, the player keeps the birthday question and starts another introduction. Circle during the last speech bubble leaves the character waiting. A new press after the bubble closes brings the character back to the player. The test selects the second identity option, checks the player's name in that option and in two subsequent lines, and waits for both controls to close. The same question can then be removed in a separate menu visit.
+
+On the last launch, after checking the empty card, the player selects the first identity option and leaves the name editor blank. The script responds, pauses and reopens the introduction. A fresh press brings back the two choices. The player chooses their own name and returns to a new room activity.
+
+The room check covers seven visits and 23 choices per companion. It compares all 100 visitor records at each of the three saves. The initial slot supplies the player name and has no registered visitors. No second player takes part.
+
 ### Local friends menu
 
 The **Meet** column follows the three meeting modes through each companion's own dispatcher and dialogue. Previously four companions dropped the command when the menu closed. Toro omitted the farewell's contact increment from the next save.
