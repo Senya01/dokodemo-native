@@ -76,11 +76,25 @@ int CheckLocalFriendsMenus(const std::filesystem::path& game,const std::filesyst
 
 // Start from a genuine System slot. Each process receives the previous
 // six files only and follows the ordinary local menu with no peer.
-int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::path& input,unsigned stage) {
+int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::path& input,unsigned stage,
+                      bool duplicate=false) {
     using namespace dokodemo::gameplay;
-    const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
+    auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
     const auto actor=saved.profile.ReadProfile().actor;
-    const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+    auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+    if(duplicate) {
+        // Separate controlled input. A distant existing record exercises a
+        // search past holes in the 100-card table. The input slot is read only.
+        auto& cards=owners.dictionary.children.at(0).children;
+        auto& card=cards.at(699).children.at(0).children;
+        Require(stage==2 && card.size()==30 && !card[0].word && !card[1].word,"Expected an empty last card");
+        card[0].word=0x20000104;
+        card[1]=card[2]={0x50000000u,"A",{}};
+        card[3].word=0x20000001;
+        card[7].word=0x20000004;
+        card[8].word=0x20000002;
+        saved.actor=owners.ToActorGraph();
+    }
     const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
     auto clock=saved.profile.SavedAt();
     clock[1]=0;
@@ -116,7 +130,7 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
     const std::string finish="\x8e\xbf\x96\xe2\x82\xcc\x97\x70\x88\xd3\x82\xa8\x82\xed\x82\xe8";
     const std::string birthday="\x92\x61\x90\xb6\x93\xfa";
     const std::string keep=birthday+"\x82\xf0\x95\xb7\x82\xb1\x82\xa4\x81\x49";
-    for(unsigned visit=0;visit<(stage==0?2u:3u);++visit) {
+    for(unsigned visit=duplicate?2u:0u;visit<(stage==0?2u:3u);++visit) {
         const bool retry=stage==2 && visit==1;
         const bool typed_owner=stage==2 && visit==2;
         const bool owner=(visit==1 && stage!=0) || typed_owner;
@@ -135,10 +149,13 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
         if(start) menu={{3,0,offer}};
         if(owner) menu={{3,0,offer},{2,1,"\x82\xcd\x82\xb6\x82\xdf\x82\xc4\x82\xcc\x90\x6c"}};
         if(typed_owner) menu.back().cursor=0;
+        if(duplicate) menu.back().rows=3;
         if(retry) menu.insert(menu.begin()+1,Choice{2,0,menu.back().first}); // First-time visitor, then player.
         const std::string player(saved.profile.ReadProfile().player.text());
         unsigned blocked=0,press=0,reply=0,player_messages=0;
         unsigned editor=0,reopen=0,retry_at=0;
+        const unsigned expected_lines=actor==2 || actor==4 ? 3 : 2;
+        unsigned conflict=0,conflict_lines=0,mentions=0;
         unsigned asked=0,lines=0,last=0;
         unsigned waiting=0,actions=0,idles=0;
         bool visible=false,complete=false;
@@ -166,11 +183,19 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
                     const auto page=run.room.teaching_snapshot();
                     Require(page.page==1 && page.row==0 && page.column==1,"Missing ABC on the second page");
                     letter(0);
-                    tap(0x40); letter(1);
-                    tap(0x80); letter(2);
+                    if(!duplicate || conflict) {
+                        tap(0x40); letter(1);
+                        tap(0x80); letter(2);
+                    }
                     tap(0x8000); tap(0x8000);
-                    Require(player=="AKI" && run.room.teaching_snapshot().written==player,
-                            "Name entry did not match the saved player");
+                    if(duplicate && !conflict) {
+                        Require(run.room.teaching_snapshot().written=="A","Duplicate visitor name missing");
+                        conflict=editor;
+                        editor=0;
+                    } else {
+                        Require(player=="AKI" && run.room.teaching_snapshot().written==player,
+                                "Name entry did not match the saved player");
+                    }
                     tap(0x8000);
                 } else {
                     run.Step(0x8000);run.Step();run.Step(0x8000);
@@ -207,6 +232,21 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
             }
             if(view.message_revealed && view.message_pc!=last && !view.displayed_lines.empty()) {
                 last=view.message_pc;
+                if(conflict && !editor) {
+                    constexpr unsigned messages[][3]={
+                        {0xbcb3,0xbcd1}, {0xc804,0xc824}, {0xbbe4,0xbbf7,0xbc1e},
+                        {0xc959,0xc977}, {0xc60c,0xc61f,0xc649}
+                    };
+                    Require(conflict_lines<expected_lines && view.message_pc==messages[actor][conflict_lines],
+                            "Wrong name conflict message");
+                    if(++conflict_lines<expected_lines) {
+                        Require(view.word_operands.size()==1 && view.word_operands.front().row==699 &&
+                                view.word_operands.front().field==1 && view.word_operands.front().length==1 &&
+                                view.message.find("A\x82\xb3\x82\xf1")!=std::string::npos,
+                                "Duplicate name did not come from the last visitor");
+                        ++mentions;
+                    }
+                }
                 if(owner && asked==menu.size() && reply && view.message.find(player)!=std::string::npos) ++player_messages;
                 ++lines;
                 visible|=SpeechPanelDrawn(run);
@@ -216,7 +256,7 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
                 const auto& choice=menu[asked++];
                 if(owner && asked>=2) {
                     Require(press && !view.introduction_navigation && view.introduction_title &&
-                            view.displayed_options.at(1).find(player)!=std::string::npos,
+                            view.displayed_options.at(duplicate?2:1).find(player)!=std::string::npos,
                             "Missing player name in finish option");
                     if(asked==2) reply=tick;
                     else Require(retry && retry_at && tick>retry_at && tick<=retry_at+600,
@@ -248,14 +288,20 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
                     !closed.introduction_navigation,"Missing introduction owner response");
             if(typed_owner) {
                 Require(editor>reply && !reopen && !retry_at,"Player name did not close the introduction");
-                std::cout<<"Entered owner actor "<<actor<<" editor "<<editor<<" characters 3"<<std::endl;
+                if(duplicate) {
+                    Require(conflict>reply && conflict<editor && conflict_lines==expected_lines && mentions+1==conflict_lines,
+                            "Duplicate name did not reopen the editor");
+                    std::cout<<"Name conflict actor "<<actor<<" row 699 editor "<<conflict<<" messages "<<conflict_lines
+                             <<" referrals "<<mentions<<" reopened "<<editor<<std::endl;
+                }
+                else std::cout<<"Entered owner actor "<<actor<<" editor "<<editor<<" characters 3"<<std::endl;
             }
             if(retry) {
                 Require(editor>reply && reopen && retry_at,"Missing resumed introduction after a blank name");
                 std::cout<<"Name retry actor "<<actor<<" editor "<<editor<<" reopened "<<reopen
                          <<" retry "<<retry_at<<std::endl;
             }
-            std::cout<<"Owner introduction actor "<<actor<<" early "<<blocked<<" prompt "<<press<<" reply "<<reply
+            if(!duplicate) std::cout<<"Owner introduction actor "<<actor<<" early "<<blocked<<" prompt "<<press<<" reply "<<reply
                      <<" mentions "<<player_messages<<" banners closed"<<std::endl;
         }
         if(start) {
@@ -269,7 +315,10 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
             const auto current=run.room.activity_snapshot();
             return current.serial>activity && current.started_command.has_value();
         },"Room activity did not resume after the introduction");
-        std::cout<<"Question actor "<<actor<<" stage "<<stage<<" visit "<<visit<<" choices "<<asked
+        if(duplicate)
+            std::cout<<"Visitor retry actor "<<actor<<" choices "<<asked<<" owner mentions "<<player_messages
+                     <<" ASC "<<*run.room.activity_snapshot().started_command<<std::endl;
+        else std::cout<<"Question actor "<<actor<<" stage "<<stage<<" visit "<<visit<<" choices "<<asked
                  <<" lines "<<lines<<" ASC "<<*run.room.activity_snapshot().started_command<<std::endl;
     }
     run.Save();
@@ -286,7 +335,8 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
             "Preparing a question advanced the contact counter");
     Require(EncodeKscSaveGraph(after.inventory.children.at(0))==EncodeKscSaveGraph(owners.inventory.children.at(0)),
             "Preparing a question changed the inventory");
-    std::cout<<"Question slot actor "<<actor<<" stage "<<stage<<" prepared "<<(stage==0)<<" fields 140 unchanged cards 100"<<std::endl;
+    if(duplicate) std::cout<<"Visitor fixture actor "<<actor<<" unchanged cards 100"<<std::endl;
+    else std::cout<<"Question slot actor "<<actor<<" stage "<<stage<<" prepared "<<(stage==0)<<" fields 140 unchanged cards 100"<<std::endl;
     return 0;
 }
 

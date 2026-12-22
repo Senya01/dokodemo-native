@@ -49,12 +49,16 @@ class JournalTests(unittest.TestCase):
                  "Owner introduction actor 2 early 88 prompt 116 reply 304 mentions 2 banners closed",
                  "Question actor 2 stage 2 visit 2 choices 2 lines 9 ASC 344",
                  "Question slot actor 2 stage 2 prepared 0 fields 140 unchanged cards 100",
-                 "Verified actor 2 birthday question across three saves and two restarts"]
+                 "Verified actor 2 birthday question across three saves and two restarts",
+                 "Name conflict actor 2 row 699 editor 401 messages 3 referrals 2 reopened 510",
+                 "Visitor retry actor 2 choices 2 owner mentions 2 ASC 444",
+                 "Visitor fixture actor 2 unchanged cards 100"]
         log, name = "\n".join(lines), "game-usagi-first-questions"
         result = measurements(name, log)
         self.assertEqual((result["messages"], result["answers"], result["saved_fields"]), (47, 25, 420))
         self.assertEqual((result["room_visits"], result["owner_replies"], result["retry_delay"]), (8, 3, 131))
         self.assertEqual(result["entered_owner_names"], 1)
+        self.assertEqual((result["duplicate_fixture_card_checks"], result["conflict_messages"]), (100, 3))
         self.assertEqual((result["wait_ticks"], result["idle_actions"]), (3721,14))
         for old, new in (("actor 2", "actor 3"), ("prepared 1", "prepared 0"), ("prepared 0", "prepared 1"),
                          ("fields 140", "fields 139"), ("ASC 345", "ASC 0"), ("choices 5", "choices 4"),
@@ -67,8 +71,11 @@ class JournalTests(unittest.TestCase):
                          ("editor 382", "editor 300"), ("reopened 513", "reopened 442"),
                          ("retry 525", "retry 513"), ("choices 3 lines 12", "choices 2 lines 12"),
                          ("editor 390", "editor 304"), ("characters 3", "characters 2"),
-                         ("Entered owner actor 2", "Entered owner actor 0"), (lines[-5], ""),
-                         (lines[-3], ""), (lines[-5], lines[-5]+"\n"+lines[-5]),
+                         ("Entered owner actor 2", "Entered owner actor 0"), (lines[-8], ""),
+                         (lines[-6], ""), (lines[-8], lines[-8]+"\n"+lines[-8]),
+                         ("row 699", "row 698"), ("messages 3 referrals 2", "messages 2 referrals 1"),
+                         ("reopened 510", "reopened 401"), ("owner mentions 2", "owner mentions 0"),
+                         (lines[-1], lines[-1]+"\n"+lines[-1]), (lines[-4], ""), (lines[-2], ""),
                          (lines[5], lines[5]+"\n"+lines[5])):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))

@@ -2080,6 +2080,8 @@ int main(int argc, char **argv) try {
         return CheckIntroduction(argv[1],argv[3],1);
     if(argc==4 && std::string_view(argv[2])=="--session-question-cleared")
         return CheckIntroduction(argv[1],argv[3],2);
+    if(argc==4 && std::string_view(argv[2])=="--session-question-duplicate")
+        return CheckIntroduction(argv[1],argv[3],2,true);
     if(argc==4 && std::string_view(argv[2])=="--session-meetings")
         return CheckLocalFriendsMenus(argv[1],argv[3]);
     if(argc==5 && std::string_view(argv[2])=="--session-home-visit")

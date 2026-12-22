@@ -24,6 +24,16 @@ def questions(room, package, root, previous, actor):
         require(snapshot(current/"savedata"/SLOT).keys() == set(FILES), "Missing saved question slot")
         previous = current
     print(f"Verified actor {actor} birthday question across three saves and two restarts", flush=True)
+    # A separate component fixture adds one visitor in memory. Keep its input
+    # and output outside the three-slot chain measured above.
+    retry = root / "duplicate"
+    shutil.copytree(package/"assets", retry/"assets", copy_function=os.link)
+    source, slot, before = copy_slot(previous, retry/"input"/SLOT)
+    result = run(room, retry, "--session-question-duplicate", slot)
+    require(result.splitlines().count(f"Visitor fixture actor {actor} unchanged cards 100".encode()) == 1,
+            "Missing duplicate name result")
+    require(before == snapshot(slot) == snapshot(source), "Name retry changed its input save")
+    require(snapshot(retry/"savedata"/SLOT).keys() == set(FILES), "Missing name retry save")
 
 
 def main():

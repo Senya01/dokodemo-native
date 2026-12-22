@@ -594,7 +594,8 @@ def question_measurements(name, output):
     actor = actors.index(name.split("-")[1])
     log = iter(line for line in output.splitlines() if line.startswith(
         ("Question actor ", "Question slot actor ", "Verified actor ", "Timed script ", "Timed introduction ",
-         "Owner introduction ", "Name retry ", "Entered owner ")) or
+         "Owner introduction ", "Name retry ", "Entered owner ", "Name conflict ", "Visitor retry ",
+         "Visitor fixture ")) or
         re.match(r"^Actor \d+ prepared,", line))
     for boundary, ticks in enumerate((3679, 3754)):
         require(next(log, "") == f"Timed script ticks {ticks} draws 28 boundary {boundary} motions 17",
@@ -633,11 +634,18 @@ def question_measurements(name, output):
             lines += int(step[1])
         require(next(log, "") == f"Question slot actor {actor} stage {stage} prepared {int(stage == 0)} fields 140 unchanged cards 100",
                 f"Wrong question table after stage {stage} of {name}")
-    require(next(log, "") == f"Verified actor {actor} birthday question across three saves and two restarts"
-            and next(log, None) is None, f"Missing or repeated question result in {name}")
+    require(next(log, "") == f"Verified actor {actor} birthday question across three saves and two restarts",
+            f"Missing question result in {name}")
+    messages = 3 if actor in (2, 4) else 2
+    conflict = re.fullmatch(rf"Name conflict actor {actor} row 699 editor ([1-9]\d*) messages {messages} "
+                            rf"referrals {messages-1} reopened ([1-9]\d*)", next(log, ""))
+    require(conflict and int(conflict[1]) < int(conflict[2]) < 6000, f"Invalid visitor retry in {name}")
+    require(re.fullmatch(rf"Visitor retry actor {actor} choices 2 owner mentions 2 ASC [1-9]\d*", next(log, ""))
+            and next(log, "") == f"Visitor fixture actor {actor} unchanged cards 100"
+            and next(log, None) is None, f"Missing or repeated duplicate name result in {name}")
     return {"custom_questions": 1, "room_visits": 8, "answers": 25, "messages": lines,
             "owner_replies": 3, "entered_owner_names": 1, "blank_names": 1, "retry_delay": int(retry[2])-int(retry[1]),
-            "card_checks": 300,
+            "card_checks": 300, "duplicate_fixture_card_checks": 100, "conflict_messages": messages,
             "wait_ticks": int(timed[1]), "idle_actions": int(timed[2]), "scripted_motions": 17,
             "saved_fields": 420, "system_saves": 3, "cold_restarts": 2}
 

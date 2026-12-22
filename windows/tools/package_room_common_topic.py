@@ -903,7 +903,15 @@ def introduction_wait(data, h, root):
     require(call(choices+5) == call(entry+0x15) and choices == call(entry+0x15)+0x11
             and call(identity+0x30, 2) == call(root+0x1bd, 2)
             and call(identity+0x8b) == owner, "Inconsistent local introduction route")
-    return {call(entry+0x9a), resume, idle, finish, clear, visit, greeting, call(greeting+0xb, 1),
+    # A nonempty name different from the player is checked against
+    # every friend card. A duplicate explains the conflict and reopens
+    # the editor with the same introduction owner.
+    lookup = call(name+0x46, 1)
+    conflict = call(name+0x60, 1)
+    require(call(name+0x5a, 1) == call(identity+0xda, 1)
+            and code[name+0x65:name+0x69] == b"\x10" + (name+11).to_bytes(3, "little"),
+            "Unexpected visitor retry path")
+    return {lookup, conflict, call(entry+0x9a), resume, idle, finish, clear, visit, greeting, call(greeting+0xb, 1),
             identity, choices, owner, name, call(identity+2), call(owner+7), call(owner+0x1a),
             call(identity+0x6b), call(name+7), call(identity+0x42)}
 

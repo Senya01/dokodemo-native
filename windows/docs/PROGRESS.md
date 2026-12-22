@@ -374,6 +374,8 @@ In a separate visit the player uses the visitor editor again, switches to the La
 
 The room check covers eight visits and 25 choices per companion. It compares all 100 visitor records at each of the three saves. The initial slot supplies the player name and has no registered visitors. No second player takes part.
 
+A separate fixture puts one visitor in the last card, row 699, leaving the preceding guest rows empty. Entering the same name must find that card. Toro, Robo and Inu give two messages each. Usagi and Kaeru give three. Each reference must resolve to the spelling in field 1 of row 699. The keyboard then reopens, accepts the profile name and returns control to the room. All 100 cards must survive the fixture save unchanged. This check is separate from the three unmodified slot transfers.
+
 ### Local friends menu
 
 The **Meet** column follows the three meeting modes through each companion's own dispatcher and dialogue. Previously four companions dropped the command when the menu closed. Toro omitted the farewell's contact increment from the next save.
