@@ -159,16 +159,7 @@ void CheckInvitationRevisit(gameplay::RoomTalkState& talk,gameplay::ColdRoomActo
 template<typename Initialize>
 void CheckEarnedTrips(gameplay::RoomTalkState& selection,const recovered::PackageView& font,
                       unsigned species,const Initialize& initialize) {
-    constexpr unsigned initial[]={12,19,3,16,11};
-    constexpr unsigned places[][14]={
-        {1,2,3,4,5,6,7,8,9,10,11,13,17,18},
-        {1,2,3,4,6,7,8,9,10,11,12,14,15,16},
-        {1,2,4,5,6,7,8,9,10,11,12,13,14,16},
-        {1,2,3,4,5,6,7,8,9,10,11,12,14,17},
-        {1,2,3,4,6,7,8,9,10,12,13,15,18,19}
-    };
-    constexpr unsigned first[]={0,1,7,13,20,26,32,38,44,51,57,63,69,75,82,88,94,100,106,112};
-    constexpr unsigned open[]={63,15,55,55,63,15,63,48,63,63,15,63,63,15,15,15,63,63,7,63};
+    using invitation_cases::initial;
     constexpr int hour[]={4,8,12,17,20,1};
     const auto flags=selection.ProgressFlagWords()[1].word;
     Check(flags==(0x20000000u|(1u<<initial[species])),"Unexpected initial place");
@@ -176,11 +167,7 @@ void CheckEarnedTrips(gameplay::RoomTalkState& selection,const recovered::Packag
     stream.ApplyInitializerTimeT32(168,1,"earned outing selection component");
     std::set<unsigned> accepted;
     for(unsigned period:{2u,4u,0u,1u,3u,5u}) {
-        std::vector<std::pair<unsigned,unsigned>> pool;
-        for(auto kind:places[species]) if(open[kind]&(1u<<period)) {
-            pool.emplace_back(first[kind],kind);
-            pool.emplace_back(first[kind]+1,kind);
-        }
+        const auto pool=invitation_cases::Pool(species,period);
         std::set<unsigned> seen;
         for(unsigned draw=0;draw<2048 && seen.size()!=pool.size();++draw) {
             auto rng=stream,probe=stream;

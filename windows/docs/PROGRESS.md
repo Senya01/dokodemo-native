@@ -189,7 +189,7 @@ The **Trip** column follows each companion from the home conversation to a new d
 * A fresh process receives the six System files from the accepted route. It checks the learned word, the unlocked destination and the cleared travel flag. It selects the name it saw on the first visit in the shuffled menu and checks the actual scene and activity after both transfers.
 * Both processes check the rendered panels in memory. Each trip must display the place name, a description or a selected phrase, and the companion's greeting back home. The checks use the message site, text, frame and fill to reject a missing or empty panel.
 
-These room tests cover one earned destination per character across processes. The 15-kind room checks still use controlled unlocks.
+Trip covers one earned destination per character across processes. The separate Visit column expands this check to all 14 additional places.
 
 ### Unlocking all the additional destinations
 
@@ -200,7 +200,15 @@ The **Unlock** column covers both lesson offers for each of the 14 additional pl
 * The test acknowledges scene requests in memory, returns home, selects the same place by name in the shuffled menu and checks the second return. The active word must lose its travel flag both times.
 * The six speech checks per offer include the name and a second line on both visits and a greeting after each return. Three descriptors per companion draw a phrase from the script. The other 25 have a fixed description.
 
-These are dialogue and actor checks. The room, rendering and cross-process checks above have their own scope. Full seasonal and location-specific event coverage remains open.
+### Revisiting an earned place after a restart
+
+The **Visit** column has one extended test per companion. Run `ctest -C Release -R "place-revisits$" --output-on-failure` with the same local game media. Each test covers 14 independent trips. The five tests together cover 70 combinations of companion and place.
+
+* Each case starts from a separate copy of the pre-lesson slot. The test starts the counter one contact below the threshold and advances the component's random stream before the second contact. The game performs its own eligibility check, timer draw and place selection. The test rejects a different delay or destination.
+* Thirteen places use the afternoon pool. The last opens in the evening. A word entered with the soft keyboard must open exactly one place, play both arrival lines, return home and reach a new activity. The System menu saves the result.
+* Another process reads only the six files from that trip. It must restore the word and destination, select the same place by name in a shuffled list, display the arrival and return speech and resume a home activity. The scene can use another description on the repeat visit.
+
+The date, contact counter and random stream are controlled test inputs. Each trip is independent. A continuous stay that unlocks all places in one slot, other seasons and location-specific tasks remain open.
 
 ### Saved rumors
 

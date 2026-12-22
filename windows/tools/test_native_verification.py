@@ -132,6 +132,41 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_revisits_bind_the_lesson_to_the_slot_and_manual_selection(self):
+        events = []
+        places = ((1, 1), (2, 7), (3, 13), (4, 20), (5, 26), (6, 32), (7, 38), (8, 44),
+                  (9, 51), (10, 57), (11, 63), (13, 75), (17, 100), (18, 106))
+        for scene, entry in places:
+            mask = 4096 | (1 << scene)
+            events.extend((
+                "Home offer actor 0 before 19 clock 1234 interval 10",
+                f"Planned visit actor 0 scene {scene} hour {20 if scene==7 else 13} descriptor {entry} delay 200 draws 4",
+                f"Descriptor {entry} scene {scene} row 163 label 4142",
+                f"After offer 1 answers 3 editors 1 entered {scene} ASC 344",
+                f"Visible trip panels actor 0 descriptor {entry} arrival 2 home 1",
+                f"Offer save actor 0 scene {scene} count 1 delay 200 flags {mask} home ASC 401",
+                f"Restored invite actor 0 scene {scene} flags {mask} away 0",
+                "Invitation list actor 0 places 2",
+                f"Visible repeat panels actor 0 descriptor {entry+2} arrival 2 home 1",
+                f"Return visit actor 0 place {scene} option 2 destination {entry+2} away ASC 456 home ASC 344",
+                f"Verified actor 0 earned scene {scene} through a six-file restart"))
+        events.append("Actor 0 returned from 14 earned places after a restart")
+        name, log = "game-toro-place-revisits", "\n".join(events)
+        result = measurements(name, log)
+        self.assertEqual((result["places"], result["cold_revisits"], result["visible_lines"]), (14, 14, 84))
+        self.assertNotIn("4142", str(result))
+        for before, after in (("draws 4", "draws 2048"), ("delay 200 flags", "delay 201 flags"),
+                              ("scene 7 hour 20", "scene 7 hour 13"), ("row 163", "row 164"),
+                              ("flags 4098 away", "flags 4096 away"), ("arrival 2", "arrival 1"),
+                              ("descriptor 1 delay", "descriptor 7 delay"), ("places 2", "places 1"),
+                              ("scene 4 through", "scene 3 through"), ("14 earned", "13 earned")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+        wrong = log.replace("descriptor 3 arrival", "descriptor 7 arrival").replace("destination 3 ", "destination 7 ")
+        for bad in (wrong, "", "\n".join(events[11:]), "\n".join(events[:11] + events)):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_invitations_bind_both_pools_cancellation_and_the_return_visit(self):
         lines = [
             f"Offer actor 2 mode {mode} branch {b} destination {13 if mode else 1} "

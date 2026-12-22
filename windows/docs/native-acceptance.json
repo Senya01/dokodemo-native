@@ -550,7 +550,7 @@
             "room-roof-contact"
           ],
           "expect": "Eligible destinations are reachable by all five characters with valid inputs. Menus, tasks, return and repeat outings work at the location.",
-          "gap": "The dialogue tests unlock every additional destination. Each companion has a full room test for one earned place across processes. Test the other earned places after a restart, seasonal changes and location-specific tasks."
+          "gap": "The room tests check each earned place after a restart on a fixed day. Seasonal changes and location-specific tasks still need a full set of checks."
         }
       ]
     },
@@ -938,7 +938,7 @@
             "room-outing",
             "room-activity"
           ],
-          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary. Exercise both lesson offers for all 14 additional places and revisit one saved place per companion after a restart.",
+          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary. Exercise both lesson offers for all 14 additional places. Earn each place in the room and revisit it after a restart.",
           "requires": [
             "roof-flow",
             "destination-media",
@@ -962,9 +962,14 @@
             "game-robo-earned-trips",
             "game-usagi-earned-trips",
             "game-inu-earned-trips",
-            "game-kaeru-earned-trips"
+            "game-kaeru-earned-trips",
+            "game-toro-place-revisits",
+            "game-robo-place-revisits",
+            "game-usagi-place-revisits",
+            "game-inu-place-revisits",
+            "game-kaeru-place-revisits"
           ],
-          "evidence": "The renderer checks use a prepared slot for Toro and isolate one unlock flag for the alternate routes. Separate dialogue tests learn a word for each offer, receive the scene request, return home and revisit the place by name. The room tests start the counter at 19. An ordinary contact and a minute of game time precede the offer. The game changes the unlock flags."
+          "evidence": "The renderer checks use a prepared slot for Toro and isolate one unlock flag for the alternate routes. Dialogue tests check both offers for each place. The Visit tests use a fresh pre-lesson save, an initial contact count of 19 and a controlled draw stream. A lesson opens the place. A separate process receives only the six saved files, visits the place from the menu and checks the speech and return home."
         },
         {
           "id": "seam-calendar",

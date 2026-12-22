@@ -117,8 +117,34 @@ OfferResponse PlayHomeOffer(ContinuousRoom& game,unsigned actor,unsigned script,
     throw std::runtime_error("Home offer did not finish");
 }
 
+// A component input for the next contact. Advance the test stream before
+// the button press. The game must still choose and unlock the place through
+// its normal selector and produce the independent expected timer.
+struct VisitPlan {
+    unsigned id=0, delay=0;
+};
+
+VisitPlan PlanVisit(ContinuousRoom& game,unsigned actor,unsigned scene) {
+    const unsigned period=scene==7?4:2;
+    const auto pool=invitation_cases::Pool(actor,period);
+    for(unsigned draws=0;draws<2048;++draws) {
+        auto probe=game.rng;
+        probe.NextC3234();
+        const auto delay=120u+probe.NextC3234()%360;
+        const auto [id,kind]=pool.at(probe.NextC3234()%pool.size());
+        if(kind==scene) {
+            std::cout<<"Planned visit actor "<<actor<<" scene "<<scene<<" hour "<<(scene==7?20:13)
+                     <<" descriptor "<<id<<" delay "<<delay<<" draws "<<draws<<std::endl;
+            return {id,delay};
+        }
+        game.rng.NextC3234();
+    }
+    throw std::runtime_error("No stream position for the selected trip");
+}
+
 // Start with a saved room and drive the ordinary contact at the invitation threshold.
-int CheckHomeVisit(const std::filesystem::path& game,const std::filesystem::path& input,unsigned mode) {
+int CheckHomeVisit(const std::filesystem::path& game,const std::filesystem::path& input,unsigned mode,
+                   unsigned place=0) {
     using namespace dokodemo::gameplay;
     const auto original=ReadRetailSlot(input);
     const auto saved=DecodeTestSlot(original);
@@ -135,7 +161,9 @@ int CheckHomeVisit(const std::filesystem::path& game,const std::filesystem::path
     std::cout<<"Home offer actor "<<actor<<" before "<<before<<" clock "<<(timer.at(3).word&0x0fffffffu)
              <<" interval "<<(timer.at(2).word&0x0fffffffu)<<std::endl;
     auto clock=saved->profile.SavedAt();
-    clock[3]=16; clock[2]=0;
+    Require(!place || (mode==1 && place<=19 && place!=invitation_cases::initial[actor]),"Bad requested trip");
+    clock[3]=place ? (place==7 ? 20 : 13) : 16;
+    clock[2]=0;
     auto run=std::make_unique<ContinuousRoom>(game,*saved,clock);
     run->keyboard=std::make_unique<TitleRenderer>();
     std::string error;
@@ -147,13 +175,20 @@ int CheckHomeVisit(const std::filesystem::path& game,const std::filesystem::path
     Require(room.conversation_snapshot().topic_pc!=entry[actor],"Early invitation");
     const bool accept=mode%2!=0;
     OfferResponse result;
+    VisitPlan plan;
     for(unsigned contact=1;contact<=3;++contact) {
         run->Until([&]{return room.activity_snapshot().remaining_ticks>3;},"No pause at threshold");
         run->calendar[2]=contact;
+        if(place) {
+            Require(contact==1,"Missed invitation threshold");
+            plan=PlanVisit(*run,actor,place);
+        }
         result=PlayHomeOffer(*run,actor,entry[actor],accept);
         if(result.saw_offer) break;
     }
     Require(room.conversation_snapshot().topic_pc==entry[actor],"Missing invitation");
+    Require(!place || (result.arrived && result.id==plan.id && result.scene==place),
+            "The live invitation selected another place");
     if(result.arrived) {
         ArrivalPanels home_panels;
         const auto old=room.activity_snapshot().serial;
@@ -188,6 +223,7 @@ int CheckHomeVisit(const std::filesystem::path& game,const std::filesystem::path
              <<" home ASC "<<home<<std::endl;
     Require(run->saves==1 && (accept ? count==1 && delay>=120 && delay<480 : count==18 && delay==5),
             "Missing invitation timer update");
+    Require(!place || delay==plan.delay,"The visit consumed an unexpected random sequence");
     Require(ReadRetailSlot(input)==original,"Changed the original save");
     return 0;
 }
@@ -195,7 +231,7 @@ int CheckHomeVisit(const std::filesystem::path& game,const std::filesystem::path
 // Only the six System files supply game state. The expected label identifies the
 // answer to select in the shuffled menu. The scene is verified after transfer.
 int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::path& input,
-                       unsigned scene,std::string_view expected) {
+                       unsigned scene,std::string_view expected,bool earned=false) {
     using namespace dokodemo::gameplay;
     const auto original=ReadRetailSlot(input);
     const auto saved=DecodeTestSlot(original);
@@ -221,7 +257,8 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
     std::cout<<"Invitation list actor "<<actor<<" places "<<options.size()-1<<std::endl;
     // At 16:01 in this fixture Usagi's starting cafe excludes period 3
     // (mask 0x37). The new school remains available on its own.
-    Require(options.size()==(actor==2?2u:3u) && options[0]!=options[1],
+    if(earned) Require(saved->profile.SavedAt()[3]==(scene==7?20:13),"Lost the time of the trip");
+    Require(options.size()==(actor==2 && !earned?2u:3u) && options[0]!=options[1],
             "The cold destination list disagrees with the period");
     const unsigned index=InvitationLabel(options[0])==expected?0u:1u;
     Require(index+1<options.size() && InvitationLabel(options[index])==expected,
@@ -265,7 +302,7 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
     Require(arrival_panels.seen==2 && home_panels.seen==1,"Missing visible return visit speech");
     std::cout<<"Visible repeat panels actor "<<actor<<" descriptor "<<id<<" arrival 2 home 1"<<std::endl;
     const auto home=*room.activity_snapshot().started_command;
-    if(actor==2) {
+    if(actor==2 && !earned) {
         run->calendar[3]=20;
         const auto serial=room.activity_snapshot().serial;
         run->OpenMenu();run->Key(0x40);run->Key(0x2000);

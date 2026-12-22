@@ -1,5 +1,8 @@
 #pragma once
 
+#include <utility>
+#include <vector>
+
 // The two arrival calls and the return greeting use distinct message sites
 // in each companion's script. Three descriptors use a phrase instead of a
 // fixed description. This expectation is independent of the packed flags.
@@ -14,4 +17,28 @@ constexpr ArrivalLines arrival_sites[]{
 
 inline bool UsesArrivalPhrase(unsigned destination) {
     return destination==2 || destination==20 || destination==51;
+}
+
+// Independent expectations for the invitation table. The component and
+// the full room share this roster without consulting the game selector.
+namespace invitation_cases {
+    constexpr unsigned initial[]={12,19,3,16,11};
+    constexpr unsigned places[][14]={
+        {1,2,3,4,5,6,7,8,9,10,11,13,17,18},
+        {1,2,3,4,6,7,8,9,10,11,12,14,15,16},
+        {1,2,4,5,6,7,8,9,10,11,12,13,14,16},
+        {1,2,3,4,5,6,7,8,9,10,11,12,14,17},
+        {1,2,3,4,6,7,8,9,10,12,13,15,18,19}
+    };
+    constexpr unsigned first[]={0,1,7,13,20,26,32,38,44,51,57,63,69,75,82,88,94,100,106,112};
+    constexpr unsigned open[]={63,15,55,55,63,15,63,48,63,63,15,63,63,15,15,15,63,63,7,63};
+
+    inline std::vector<std::pair<unsigned,unsigned>> Pool(unsigned species,unsigned period) {
+        std::vector<std::pair<unsigned,unsigned>> pool;
+        for(auto kind:places[species]) if(open[kind]&(1u<<period)) {
+            pool.emplace_back(first[kind],kind);
+            pool.emplace_back(first[kind]+1,kind);
+        }
+        return pool;
+    }
 }

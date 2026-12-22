@@ -205,7 +205,7 @@
           "id": "gfx-destinations",
           "status": "basic",
           "title": "Other game scenes",
-          "detail": "54 scenes rendered in memory. All five companions travelled to 15 kinds of destination and returned home. The 52 additional room routes isolate one unlock flag. Separate dialogue tests earn every additional destination. Some local tasks remain open.",
+          "detail": "54 scenes rendered in memory. Each companion has a starting destination and 14 additional places. Visit checks a lesson, travel, saving and another visit in a new process for each additional place. Some local tasks remain open.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_scene_models.cpp",
@@ -647,7 +647,7 @@
           "id": "room-outing",
           "status": "basic",
           "title": "Outings and invitations",
-          "detail": "Each companion has two lesson offers for each of 14 new places. Unlock checks both offers, the menu visit and two returns home. Trip checks a new place through a save and reload. Gift checks both presents after Kuro visits.",
+          "detail": "Unlock checks 28 offers per companion. Trip covers the invitation and cancellation. Visit checks all 14 earned places through separate saved games and restarts. Gift checks both presents after Kuro visits.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_menu.cpp",
