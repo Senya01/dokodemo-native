@@ -211,6 +211,8 @@ The **Visit** column has one extended test per companion. Run `ctest -C Release 
 * Another process reads only the six files from that trip. It must restore the word and destination, select the same place by name in a shuffled list, display the arrival and return speech and resume a home activity. The scene can use another description on the repeat visit.
 * On that second visit the player calls the companion from the first activity. The game selects an ordinary topic. A revealed line must coincide with the speech panel colours and ink on the current scene's visible surface. The driver takes the first answer and cancels any word editor. After the conversation the companion must start a fresh activity in the same scene before the player can choose to go home. A repeated command is allowed if the activity serial has advanced.
 
+* The five companions each get one extra cold visit using the same six files for scene 2. The test starts at 15:39 in November. The first activity uses period 2. At 15:40 the test calls the companion, checks a new period 3 activity in the same scene and then returns home. The new outing menu must exclude the closed place. Four companions can still choose their starting place and cancel. Usagi's starting cafe closes at the same time, so she must give a response without offering a choice. Every case ends with another room activity and checks that the original files are unchanged.
+
 The date, contact counter and random stream are controlled test inputs. Each trip has its own slot. A continuous stay through the normal timers, other seasons and location-specific tasks remain open.
 
 ### Keeping all learned places together

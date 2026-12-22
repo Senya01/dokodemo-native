@@ -371,7 +371,8 @@ def offer_measurements(name, output):
                 "Return visit actor ", "Evening actor ", "Planned visit actor ", "Verified actor ",
                 f"Actor {actor} home offers ", f"Actor {actor} returned from ")
     if name.endswith("-place-revisits"):
-        prefixes += ("Starting conversation actor ", "Contact 2 ", "After contact 2 ", "Resumed destination ")
+        prefixes += ("Starting conversation actor ", "Contact 2 ", "After contact 2 ", "Resumed destination ",
+                     "Period change actor ", "Afternoon actor ")
     lines = [line for line in output.splitlines() if line.startswith(prefixes)]
 
     def take(pattern):
@@ -396,13 +397,18 @@ def offer_measurements(name, output):
             *_, frames, conversation = accepted_visit(take, name, actor, start, kind, selected, delay)
             conversations.append(conversation)
             durations.extend(frames)
+            if kind==2:
+                _, _, covered, afternoon = return_visit(take, name, actor, start, kind, True, changing=True)
+                durations.append(covered)
+                conversations.append(afternoon)
             take(f"Verified actor {actor} earned scene {kind} through a six-file restart")
         take(f"Actor {actor} returned from 14 earned places after a restart")
         require(not lines, f"Repeated visit in {name}")
-        return {"places": 14, "earned_visits": 14, "cold_revisits": 14, "home_returns": 28,
+        return {"places": 14, "earned_visits": 14, "cold_revisits": 15, "home_returns": 29,
+                "period_changes": 1, "available_after_change": int(actor!=2),
                 "away_conversations": len(conversations), "messages": sum(c[0] for c in conversations),
                 "answers": sum(c[1] for c in conversations), "editors": sum(c[2] for c in conversations),
-                "daytime_places": 13, "evening_places": 1, "visible_lines": 84,
+                "daytime_places": 13, "evening_places": 1, "visible_lines": 87,
                 "departures": len(durations), "covered_frames": sum(durations)}
 
     first = []
@@ -431,22 +437,35 @@ def offer_measurements(name, output):
             "departures": len(frames), "covered_frames": sum(frames)}
 
 
-def accepted_visit(take, name, actor, start, scene, entry, delay=None):
-    """Check the lesson, travel timing, new flag, six panels and both return activities."""
+def trip_fields(actor, start, scene):
     walking = (75, 60, 60, 65, 75)[actor]
     cover = rf" walk {walking} wipe 40 covered ([1-9]\d*)"
+    flags = (1 << start) | (1 << scene)
+    return cover, flags
+
+
+def accepted_visit(take, name, actor, start, scene, entry, delay=None):
+    """Check the lesson, travel timing, new flag, six panels and both return activities."""
+    cover, flags = trip_fields(actor, start, scene)
     take(rf"Descriptor {entry} scene {scene} row 163 label (?:[0-9a-f]{{2}})+")
     answers = take(rf"After offer 1 answers ([1-9]\d*) editors 1 entered {scene} ASC [1-9]\d*")
     first = take(f"Visible trip panels actor {actor} descriptor {entry} arrival 2 home 1" + cover)
-    flags = (1 << start) | (1 << scene)
     timer = take(rf"Offer save actor {actor} scene {scene} count 1 delay (\d+) flags {flags} home ASC [1-9]\d*")
     require(int(answers[1]) > 1 and 120 <= int(timer[1]) < 480, f"Bad invitation answers or delay for {name}")
     require(delay is None or delay == int(timer[1]), f"Planned and actual delays differ in {name}")
+    manual, count, covered, interaction = return_visit(take, name, actor, start, scene, delay is not None)
+    return int(answers[1]), manual, count, (int(first[1]), covered), interaction
+
+
+def return_visit(take, name, actor, start, scene, contact, changing=False):
+    cover, flags = trip_fields(actor, start, scene)
     take(f"Restored invite actor {actor} scene {scene} flags {flags} away 0")
-    count = 1 if actor == 2 and delay is None else 2
+    count = 1 if actor == 2 and not contact else 2
     take(f"Invitation list actor {actor} places {count}")
     interaction = None
-    if delay is not None:
+    if changing:
+        take(f"Period change actor {actor} scene 2 from 939 to 940")
+    if contact:
         before = take(rf"Starting conversation actor {actor} place {scene} variant ([1-9]\d*) command ([1-9]\d*)")
         speech = take(r"Contact 2 topic [1-9a-f][0-9a-f]* last [1-9a-f][0-9a-f]* messages ([1-9]\d*) "
                       r"answers (\d+) editors (\d+) completed 1 frame [1-9]\d*")
@@ -454,6 +473,8 @@ def accepted_visit(take, name, actor, start, scene, entry, delay=None):
         take(f"Resumed destination {scene} actor {actor} variant {before[1]} activity {after[1]} command {after[2]}")
         interaction = tuple(map(int, speech.groups()))
     repeat = take(rf"Visible repeat panels actor {actor} descriptor ([1-9]\d*) arrival 2 home 1" + cover)
+    if changing:
+        take(rf"Afternoon actor {actor} closed 2 places {int(actor!=2)} lines [1-9]\d* ASC [1-9]\d*")
     if count == 1:
         take("Evening actor 2 places 2 cancelled deferred 1 expired 1")
     follow = take(rf"Return visit actor {actor} place {scene} option ([12]) destination ([1-9]\d*) "
@@ -464,7 +485,7 @@ def accepted_visit(take, name, actor, start, scene, entry, delay=None):
     require(int(follow[1]) <= count and SCENE_START[scene] <= manual < SCENE_START[scene+1]
             and follow[2] == repeat[1],
             f"Bad return trip for {name}")
-    return int(answers[1]), manual, count, (int(first[1]), int(repeat[2])), interaction
+    return manual, count, int(repeat[2]), interaction
 
 
 def gift_measurements(name, output):

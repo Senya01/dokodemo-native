@@ -33,6 +33,14 @@ def play_pair(room, package, root, start, place=0):
     run(room, cold, "--session-place-cold" if place else "--session-home-cold", saved[1], scene, label)
     check_install(*saved)
     require(not (cold / "savedata").exists(), "The cold return visit wrote a new save")
+    if place == 2:
+        # Reuse the same six immutable files in a third process. This visit
+        # straddles the interval that hides this place in a new outing menu.
+        late = root / "afternoon"
+        shutil.copytree(package / "assets", late / "assets", copy_function=os.link)
+        run(room, late, "--session-place-change", saved[1], scene, label)
+        check_install(*saved)
+        require(not (late / "savedata").exists(), "The late return visit wrote a new save")
 
 
 def revisit_places(room, package, before, actor):

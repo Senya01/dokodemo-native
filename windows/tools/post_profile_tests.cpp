@@ -2070,6 +2070,8 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 int main(int argc, char **argv) try {
     if(argc==5 && std::string_view(argv[2])=="--session-place-offer")
         return CheckHomeVisit(argv[1],argv[3],1,std::stoul(argv[4]));
+    if(argc==6 && std::string_view(argv[2])=="--session-place-change")
+        return CheckColdHomeVisit(argv[1],argv[3],std::stoul(argv[4]),argv[5],true,true);
     if(argc==6 && std::string_view(argv[2])=="--session-place-cold")
         return CheckColdHomeVisit(argv[1],argv[3],std::stoul(argv[4]),argv[5],true);
     if(argc==4 && std::string_view(argv[2])=="--session-question")

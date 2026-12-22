@@ -347,16 +347,24 @@ class JournalTests(unittest.TestCase):
                 f"Visible repeat panels actor 0 descriptor {entry+2} arrival 2 home 1 walk 75 wipe 40 covered 47",
                 f"Return visit actor 0 place {scene} option 2 destination {entry+2} away ASC 456 home ASC 344",
                 f"Verified actor 0 earned scene {scene} through a six-file restart"))
+            if scene == 2:
+                afternoon = events[-9:-1]
+                afternoon.insert(2, "Period change actor 0 scene 2 from 939 to 940")
+                afternoon.insert(-1, "Afternoon actor 0 closed 2 places 1 lines 2 ASC 451")
+                events[-1:-1] = afternoon
         events.append("Actor 0 returned from 14 earned places after a restart")
         name, log = "game-toro-place-revisits", "\n".join(events)
         result = measurements(name, log)
-        self.assertEqual((result["places"], result["cold_revisits"], result["visible_lines"]), (14, 14, 84))
-        self.assertEqual((result["departures"], result["covered_frames"]), (28, 14 * 95))
+        self.assertEqual((result["places"], result["cold_revisits"], result["visible_lines"]), (14, 15, 87))
+        self.assertEqual((result["period_changes"], result["available_after_change"]), (1, 1))
+        self.assertEqual((result["departures"], result["covered_frames"]), (29, 14 * 95 + 47))
         self.assertEqual((result["away_conversations"], result["messages"], result["answers"], result["editors"]),
-                         (14, 98, 28, 0))
+                         (15, 105, 30, 0))
         self.assertNotIn("4142", str(result))
         for before, after in (("draws 4", "draws 2048"), ("delay 200 flags", "delay 201 flags"),
                               ("Resumed destination 3 ", "Resumed destination 4 "),
+                              ("from 939 to 940", "from 939 to 941"), ("closed 2 places 1", "closed 2 places 0"),
+                              ("Afternoon actor 0", "Other actor 0"), ("Period change actor 0", "Period change actor 4"),
                               ("completed 1", "completed 0"), ("messages 7", "messages 0"),
                               ("After contact 2 activity 4", "After contact 2 activity 3"),
                               ("away ASC 456", "away ASC 457"), ("variant 3 command", "variant 4 command"),

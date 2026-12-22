@@ -562,7 +562,7 @@
             "room-roof-contact"
           ],
           "expect": "Eligible destinations are reachable by all five characters with valid inputs. Menus, tasks, return and repeat outings work at the location.",
-          "gap": "The room tests revisit earned places on a fixed day. The seasonal checks draw scene backgrounds separately. Changes during play and location-specific tasks still need coverage."
+          "gap": "All five companions visit one place as it closes on a November afternoon. Other time boundaries and location-specific tasks still need coverage."
         }
       ]
     },
@@ -960,7 +960,7 @@
             "room-outing",
             "room-activity"
           ],
-          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary. Exercise both lesson offers for all 14 additional places. After a restart, revisit each earned place and complete a conversation there before going home.",
+          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary. Exercise both lesson offers for all 14 additional places. After a restart, revisit each earned place and complete a conversation there before going home. Revisit scene 2 across closing time and check the new outing list.",
           "requires": [
             "roof-flow",
             "destination-media",

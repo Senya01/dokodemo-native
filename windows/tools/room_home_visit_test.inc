@@ -221,10 +221,49 @@ int CheckHomeVisit(const std::filesystem::path& game,const std::filesystem::path
     return 0;
 }
 
+// At 15:40 the earned location closes. Its mask is 0x37. Usagi's starting
+// cafe closes too. The other four starting locations remain available.
+void CheckClosedDestination(ContinuousRoom& game,int actor,const std::vector<std::string>& before,unsigned index) {
+    auto& room=game.room;
+    const auto previous=room.activity_snapshot().serial;
+    const auto serial=room.conversation_snapshot().serial+1;
+    game.OpenMenu();game.Key(0x40);game.Key(0x2000);
+    unsigned menus=0,messages=0,last=0;
+    for(unsigned tick=0;tick<3200;++tick) {
+        const auto current=room.conversation_snapshot();
+        Require(!current.boundary_pc && current.serial<=serial,"Unfinished request after the period change");
+        if(current.serial==serial) {
+            Require(current.argument==3,"Wrong kind of outing request");
+            if(current.message_revealed && !current.displayed_lines.empty() && current.message_pc!=last) {
+                last=current.message_pc;
+                ++messages;
+            }
+            if(current.option_count) {
+                Require(!menus && actor!=2 && current.option_count==2 &&
+                        current.displayed_options.front()==before.at(1-index) &&
+                        current.displayed_options.back()==before.back(),"Closed place remained in the menu");
+                ++menus;
+                game.Key(0x40);game.Key(0x2000);
+                continue;
+            }
+        }
+        const auto next=room.activity_snapshot();
+        if(current.completed && current.serial==serial && next.serial>previous && next.started_command) {
+            Require(messages && menus==unsigned(actor!=2) && !next.inputs.scene && next.inputs.period==3 && !game.scheduled,
+                    "Wrong menu after the period change");
+            std::cout<<"Afternoon actor "<<actor<<" closed 2 places "<<menus<<" lines "<<messages
+                     <<" ASC "<<*next.started_command<<std::endl;
+            return;
+        }
+        game.Step();
+    }
+    throw std::runtime_error("No activity after the changed outing menu");
+}
+
 // Only the six System files supply game state. The expected label identifies the
 // answer to select in the shuffled menu. The scene is verified after transfer.
 int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::path& input,
-                       unsigned scene,std::string_view expected,bool earned=false) {
+                       unsigned scene,std::string_view expected,bool earned=false,bool changing=false) {
     using namespace dokodemo::gameplay;
     const auto original=ReadRetailSlot(input);
     const auto saved=DecodeTestSlot(original);
@@ -241,7 +280,13 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
     Require(flags==((1u<<initial[actor]) | (1u<<scene)) && !away &&
             row.at(1).text=="\x82\xc8" && row.at(2).text==row.at(1).text &&
             !rows.at(164).children.at(0).children.at(0).word,"Stale invitation save");
-    auto run=std::make_unique<ContinuousRoom>(game,*saved,saved->profile.SavedAt());
+    auto now=saved->profile.SavedAt();
+    if(changing) {
+        Require(earned && scene==2 && now[5]==11 && now[4]>=7,"Expected a November visit");
+        // BOOT 7398, November from day 7. The period changes at 15:40.
+        now[3]=15;now[2]=39;now[1]=0;
+    }
+    auto run=std::make_unique<ContinuousRoom>(game,*saved,now);
     if(earned) {
         run->keyboard=std::make_unique<TitleRenderer>();
         std::string error;
@@ -287,6 +332,7 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
                 id=field("index");
             } else if(std::string_view(e.name)=="consumed") {
                 Require(id && field("scene")==scene,"Return visit went to the wrong scene");
+                if(changing) Require(field("period")==2,"Wrong afternoon at entry");
                 ++consumed;
             }
         }
@@ -296,10 +342,17 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
     const auto visit=*room.activity_snapshot().started_command;
     if(earned) {
         const auto there=room.activity_snapshot().serial;
+        if(changing) {
+            Require(room.activity_snapshot().inputs.period==2,"Visit did not start in the afternoon");
+            std::cout<<"Period change actor "<<actor<<" scene "<<scene<<" from "<<run->calendar[3]*60+run->calendar[2];
+            run->calendar[2]=40;
+            std::cout<<" to "<<run->calendar[3]*60+run->calendar[2]<<std::endl;
+        }
         std::cout<<"Starting conversation actor "<<actor<<" place "<<scene<<" variant "<<id<<" command "<<visit<<std::endl;
         run->Contact(false,false,scene);
         Require(active(there,scene),"The conversation did not give control back at the destination");
         const auto resumed=room.activity_snapshot();
+        if(changing) Require(resumed.inputs.period==3,"The current visit did not survive the period change");
         std::cout<<"Resumed destination "<<scene<<" actor "<<actor<<" variant "<<id
                  <<" activity "<<resumed.serial<<" command "<<*resumed.started_command<<std::endl;
     }
@@ -313,6 +366,10 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
     std::cout<<"Visible repeat panels actor "<<actor<<" descriptor "<<id<<" arrival 2 home 1";
     cover.Report();
     const auto home=*room.activity_snapshot().started_command;
+    if(changing) {
+        Require(room.activity_snapshot().inputs.period==3,"Wrong period after returning to the room");
+        CheckClosedDestination(*run,actor,options,index);
+    }
     if(actor==2 && !earned) {
         run->calendar[3]=20;
         const auto serial=room.activity_snapshot().serial;
