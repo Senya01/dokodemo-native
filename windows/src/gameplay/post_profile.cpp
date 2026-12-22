@@ -21,6 +21,7 @@
 #include "roof_scene.h"
 #include "roof_signs.h"
 #include "room_music.h"
+#include "room_solar_time.h"
 #include "room_options.h"
 #include "room_options_renderer.h"
 #include "room_notebook.h"
@@ -51,7 +52,6 @@ namespace {
 using Matrix = std::array<float, 16>;
 constexpr Matrix identity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 constexpr std::size_t pixels = 512 * 272;
-constexpr unsigned season_rows[]{1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0};
 
 // The four catalog selectors have the same ordering and draw limits. Their
 // procedure addresses and word predicates belong to their own scripts.
@@ -66,23 +66,6 @@ constexpr std::array<NamedSelector,4> named_selectors{{
     {0x67e73,0x65935,0x2589,0x67d07, 0x2815,0x2824,0x2522, 0x117db,0x4c55,0x65823},
     {0x67c6c,0x664ab,0x2589,0x67b00, 0x29fb,0x2a0a,0x25c1, 0x113cc,0x4c17,0x66399},
 }};
-
-// 709C chooses the solar table on the seventh of each month. 7398
-// classifies the half-open intervals between that table's time endpoints.
-unsigned RoomPeriod(unsigned row, unsigned hour, unsigned minute) {
-    const unsigned now = hour * 60 + minute;
-    if (now < 240 - 10 * row)
-        return 5;
-    if (now < 360 - 10 * row)
-        return 0;
-    if (now < 600)
-        return 1;
-    if (now < 930 + 10 * row)
-        return 2;
-    if (now < 1080 + 10 * row)
-        return 3;
-    return 4;
-}
 
 void DrawRoomNotice(const recovered::PackageView& font, std::vector<std::uint8_t>& vram,
                     std::size_t offset, const std::array<std::string_view,3>& lines) {
@@ -607,7 +590,7 @@ bool PostProfile::Load(const std::filesystem::path &game_directory, unsigned act
         if (!decoration.Load(dir / (DecorationName(resource) + ".bin"), error))
             return false;
     }
-    next->season = season_rows[(month + 12 - (day >= 7 ? 1 : 2)) % 12];
+    next->season = RoomSolarSeason(month, day);
     next->light_time = hour * 216000 + minute * 3600 + second * 60;
     if (!next->actor.Load(game_directory, actor, RoomPeriod(next->season, hour, minute), error))
         return false;
@@ -1350,7 +1333,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         } else {
             // 7048 -> 709C -> 72B8 selects the current seasonal track
             // and seeks it to the source hour, minute and second.
-            season = season_rows[(clock[5] + 12 - (clock[4] >= 7 ? 1 : 2)) % 12];
+            season = RoomSolarSeason(clock[5], clock[4]);
             light_time = clock[3] * 216000 + clock[2] * 3600 + clock[1] * 60;
         }
     }

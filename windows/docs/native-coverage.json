@@ -205,7 +205,7 @@
           "id": "gfx-destinations",
           "status": "basic",
           "title": "Other game scenes",
-          "detail": "54 scenes rendered in memory. Each companion has a starting destination and 14 additional places. Visit checks a lesson, travel, saving and another visit in a new process for each additional place. Some local tasks remain open.",
+          "detail": "19 destinations use 57 scene registrations. The lighting check draws both ends of each period across seven seasonal tracks. Visit checks learning a new place, travelling there, saving and returning after a restart for each companion.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_scene_models.cpp",

@@ -269,6 +269,16 @@ The headless test opens the empty room and checks the previous Pokepi's word mem
 
 Configure the Windows CMake build with local media and `-DDOKODEMO_GAME_DEPARTED_TEST_SLOT=<UCJS10002000 directory>`, build `room-readoption-tests`, then run `ctest --test-dir <build> -C Release -R '^game-readoption$' --output-on-failure`. CTest sets the null audio mode and the runner creates a temporary installation next to the prepared package.
 
+## Seasonal lighting at destinations
+
+The [room clock](../src/gameplay/room_solar_time.h) uses seven solar tracks. The track changes on the seventh day of each month. Each track divides the day into six periods that choose one of three models when travelling. The media packer checks the month table, period bounds and model choices against the supplied game.
+
+`game-destination-seasons` checks both sides of all twelve monthly changes and every minute of the seven daily schedules. It loads the 57 registrations for 19 scenes, including the roof. Each scene is drawn in memory at the first and last minute of each period for every track. This gives 1,596 frames. Five registrations use motion alone, accounting for 168 of those frames.
+
+The check requires visible pixels and an untouched second colour buffer. It compares ambient light, active point lights, transforms and intensities with the same renderer evaluating the expected clips. These are checks on scene selection and lighting inputs. They do not compare a full frame with a PSP capture or exercise every activity during a live change of season.
+
+Run `ctest --test-dir <build> -C Release -R '^game-destination-(scenes|seasons)$' --output-on-failure` with local media configured.
+
 ## Outings and return to the room
 
 The automated route opens the normal outing menu, enters and draws each of Toro's 15 ordinary destinations, starts a new activity there, and returns through the destination menu. A second roof trip tests automatic return. Each return checks for another activity at home with a later serial. To exercise each destination, the test opens its eligibility flag in memory and uses a suitable learned-word classification where needed. The donor slot stays unchanged.

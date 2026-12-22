@@ -28,6 +28,26 @@ def minimal_logs():
 
 
 class JournalTests(unittest.TestCase):
+    def test_solar_boundaries_include_fixed_scenes_and_both_edges(self):
+        name = "game-destination-seasons"
+        events = ["Solar clock changeovers 12 minutes 10080"]
+        for scene in range(1, 20):
+            for period, variant in ((5, 0), (0, 0), (1, 1), (2, 1), (3, 2), (4, 0)):
+                resource = 30 + 3 * scene + variant
+                fixed = scene == 7 or (scene in (3, 8) and variant == 0)
+                events.append(f"Solar scene {scene} period {period} resource {resource} "
+                              f"tracks {0 if fixed else 7} samples 14")
+        events.append("Solar frames 1596 scenes 19 periods 6 rows 7 edges 2")
+        text = "\n".join(events)
+        result = measurements(name, text)
+        self.assertEqual((result["resources"], result["frames"], result["frames_without_light_track"]),
+                         (57, 1596, 168))
+        for old, new in (("10080", "10079"), ("tracks 0", "tracks 7"), ("period 0", "period 5"),
+                         ("resource 67", "resource 66"), ("samples 14", "samples 13"),
+                         (events[-1], ""), (events[1], events[1] + "\n" + events[1])):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                measurements(name, text.replace(old, new, 1))
+
     def test_reads_timings_and_hashes_only(self):
         tests, elapsed = read_logs(*minimal_logs())
         self.assertEqual(elapsed, 1000)

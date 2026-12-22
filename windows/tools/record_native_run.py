@@ -520,8 +520,29 @@ def gift_measurements(name, output):
             "two_note_frames": 50416, "cold_visits": 2}
 
 
+def solar_measurements(output):
+    observed = [line for line in output.splitlines() if line.startswith("Solar ")]
+    expected = ["Solar clock changeovers 12 minutes 10080"]
+    resources = set()
+    fixed = 0
+    for scene in range(1, 20):
+        for period in (5, 0, 1, 2, 3, 4):
+            resource = 30 + 3 * scene + (0, 1, 1, 2, 0, 0)[period]
+            resources.add(resource)
+            tracks = 0 if resource in (39, 51, 52, 53, 54) else 7
+            expected.append(f"Solar scene {scene} period {period} resource {resource} tracks {tracks} samples 14")
+            if not tracks:
+                fixed += 14
+    expected.append("Solar frames 1596 scenes 19 periods 6 rows 7 edges 2")
+    require(observed == expected, "Incomplete or inconsistent destination lighting checks")
+    return {"month_changes": 12, "clock_minutes": 10080, "scenes": 19, "resources": len(resources),
+            "periods": 6, "solar_rows": 7, "frames": 1596, "frames_without_light_track": fixed}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name == "game-destination-seasons":
+        return solar_measurements(output)
     if name.endswith(("-home-offers", "-place-revisits")):
         return offer_measurements(name, output)
     if name.endswith("-earned-trips"):

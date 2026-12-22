@@ -78,11 +78,24 @@ def outing_scene_media(root, boot):
     return files
 
 
+def verify_solar_tables(boot, text, data):
+    """Check all twelve changeovers and all seven BOOT 7398 time tables."""
+    rows = struct.unpack("<12I", boot.read(text + 0xd30ac, 48))
+    require(rows == (1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0), "Unexpected BOOT 709C seasons")
+    pointers = struct.unpack("<7I", boot.read(data + 0xaf0, 28))
+    for row, pointer in enumerate(pointers):
+        bounds = struct.iter_unpack("<hh", boot.read(data + pointer, 24))
+        minutes = (0, 240 - 10 * row, 360 - 10 * row, 600, 930 + 10 * row, 1080 + 10 * row)
+        require(tuple(bounds) == tuple(divmod(t, 60) for t in minutes),
+                f"Unexpected BOOT 7398 intervals in solar row {row}")
+
+
 def other_outing_media(root, boot, selectors=range(1, 20)):
     ph, = struct.unpack("<I", boot.read(28, 4))
     text, data = [struct.unpack("<I", boot.read(ph + i * 32 + 4, 4))[0] for i in range(2)]
     period_variants = struct.unpack("<6I", boot.read(text + 0xd3018, 24))
     require(period_variants == (0, 1, 1, 2, 0, 0), "Unexpected BOOT 4848 period table")
+    verify_solar_tables(boot, text, data)
     light_fmt = boot.read(text + 0xd307c, 48).split(b"\0")[0].decode("ascii")
     heading = boot.read(text + 0xd7ee0, 4)
     directory = Path("assets/game/post-profile")

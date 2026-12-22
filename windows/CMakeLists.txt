@@ -141,6 +141,8 @@ if(BUILD_TESTING)
         add_test(NAME game-post-profile COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
         add_test(NAME game-destination-scenes COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --destination-resources)
+        add_test(NAME game-destination-seasons COMMAND post-profile-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --destination-seasons)
         add_test(NAME game-room-timed-actions COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --timed-actions)
         add_executable(room-television-tests tools/room_television_tests.cpp)

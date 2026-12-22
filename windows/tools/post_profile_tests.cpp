@@ -17,6 +17,7 @@
 #include "platform/room_meeting_win32.h"
 #include "core_hash.h"
 #include "gameplay/roof_scene.h"
+#include "gameplay/room_solar_time.h"
 #include <cmath>
 #include "gameplay/title_renderer.h"
 #include "gameplay/cold_room_actor.h"
@@ -114,6 +115,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 }
 
 #include "roof_scene_test.inc"
+#include "room_solar_test.inc"
 #include "room_day_resume_test.inc"
 #include "room_continuity_test.inc"
 #include "room_away_timer_test.inc"
@@ -2295,6 +2297,7 @@ int main(int argc, char **argv) try {
     if (argc==5 && std::string_view(argv[2])=="--ineligible-outing-slot")
         return CheckDestinationSlot(argv[1],argv[3],std::stoul(argv[4]),DestinationFixture::ineligible);
     if (argc==3 && std::string_view(argv[2])=="--destination-resources") return CheckDestinationResources(argv[1]);
+    if (argc==3 && std::string_view(argv[2])=="--destination-seasons") return CheckDestinationSeasons(argv[1]);
     if (argc==4 && std::string_view(argv[2])=="--next-day-slot") return CheckNextDaySlot(argv[1],argv[3]);
     if (argc==4 && std::string_view(argv[2])=="--penultimate-clock")
         return CheckPenultimateSlot(argv[1],argv[3],false);

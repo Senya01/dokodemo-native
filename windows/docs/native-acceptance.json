@@ -536,9 +536,10 @@
             "gfx-destinations",
             "room-outing"
           ],
-          "expect": "A test loads 54 scene registrations and renders each in both buffers.",
+          "expect": "Load 54 scene registrations in both buffers. Include the roof in the seasonal checks for 19 scenes, six periods and seven light tracks.",
           "tests": [
-            "game-destination-scenes"
+            "game-destination-scenes",
+            "game-destination-seasons"
           ]
         },
         {
@@ -550,7 +551,7 @@
             "room-roof-contact"
           ],
           "expect": "Eligible destinations are reachable by all five characters with valid inputs. Menus, tasks, return and repeat outings work at the location.",
-          "gap": "The room tests check each earned place after a restart on a fixed day. Seasonal changes and location-specific tasks still need a full set of checks."
+          "gap": "The room tests revisit earned places on a fixed day. The seasonal checks draw scene backgrounds separately. Changes during play and location-specific tasks still need coverage."
         }
       ]
     },

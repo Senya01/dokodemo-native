@@ -1,4 +1,5 @@
 #include "roof_scene.h"
+#include "room_solar_time.h"
 #include "../recovered/rng_native.h"
 
 #include <algorithm>
@@ -13,12 +14,10 @@ constexpr std::size_t stride = 512 * 4, height = 272, width = 480;
 
 bool RoofScene::Load(const std::filesystem::path& dir, unsigned period, recovered::RngNativeOwner& rng,
                      std::string& error) try {
-    // 4848 converts the period of the departing scene to the requested variant.
-    constexpr unsigned variants[]{0,1,1,2,0,0};
-    if (period >= 6 || !rng.Available())
+    if (period >= room_scene_variants.size() || !rng.Available())
         throw std::runtime_error("Roof scene requires a current period and game RNG");
     RoofScene next;
-    next.resource_ = 66 + variants[period];
+    next.resource_ = 66 + room_scene_variants[period];
     const auto stem = "roof-" + std::to_string(next.resource_);
     if (!next.background_.Load(dir / (stem + ".bin"), error, true) ||
         !next.auxiliary_.Load(dir / (stem + "-aux.bin"), error))
@@ -124,10 +123,9 @@ bool RoofScene::Draw(const std::array<float,16>& camera, unsigned season, std::u
     return true;
 }
 bool OutingScene::Load(const std::filesystem::path& directory,unsigned selector,unsigned period,std::string& error) try {
-    constexpr unsigned variants[]{0,1,1,2,0,0}; // BOOT 4848, D3018
-    if (!Supports(selector) || period>=std::size(variants))
+    if (!Supports(selector) || period>=room_scene_variants.size())
         throw std::invalid_argument("Unsupported destination selector or period");
-    const unsigned resource=30+3*selector+variants[period];
+    const unsigned resource=30+3*selector+room_scene_variants[period];
     std::ifstream in(directory/"destination-controls.bin",std::ios::binary);
     std::array<char,4> magic{};
     if (!in.read(magic.data(),magic.size()) || std::string_view(magic.data(),4)!="DSC1")
