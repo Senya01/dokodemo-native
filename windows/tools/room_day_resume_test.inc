@@ -168,6 +168,8 @@ struct DepartureCover {
     unsigned walk=0, closing=0, pose=0, consumed=0, opening=0, covered=0;
     unsigned pending=0;
     bool television=false, lamp=false;
+    std::vector<int> preparation;
+    unsigned rising=0,from_posture=0;
 
     void Observe(const ResumeDayRoom& run) {
         if(opening) return;
@@ -179,13 +181,32 @@ struct DepartureCover {
                 throw std::runtime_error("Incomplete travel event");
             };
             const auto black=[&] { return Visible(run.frame,((now-1)%2)*surface).visible==0; };
-            if(name=="task" && !walk && (field("command")==156 || field("command")==154)) {
+            if(name=="task" && !walk && field("command")>=144 && field("command")<=152) {
+                // Both switches request standing posture before the control
+                // action. INU 6B5FC requests 147 when GAME23 returns 3.
+                const auto posture=field("posture");
+                const auto expected=posture==3 ? 147u : posture==4 ? 151u : posture==5 ? 152u :
+                                    posture==7 ? (field("mood")==5 ? 150u : 146u) : 0u;
+                Require(!rising && !pending && expected && field("command")==expected &&
+                        (field("television") || field("lamp")),"Unexpected preparation posture");
+                from_posture=posture;
+                preparation.push_back(int(expected));
+                rising=expected;
+            } else if(name=="ready" && rising) {
+                const auto posture=field("posture");
+                std::cout<<"Departure posture "<<from_posture<<" command "<<rising<<" ready "<<posture<<std::endl;
+                Require(field("command")==rising && posture!=from_posture && (rising!=147 || posture==1),
+                        "Departure posture did not finish");
+                rising=0;
+            } else if(name=="task" && !walk && (field("command")==156 || field("command")==154)) {
                 // The script checks GAME28 before GAME40. Both commands wait
                 // for the actor, and neither is unconditional.
                 const bool tv=field("command")==156;
-                Require(!pending && !lamp && (!tv || !television) && field(tv?"television":"lamp"),
+                Require(!rising && !pending && !lamp && (!tv || !television) && field(tv?"television":"lamp") &&
+                        field("posture")<=1,
                         "Unexpected TV or lamp shutdown before departure");
                 pending=field("command");
+                preparation.push_back(tv?156:154);
             } else if(name=="ready" && pending && field("command")==pending) {
                 Require(!field(pending==156?"television":"lamp"),"Room control did not turn off");
                 (pending==156 ? television : lamp)=true;
@@ -216,7 +237,7 @@ struct DepartureCover {
 
     void Complete(unsigned actor) const {
         constexpr unsigned walking[]{75,60,60,65,75};
-        Require(!pending && walk && closing==walk+walking[actor] && pose==closing+40 &&
+        Require(!rising && !pending && walk && closing==walk+walking[actor] && pose==closing+40 &&
                 consumed>=pose && opening>consumed && covered==opening-pose,"Incorrect departure pacing");
         if(television || lamp)
             std::cout<<"Departure actor "<<actor<<" switched off TV "<<television<<" lamp "<<lamp<<std::endl;
@@ -411,9 +432,7 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         Require(arrived && image.visible>1000,"Destination was not drawn");
         cover.Complete(actor);
         if(named) {
-            std::vector<int> expected;
-            if(cover.television) expected.push_back(156);
-            if(cover.lamp) expected.push_back(154);
+            auto expected=cover.preparation;
             expected.insert(expected.end(),{174,175,273});
             if(motions!=expected) {
                 std::string actual;

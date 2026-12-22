@@ -1364,6 +1364,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     if (profile && !actor_departed && !switching) {
         if (last_travel_command && actor.command_ready()) {
             DepartureEvent("ready", {{"command",int(*last_travel_command)},
+                                     {"posture",int(actor.source_field50())},
                                      {"television",int(activity_flag)},{"lamp",int(actor.light_on())}});
             last_travel_command.reset();
         }
@@ -1471,12 +1472,14 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             }
         }
         if (const auto command = talk.actor_command()) {
+            const auto posture=actor.source_field50();
             if (!actor.Request(*command)) throw std::runtime_error("Unimplemented room actor request " + std::to_string(*command));
             if (talk.outing_descriptor() && conversation.snapshot().running &&
                 (conversation.snapshot().argument == 3 || conversation.snapshot().argument == 4 ||
                  conversation.snapshot().topic_pc==home_invitation_entries.at(profile->actor))) {
                 last_travel_command = command;
                 DepartureEvent("task", {{"command",int(*command)},
+                                        {"posture",int(posture)},{"mood",talk.mood()},
                                         {"television",int(activity_flag)},{"lamp",int(actor.light_on())}});
             }
         }
