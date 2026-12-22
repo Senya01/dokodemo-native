@@ -289,6 +289,9 @@ bool RoomTalkState::Load(const std::filesystem::path& dir,const AcceptedProfile&
     try {
         Require(p.actor<std::size(contact_scripts),"Unknown actor contact layout");
         actor_number_=p.actor;
+        // The helper called after GAME44 compares its argument with the
+        // per-actor cell immediately before the mood timestamp.
+        outing_script_cells_[contact_scripts[actor_number_].mood_tick-1]={Kind::integer,0};
         // G9[0] keeps the profile name even if a conversation changes G16.
         adopted_player_=p.player.text();
         LoadScriptLocals(dir);
@@ -700,7 +703,6 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
         auto& location=global_arrays_[source.location_cell];
         location.resize(6);
         location[0]={Kind::integer,0}; // Actor bootstrap sets the cold room selector.
-        outing_script_cells_[alternate_greeting_->skip_farewell-2]={Kind::integer,0};
     } else if(format!=0x31495252) {
         auto& rows=global_arrays_[0x940b];
         rows.resize(8);
@@ -1137,7 +1139,6 @@ void RoomTalkState::LoadOutings(const std::filesystem::path& dir) {
         if (details) Require(outing_tables_.count(details)!=0,"Missing destination detail list");
     Require(outing_details_[11]!=0,"Missing roof detail registration");
     global_arrays_[0].resize(8); // The eight mutable destination strings read by the scene.
-    outing_script_cells_[0x2871]={Kind::integer,0};
     if(version>=0x36544f52) LoadOutingGifts(file);
     if(version==0x37544f52) {
         nil_inline_text_.resize(4);
@@ -1347,6 +1348,14 @@ bool RoomTalkState::BeginNamedOuting(unsigned period,bool returning,recovered::R
     return true;
 }
 
+void RoomTalkState::RunTravelScript(unsigned entry,unsigned end,std::vector<Value> args,NamedOutingStage next) {
+    Require(!travel_caller_ && outing_snapshot_ && HasCodeAt(entry),"Incomplete travel script");
+    travel_caller_=TravelCaller{callers_.size()+1,stack_.size(),excursion_,end,next};
+    named_outing_stage_=NamedOutingStage::inactive;
+    excursion_=true;
+    EnterProcedure(entry,std::move(args),false,false);
+}
+
 void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor_ready) {
     switch(named_outing_stage_) {
     case NamedOutingStage::menu:
@@ -1384,11 +1393,21 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
         named_outing_stage_=NamedOutingStage::depart;
         return;
     }
-    case NamedOutingStage::depart:
+    case NamedOutingStage::depart: {
         if(visible() || closing_) return;
+        const auto departure=home_invitation_entries.at(actor_number_)+0x155;
+        if(code_.count(departure)) {
+            // Both the menu and an accepted lesson run this procedure. The
+            // caller owns the descriptor copy and scene request after it.
+            RunTravelScript(departure,departure+0x64,{},
+                            excursion_?NamedOutingStage::prepared:NamedOutingStage::scene_request);
+            return;
+        }
+        // Legacy local packages stop at the two walking commands.
         actor_command_=174;
         named_outing_stage_=NamedOutingStage::walk;
         return;
+    }
     case NamedOutingStage::walk:
         if(!actor_ready) return;
         actor_command_=175;
@@ -1424,14 +1443,11 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
             // GAME12 has been consumed and the scene owner has published the
             // location and inventory. Resume at the mode check with both
             // arguments. The script owns the motions, wipe and speech.
-            Require(!named_arrival_ && code_.count(transfer-0x7b) && outing_snapshot_,
-                    "Incomplete arrival script");
+            Require(code_.count(transfer-0x7b),"Incomplete arrival script");
             const int mode=excursion_?int(home_invitation_mode_):1;
-            named_arrival_=ArrivalCaller{callers_.size()+1,stack_.size(),excursion_};
-            named_outing_stage_=NamedOutingStage::inactive;
-            excursion_=true;
-            EnterProcedure(transfer+0x92,{{Kind::integer,int(outing_current_scene_)},{Kind::integer,mode}},
-                           false,false);
+            RunTravelScript(transfer+0x92,transfer+0x131,
+                            {{Kind::integer,int(outing_current_scene_)},{Kind::integer,mode}},
+                            NamedOutingStage::finish);
             return;
         }
         // Earlier packs lack the continuation. A gift transfer (mode 3)
@@ -1775,12 +1791,13 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
             vocabulary_.WriteNumber(ref.data,unsigned(ref.depth),value.kind==Kind::nil?std::nullopt:std::optional<int>(value.data));
         }
     }
-    else if((scheduled_room_event_ || outing_inventory_ || named_arrival_) && ref.kind==Kind::constant_ref &&
+    else if((scheduled_room_event_ || outing_inventory_ || travel_caller_) && ref.kind==Kind::constant_ref &&
             unsigned(ref.data)==(alternate_greeting_?alternate_greeting_->schedule.motion_cell:robo_greeting_?0x3ec9u:0x3df7u) &&
             value.kind==Kind::integer)
         outing_script_cells_[ref.data]=std::move(value);
     else if(excursion_ && ref.kind==Kind::constant_ref &&
-            (ref.data==0x2871 || unsigned(ref.data)==contact_scripts[actor_number_].mood_tick+2 ||
+            (unsigned(ref.data)==contact_scripts[actor_number_].mood_tick-1 ||
+             unsigned(ref.data)==contact_scripts[actor_number_].mood_tick+2 ||
              ref.data==0x2875 || ref.data==0x3de7 || ref.data==0x3df7))
         outing_script_cells_[ref.data]=std::move(value);
     else if(outing_inventory_ && ref.kind==Kind::constant_ref && ref.data==gift_scripts[actor_number_].relation && ref.depth==8 &&
@@ -1788,7 +1805,8 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
         vocabulary_.SetOutingRelationGroup(value.data,ref.data+0x5c);
     else if(outing_inventory_ && ref.kind==Kind::global_ref && ref.data==gift_scripts[actor_number_].global(0x6104) && value.kind==Kind::truth)
         outing_script_cells_[ref.data]=std::move(value);
-    else if(excursion_ && ref.kind==Kind::global_ref && ref.data==0x6105)
+    else if(excursion_ && ref.kind==Kind::global_ref && ref.data==gift_scripts[actor_number_].global(0x6105) &&
+            value.kind==Kind::truth)
         outing_script_cells_[ref.data]=std::move(value);
     else if(exchange_inventory_ && ref.kind==Kind::global_ref &&
             (ref.data==0x98c3 || ref.data==0x9a32 ||
@@ -1980,7 +1998,7 @@ bool RoomTalkState::CallNamedInvitation(unsigned target,const std::vector<Value>
     if(pc_==entry+0x13c) {
         Require(target==entry+0x155 && args.empty() && outing_snapshot_ && !outing_current_scene_,
                 "Unexpected invitation departure");
-        intro_flags_|=0x100;
+        if(!code_.count(target)) intro_flags_|=0x100;
         named_outing_stage_=NamedOutingStage::depart;
         return true;
     }
@@ -3261,7 +3279,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::integer,0}); // Cold local room.
             else if(excursion_ && index==contact_scripts[actor_number_].mood_tick+2)
                 stack_.push_back({Kind::integer,int(outing_camera_)});
-            else if(excursion_ && index==0x2871) stack_.push_back(outing_script_cells_.at(index));
+            else if(excursion_ && index==contact_scripts[actor_number_].mood_tick-1)
+                stack_.push_back(outing_script_cells_.at(index));
             else if(friends_introduction_ && (index==0x2d54 || index==0x2869))
                 stack_.push_back(friends_cells_.at(index));
             else if(friends_introduction_ && index==0x2873)
@@ -3452,7 +3471,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::constant_ref,array.data,{},8});
             else if((excursion_ || scheduled_room_event_) && array.kind==Kind::constant_ref && array.data==0x243f)
                 stack_.push_back({Kind::global_element,0x243f,{},unsigned(index.data)});
-            else if(named_arrival_ && site==delivery.transfer-0x7b+0x6c &&
+            else if(travel_caller_ && site==delivery.transfer-0x7b+0x6c &&
                     array.kind==Kind::constant_ref && index.kind==Kind::integer && index.data==5 &&
                     unsigned(array.data)==(actor_number_==1?0x2498u:alternate_greeting_->schedule.location_cell))
                 stack_.push_back({Kind::global_element,array.data,{},5});
@@ -3887,12 +3906,12 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             }
             auto parent=std::move(callers_.back()); callers_.pop_back();
             pc_=parent.resume; locals_=std::move(parent.locals); indirect_topic_=parent.indirect_topic;
-            if(named_arrival_ && !executing_child_ && callers_.size()+1==named_arrival_->depth) {
-                Require(site==delivery.transfer+0x131 && stack_.size()==named_arrival_->stack_size,
-                        "Unexpected arrival caller");
-                excursion_=named_arrival_->excursion;
-                named_arrival_.reset();
-                named_outing_stage_=NamedOutingStage::finish;
+            if(travel_caller_ && !executing_child_ && callers_.size()+1==travel_caller_->depth) {
+                Require(site==travel_caller_->return_site && stack_.size()==travel_caller_->stack_size,
+                        "Unexpected travel caller");
+                excursion_=travel_caller_->excursion;
+                named_outing_stage_=travel_caller_->next;
+                travel_caller_.reset();
                 return;
             }
             break;

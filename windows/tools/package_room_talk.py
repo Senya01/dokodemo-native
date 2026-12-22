@@ -229,6 +229,18 @@ def home_visit_entries(species, bits, instructions):
         require(code[pc:pc+2] == bytes((0x20, argc)), "Missing invitation helper for " + species)
         entries.add(int.from_bytes(code[pc+2:pc+5], "little"))
     require(len(entries) == 7, "Duplicate invitation helper for " + species)
+    departure = root + 0x155
+    close = (departure + 0x52).to_bytes(3, "little")
+    ticks = {"ROBO": 60, "USAGI": 60, "INU": 65, "KAERU": 75}[species]
+    stream = code[departure:departure+0x65]
+    require(len(stream) == 0x65 and stream[:6] == b"\x30\x00\x18"+close and
+            stream[0x33:0x38] == struct.pack("<BHBB", 0x81, 174, 0x20, 1) and
+            stream[0x3b:0x46] == bytes.fromhex("8b230081af002001")+stream[0x38:0x3b] and
+            stream[0x46:0x49] == bytes((0x80, ticks, 0x44)) and
+            stream[0x4e:0x52] == b"\x10"+close and
+            stream[0x52:] == bytes.fromhex("1a8007848bf0028028448111012001")+stream[0x38:0x3b]+b"\x31",
+            "Unexpected departure motion or cover delay for " + species)
+    entries.add(departure)
     entries.update(prompted_lesson_entries(species, instructions, bits))
     entries.update(gift_entries(species, bits, instructions))
     entries.update(arrival_entries(species, code))

@@ -143,19 +143,21 @@ class JournalTests(unittest.TestCase):
                 f"Planned visit actor 0 scene {scene} hour {20 if scene==7 else 13} descriptor {entry} delay 200 draws 4",
                 f"Descriptor {entry} scene {scene} row 163 label 4142",
                 f"After offer 1 answers 3 editors 1 entered {scene} ASC 344",
-                f"Visible trip panels actor 0 descriptor {entry} arrival 2 home 1",
+                f"Visible trip panels actor 0 descriptor {entry} arrival 2 home 1 walk 75 wipe 40 covered 48",
                 f"Offer save actor 0 scene {scene} count 1 delay 200 flags {mask} home ASC 401",
                 f"Restored invite actor 0 scene {scene} flags {mask} away 0",
                 "Invitation list actor 0 places 2",
-                f"Visible repeat panels actor 0 descriptor {entry+2} arrival 2 home 1",
+                f"Visible repeat panels actor 0 descriptor {entry+2} arrival 2 home 1 walk 75 wipe 40 covered 47",
                 f"Return visit actor 0 place {scene} option 2 destination {entry+2} away ASC 456 home ASC 344",
                 f"Verified actor 0 earned scene {scene} through a six-file restart"))
         events.append("Actor 0 returned from 14 earned places after a restart")
         name, log = "game-toro-place-revisits", "\n".join(events)
         result = measurements(name, log)
         self.assertEqual((result["places"], result["cold_revisits"], result["visible_lines"]), (14, 14, 84))
+        self.assertEqual((result["departures"], result["covered_frames"]), (28, 14 * 95))
         self.assertNotIn("4142", str(result))
         for before, after in (("draws 4", "draws 2048"), ("delay 200 flags", "delay 201 flags"),
+                              ("walk 75", "walk 60"), ("wipe 40", "wipe 39"), ("covered 47", "covered 0"),
                               ("scene 7 hour 20", "scene 7 hour 13"), ("row 163", "row 164"),
                               ("flags 4098 away", "flags 4096 away"), ("arrival 2", "arrival 1"),
                               ("descriptor 1 delay", "descriptor 7 delay"), ("places 2", "places 1"),
@@ -178,11 +180,11 @@ class JournalTests(unittest.TestCase):
             "Offer save actor 2 scene 0 count 18 delay 5 flags 8 home ASC 334",
             start, "Descriptor 51 scene 9 row 163 label 4142",
             "After offer 1 answers 4 editors 1 entered 9 ASC 341",
-            "Visible trip panels actor 2 descriptor 51 arrival 2 home 1",
+            "Visible trip panels actor 2 descriptor 51 arrival 2 home 1 walk 60 wipe 40 covered 48",
             "Offer save actor 2 scene 9 count 1 delay 130 flags 520 home ASC 342",
             "Restored invite actor 2 scene 9 flags 520 away 0",
             "Invitation list actor 2 places 1",
-            "Visible repeat panels actor 2 descriptor 51 arrival 2 home 1",
+            "Visible repeat panels actor 2 descriptor 51 arrival 2 home 1 walk 60 wipe 40 covered 46",
             "Evening actor 2 places 2 cancelled deferred 1 expired 1",
             "Return visit actor 2 place 9 option 1 destination 51 away ASC 341 home ASC 423",
             "Actor 2 home offers verified with cancellation, acceptance and a cold return visit"))
@@ -190,8 +192,10 @@ class JournalTests(unittest.TestCase):
         result = measurements(name, log)
         self.assertEqual((result["new_scene"], result["cold_revisits"]), (9, 1))
         self.assertEqual(result["visible_lines"], 6)
+        self.assertEqual((result["departures"], result["covered_frames"]), (2, 94))
         self.assertNotIn("4142", str(result))
         for before, after in (("destination 13", "destination 1"), ("branch 2", "branch 1"),
+                              ("walk 60", "walk 65"), ("wipe 40", "wipe 0"), (" covered 48", ""),
                               ("arrival 2", "arrival 1"), ("home 1", "home 0"), ("Visible trip", "Dropped"),
                               ("repeat panels actor 2 descriptor 51", "repeat panels actor 2 descriptor 52"),
                               ("destination 51", "destination 52"),

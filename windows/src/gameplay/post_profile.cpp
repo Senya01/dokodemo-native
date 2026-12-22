@@ -1363,7 +1363,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     }
     if (profile && !actor_departed && !switching) {
         if (last_travel_command && actor.command_ready()) {
-            DepartureEvent("ready", {{"command",int(*last_travel_command)}});
+            DepartureEvent("ready", {{"command",int(*last_travel_command)},
+                                     {"television",int(activity_flag)},{"lamp",int(actor.light_on())}});
             last_travel_command.reset();
         }
         talk.SetCalendarMinute(minute);
@@ -1475,7 +1476,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 (conversation.snapshot().argument == 3 || conversation.snapshot().argument == 4 ||
                  conversation.snapshot().topic_pc==home_invitation_entries.at(profile->actor))) {
                 last_travel_command = command;
-                DepartureEvent("task", {{"command",int(*command)}});
+                DepartureEvent("task", {{"command",int(*command)},
+                                        {"television",int(activity_flag)},{"lamp",int(actor.light_on())}});
             }
         }
         if (const auto modulus = talk.random_requested()) {

@@ -188,6 +188,7 @@ The **Trip** column follows each companion from the home conversation to a new d
 * The room tests begin with a System save created before the first lesson. They place the contact counter one short of the threshold. A contact, a minute in the component clock and a second contact trigger the invitation. Cancelling leaves the dictionary and destination flags unchanged. Accepting uses the word editor and the companion's questions.
 * A fresh process receives the six System files from the accepted route. It checks the learned word, the unlocked destination and the cleared travel flag. It selects the name it saw on the first visit in the shuffled menu and checks the actual scene and activity after both transfers.
 * Both processes check the rendered panels in memory. Each trip must display the place name, a description or a selected phrase, and the companion's greeting back home. The checks use the message site, text, frame and fill to reject a missing or empty panel.
+* The walk starts in the visible room. Toro and Kaeru start closing the view after 75 updates, Robo and Usagi after 60 and Inu after 65. Pose 273 follows 40 updates later. The test scans every 480 × 272 frame from that pose through the scene change up to the opening command. Any visible pixel or skipped frame fails the test. The report counts departures and fully covered frames separately.
 
 Trip covers one earned destination per character across processes. The separate Visit column expands this check to all 14 additional places.
 
@@ -197,6 +198,7 @@ The **Unlock** column covers both lesson offers for each of the 14 additional pl
 
 * Each dialogue test checks which offers are available during all six periods of the day. The selector uses a controlled random stream. The daytime pool includes 13 places. The evening pool adds the last one.
 * Each of the 140 offers starts with an independent dictionary and the original starting flag. The lesson supplies a word at the editor boundary. The test answers the companion's questions and the game sets exactly one additional destination flag.
+* On both visits the dialogue test checks the order of the walking commands, the companion's delay, the wipe, the final pose and the scene request. The room tests above also measure the rendered frames.
 * The test acknowledges scene requests in memory, returns home, selects the same place by name in the shuffled menu and checks the second return. The active word must lose its travel flag both times.
 * The six speech checks per offer include the name and a second line on both visits and a greeting after each return. Three descriptors per companion draw a phrase from the script. The other 25 have a fixed description.
 

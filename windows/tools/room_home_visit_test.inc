@@ -37,6 +37,7 @@ struct OfferResponse {
     unsigned id=0,scene=0,row=0,word_count=0,answers=0,last=0;
     bool saw_offer=false,arrived=false;
     std::string spelling;
+    DepartureCover cover;
 };
 
 OfferResponse PlayHomeOffer(ContinuousRoom& game,unsigned actor,unsigned script,bool accept) {
@@ -54,6 +55,7 @@ OfferResponse PlayHomeOffer(ContinuousRoom& game,unsigned actor,unsigned script,
         if(state.boundary_pc) throw std::runtime_error("Invitation boundary "+std::to_string(state.boundary_pc));
         if(state.serial!=serial) continue;
         if(state.topic_pc==script) result.saw_offer=true;
+        if(result.saw_offer && accept) result.cover.Observe(game);
         if(result.arrived) panels.Observe(game,actor,result.id,false);
         if(state.message_revealed && !state.message.empty() && state.message_pc!=result.last) {
             result.last=state.message_pc;
@@ -103,6 +105,7 @@ OfferResponse PlayHomeOffer(ContinuousRoom& game,unsigned actor,unsigned script,
             Require(state.topic_pc==script && result.word_count==1 && result.last && result.answers,
                     "Invitation missing its editor, response or return");
             Require(accept==result.arrived,"Invitation travel did not match the answer");
+            if(accept) result.cover.Complete(actor);
             if(accept) Require(moves==std::vector<unsigned>({174,175}) && result.row==163 && panels.seen==2,
                                "Missing invitation motions, new word or visible arrival lines");
         }
@@ -199,7 +202,8 @@ int CheckHomeVisit(const std::filesystem::path& game,const std::filesystem::path
             return next.serial>old && next.started_command && !next.inputs.scene;
         },"Missing manual return from invitation",6400);
         Require(home_panels.seen==1,"Missing visible invitation return greeting");
-        std::cout<<"Visible trip panels actor "<<actor<<" descriptor "<<result.id<<" arrival 2 home 1"<<std::endl;
+        std::cout<<"Visible trip panels actor "<<actor<<" descriptor "<<result.id<<" arrival 2 home 1";
+        result.cover.Report();
     }
     const auto home=*room.activity_snapshot().started_command;
     run->Save();
@@ -266,6 +270,7 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
     if(index) run->Key(0x40);
     unsigned id=0,consumed=0;
     ArrivalPanels arrival_panels,home_panels;
+    DepartureCover cover;
     const auto previous=room.activity_snapshot().serial;
     auto active=[&](unsigned serial,unsigned place){
         const auto next=room.activity_snapshot();
@@ -275,6 +280,7 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
         run->Step(tick==1?0x2000:0);
         const auto state=room.conversation_snapshot();
         Require(!state.boundary_pc,"Unfinished return visit");
+        cover.Observe(*run);
         if(consumed) arrival_panels.Observe(*run,actor,id,false);
         for(const auto& e:room.departure_events()) {
             auto field=[&](std::string_view name){
@@ -292,6 +298,7 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
         }
     }
     Require(active(previous,scene) && consumed==1,"Missing new activity in the unlocked place");
+    cover.Complete(actor);
     const auto visit=*room.activity_snapshot().started_command;
     const auto prior=room.activity_snapshot().serial;
     run->OpenMenu();run->Key(0x40);run->Key(0x2000);
@@ -300,7 +307,8 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
         return active(prior,0);
     },"No home activity after the return visit",6400);
     Require(arrival_panels.seen==2 && home_panels.seen==1,"Missing visible return visit speech");
-    std::cout<<"Visible repeat panels actor "<<actor<<" descriptor "<<id<<" arrival 2 home 1"<<std::endl;
+    std::cout<<"Visible repeat panels actor "<<actor<<" descriptor "<<id<<" arrival 2 home 1";
+    cover.Report();
     const auto home=*room.activity_snapshot().started_command;
     if(actor==2 && !earned) {
         run->calendar[3]=20;

@@ -1,3 +1,42 @@
+// Observe the boundaries separately. GAME7 covers the old room before the
+// actual scene request. GAME6 reopens the screen after adopting the new one.
+struct OutboundChecks {
+    unsigned species;
+    unsigned stage=0,walk_tick=0,close_tick=0;
+    void Observe(gameplay::RoomTalkState& talk,unsigned tick) {
+        const auto cmd=talk.actor_command();
+        if(stage==0 && cmd==174) stage=1;
+        if(cmd==175) {
+            Check(stage==1,"Missing walk start");
+            walk_tick=tick;
+            stage=2;
+        }
+        if(const auto open=talk.TakeOutingWipe()) {
+            if(*open) {
+                Check(stage==5,"Destination uncovered before scene adoption");
+                stage=6;
+            } else {
+                constexpr unsigned walks[]{75,60,60,65,75};
+                Check(stage==2 && tick-walk_tick==walks[species],"Wrong departure cover delay");
+                close_tick=tick;
+                stage=3;
+            }
+        }
+        if(cmd==273 && stage>0 && stage<5) {
+            Check(stage==3 && tick-close_tick==40,"Unexpected departure pose delay");
+            stage=4;
+        }
+        if(talk.outing_scene_request()) {
+            Check(stage==4,"Departure skipped the wipe or the final pose");
+            stage=5;
+        }
+    }
+
+    void Complete(bool travelled) const {
+        Check(stage==(travelled?6u:0u),"Incomplete departure or unexpected travel after cancellation");
+    }
+};
+
 struct CheckArrival {
     const ArrivalLines& sites;
     unsigned first=0,second=0;
@@ -41,6 +80,7 @@ LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
                           const recovered::PackageView& font,recovered::RngNativeOwner& rng,
                           unsigned id,unsigned branch,unsigned species) {
     CheckArrival speech{arrival_sites[species]};
+    OutboundChecks outbound{species};
     unsigned returned=0,editors=0,answers=0,last=0;
     talk.BindHomeInvitationReturn([&]{++returned;});
     Check(id && talk.BeginHomeInvitation() && !talk.BeginHomeInvitation(),"Cannot start invitation");
@@ -70,6 +110,7 @@ LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
         held=keys!=0;
         if(!talk.error().empty()) throw std::runtime_error(talk.error());
         if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Offer frontier "+std::to_string(*pc));
+        outbound.Observe(talk,tick);
         if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported invitation actor motion");
         body.SetMood(talk.mood());
         if(auto scene=talk.outing_scene_request()) {
@@ -79,6 +120,7 @@ LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
         }
     }
     talk.BindHomeInvitationReturn({});
+    outbound.Complete(arrived);
     if(arrived) speech.Complete(false);
     const auto row=talk.learned_word_row().value_or(0);
     Check(last && talk.finished() && returned==1 && talk.ordinary_source_return(),
@@ -112,6 +154,7 @@ void CheckInvitationRevisit(gameplay::RoomTalkState& talk,gameplay::ColdRoomActo
                             unsigned period,unsigned kind,std::string label,unsigned species) {
     for(bool home:{true,false,true}) {
         CheckArrival speech{arrival_sites[species]};
+        OutboundChecks outbound{species};
         const auto place=talk.contact_location();
         const auto row=home ? talk.outing_descriptor().value().word : 0u;
         Check(place.scene==(home?kind:0),"Unexpected scene before outing");
@@ -136,6 +179,8 @@ void CheckInvitationRevisit(gameplay::RoomTalkState& talk,gameplay::ColdRoomActo
             held=keys!=0;
             if(!talk.error().empty()) throw std::runtime_error(talk.error());
             if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Revisit frontier "+std::to_string(*pc));
+            if(!home) outbound.Observe(talk,tick);
+            else (void)talk.TakeOutingWipe();
             if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported return visit motion");
             body.SetMood(talk.mood());
             if(auto scene=talk.outing_scene_request()) {
@@ -149,6 +194,7 @@ void CheckInvitationRevisit(gameplay::RoomTalkState& talk,gameplay::ColdRoomActo
         Check(confirmed!=home && arrived && talk.finished() && talk.ordinary_source_return() &&
               talk.contact_location().scene==(home?0:kind),"Visit did not finish in the expected place");
         speech.Complete(home);
+        if(!home) outbound.Complete(true);
         if(home) Check(!(talk.vocabulary().FieldInt(row,11)&4),"Travel flag stayed set on return");
     }
 }

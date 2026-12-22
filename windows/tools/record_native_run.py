@@ -304,6 +304,7 @@ def offer_measurements(name, output):
     if name.endswith("-place-revisits"):
         scenes = sorted(earned_places(actor))
         require(len(scenes) == 14 and start not in scenes, f"Unexpected place list in {name}")
+        durations = []
         for kind in scenes:
             take(opener)
             hour = 20 if kind == 7 else 13
@@ -312,12 +313,14 @@ def offer_measurements(name, output):
             selected, delay, draws = map(int, plan.groups())
             require(SCENE_START[kind] <= selected < SCENE_START[kind]+2 and draws < 2048,
                     f"Unexpected offer plan in {name}")
-            accepted_visit(take, name, actor, start, kind, selected, delay)
+            *_, frames = accepted_visit(take, name, actor, start, kind, selected, delay)
+            durations.extend(frames)
             take(f"Verified actor {actor} earned scene {kind} through a six-file restart")
         take(f"Actor {actor} returned from 14 earned places after a restart")
         require(not lines, f"Repeated visit in {name}")
         return {"places": 14, "earned_visits": 14, "cold_revisits": 14, "home_returns": 28,
-                "daytime_places": 13, "evening_places": 1, "visible_lines": 84}
+                "daytime_places": 13, "evening_places": 1, "visible_lines": 84,
+                "departures": len(durations), "covered_frames": sum(durations)}
 
     first = []
     for mode in range(2):
@@ -336,19 +339,22 @@ def offer_measurements(name, output):
     take(r"After offer 1 answers 1 editors 1 entered 0 ASC [1-9]\d*")
     take(rf"Offer save actor {actor} scene 0 count 18 delay 5 flags {flags} home ASC [1-9]\d*")
     take(opener)
-    answers, manual, count = accepted_visit(take, name, actor, start, scene, entry)
+    answers, manual, count, frames = accepted_visit(take, name, actor, start, scene, entry)
     take(f"Actor {actor} home offers verified with cancellation, acceptance and a cold return visit")
     require(not lines, f"Repeated home invitation event for {name}")
     return {"dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
             "new_scene": scene, "invitation_descriptor": entry, "answers": answers,
-            "manual_descriptor": manual, "cold_revisits": 1, "menu_places": count, "visible_lines": 6}
+            "manual_descriptor": manual, "cold_revisits": 1, "menu_places": count, "visible_lines": 6,
+            "departures": len(frames), "covered_frames": sum(frames)}
 
 
 def accepted_visit(take, name, actor, start, scene, entry, delay=None):
-    """Check the selected lesson, only the new flag, six panels and both return activities."""
+    """Check the lesson, travel timing, new flag, six panels and both return activities."""
+    walking = (75, 60, 60, 65, 75)[actor]
+    cover = rf" walk {walking} wipe 40 covered ([1-9]\d*)"
     take(rf"Descriptor {entry} scene {scene} row 163 label (?:[0-9a-f]{{2}})+")
     answers = take(rf"After offer 1 answers ([1-9]\d*) editors 1 entered {scene} ASC [1-9]\d*")
-    take(f"Visible trip panels actor {actor} descriptor {entry} arrival 2 home 1")
+    first = take(f"Visible trip panels actor {actor} descriptor {entry} arrival 2 home 1" + cover)
     flags = (1 << start) | (1 << scene)
     timer = take(rf"Offer save actor {actor} scene {scene} count 1 delay (\d+) flags {flags} home ASC [1-9]\d*")
     require(int(answers[1]) > 1 and 120 <= int(timer[1]) < 480, f"Bad invitation answers or delay for {name}")
@@ -356,7 +362,7 @@ def accepted_visit(take, name, actor, start, scene, entry, delay=None):
     take(f"Restored invite actor {actor} scene {scene} flags {flags} away 0")
     count = 1 if actor == 2 and delay is None else 2
     take(f"Invitation list actor {actor} places {count}")
-    repeat = take(rf"Visible repeat panels actor {actor} descriptor ([1-9]\d*) arrival 2 home 1")
+    repeat = take(rf"Visible repeat panels actor {actor} descriptor ([1-9]\d*) arrival 2 home 1" + cover)
     if count == 1:
         take("Evening actor 2 places 2 cancelled deferred 1 expired 1")
     follow = take(rf"Return visit actor {actor} place {scene} option ([12]) destination ([1-9]\d*) "
@@ -365,7 +371,7 @@ def accepted_visit(take, name, actor, start, scene, entry, delay=None):
     require(int(follow[1]) <= count and SCENE_START[scene] <= manual < SCENE_START[scene+1]
             and follow[2] == repeat[1],
             f"Bad return trip for {name}")
-    return int(answers[1]), manual, count
+    return int(answers[1]), manual, count, (int(first[1]), int(repeat[2]))
 
 
 def gift_measurements(name, output):

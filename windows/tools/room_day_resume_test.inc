@@ -164,6 +164,69 @@ int CheckNamedContactSlot(const std::filesystem::path& game,const std::filesyste
 
 enum class DestinationFixture { initial, roof, lesson, ineligible };
 
+struct DepartureCover {
+    unsigned walk=0, closing=0, pose=0, consumed=0, opening=0, covered=0;
+    unsigned pending=0;
+    bool television=false, lamp=false;
+
+    void Observe(const ResumeDayRoom& run) {
+        if(opening) return;
+        const auto now=run.frames;
+        for(const auto& e:run.room.departure_events()) {
+            const std::string_view name=e.name;
+            auto field=[&](std::string_view key) {
+                for(const auto& [k,v]:e.values) if(key==k) return unsigned(v);
+                throw std::runtime_error("Incomplete travel event");
+            };
+            const auto black=[&] { return Visible(run.frame,((now-1)%2)*surface).visible==0; };
+            if(name=="task" && !walk && (field("command")==156 || field("command")==154)) {
+                // The script checks GAME28 before GAME40. Both commands wait
+                // for the actor, and neither is unconditional.
+                const bool tv=field("command")==156;
+                Require(!pending && !lamp && (!tv || !television) && field(tv?"television":"lamp"),
+                        "Unexpected TV or lamp shutdown before departure");
+                pending=field("command");
+            } else if(name=="ready" && pending && field("command")==pending) {
+                Require(!field(pending==156?"television":"lamp"),"Room control did not turn off");
+                (pending==156 ? television : lamp)=true;
+                pending=0;
+            } else if(name=="task" && field("command")==175) {
+                Require(!walk && !black(),"Outing walk must begin in the visible room");
+                walk=now;
+            } else if(name=="wipe" && !field("open")) {
+                Require(walk && !closing && !black(),"Unexpected beginning of the departure wipe");
+                closing=now;
+            } else if(name=="task" && walk && field("command")==273) {
+                Require(closing && !pose,"Missing departure wipe or repeated last pose");
+                pose=now;
+            } else if(name=="consumed" && field("scene")) {
+                Require(pose && !consumed,"Premature or repeated scene handoff");
+                consumed=now;
+            } else if(name=="wipe" && field("open")) {
+                Require(consumed && !opening,"Arrival opened without scene handoff");
+                opening=now;
+            }
+        }
+        if(pose && !opening) {
+            Require(now==pose+covered && !Visible(run.frame,((now-1)%2)*surface).visible,
+                    "Missing frame or exposed scene during departure");
+            ++covered;
+        }
+    }
+
+    void Complete(unsigned actor) const {
+        constexpr unsigned walking[]{75,60,60,65,75};
+        Require(!pending && walk && closing==walk+walking[actor] && pose==closing+40 &&
+                consumed>=pose && opening>consumed && covered==opening-pose,"Incorrect departure pacing");
+        if(television || lamp)
+            std::cout<<"Departure actor "<<actor<<" switched off TV "<<television<<" lamp "<<lamp<<std::endl;
+    }
+
+    void Report() const {
+        std::cout<<" walk "<<closing-walk<<" wipe "<<pose-closing<<" covered "<<covered<<std::endl;
+    }
+};
+
 int CheckDestinationSlot(const std::filesystem::path& install,const std::filesystem::path& input,
                          unsigned scene,DestinationFixture fixture=DestinationFixture::initial) {
     using namespace dokodemo::gameplay;
@@ -245,10 +308,12 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
     unsigned model=0,away=0,away_serial=0;
     int arrival_minute=-1,deadline=-1;
     std::vector<int> motions,arrival_motions;
+    DepartureCover cover;
     std::string unavailable;
     bool saw_refusal=false,resumed_after_refusal=false;
     auto step=[&](unsigned key=0) {
         run.Step(key);
+        cover.Observe(run);
         for (const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
             if (name=="consumed" && field(event,"scene")==int(scene)) {
@@ -337,14 +402,24 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         arrival_minute=deadline=-1;
         motions.clear();
         arrival_motions.clear();
+        cover={};
         unavailable.clear();
         open_outing();
         key(0x2000);
         until([&]{return handed_off && away;},"No active destination handoff and ASC");
         const auto image=Visible(run.frame,((run.frames-1)%2)*surface);
         Require(arrived && image.visible>1000,"Destination was not drawn");
+        cover.Complete(actor);
         if(named) {
-            Require(motions==std::vector<int>{174,175},"Wrong actor departure motion order");
+            std::vector<int> expected;
+            if(cover.television) expected.push_back(156);
+            if(cover.lamp) expected.push_back(154);
+            expected.insert(expected.end(),{174,175,273});
+            if(motions!=expected) {
+                std::string actual;
+                for(int command:motions) actual+=' '+std::to_string(command);
+                throw std::runtime_error("Wrong actor departure motion order"+actual);
+            }
             if(arrival_motions!=std::vector<int>{186,188,190,191,178,79,40,74}) {
                 std::string actual;
                 for(int command:arrival_motions) actual+=' '+std::to_string(command);
