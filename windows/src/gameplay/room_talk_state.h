@@ -141,6 +141,11 @@ public:
     std::optional<MeetingPlace> meeting_request() const { return meeting_request_; }
     void FinishPeerMeeting(bool completed);
     bool friends_reset_contact_timer() const { return friend_timer_requested_; }
+    bool TakeVisitorContact() {
+        const bool update=visitor_contact_pending_;
+        visitor_contact_pending_=false;
+        return update;
+    }
     std::optional<bool> TakeFriendsBanner();
     void SetMessageSpeed(unsigned speed) { message_speed_ = speed; }
     bool counted_contact() const { return counted_contact_; }
@@ -281,7 +286,7 @@ private:
     const std::vector<Value>& ActiveScriptLocals() const;
     RoomVocabulary vocabulary_;
     bool first_day_diary_request_ = false;
-    bool friends_introduction_=false,friend_timer_requested_=false;
+    bool friends_introduction_=false,friend_timer_requested_=false,visitor_contact_pending_=false;
     enum class IntroductionPhase { menu, start, waiting, return_requested, approach, identity, close };
     IntroductionPhase introduction_phase_=IntroductionPhase::menu;
     void InterruptIntroduction();

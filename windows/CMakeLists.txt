@@ -169,7 +169,7 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
             "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" 0
             --toro "$<TARGET_FILE:room-contact-tests>")
-        set_tests_properties(game-toro-room-continuity PROPERTIES LABELS "extended" TIMEOUT 4800)
+        set_tests_properties(game-toro-room-continuity PROPERTIES LABELS "extended" TIMEOUT 4800 COST 5)
         add_test(NAME game-toro-ending COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_toro_ending.py"
             "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
@@ -251,14 +251,14 @@ if(BUILD_TESTING)
             add_test(NAME game-${actor}-ending COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_toro_ending.py"
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --actor "${actor}")
-            set_tests_properties(game-${actor}-ending PROPERTIES LABELS "extended" TIMEOUT 1800)
+            set_tests_properties(game-${actor}-ending PROPERTIES LABELS "extended" TIMEOUT 1800 COST 3)
             add_test(NAME game-${actor}-menu-save COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_contact_save.py"
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --menu "${actor_id}")
             add_test(NAME game-${actor}-room-continuity COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}")
-            set_tests_properties(game-${actor}-room-continuity PROPERTIES LABELS "extended" TIMEOUT 4800)
+            set_tests_properties(game-${actor}-room-continuity PROPERTIES LABELS "extended" TIMEOUT 4800 COST 5)
             add_test(NAME game-${actor}-additional-outings COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_outings.py"
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --extra "${actor}" --jobs 2)
@@ -353,12 +353,12 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_location_lessons.py"
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}"
                 ${contact_options})
-            set_tests_properties(game-${actor}-location-lesson PROPERTIES LABELS "extended" TIMEOUT 2450)
+            set_tests_properties(game-${actor}-location-lesson PROPERTIES LABELS "extended" TIMEOUT 2450 COST 3)
             add_test(NAME game-${actor}-home-offers COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_home_offers.py"
                 "$<TARGET_FILE:post-profile-tests>" "$<TARGET_FILE:room-talk-state-tests>"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}" ${contact_options})
-            set_tests_properties(game-${actor}-home-offers PROPERTIES LABELS "extended" TIMEOUT 2450)
+            set_tests_properties(game-${actor}-home-offers PROPERTIES LABELS "extended" TIMEOUT 2450 COST 3)
             add_test(NAME game-${actor}-earned-trips COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
                 "$<TARGET_FILE:room-talk-state-tests>" --earned-trips "${actor_id}")
@@ -385,7 +385,12 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_friends_menu.py"
                 "$<TARGET_FILE:post-profile-tests>" "$<TARGET_FILE:room-talk-state-tests>"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}" --questions ${contact_options})
-            set_tests_properties(game-${actor}-first-questions PROPERTIES LABELS "extended" TIMEOUT 2400)
+            set_tests_properties(game-${actor}-first-questions PROPERTIES LABELS "extended" TIMEOUT 2400 COST 4)
+            add_test(NAME game-${actor}-visitors COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_friends_menu.py"
+                "$<TARGET_FILE:post-profile-tests>" "$<TARGET_FILE:room-talk-state-tests>"
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}" --visitors ${contact_options})
+            set_tests_properties(game-${actor}-visitors PROPERTIES LABELS "extended" TIMEOUT 3600 COST 8)
             add_test(NAME game-${actor}-long-session COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
@@ -395,7 +400,7 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_outing_gifts.py"
                 "$<TARGET_FILE:post-profile-tests>" "$<TARGET_FILE:room-talk-state-tests>"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}" ${contact_options})
-            set_tests_properties(game-${actor}-outing-gifts PROPERTIES LABELS "extended" TIMEOUT 3650)
+            set_tests_properties(game-${actor}-outing-gifts PROPERTIES LABELS "extended" TIMEOUT 3650 COST 4)
             add_test(NAME game-${actor}-catalog COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --catalog "${actor_id}")

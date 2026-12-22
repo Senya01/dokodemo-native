@@ -77,17 +77,18 @@ int CheckLocalFriendsMenus(const std::filesystem::path& game,const std::filesyst
 // Start from a genuine System slot. Each process receives the previous
 // six files only and follows the ordinary local menu with no peer.
 int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::path& input,unsigned stage,
-                      bool duplicate=false) {
+                      unsigned duplicate=0,std::string_view mode={}) {
     using namespace dokodemo::gameplay;
     auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
     const auto actor=saved.profile.ReadProfile().actor;
     auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
-    if(duplicate) {
+    const bool registered = duplicate==601;
+    if(duplicate && !registered) {
         // Separate controlled input. A distant existing record exercises a
         // search past holes in the 100-card table. The input slot is read only.
         auto& cards=owners.dictionary.children.at(0).children;
         auto& card=cards.at(699).children.at(0).children;
-        Require(stage==2 && card.size()==30 && !card[0].word && !card[1].word,"Expected an empty last card");
+        Require(duplicate==699 && stage==2 && card.size()==30 && !card[0].word && !card[1].word,"Expected an empty last card");
         card[0].word=0x20000104;
         card[1]=card[2]={0x50000000u,"A",{}};
         card[3].word=0x20000001;
@@ -98,7 +99,7 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
     const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
     auto clock=saved.profile.SavedAt();
     clock[1]=0;
-    clock[2]=stage;
+    clock[2]=registered?5:stage;
     clock[3]=12;
     const auto check=[&](const RoomSaveOwners& state,bool present) {
         const auto& rows=state.questions.children.at(0).children;
@@ -116,7 +117,8 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
             }
         }
     };
-    check(owners,stage==1);
+    if(registered) CheckVisitorCard(owners,VisitorReply(mode));
+    else check(owners,stage==1);
     ResumeDayRoom run(game,saved,clock);
     if(stage==2) {
         run.keyboard=std::make_unique<TitleRenderer>();
@@ -240,10 +242,10 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
                     Require(conflict_lines<expected_lines && view.message_pc==messages[actor][conflict_lines],
                             "Wrong name conflict message");
                     if(++conflict_lines<expected_lines) {
-                        Require(view.word_operands.size()==1 && view.word_operands.front().row==699 &&
+                        Require(view.word_operands.size()==1 && view.word_operands.front().row==int(duplicate) &&
                                 view.word_operands.front().field==1 && view.word_operands.front().length==1 &&
                                 view.message.find("A\x82\xb3\x82\xf1")!=std::string::npos,
-                                "Duplicate name did not come from the last visitor");
+                                "Duplicate name did not come from the visitor record");
                         ++mentions;
                     }
                 }
@@ -291,7 +293,7 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
                 if(duplicate) {
                     Require(conflict>reply && conflict<editor && conflict_lines==expected_lines && mentions+1==conflict_lines,
                             "Duplicate name did not reopen the editor");
-                    std::cout<<"Name conflict actor "<<actor<<" row 699 editor "<<conflict<<" messages "<<conflict_lines
+                    std::cout<<"Name conflict actor "<<actor<<" row "<<duplicate<<" editor "<<conflict<<" messages "<<conflict_lines
                              <<" referrals "<<mentions<<" reopened "<<editor<<std::endl;
                 }
                 else std::cout<<"Entered owner actor "<<actor<<" editor "<<editor<<" characters 3"<<std::endl;
@@ -324,7 +326,10 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
     run.Save();
     const auto actual=DecodeRetailUtilityRequest(ReadRetailSlot(game/"savedata"/"UCJS10002000"),RetailSaveProfile{});
     const auto after=RoomSaveOwners::FromActorGraph(actual.actor);
-    check(after,stage==0);
+    if(registered)
+        Require(EncodeKscSaveGraph(after.questions.children.at(0))==EncodeKscSaveGraph(owners.questions.children.at(0)),
+                "Retry changed a previously answered question");
+    else check(after,stage==0);
     for(unsigned row=600;row<700;++row) {
         const auto& original=owners.dictionary.children.at(0).children.at(row).children.at(0);
         const auto& restored=after.dictionary.children.at(0).children.at(row).children.at(0);
@@ -335,7 +340,8 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
             "Preparing a question advanced the contact counter");
     Require(EncodeKscSaveGraph(after.inventory.children.at(0))==EncodeKscSaveGraph(owners.inventory.children.at(0)),
             "Preparing a question changed the inventory");
-    if(duplicate) std::cout<<"Visitor fixture actor "<<actor<<" unchanged cards 100"<<std::endl;
+    if(registered) std::cout<<"Restored guest actor "<<actor<<" unchanged cards 100"<<std::endl;
+    else if(duplicate) std::cout<<"Visitor fixture actor "<<actor<<" unchanged cards 100"<<std::endl;
     else std::cout<<"Question slot actor "<<actor<<" stage "<<stage<<" prepared "<<(stage==0)<<" fields 140 unchanged cards 100"<<std::endl;
     return 0;
 }

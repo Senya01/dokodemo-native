@@ -2421,7 +2421,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         learned_reading_=vocabulary_.FieldText(reserved_word_,2);
         reserved_word_=-1; return;
     }
-    if(target==contact.accept_again) {
+    if(target==contact.accept_again && !friends_introduction_) {
         Require(argc==3 && args[1].data==0 && args[2].data==32,"Wrong existing word update");
         const int row=args[0].data;
         vocabulary_.WriteNumber(row,0,vocabulary_.FieldInt(row,0)|32); return;
@@ -3656,7 +3656,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         case 0xc2: case 0xc3: case 0xc4: case 0xc5: {
             auto rhs=Pop(),lhs=Pop();
             Require((lhs.kind==Kind::integer && rhs.kind==Kind::integer) ||
-                    ((site==0xa5e9 || (scheduled_room_event_ && site==(alternate_greeting_?0x1a73u:robo_greeting_?0x1a5eu:0x1a5du))) &&
+                    (((friends_introduction_ && site==intro.active_rows-0x12f) ||
+                      (scheduled_room_event_ && site==(alternate_greeting_?0x1a73u:robo_greeting_?0x1a5eu:0x1a5du))) &&
                      lhs.kind==Kind::calendar_time && rhs.kind==Kind::calendar_time),
                     "Invalid numeric comparison");
             const bool match=op==0xc2?lhs.data<rhs.data:op==0xc3?lhs.data<=rhs.data:op==0xc4?lhs.data>rhs.data:lhs.data>=rhs.data;
@@ -3714,7 +3715,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back(std::move(lhs));
                 break;
             }
-            if(excursion_ && site==0x1259e && lhs.kind==Kind::calendar_time && rhs.kind==Kind::integer) {
+            const auto compare_birthday=actor_number_==0?0x23cfu:actor_number_==1?0x23d0u:0x23e5u;
+            if(((excursion_ && site==0x1259e) || (friends_introduction_ && op==0xe0 && site==compare_birthday)) &&
+               lhs.kind==Kind::calendar_time && rhs.kind==Kind::integer) {
                 stack_.push_back({Kind::calendar_time,ScriptInteger(unsigned(lhs.data)+unsigned(rhs.data))}); break;
             }
             if(scheduled_room_event_ && site==(alternate_greeting_?0x1a6au:robo_greeting_?0x1a55u:0x1a54u) && op==0xe0 &&
@@ -4120,10 +4123,24 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                         outing_scene_request_.has_value(),"Invalid outing completion callback");
                 Require(!queued_outing_callback_ && !outing_callback_,"Outing callback already active");
                 queued_outing_callback_=unsigned(callback.data);
+            } else if(id==0x04 && argc==1 && friends_introduction_ &&
+                      (site==intro.entry+0x1bc || site==intro.entry+0x1cf)) {
+                const auto minute=Pop();
+                Require(minute.kind==Kind::calendar_time,"Missing visitor timestamp");
+                result_={Kind::integer,minute.data};
             } else if(id==0x04 && argc==1) {
                 const auto array=Pop();
                 Require(array.kind==Kind::array,"Expected script array for length");
                 result_={Kind::integer,static_cast<int>(array.cells->size())};
+            } else if(id==9 && argc==5) {
+                std::array<std::int32_t,5> fields{};
+                for(unsigned i=fields.size();i>0;--i) {
+                    const auto field=Pop();
+                    Require(field.kind==Kind::integer,"Calendar fields must be integers");
+                    fields[i-1]=field.data;
+                }
+                const auto record=recovered::CalendarRecord689B8(fields);
+                result_={Kind::calendar_time,ScriptInteger(recovered::CalendarScalar7C660(record))};
             } else if(id==9 && argc==0) {
                 Require(calendar_minute_.has_value(),"Missing room calendar minute");
                 result_={Kind::calendar_time,ScriptInteger(*calendar_minute_)};
@@ -4307,8 +4324,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 answer_options_.resize(argc);
                 for(unsigned i=argc;i>0;--i) {
                     auto value=Pop();
-                    Require(value.kind==Kind::string && !value.text.empty(),"Invalid answer label");
-                    answer_options_[i-1]=std::move(value.text);
+                    // The birthday editor passes its day numbers as integers.
+                    if(value.kind==Kind::integer && friends_introduction_ && argc>=29 && argc<=31) {
+                        Require(value.data==int(i),"Out-of-order visitor date");
+                        answer_options_[i-1]=ScriptText(value);
+                    } else {
+                        Require(value.kind==Kind::string && !value.text.empty(),"Invalid answer label");
+                        answer_options_[i-1]=std::move(value.text);
+                    }
                 }
                 answer_frame_=answer_cursor_=answer_ticks_=0; answer_close_=false; answer_held_={};
                 phase_=Phase::answer_pending; return;

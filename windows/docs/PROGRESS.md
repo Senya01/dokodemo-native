@@ -376,6 +376,16 @@ The room check covers eight visits and 25 choices per companion. It compares all
 
 A separate fixture puts one visitor in the last card, row 699, leaving the preceding guest rows empty. Entering the same name must find that card. Toro, Robo and Inu give two messages each. Usagi and Kaeru give three. Each reference must resolve to the spelling in field 1 of row 699. The keyboard then reopens, accepts the profile name and returns control to the room. All 100 cards must survive the fixture save unchanged. This check is separate from the three unmodified slot transfers.
 
+### First visit and saved answers
+
+The **Guest** column follows the first local visitor from the invitation to a new process. Each companion prepares a birthday question and lets the invitation time out. Three separate copies of that save start the same visit. The player opens the Latin keyboard, enters A and chooses the first gender option. The visitor can say they already answered, enter February 29 or keep the date private.
+
+The room test checks the name in speech, a single counted contact, the resumed invitation and the next activity. The System menu writes six files. Row 601 must hold the name and visit count. The answer must point to this row and leave the next question ready. Only the date route writes a birthday to both records.
+
+Each route copies just those six files to another process. Trying A as a new name must refer back to the saved guest and reopen the editor. Typing the player's name ends the visit. The test compares all 100 visitor cards and the question history after another save. Times come from the component clock. This local route needs no network partner.
+
+Run `ctest -C Release -R 'visitors$' --output-on-failure` with the rebuilt media and silent test settings.
+
 ### Local friends menu
 
 The **Meet** column follows the three meeting modes through each companion's own dispatcher and dialogue. Previously four companions dropped the command when the menu closed. Toro omitted the farewell's contact increment from the next save.

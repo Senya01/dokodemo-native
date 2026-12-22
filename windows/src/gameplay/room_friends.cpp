@@ -70,6 +70,12 @@ bool RoomTalkState::CallIntroduction(unsigned target, const std::vector<Value>& 
         return true;
     }
     if(introduction_phase_==IntroductionPhase::menu) return false;
+    if(introduction_phase_==IntroductionPhase::identity && target==intro.EnterName()-0x6a) {
+        if(pc_!=intro.entry+0x343 || args.size()!=1 || args.front().kind!=Kind::string || !calendar_minute_)
+            throw std::runtime_error("Invalid first visitor entry");
+        result_={Kind::integer,int(vocabulary_.IntroduceVisitor(args[0].text,*calendar_minute_))};
+        return true;
+    }
     const auto reset=alternate_greeting_?alternate_greeting_->schedule.reset:robo_greeting_?0x6b38du:0x8d4ccu;
     if(target==reset && (pc_==menu.resume+0x52 || pc_==menu.resume+0x6d)) {
         const auto expected=introduction_phase_==IntroductionPhase::start ? 3 : 1;
@@ -98,6 +104,16 @@ bool RoomTalkState::CallIntroduction(unsigned target, const std::vector<Value>& 
 bool RoomTalkState::AdvanceIntroduction() {
     const auto& menu=friends_routes[actor_number_];
     const auto& intro=introductions[actor_number_];
+    if(pc_==menu.contact+0x2f && introduction_phase_==IntroductionPhase::identity) {
+        // The visitor has finished speaking. 89A28..89A63 updates the same
+        // counters and diary as an ordinary contact, before the next prompt.
+        if(visitor_contact_pending_ || locals_.size()!=2 || locals_[1].kind!=Kind::truth ||
+           !locals_[1].data || friends_cells_.at(intro.mode).data!=1)
+            throw std::runtime_error("Invalid visitor contact handoff");
+        visitor_contact_pending_=true;
+        pc_=menu.contact+0x6b;
+        return false;
+    }
     if(pc_==menu.resume+0x8e) { // Last mode assignment complete, release the menu argument.
         if(!callers_.empty() || locals_.size()!=1 || !stack_.empty())
             throw std::runtime_error("Unbalanced introduction handoff");
@@ -163,7 +179,7 @@ bool RoomTalkState::BeginFriendsIntroduction() {
     pc_=friends_routes[actor_number_].dispatcher+0x196;
     phase_=Phase::running; indirect_topic_=route.entry;
     ordinary_=friends_introduction_=true; ordinary_return_=ordinary_rejected_=false;
-    frontier_.reset(); friend_timer_requested_=false; counted_contact_=false;
+    frontier_.reset(); friend_timer_requested_=visitor_contact_pending_=false; counted_contact_=false;
     if(!friends_cells_.count(route.active_filter)) {
         // A718 changes the operand of CT2A3C's field-0 contains-all filter.
         auto filter=std::make_shared<std::vector<Value>>(

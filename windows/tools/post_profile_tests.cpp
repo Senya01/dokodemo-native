@@ -122,6 +122,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_night_test.inc"
 #include "room_final_day_test.inc"
 #include "room_toro_stay_test.inc"
+#include "room_visitor_test.inc"
 #include "room_meeting_test.inc"
 void FirstActivityPhase() {
     using namespace dokodemo::gameplay;
@@ -2081,7 +2082,11 @@ int main(int argc, char **argv) try {
     if(argc==4 && std::string_view(argv[2])=="--session-question-cleared")
         return CheckIntroduction(argv[1],argv[3],2);
     if(argc==4 && std::string_view(argv[2])=="--session-question-duplicate")
-        return CheckIntroduction(argv[1],argv[3],2,true);
+        return CheckIntroduction(argv[1],argv[3],2,699);
+    if(argc==5 && std::string_view(argv[2])=="--session-visitor-return")
+        return CheckIntroduction(argv[1],argv[3],2,601,argv[4]);
+    if(argc==5 && std::string_view(argv[2])=="--session-first-visitor")
+        return CheckNewVisitor(argv[1],argv[3],argv[4]);
     if(argc==4 && std::string_view(argv[2])=="--session-meetings")
         return CheckLocalFriendsMenus(argv[1],argv[3]);
     if(argc==5 && std::string_view(argv[2])=="--session-home-visit")

@@ -356,7 +356,13 @@ unsigned RoomActivityEvent::FinishExternalContact(std::uint32_t minute, bool cou
     return CompleteContact(minute,count_contact);
 }
 
-unsigned RoomActivityEvent::CompleteContact(std::uint32_t minute, bool count_contact) {
+unsigned RoomActivityEvent::RecordVisitorContact(std::uint32_t minute) {
+    if(stage_!=Stage::idle && stage_!=Stage::direct_menu)
+        throw std::logic_error("A visitor cannot retire an active topic");
+    return CompleteContact(minute,true,false);
+}
+
+unsigned RoomActivityEvent::CompleteContact(std::uint32_t minute, bool count_contact, bool leave_menu) {
     if (count_contact) {
         CountContact();
         if (counted_contacts_>=message_threshold && !message_timer_start_) {
@@ -378,7 +384,7 @@ unsigned RoomActivityEvent::CompleteContact(std::uint32_t minute, bool count_con
         }
     }
     cleanup_minute_ = minute;
-    stage_ = Stage::idle;
+    if (leave_menu) stage_ = Stage::idle;
     return 0;
 }
 

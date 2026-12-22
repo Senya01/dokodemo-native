@@ -104,6 +104,7 @@ class RoomActivityEvent {
     unsigned FinishConversation(std::uint32_t minute, bool count_contact = true);
     // Scheduled events and the other actors have their own topic dispatchers.
     unsigned FinishExternalContact(std::uint32_t minute, bool count_contact);
+    unsigned RecordVisitorContact(std::uint32_t minute);
     RoomEventSelection SelectConversation(unsigned month, unsigned day, std::uint32_t minute,
                                                recovered::RngNativeOwner& rng,
                                                const std::function<std::optional<bool>()>& first_contact_special = {},
@@ -140,7 +141,7 @@ class RoomActivityEvent {
     unsigned counted_contacts_ = 0; // current G59C7 trigger count
     unsigned total_contacts_ = 0;   // G59CC, accumulated across timer resets
     void CountContact();
-    unsigned CompleteContact(std::uint32_t minute, bool count_contact);
+    unsigned CompleteContact(std::uint32_t minute, bool count_contact, bool leave_menu=true);
     std::optional<unsigned> home_offer_mode_;
     RoomEventSelection CheckOutingGift(recovered::RngNativeOwner& rng);
     RoomEventSelection CheckHomeOffers(recovered::RngNativeOwner& rng);

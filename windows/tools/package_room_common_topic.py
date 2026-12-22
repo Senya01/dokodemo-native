@@ -911,7 +911,37 @@ def introduction_wait(data, h, root):
     require(call(name+0x5a, 1) == call(identity+0xda, 1)
             and code[name+0x65:name+0x69] == b"\x10" + (name+11).to_bytes(3, "little"),
             "Unexpected visitor retry path")
-    return {lookup, conflict, call(entry+0x9a), resume, idle, finish, clear, visit, greeting, call(greeting+0xb, 1),
+    # Resolve first introductions from the current actor's dispatcher. The
+    # birthday question uses the same table as the prepared question menu.
+    create, tell = call(identity+0xa3, 1), call(identity+0x108, 2)
+    record, follow = call(identity+0x122, 2), call(identity+0x12a, 1)
+    gender, question = call(tell+0x3b, 2), call(tell+0x8b, 3)
+    copy, ask = call(question+0x7b, 2), call(question+0x8c, 3)
+    category, goodbye = call(ask+0x165, 3), call(tell+0x100, 3)
+    birthday = call(category+0x1c, 3)
+    save_answer = call(birthday+0x154, 6)
+    book, vacant = variable(0x1367, 0x95), variable(0x136d, 0x99)
+    require(create+0x6a == name and call(create+5) == 0x1360 and call(create+0x60, 2) == 0x154b
+            and book == variable(call(choices+5)+2, 0x95)
+            and table(data, h.constant_start, vacant)[1] == (0x20000000, 0x20000000, 0),
+            "Unexpected visitor card allocation")
+    set_flag, clear_flag = call(identity+0xb0, 3), call(record+0xb1, 3)
+    require(call(tell+0x51, 2) == gender and clear_flag == set_flag+0x12
+            and call(record+9, 3) == call(record+0x20, 3) == set_flag
+            and variable(call(question+0xe, 1)+0x14, 0x95) == variable(copy+0x19, 0x95),
+            "Unexpected visitor card update")
+    first = {tell, record, follow, gender, question, copy, ask, category, birthday, goodbye, save_answer,
+             call(gender+0x15, 1), call(tell+0xf), call(tell+0x16, 1), call(tell+0x7b, 2),
+             call(tell+0xaa, 1), call(tell+0xd9), call(ask+0x119, 2),
+             call(birthday+0x3e, 2), call(birthday+0xed), call(birthday+0x117),
+             call(goodbye+0x61, 2), set_flag, clear_flag}
+    # E9BE asks for the month and day and checks them together. 1CE0
+    # stores month and day from the year-2000 calendar before the reply.
+    select_date, encode_date = call(birthday+0x63, 1), call(birthday+0x9b, 3)
+    first.update({select_date, call(select_date+0x319, 2), encode_date, call(encode_date+0x36, 1),
+                  call(birthday+0xba, 1), call(goodbye+0x1c, 2), call(goodbye+0x2e, 3),
+                  call(goodbye+0x48, 1)})
+    return first | {lookup, conflict, call(entry+0x9a), resume, idle, finish, clear, visit, greeting, call(greeting+0xb, 1),
             identity, choices, owner, name, call(identity+2), call(owner+7), call(owner+0x1a),
             call(identity+0x6b), call(name+7), call(identity+0x42)}
 

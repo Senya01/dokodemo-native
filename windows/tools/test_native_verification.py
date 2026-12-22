@@ -28,6 +28,33 @@ def minimal_logs():
 
 
 class JournalTests(unittest.TestCase):
+    def test_guest_registration_and_retry_require_the_same_answer(self):
+        lines = ["Question actor 0 stage 0 visit 0 choices 4 lines 6 ASC 345",
+                 "Timed introduction actor 0 ticks 3721 actions 14 idle 15 banners closed",
+                 "Question actor 0 stage 0 visit 1 choices 1 lines 2 ASC 370",
+                 "Question slot actor 0 stage 0 prepared 1 fields 140 unchanged cards 100"]
+        for reply, count in (("already", 7), ("date", 10), ("private", 7)):
+            lines += [f"First visitor actor 0 reply {reply} choices {count} lines 20 mentions 5 "
+                      "updates 1 resumed 3672 contacts 1 ASC 408",
+                      "Name conflict actor 0 row 601 editor 390 messages 2 referrals 1 reopened 494",
+                      "Visitor retry actor 0 choices 2 owner mentions 2 ASC 371",
+                      "Restored guest actor 0 unchanged cards 100",
+                      f"Verified actor 0 visitor reply {reply} across two six-file saves"]
+        log, name = "\n".join(lines), "game-toro-visitors"
+        result = measurements(name, log)
+        self.assertEqual((result["registrations"], result["visitor_choices"], result["name_mentions"]), (3, 24, 15))
+        self.assertEqual((result["visitor_lines"], result["resumed_ticks"], result["system_saves"]), (60, 11016, 7))
+        self.assertEqual((result["retry_restarts"], result["unchanged_cards_after_retry"]), (3, 300))
+        for old, new in (("actor 0", "actor 1"), ("prepared 1", "prepared 0"), (lines[0], ""),
+                         ("idle 15", "idle 14"), ("already", "private"), ("date choices 10", "date choices 7"),
+                         ("mentions 5", "mentions 0"), ("lines 20", "lines 0"), ("updates 1", "updates 2"),
+                         ("resumed 3672", "resumed 3600"), ("contacts 1", "contacts 0"), ("ASC 408", "ASC 0"),
+                         ("row 601", "row 699"), ("reopened 494", "reopened 390"), ("messages 2", "messages 3"),
+                         ("referrals 1", "referrals 0"), ("cards 100", "cards 99"), (lines[7], ""),
+                         (lines[10], lines[10]+"\n"+lines[10]), (lines[-1], ""), (lines[-1], lines[8])):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                measurements(name, log.replace(old, new, 1))
+
     def test_questions_require_the_old_card_and_two_empty_saves(self):
         lines = ["Timed script ticks 3679 draws 28 boundary 0 motions 17",
                  "Timed script ticks 3754 draws 28 boundary 1 motions 17",

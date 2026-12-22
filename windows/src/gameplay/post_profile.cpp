@@ -1376,6 +1376,11 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                   profile->actor>=1 && !talk.scheduled_room_event_active() && !talk.waiting_for_introduction()
                       ? std::nullopt : std::optional<bool>(pending_input == RoomInputEvent::during_action), rng,
                   secondary_actor && secondary_actor->command_ready());
+        if (talk.TakeVisitorContact()) {
+            if (const auto boundary=topics.RecordVisitorContact(minute))
+                conversation.Boundary(boundary);
+            else DepartureEvent("visitor-contact",{{"contacts",int(topics.total_contacts())}});
+        }
         if (const auto meeting=talk.meeting_request()) UpdateMeeting(*meeting,buttons,minute);
         if (talk.scheduled_room_event_active() && talk.answer_interactive() && !answer_was_ready)
             DepartureEvent("scheduled-room-choice", {{"count",int(talk.answer_options().size())}});

@@ -588,6 +588,53 @@ def meeting_measurements(name, output):
             "activity_returns": 3, "saved_contacts": 2, "save_files": 6}
 
 
+def visitor_retry(log, name, actor, row):
+    messages = 3 if actor in (2, 4) else 2
+    conflict = re.fullmatch(rf"Name conflict actor {actor} row {row} editor ([1-9]\d*) messages {messages} "
+                            rf"referrals {messages-1} reopened ([1-9]\d*)", next(log, ""))
+    require(conflict and int(conflict[1]) < int(conflict[2]) < 6000, f"Invalid visitor retry in {name}")
+    require(re.fullmatch(rf"Visitor retry actor {actor} choices 2 owner mentions 2 ASC [1-9]\d*", next(log, "")),
+            f"Missing player reply after a visitor retry in {name}")
+    return messages
+
+
+def visitor_measurements(name, output):
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-visitors" for a in actors}, f"Unknown visitor actor in {name}")
+    actor = actors.index(name.split("-")[1])
+    log = iter(line for line in output.splitlines() if line.startswith(
+        ("Question actor ", "Question slot actor ", "Timed introduction ", "First visitor ",
+         "Name conflict ", "Visitor retry ", "Restored guest ", "Verified actor ")))
+    for visit, count in enumerate((4, 1)):
+        if visit:
+            wait = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
+                                r"idle (\d+) banners closed", next(log, ""))
+            require(wait and 3600 < int(wait[1]) < 6000 and int(wait[2])+1 == int(wait[3]),
+                    f"Missing invitation before the visitor in {name}")
+        require(re.fullmatch(rf"Question actor {actor} stage 0 visit {visit} choices {count} "
+                             r"lines [1-9]\d* ASC [1-9]\d*", next(log, "")),
+                f"Missing birthday setup step {visit} in {name}")
+    require(next(log, "") == f"Question slot actor {actor} stage 0 prepared 1 fields 140 unchanged cards 100",
+            f"Missing initial question in {name}")
+    lines = mentions = waiting = 0
+    for reply, count in (("already", 7), ("date", 10), ("private", 7)):
+        first = re.fullmatch(rf"First visitor actor {actor} reply {reply} choices {count} lines ([1-9]\d*) "
+                             r"mentions ([1-9]\d*) updates 1 resumed (\d+) contacts 1 ASC [1-9]\d*", next(log, ""))
+        require(first and 3600 < int(first[3]) < 6000, f"Missing completed {reply} answer in {name}")
+        lines += int(first[1])
+        mentions += int(first[2])
+        waiting += int(first[3])
+        visitor_retry(log, name, actor, 601)
+        require(next(log, "") == f"Restored guest actor {actor} unchanged cards 100" and
+                next(log, "") == f"Verified actor {actor} visitor reply {reply} across two six-file saves",
+                f"Missing restored {reply} answer in {name}")
+    require(next(log, None) is None, f"Unexpected extra visitor event in {name}")
+    return {"registrations": 3, "birthday_dates": 1, "other_replies": 2, "visitor_choices": 24,
+            "visitor_lines": lines, "name_mentions": mentions, "resumed_ticks": waiting,
+            "counted_contacts": 3, "name_retries": 3, "unchanged_cards_after_retry": 300,
+            "system_saves": 7, "retry_restarts": 3}
+
+
 def question_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-first-questions" for a in actors}, f"Unknown question actor in {name}")
@@ -636,12 +683,8 @@ def question_measurements(name, output):
                 f"Wrong question table after stage {stage} of {name}")
     require(next(log, "") == f"Verified actor {actor} birthday question across three saves and two restarts",
             f"Missing question result in {name}")
-    messages = 3 if actor in (2, 4) else 2
-    conflict = re.fullmatch(rf"Name conflict actor {actor} row 699 editor ([1-9]\d*) messages {messages} "
-                            rf"referrals {messages-1} reopened ([1-9]\d*)", next(log, ""))
-    require(conflict and int(conflict[1]) < int(conflict[2]) < 6000, f"Invalid visitor retry in {name}")
-    require(re.fullmatch(rf"Visitor retry actor {actor} choices 2 owner mentions 2 ASC [1-9]\d*", next(log, ""))
-            and next(log, "") == f"Visitor fixture actor {actor} unchanged cards 100"
+    messages = visitor_retry(log, name, actor, 699)
+    require(next(log, "") == f"Visitor fixture actor {actor} unchanged cards 100"
             and next(log, None) is None, f"Missing or repeated duplicate name result in {name}")
     return {"custom_questions": 1, "room_visits": 8, "answers": 25, "messages": lines,
             "owner_replies": 3, "entered_owner_names": 1, "blank_names": 1, "retry_delay": int(retry[2])-int(retry[1]),
@@ -745,6 +788,8 @@ def measurements(name, output):
         return solar_measurements(output)
     if name.endswith("-scene-jobs"):
         return activity_measurements(name, output)
+    if name.endswith("-visitors"):
+        return visitor_measurements(name, output)
     if name.endswith("-first-questions"):
         return question_measurements(name, output)
     if name.endswith("-friends-menu"):

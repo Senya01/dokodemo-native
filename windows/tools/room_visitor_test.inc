@@ -1,0 +1,170 @@
+// Leave the profile clock alone. The fixture supplies minute 4 and visits
+// the player's birthday question with a first-time visitor named A.
+enum class BirthdayReply { already, date, private_answer };
+
+BirthdayReply VisitorReply(std::string_view value) {
+    if(value=="already") return BirthdayReply::already;
+    if(value=="date") return BirthdayReply::date;
+    if(value=="private") return BirthdayReply::private_answer;
+    throw std::invalid_argument("Unknown birthday reply");
+}
+
+void CheckVisitorCard(const dokodemo::gameplay::RoomSaveOwners& state,BirthdayReply reply) {
+    const auto& guest=state.dictionary.children.at(0).children.at(601).children.at(0).children;
+    const auto minute=state.day_words[1].children.at(0).word+724;
+    const bool dated=reply==BirthdayReply::date;
+    // 10E24 releases bit 0 and marks this as a first visit. The birthday
+    // uses 1999 for the unknown year and the leap year 2000 to enter a day.
+    Require(guest.size()==30 && guest[0].word==0x20000d24 && guest[1].text=="A" &&
+            guest[2].text=="A" && guest[3].word==0x20000001 && guest[4].word==0x20000000 &&
+            guest[5].word==(minute-0x10000000) && guest[6].word==guest[5].word &&
+            guest[7].word==0x20000004 && guest[8].word==0x20000002 &&
+            guest[9].word==0x20000006 && guest[12].word==0x20000002 &&
+            guest[18].word==0x20007383 && guest[20].word==0x20000001 &&
+            guest[23].word==(dated?0x29990229u:0u) && guest[29].word==0x20000001,
+            "Missing saved identity, visit count or birthday");
+    const auto& questions=state.questions.children.at(0).children;
+    const auto& answer=questions.at(0).children.at(0).children;
+    const auto& next=questions.at(1).children.at(0).children;
+    const std::string expected=dated ? "2\x8c\x8e" "29\x93\xfa" :
+        reply==BirthdayReply::already ? "\x82\xe0\x82\xa4 \x82\xa8\x82\xb5\x82\xa6\x82\xbd" :
+                                        "\x83\x71\x83\x7e\x83\x63\x85\x40";
+    Require(answer.at(0).word==0x20200414 && answer.at(1).word==0x20000259 &&
+            answer.at(2).word==minute && answer.at(3).text=="\x92\x61\x90\xb6\x93\xfa" &&
+            answer.at(4).text==expected && answer.at(5).word==guest[23].word && !answer.at(6).word &&
+            next.at(0).word==0x2020040a && !next.at(1).word && next.at(2).word==minute,
+            "Missing answer for visitor 601 or the next question");
+}
+
+int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::path& input,std::string_view mode) {
+    using namespace dokodemo::gameplay;
+    const auto reply=VisitorReply(mode);
+    const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
+    const auto actor=saved.profile.ReadProfile().actor;
+    const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+    const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
+    const auto& prior=owners.dictionary.children.at(0).children;
+    Require(!prior.at(601).children.at(0).children.at(0).word &&
+            owners.questions.children.at(0).children.at(0).children.at(0).children.at(0).word==0x2020040a,
+            "Expected the first guest and a pending birthday question");
+    auto clock=saved.profile.SavedAt();
+    clock[1]=0;
+    clock[2]=4;
+    clock[3]=12;
+    ResumeDayRoom run(game,saved,clock);
+    run.keyboard=std::make_unique<TitleRenderer>();
+    std::string error;
+    if(!run.keyboard->LoadSoftkey(game/"assets/game/title",error)) throw std::runtime_error(error);
+    run.Start(day,day);
+    const auto activity=run.room.activity_snapshot().serial;
+    const auto next=run.room.conversation_snapshot().serial+1;
+    run.OpenMenu();
+    for(unsigned n=0;n<3;++n) run.Key(0x40);
+    Require(run.room.teaching_snapshot().menu_cursor==4,"Friends row was not selected");
+    run.Key(0x2000); run.Rest(30);
+    run.Key(0x2000);
+    struct Choice { unsigned count,cursor; std::string label; };
+    std::vector<Choice> menu{
+        {3,0,"\x82\xb2\x8f\xd0\x89\xee \x8e\x6e\x82\xdf\x82\xe9"},
+        {2,0,"\x82\xcd\x82\xb6\x82\xdf\x82\xc4\x82\xcc\x90\x6c"},
+        {2,0,"\x8f\x97"},
+        {2,1,"\x89\xbd\x82\xa9\x82\xc8\x81\x48"}
+    };
+    if(reply==BirthdayReply::date) {
+        menu.push_back({3,0,"\x82\xa2\x82\xa2\x82\xe6"});
+        menu.push_back({12,1,"2\x8c\x8e"});
+        menu.push_back({29,28,"29"});
+        menu.push_back({2,0,"\x82\xbb\x82\xa4"});
+    } else if(reply==BirthdayReply::already) {
+        menu.push_back({3,2,"\x82\xe0\x82\xa4 \x82\xa8\x82\xb5\x82\xa6\x82\xbd"});
+    } else {
+        menu.push_back({3,1,"\x83\x71\x83\x7e\x83\x63\x85\x40"});
+    }
+    menu.push_back({2,1,"\x82\xa8\x82\xb5\x82\xa6\x82\xc8\x82\xa2"});
+    menu.push_back({2,1,"\x83\x6f\x83\x43\x83\x6f\x83\x43"});
+    unsigned waiting=0,press=0,editor=0,last=0;
+    unsigned asked=0,lines=0,mentions=0,updates=0,resumed=0;
+    bool complete=false,visible=false;
+    for(unsigned tick=1;tick<=12000;++tick) {
+        const auto view=run.room.conversation_snapshot();
+        if(view.boundary_pc) throw std::runtime_error("Visitor stopped at "+std::to_string(view.boundary_pc));
+        Require(view.serial==next && view.argument==2,"Visitor lost the room controller");
+        for(const auto& event:run.room.departure_events())
+            if(std::string_view(event.name)=="visitor-contact") {
+                Require(asked==menu.size() && !updates,"Unexpected visitor count update");
+                ++updates;
+            }
+        if(view.word_entry_interactive) {
+            Require(asked==2 && !editor && !view.introduction_navigation && view.introduction_title,
+                    "Unexpected name editor for visitor");
+            editor=tick;
+            const auto tap=[&](unsigned key){ run.Step(); run.Step(key); run.Step(); };
+            tap(0x10); tap(0x20); tap(0x20);
+            run.Rest(4);
+            tap(0x20);
+            tap(0x2000); run.Rest(4); tap(0x2000);
+            tap(0x8000); tap(0x8000);
+            Require(run.room.teaching_snapshot().written=="A","Name entry did not match visitor");
+            tap(0x8000);
+            continue;
+        }
+        if(view.introduction_navigation && !view.message_pc) {
+            if(updates) ++resumed;
+            if(++waiting==12) {
+                press=tick;
+                run.Step(0x2000);
+                continue;
+            }
+        }
+        if(view.message_revealed && view.message_pc!=last && !view.displayed_lines.empty()) {
+            last=view.message_pc;
+            ++lines;
+            visible|=SpeechPanelDrawn(run);
+            for(const auto& use:view.word_operands)
+                if(use.row==601 && use.field==1 && use.length==1) {
+                    Require(view.message.find("A\x82\xb3\x82\xf1")!=std::string::npos,"Wrong visitor name in speech");
+                    ++mentions;
+                }
+        }
+        if(view.option_count) {
+            Require(asked<menu.size(),"Too many visitor questions");
+            const auto& choice=menu[asked++];
+            if(choice.count!=view.option_count || view.displayed_options.at(choice.cursor)!=choice.label)
+                throw std::runtime_error("Unexpected option at visitor choice "+std::to_string(asked));
+            if(choice.count==29) for(unsigned i=0;i<29;++i)
+                Require(view.displayed_options.at(i)==std::to_string(i+1),"Incorrect day list");
+            for(unsigned n=0;n<choice.cursor;++n) run.Key(0x40);
+            run.Key(0x2000);
+            Require(run.room.conversation_snapshot().chosen_option==int(choice.cursor)+1,
+                    "The introduction did not accept the requested option");
+            continue;
+        }
+        if(view.completed) {
+            complete=true;
+            break;
+        }
+        run.Step();
+    }
+    Require(complete && visible && press && editor>press && asked==menu.size() && lines && mentions &&
+            updates==1 && resumed>3600 && !run.room.conversation_snapshot().introduction_title,
+            "Visitor did not finish, resume the invitation or close the menu");
+    run.Until([&]{
+        const auto current=run.room.activity_snapshot();
+        return current.serial>activity && current.started_command.has_value();
+    },"Room activity did not resume after the introduction");
+    const auto command=*run.room.activity_snapshot().started_command;
+    run.Save();
+    const auto actual=DecodeRetailUtilityRequest(ReadRetailSlot(game/"savedata"/"UCJS10002000"),RetailSaveProfile{});
+    const auto after=RoomSaveOwners::FromActorGraph(actual.actor);
+    CheckVisitorCard(after,reply);
+    Require(after.contact_count.children.at(0).word==owners.contact_count.children.at(0).word+1,
+            "First visitor was not one counted contact");
+    for(unsigned i=600;i<700;++i)
+        if(i!=601) Require(EncodeKscSaveGraph(prior.at(i).children.at(0))==
+                           EncodeKscSaveGraph(after.dictionary.children.at(0).children.at(i).children.at(0)),
+                           "Visitor changed a different card");
+    std::cout<<"First visitor actor "<<actor<<" reply "<<mode<<" choices "<<asked<<" lines "<<lines
+             <<" mentions "<<mentions<<" updates "<<updates<<" resumed "<<resumed<<" contacts 1 ASC "
+             <<command<<std::endl;
+    return 0;
+}

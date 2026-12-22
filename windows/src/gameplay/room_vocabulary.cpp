@@ -258,6 +258,32 @@ unsigned RoomVocabulary::ReceiveFriendCard(const KscSaveValue& row) {
     return *target;
 }
 
+unsigned RoomVocabulary::IntroduceVisitor(std::string_view name,int minute) {
+    // NEKO 10D42 and 1360 use the first NIL flags cell in G3151. A
+    // received card and a visitor entered locally have different owners.
+    Require(started_ && !pending_ && !name.empty() && rows_.size()==700,"Invalid visitor registration");
+    unsigned target=700;
+    for(unsigned row=600;row<700;++row) {
+        if(HasField(row,1)) Require(FieldText(row,1)!=name,"Visitor already in the notebook");
+        if(target==700 && !HasField(row,0)) target=row;
+    }
+    Require(target>600 && target<700 && !HasField(target,1),"No vacant visitor card");
+    const auto reading=NameReading(name);
+    auto fields=RefreshWordReading(0x104,name,reading); // 154B(row,256)
+    if((fields.flags&0x1000) && NameReading(reading)==reading) fields.flags|=0x2000;
+    WriteNumber(target,0,fields.flags);
+    WriteText(target,1,std::string(name));
+    WriteText(target,2,reading);
+    WriteNumber(target,3,fields.character_count);
+    WriteNumber(target,4,0);
+    WriteNumber(target,5,minute);
+    WriteNumber(target,6,minute);
+    WriteNumber(target,7,4);
+    WriteNumber(target,8,2);
+    if(fields.reading_index) WriteNumber(target,18,*fields.reading_index);
+    return target;
+}
+
 KscSaveValue RoomVocabulary::QuestionSaveTable() const {
     auto result=Table(question_slots);
     for(unsigned i=0;i<question_slots;++i) {
@@ -524,6 +550,10 @@ std::string_view RoomVocabulary::FieldText(unsigned id,unsigned field) const {
 
 void RoomVocabulary::WriteNumber(unsigned id,unsigned field,std::optional<int> value) {
     Require(!pending_ && field!=1 && field!=2 && field!=13,"Invalid vocabulary numeric write");
+    if(id>600 && (field==20 || field==23 || field==29)) {
+        friend_tails_.at(id-600).at(field-19)={value?Integer(*value):0,{},{}};
+        return;
+    }
     rows_.at(id).fields.at(field)=value?Integer(*value):0;
 }
 
