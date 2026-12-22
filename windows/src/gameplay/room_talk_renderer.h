@@ -5,6 +5,7 @@
 namespace dokodemo::gameplay {
 struct RoomSpeechPlacement {
     float center_x=0,center_y=0,tail_x=0;
+    unsigned style=0;
 };
 struct RoomTextLine {
     std::string cp932;

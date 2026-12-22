@@ -1,4 +1,5 @@
-"""Package the one-note sounds used by the room motions in this build."""
+"""Package the motion effects and simultaneous outing cue for the room player."""
+from array import array
 from pathlib import Path
 import hashlib
 import struct
@@ -7,7 +8,29 @@ import sys
 from audio_prepare import inspect_sgd
 from iso_reader import Region, require
 from model_formats import parse_dak
-from package_title_effects import one_note
+from package_title_effects import decode_note, one_note
+
+
+def outing_cue(data, info, sequence):
+    # 12A8E calls 1ED8(1,5,96). Both ports begin on the same tick, with no
+    # wait or loop. Keep the two pitches and mix before live user gain.
+    commands = sequence["disassembly"]["commands"]
+    require(len(commands) == 7 and commands[-1]["operation"] == "end",
+            "Unexpected outing sound timeline")
+    notes = [decode_note(data, info, commands[i:i+3], 3200, sequence["index"]) for i in (0, 3)]
+    rate = max(hz for _, hz, _ in notes)
+    level = sum(volume for _, _, volume in notes)
+    require(rate == 44100 and 0 < level <= 4096, "Invalid outing sound mix")
+    frames = max((len(pcm)*rate + hz - 1)//hz for pcm, hz, _ in notes)
+    mixed = [0] * frames
+    for pcm, hz, volume in notes:
+        for frame in range(frames):
+            source, fraction = divmod(frame * hz, rate)
+            if source >= len(pcm):
+                break
+            following = pcm[source+1] if source+1 < len(pcm) else 0
+            mixed[frame] += volume * ((rate-fraction)*pcm[source] + fraction*following)
+    return array("h", (sample // (rate*level) for sample in mixed)), rate, level
 
 
 def motion_sounds(mesh):
@@ -47,6 +70,7 @@ def room_effects(iso, files):
         if bank == 5:
             selected = {(0, index) for index in range(15)}  # SE_SYS dry notes for live Options gain.
             selected.add((1, 8))  # 89942 -> 1ED8 -> GAME73 during the scheduled room event.
+            selected.add((1, 5))  # 12A8E -> GAME73 while away.
             # 88F8 sends actor 5's motion requests to SE_SYS as well.
             selected.update(secondary_sounds)
         else:
@@ -68,11 +92,16 @@ def room_effects(iso, files):
                 # All five actors use the louder group 4 note in the timed
                 # room motion. Group 3 note 25 has its own, lower level.
                 controller_level = 3520 if (group, index) == (4, 25) else 3200
-            elif group == 2 and index in (0, 1):
+            elif group == 2 and index in (0, 1, 8):
                 controller_level = 3840  # SE_SYS notes selected by KURO's DAKs.
+            elif group == 4 and index in (9, 10):
+                controller_level = 3200
             else:
                 controller_level = 3520
-            pcm, rate, level = one_note(data, info, seq, controller_level)
+            if (bank, group, index) == (5, 1, 5):
+                pcm, rate, level = outing_cue(data, info, seq)
+            else:
+                pcm, rate, level = one_note(data, info, seq, controller_level)
             if sys.byteorder == "big":
                 pcm.byteswap()
             entries.append(struct.pack("<6I", bank, group, index, rate, level, len(pcm)) + pcm.tobytes())

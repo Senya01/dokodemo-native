@@ -540,6 +540,16 @@ void RoomVocabulary::RestoreRelationGroupCounter(const KscSaveValue& ref) {
     next_relation_group_=value.word & 0x0fffffffu;
 }
 
+void RoomVocabulary::SetOutingRelationGroup(int group) {
+    // 12D9 writes the value of the last equality test before each 11B0 lookup.
+    auto& groups=conditions_.at(0x2811);
+    Require(!pending_ && groups.size()==1 && groups.front().size()==3,
+            "Invalid outing relation conditions");
+    auto& term=groups.front().back();
+    Require(term.field==10 && term.op==0,"Invalid outing relation field");
+    term.arg=Integer(group);
+}
+
 void RoomVocabulary::LinkWordGroup(unsigned source_row,unsigned target_row) {
     Require(!pending_, "Cannot link rows during a dictionary selection");
     auto& source=rows_.at(source_row).fields[10];

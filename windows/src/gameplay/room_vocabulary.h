@@ -24,6 +24,7 @@ public:
     KscSaveValue RelationGroupCounter() const;
     void RestoreRelationGroupCounter(const KscSaveValue& ref);
     void LinkWordGroup(unsigned source_row,unsigned target_row);
+    void SetOutingRelationGroup(int group);
     KscSaveValue QuestionSaveTable() const; // 8D34A, G58DF
     RoomVocabulary WithSaveTables(const KscSaveValue& dictionary,const KscSaveValue& questions) const;
     void RestoreSaveTables(const KscSaveValue& dictionary,const KscSaveValue& questions);

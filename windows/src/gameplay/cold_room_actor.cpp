@@ -357,7 +357,7 @@ bool ColdRoomActor::Parameter(uint32_t key, uint32_t value) {
         lamp_write_ = light_;
         return true;
     case 10:
-        if (value > 7)
+        if (value > 13)
             return false;
         scene_pair_ = int(value);
         return true;

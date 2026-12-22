@@ -2,6 +2,7 @@
 #include "game/verify_startup_room.h"
 #include "room_greeting_check.h"
 #include "gameplay/post_profile.h"
+#include "gameplay/title_effects.h"
 #include "gameplay/retail_save_slot.h"
 #include "gameplay/retail_slot_files.h"
 #include "gameplay/room_save_owners.h"
@@ -113,6 +114,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "roof_scene_test.inc"
 #include "room_day_resume_test.inc"
 #include "room_continuity_test.inc"
+#include "room_away_timer_test.inc"
 #include "room_night_test.inc"
 #include "room_final_day_test.inc"
 #include "room_toro_stay_test.inc"
@@ -2061,6 +2063,12 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_location_lesson_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==5 && std::string_view(argv[2])=="--session-away-threshold")
+        return CheckAwayTimer(argv[1],argv[3],std::stoul(argv[4]),true);
+    if(argc==5 && std::string_view(argv[2])=="--session-away-delivery")
+        return CheckAwayTimer(argv[1],argv[3],std::stoul(argv[4]),false);
+    if(argc==5 && std::string_view(argv[2])=="--session-away-cold")
+        return CheckAwayLoad(argv[1],argv[3],std::stoul(argv[4]));
     if (argc==3 && std::string_view(argv[2])=="--timed-actions") {
         FirstActivityPhase();
         CheckSleepControls();

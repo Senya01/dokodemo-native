@@ -488,11 +488,13 @@
           "tiles": [
             "room-inventory",
             "room-discard",
-            "room-trade-mark"
+            "room-trade-mark",
+            "room-outing"
           ],
-          "expect": "Check the active slot, placement and storage, discard confirm and decline, gift marking and filtering.",
+          "expect": "Check placement, storage, both discard answers, marking and filtering. On the roof, decline a lesson or choose a gift. Check the visitor, trip home and the item in the same slot after restarting.",
           "tests": [
-            "game-inventory-actions"
+            "game-inventory-actions",
+            "game-toro-outing-gifts"
           ]
         },
         {

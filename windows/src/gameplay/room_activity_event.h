@@ -87,6 +87,7 @@ class RoomActivityEvent {
     unsigned last_location_check() const { return location_check_; }
     void Enqueue(std::optional<unsigned> current_topic) { pending_callbacks_.Enqueue(current_topic); }
     void HomeInvitationReturned();
+    void OutingGiftReturned();
     unsigned FinishConversation(std::uint32_t minute, bool count_contact = true);
     // Scheduled events and the other actors have their own topic dispatchers.
     unsigned FinishExternalContact(std::uint32_t minute, bool count_contact);
@@ -108,7 +109,7 @@ class RoomActivityEvent {
     // false return. A topic or a missing dictionary input remains with its owner.
     RoomEventSelection ResumeAfterEmptyWordLookup(recovered::RngNativeOwner& rng);
   private:
-    enum class Stage { unloaded, introduction, idle, greeting, queued, penultimate, word, calendar, day, fallback, terminal, direct_menu };
+    enum class Stage { unloaded, introduction, idle, greeting, queued, penultimate, word, calendar, day, day_group, fallback, terminal, direct_menu };
     Stage stage_ = Stage::unloaded;
     RoomTopicTable::Actor actor_ = RoomTopicTable::Actor::toro;
     RoomTopicTable topic_table_;

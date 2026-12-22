@@ -11,7 +11,8 @@ from iso_reader import Region
 
 
 def check(game: Path, executable: Path, inventory: bool, title=False, fallback_all=False, answers=None, quiz=None,
-          catalog=None, invitation=None, sleep=None, categories=None, readings=None, rumors=None):
+          catalog=None, invitation=None, sleep=None, categories=None, readings=None, rumors=None,
+          outing_gifts=False):
     data = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     assets = game / "assets/game"
     with TemporaryDirectory(prefix="dokodemo-xft-") as temporary:
@@ -24,6 +25,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         args = [assets, font, temporary] if inventory else [assets / ("title" if title else "post-profile"), font]
         if fallback_all:
             args.append("--fallback-all")
+        if outing_gifts:
+            args.append("--outing-gifts")
         if answers is not None:
             args.extend(["--fallback-answers", str(answers)])
         if quiz:
@@ -56,6 +59,7 @@ if __name__ == "__main__":
     parser.add_argument("--title", action="store_true")
     roster = parser.add_mutually_exclusive_group()
     roster.add_argument("--fallback-all", action="store_true")
+    roster.add_argument("--outing-gifts", action="store_true")
     roster.add_argument("--fallback-answers", type=int, choices=range(5))
     roster.add_argument("--quiz-answers", choices=("zero", "seeded"))
     roster.add_argument("--catalog", type=int, choices=range(5))
@@ -67,4 +71,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     check(args.game.resolve(), args.executable.resolve(), args.inventory, args.title, args.fallback_all,
           args.fallback_answers, args.quiz_answers, args.catalog, args.invitation, args.sleep, args.categories,
-          args.readings, args.rumors)
+          args.readings, args.rumors, args.outing_gifts)

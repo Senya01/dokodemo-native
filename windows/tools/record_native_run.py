@@ -228,8 +228,60 @@ def location_measurements(name, output):
             "home_lessons": 1, "cold_entries": 3, "saved_slots": 2}
 
 
+def gift_measurements(name, output):
+    # The script cases and room processes exercise different paths. In the
+    # latter, the slot and timer must survive the next cold inventory visit.
+    require(name == "game-toro-outing-gifts", f"Unexpected gift test {name}")
+    prefixes = ("Room effects ", "Gift draw ", "Input outing count ", "Away scene ",
+                "Learned ", "Contact 3 topic ", "After answer ", "Opened slot ",
+                "DOKODEMO_NULL_PCM", "Roof 89b85", "After reward ", "Bag ",
+                "Restored gift ", "Toro outing gift ")
+    lines = iter(line for line in output.splitlines() if line.startswith(prefixes))
+
+    def take(expression):
+        match = re.fullmatch(expression, next(lines, ""))
+        require(match, f"Missing or reordered gift observation for {name} ({expression})")
+        return match
+
+    take("Room effects 4 present, dual note 50416 frames matched before SE gain")
+    cases = ((0, 1, 1, 2, 0, 112), (34, 2, 1, 2, 0, 117), (35, 1, 0, 1, 2, 112),
+             (69, 2, 0, 1, 2, 117), (35, 2, 0, 2, 0, 117), (69, 1, 0, 2, 0, 112),
+             (70, 1, 0, 2, 0, 112), (99, 2, 0, 2, 0, 117),
+             (0, 1, 1, 1, 0, -1), (70, 1, 0, 2, 0, 18))
+    for draw, answer, editors, options, linked, item in cases:
+        take(f"Gift draw {draw} answer {answer} editors {editors} choices {options} "
+             f"linked {linked} returns 1 item {item}")
+    for choice, item in enumerate((None, 112, 117)):
+        take(r"Input outing count 19 clock \d+ interval 5 places 4096")
+        if choice:
+            take(r"Learned 163 category 7 serial 1 bytes 2 ASC [1-9]\d*")
+            take(r"Learned 164 category 11 serial 2 bytes 2 ASC [1-9]\d*")
+        take("Away scene 12")
+        if not choice:
+            take(r"Contact 3 topic 12c61 last [0-9a-f]+ messages [1-9]\d* answers 1 editors 1 completed 1 frame \d+")
+            take(r"After answer 0 saved meter 18 interval 5 home ASC [1-9]\d*")
+            continue
+        take("DOKODEMO_NULL_PCM_V1")
+        take(f"Opened slot 1 gift {item} rows 2")
+        take(f"Roof 89b85 to 12c61 answer {choice} switches 6 panels 6 "
+             "visitor commands 9 host reaction 87 cue 1 home 1")
+        clock = take(rf"After answer {choice} saved meter 1 interval (\d+) home ASC [1-9]\d*")
+        require(30 <= int(clock[1]) <= 299, "Wrong return interval")
+        take(rf"After reward {item} meter 1 gift date \d{{8}} text lengths [1-9]\d*/[1-9]\d*")
+        take("Bag 2 row 0 gift 107 category 1")
+        take(f"Bag 2 row 1 gift {item} category 1")
+        take(rf"Restored gift {item} in slot 1 home ASC [1-9]\d*")
+    take("Toro outing gift completed both answers, two cold inventory visits and one declined lesson")
+    require(next(lines, None) is None, "Duplicate outing observations")
+    return {"script_cases": len(cases), "linked_paths": 2, "cancelled_lessons": 1,
+            "deliveries": 2, "visitor_commands": 18, "speaker_panels": 12,
+            "two_note_frames": 50416, "cold_visits": 2}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name.endswith("-outing-gifts"):
+        return gift_measurements(name, output)
     if name.endswith("-location-lesson"):
         return location_measurements(name, output)
     if name.endswith("-rumors"):

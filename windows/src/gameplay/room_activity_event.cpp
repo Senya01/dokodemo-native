@@ -314,6 +314,19 @@ void RoomActivityEvent::HomeInvitationReturned() {
     home_offer_mode_.reset();
 }
 
+void RoomActivityEvent::OutingGiftReturned() {
+    if (pending_topic_!=0x12c61 || stage_!=Stage::day_group)
+        throw std::logic_error("No selected outing gift has returned");
+    // 89BC9 reads the location again. 12C8A can already have taken us home.
+    const auto destination=location_.current_destination_id ? location_.current_destination_id() : location_.descriptor_id;
+    if (destination) {
+        outing_timer_start_=CurrentMinute();
+        outing_interval_=5;
+        outing_count_=outing_threshold-3;
+    }
+    stage_=Stage::terminal;
+}
+
 unsigned RoomActivityEvent::FinishConversation(std::uint32_t minute, bool count_contact) {
     if (stage_ == Stage::direct_menu) {
         // These selected menu scripts return to 8E023 -> 8D932(false).
@@ -549,7 +562,7 @@ RoomEventSelection RoomActivityEvent::Continue(recovered::RngNativeOwner& rng) {
         if (date.topic_pc) return date;
     }
     if (stage_ == Stage::day) {
-        stage_ = Stage::fallback;
+        stage_ = Stage::day_group;
         // 89E97 reads the actual descriptor's integer ID (not its kind).
         // A nonzero ID calls 89B85; it does not try the two home procedures.
         if(!location_.transfer_minute || !*location_.transfer_minute) {
@@ -572,11 +585,14 @@ RoomEventSelection RoomActivityEvent::Continue(recovered::RngNativeOwner& rng) {
                     const bool short_interval=rng.NextC3234()%5==0;
                     outing_interval_=(short_interval?30u:60u)+rng.NextC3234()%(short_interval?31u:240u);
                     outing_count_=0; outing_timer_start_=minute_;
-                    stage_=Stage::terminal;
-                    return Boundary(0x12c61); // receives CT243F[1][0], the current kind
+                    pending_topic_=0x12c61;
+                    return Routine(*pending_topic_);
                 }
             }
         }
+    }
+    if (stage_ == Stage::day_group) {
+        stage_ = Stage::fallback;
         if (auto topic=SelectDayGroup(rng); topic.topic_pc) {
             pending_topic_=topic.topic_pc;
             return topic;

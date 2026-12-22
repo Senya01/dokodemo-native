@@ -90,6 +90,8 @@ public:
     void EnterWithoutIntroduction() { phase_=Phase::done; }
     unsigned SelectHomeInvitation(unsigned mode,unsigned period,recovered::RngNativeOwner& rng);
     bool BeginHomeInvitation();
+    bool BeginOutingGift(RoomInventory& inventory);
+    void BindOutingGiftReturn(std::function<void()> callback) { outing_gift_return_=std::move(callback); }
     void BindHomeInvitationReturn(std::function<void()> callback) { home_invitation_return_=std::move(callback); }
     struct ScriptHostValue {
         enum class Tag { nil,truth,integer,calendar_time,vector,code,string };
@@ -145,6 +147,8 @@ public:
     bool room_attention_return() const { return attention_return_; }
     unsigned cols() const { return columns_; }
     unsigned rows() const { return rows_; }
+    bool secondary_speaker() const { return message_secondary_; }
+    unsigned message_style() const { return message_style_; }
     RoomFallbackList& fallback_list() { return fallback_list_; }
     const RoomFallbackList& fallback_list() const { return fallback_list_; }
     RoomRumors& rumors() { return rumors_; }
@@ -391,6 +395,9 @@ private:
     int instruction_cost_=1;
     std::map<unsigned,std::vector<Value>> outing_tables_;
     std::function<void()> home_invitation_return_;
+    std::function<void()> outing_gift_return_;
+    RoomInventory* outing_inventory_=nullptr;
+    Value outing_gift_row_;
     unsigned home_invitation_mode_=0,home_invitation_id_=0;
     std::map<unsigned,unsigned> eligibility_words_;
     std::map<unsigned,Value> outing_script_cells_;
@@ -459,7 +466,8 @@ private:
     std::array<unsigned,2> answer_held_{};
     bool answer_close_=false,ordinary_=false,ordinary_return_=false,ordinary_rejected_=false;
     bool attention_=false,attention_return_=false;
-    unsigned columns_=9,rows_=4;
+    unsigned columns_=9,rows_=4,message_style_=0;
+    bool message_secondary_=false;
     enum class RandomUse { rumor_pick,rumor_replace,value,word,fallback,trait,repeated_trait,phrase,procedure,array_reference };
     unsigned pending_procedure_list_=0,pending_procedure_arguments_=0;
     RandomUse random_use_=RandomUse::value;

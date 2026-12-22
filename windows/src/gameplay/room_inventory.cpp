@@ -88,16 +88,24 @@ int RoomInventory::AwardGiftOnDate(unsigned actor,unsigned choice,std::string_vi
     const int row=int(empty-slots_.begin());
     // 3161 reads the catalogue property, 31B5 substitutes both strings and
     // 304E copies the constructed row into the first vacancy and stamps its date.
-    RoomInventoryItem item;
-    item.slot = row;
-    item.fields = {integer | gift.id, string_tag, string_tag, gift.property,
-                   integer | (date & 0x0fffffffu), integer, 0, 0, 0, integer};
-    item.name = WithGiver(gift.name,nickname);
-    item.description = WithGiver(gift.description,nickname);
-    RefreshView(item);
-    *empty = std::move(item);
-    Rebuild();
+    StoreOutingGift(row,gift.id,gift.property & 0x0fffffffu,date,
+                    WithGiver(gift.name,nickname),WithGiver(gift.description,nickname));
     return row;
+}
+
+void RoomInventory::StoreOutingGift(int slot,unsigned id,unsigned property,std::uint32_t date,
+                                    std::string name,std::string description) {
+    if(!loaded_ || slot<0 || slot>=slot_count || slots_[slot].id>=0 || id>=208 || property>2)
+        throw std::logic_error("Invalid gift delivery");
+    RoomInventoryItem item;
+    item.slot=slot;
+    item.fields={integer | id, string_tag, string_tag, integer | property,
+                 integer | (date & 0x0fffffffu), integer, 0, 0, 0, integer};
+    item.name=std::move(name);
+    item.description=std::move(description);
+    RefreshView(item);
+    slots_[slot]=std::move(item);
+    Rebuild();
 }
 
 namespace {

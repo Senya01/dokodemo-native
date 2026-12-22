@@ -157,6 +157,7 @@ struct RoomCameraState {
     enum class Mode { wide, approaching, close, retreating };
     Mode mode = Mode::wide;
     float wide_target_x = 0;
+    bool paired = false;
 
     static float FovForY(float y) {
         // 79D8 chooses between the four entries of this actor's PH1 curve.
@@ -175,7 +176,8 @@ struct RoomCameraState {
         return 30.f;
     }
 
-    void Move(const std::array<float, 2> &point, bool request, bool return_wide = false) {
+    void Move(const std::array<float, 2> &point, bool request, bool return_wide = false,
+              bool pair_request = false) {
         if (return_wide && (mode == Mode::approaching || mode == Mode::close)) {
             // 234F8 -> 7844 records the current pose and samples the
             // wide horizontal clamp once before reversing the interpolation.
@@ -186,12 +188,15 @@ struct RoomCameraState {
             ratio = 1.f;
             mode = Mode::retreating;
         }
-        if (request && mode == Mode::wide) {
+        if (pair_request || (request && mode == Mode::wide)) {
             // GAME44(1) -> 2352C -> 7844 captures the existing wide camera.
             from_x = x;
             from_z = z;
             from_fov = fov;
-            target_fov = FovForY(point[1]);
+            paired=pair_request;
+            // GAME44(2) -> 23544 sets +B3 and restarts the interpolation.
+            // 7B1C reads two depth keys at DATA+D20 for a shared view.
+            target_fov = paired ? 28.f-6.f*std::clamp(point[1]/1200.f,0.f,1.f) : FovForY(point[1]);
             ratio = 0;
             mode = Mode::approaching;
         }
@@ -207,7 +212,7 @@ struct RoomCameraState {
             ratio += 1.f / ((2.f / 3.f) * 30.f);
             if (ratio > 1.f) {
                 ratio = 1.f;
-                if (fov <= target_fov)
+                if (paired || fov <= target_fov)
                     mode = Mode::close;
             }
         } else if (mode == Mode::retreating) {
@@ -222,7 +227,8 @@ struct RoomCameraState {
                     mode = Mode::wide;
             }
         } else {
-            x = std::nearbyint(.95f * x + .05f * point[0]);
+            // 809C -> 82F4 offsets the held two-character view for Toro.
+            x = std::nearbyint(.95f * x + .05f * (point[0] - (paired ? 400.f : 0.f)));
         }
     }
 };
@@ -654,6 +660,7 @@ bool PostProfile::Load(const std::filesystem::path &game_directory, const Accept
         return false;
     }
     room.talk.BindHomeInvitationReturn([owner=&room] { owner->topics.HomeInvitationReturned(); });
+    room.talk.BindOutingGiftReturn([owner=&room] { owner->topics.OutingGiftReturned(); });
     room.save_profile.EnterFirstDayRoom(profile.actor);
     room.profile = room.save_profile.ReadProfile();
     return true;
@@ -965,7 +972,8 @@ void PostProfile::Data::AdvanceFarewell() {
 
 void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner& rng) {
     const auto& flow = conversation.snapshot();
-    if (!flow.running || (flow.argument != 3 && flow.argument != 4 && flow.topic_pc != 0x12f39)) return;
+    if (!flow.running || (flow.argument != 3 && flow.argument != 4 &&
+                          flow.topic_pc != 0x12f39 && flow.topic_pc != 0x12c61)) return;
     if ((flow.argument == 3 || flow.topic_pc == 0x12f39) && talk.outing_descriptor() && descriptor_serial != flow.serial) {
         const auto& d = *talk.outing_descriptor();
         DepartureEvent("selected", {{"index",int(d.destination)},{"kind",int(d.kind)},{"row",int(d.word)},
@@ -1031,6 +1039,11 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
     light_time = clock[3]*216000 + clock[2]*3600 + clock[1]*60;
     motion_effects.Clear();
     scene = *request;
+    if(!scene && flow.topic_pc==0x12c61) {
+        secondary_visible=false;
+        secondary_actor.reset();
+        camera={};
+    }
     if (!scene && named) BindHomeModels();
     scene_music = bank;
     report_view = true;
@@ -1365,6 +1378,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         }
         friends_banner.Step();
         for (const auto selection : talk.TakeScheduledActorSelections()) {
+            if (scene && conversation.snapshot().topic_pc==0x12c61 && !secondary_visible)
+                LoadScheduledCompanion();
             if (!secondary_actor) throw std::logic_error("Scheduled actor selection has no secondary actor");
             secondary_visible=true; // GAME37 writes the secondary model's visibility byte on either selection.
             DepartureEvent("scheduled-actor-selection", {{"record",int(selection)}});
@@ -1619,7 +1634,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     if (pair>=0) room_objects.Select(unsigned(pair));
     if (!scheduled_camera_held)
         camera.Move(actor.position(), actor.zoom_requested() || conversation.close_camera() || scheduled_camera==1u,
-                    return_wide || departure_wide || conversation.wide_camera() || scheduled_camera==0u);
+                    return_wide || departure_wide || conversation.wide_camera() || scheduled_camera==0u,
+                    scheduled_camera==2u);
     departure_wide = false;
     const auto view = RoomCamera(camera.x, camera.z, camera.fov);
     const unsigned seasonal_clip = actor.light_on() ? 11 : 4 + season;
@@ -1671,10 +1687,14 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     if (profile && talk.visible()) {
         if (!font)
             throw std::runtime_error("Missing room conversation font");
-        const auto xy = actor.position();
+        if(talk.secondary_speaker() && (!secondary_visible || !secondary_actor))
+            throw std::runtime_error("Missing secondary room speaker");
+        const auto& speaker=talk.secondary_speaker() ? *secondary_actor : actor;
+        const auto xy = speaker.position();
         RoomSpeechPlacement placement;
+        placement.style=talk.message_style();
         std::array<float, 3> body;
-        if (!actor.SpeechAnchor(body))
+        if (!speaker.SpeechAnchor(body))
             throw std::runtime_error("Missing room conversation actor anchor");
         if (!RoomTalkRenderer::Project(view, camera.fov, body, {xy[0], xy[1], 0}, placement, talk.rows()))
             throw std::runtime_error("Room conversation anchor projection failed");
@@ -1794,6 +1814,7 @@ void PostProfile::Data::OpenTopic(const RoomEventSelection& selection) {
         conversation.Play(*selection.topic_pc);
         const bool started = *selection.topic_pc == 0x8dba ? talk.BeginTeaching()
                            : *selection.topic_pc == 0x12f39 ? talk.BeginHomeInvitation()
+                           : *selection.topic_pc == 0x12c61 ? talk.BeginOutingGift(inventory)
                            : talk.BeginOrdinaryTopic(selection);
         if (!started) conversation.Boundary(*selection.topic_pc);
     } else if (selection.finished) {

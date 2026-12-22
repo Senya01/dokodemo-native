@@ -3,7 +3,7 @@
 <rect x="0" y="0" width="930" height="933" fill="#0d141c"/>
 <g font-family='Segoe UI, Arial, sans-serif'>
 <text x="14" y="25" font-size="19" fill="#edf3f8">Native port map</text>
-<text x="916" y="24" font-size="12" fill="#aec6db" text-anchor="end">Windows x64 Release  ·  Source 1f510e6383  ·  Run 64a435e713</text>
+<text x="916" y="24" font-size="12" fill="#aec6db" text-anchor="end">Windows x64 Release  ·  Needs recheck</text>
 <text x="14" y="48" font-size="15" fill="#edf3f8">Implementations · 68/68 basic or better · 1/68 byte-exact</text>
 <rect x="14" y="58" width="9" height="9" fill="#39b873"/>
 <text x="28" y="66" font-size="11" fill="#edf3f8">Basic</text>
@@ -100,7 +100,7 @@
 <g data-layer="implementation" data-status="basic"><title>Card exchange</title><rect x="521" y="157" width="13" height="13" fill="#39b873"/></g>
 <g data-layer="implementation" data-status="basic"><title>Gift exchange</title><rect x="536" y="157" width="13" height="13" fill="#39b873"/></g>
 <g data-layer="implementation" data-status="basic"><title>Playing shiritori</title><rect x="551" y="157" width="13" height="13" fill="#39b873"/></g>
-<text x="14" y="202" font-size="15" fill="#edf3f8">Windows requirements · 51/60 passed</text>
+<text x="14" y="202" font-size="15" fill="#edf3f8">Windows requirements · needs recheck</text>
 <rect x="14" y="212" width="9" height="9" fill="#39b873"/>
 <text x="28" y="220" font-size="11" fill="#edf3f8">Passed</text>
 <rect x="232" y="212" width="9" height="9" fill="#738292"/>
@@ -111,98 +111,98 @@
 <text x="682" y="220" font-size="11" fill="#edf3f8">Needs recheck</text>
 <rect x="14" y="229" width="294" height="49" fill="#1b242c"/>
 <text x="22" y="246" font-size="12" fill="#edf3f8">Platform and package</text>
-<text x="300" y="246" font-size="11" fill="#a9bdce" text-anchor="end">3/4</text>
-<g data-layer="acceptance" data-status="passed"><title>Startup and shutdown</title><rect x="22" y="253" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Package integrity and portability</title><rect x="37" y="253" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Suspend and resume logic</title><rect x="52" y="253" width="13" height="13" fill="#39b873"/></g>
+<text x="300" y="246" font-size="11" fill="#a9bdce" text-anchor="end">0/4</text>
+<g data-layer="acceptance" data-status="unverified"><title>Startup and shutdown</title><rect x="22" y="253" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Package integrity and portability</title><rect x="37" y="253" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Suspend and resume logic</title><rect x="52" y="253" width="13" height="13" fill="#efbe60"/></g>
 <g data-layer="acceptance" data-status="blocked"><title>Windows desktop integration</title><rect x="67" y="253" width="13" height="13" fill="#738292"/></g>
 <rect x="317" y="229" width="294" height="49" fill="#1b242c"/>
 <text x="325" y="246" font-size="12" fill="#edf3f8">Graphics, motion and UI</text>
-<text x="603" y="246" font-size="11" fill="#a9bdce" text-anchor="end">8/9</text>
-<g data-layer="acceptance" data-status="passed"><title>Framebuffer and display</title><rect x="325" y="253" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Opening sequence</title><rect x="340" y="253" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Title interface</title><rect x="355" y="253" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Fonts and dialogue</title><rect x="370" y="253" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Geometry and lighting</title><rect x="385" y="253" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Rigs and motion</title><rect x="400" y="253" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>KSC and DAK effects</title><rect x="415" y="253" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Camera and occlusion</title><rect x="430" y="253" width="13" height="13" fill="#39b873"/></g>
+<text x="603" y="246" font-size="11" fill="#a9bdce" text-anchor="end">0/9</text>
+<g data-layer="acceptance" data-status="unverified"><title>Framebuffer and display</title><rect x="325" y="253" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Opening sequence</title><rect x="340" y="253" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Title interface</title><rect x="355" y="253" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Fonts and dialogue</title><rect x="370" y="253" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Geometry and lighting</title><rect x="385" y="253" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Rigs and motion</title><rect x="400" y="253" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>KSC and DAK effects</title><rect x="415" y="253" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Camera and occlusion</title><rect x="430" y="253" width="13" height="13" fill="#efbe60"/></g>
 <g data-layer="acceptance" data-status="blocked"><title>Materials, frame boundaries and scenes</title><rect x="445" y="253" width="13" height="13" fill="#738292"/></g>
 <rect x="620" y="229" width="294" height="49" fill="#1b242c"/>
 <text x="628" y="246" font-size="12" fill="#edf3f8">Input and accessibility</text>
-<text x="906" y="246" font-size="11" fill="#a9bdce" text-anchor="end">2/3</text>
-<g data-layer="acceptance" data-status="passed"><title>Layout, input edges and focus</title><rect x="628" y="253" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Menu and editor input</title><rect x="643" y="253" width="13" height="13" fill="#39b873"/></g>
+<text x="906" y="246" font-size="11" fill="#a9bdce" text-anchor="end">0/3</text>
+<g data-layer="acceptance" data-status="unverified"><title>Layout, input edges and focus</title><rect x="628" y="253" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Menu and editor input</title><rect x="643" y="253" width="13" height="13" fill="#efbe60"/></g>
 <g data-layer="acceptance" data-status="blocked"><title>Physical controller</title><rect x="658" y="253" width="13" height="13" fill="#738292"/></g>
 <rect x="14" y="287" width="294" height="49" fill="#1b242c"/>
 <text x="22" y="304" font-size="12" fill="#edf3f8">Audio</text>
-<text x="300" y="304" font-size="11" fill="#a9bdce" text-anchor="end">3/4</text>
-<g data-layer="acceptance" data-status="passed"><title>Decoder and native worker</title><rect x="22" y="311" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Music and events</title><rect x="37" y="311" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Queues and voices</title><rect x="52" y="311" width="13" height="13" fill="#39b873"/></g>
+<text x="300" y="304" font-size="11" fill="#a9bdce" text-anchor="end">0/4</text>
+<g data-layer="acceptance" data-status="unverified"><title>Decoder and native worker</title><rect x="22" y="311" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Music and events</title><rect x="37" y="311" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Queues and voices</title><rect x="52" y="311" width="13" height="13" fill="#efbe60"/></g>
 <g data-layer="acceptance" data-status="blocked"><title>Mixing and full event catalog</title><rect x="67" y="311" width="13" height="13" fill="#738292"/></g>
 <rect x="317" y="287" width="294" height="49" fill="#1b242c"/>
 <text x="325" y="304" font-size="12" fill="#edf3f8">Game loop and KSC</text>
-<text x="603" y="304" font-size="11" fill="#a9bdce" text-anchor="end">3/4</text>
-<g data-layer="acceptance" data-status="passed"><title>Activity, clocks and wait cancellation</title><rect x="325" y="311" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Ordinary topics for all five characters</title><rect x="340" y="311" width="13" height="13" fill="#39b873"/></g>
+<text x="603" y="304" font-size="11" fill="#a9bdce" text-anchor="end">0/4</text>
+<g data-layer="acceptance" data-status="unverified"><title>Activity, clocks and wait cancellation</title><rect x="325" y="311" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Ordinary topics for all five characters</title><rect x="340" y="311" width="13" height="13" fill="#efbe60"/></g>
 <g data-layer="acceptance" data-status="blocked"><title>Special and alternate KSC paths</title><rect x="355" y="311" width="13" height="13" fill="#738292"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Room objects and options</title><rect x="370" y="311" width="13" height="13" fill="#39b873"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Room objects and options</title><rect x="370" y="311" width="13" height="13" fill="#efbe60"/></g>
 <rect x="620" y="287" width="294" height="49" fill="#1b242c"/>
 <text x="628" y="304" font-size="12" fill="#edf3f8">Language, words and diary</text>
-<text x="906" y="304" font-size="11" fill="#a9bdce" text-anchor="end">4/5</text>
-<g data-layer="acceptance" data-status="passed"><title>Learning and reusing a word</title><rect x="628" y="311" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Keyboards and reading edits</title><rect x="643" y="311" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Conversion and query history</title><rect x="658" y="311" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Notebook and diary</title><rect x="673" y="311" width="13" height="13" fill="#39b873"/></g>
+<text x="906" y="304" font-size="11" fill="#a9bdce" text-anchor="end">0/5</text>
+<g data-layer="acceptance" data-status="unverified"><title>Learning and reusing a word</title><rect x="628" y="311" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Keyboards and reading edits</title><rect x="643" y="311" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Conversion and query history</title><rect x="658" y="311" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Notebook and diary</title><rect x="673" y="311" width="13" height="13" fill="#efbe60"/></g>
 <g data-layer="acceptance" data-status="blocked"><title>Vocabulary categories and limits</title><rect x="688" y="311" width="13" height="13" fill="#738292"/></g>
 <rect x="14" y="345" width="294" height="49" fill="#1b242c"/>
 <text x="22" y="362" font-size="12" fill="#edf3f8">Inventory, menus and travel</text>
-<text x="300" y="362" font-size="11" fill="#a9bdce" text-anchor="end">4/5</text>
-<g data-layer="acceptance" data-status="passed"><title>Inventory lifecycle</title><rect x="22" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Home menu</title><rect x="37" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Roof and return</title><rect x="52" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Travel resources</title><rect x="67" y="369" width="13" height="13" fill="#39b873"/></g>
+<text x="300" y="362" font-size="11" fill="#a9bdce" text-anchor="end">0/5</text>
+<g data-layer="acceptance" data-status="unverified"><title>Inventory lifecycle</title><rect x="22" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Home menu</title><rect x="37" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Roof and return</title><rect x="52" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Travel resources</title><rect x="67" y="369" width="13" height="13" fill="#efbe60"/></g>
 <g data-layer="acceptance" data-status="blocked"><title>Travel by character and season</title><rect x="82" y="369" width="13" height="13" fill="#738292"/></g>
 <rect x="317" y="345" width="294" height="49" fill="#1b242c"/>
 <text x="325" y="362" font-size="12" fill="#edf3f8">Days, characters and endings</text>
-<text x="603" y="362" font-size="11" fill="#a9bdce" text-anchor="end">10/10</text>
-<g data-layer="acceptance" data-status="passed"><title>Character selection and profile fields</title><rect x="325" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Toro and the first gift</title><rect x="340" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Robo&#x27;s calendar scenes</title><rect x="355" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Usagi&#x27;s calendar scenes</title><rect x="370" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Inu&#x27;s calendar scenes</title><rect x="385" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Kaeru&#x27;s calendar scenes</title><rect x="400" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Toro&#x27;s calendar state</title><rect x="415" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Toro, GAME37 and GAME75</title><rect x="430" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Scheduled letter (event 7)</title><rect x="445" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Departure and starting a new stay</title><rect x="460" y="369" width="13" height="13" fill="#39b873"/></g>
+<text x="603" y="362" font-size="11" fill="#a9bdce" text-anchor="end">0/10</text>
+<g data-layer="acceptance" data-status="unverified"><title>Character selection and profile fields</title><rect x="325" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Toro and the first gift</title><rect x="340" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Robo&#x27;s calendar scenes</title><rect x="355" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Usagi&#x27;s calendar scenes</title><rect x="370" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Inu&#x27;s calendar scenes</title><rect x="385" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Kaeru&#x27;s calendar scenes</title><rect x="400" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Toro&#x27;s calendar state</title><rect x="415" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Toro, GAME37 and GAME75</title><rect x="430" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Scheduled letter (event 7)</title><rect x="445" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Departure and starting a new stay</title><rect x="460" y="369" width="13" height="13" fill="#efbe60"/></g>
 <rect x="620" y="345" width="294" height="49" fill="#1b242c"/>
 <text x="628" y="362" font-size="12" fill="#edf3f8">Save and disk integrity</text>
-<text x="906" y="362" font-size="11" fill="#a9bdce" text-anchor="end">3/3</text>
-<g data-layer="acceptance" data-status="passed"><title>Save graph and slot format</title><rect x="628" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Saving from the room and restoring</title><rect x="643" y="369" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Atomic save and recovery</title><rect x="658" y="369" width="13" height="13" fill="#39b873"/></g>
+<text x="906" y="362" font-size="11" fill="#a9bdce" text-anchor="end">0/3</text>
+<g data-layer="acceptance" data-status="unverified"><title>Save graph and slot format</title><rect x="628" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Saving from the room and restoring</title><rect x="643" y="369" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Atomic save and recovery</title><rect x="658" y="369" width="13" height="13" fill="#efbe60"/></g>
 <rect x="14" y="403" width="294" height="49" fill="#1b242c"/>
 <text x="22" y="420" font-size="12" fill="#edf3f8">Meetings and minigames</text>
-<text x="300" y="420" font-size="11" fill="#a9bdce" text-anchor="end">5/6</text>
-<g data-layer="acceptance" data-status="passed"><title>Discovery, isolation and protocol</title><rect x="22" y="427" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Meeting offers and eligibility</title><rect x="37" y="427" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Friend card, notebook and save</title><rect x="52" y="427" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Gift exchange, cancellation and atomicity</title><rect x="67" y="427" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Shiritori match and exit</title><rect x="82" y="427" width="13" height="13" fill="#39b873"/></g>
+<text x="300" y="420" font-size="11" fill="#a9bdce" text-anchor="end">0/6</text>
+<g data-layer="acceptance" data-status="unverified"><title>Discovery, isolation and protocol</title><rect x="22" y="427" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Meeting offers and eligibility</title><rect x="37" y="427" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Friend card, notebook and save</title><rect x="52" y="427" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Gift exchange, cancellation and atomicity</title><rect x="67" y="427" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Shiritori match and exit</title><rect x="82" y="427" width="13" height="13" fill="#efbe60"/></g>
 <g data-layer="acceptance" data-status="blocked"><title>Two independent Windows hosts</title><rect x="97" y="427" width="13" height="13" fill="#738292"/></g>
 <rect x="317" y="403" width="294" height="49" fill="#1b242c"/>
 <text x="325" y="420" font-size="12" fill="#edf3f8">Integration paths</text>
-<text x="603" y="420" font-size="11" fill="#a9bdce" text-anchor="end">6/7</text>
-<g data-layer="acceptance" data-status="passed"><title>Actor readiness, input, frame and activity</title><rect x="325" y="427" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Startup, profile and room</title><rect x="340" y="427" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Conversation, vocabulary, notebook and save</title><rect x="355" y="427" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Menu, destination and return</title><rect x="370" y="427" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Save, date rollover, event and resave</title><rect x="385" y="427" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="acceptance" data-status="passed"><title>Meeting, game result and cold reload</title><rect x="400" y="427" width="13" height="13" fill="#39b873"/></g>
+<text x="603" y="420" font-size="11" fill="#a9bdce" text-anchor="end">0/7</text>
+<g data-layer="acceptance" data-status="unverified"><title>Actor readiness, input, frame and activity</title><rect x="325" y="427" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Startup, profile and room</title><rect x="340" y="427" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Conversation, vocabulary, notebook and save</title><rect x="355" y="427" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Menu, destination and return</title><rect x="370" y="427" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Save, date rollover, event and resave</title><rect x="385" y="427" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Meeting, game result and cold reload</title><rect x="400" y="427" width="13" height="13" fill="#efbe60"/></g>
 <g data-layer="acceptance" data-status="blocked"><title>Feature and transition inventory completeness</title><rect x="415" y="427" width="13" height="13" fill="#738292"/></g>
-<text x="14" y="472" font-size="15" fill="#edf3f8">Release tests · 153/153 passed · local inputs, silent and headless</text>
+<text x="14" y="472" font-size="15" fill="#edf3f8">Release tests · needs recheck · local inputs, silent and headless</text>
 <rect x="14" y="481" width="710" height="123" fill="#1b242c"/>
 <rect x="733" y="481" width="183" height="123" fill="#1b242c"/>
 <text x="82" y="497" font-size="11" fill="#aec6db" text-anchor="middle">Talk</text>
@@ -223,169 +223,170 @@
 <text x="652" y="497" font-size="11" fill="#aec6db" text-anchor="middle">Replies</text>
 <text x="690" y="497" font-size="11" fill="#aec6db" text-anchor="middle">Dreams</text>
 <text x="22" y="516" font-size="12" fill="#edf3f8">Toro</text>
-<g data-layer="test" data-status="passed"><title>game-toro-resume-talk · passed</title><rect x="76" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-resume-lesson · passed</title><rect x="114" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-lesson-categories · passed</title><rect x="152" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-reading-confirmation · passed</title><rect x="190" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-reading-resume · passed</title><rect x="228" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-location-lesson · passed</title><rect x="266" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-room-continuity · passed</title><rect x="304" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-catalog · passed</title><rect x="342" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-rumors · passed</title><rect x="380" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-room-night · passed</title><rect x="418" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-room-wake · passed</title><rect x="456" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-room-invitations · passed</title><rect x="494" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-room-letters · passed</title><rect x="532" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-ending · passed</title><rect x="570" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-answers · passed</title><rect x="608" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-invitation-answers · passed</title><rect x="646" y="505" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-toro-sleep-replies · passed</title><rect x="684" y="505" width="13" height="13" fill="#39b873"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-resume-talk · unverified</title><rect x="76" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-resume-lesson · unverified</title><rect x="114" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-lesson-categories · unverified</title><rect x="152" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-reading-confirmation · unverified</title><rect x="190" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-reading-resume · unverified</title><rect x="228" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-location-lesson · unverified</title><rect x="266" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-room-continuity · unverified</title><rect x="304" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-catalog · unverified</title><rect x="342" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-rumors · unverified</title><rect x="380" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-room-night · unverified</title><rect x="418" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-room-wake · unverified</title><rect x="456" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-room-invitations · unverified</title><rect x="494" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-room-letters · unverified</title><rect x="532" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-ending · unverified</title><rect x="570" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-answers · unverified</title><rect x="608" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-invitation-answers · unverified</title><rect x="646" y="505" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-sleep-replies · unverified</title><rect x="684" y="505" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="534" font-size="12" fill="#edf3f8">Robo</text>
-<g data-layer="test" data-status="passed"><title>game-robo-resume-talk · passed</title><rect x="76" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-resume-lesson · passed</title><rect x="114" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-lesson-categories · passed</title><rect x="152" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-reading-confirmation · passed</title><rect x="190" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-reading-resume · passed</title><rect x="228" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-location-lesson · passed</title><rect x="266" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-room-continuity · passed</title><rect x="304" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-catalog · passed</title><rect x="342" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-rumors · passed</title><rect x="380" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-room-night · passed</title><rect x="418" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-room-wake · passed</title><rect x="456" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-room-invitations · passed</title><rect x="494" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-room-letters · passed</title><rect x="532" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-ending · passed</title><rect x="570" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-answers · passed</title><rect x="608" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-invitation-answers · passed</title><rect x="646" y="523" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-sleep-replies · passed</title><rect x="684" y="523" width="13" height="13" fill="#39b873"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-resume-talk · unverified</title><rect x="76" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-resume-lesson · unverified</title><rect x="114" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-lesson-categories · unverified</title><rect x="152" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-reading-confirmation · unverified</title><rect x="190" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-reading-resume · unverified</title><rect x="228" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-location-lesson · unverified</title><rect x="266" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-room-continuity · unverified</title><rect x="304" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-catalog · unverified</title><rect x="342" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-rumors · unverified</title><rect x="380" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-room-night · unverified</title><rect x="418" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-room-wake · unverified</title><rect x="456" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-room-invitations · unverified</title><rect x="494" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-room-letters · unverified</title><rect x="532" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-ending · unverified</title><rect x="570" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-answers · unverified</title><rect x="608" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-invitation-answers · unverified</title><rect x="646" y="523" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-sleep-replies · unverified</title><rect x="684" y="523" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="552" font-size="12" fill="#edf3f8">Usagi</text>
-<g data-layer="test" data-status="passed"><title>game-usagi-resume-talk · passed</title><rect x="76" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-resume-lesson · passed</title><rect x="114" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-lesson-categories · passed</title><rect x="152" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-reading-confirmation · passed</title><rect x="190" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-reading-resume · passed</title><rect x="228" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-location-lesson · passed</title><rect x="266" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-room-continuity · passed</title><rect x="304" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-catalog · passed</title><rect x="342" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-rumors · passed</title><rect x="380" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-room-night · passed</title><rect x="418" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-room-wake · passed</title><rect x="456" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-room-invitations · passed</title><rect x="494" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-room-letters · passed</title><rect x="532" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-ending · passed</title><rect x="570" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-answers · passed</title><rect x="608" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-invitation-answers · passed</title><rect x="646" y="541" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-sleep-replies · passed</title><rect x="684" y="541" width="13" height="13" fill="#39b873"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-resume-talk · unverified</title><rect x="76" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-resume-lesson · unverified</title><rect x="114" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-categories · unverified</title><rect x="152" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-reading-confirmation · unverified</title><rect x="190" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-reading-resume · unverified</title><rect x="228" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-location-lesson · unverified</title><rect x="266" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-room-continuity · unverified</title><rect x="304" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-catalog · unverified</title><rect x="342" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-rumors · unverified</title><rect x="380" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-room-night · unverified</title><rect x="418" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-room-wake · unverified</title><rect x="456" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-room-invitations · unverified</title><rect x="494" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-room-letters · unverified</title><rect x="532" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-ending · unverified</title><rect x="570" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-answers · unverified</title><rect x="608" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-invitation-answers · unverified</title><rect x="646" y="541" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-sleep-replies · unverified</title><rect x="684" y="541" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="570" font-size="12" fill="#edf3f8">Inu</text>
-<g data-layer="test" data-status="passed"><title>game-inu-resume-talk · passed</title><rect x="76" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-resume-lesson · passed</title><rect x="114" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-lesson-categories · passed</title><rect x="152" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-reading-confirmation · passed</title><rect x="190" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-reading-resume · passed</title><rect x="228" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-location-lesson · passed</title><rect x="266" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-room-continuity · passed</title><rect x="304" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-catalog · passed</title><rect x="342" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-rumors · passed</title><rect x="380" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-room-night · passed</title><rect x="418" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-room-wake · passed</title><rect x="456" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-room-invitations · passed</title><rect x="494" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-room-letters · passed</title><rect x="532" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-ending · passed</title><rect x="570" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-answers · passed</title><rect x="608" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-invitation-answers · passed</title><rect x="646" y="559" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-sleep-replies · passed</title><rect x="684" y="559" width="13" height="13" fill="#39b873"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-resume-talk · unverified</title><rect x="76" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-resume-lesson · unverified</title><rect x="114" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-lesson-categories · unverified</title><rect x="152" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-reading-confirmation · unverified</title><rect x="190" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-reading-resume · unverified</title><rect x="228" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-location-lesson · unverified</title><rect x="266" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-room-continuity · unverified</title><rect x="304" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-catalog · unverified</title><rect x="342" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-rumors · unverified</title><rect x="380" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-room-night · unverified</title><rect x="418" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-room-wake · unverified</title><rect x="456" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-room-invitations · unverified</title><rect x="494" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-room-letters · unverified</title><rect x="532" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-ending · unverified</title><rect x="570" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-answers · unverified</title><rect x="608" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-invitation-answers · unverified</title><rect x="646" y="559" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-sleep-replies · unverified</title><rect x="684" y="559" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="588" font-size="12" fill="#edf3f8">Kaeru</text>
-<g data-layer="test" data-status="passed"><title>game-kaeru-resume-talk · passed</title><rect x="76" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-resume-lesson · passed</title><rect x="114" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-lesson-categories · passed</title><rect x="152" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-reading-confirmation · passed</title><rect x="190" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-reading-resume · passed</title><rect x="228" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-location-lesson · passed</title><rect x="266" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-room-continuity · passed</title><rect x="304" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-catalog · passed</title><rect x="342" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-rumors · passed</title><rect x="380" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-room-night · passed</title><rect x="418" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-room-wake · passed</title><rect x="456" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-room-invitations · passed</title><rect x="494" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-room-letters · passed</title><rect x="532" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-ending · passed</title><rect x="570" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-answers · passed</title><rect x="608" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-invitation-answers · passed</title><rect x="646" y="577" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-sleep-replies · passed</title><rect x="684" y="577" width="13" height="13" fill="#39b873"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-resume-talk · unverified</title><rect x="76" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-resume-lesson · unverified</title><rect x="114" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-categories · unverified</title><rect x="152" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-reading-confirmation · unverified</title><rect x="190" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-reading-resume · unverified</title><rect x="228" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-location-lesson · unverified</title><rect x="266" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-room-continuity · unverified</title><rect x="304" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-catalog · unverified</title><rect x="342" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-rumors · unverified</title><rect x="380" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-room-night · unverified</title><rect x="418" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-room-wake · unverified</title><rect x="456" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-room-invitations · unverified</title><rect x="494" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-room-letters · unverified</title><rect x="532" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-ending · unverified</title><rect x="570" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-answers · unverified</title><rect x="608" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-invitation-answers · unverified</title><rect x="646" y="577" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-sleep-replies · unverified</title><rect x="684" y="577" width="13" height="13" fill="#efbe60"/></g>
 <text x="741" y="499" font-size="12" fill="#edf3f8">Companions</text>
-<text x="908" y="499" font-size="11" fill="#aec6db" text-anchor="end">26/26</text>
-<g data-layer="test" data-status="passed"><title>game-inu-additional-outings · passed</title><rect x="741" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-introduction · passed</title><rect x="752" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-lesson-cancel · passed</title><rect x="763" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-lesson-film · passed</title><rect x="774" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-lesson-robot · passed</title><rect x="785" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inu-menu-save · passed</title><rect x="796" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-additional-outings · passed</title><rect x="807" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-introduction · passed</title><rect x="818" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-lesson-cancel · passed</title><rect x="829" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-lesson-film · passed</title><rect x="840" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-lesson-robot · passed</title><rect x="851" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-kaeru-menu-save · passed</title><rect x="862" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-additional-outings · passed</title><rect x="873" y="505" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-introduction · passed</title><rect x="741" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-lesson-cancel · passed</title><rect x="752" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-lesson-film · passed</title><rect x="763" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-lesson-robot · passed</title><rect x="774" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-robo-menu-save · passed</title><rect x="785" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-additional-outings · passed</title><rect x="796" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-introduction · passed</title><rect x="807" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-lesson-cancel · passed</title><rect x="818" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-lesson-film · passed</title><rect x="829" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-lesson-robot · passed</title><rect x="840" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-menu-save · passed</title><rect x="851" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-quiz-seeded · passed</title><rect x="862" y="516" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-usagi-quiz-zero · passed</title><rect x="873" y="516" width="9" height="9" fill="#39b873"/></g>
+<text x="908" y="499" font-size="11" fill="#aec6db" text-anchor="end">0/27</text>
+<g data-layer="test" data-status="unverified"><title>game-inu-additional-outings · unverified</title><rect x="741" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-introduction · unverified</title><rect x="752" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-lesson-cancel · unverified</title><rect x="763" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-lesson-film · unverified</title><rect x="774" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-lesson-robot · unverified</title><rect x="785" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-menu-save · unverified</title><rect x="796" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-additional-outings · unverified</title><rect x="807" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-introduction · unverified</title><rect x="818" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-cancel · unverified</title><rect x="829" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-film · unverified</title><rect x="840" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-robot · unverified</title><rect x="851" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-menu-save · unverified</title><rect x="862" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-additional-outings · unverified</title><rect x="873" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-introduction · unverified</title><rect x="884" y="505" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-lesson-cancel · unverified</title><rect x="741" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-lesson-film · unverified</title><rect x="752" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-lesson-robot · unverified</title><rect x="763" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-menu-save · unverified</title><rect x="774" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-outing-gifts · unverified</title><rect x="785" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-additional-outings · unverified</title><rect x="796" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-introduction · unverified</title><rect x="807" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-cancel · unverified</title><rect x="818" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-film · unverified</title><rect x="829" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-robot · unverified</title><rect x="840" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-menu-save · unverified</title><rect x="851" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-quiz-seeded · unverified</title><rect x="862" y="516" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-quiz-zero · unverified</title><rect x="873" y="516" width="9" height="9" fill="#efbe60"/></g>
 <text x="741" y="537" font-size="12" fill="#edf3f8">Game and platform</text>
-<text x="908" y="537" font-size="11" fill="#aec6db" text-anchor="end">34/34</text>
-<g data-layer="test" data-status="passed"><title>game-contact-to-save · passed</title><rect x="741" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-destination-scenes · passed</title><rect x="750" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-inventory-actions · passed</title><rect x="759" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-logo-sequence · passed</title><rect x="768" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-motion-effects · passed</title><rect x="777" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-named-outing-roofs · passed</title><rect x="786" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-named-outings · passed</title><rect x="795" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-native-framebuffer · passed</title><rect x="804" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-network-channel · passed</title><rect x="813" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-null-pcm · passed</title><rect x="822" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-out-and-back · passed</title><rect x="831" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-peer-card · passed</title><rect x="840" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-peer-gift · passed</title><rect x="849" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-peer-shiritori · passed</title><rect x="858" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-post-profile · passed</title><rect x="867" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-reading-editor · passed</title><rect x="876" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-readoption · passed</title><rect x="885" y="543" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-relocated-startup · passed</title><rect x="741" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-room-actor · passed</title><rect x="750" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-room-menus · passed</title><rect x="759" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-room-talk-roster · passed</title><rect x="768" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-room-talk-state · passed</title><rect x="777" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-room-television · passed</title><rect x="786" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-room-timed-actions · passed</title><rect x="795" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-room-vocabulary · passed</title><rect x="804" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-save-recovery · passed</title><rect x="813" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-seam-calendar · passed</title><rect x="822" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-seam-links · passed</title><rect x="831" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-starting-outings · passed</title><rect x="840" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-startup-audio · passed</title><rect x="849" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-startup-power · passed</title><rect x="858" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-startup-to-room · passed</title><rect x="867" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-title-transition · passed</title><rect x="876" y="552" width="7" height="7" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>game-word-conversion-history · passed</title><rect x="885" y="552" width="7" height="7" fill="#39b873"/></g>
+<text x="908" y="537" font-size="11" fill="#aec6db" text-anchor="end">0/34</text>
+<g data-layer="test" data-status="unverified"><title>game-contact-to-save · unverified</title><rect x="741" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-destination-scenes · unverified</title><rect x="750" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inventory-actions · unverified</title><rect x="759" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-logo-sequence · unverified</title><rect x="768" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-motion-effects · unverified</title><rect x="777" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-named-outing-roofs · unverified</title><rect x="786" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-named-outings · unverified</title><rect x="795" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-native-framebuffer · unverified</title><rect x="804" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-network-channel · unverified</title><rect x="813" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-null-pcm · unverified</title><rect x="822" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-out-and-back · unverified</title><rect x="831" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-peer-card · unverified</title><rect x="840" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-peer-gift · unverified</title><rect x="849" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-peer-shiritori · unverified</title><rect x="858" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-post-profile · unverified</title><rect x="867" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-reading-editor · unverified</title><rect x="876" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-readoption · unverified</title><rect x="885" y="543" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-relocated-startup · unverified</title><rect x="741" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-actor · unverified</title><rect x="750" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-menus · unverified</title><rect x="759" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-talk-roster · unverified</title><rect x="768" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-talk-state · unverified</title><rect x="777" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-television · unverified</title><rect x="786" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-timed-actions · unverified</title><rect x="795" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-vocabulary · unverified</title><rect x="804" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-save-recovery · unverified</title><rect x="813" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-seam-calendar · unverified</title><rect x="822" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-seam-links · unverified</title><rect x="831" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-starting-outings · unverified</title><rect x="840" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-startup-audio · unverified</title><rect x="849" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-startup-power · unverified</title><rect x="858" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-startup-to-room · unverified</title><rect x="867" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-title-transition · unverified</title><rect x="876" y="552" width="7" height="7" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-conversion-history · unverified</title><rect x="885" y="552" width="7" height="7" fill="#efbe60"/></g>
 <text x="741" y="575" font-size="12" fill="#edf3f8">Build and components</text>
-<text x="908" y="575" font-size="11" fill="#aec6db" text-anchor="end">8/8</text>
-<g data-layer="test" data-status="passed"><title>controller-input · passed</title><rect x="741" y="581" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>ksc_save_graph · passed</title><rect x="752" y="581" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>native-map-targets · passed</title><rect x="763" y="581" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>profile_date · passed</title><rect x="774" y="581" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>radial_wipe · passed</title><rect x="785" y="581" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>retail_savedata_envelope · passed</title><rect x="796" y="581" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>room_input_gate · passed</title><rect x="807" y="581" width="9" height="9" fill="#39b873"/></g>
-<g data-layer="test" data-status="passed"><title>room_word_reading · passed</title><rect x="818" y="581" width="9" height="9" fill="#39b873"/></g>
+<text x="908" y="575" font-size="11" fill="#aec6db" text-anchor="end">0/8</text>
+<g data-layer="test" data-status="unverified"><title>controller-input · unverified</title><rect x="741" y="581" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>ksc_save_graph · unverified</title><rect x="752" y="581" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>native-map-targets · unverified</title><rect x="763" y="581" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>profile_date · unverified</title><rect x="774" y="581" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>radial_wipe · unverified</title><rect x="785" y="581" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>retail_savedata_envelope · unverified</title><rect x="796" y="581" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>room_input_gate · unverified</title><rect x="807" y="581" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>room_word_reading · unverified</title><rect x="818" y="581" width="9" height="9" fill="#efbe60"/></g>
 <text x="14" y="624" font-size="15" fill="#edf3f8">Source inventory · static coverage</text>
 <rect x="14" y="634" width="9" height="9" fill="#39b873"/>
 <text x="28" y="642" font-size="11" fill="#edf3f8">Branch or ID check present</text>

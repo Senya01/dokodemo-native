@@ -601,7 +601,7 @@
           "id": "room-inventory",
           "status": "basic",
           "title": "Inventory and placement",
-          "detail": "The flow covers a real gift, inspection, placement, storage, cancel and reopening.",
+          "detail": "Inspect, place, store and discard items. A roof visit can add a second gift. The test reopens the bag in a fresh process for each choice and checks that a full inventory keeps its contents.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_inventory.cpp",
@@ -647,7 +647,7 @@
           "id": "room-outing",
           "status": "basic",
           "title": "Roof outing and return",
-          "detail": "Toro starts an autonomous activity on the roof. Both the return menu and the game clock can bring him back to a new activity at home.",
+          "detail": "Toro can return home through the menu, on the clock or with a gift after Kuro visits. The roof gift test checks both choices and a cancelled word lesson.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_menu.cpp",

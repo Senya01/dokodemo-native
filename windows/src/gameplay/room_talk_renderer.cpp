@@ -51,9 +51,13 @@ bool RoomTalkRenderer::DrawMessage(const RoomSpeechPlacement& p,float appearance
     // region, 16D40 keeps it inside the room's UI viewport (right edge 448).
     const int width=16*int(columns),height=18*int(rows);
     const float half_w=.5f*width*appearance,half_h=.5f*height*appearance;
-    if (p.center_x< -half_w || p.center_x>480.f+half_w ||
+    // 166C0..166FC and D88C4 choose the left panel independently of
+    // the actor. 168A4 and 169E4 select the two DIALOG material keys.
+    if(p.style>1) return false;
+    const float cx=p.center_x-(p.style ? 248.f : 0.f);
+    if (cx< -half_w || cx>480.f+half_w ||
         p.center_y< -half_h || p.center_y>272.f+half_h) return true;
-    const float left=std::clamp(p.center_x,half_w,448.f-half_w)-half_w;
+    const float left=std::clamp(cx,half_w,448.f-half_w)-half_w;
     const float top=std::clamp(p.center_y,half_h,272.f-half_h)-half_h;
     float tail_anchor_x=0,tail_anchor_y=0;
     auto visit=[&](unsigned node,int x,int y) {
@@ -65,12 +69,13 @@ bool RoomTalkRenderer::DrawMessage(const RoomSpeechPlacement& p,float appearance
     // this mode's yellow panel materials, while 26 owns the text callback.
     // 97B18 writes root 0's actual position, replacing its (-14,-14)
     // template key. Its child 26 supplies the text inset after scaling.
-    if (!dialog_.Draw(0,{{0,1},{1,int((rows-1)*10+columns),true}},vram,offset,
+    if (!dialog_.Draw(0,{{0,p.style ? 2 : 1},{1,int((rows-1)*10+columns),true}},vram,offset,
                       {left-240,top-136,appearance,appearance},visit,{{0,{},0.f,0.f}})) return false;
     if (appearance!=1.f) return true;
     // 169D8..16ADC clamps the tail to the bubble's original node 25 and
     // draws the separately bound HIGE (root 2, clip 3).
-    const float tail_x=std::clamp(p.tail_x-240.f+50.f,tail_anchor_x-240.f,tail_anchor_x-240.f+float(width-16));
-    return dialog_.Draw(2,{{3,1}},vram,offset,{tail_x,tail_anchor_y-136.f+float(height-18)});
+    const float anchor=tail_anchor_x-240.f+(p.style ? 8.f : 0.f);
+    const float tail_x=std::clamp(p.tail_x-240.f+(p.style ? -80.f : 50.f),anchor,anchor+float(width-16));
+    return dialog_.Draw(2,{{3,p.style ? 4 : 1}},vram,offset,{tail_x,tail_anchor_y-136.f+float(height-18)});
 }
 }

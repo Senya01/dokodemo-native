@@ -127,6 +127,46 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_outing_gifts_require_a_distinct_receipt_for_each_choice(self):
+        lines = ["Room effects 4 present, dual note 50416 frames matched before SE gain"]
+        for n, draw in enumerate((0, 34, 35, 69, 35, 69, 70, 99, 0, 70)):
+            choice = 2 if n in (1, 3, 4, 7) else 1
+            editors = int(n in (0, 1, 8))
+            linked = 2 if n in (2, 3) else 0
+            choices = 1 if linked or n == 8 else 2
+            item = (-1 if n == 8 else 18) if n >= 8 else (112 if choice == 1 else 117)
+            lines.append(f"Gift draw {draw} answer {choice} editors {editors} choices {choices} "
+                         f"linked {linked} returns 1 item {item}")
+        start = "Input outing count 19 clock 420 interval 5 places 4096"
+        lines.extend([start, "Away scene 12",
+                      "Contact 3 topic 12c61 last 7d5fa messages 4 answers 1 editors 1 completed 1 frame 3000",
+                      "After answer 0 saved meter 18 interval 5 home ASC 344"])
+        for choice, item in ((1, 112), (2, 117)):
+            lines.extend([start, "Learned 163 category 7 serial 1 bytes 2 ASC 342",
+                          "Learned 164 category 11 serial 2 bytes 2 ASC 407", "Away scene 12",
+                          "DOKODEMO_NULL_PCM_V1", f"Opened slot 1 gift {item} rows 2",
+                          f"Roof 89b85 to 12c61 answer {choice} switches 6 panels 6 "
+                          "visitor commands 9 host reaction 87 cue 1 home 1",
+                          f"After answer {choice} saved meter 1 interval 182 home ASC 344",
+                          f"After reward {item} meter 1 gift date 20261020 text lengths 8/48",
+                          "Bag 2 row 0 gift 107 category 1", f"Bag 2 row 1 gift {item} category 1",
+                          f"Restored gift {item} in slot 1 home ASC 371"])
+        lines.append("Toro outing gift completed both answers, two cold inventory visits and one declined lesson")
+        log = "\n".join(lines)
+        name = "game-toro-outing-gifts"
+        self.assertEqual(measurements(name, log)["cold_visits"], 2)
+        for before, after in (("draw 35", "draw 34"), ("50416", "50417"), ("linked 2", "linked 1"),
+                              ("meter 18", "meter 1"), ("interval 182", "interval 12"), ("12c61", "0"),
+                              ("PCM_V1", "PCM"), ("commands 9", "commands 10"), ("cue 1", "cue 0"),
+                              ("switches 6", "switches 5"), ("panels 6", "panels 5"),
+                              ("host reaction 87", "host reaction 39"),
+                              ("gift 117", "gift 112"), ("Restored gift 112", "Restored gift 117")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+        for bad in (log + "\n" + log, "\n".join(reversed(lines)), ""):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_rumor_binding_checks_reaction_set_returns_and_next_load(self):
         log = (
             "Actor 3 rumors 67b1c paths 960 reactions 6 consumed 960 partial refused 1\n"

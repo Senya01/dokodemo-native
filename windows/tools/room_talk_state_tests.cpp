@@ -1,4 +1,5 @@
 #include "gameplay/room_talk_state.h"
+#include "gameplay/room_inventory.h"
 #include "gameplay/boot_to_display.h"
 #include "gameplay/cold_room_actor.h"
 #include "script_vm.h"
@@ -4192,7 +4193,9 @@ void CheckOutingActorWait(gameplay::RoomTalkState& talk,const recovered::Package
     }
 }
 
-void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& font) {
+#include "room_outing_gift_test.inc"
+
+void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned gifts=0) {
     gameplay::AcceptedProfile profile{};
     profile.nickname.Assign("Toro");
     profile.player.Assign("Nana");
@@ -4262,6 +4265,8 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
     for(unsigned route=0;route<=6;++route) {
         const bool depart=route==6;
         const unsigned period=route%6;
+        if(gifts && depart && outing_gift_cases[gifts-1].prepared)
+            PrepareOutingGift(talk,font,false,outing_gift_cases[gifts-1].linked);
         Check(talk.BeginOuting(period),"Outing did not start");
         Check(!talk.BeginOuting(period),"Nested outing accepted");
         unsigned buttons=0, menus=0, draws=0;
@@ -4337,6 +4342,10 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
             Check(destination && place.scene==12 && place.descriptor_id==destination->destination &&
                   place.kind==12 && place.transfer_minute==12345678,
                   "Ordinary contact lost the selected roof or its transfer time");
+            if(gifts) {
+                CheckOutingGift(talk,font,dir.parent_path(),outing_gift_cases[gifts-1]);
+                return;
+            }
             Check(talk.BeginOutingReturn() && !talk.BeginOutingReturn(),"Roof return entry or nested entry");
             actors.clear(); unsigned home=0,restores=0,home_opens=0; bool home_message=false;
             for(unsigned tick=0;tick<16000 && !talk.finished();++tick) {
@@ -4435,6 +4444,13 @@ int main(int argc,char** argv) {
         Check(lease->data.size()>0x203c,"Missing font geometry");
         lease->known.resize(lease->data.size(),1);
         auto font=recovered::PackageStorage::Attach(lease,lease->data.size());
+        if(argc==4 && std::string_view(argv[3])=="--outing-gifts") {
+            for(unsigned trial=1;trial<=std::size(outing_gift_cases);++trial) {
+                std::cout<<"Trial "<<trial<<std::endl;
+                HomeOuting(argv[1],font,trial);
+            }
+            return 0;
+        }
         if (argc==5) {
             const std::string_view operation=argv[3], arg=argv[4];
             if (operation=="--quiz-answers") {

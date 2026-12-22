@@ -1,0 +1,147 @@
+// Start on the roof reached by the production outing code. The gift belongs to
+// this location and to this actor's vocabulary, not to the opening gift pool.
+void PrepareOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView& font,
+                       bool here=false,bool linked=false) {
+    auto teach=[&](const std::string& word,unsigned category,unsigned expected) {
+        std::vector<unsigned> messages,answers;
+        Check(talk.BeginTeaching(),"Prepare an outing word");
+        FinishTeaching(talk,font,word,word,{category},messages,answers);
+        const auto row=talk.learned_word_row();
+        Check(talk.finished() && talk.ordinary_source_return() && row && *row==expected,"Teaching return");
+        if(here) {
+            Check(std::count(answers.begin(),answers.end(),0x449d)==1 &&
+                  std::count(messages.begin(),messages.end(),0x44d0)==1 &&
+                  talk.vocabulary().HasField(*row,10) && talk.vocabulary().HasField(163,10) &&
+                  talk.vocabulary().FieldInt(*row,10)==talk.vocabulary().FieldInt(163,10),
+                  "The location question did not associate the learned word");
+        }
+    };
+    if(!here) teach("\x82\xdc\x82\xbf",7,163); // まち
+    if(here || !linked) teach("\x82\xb2\x82\xcd\x82\xf1",11,164); // ごはん
+    if(here) teach("\x82\xcd\x82\xc8",17,165); // はな
+}
+
+
+struct OutingGiftCase {
+    unsigned draw,answer;
+    bool prepared=true,linked=false,full=false;
+};
+
+constexpr OutingGiftCase outing_gift_cases[]{
+    {0,1},{34,2},                // the unrestricted word editor
+    {35,1,true,true},{69,2,true,true}, // the location's relation group
+    {35,2},{69,1},               // no group, use the location itself
+    {70,1},{99,2},
+    {0,1,false},                 // no suitable word, cancel the proposed lesson
+    {70,1,true,false,true},      // full bag
+};
+
+void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView& font,
+                     const std::filesystem::path& game,OutingGiftCase route) {
+    auto inventory=std::make_unique<gameplay::RoomInventory>();
+    std::string error;
+    if(!inventory->Load(game,error)) throw std::runtime_error(error);
+    Check(inventory->AwardGift(0,0,"Toro",2026,1,1)==0,"Expected opening inventory slot");
+    if(route.full) {
+        for(int i=1;i<gameplay::RoomInventory::slot_count;++i)
+            inventory->StoreOutingGift(i,18,0,0x0260101,"Existing","Kept");
+    }
+    const auto source=talk.outing_descriptor()->word;
+    if(route.linked) {
+        Check(source==163,"Expected the learned location");
+        PrepareOutingGift(talk,font,true,true);
+    }
+    unsigned returns=0;
+    talk.BindOutingGiftReturn([&]{++returns;});
+    Check(talk.BeginOutingGift(*inventory) && !talk.BeginOutingGift(*inventory),"Missing gift owner");
+    unsigned last=0,editors=0,answers=0,buttons=0,scenes=0,inventory_visits=0,gift_choices=0,preludes=0;
+    std::vector<unsigned> commands,seen,selections,host;
+    bool answered=false;
+    for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
+        if(auto n=talk.random_requested()) {
+            const bool select=*n==100 && !preludes;
+            if(select) ++preludes;
+            talk.SupplyRandom(select?route.draw:0);
+        }
+        if(talk.word_entry_requested()) {
+            ++editors;
+            talk.FinishWordEntry("","");
+        }
+        if(!talk.answer_visible()) answered=false;
+        if(!buttons && !answered && talk.answer_interactive()) {
+            if(last==0x12038 && talk.answer_cursor()+1<route.answer) buttons=0x40;
+            else {
+                if(last==0x12038) {
+                    Check(talk.answer_options().size()==2,"Missing choice between outing presents");
+                    ++gift_choices;
+                }
+                ++answers;
+                buttons=0x2000;
+                answered=true;
+            }
+        } else buttons=0;
+        talk.Step(buttons,true,true,&font,false,{},nullptr,true);
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Gift frontier "+std::to_string(*pc));
+        if(talk.message_pc() && last!=talk.message_pc()) {
+            last=talk.message_pc();
+            seen.push_back(last);
+            if(last==0x11f10 || last==0x11f5c || last==0x11f89 || last==0x12055)
+                Check(talk.secondary_speaker() && talk.message_style()==1,
+                      "Wrong visitor speech record or style");
+            if(last==0x11f36 || last==0x11fe2 || last==0x1209e || last==0x11e85)
+                Check(!talk.secondary_speaker() && !talk.message_style(),"Wrong primary speech record");
+            if(last==0x11f10 || last==0x11fe2 || last==0x12055 || last==0x1209e)
+                Check(talk.cols()==8 && talk.rows()==4,"Expected the eight-column delivery layout");
+            if(last==0x11e85)
+                Check(talk.cols()==9 && talk.rows()==4,"Home balloon kept the delivery layout");
+        }
+        for(const auto record:talk.TakeScheduledActorSelections()) selections.push_back(record);
+        for(unsigned record=0;record<2;++record) if(auto cmd=talk.TakeScheduledActorCommand(record))
+            (record ? commands : host).push_back(*cmd);
+        if(auto selector=talk.outing_scene_request()) {
+            Check(*selector==0 && scenes==0,"Gift should only return home once");
+            ++scenes;
+            CheckOutingSceneWait(talk,*selector,font);
+        }
+        if(talk.outing_inventory_restore_requested()) Check(talk.FinishOutingInventoryRestore(),"Restore");
+        if(auto slot=talk.inventory_requested()) {
+            Check(*slot==1 && inventory_visits==0,"Opened the wrong received gift");
+            ++inventory_visits;
+            talk.FinishInventory(false);
+        }
+    }
+    const auto count=[&](unsigned site) { return std::count(seen.begin(),seen.end(),site); };
+    const auto item=inventory->slot_item(1);
+    std::cout<<"Gift draw "<<route.draw<<" answer "<<route.answer<<" editors "<<editors
+             <<" choices "<<answers<<" linked "<<count(0x12129)<<" returns "<<returns<<" item "
+             <<(item?item->id:-1)<<std::endl;
+    Check(talk.finished() && talk.ordinary_source_return() && returns==1,"Outing gift did not return");
+    if(!route.prepared || route.full) {
+        Check(commands.empty() && !gift_choices && !scenes && !inventory_visits &&
+              talk.contact_location().scene==12,"Unexpected gift with no word or no vacancy");
+        if(route.full) {
+            Check(count(0x1235e)==1,"No explanation for full inventory");
+            for(int i=1;i<gameplay::RoomInventory::slot_count;++i) {
+                const auto* old=inventory->slot_item(i);
+                Check(old && old->id==18 && old->name=="Existing" && old->description=="Kept",
+                      "Overwrote an existing item");
+            }
+        } else Check(!item && editors==1,"Missing or uncancelled offer to learn a word");
+        return;
+    }
+    if(route.draw<35) Check(count(0x11e53)==1 && editors==1,"Missing word question");
+    else if(route.linked) Check(count(0x12129)==2 && count(0x12162)==1 && !editors,
+                                "Missing linked location words");
+    else Check(count(0x1219d)==1 && !count(0x12129),"Missing location follow-up");
+    for(unsigned msg:{0x11f10,0x11f36,0x11f5c,0x11f89,0x11fe2,0x12055,0x1209e,0x11e85})
+        Check(count(msg)==1,"Missing a change of speaker or balloon layout");
+    const unsigned delta=route.answer-1;
+    Check(scenes==1 && inventory_visits==1 && gift_choices==1 && count(0x11e85)==1 &&
+          count(0x11ea3)==1 && talk.contact_location().scene==0 &&
+          selections==std::vector<unsigned>{1,0,1,0,1,0} &&
+          std::count(host.begin(),host.end(),87)==1 &&
+          commands==std::vector<unsigned>{224,244,39,41,255,256,257+delta,259+delta,253+delta} &&
+          item && item->id==(delta?117:112) && !item->name.empty() && !item->description.empty() &&
+          !inventory->slot_item(2),"Incorrect gift, actor commands or transfer");
+}

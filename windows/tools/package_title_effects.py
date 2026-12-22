@@ -37,6 +37,12 @@ def one_note(data, info, sequence, controller_level):
     commands = sequence["disassembly"]["commands"]
     require([c["operation"] for c in commands] == ["play_region_note", "control", "control", "end"],
             f"Unexpected one-note sequence {index}")
+    return decode_note(data, info, commands[:3], controller_level, index)
+
+
+def decode_note(data, info, commands, controller_level, index):
+    require([c["operation"] for c in commands] == ["play_region_note", "control", "control"],
+            f"Unsupported note in sequence {index}")
     port, program, note, velocity = [op["value"] for op in commands[0]["operands"]]
     controls = [[op.get("value") for op in c["operands"]] for c in commands[1:3]]
     require(controls == [[port, 0, controller_level, None, None, None], [port, 1, 0, None, None, None]],

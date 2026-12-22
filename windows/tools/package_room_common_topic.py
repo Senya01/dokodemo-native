@@ -623,9 +623,59 @@ def actor_outing_source(root, spec):
     return data, h, 1 << kind, periods, indices, rows
 
 
+def outing_gifts(data, h):
+    # 308E and 3271 scan the same two triples. Only the former remaps
+    # evening locations, so keep the full 22-bit masks and source order.
+    require(table(data, h.global_start, 0x609f)[1] ==
+            (0x20000005, 0x20000006, 0, 0x20000006, 0x20000000, 0),
+            "Unexpected location and item group filters")
+    require(table(data, h.constant_start, 0x290b)[1] == (0x20000000, 0x20000000, 0),
+            "Unexpected vacant slot test")
+    require(table(data, h.constant_start, 0x2811)[1] == (0xb00327b5,) and
+            table(data, h.constant_start, 0x27b5)[1] ==
+            tuple(0x20000000 | n for n in (0, 6, 4, 11, 7, 2, 10, 0, 0)),
+            "Unexpected location word relation predicate")
+    _, refs = table(data, h.global_start, 0x44ed)
+    require(len(refs) == 208, "Invalid gift table")
+    for item, ref in enumerate(refs):
+        require(ref >> 16 == 0xb004, "Invalid gift record reference")
+        header, row = table(data, h.global_start, ref & 0xffff)
+        require(header == 0x9000000a, "Invalid inventory record size")
+        if item >= 170:
+            require(not row[6] and row[5] in (0x20000000, 0x20000001),
+                    "Unaccounted outing gift")
+            continue
+        require(row[2] >> 16 == 0xb003 and (not row[3] or row[3] >> 16 == 0xb003) and
+                0x20000000 < row[5] < 0x20400000 and row[6] in (0x20000001, 0x20000002) and
+                0x20000000 <= row[9] <= 0x20000002, "Invalid outing gift condition")
+        yield row
+
+
+def append_outing_gifts(result, data, h):
+    # 12A9E, 12AC1 and 12AD0 index the actual three actor command tables.
+    for index in (0x60c5, 0x60da, 0x60ef):
+        _, commands = table(data, h.global_start, index)
+        require(len(commands) == 20 and all(v >> 16 == 0x2000 for v in commands),
+                "Invalid destination command table")
+        result.extend(struct.pack("<20H", *(v & 0xffff for v in commands)))
+    for row in outing_gifts(data, h):
+        result.extend(struct.pack("<IHHBB", row[5] & 0x3fffff, row[2] & 0xffff,
+                                  row[3] & 0xffff, row[6] & 3, row[9] & 3))
+        for field in (0, 1, 4):
+            ref = row[field]
+            if not ref and field == 4:
+                result.extend(struct.pack("<H", 0xffff))
+                continue
+            require(ref >> 28 == 5, "Invalid gift text reference")
+            begin = h.pool_start + (ref & 0x0fffffff)
+            text = data[begin:data.index(0, begin, h.pool_end)]
+            require(len(text) <= 512, "Oversized gift text")
+            result.extend(struct.pack("<H", len(text)) + text)
+
+
 def room_outing_media(root):
     data, h, mask, periods, indices, rows = actor_outing_source(root, OUTING_ACTORS[0])
-    result = bytearray(b"ROT5" + struct.pack("<I20B132B", mask, *(v&255 for v in periods+indices)))
+    result = bytearray(b"ROT6" + struct.pack("<I20B132B", mask, *(v&255 for v in periods+indices)))
     for row in rows:
         kind, primary, secondary = row[:3]
         if not kind:
@@ -656,6 +706,7 @@ def room_outing_media(root):
                 result.extend(struct.pack("<H", len(text)) + text)
             else:
                 require(not tag or tag >> 16 == 0xb003, "Invalid destination display rule")
+    append_outing_gifts(result, data, h)
     resource = Region(bytes(result))
     files = {Path("assets/game/post-profile/toro-outings.bin"): (resource, resource.sha256())}
     for spec in OUTING_ACTORS[1:]:
@@ -730,6 +781,8 @@ def collect(data):
     filters.update(ordinary_question_filters(data))
     filters.update(outing_details(data,h)[2])
     filters.update(ref & 0xffff for row in outing_rows(data, h) for ref in row[1:3] if ref)
+    filters.update(ref & 0xffff for row in outing_gifts(data, h) for ref in row[2:4] if ref)
+    filters.update((0x3def, 0x2811))  # 12EBB unrestricted lesson and 12DA link lookup
     display_filter, exclusion = faces_word_lookup(data)
     filters.add(display_filter)
     excludes.add(exclusion)
@@ -764,6 +817,13 @@ def collect(data):
                0x2275, 0x94af, 0x9c8a, 0x50659,
                0x97a3,0x96fb,0x9655,0x95af,0x9b4a,0x9ae4,0x9a71,0x99fb,
                0x1ea6,0x2445,0x233f,0x21ab,0xad2a,0xad13,0xacbb,0xab1b):
+        include(pc, *body(pc))
+    # 89BBF passes the current destination kind into a separate conversation.
+    for pc in (0x12c61, 0x129fe, 0x129dd, 0x12981, 0x1289c, 0x324f, 0x3271, 0x308e, 0x2ffd, 0x122ad,
+               0x89af7, 0x12e77, 0x12d2e, 0x12e28, 0x122cd, 0x31ef, 0x3161, 0x31b5, 0x304e,
+               0x11ee2, 0x11f08, 0x11f2e, 0x11f54, 0x11f87, 0x11fda, 0x12053, 0x12096,
+               0x127d0, 0x11e7d, 0x12780, 0x11e98, 0x11ebf, 0x12382, 0x7d4e5, 0x11df4,
+               0x121db, 0x44c8, 0x12c2, 0x120df, 0x12c9d, 0x12121, 0x1213f, 0x12195):
         include(pc, *body(pc))
     # All three follow-up handlers can ask Toro to react to the second answer.
     # Keep the actual ASC 70 request, random reply and delay in the script.

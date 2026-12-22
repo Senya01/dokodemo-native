@@ -304,6 +304,11 @@ if(BUILD_TESTING)
         add_test(NAME game-room-talk-roster COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --fallback-all)
+        add_test(NAME game-toro-outing-gifts COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_outing_gifts.py"
+            "$<TARGET_FILE:post-profile-tests>" "$<TARGET_FILE:room-talk-state-tests>"
+            "$<TARGET_FILE:room-contact-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+        set_tests_properties(game-toro-outing-gifts PROPERTIES LABELS "extended" TIMEOUT 3650)
         set(actor_id 0)
         foreach(actor IN ITEMS toro robo usagi inu kaeru)
             set(contact_options)

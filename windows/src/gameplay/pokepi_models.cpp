@@ -899,14 +899,24 @@ uint32_t RoomMesh::Duration(unsigned clip) const {
 }
 
 void RoomObjectMotions::Select(unsigned value) {
-    // Pairs in the packed background are TV, sliding door, fridge and toilet.
-    constexpr unsigned first[]{12,2,14,16};
-    const unsigned pair=value/2;
-    if (pair>=std::size(first)) throw std::invalid_argument("Unknown background motion pair");
-    objects_[pair]={first[pair]+(value&1u),0};
+    // DATA+198..207. ON/OFF/OPEN for each chest reuse the two resident
+    // OPEN clips. Zero is itself a clip ID, so track selection separately.
+    constexpr unsigned clips[]{12,13,2,3,14,15,16,17,18,19,0,20,21,1};
+    if (value>=std::size(clips)) throw std::invalid_argument("Unknown background motion");
+    const unsigned object=value<8 ? value/2 : 4+(value-8)/3;
+    objects_[object]={clips[value],0,true};
 }
 
 void RoomObjectMotions::Append(std::vector<std::pair<unsigned,std::uint32_t>>& clips) const {
+    for (unsigned index:{5u,4u}) {
+        const auto& motion=objects_[index];
+        if (!motion.selected) continue;
+        const auto home=std::find_if(clips.begin(),clips.end(),[&](const auto& clip) {
+            return clip.first==index-4;
+        });
+        if(home==clips.end()) clips.emplace_back(motion.clip,motion.time);
+        else *home={motion.clip,motion.time};
+    }
     for (unsigned index:{1u,0u,2u,3u}) {
         const auto& motion=objects_[index];
         if (motion.clip) clips.emplace_back(motion.clip,motion.time);
@@ -915,7 +925,7 @@ void RoomObjectMotions::Append(std::vector<std::pair<unsigned,std::uint32_t>>& c
 
 void RoomObjectMotions::Advance(const RoomMesh& background) {
     for (auto& motion:objects_) {
-        if (!motion.clip) continue;
+        if (!motion.selected) continue;
         const auto duration=background.Duration(motion.clip);
         if (!duration) throw std::runtime_error("Missing room motion "+std::to_string(motion.clip));
         motion.time=motion.clip==12 ? (motion.time+160)%duration : std::min(motion.time+160,duration);

@@ -183,8 +183,7 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             requests.update((2, 3, 4, 6, 7, 8, 10, 11, 12, 13))
 
         if actor == 5:
-            # 1A108 constructs KURO. Only the 89434 commands between the
-            # paired GAME37 calls are exported for this scene record.
+            # 1A108 constructs KURO. GAME37 changes which model owns each request.
             require(species == body == "KURO", "Unknown secondary room model")
             requests = set(range(1, 13))
             for pc in (0x89447, 0x894dc, 0x8950f):
@@ -193,6 +192,7 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             require(toro_script[0x8946e:0x89474] == bytes.fromhex("80 27 84 8b 22 02"),
                     "Unknown secondary room reaction")
             requests.add(toro_script[0x8946f])
+            requests.update(gift_actions[1])
             # 6734B selects the same secondary actor before these four ROBO requests.
             robo_archive = BparArchive(root.payload(root.by_name("KSROBO.BPM")))
             robo_member = robo_archive.payload(robo_archive.by_name("ROBO.KSC"))
@@ -213,6 +213,39 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                     requests.add(struct.unpack_from("<H",companion_script,pc+1)[0])
         if actor == 0:  # Reached NEKO first conversation and gift reply.
             toro_script = script
+            # 129FE selects the first action with the current character, then
+            # switches to KURO for the two location-specific reactions.
+            gift_actions = [set(), set()]
+            for record, pc in ((0, 0x12a9e), (1, 0x12ac1), (1, 0x12ad0)):
+                require(script[pc] == 0x95 and at(pc+3, "90 00 00 f4 20 01 6f 34 01"),
+                        "Unexpected gift motion lookup")
+                index, = struct.unpack_from("<H", script, pc+1)
+                require(global_word(index) == 0x90000014, "Invalid gift motion count")
+                for i in range(1, 20):
+                    command = global_word(index+1+i)
+                    require(command >> 16 == 0x2000, "Invalid gift motion")
+                    gift_actions[record].add(command & 0xffff)
+            for record, sites in (
+                (0, (0x127e7, 0x1282f, 0x1283e, 0x12853, 0x1285a, 0x12865, 0x1286c, 0x1278d)),
+                (1, (0x12b29, 0x12b34, 0x12bb5, 0x12bbc, 0x12bc3, 0x12be0, 0x12be7, 0x12bee)),
+            ):
+                for pc in sites:
+                    require(script[pc] == 0x81 and (at(pc+3, "20 01 6f 34 01") or at(pc+3,"51")),
+                            "Unexpected outing gift command")
+                    gift_actions[record].add(struct.unpack_from("<H", script, pc+1)[0])
+            # GAME37 branches on the previous record at 1C75C. Check both
+            # targets, including the second consecutive toggle to Toro.
+            require(struct.unpack("<I", boot.read(code + 0xd8f48 + 37*4, 4))[0] == 0x1c750 and
+                    struct.unpack("<2I", boot.read(code + 0xd9124, 8)) == (0, 1),
+                    "Unknown GAME37 record selection")
+            for pc in (0x12aba, 0x12afa, 0x12b11, 0x12b54, 0x12b94, 0x12c37):
+                require(at(pc, "80 25 80 01 8b f0 02") or at(pc, "80 25 85 8b f0 02"),
+                        "Unexpected change of actor in the delivery")
+            for record, pc in ((1, 0x11f0a), (0, 0x11f30), (1, 0x11f56), (0, 0x11fdc),
+                               (0, 0x12020), (0, 0x12098)):
+                require(script[pc] == 0x80 and at(pc+2, "84 8b 22 02"), "Invalid delivery reaction")
+                gift_actions[record].add(script[pc+1])
+            requests.update(gift_actions[0])
             for pc in (0x89458, 0x8948f, 0x894a5, 0x894c9, 0x89618, 0x8962a):
                 require(script[pc] == 0x81, "Unknown primary room command operand")
                 requests.add(struct.unpack_from("<H", script, pc+1)[0])

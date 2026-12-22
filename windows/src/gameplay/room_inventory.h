@@ -21,6 +21,8 @@ public:
     bool Load(const std::filesystem::path& game_directory,std::string& error);
     int AwardGift(unsigned actor,unsigned choice,std::string_view nickname,int year,int month,int day);
     int AwardGiftOnDate(unsigned actor,unsigned choice,std::string_view nickname,std::uint32_t bcd_date);
+    void StoreOutingGift(int slot,unsigned id,unsigned property,std::uint32_t bcd_date,
+                         std::string name,std::string description);
     KscSaveValue SaveRow(unsigned slot) const;
     std::vector<unsigned> ExchangeableGifts() const;
     KscSaveValue OfferGift(unsigned slot) const;
