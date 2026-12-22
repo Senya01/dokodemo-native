@@ -166,6 +166,41 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_school_gifts_preserve_the_room_draw_across_processes(self):
+        lines = ["Room effects 4 present, dual note 50416 frames matched before SE gain"]
+        for draw in (0, 35, 70):
+            for answer, item in enumerate((50, 49), 1):
+                lines.extend([f"Actor 2 scene 3 draw {draw} answer {answer}",
+                              f"Gift draw {draw} answer {answer} editors {int(draw==0)} choices 2 "
+                              f"linked 0 returns 1 item {item}"])
+        start = "Input outing count 19 clock 420 interval 5 places 8"
+        lines.extend([start, "Away scene 3",
+                      "Contact 3 topic 13281 last 96c4 messages 4 answers 1 editors 1 completed 1 frame 2997",
+                      "After answer 0 saved meter 18 interval 5 home ASC 336"])
+        for answer, item in enumerate((60, 61), 1):
+            lines.extend([start, "Learned 163 category 1 serial 1 bytes 2 ASC 424",
+                          "Learned 164 category 2 serial 2 bytes 2 ASC 424", "Away scene 3",
+                          "DOKODEMO_NULL_PCM_V1", f"Opened slot 1 gift {item} rows 2",
+                          f"Trip 63cfb to 13281 answer {answer} switches 6 panels 6 "
+                          "visitor commands 9 host reaction 87 cue 1 home 1",
+                          f"After answer {answer} saved meter 1 interval 245 home ASC 309",
+                          f"After reward {item} meter 1 gift date 20261118 text lengths 12/48",
+                          "Bag 2 row 0 gift 97 category 1", f"Bag 2 row 1 gift {item} category 1",
+                          f"Restored gift {item} in slot 1 home ASC 373"])
+        lines.append("Usagi outing gift completed both answers, two cold inventory visits and one declined lesson")
+        log = "\n".join(lines)
+        name = "game-usagi-outing-gifts"
+        result = measurements(name, log)
+        self.assertEqual((result["script_cases"], result["linked_paths"], result["cold_visits"]), (6, 0, 2))
+        for before, after in (("Actor 2", "Actor 3"), ("draw 35", "draw 34"), ("63cfb", "67dd2"),
+                              ("item 49", "item 61"), ("gift 60", "gift 50"), ("reward 61", "reward 49"),
+                              ("gift 97", "gift 107"), ("scene 3", "scene 12"), ("Usagi", "Toro")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+        for other in ("toro", "robo", "inu", "kaeru"):
+            with self.assertRaises(ValueError):
+                measurements(f"game-{other}-outing-gifts", log)
+
     def test_outing_gifts_require_a_distinct_receipt_for_each_choice(self):
         lines = ["Room effects 4 present, dual note 50416 frames matched before SE gain"]
         for n, draw in enumerate((0, 34, 35, 69, 35, 69, 70, 99, 0, 70)):

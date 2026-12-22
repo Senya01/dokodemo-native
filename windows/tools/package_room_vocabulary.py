@@ -6,8 +6,8 @@ from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_dic, parse_header
 from package_room_teaching_category import category_predicates
-from package_room_common_topic import (OUTING_ACTORS, collect_named_contacts, common_topic_vocabulary,
-                                       contact_predicate_terms, outing_rows, room_invitation, room_sleep_check)
+from package_room_common_topic import (GIFT_SOURCES, OUTING_ACTORS, collect_named_contacts, common_topic_vocabulary,
+                                       contact_predicate_terms, outing_gifts, outing_rows, room_invitation, room_sleep_check)
 
 
 FILTERS = (0x282D, 0x2837, 0x28DC, 0x28E2, 0x2931, 0x2AF0, 0x2AFF, 0xD4BF, 0xD4DB, 0xD4F8,
@@ -100,6 +100,9 @@ def project(script, dictionary, *, robo=False, alternate=None):
         _, generic_filters, generic_phrases=collect_named_contacts(script,species,instructions)
         roster=next(spec[6] for spec in OUTING_ACTORS if spec[0]==species)
         outing_filters={ref & 65535 for row in outing_rows(script,h,roster) for ref in row[1:3] if ref}
+        layout = GIFT_SOURCES[species]
+        outing_filters.update((layout.relation+0x5c, layout.lesson))
+        outing_filters.update(ref & 65535 for row in outing_gifts(script, h, species) for ref in row[2:4] if ref)
         filters=sorted(set(filters)|generic_filters|outing_filters|category_predicates(species,script,instructions))
         exclusions=sorted(set(exclusions)|generic_phrases.keys())
     _, invite_filters, _ = room_invitation(script,h,species,instructions)

@@ -29,7 +29,7 @@ void AwayWord(ContinuousRoom& game,unsigned category,unsigned serial) {
             std::cout<<"Learned "<<draft.learned_row<<" category "<<category<<" serial "<<draft.learned_serial
                      <<" bytes "<<draft.learned_written.size()<<" ASC "<<activity.started_command.value()<<std::endl;
             Require(selected && draft.learned_serial==serial && draft.learned_written==spelling &&
-                    draft.learned_reading==spelling && draft.learned_row==162+serial,"Wrong learned word");
+                    draft.learned_reading==spelling && draft.learned_row==162+int(serial),"Wrong learned word");
             return;
         }
     }
@@ -37,7 +37,7 @@ void AwayWord(ContinuousRoom& game,unsigned category,unsigned serial) {
 }
 
 // Look at the same completed surface as the game. With both actors visible,
-// Kuro's green panel is to the left of Toro's regular yellow panel.
+// Kuro's green panel is to the left of the host's regular yellow panel.
 void CheckDeliveryPanel(const ContinuousRoom& game,bool visitor) {
     const auto offset=((game.frames-1)%2)*surface;
     const auto rgb=visitor ? std::array<unsigned,3>{217,229,205} : std::array<unsigned,3>{251,243,187};
@@ -50,7 +50,7 @@ void CheckDeliveryPanel(const ContinuousRoom& game,bool visitor) {
                                  "Missing yellow delivery panel on the right");
 }
 
-void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::path& install) {
+void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::path& install,unsigned actor) {
     auto& room=game.room;
     Require(dokodemo::audio::Win32Player::UsesNullOutput(),"Outing sound verification needs null PCM");
     dokodemo::gameplay::TitleEffects effects(install/"assets/audio");
@@ -58,6 +58,7 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
     std::vector<int> commands,host,records;
     std::vector<unsigned> panels;
     unsigned last=0,previous=room.conversation_snapshot().serial;
+    const auto& expected=deliveries.at(actor);
     bool opened=false,answered=false,answered_choice=false;
     game.Step(); game.Step(0x2000);
     for(unsigned i=0;i<18000;++i) {
@@ -67,9 +68,10 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
         if(state.serial==previous) continue;
         if(state.message_revealed && !state.message.empty() && state.message_pc!=last) {
             last=state.message_pc;
-            const bool visitor=last==0x11f10 || last==0x11f5c || last==0x12055;
-            if(visitor || last==0x11f36 || last==0x11fe2 || last==0x1209e) {
-                CheckDeliveryPanel(game,visitor);
+            const auto& lines=expected.panels;
+            if(auto line=std::find(lines.begin(),lines.end(),last);line!=lines.end()) {
+                Require(unsigned(line-lines.begin())==panels.size(),"Incorrect delivery panel order");
+                CheckDeliveryPanel(game,(line-lines.begin())%2==0);
                 panels.push_back(last);
             }
         }
@@ -86,8 +88,14 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
                 for(const auto& [k,v]:event.values) if(key==k) return int(v);
                 throw std::runtime_error("Missing travel event field");
             };
+            if(name=="robo-contact-topic" || name=="named-contact-topic") {
+                Require(actor && field("site")==int(expected.caller) && field("topic")==int(expected.entry) &&
+                        room.activity_snapshot().inputs.scene==int(expected.scene),"Wrong named gift caller");
+                ++topics;
+            }
             if(name=="contact-topic") {
-                Require(field("kind")==12 && field("location_check")==0x89b85 && field("topic")==0x12c61 &&
+                Require(!actor && field("kind")==int(expected.scene) && field("location_check")==int(expected.caller) &&
+                        field("topic")==int(expected.entry) &&
                         !field("boundary"),"Wrong location or source gift handler");
                 ++topics;
             }
@@ -100,8 +108,7 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
             game.Step(0x8000);game.Step();game.Step(0x8000);
         } else if(state.option_count && !answered) {
             answered=true;
-
-            if(last==0x12038) {
+            if(last==expected.prompt) {
                 Require(!answered_choice && state.option_count==2,"Unexpected number of present choices");
                 if(choice==2) {game.Step(0x40);game.Step();}
                 answered_choice=true;
@@ -111,18 +118,23 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
         if(const auto bag=room.inventory_snapshot();!opened && bag.list_ready) {
             opened=true;
             std::cout<<"Opened slot "<<bag.slot<<" gift "<<bag.id<<" rows "<<bag.count<<std::endl;
-            Require(bag.slot==1 && bag.count==2 && bag.id==(choice==1?112:117),"Wrong gift slot");
+            Require(bag.slot==1 && bag.count==2 && EligibleDelivery(actor,choice,bag.id),"Wrong gift slot");
             game.Step(0x4000);
         }
         if(state.completed) {
             const int delta=int(choice)-1;
+            const int receipt[]{143,186,190,191};
+            Require(std::search(host.begin(),host.end(),std::begin(receipt),std::end(receipt))!=host.end(),
+                    "Missing home receipt sequence");
             Require(opened && answered_choice && homes==1 && topics==1 && cues==1 &&
                     records==std::vector<int>{1,0,1,0,1,0} &&
-                    panels==std::vector<unsigned>{0x11f10,0x11f36,0x11f5c,0x11fe2,0x12055,0x1209e} &&
+                    panels.size()==expected.panels.size() &&
                     std::count(host.begin(),host.end(),87)==1 &&
-                    commands==std::vector<int>{224,244,39,41,255,256,257+delta,259+delta,253+delta},
+                    commands==std::vector<int>{212+int(expected.scene),232+int(expected.scene),39,41,255,256,
+                                               257+delta,259+delta,253+delta},
                     "Missing visiting actor, two-note cue or inventory visit");
-            std::cout<<"Roof 89b85 to 12c61 answer "<<choice<<" switches "<<records.size()
+            std::cout<<(actor?"Trip ":"Roof ")<<std::hex<<expected.caller<<" to "<<expected.entry<<std::dec
+                     <<" answer "<<choice<<" switches "<<records.size()
                      <<" panels "<<panels.size()<<" visitor commands "<<commands.size()<<" host reaction 87"
                      <<" cue "<<cues<<" home "<<homes<<std::endl;
             return;
@@ -136,7 +148,9 @@ int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path
     const auto saved=DecodeTestSlot(original);
     auto owners=RoomSaveOwners::FromActorGraph(saved->actor);
     auto& timer=owners.outing_counter.children.at(0).children;
-    Require(choice<=2 && !saved->profile.ReadProfile().actor,"Unknown answer or companion");
+    const unsigned actor=saved->profile.ReadProfile().actor;
+    Require(choice<=2 && actor<deliveries.size(),"Unknown answer or companion");
+    const auto& expected=deliveries.at(actor);
     if(controlled) {
         // Set only the prior counter and interval in this component copy.
         // Leave the actual start minute from the intro and the slot intact.
@@ -149,15 +163,15 @@ int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path
              <<" interval "<<(timer.at(2).word&0x0fffffffu)<<" places "
              <<(owners.progress_flags[1].children.at(0).word&0x0fffffffu)<<std::endl;
     auto clock=saved->profile.SavedAt();
-    clock[3]=16; clock[2]=0;
+    clock[3]=actor ? 12 : 16; clock[2]=0;
     auto run=std::make_unique<ContinuousRoom>(game,*saved,clock);
     run->keyboard=std::make_unique<TitleRenderer>();
     std::string error;
     if(!run->keyboard->LoadSoftkey(game/"assets/game/title",error)) throw std::runtime_error(error);
     run->Start(1,1);
     if(choice) {
-        AwayWord(*run,7,1);
-        AwayWord(*run,11,2);
+        AwayWord(*run,expected.first_category,1);
+        AwayWord(*run,expected.next_category,2);
     }
     run->OpenMenu();
     run->Key(0x40); run->Key(0x2000);
@@ -170,10 +184,10 @@ int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path
     const auto scene=run->room.activity_snapshot().inputs.scene;
     std::cout<<"Away scene "<<scene<<std::endl;
     run->calendar[2]=1;
-    Require(before==19 && scene==12,"Expected the roof one contact before the counter threshold");
+    Require(before==19 && scene==int(expected.scene),"Expected the starting place one contact before the counter threshold");
     if(choice) {
         const auto activity=run->room.activity_snapshot().serial;
-        AwayDelivery(*run,choice,game);
+        AwayDelivery(*run,choice,game,actor);
         run->Until([&]{
             const auto next=run->room.activity_snapshot();
             return !next.inputs.scene && next.serial>activity && next.started_command;
@@ -181,10 +195,10 @@ int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path
     } else {
         // The timer is checked before credit for the next conversation.
         run->Contact();
-        Require(run->room.conversation_snapshot().topic_pc!=0x12c61,"Outing gift triggered before 20 contacts");
+        Require(run->room.conversation_snapshot().topic_pc!=expected.entry,"Outing gift triggered before 20 contacts");
         run->Contact();
-        Require(run->room.conversation_snapshot().topic_pc==0x12c61 &&
-                run->room.activity_snapshot().inputs.scene==12,"Cancelled lesson did not remain on roof");
+        Require(run->room.conversation_snapshot().topic_pc==expected.entry &&
+                run->room.activity_snapshot().inputs.scene==int(expected.scene),"Cancelled lesson did not remain at the destination");
         const auto prev=run->room.activity_snapshot().serial;
         run->OpenMenu();run->Key(0x40);run->Key(0x2000);
         run->Until([&]{
@@ -216,8 +230,10 @@ int CheckAwayLoad(const std::filesystem::path& game,const std::filesystem::path&
     const auto& rows=owners.inventory.children.at(0).children;
     const auto& gift=rows.at(1).children.at(0).children;
     const auto& timer=owners.outing_counter.children.at(0).children;
-    const int expected=choice==1?112:117;
     Require(choice==1 || choice==2,"Unknown outing answer");
+    const auto actor=saved->profile.ReadProfile().actor;
+    const auto expected=gift.at(0).word&0x0fffffffu;
+    Require(EligibleDelivery(actor,choice,expected),"Wrong saved gift for the selected answer");
     std::cout<<"After reward "<<expected<<" meter "<<(timer.at(0).word&0x0fffffffu)
              <<" gift date "<<std::hex<<gift.at(4).word<<std::dec
              <<" text lengths "<<gift.at(1).text.size()<<"/"<<gift.at(2).text.size()<<std::endl;
@@ -242,12 +258,12 @@ int CheckAwayLoad(const std::filesystem::path& game,const std::filesystem::path&
     run->Until([&]{return run->room.inventory_snapshot().list_ready;},"No bag after restore");
     auto bag=run->room.inventory_snapshot();
     std::cout<<"Bag "<<bag.count<<" row "<<bag.slot<<" gift "<<bag.id<<" category "<<bag.category<<std::endl;
-    Require(bag.count==2 && bag.slot==0 && bag.id>=0 && bag.id!=expected,
+    Require(bag.count==2 && bag.slot==0 && bag.id>=0 && bag.id!=int(expected),
             "Original gift missing when restoring inventory");
     run->Key(0x40);
     bag=run->room.inventory_snapshot();
     std::cout<<"Bag "<<bag.count<<" row "<<bag.slot<<" gift "<<bag.id<<" category "<<bag.category<<std::endl;
-    Require(bag.slot==1 && bag.id==expected && bag.category==1,"Missing delivered item on reload");
+    Require(bag.slot==1 && bag.id==int(expected) && bag.category==1,"Missing delivered item on reload");
     run->Key(0x4000);
     run->Until([&]{
         const auto a=run->room.activity_snapshot();

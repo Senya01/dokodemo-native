@@ -37,7 +37,10 @@ constexpr OutingGiftCase outing_gift_cases[]{
 };
 
 void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView& font,
-                     const std::filesystem::path& game,OutingGiftCase route) {
+                     const std::filesystem::path& game,OutingGiftCase route,unsigned actor=0) {
+    const auto& expected=deliveries.at(actor);
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(168,1,"Outing transfer");
     auto inventory=std::make_unique<gameplay::RoomInventory>();
     std::string error;
     if(!inventory->Load(game,error)) throw std::runtime_error(error);
@@ -52,7 +55,7 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         PrepareOutingGift(talk,font,true,true);
     }
     unsigned returns=0;
-    talk.BindOutingGiftReturn([&]{++returns;});
+    talk.BindOutingGiftReturn([&](bool handled){if(handled) ++returns;});
     Check(talk.BeginOutingGift(*inventory) && !talk.BeginOutingGift(*inventory),"Missing gift owner");
     unsigned last=0,editors=0,answers=0,buttons=0,scenes=0,inventory_visits=0,gift_choices=0,preludes=0;
     std::vector<unsigned> commands,seen,selections,host;
@@ -69,9 +72,9 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         }
         if(!talk.answer_visible()) answered=false;
         if(!buttons && !answered && talk.answer_interactive()) {
-            if(last==0x12038 && talk.answer_cursor()+1<route.answer) buttons=0x40;
+            if(last==expected.prompt && talk.answer_cursor()+1<route.answer) buttons=0x40;
             else {
-                if(last==0x12038) {
+                if(last==expected.prompt) {
                     Check(talk.answer_options().size()==2,"Missing choice between outing presents");
                     ++gift_choices;
                 }
@@ -80,20 +83,23 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
                 answered=true;
             }
         } else buttons=0;
-        talk.Step(buttons,true,true,&font,false,{},nullptr,true);
+        talk.Step(buttons,true,true,&font,false,{},actor?&rng:nullptr,true);
         if(!talk.error().empty()) throw std::runtime_error(talk.error());
         if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Gift frontier "+std::to_string(*pc));
         if(talk.message_pc() && last!=talk.message_pc()) {
             last=talk.message_pc();
             seen.push_back(last);
-            if(last==0x11f10 || last==0x11f5c || last==0x11f89 || last==0x12055)
-                Check(talk.secondary_speaker() && talk.message_style()==1,
-                      "Wrong visitor speech record or style");
-            if(last==0x11f36 || last==0x11fe2 || last==0x1209e || last==0x11e85)
-                Check(!talk.secondary_speaker() && !talk.message_style(),"Wrong primary speech record");
-            if(last==0x11f10 || last==0x11fe2 || last==0x12055 || last==0x1209e)
+            const auto& panels=expected.panels;
+            if(auto line=std::find(panels.begin(),panels.end(),last);line!=panels.end()) {
+                const bool guest=(line-panels.begin())%2==0;
+                Check(talk.secondary_speaker()==guest && talk.message_style()==unsigned(guest),
+                      "Wrong speaker owner or style");
                 Check(talk.cols()==8 && talk.rows()==4,"Expected the eight-column delivery layout");
-            if(last==0x11e85)
+            }
+            if(!actor && last==0x11f89)
+                Check(talk.secondary_speaker() && talk.message_style()==1,"Wrong visitor question");
+            if(last==expected.home) Check(!talk.secondary_speaker() && !talk.message_style(),"Wrong primary speech record");
+            if(last==expected.home)
                 Check(talk.cols()==9 && talk.rows()==4,"Home balloon kept the delivery layout");
         }
         for(const auto record:talk.TakeScheduledActorSelections()) selections.push_back(record);
@@ -102,7 +108,10 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         if(auto selector=talk.outing_scene_request()) {
             Check(*selector==0 && scenes==0,"Gift should only return home once");
             ++scenes;
-            CheckOutingSceneWait(talk,*selector,font);
+            if(actor) {
+                Check(!talk.FinishOutingScene(expected.scene) && talk.FinishOutingScene(*selector) &&
+                      !talk.FinishOutingScene(*selector),"Wrong scene completion");
+            } else CheckOutingSceneWait(talk,*selector,font);
         }
         if(talk.outing_inventory_restore_requested()) Check(talk.FinishOutingInventoryRestore(),"Restore");
         if(auto slot=talk.inventory_requested()) {
@@ -117,6 +126,19 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
              <<" choices "<<answers<<" linked "<<count(0x12129)<<" returns "<<returns<<" item "
              <<(item?item->id:-1)<<std::endl;
     Check(talk.finished() && talk.ordinary_source_return() && returns==1,"Outing gift did not return");
+    if(actor) {
+        const auto delta=route.answer-1;
+        Check(scenes==1 && gift_choices==1 && inventory_visits==1 &&
+              item && item->id==int(expected.first_eligible.at(delta)) && !item->name.empty() &&
+              !item->description.empty() && !inventory->slot_item(2) && count(expected.home)==1 &&
+              selections==std::vector<unsigned>{1,0,1,0,1,0} &&
+              commands==std::vector<unsigned>{212+expected.scene,232+expected.scene,39,41,255,256,
+                                             257+delta,259+delta,253+delta} &&
+              std::count(host.begin(),host.end(),87)==1 && talk.contact_location().scene==0,
+              "Incomplete actor gift");
+        for(auto line:expected.panels) Check(count(line)==1,"Missing speaker change");
+        return;
+    }
     if(!route.prepared || route.full) {
         Check(commands.empty() && !gift_choices && !scenes && !inventory_visits &&
               talk.contact_location().scene==12,"Unexpected gift with no word or no vacancy");
@@ -144,4 +166,56 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
           commands==std::vector<unsigned>{224,244,39,41,255,256,257+delta,259+delta,253+delta} &&
           item && item->id==(delta?117:112) && !item->name.empty() && !item->description.empty() &&
           !inventory->slot_item(2),"Incorrect gift, actor commands or transfer");
+}
+
+void CheckNamedDelivery(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor) {
+    Check(actor>=1 && actor<deliveries.size(),"Invalid actor");
+    const auto& expected=deliveries[actor];
+    const auto game=dir.parent_path();
+    gameplay::AcceptedProfile profile{};
+    profile.actor=actor;
+    profile.adopted_at={0,0,0,12,19,11,2026};
+    profile.nickname.Assign("Pokepi");
+    profile.player.Assign("Nana");
+    for(unsigned draw:{0u,35u,70u}) for(unsigned answer:{1u,2u}) {
+        gameplay::RoomTalkState talk;
+        std::string error;
+        if(!talk.Load(dir,profile,error)) throw std::runtime_error(error);
+        recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(168,1,"First destination gift");
+        talk.vocabulary().StartActorScript(rng.NextC3234(),&rng);
+        talk.EnterWithoutIntroduction();
+        talk.SetRoomDay(1);
+        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0})));
+        for(unsigned i:{0u,1u}) {
+            std::vector<unsigned> messages,answers;
+            const std::string word=i?"\x82\xdc":"\x82\xc8";
+            Check(talk.BeginTeaching(),"Prepare a gift word");
+            FinishTeaching(talk,font,word,word,{i?expected.next_category:expected.first_category},messages,answers);
+            Check(talk.finished() && talk.ordinary_source_return() && talk.learned_word_row()==163+i,
+                  "Missing dictionary entry before trip");
+        }
+        constexpr unsigned period=2;
+        talk.SetOutingEnvironment(false,true,period,1);
+        Check(talk.BeginNamedOuting(period,false,rng),"Missing first destination");
+        bool accepted=false,arrived=false;
+        for(unsigned tick=0;tick<8000 && !talk.finished();++tick) {
+            unsigned next=0;
+            if(!accepted && talk.answer_interactive()) {
+                Check(talk.answer_options().size()==2,"Wrong first outing menu");
+                next=0x2000;
+                accepted=true;
+            }
+            talk.Step(next,true,true,&font,false,{},&rng);
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            if(auto selector=talk.outing_scene_request()) {
+                Check(!arrived && *selector==expected.scene && talk.FinishOutingScene(*selector),"Wrong first trip");
+                arrived=true;
+            }
+        }
+        Check(accepted && arrived && talk.finished() && talk.ordinary_source_return() &&
+              talk.contact_location().scene==expected.scene,"No handoff at first destination");
+        std::cout<<"Actor "<<actor<<" scene "<<expected.scene<<" draw "<<draw<<" answer "<<answer<<std::endl;
+        CheckOutingGift(talk,font,game,{draw,answer},actor);
+    }
 }

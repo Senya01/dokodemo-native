@@ -19,6 +19,10 @@ inline constexpr std::array<unsigned,5> home_invitation_entries{
     0x12f39,0x13983,0x13559,0x13fcb,0x13ad4
 };
 
+inline constexpr std::array<unsigned,5> outing_gift_entries{
+    0x12c61,0x136a7,0x13281,0x13ced,0x137f4
+};
+
 // Current script descriptor CT243F[0], CT243F[1][0], and the transfer
 // timestamp written to CT3DE7. The scene manager owns the loaded selector.
 struct RoomContactLocation {
@@ -67,7 +71,7 @@ class RoomActivityEvent {
     RoomEventSelection SelectCatalogTopic(unsigned key, bool mask, recovered::RngNativeOwner& rng);
     void SetStayDay(int day, int last_day, unsigned progress);
     RoomEventSelection SelectPenultimateTopic(recovered::RngNativeOwner& rng);
-    RoomEventSelection SelectNamedHomeOffer(std::uint32_t minute, RoomContactLocation location,
+    RoomEventSelection SelectNamedTravelEvent(std::uint32_t minute, RoomContactLocation location,
                                            recovered::RngNativeOwner& rng);
     unsigned home_offer_mode() const { return home_offer_mode_.value(); }
     RoomEventSelection SelectDayGroup(recovered::RngNativeOwner& rng);
@@ -96,7 +100,7 @@ class RoomActivityEvent {
     unsigned last_location_check() const { return location_check_; }
     void Enqueue(std::optional<unsigned> current_topic) { pending_callbacks_.Enqueue(current_topic); }
     void HomeInvitationReturned();
-    void OutingGiftReturned();
+    void OutingGiftReturned(bool handled);
     unsigned FinishConversation(std::uint32_t minute, bool count_contact = true);
     // Scheduled events and the other actors have their own topic dispatchers.
     unsigned FinishExternalContact(std::uint32_t minute, bool count_contact);
@@ -138,6 +142,7 @@ class RoomActivityEvent {
     void CountContact();
     unsigned CompleteContact(std::uint32_t minute, bool count_contact);
     std::optional<unsigned> home_offer_mode_;
+    RoomEventSelection CheckOutingGift(recovered::RngNativeOwner& rng);
     RoomEventSelection CheckHomeOffers(recovered::RngNativeOwner& rng);
     std::uint32_t CurrentMinute() const;
     bool teaching_ = false, hourly_topic_ = false, awaiting_cleanup_ = false;

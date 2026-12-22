@@ -661,7 +661,7 @@ bool PostProfile::Load(const std::filesystem::path &game_directory, const Accept
         return false;
     }
     room.talk.BindHomeInvitationReturn([owner=&room] { owner->topics.HomeInvitationReturned(); });
-    room.talk.BindOutingGiftReturn([owner=&room] { owner->topics.OutingGiftReturned(); });
+    room.talk.BindOutingGiftReturn([owner=&room](bool handled) { owner->topics.OutingGiftReturned(handled); });
     room.save_profile.EnterFirstDayRoom(profile.actor);
     room.profile = room.save_profile.ReadProfile();
     return true;
@@ -975,7 +975,7 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
     const auto& flow = conversation.snapshot();
     const bool invited=flow.topic_pc==home_invitation_entries.at(profile->actor);
     if (!flow.running || (flow.argument != 3 && flow.argument != 4 &&
-                          !invited && flow.topic_pc != 0x12c61)) return;
+                          !invited && flow.topic_pc != outing_gift_entries.at(profile->actor))) return;
     if ((flow.argument == 3 || invited) && talk.outing_descriptor() && descriptor_serial != flow.serial) {
         const auto& d = *talk.outing_descriptor();
         DepartureEvent("selected", {{"index",int(d.destination)},{"kind",int(d.kind)},{"row",int(d.word)},
@@ -1041,7 +1041,7 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
     light_time = clock[3]*216000 + clock[2]*3600 + clock[1]*60;
     motion_effects.Clear();
     scene = *request;
-    if(!scene && flow.topic_pc==0x12c61) {
+    if(!scene && flow.topic_pc==outing_gift_entries.at(profile->actor)) {
         secondary_visible=false;
         secondary_actor.reset();
         camera={};
@@ -1064,7 +1064,8 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
 
 bool PostProfile::Data::HandleNamedOuting(unsigned minute,unsigned period,recovered::RngNativeOwner& rng) {
     const auto& flow=conversation.snapshot();
-    if(flow.running && flow.topic_pc==home_invitation_entries.at(profile->actor)) {
+    if(flow.running && (flow.topic_pc==home_invitation_entries.at(profile->actor) ||
+                        flow.topic_pc==outing_gift_entries.at(profile->actor))) {
         HandleTravel(period,rng);
         // The ordinary contact owns cleanup and increments the contact count.
         return false;
@@ -1388,7 +1389,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         }
         friends_banner.Step();
         for (const auto selection : talk.TakeScheduledActorSelections()) {
-            if (scene && conversation.snapshot().topic_pc==0x12c61 && !secondary_visible)
+            if (scene && conversation.snapshot().topic_pc==outing_gift_entries.at(profile->actor) && !secondary_visible)
                 LoadScheduledCompanion();
             if (!secondary_actor) throw std::logic_error("Scheduled actor selection has no secondary actor");
             secondary_visible=true; // GAME37 writes the secondary model's visibility byte on either selection.
@@ -1923,9 +1924,10 @@ unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNati
             break;
         case NamedTopicStage::invitation:
             named_topic_stage=NamedTopicStage::day_class;
-            selection=topics.SelectNamedHomeOffer(minute,ContactLocation(),rng);
+            selection=topics.SelectNamedTravelEvent(minute,ContactLocation(),rng);
             if(selection.boundary_pc) return selection.boundary_pc;
-            if(selection.topic_pc) site=route.entry+(topics.home_offer_mode()?0x8b:0x7e);
+            if(selection.topic_pc)
+                site=route.entry+(scene ? 0x98 : topics.home_offer_mode()?0x8b:0x7e);
             break;
         case NamedTopicStage::day_class:
             named_topic_stage=NamedTopicStage::alternative;
@@ -1982,6 +1984,8 @@ unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNati
     conversation.Play(topic);
     DepartureEvent(profile->actor==1?"robo-contact-topic":"named-contact-topic", {{"topic",int(topic)},
        {"row",selection.selected_row ? int(*selection.selected_row) : -1},{"site",int(site)}});
+    if (topic==outing_gift_entries.at(profile->actor))
+        return talk.BeginOutingGift(inventory) ? 0 : topic;
     if (topic==home_invitation_entries.at(profile->actor))
         return talk.BeginHomeInvitation() ? 0 : topic;
     if (profile->actor>=2 && topic==talk.named_contact_entry())

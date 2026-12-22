@@ -2,6 +2,7 @@
 from bisect import bisect_left
 from pathlib import Path
 import struct
+from typing import NamedTuple
 
 from extract_bpar import BparArchive
 from iso_reader import Region, require
@@ -623,19 +624,97 @@ def actor_outing_source(root, spec):
     return data, h, 1 << kind, periods, indices, rows
 
 
-def outing_gifts(data, h):
+class GiftSource(NamedTuple):
+    selector: int
+    start: int
+    transfer: int
+    vacancy: int
+    inventory: int
+    records: int
+    empty: int
+    relation: int
+    lesson: int
+
+
+# The five scripts have different global arrays, constant pools and procedures.
+# Fields are checked against the calls and data below before emitting a bank.
+GIFT_SOURCES = {
+    "NEKO":  GiftSource(0x89b85, 0x12c61, 0x1264e, 0x2ffd, 0x12780, 0x44ed, 0x290b, 0x27b5, 0x3def),
+    "ROBO":  GiftSource(0x67a9c, 0x136a7, 0x13095, 0x2fe7, 0x131c7, 0x44f5, 0x29bf, 0x286c, 0x3ec1),
+    "USAGI": GiftSource(0x639c5, 0x13281, 0x12c6d, 0x3022, 0x12d9f, 0x44f6, 0x261f, 0x24ba, 0x3b89),
+    "INU":   GiftSource(0x67bd5, 0x13ced, 0x136d5, 0x3016, 0x13807, 0x4506, 0x24fc, 0x2398, 0x3aea),
+    "KAERU": GiftSource(0x679ce, 0x137f4, 0x131e0, 0x2eec, 0x13312, 0x44f1, 0x259b, 0x2436, 0x3d01),
+}
+
+
+def gift_procedures(species, script, rows):
+    """Follow the delivery calls, leaving the actor and word services at their existing boundaries."""
+    layout = GIFT_SOURCES[species]
+    code = script[28:parse_header(script).pool_start]
+    by_pc = {row["code_offset"]: i for i, row in enumerate(rows)}
+    emitted = {layout.start}
+
+    def follow(pc, count, *take):
+        require(pc in by_pc and rows[by_pc[pc]]["opcode"] == 0x30, f"Missing {species} gift function {pc:X}")
+        i = by_pc[pc]+1
+        calls = {}
+        while i < len(rows) and rows[i]["opcode"] != 0x30:
+            row = rows[i]
+            if row["opcode"] in (0x20, 0x21):
+                calls[row["references"][0]["target"]] = None
+            i += 1
+        require(len(calls) == count, f"Unexpected {species} gift calls at {pc:X}")
+        ordered = tuple(calls)
+        emitted.update(ordered[j] for j in take)
+        return ordered
+
+    # Keep the timed caller, three distinct returns and the real home request.
+    require(code[layout.selector+0x3a:layout.selector+0x3f] == b"\x20\x01"+layout.start.to_bytes(3, "little")
+            and all(code[layout.start+k] == 0x31 for k in (0x1b, 0x28, 0x3b)),
+            "Unexpected timed outing return for "+species)
+    scene, transfer, receipt = follow(layout.start, 3, 0, 2)
+    require(transfer == layout.transfer and receipt == layout.inventory+0x50, "Unexpected return scene")
+    # 129FE calls one prelude, picks the two alternatives and runs the
+    # actor switches. Services 46/4E, camera, posture and effects are shared.
+    body = follow(scene, 21, 0, 1, 2, 3, 4, 5, 7, 11, 12, 13, 14, 15, 18, 19, 20)
+    require(body[0] == layout.vacancy and body[18] == layout.vacancy+0x51, "Wrong gift slot handlers")
+    follow(body[3], 1, 0)
+    prompt, = follow(body[4], 1, 0)
+    lookup = follow(prompt, 6, 0, 2, 3)
+    follow(lookup[2], 1, 0)
+    follow(body[5], 3, 0, 2)
+    before = follow(body[1], 5, 0, 1, 2, 3)
+    follow(before[1], 7, 1, 4, 5)
+    follow(before[2], 6, 0, 2, 3, 4, 5)
+    follow(before[3], 3, 1)
+    if species == "KAERU":
+        follow(body[20], 1, 0)
+    _, _, _, window = follow(receipt, 4, 2, 3)
+    require(window == layout.inventory, "Wrong gift window owner")
+    follow(window, 6, 2, 3, 4, 5)
+    require(len(emitted) == 44 + int(species == "KAERU"), "Inconsistent outing gift graph")
+    return emitted, scene, body
+
+
+def gift_entries(species, script, rows):
+    return gift_procedures(species, script, rows)[0]
+
+
+def outing_gifts(data, h, species="NEKO"):
+    layout = GIFT_SOURCES[species]
+    shift = layout.records - 0x44ed
     # 308E and 3271 scan the same two triples. Only the former remaps
     # evening locations, so keep the full 22-bit masks and source order.
-    require(table(data, h.global_start, 0x609f)[1] ==
+    require(table(data, h.global_start, 0x609f+shift)[1] ==
             (0x20000005, 0x20000006, 0, 0x20000006, 0x20000000, 0),
             "Unexpected location and item group filters")
-    require(table(data, h.constant_start, 0x290b)[1] == (0x20000000, 0x20000000, 0),
+    require(table(data, h.constant_start, layout.empty)[1] == (0x20000000, 0x20000000, 0),
             "Unexpected vacant slot test")
-    require(table(data, h.constant_start, 0x2811)[1] == (0xb00327b5,) and
-            table(data, h.constant_start, 0x27b5)[1] ==
+    require(table(data, h.constant_start, layout.relation+0x5c)[1] == (0xb0030000 | layout.relation,) and
+            table(data, h.constant_start, layout.relation)[1] ==
             tuple(0x20000000 | n for n in (0, 6, 4, 11, 7, 2, 10, 0, 0)),
             "Unexpected location word relation predicate")
-    _, refs = table(data, h.global_start, 0x44ed)
+    _, refs = table(data, h.global_start, layout.records)
     require(len(refs) == 208, "Invalid gift table")
     for item, ref in enumerate(refs):
         require(ref >> 16 == 0xb004, "Invalid gift record reference")
@@ -651,14 +730,15 @@ def outing_gifts(data, h):
         yield row
 
 
-def append_outing_gifts(result, data, h):
+def append_outing_gifts(result, data, h, species="NEKO"):
+    shift = GIFT_SOURCES[species].records - 0x44ed
     # 12A9E, 12AC1 and 12AD0 index the actual three actor command tables.
     for index in (0x60c5, 0x60da, 0x60ef):
-        _, commands = table(data, h.global_start, index)
+        _, commands = table(data, h.global_start, index+shift)
         require(len(commands) == 20 and all(v >> 16 == 0x2000 for v in commands),
                 "Invalid destination command table")
         result.extend(struct.pack("<20H", *(v & 0xffff for v in commands)))
-    for row in outing_gifts(data, h):
+    for row in outing_gifts(data, h, species):
         result.extend(struct.pack("<IHHBB", row[5] & 0x3fffff, row[2] & 0xffff,
                                   row[3] & 0xffff, row[6] & 3, row[9] & 3))
         for field in (0, 1, 4):
@@ -756,7 +836,7 @@ def named_outing_media(root, spec):
         require(ref["kind"] == "pool", "Invalid outing menu string")
         return pool(0x50000000 | ref["target"])
 
-    out = bytearray(struct.pack("<4sIIB20B", b"NOU2", depart, back, spec[2], *(v & 255 for v in periods)))
+    out = bytearray(struct.pack("<4sIIB20B", b"NOU3", depart, back, spec[2], *(v & 255 for v in periods)))
 
     def text(value):
         require(len(value) <= 512, "Oversized outing display string")
@@ -780,6 +860,7 @@ def named_outing_media(root, spec):
         out.append(row[6] & 1)
         text(pool(row[7]))
         text(pool(row[8]))
+    append_outing_gifts(out, data, h, spec[0])
     return bytes(out)
 
 
@@ -832,11 +913,7 @@ def collect(data):
                0x1ea6,0x2445,0x233f,0x21ab,0xad2a,0xad13,0xacbb,0xab1b):
         include(pc, *body(pc))
     # 89BBF passes the current destination kind into a separate conversation.
-    for pc in (0x12c61, 0x129fe, 0x129dd, 0x12981, 0x1289c, 0x324f, 0x3271, 0x308e, 0x2ffd, 0x122ad,
-               0x89af7, 0x12e77, 0x12d2e, 0x12e28, 0x122cd, 0x31ef, 0x3161, 0x31b5, 0x304e,
-               0x11ee2, 0x11f08, 0x11f2e, 0x11f54, 0x11f87, 0x11fda, 0x12053, 0x12096,
-               0x127d0, 0x11e7d, 0x12780, 0x11e98, 0x11ebf, 0x12382, 0x7d4e5, 0x11df4,
-               0x121db, 0x44c8, 0x12c2, 0x120df, 0x12c9d, 0x12121, 0x1213f, 0x12195):
+    for pc in sorted(gift_entries("NEKO", data, rows)):
         include(pc, *body(pc))
     # All three follow-up handlers can ask Toro to react to the second answer.
     # Keep the actual ASC 70 request, random reply and delay in the script.

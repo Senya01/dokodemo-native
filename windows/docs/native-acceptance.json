@@ -491,10 +491,14 @@
             "room-trade-mark",
             "room-outing"
           ],
-          "expect": "Check placement, storage, both discard answers, marking and filtering. On the roof, decline a lesson or choose a gift. Check the visitor, trip home and the item in the same slot after restarting.",
+          "expect": "Check placement, storage, both discard answers, marking and filtering. At each companion's first destination, decline a lesson or choose a gift. Check the visitor, trip home and both items after restarting.",
           "tests": [
             "game-inventory-actions",
-            "game-toro-outing-gifts"
+            "game-toro-outing-gifts",
+            "game-robo-outing-gifts",
+            "game-usagi-outing-gifts",
+            "game-inu-outing-gifts",
+            "game-kaeru-outing-gifts"
           ]
         },
         {

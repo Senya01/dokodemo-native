@@ -540,9 +540,9 @@ void RoomVocabulary::RestoreRelationGroupCounter(const KscSaveValue& ref) {
     next_relation_group_=value.word & 0x0fffffffu;
 }
 
-void RoomVocabulary::SetOutingRelationGroup(int group) {
+void RoomVocabulary::SetOutingRelationGroup(int group,unsigned predicate) {
     // 12D9 writes the value of the last equality test before each 11B0 lookup.
-    auto& groups=conditions_.at(0x2811);
+    auto& groups=conditions_.at(predicate);
     Require(!pending_ && groups.size()==1 && groups.front().size()==3,
             "Invalid outing relation conditions");
     auto& term=groups.front().back();

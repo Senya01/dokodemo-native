@@ -10,7 +10,8 @@ from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
 from package_room_teaching_category import category_entries, location_lesson_entries, prompted_lesson_entries
-from package_room_common_topic import (collect_named_contacts, named_contact_labels, robo_hour_callbacks, script_text_fallback,
+from package_room_common_topic import (collect_named_contacts, gift_entries, named_contact_labels,
+                                      robo_hour_callbacks, script_text_fallback,
                                        room_invitation, room_sleep_check, rumor_callbacks)
 
 
@@ -209,6 +210,7 @@ def home_visit_entries(species, bits, instructions):
         entries.add(int.from_bytes(code[pc+2:pc+5], "little"))
     require(len(entries) == 7, "Duplicate invitation helper for " + species)
     entries.update(prompted_lesson_entries(species, instructions, bits))
+    entries.update(gift_entries(species, bits, instructions))
     return entries
 
 

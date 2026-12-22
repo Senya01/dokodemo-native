@@ -601,7 +601,7 @@
           "id": "room-inventory",
           "status": "basic",
           "title": "Inventory and placement",
-          "detail": "Inspect, place, store and discard items. A roof visit can add a second gift. The test reopens the bag in a fresh process for each choice and checks that a full inventory keeps its contents.",
+          "detail": "Inspect, place, store and discard items. All five companions can receive a second gift on a trip. Each choice is checked by reopening the bag in a fresh process. A separate roof case checks that a full bag keeps its contents.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_inventory.cpp",

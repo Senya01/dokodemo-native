@@ -1,3 +1,4 @@
+#include "room_delivery_checks.h"
 #include "gameplay/room_talk_state.h"
 #include "gameplay/room_inventory.h"
 #include "gameplay/boot_to_display.h"
@@ -4468,6 +4469,8 @@ int main(int argc,char** argv) {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"readings");
             } else if (operation=="--rumors") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"rumors");
+            } else if (operation=="--actor-gifts") {
+                CheckNamedDelivery(argv[1],font,std::stoul(argv[4]));
             } else if (operation=="--home-offers") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"home-offers");
             } else {

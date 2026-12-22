@@ -9,8 +9,8 @@ from ksc_format import parse_code, parse_header
 from package_post_profile import mesh_blob
 from package_room_activity_selector import project_activity_rows
 from package_room_activity_topic import project_topic_bodies, scheduled_room_row
-from package_room_common_topic import (OUTING_ACTORS, WAKE_CHECKS, collect_named_contacts, room_invitation,
-                                       room_sleep_check)
+from package_room_common_topic import (GIFT_SOURCES, OUTING_ACTORS, WAKE_CHECKS, collect_named_contacts,
+                                       gift_procedures, room_invitation, room_sleep_check)
 from package_room_talk import (NAMED_INTROS, NAMED_PENULTIMATE, actor_event_row, named_actor_entries,
                                named_room_blocks, robo_event_row, robo_room_blocks)
 
@@ -41,6 +41,7 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                  (0x8D91B, 0x6B7DC, 0x676BF, 0x6B894, 0x6B6A7),
                  (0x8940D, 0x67324, 0x6324D, 0x6745D, 0x67256),
                  (0x1A62, 0x1A63, 0x1A78, 0x1A78, 0x1A78)))
+    guest_commands = set()
     for actor in range(6):
         species = game_name(0xd7c, actor)
         body = game_name(0xd58, actor)
@@ -182,6 +183,51 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             # Mood variants and the seated second controller share the room locomotion owner.
             requests.update((2, 3, 4, 6, 7, 8, 10, 11, 12, 13))
 
+        if actor < 5:
+            # The active script selects one primary and two visiting commands
+            # by destination. The guest bank is the union of all five scripts.
+            _, scene, calls = gift_procedures(species, script_file, instructions)
+            inventory = GIFT_SOURCES[species].inventory
+            motion = b"\x20\x01" + calls[9].to_bytes(3, "little")
+            require(motion == script[walk+3:walk+8], "Gift motion belongs to another actor")
+            for commands, offset in ((requests, 0xa0), (guest_commands, 0xc3), (guest_commands, 0xd2)):
+                pc = scene+offset
+                require(script[pc] == 0x95 and at(pc+3, "90 00 00 f4") and script.startswith(motion, pc+7),
+                        "Unexpected gift motion lookup")
+                index, = struct.unpack_from("<H", script, pc+1)
+                require(global_word(index) == 0x90000014, "Invalid gift motion count")
+                for i in range(1, 20):
+                    command = global_word(index+1+i)
+                    require(command >> 16 == 0x2000, "Invalid gift motion")
+                    commands.add(command & 0xffff)
+            for commands, base, offsets in (
+                (requests, inventory, (0xd, 0x67, 0x72, 0x7d, 0x88, 0xaf, 0xbe, 0xd3, 0xda, 0xe5, 0xec)),
+                (guest_commands, scene, (0x12b, 0x136, 0x1b7, 0x1be, 0x1c5, 0x1e2, 0x1e9, 0x1f0)),
+            ):
+                for offset in offsets:
+                    pc = base+offset
+                    require(script[pc] == 0x81 and (script.startswith(motion, pc+3) or at(pc+3, "51")),
+                            "Unexpected outing gift command")
+                    commands.add(struct.unpack_from("<H", script, pc+1)[0])
+            require(struct.unpack("<I", boot.read(code + 0xd8f48 + 37*4, 4))[0] == 0x1c750 and
+                    struct.unpack("<2I", boot.read(code + 0xd9124, 8)) == (0, 1),
+                    "Unknown GAME37 record selection")
+            for offset in (0xbc, 0xfc, 0x113, 0x156, 0x196, 0x239):
+                pc = scene+offset
+                require(at(pc, "80 25 80 01 8b f0 02") or at(pc, "80 25 85 8b f0 02"),
+                        "Unexpected change of actor in the delivery")
+            # GAME37 toggles the actor even on two consecutive calls with
+            # the same argument. Reaction lengths differ with the speaker.
+            roles = {calls[n]: guest_commands if n in (11, 13, 14, 19) else requests
+                     for n in (11, 12, 13, 14, 15, 19, 20)}
+            commands = None
+            for op in instructions:
+                pc = op["code_offset"]
+                if op["opcode"] == 0x30:
+                    commands = roles.get(pc)
+                if commands is not None and op["opcode"] == 0x80 and at(pc+2, "84 8b 22 02"):
+                    commands.add(script[pc+1])
+
         if actor == 5:
             # 1A108 constructs KURO. GAME37 changes which model owns each request.
             require(species == body == "KURO", "Unknown secondary room model")
@@ -192,7 +238,7 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             require(toro_script[0x8946e:0x89474] == bytes.fromhex("80 27 84 8b 22 02"),
                     "Unknown secondary room reaction")
             requests.add(toro_script[0x8946f])
-            requests.update(gift_actions[1])
+            requests.update(guest_commands)
             # 6734B selects the same secondary actor before these four ROBO requests.
             robo_archive = BparArchive(root.payload(root.by_name("KSROBO.BPM")))
             robo_member = robo_archive.payload(robo_archive.by_name("ROBO.KSC"))
@@ -213,39 +259,6 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                     requests.add(struct.unpack_from("<H",companion_script,pc+1)[0])
         if actor == 0:  # Reached NEKO first conversation and gift reply.
             toro_script = script
-            # 129FE selects the first action with the current character, then
-            # switches to KURO for the two location-specific reactions.
-            gift_actions = [set(), set()]
-            for record, pc in ((0, 0x12a9e), (1, 0x12ac1), (1, 0x12ad0)):
-                require(script[pc] == 0x95 and at(pc+3, "90 00 00 f4 20 01 6f 34 01"),
-                        "Unexpected gift motion lookup")
-                index, = struct.unpack_from("<H", script, pc+1)
-                require(global_word(index) == 0x90000014, "Invalid gift motion count")
-                for i in range(1, 20):
-                    command = global_word(index+1+i)
-                    require(command >> 16 == 0x2000, "Invalid gift motion")
-                    gift_actions[record].add(command & 0xffff)
-            for record, sites in (
-                (0, (0x127e7, 0x1282f, 0x1283e, 0x12853, 0x1285a, 0x12865, 0x1286c, 0x1278d)),
-                (1, (0x12b29, 0x12b34, 0x12bb5, 0x12bbc, 0x12bc3, 0x12be0, 0x12be7, 0x12bee)),
-            ):
-                for pc in sites:
-                    require(script[pc] == 0x81 and (at(pc+3, "20 01 6f 34 01") or at(pc+3,"51")),
-                            "Unexpected outing gift command")
-                    gift_actions[record].add(struct.unpack_from("<H", script, pc+1)[0])
-            # GAME37 branches on the previous record at 1C75C. Check both
-            # targets, including the second consecutive toggle to Toro.
-            require(struct.unpack("<I", boot.read(code + 0xd8f48 + 37*4, 4))[0] == 0x1c750 and
-                    struct.unpack("<2I", boot.read(code + 0xd9124, 8)) == (0, 1),
-                    "Unknown GAME37 record selection")
-            for pc in (0x12aba, 0x12afa, 0x12b11, 0x12b54, 0x12b94, 0x12c37):
-                require(at(pc, "80 25 80 01 8b f0 02") or at(pc, "80 25 85 8b f0 02"),
-                        "Unexpected change of actor in the delivery")
-            for record, pc in ((1, 0x11f0a), (0, 0x11f30), (1, 0x11f56), (0, 0x11fdc),
-                               (0, 0x12020), (0, 0x12098)):
-                require(script[pc] == 0x80 and at(pc+2, "84 8b 22 02"), "Invalid delivery reaction")
-                gift_actions[record].add(script[pc+1])
-            requests.update(gift_actions[0])
             for pc in (0x89458, 0x8948f, 0x894a5, 0x894c9, 0x89618, 0x8962a):
                 require(script[pc] == 0x81, "Unknown primary room command operand")
                 requests.add(struct.unpack_from("<H", script, pc+1)[0])

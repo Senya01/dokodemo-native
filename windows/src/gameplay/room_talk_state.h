@@ -91,7 +91,7 @@ public:
     unsigned SelectHomeInvitation(unsigned mode,unsigned period,recovered::RngNativeOwner& rng);
     bool BeginHomeInvitation();
     bool BeginOutingGift(RoomInventory& inventory);
-    void BindOutingGiftReturn(std::function<void()> callback) { outing_gift_return_=std::move(callback); }
+    void BindOutingGiftReturn(std::function<void(bool)> callback) { outing_gift_return_=std::move(callback); }
     void BindHomeInvitationReturn(std::function<void()> callback) { home_invitation_return_=std::move(callback); }
     struct ScriptHostValue {
         enum class Tag { nil,truth,integer,calendar_time,vector,code,string };
@@ -395,7 +395,7 @@ private:
     int instruction_cost_=1;
     std::map<unsigned,std::vector<Value>> outing_tables_;
     std::function<void()> home_invitation_return_;
-    std::function<void()> outing_gift_return_;
+    std::function<void(bool)> outing_gift_return_;
     RoomInventory* outing_inventory_=nullptr;
     Value outing_gift_row_;
     unsigned home_invitation_mode_=0,home_invitation_id_=0;
@@ -425,6 +425,7 @@ private:
     std::vector<NamedOutingDestination> named_outing_destinations_;
     std::array<unsigned,132> named_outing_order_{};
     std::vector<unsigned> named_outing_options_;
+    void LoadOutingGifts(std::istream& file);
     void LoadNamedOutings(const std::filesystem::path& dir);
     void AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor_ready);
     bool CallNamedInvitation(unsigned target,const std::vector<Value>& args);

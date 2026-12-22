@@ -316,9 +316,13 @@ void RoomActivityEvent::HomeInvitationReturned() {
     if(actor_!=RoomTopicTable::Actor::toro) pending_topic_.reset();
 }
 
-void RoomActivityEvent::OutingGiftReturned() {
-    if (pending_topic_!=0x12c61 || stage_!=Stage::day_group)
+void RoomActivityEvent::OutingGiftReturned(bool handled) {
+    const bool named=actor_!=RoomTopicTable::Actor::toro;
+    if (pending_topic_!=outing_gift_entries.at(unsigned(actor_)) || stage_!=(named ? Stage::idle : Stage::day_group))
         throw std::logic_error("No selected outing gift has returned");
+    // A false script result falls through to the next day-group test.
+    if(named) pending_topic_.reset();
+    if(!handled) return;
     // 89BC9 reads the location again. 12C8A can already have taken us home.
     const auto destination=location_.current_destination_id ? location_.current_destination_id() : location_.descriptor_id;
     if (destination) {
@@ -326,7 +330,7 @@ void RoomActivityEvent::OutingGiftReturned() {
         outing_interval_=5;
         outing_count_=outing_threshold-3;
     }
-    stage_=Stage::terminal;
+    if(!named) stage_=Stage::terminal;
 }
 
 unsigned RoomActivityEvent::FinishConversation(std::uint32_t minute, bool count_contact) {
@@ -520,7 +524,7 @@ std::uint32_t RoomActivityEvent::CurrentMinute() const {
     return location_.current_minute ? location_.current_minute() : minute_;
 }
 
-RoomEventSelection RoomActivityEvent::SelectNamedHomeOffer(std::uint32_t minute, RoomContactLocation location,
+RoomEventSelection RoomActivityEvent::SelectNamedTravelEvent(std::uint32_t minute, RoomContactLocation location,
                                                           recovered::RngNativeOwner& rng) {
     if(actor_==RoomTopicTable::Actor::toro || stage_!=Stage::idle || pending_topic_ || home_offer_mode_)
         throw std::logic_error("Invalid named outing selector state");
@@ -530,8 +534,22 @@ RoomEventSelection RoomActivityEvent::SelectNamedHomeOffer(std::uint32_t minute,
         location_.transfer_minute=CurrentMinute();
         if(location_.stamp_transfer_minute) location_.stamp_transfer_minute(*location_.transfer_minute);
     }
-    if(location_.descriptor_id) return {};
-    return CheckHomeOffers(rng);
+    return location_.descriptor_id ? CheckOutingGift(rng) : CheckHomeOffers(rng);
+}
+
+RoomEventSelection RoomActivityEvent::CheckOutingGift(recovered::RngNativeOwner& rng) {
+    if(outing_count_<outing_threshold) return {};
+    constexpr unsigned due[]{0x1ddf,0x1de0,0x1df5,0x1df5,0x1df5};
+    if(!outing_timer_start_) return Boundary(due[unsigned(actor_)]);
+    if(!CounterDue(outing_count_,outing_threshold,outing_interval_,*outing_timer_start_,minute_) ||
+       SignedMinute(CurrentMinute())-SignedMinute(*location_.transfer_minute)<1) return {};
+    // 89B85 and its four counterparts reset the timer before calling the gift script.
+    const bool short_interval=rng.NextC3234()%5==0;
+    outing_interval_=(short_interval?30u:60u)+rng.NextC3234()%(short_interval?31u:240u);
+    outing_count_=0;
+    outing_timer_start_=CurrentMinute();
+    pending_topic_=outing_gift_entries.at(unsigned(actor_));
+    return Routine(*pending_topic_);
 }
 
 RoomEventSelection RoomActivityEvent::CheckHomeOffers(recovered::RngNativeOwner& rng) {
@@ -595,18 +613,9 @@ RoomEventSelection RoomActivityEvent::Continue(recovered::RngNativeOwner& rng) {
                 return offer;
             }
         }
-        if(location_.descriptor_id && outing_count_>=outing_threshold) {
-            if(!outing_timer_start_) return Boundary(0x1ddf);
-            if(CounterDue(outing_count_,outing_threshold,outing_interval_,*outing_timer_start_,minute_)) {
-                if(SignedMinute(minute_)-SignedMinute(*location_.transfer_minute)>=1) {
-                    // 89BAD calls Code0; 1E55 resets the timer before 12C61.
-                    const bool short_interval=rng.NextC3234()%5==0;
-                    outing_interval_=(short_interval?30u:60u)+rng.NextC3234()%(short_interval?31u:240u);
-                    outing_count_=0; outing_timer_start_=minute_;
-                    pending_topic_=0x12c61;
-                    return Routine(*pending_topic_);
-                }
-            }
+        else {
+            auto gift=CheckOutingGift(rng);
+            if(gift.topic_pc || gift.boundary_pc) return gift;
         }
     }
     if (stage_ == Stage::day_group) {

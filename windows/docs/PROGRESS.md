@@ -160,22 +160,15 @@ The room tests check the choice of callback independently. In the first twelve c
 
 Run `cmake --build <build> --config Release --target post-profile-tests` and `ctest --test-dir <build> -C Release -R '^game-contact-to-save$' --output-on-failure` with local game media configured. In a temporary installation, the first headless process starts the first day with Robo and takes the controlled route to his ordinary lesson. It accepts a new word through the game editor, checks its spelling and reading in the memo, closes the notebook and saves from the System menu. A new process cold-loads that slot, returns to room activity and checks both strings in the live memo. The runner verifies that all six slot files remain byte-identical after loading.
 
-### Toro's outing gifts
+### Outing gifts
 
-The room checks the activity counter and the time of the last conversation while Toro is away.
-When the offer is due, the script looks at the destination, the learned words and the next free
-inventory slot. Kuro brings two boxes. The choice controls which box opens and which item goes
-home. If the required word is missing, Toro can ask to learn it. A full bag keeps its contents.
+The **Gift** column checks each companion at their first unlocked destination. Rebuild the local media, then run `ctest -C Release -R "outing-gifts$" --output-on-failure` in the silent test environment.
 
-`game-toro-outing-gifts` starts with a System save, sets up the counter just before the offer
-and uses controlled draws and minutes. A cancelled lesson leaves Toro on the roof. The two
-successful cases check Kuro's nine commands, Toro's reaction, a two-note cue through null audio
-and the new item in slot 1 at home. GAME37 switches between two actor records even when its
-argument repeats. Six rendered lines are checked per answer, with green panels on the left
-for Kuro and yellow panels on the right for Toro.
-Each case saves again and opens the bag in a fresh process using
-only the six slot files. Separate script tests cover both linked words, the alternative lines
-and a full bag. These checks cover one destination and two rewards.
+* Each case begins with a System save. The component places the counter one conversation before the threshold and controls the elapsed minutes. Cancelling a proposed lesson keeps the player at the destination. The player can then return through the menu.
+* Two ordinary lessons supply the words for Kuro's two boxes. Both choices check the active character, Kuro's nine commands, the two-note cue through null audio and six rendered lines. GAME37 alternates the speakers even when its argument repeats. Kuro's green panel appears on the left and the companion's yellow panel on the right.
+* The successful trips return home, open the second inventory slot and save again. A fresh process receives only the six save files and must show both the original item and the chosen reward.
+
+Separate script tests control the random draws and check each prelude. The roof cases also exercise linked words and a full bag. Other destinations and combinations of words remain open.
 
 ### Learning words away from home
 

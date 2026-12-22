@@ -40,14 +40,22 @@ def check_effects(package):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("room", "talk", "toro", "package"):
-        parser.add_argument(name, type=Path)
+    parser.add_argument("room", type=Path)
+    parser.add_argument("talk", type=Path)
+    parser.add_argument("package", type=Path)
+    parser.add_argument("actor", type=int, choices=range(5))
+    parser.add_argument("--toro", type=Path)
     args = parser.parse_args()
     if os.name != "nt" or os.environ.get("DOKODEMO_TEST_AUDIO") != "null":
         parser.error("Windows and DOKODEMO_TEST_AUDIO=null are required")
-    room, talk, toro, package = (p.resolve(strict=True) for p in (args.room, args.talk, args.toro, args.package))
+    if (args.actor == 0) != bool(args.toro):
+        parser.error("--toro applies exactly to actor 0")
+    room, talk, package = (p.resolve(strict=True) for p in (args.room, args.talk, args.package))
     check_effects(package)
-    check(package, talk, False, outing_gifts=True)
+    if args.actor:
+        check(package, talk, False, actor_gifts=args.actor)
+    else:
+        check(package, talk, False, outing_gifts=True)
     with TemporaryDirectory(prefix="outing-gift-", dir=package.parent) as directory:
         root = Path(directory)
 
@@ -57,7 +65,11 @@ def main():
             return path
 
         initial = install("initial")
-        run(toro, initial, "lesson", "before")
+        if args.toro:
+            run(args.toro.resolve(strict=True), initial, "lesson", "before")
+        else:
+            name = ("", "robo-initial", "usagi", "inu", "kaeru")[args.actor]
+            run(room, initial, f"--{name}-save")
         source, donor, before = copy_slot(initial, root / "input" / SLOT)
         for choice in range(3):
             story = install(f"answer-{choice}")
@@ -69,7 +81,8 @@ def main():
                 run(room, cold, "--session-away-cold", copy, choice)
                 require(not (cold / "savedata").exists(), "Viewing the inventory wrote a new slot")
             require(receipt == snapshot(saved) == snapshot(copy), "An outing save changed on reload")
-    print("Toro outing gift completed both answers, two cold inventory visits and one declined lesson")
+    who = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")[args.actor]
+    print(f"{who} outing gift completed both answers, two cold inventory visits and one declined lesson")
 
 
 if __name__ == "__main__":
