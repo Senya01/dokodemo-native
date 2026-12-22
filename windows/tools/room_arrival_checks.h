@@ -41,4 +41,19 @@ namespace invitation_cases {
         }
         return pool;
     }
+
+    // Count only non-default invitation entries. Kinds 4 and 13 have a
+    // sixth entry, regardless of the following fallback or table boundary.
+    inline std::vector<unsigned> Familiar(unsigned actor,unsigned period) {
+        std::vector<unsigned> result;
+        for(unsigned kind=1;kind<20;++kind) {
+            if(!(open[kind]&(1u<<period))) continue;
+            bool known=kind==initial[actor];
+            for(unsigned place:places[actor]) if(place==kind) known=true;
+            if(!known) continue;
+            const unsigned count=(kind==4 || kind==13)?6:5;
+            for(unsigned j=0;j<count;++j) result.push_back(first[kind]+j);
+        }
+        return result;
+    }
 }

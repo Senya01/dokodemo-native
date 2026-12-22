@@ -106,6 +106,33 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_tour_keeps_the_same_words_and_accumulating_place_flags(self):
+        order = ((1,1), (2,7), (3,13), (4,20), (5,26), (6,32), (8,44), (9,51),
+                 (10,57), (11,63), (13,75), (17,100), (18,106), (7,38))
+        flags = 1 << 12
+        lines = []
+        for i, (scene, label) in enumerate(order):
+            flags |= 1 << scene
+            lines.append(f"Tour 0 lesson {i+1} scene {scene} descriptor {label} word {163+i} open {flags}")
+        lines.extend(f"Known actor 0 period {p} options {n}" for p, n in enumerate((72,72,72,57,51,51)))
+        lines.extend(f"Tour 0 restored scene {s} descriptor {label+1}" for s, label in order)
+        lines.append("Tour 0 retained 14 words after 28 returns, cancellations 3")
+        name, log = "game-toro-trip-series", "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["retained_words"], result["menu_revisits"], result["returns"]), (14,14,28))
+        self.assertEqual((result["cancelled_menus"], result["known_options_across_periods"]), (3,375))
+        for before, after in (("actor 0", "actor 1"), ("open 4102", "open 4100"), ("word 164", "word 163"),
+                              ("scene 9 ", "scene 7 "), ("period 1", "period 0"), ("options 72", "options 71"),
+                              ("descriptor 1 ", "descriptor 3 "), ("restored scene 2", "restored scene 1"),
+                              ("descriptor 8", "descriptor 13"), ("cancellations 3", "cancellations 497"),
+                              ("retained 14", "retained 13"), ("28 returns", "27 returns")):
+            self.assertIn(before, log)
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+        for bad in ("", "\n".join(lines[1:]), "\n".join(lines + lines[-1:])):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_earned_trips_need_each_pair_and_all_six_periods(self):
         day = {1: 1, 7: 2, 13: 3, 20: 4, 26: 5, 32: 6, 44: 8, 51: 9, 57: 10, 63: 11,
                75: 13, 100: 17, 106: 18}

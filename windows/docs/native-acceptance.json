@@ -967,9 +967,14 @@
             "game-robo-place-revisits",
             "game-usagi-place-revisits",
             "game-inu-place-revisits",
-            "game-kaeru-place-revisits"
+            "game-kaeru-place-revisits",
+            "game-toro-trip-series",
+            "game-robo-trip-series",
+            "game-usagi-trip-series",
+            "game-inu-trip-series",
+            "game-kaeru-trip-series"
           ],
-          "evidence": "The renderer checks use a prepared slot for Toro and isolate one unlock flag for the alternate routes. Dialogue tests check both offers for each place. The Visit tests use a fresh pre-lesson save, an initial contact count of 19 and a controlled draw stream. A lesson opens the place. A separate process receives only the six saved files, visits the place from the menu and checks the speech and return home."
+          "evidence": "Renderer checks use a prepared slot for Toro and isolate one unlock flag for alternate routes. Visit starts each place with a pre-lesson save, 19 contacts and a controlled draw stream. After a lesson, a second process visits that place from six saved files. Tour checks 14 consecutive invitations and another 14 menu trips after restoring the combined word and progress tables in memory."
         },
         {
           "id": "seam-calendar",

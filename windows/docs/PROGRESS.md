@@ -210,7 +210,15 @@ The **Visit** column has one extended test per companion. Run `ctest -C Release 
 * Thirteen places use the afternoon pool. The last opens in the evening. A word entered with the soft keyboard must open exactly one place, play both arrival lines, return home and reach a new activity. The System menu saves the result.
 * Another process reads only the six files from that trip. It must restore the word and destination, select the same place by name in a shuffled list, display the arrival and return speech and resume a home activity. The scene can use another description on the repeat visit.
 
-The date, contact counter and random stream are controlled test inputs. Each trip is independent. A continuous stay that unlocks all places in one slot, other seasons and location-specific tasks remain open.
+The date, contact counter and random stream are controlled test inputs. Each trip has its own slot. A continuous stay through the normal timers, other seasons and location-specific tasks remain open.
+
+### Keeping all learned places together
+
+The **Tour** column runs `ctest -C Release -R "trip-series$" --output-on-failure` for five companions. Each test keeps one live dictionary through 13 daytime invitations and the evening invitation. It supplies a different spelling at each editor, answers the questions and checks the word, the new place and every earlier unlock after returning home.
+
+A fresh dialogue controller receives the combined dictionary, questions, relationship counter, contact history and progress flags in memory. The test visits every earned place again using the shuffled menu. If none of the remaining places appears it cancels and reopens the menu. It checks all 14 spellings and readings, all 28 returns, the absence of further new places and the known-place choices in all six periods.
+
+Tour calls the invitation selector directly and acknowledges scene changes in the component. Visit checks the separate disk and rendering path. The familiar-place pool check measures selection only.
 
 ### Saved rumors
 

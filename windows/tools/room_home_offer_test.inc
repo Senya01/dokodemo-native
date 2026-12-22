@@ -78,7 +78,8 @@ struct LearnVisit {
 
 LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                           const recovered::PackageView& font,recovered::RngNativeOwner& rng,
-                          unsigned id,unsigned branch,unsigned species) {
+                          unsigned id,unsigned branch,unsigned species,
+                          const std::string& word="\x82\xc8",unsigned expected_row=163) {
     CheckArrival speech{arrival_sites[species]};
     OutboundChecks outbound{species};
     unsigned returned=0,editors=0,answers=0,last=0;
@@ -92,7 +93,7 @@ LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
         if(arrived) speech.Observe(talk,false);
         if(talk.word_entry_requested()) {
             Check(++editors==1,"Multiple invitation editors");
-            const std::string kana=branch==1?"":"\x82\xc8";
+            const std::string kana=branch==1?"":word;
             talk.FinishWordEntry(kana,kana);
         }
         unsigned keys=0;
@@ -126,7 +127,7 @@ LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
     Check(last && talk.finished() && returned==1 && talk.ordinary_source_return(),
           "Missing final invitation receipt");
     Check(editors==unsigned(branch!=0) && arrived==(branch==2) &&
-          (arrived ? answers>1 && row==163 : answers==1 && !row),
+          (arrived ? answers>1 && row==expected_row : answers==1 && !row),
           "Unexpected invitation response");
     return {answers,editors,row,arrived};
 }
@@ -147,56 +148,189 @@ void CheckHomeOffers(const gameplay::RoomTalkState& room, const gameplay::ColdRo
     }
 }
 
-// The return must clear the same word's travelling flag. Re-enter through
-// the shuffled outing menu using the label, then come home a second time.
+// A single leg ends in the destination, back at home, or at home with a
+// cancelled menu. A zero selection is the last menu row, never a scene.
+using VisitList = std::vector<std::pair<std::string,unsigned>>;
+
+unsigned DriveTravelMenu(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+                         const recovered::PackageView& font,recovered::RngNativeOwner& rng,
+                         unsigned period,unsigned species,const VisitList& wanted) {
+    const bool home=wanted.empty();
+    const auto previous=talk.contact_location().scene;
+    Check(bool(previous)==home,"Unexpected scene before outing");
+    const auto row=home ? talk.outing_descriptor().value().word : 0u;
+    Check(talk.has_named_outings() ? talk.BeginNamedOuting(period,home,rng)
+                                    : home ? talk.BeginOutingReturn() : talk.BeginOuting(period),
+          "Could not start the return or the manual visit");
+    bool arrived=false,confirmed=false,held=false;
+    unsigned scene=0;
+    CheckArrival speech{arrival_sites[species]};
+    OutboundChecks outbound{species};
+    for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
+        if(!body.Advance()) throw std::runtime_error(body.error());
+        if(arrived) speech.Observe(talk,home);
+        if(const auto n=talk.random_requested()) {
+            Check(*n>0,"Empty shuffle range");
+            talk.SupplyRandom(rng.NextC3234()%*n);
+        }
+        unsigned keys=0;
+        if(talk.answer_interactive() && !confirmed && !held) {
+            const auto& options=talk.answer_options();
+            Check(!home && options.size()>=2 && options.size()<=4,"Invalid destination menu");
+            const auto last=options.end()-1;
+            Check(std::set<std::string>(options.begin(),last).size()==options.size()-1,
+                  "Duplicate destination label");
+            auto position=last;
+            for(const auto& [label,kind]:wanted) {
+                position=std::find(options.begin(),last,label);
+                if(position!=last) {
+                    scene=kind;
+                    break;
+                }
+            }
+            confirmed=talk.answer_cursor()==unsigned(position-options.begin());
+            keys=confirmed?0x2000:0x40;
+        }
+        talk.Step(keys,true,body.command_ready(),&font,false,{},&rng);
+        held=keys!=0;
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Revisit frontier "+std::to_string(*pc));
+        if(!home) outbound.Observe(talk,tick);
+        else (void)talk.TakeOutingWipe();
+        if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported return visit motion");
+        body.SetMood(talk.mood());
+        if(auto request=talk.outing_scene_request()) {
+            Check(!arrived && (home || (confirmed && scene)) && *request==scene &&
+                  talk.FinishOutingScene(*request),"Wrong scene on return or revisit");
+            arrived=true;
+        }
+        if(talk.outing_inventory_restore_requested())
+            Check(home && arrived && talk.FinishOutingInventoryRestore(),"Invalid inventory restore");
+    }
+    Check(confirmed!=home && arrived==(home || scene!=0) && talk.finished() && talk.ordinary_source_return() &&
+          talk.contact_location().scene==scene,"Visit did not finish in the expected place");
+    if(arrived) speech.Complete(home);
+    if(!home) outbound.Complete(arrived);
+    if(home) Check(!(talk.vocabulary().FieldInt(row,11)&4),"Travel flag stayed set on return");
+    return scene;
+}
+
 void CheckInvitationRevisit(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                             const recovered::PackageView& font,recovered::RngNativeOwner& rng,
                             unsigned period,unsigned kind,std::string label,unsigned species) {
-    for(bool home:{true,false,true}) {
-        CheckArrival speech{arrival_sites[species]};
-        OutboundChecks outbound{species};
-        const auto place=talk.contact_location();
-        const auto row=home ? talk.outing_descriptor().value().word : 0u;
-        Check(place.scene==(home?kind:0),"Unexpected scene before outing");
-        Check(talk.has_named_outings() ? talk.BeginNamedOuting(period,home,rng)
-                                        : home ? talk.BeginOutingReturn() : talk.BeginOuting(period),
-              "Could not start the return or the manual visit");
-        bool arrived=false,confirmed=false,held=false;
-        for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
-            if(!body.Advance()) throw std::runtime_error(body.error());
-            if(arrived) speech.Observe(talk,home);
-            if(talk.random_requested()) talk.SupplyRandom(0);
-            unsigned keys=0;
-            if(talk.answer_interactive() && !confirmed && !held) {
-                const auto& options=talk.answer_options();
-                const auto position=std::find(options.begin(),options.end(),label);
-                Check(!home && position!=options.end() && position+1!=options.end() &&
-                      std::count(options.begin(),options.end(),label)==1,"Newly earned destination unavailable");
-                confirmed=talk.answer_cursor()==unsigned(position-options.begin());
-                keys=confirmed?0x2000:0x40;
-            }
-            talk.Step(keys,true,body.command_ready(),&font,false,{},&rng);
-            held=keys!=0;
-            if(!talk.error().empty()) throw std::runtime_error(talk.error());
-            if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Revisit frontier "+std::to_string(*pc));
-            if(!home) outbound.Observe(talk,tick);
-            else (void)talk.TakeOutingWipe();
-            if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported return visit motion");
-            body.SetMood(talk.mood());
-            if(auto scene=talk.outing_scene_request()) {
-                Check(!arrived && *scene==(home?0:kind) && talk.FinishOutingScene(*scene),
-                      "Wrong scene on return or revisit");
-                arrived=true;
-            }
-            if(talk.outing_inventory_restore_requested())
-                Check(home && arrived && talk.FinishOutingInventoryRestore(),"Invalid inventory restore");
+    DriveTravelMenu(talk,body,font,rng,period,species,{});
+    Check(DriveTravelMenu(talk,body,font,rng,period,species,{{label,kind}})==kind,
+          "Newly earned destination unavailable");
+    DriveTravelMenu(talk,body,font,rng,period,species,{});
+}
+
+void CheckFamiliarSelection(gameplay::RoomTalkState& talk,unsigned actor) {
+    recovered::RngNativeOwner stream;
+    stream.ApplyInitializerTimeT32(168,1,"known places in all six periods");
+    for(unsigned period=0;period<6;++period) {
+        const auto available=invitation_cases::Familiar(actor,period);
+        std::set<unsigned> seen;
+        for(unsigned draw=0;draw<2048 && seen.size()<available.size();++draw) {
+            auto probe=stream;
+            const auto candidate=available.at(stream.NextC3234()%available.size());
+            Check(talk.SelectHomeInvitation(1,period,probe)==candidate &&
+                  probe.Snapshot().seed==stream.Snapshot().seed,"Known place offer used a different draw");
+            seen.insert(candidate);
         }
-        Check(confirmed!=home && arrived && talk.finished() && talk.ordinary_source_return() &&
-              talk.contact_location().scene==(home?0:kind),"Visit did not finish in the expected place");
-        speech.Complete(home);
-        if(!home) outbound.Complete(true);
-        if(home) Check(!(talk.vocabulary().FieldInt(row,11)&4),"Travel flag stayed set on return");
+        Check(seen.size()==available.size() && !available.empty(),"Incomplete known place selection");
+        auto none=stream;
+        Check(!talk.SelectHomeInvitation(0,period,none) && !talk.BeginHomeInvitation() &&
+              none.Snapshot().seed==stream.Snapshot().seed,"Exhausted places offered again");
+        std::cout<<"Known actor "<<actor<<" period "<<period<<" options "<<seen.size()<<std::endl;
     }
+}
+
+template<typename Initialize>
+void CheckCumulativeTrips(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+                          const recovered::PackageView& font,unsigned actor,const Initialize& initialize) {
+    using namespace invitation_cases;
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(168,1,"successive trips with one dictionary");
+    unsigned flags=0x20000000u | (1u<<initial[actor]);
+    std::vector<std::string> learned;
+    VisitList places_to_visit;
+    const unsigned char kana[]={0xa0,0xa2,0xa4,0xa6,0xa8,0xa9,0xab,0xad,0xaf,0xb1,0xb3,0xb5,0xb7,0xb9};
+    for(unsigned period:{2u,4u}) {
+        talk.SetOutingEnvironment(false,false,period,0);
+        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+            {2026,11,19,period==2?12:20,0})));
+        for(;;) {
+            std::vector<std::pair<unsigned,unsigned>> available;
+            for(const auto& item:Pool(actor,period))
+                if(!(flags&(1u<<item.second))) available.push_back(item);
+            auto probe=rng;
+            const auto id=talk.SelectHomeInvitation(0,period,rng);
+            if(available.empty()) {
+                Check(!id && probe.Snapshot().seed==rng.Snapshot().seed,"Empty offer consumed a draw");
+                break;
+            }
+            const auto [wanted,kind]=available.at(probe.NextC3234()%available.size());
+            Check(id==wanted && probe.Snapshot().seed==rng.Snapshot().seed && learned.size()<14,
+                  "Next offer did not respect earlier trips");
+            const auto text=std::string("\x82\xc8\x82")+char(kana[learned.size()]);
+            const auto response=DriveHomeOffer(talk,body,font,rng,id,2,actor,text,163+unsigned(learned.size()));
+            const auto& d=talk.outing_descriptor();
+            flags|=1u<<kind;
+            Check(d && d->kind==kind && d->destination==id && d->word==response.row &&
+                  d->written==text && talk.vocabulary().FindWritten(text)==int(response.row) &&
+                  talk.ProgressFlagWords()[1].word==flags,"New invitation lost a previous word or place");
+            learned.push_back(text);
+            places_to_visit.emplace_back(d->label,kind);
+            DriveTravelMenu(talk,body,font,rng,period,actor,{});
+            std::cout<<"Tour "<<actor<<" lesson "<<learned.size()<<" scene "<<kind<<" descriptor "<<id
+                     <<" word "<<response.row<<" open "<<(flags&0xfffff)<<std::endl;
+        }
+    }
+    Check(learned.size()==14,"Some destinations never opened");
+    gameplay::RoomTalkState restored;
+    gameplay::ColdRoomActor fresh;
+    initialize(restored,fresh,2,12);
+    auto& vocabulary=restored.vocabulary();
+    vocabulary.RestoreSaveTables(talk.vocabulary().DictionarySaveTable(),talk.vocabulary().QuestionSaveTable());
+    vocabulary.RestoreRelationGroupCounter(talk.vocabulary().RelationGroupCounter());
+    restored.RestoreContactHistory(talk.ContactHistoryTables(),talk.ProgressFlagWords());
+    Check(restored.ProgressFlagWords()[1].word==flags,"Restored places differ from lessons");
+    CheckFamiliarSelection(restored,actor);
+    unsigned cancelled=0;
+    for(unsigned period:{2u,4u}) {
+        restored.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+            {2026,11,19,period==2?12:20,0})));
+        restored.SetOutingEnvironment(false,false,period,0);
+        VisitList open_now;
+        for(const auto& item:places_to_visit)
+            if((open[item.second]&(1u<<period)) && (period==2 || item.second==7))
+                open_now.push_back(item);
+        Check(open_now.size()==(period==2?13u:1u),"Incorrect itinerary");
+        unsigned draws=0;
+        while(!open_now.empty() && ++draws<256) {
+            const auto scene=DriveTravelMenu(restored,fresh,font,rng,period,actor,open_now);
+            if(!scene) {
+                ++cancelled;
+                continue;
+            }
+            const auto& d=restored.outing_descriptor();
+            Check(d && d->kind==scene && d->written==vocabulary.DisplayName(d->word) &&
+                  (vocabulary.FieldInt(d->word,11)&4),"Unrelated word on return trip");
+            const auto descriptor=d->destination;
+            DriveTravelMenu(restored,fresh,font,rng,period,actor,{});
+            std::cout<<"Tour "<<actor<<" restored scene "<<scene<<" descriptor "<<descriptor<<std::endl;
+            const auto used=std::find_if(open_now.begin(),open_now.end(),
+                                         [&](const auto& pair){return pair.second==scene;});
+            Check(used!=open_now.end(),"Unrequested repeat visit");
+            open_now.erase(used);
+        }
+        Check(open_now.empty(),"Learned destinations disappeared from the menu");
+    }
+    for(unsigned i=0;i<learned.size();++i)
+        Check(vocabulary.FieldText(163+i,1)==learned[i] && vocabulary.FieldText(163+i,2)==learned[i] &&
+              !(vocabulary.FieldInt(163+i,11)&4),"Incorrect word after revisiting the places");
+    Check(restored.ProgressFlagWords()[1].word==flags,"Lost a destination on return");
+    std::cout<<"Tour "<<actor<<" retained 14 words after 28 returns, cancellations "<<cancelled<<std::endl;
 }
 
 // Descriptor pairs and opening periods are independent test expectations.

@@ -12,7 +12,7 @@ from iso_reader import Region
 
 def check(game: Path, executable: Path, inventory: bool, title=False, fallback_all=False, answers=None, quiz=None,
           catalog=None, invitation=None, sleep=None, categories=None, readings=None, rumors=None,
-          outing_gifts=False, home_offers=None, actor_gifts=None, earned_trips=None):
+          outing_gifts=False, home_offers=None, actor_gifts=None, earned_trips=None, trip_series=None):
     data = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     assets = game / "assets/game"
     with TemporaryDirectory(prefix="dokodemo-xft-") as temporary:
@@ -49,6 +49,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             args.extend(["--home-offers", str(home_offers)])
         if earned_trips is not None:
             args.extend(["--earned-trips", str(earned_trips)])
+        if trip_series is not None:
+            args.extend(["--trip-series", str(trip_series)])
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         result = subprocess.run([executable, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 creationflags=flags)
@@ -77,7 +79,9 @@ if __name__ == "__main__":
     roster.add_argument("--actor-gifts", type=int, choices=range(1,5))
     roster.add_argument("--home-offers", type=int, choices=range(5))
     roster.add_argument("--earned-trips", type=int, choices=range(5))
+    roster.add_argument("--trip-series", type=int, choices=range(5))
     args = parser.parse_args()
     check(args.game.resolve(), args.executable.resolve(), args.inventory, args.title, args.fallback_all,
           args.fallback_answers, args.quiz_answers, args.catalog, args.invitation, args.sleep, args.categories,
-          args.readings, args.rumors, args.outing_gifts, args.home_offers, args.actor_gifts, args.earned_trips)
+          args.readings, args.rumors, args.outing_gifts, args.home_offers, args.actor_gifts,
+          args.earned_trips, args.trip_series)

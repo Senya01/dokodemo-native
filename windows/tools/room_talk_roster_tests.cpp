@@ -449,6 +449,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="rumors") return CheckRumors(base,base_actor,font,species);
     if(mode=="home-offers") return CheckHomeOffers(base,base_actor,font,species);
     if(mode=="earned-trips") return CheckEarnedTrips(base,font,species,initialize);
+    if(mode=="trip-series") return CheckCumulativeTrips(base,base_actor,font,species,initialize);
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");
