@@ -384,6 +384,10 @@ The room test checks the name in speech, a single counted contact, the resumed i
 
 Each route copies just those six files to another process. Trying A as a new name must refer back to the saved guest and reopen the editor. Typing the player's name ends the visit. The test compares all 100 visitor cards and the question history after another save. Times come from the component clock. This local route needs no network partner.
 
+Another copy of the date save checks the returning guest list. The introduction hides its title, waits for the notebook and restores the title after the list closes. The check changes tabs, cancels and waits for a new prompt before giving the player's name. It verifies the next activity and all 100 cards, the contact count and the question history after saving.
+
+The list returns the selected card's dictionary row to the caller. A separate component check puts a second guest at row 699, sorts that guest to the first position and confirms it. It then cancels a fresh selection and opens the same notebook in browse mode to check the detail page. The sparse copy stays in memory.
+
 Run `ctest -C Release -R 'visitors$' --output-on-failure` with the rebuilt media and silent test settings.
 
 ### Local friends menu

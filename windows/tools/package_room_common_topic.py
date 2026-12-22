@@ -941,6 +941,17 @@ def introduction_wait(data, h, root):
     first.update({select_date, call(select_date+0x319, 2), encode_date, call(encode_date+0x36, 1),
                   call(birthday+0xba, 1), call(goodbye+0x1c, 2), call(goodbye+0x2e, 3),
                   call(goodbye+0x48, 1)})
+    # B01A's returning-guest choice hides the title around GAME38. Its
+    # result is a friend-table index, not the position in a sorted list.
+    pick = call(choices+0xbc)
+    notebook = call(pick+0x11)
+    require(pick == notebook+0x16 and
+            variable(notebook+2, 0x95) == variable(notebook+0x11, 0x94) == variable(copy+0x19, 0x95)+0x7e5
+            and code[notebook+5:notebook+0xd] == b"\x84\x51\x80\x26\x84\x8b\xf0\x02"
+            and code[pick+8:pick+0xd] == b"\x80\x2a\x85\x8b\xf0"
+            and code[pick+0x17:pick+0x20] == b"\x80\x2a\x80\x01\x8b\xf0\x02\x80\x1e",
+            "Unexpected visitor notebook handoff")
+    first.update({pick, notebook})
     return first | {lookup, conflict, call(entry+0x9a), resume, idle, finish, clear, visit, greeting, call(greeting+0xb, 1),
             identity, choices, owner, name, call(identity+2), call(owner+7), call(owner+0x1a),
             call(identity+0x6b), call(name+7), call(identity+0x42)}

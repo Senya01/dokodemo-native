@@ -59,6 +59,11 @@ def visitors(room, package, root, previous, actor):
         require(lines.count(f"Restored guest actor {actor} unchanged cards 100".encode()) == 1,
                 "Missing restored visitor")
         print(f"Verified actor {actor} visitor reply {reply} across two six-file saves", flush=True)
+        if reply == "date":
+            _, cancel = launch("list-cancel", first, "visitor-cancel")
+            require(sum(line.startswith(f"Visitor list actor {actor} ".encode()) for line in cancel) == 1,
+                    "Missing list cancellation")
+            print(f"Verified actor {actor} cancelled a visit from the date save", flush=True)
 
 
 def main():

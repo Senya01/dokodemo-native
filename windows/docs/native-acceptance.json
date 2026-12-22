@@ -808,7 +808,7 @@
             "meet-menu",
             "meet-shiritory-gate"
           ],
-          "expect": "For each companion, compose a question and keep a birthday question through a timeout and a player reply. Retry after an empty name and recognize the profile name typed in the visitor editor. Check all 100 visitor cards, three saves, two restarts, all meeting modes, eligibility, cancellation, local withdrawal and the contact count. Register a local visitor with each of three birthday answers. Reopen each save and detect a duplicate name without changing the saved cards or answers.",
+          "expect": "For each companion, compose a question and keep a birthday question through a timeout and a player reply. Retry after an empty name and recognize the profile name typed in the visitor editor. Check all 100 visitor cards, three saves, two restarts, all meeting modes, eligibility, cancellation, local withdrawal and the contact count. Register a local visitor with each of three birthday answers. Reopen each save and detect a duplicate name without changing the saved cards or answers. Change tabs and cancel the guest list, then verify the next prompt. Check the selected row after sorting separately.",
           "tests": [
             "game-room-talk-state",
             "game-peer-shiritori",

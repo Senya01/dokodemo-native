@@ -447,7 +447,9 @@ struct PostProfile::Data {
                     options.Open(buttons);
                     ReceiveSystemSounds(options.TakeEffects());
                 } else if (current_view == View::friends) {
-                    friends.Open(buttons,&talk.vocabulary());
+                    const auto purpose=talk.choosing_visitor() ? RoomFriendNotebook::Purpose::choose_guest :
+                                                               RoomFriendNotebook::Purpose::browse;
+                    friends.Open(buttons,&talk.vocabulary(),purpose);
                     ReceiveSystemSounds(friends.TakeEffects());
                 } else if (current_view == View::diary) {
                     if (previous == View::diary) {
@@ -469,7 +471,8 @@ struct PostProfile::Data {
                     input_gate.FinishOptions();
                 } else if (previous == View::friends) {
                     friends.Step(buttons, true, nullptr);
-                    input_gate.FinishNotebook();
+                    if(talk.choosing_visitor()) talk.FinishVisitorChoice(friends.ChosenGuest());
+                    else input_gate.FinishNotebook();
                 } else if (previous == View::notebook) {
                     notebook.Step(buttons, true);
                     input_gate.FinishNotebook();
@@ -1501,6 +1504,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                             {{"slot",gift_slot},{"id",gift->id}});
             talk.SupplyGift(gift_slot);
         }
+        if (talk.choosing_visitor()) SwitchTo(View::friends);
         if (const auto wanted = talk.inventory_requested()) {
             gift_slot = *wanted;
             SwitchTo(View::inventory);

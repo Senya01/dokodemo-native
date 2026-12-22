@@ -70,6 +70,13 @@ bool RoomTalkState::CallIntroduction(unsigned target, const std::vector<Value>& 
         return true;
     }
     if(introduction_phase_==IntroductionPhase::menu) return false;
+    if(introduction_phase_==IntroductionPhase::identity && pc_==intro.notebook+0x11 &&
+       target==(alternate_greeting_?alternate_greeting_->modal_wait:robo_greeting_?0x1c5cu:0x1c5bu)) {
+        if(!args.empty() || !visitor_notebook_open_ || visitor_selection_)
+            throw std::runtime_error("No open visitor notebook at the modal wait");
+        phase_=Phase::visitor;
+        return true;
+    }
     if(introduction_phase_==IntroductionPhase::identity && target==intro.EnterName()-0x6a) {
         if(pc_!=intro.entry+0x343 || args.size()!=1 || args.front().kind!=Kind::string || !calendar_minute_)
             throw std::runtime_error("Invalid first visitor entry");
@@ -236,6 +243,18 @@ void RoomTalkState::FinishPeerMeeting(bool completed) {
     } else {
         Call(entry-3,{},false); // Retain the original cancellation unwind and farewell.
     }
+}
+
+void RoomTalkState::FinishVisitorChoice(int row) {
+    if(!choosing_visitor() || !visitor_notebook_open_ || visitor_selection_ ||
+       (row!=-1 && (row<=600 || row>=700 || !vocabulary_.HasField(row,1) || (vocabulary_.FieldInt(row,0)&2))))
+        throw std::logic_error("Invalid visitor notebook result");
+    // AFA5 returns a zero-based contact index. AFBB adds the 600 word
+    // rows itself and separately handles a cancelled selection.
+    visitor_selection_=row<0 ? -1 : row-600;
+    visitor_notebook_open_=false;
+    delay_=1;
+    phase_=Phase::running;
 }
 
 std::optional<bool> RoomTalkState::TakeFriendsBanner() {

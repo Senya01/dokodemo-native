@@ -147,6 +147,8 @@ public:
         return update;
     }
     std::optional<bool> TakeFriendsBanner();
+    bool choosing_visitor() const { return phase_==Phase::visitor; }
+    void FinishVisitorChoice(int row);
     void SetMessageSpeed(unsigned speed) { message_speed_ = speed; }
     bool counted_contact() const { return counted_contact_; }
     unsigned learned_word_serial() const { return learned_serial_; }
@@ -197,7 +199,8 @@ public:
               bool prompt_expired=false,std::optional<bool> invitation_event={},
               recovered::RngNativeOwner* rng=nullptr,bool secondary_ready=false);
     bool busy_for_room_input() const { return visible() || answer_visible() || gift_requested() ||
-                                             word_entry_requested() || phase_==Phase::answer_pending || phase_==Phase::inventory; }
+                                             word_entry_requested() || choosing_visitor() ||
+                                             phase_==Phase::answer_pending || phase_==Phase::inventory; }
     bool gift_requested() const { return phase_==Phase::gift; }
     void SupplyGift(int slot);
     std::optional<int> inventory_requested() const;
@@ -230,7 +233,7 @@ public:
     bool event20_cleanup_enabled() const { return event20_cleanup_; }
 private:
     friend struct RoomTalkOpcodeTests;
-    enum class Phase { unsupported,prompt,running,suspended,rendezvous,gift,inventory,random,answer_pending,answer,word_entry,outing_scene,outing_inventory,scheduled_diary,scheduled_farewell,meeting,wake_posture,frontier,done,failed };
+    enum class Phase { unsupported,prompt,running,suspended,rendezvous,gift,inventory,random,answer_pending,answer,word_entry,outing_scene,outing_inventory,scheduled_diary,scheduled_farewell,meeting,visitor,wake_posture,frontier,done,failed };
     enum class Kind { nil,integer,truth,frame_ref,global_ref,global_element,constant_ref,word_row,word_field,array,element,teach_field,string,code,calendar_time,context,question_row,question_field,fixed14,script_local_ref,script_local_array,association,association_ref };
     struct Value {
         Kind kind=Kind::nil;
@@ -287,6 +290,8 @@ private:
     RoomVocabulary vocabulary_;
     bool first_day_diary_request_ = false;
     bool friends_introduction_=false,friend_timer_requested_=false,visitor_contact_pending_=false;
+    bool visitor_notebook_open_=false;
+    std::optional<int> visitor_selection_;
     enum class IntroductionPhase { menu, start, waiting, return_requested, approach, identity, close };
     IntroductionPhase introduction_phase_=IntroductionPhase::menu;
     void InterruptIntroduction();

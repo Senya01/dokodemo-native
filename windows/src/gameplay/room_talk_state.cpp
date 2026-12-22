@@ -1830,6 +1830,11 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
             (ref.data==friends.state || ref.data==friends.Waiting() ||
              (ref.data==friends.Pending() && pc_==friends.meeting+0x19c && value.kind==Kind::truth && value.data==1)))
         friends_cells_[ref.data]=std::move(value);
+    else if(friends_introduction_ && ref.kind==Kind::global_ref &&
+            ref.data==introductions[actor_number_].Selection() && pc_==introductions[actor_number_].notebook+7) {
+        Require(value.kind==Kind::nil && !visitor_notebook_open_,"Invalid visitor selection reset");
+        visitor_selection_.reset();
+    }
     else if(friends_introduction_ && ref.kind==Kind::constant_ref &&
             introductions[actor_number_].Local(ref.data))
         friends_cells_[ref.data]=std::move(value);
@@ -3267,7 +3272,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             const int id=Read(2);
             Require(!ActiveModule(),"Registered KSC global table access is not bound");
             const unsigned flags=contact_scripts[actor_number_].flags;
-            if(op==0x94 && sleep_check_ && site==sleep_check_->entry+0x23)
+            if(op==0x94 && friends_introduction_ && id==intro.Selection() && site==intro.notebook+0x11) {
+                Require(visitor_selection_.has_value(),"Visitor notebook has not returned yet");
+                stack_.push_back({Kind::integer,*visitor_selection_});
+            }
+            else if(op==0x94 && sleep_check_ && site==sleep_check_->entry+0x23)
                 stack_.push_back({Kind::integer,int(sleep_check_->argument)});
             else if(op==0x94 && id==delivery.global(0x6104) && outing_inventory_ && site==delivery.inventory+0xc9)
                 stack_.push_back(outing_script_cells_.at(id));
@@ -4408,6 +4417,18 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                           (service.data==62 && site==friends.meeting+0x1b5 && v.kind==Kind::integer && v.data==0))) {
                     Require(!meeting_request_,"Meeting socket was not closed before cancellation");
                     friends_cells_[friends.Pending()]={Kind::truth,0}; // Native socket close has completed.
+                }
+                else if(introduction_phase_==IntroductionPhase::identity && service.data==38 &&
+                        site==intro.notebook+0xa) {
+                    Require(v.kind==Kind::nil && !visitor_notebook_open_ && !visitor_selection_,
+                            "Invalid GAME38 visitor list request");
+                    visitor_notebook_open_=true;
+                }
+                else if(introduction_phase_==IntroductionPhase::identity && service.data==42 &&
+                        (site==intro.Choose()+0xb || site==intro.Choose()+0x1b)) {
+                    Require(v.kind==Kind::integer && v.data==int(site==intro.Choose()+0x1b),
+                            "Invalid visitor title visibility");
+                    friends_banner_=bool(v.data);
                 }
                 else if(friends_introduction_ && service.data==3 && site==friends.resume+0x47) {
                     Require(v.kind==Kind::nil,"Invalid introduction release");

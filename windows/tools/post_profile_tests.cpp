@@ -10,6 +10,7 @@
 #include "gameplay/room_save_owners.h"
 #include "gameplay/room_fallback.h"
 #include "gameplay/room_vocabulary.h"
+#include "gameplay/room_notebook_extra.h"
 #include "gameplay/room_messages.h"
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_learned_word.h"
@@ -2083,6 +2084,8 @@ int main(int argc, char **argv) try {
         return CheckIntroduction(argv[1],argv[3],2);
     if(argc==4 && std::string_view(argv[2])=="--session-question-duplicate")
         return CheckIntroduction(argv[1],argv[3],2,699);
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-cancel")
+        return CheckVisitorNotebook(argv[1],argv[3]);
     if(argc==5 && std::string_view(argv[2])=="--session-visitor-return")
         return CheckIntroduction(argv[1],argv[3],2,601,argv[4]);
     if(argc==5 && std::string_view(argv[2])=="--session-first-visitor")

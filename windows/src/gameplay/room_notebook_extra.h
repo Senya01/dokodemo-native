@@ -11,8 +11,10 @@ class RoomVocabulary;
 // The player's own card remains independent of the saved contact rows.
 class RoomFriendNotebook {
 public:
+    enum class Purpose { browse, choose_guest };
     bool Load(const std::filesystem::path& dir, std::string& error);
-    void Open(std::uint32_t buttons,const RoomVocabulary* vocabulary=nullptr);
+    void Open(std::uint32_t buttons,const RoomVocabulary* vocabulary=nullptr,Purpose purpose=Purpose::browse);
+    int ChosenGuest() const;
     void Step(std::uint32_t buttons, bool fade_complete, recovered::RngNativeOwner* rng);
     bool Draw(const AcceptedProfile& profile, std::string_view saying,
               const recovered::PackageView& font, std::vector<std::uint8_t>& vram,
@@ -28,6 +30,8 @@ public:
 private:
     enum class Phase { opening,list,detail,closing };
     Phase phase_=Phase::opening;
+    Purpose purpose_=Purpose::browse;
+    int chosen_guest_=-1;
     Cb2aScene scene_;
     unsigned tab_=0,stamp_=0,selected_=0;
     bool own_card_=true;

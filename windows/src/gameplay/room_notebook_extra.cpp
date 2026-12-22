@@ -16,7 +16,9 @@ int Bcd(unsigned n) { return int((n&15)+10*((n>>4)&15)+100*((n>>8)&15)); }
 bool RoomFriendNotebook::Load(const std::filesystem::path& dir,std::string& error) {
     return scene_.Load(dir,note,error);
 }
-void RoomFriendNotebook::Open(std::uint32_t buttons,const RoomVocabulary* vocabulary) {
+void RoomFriendNotebook::Open(std::uint32_t buttons,const RoomVocabulary* vocabulary,Purpose purpose) {
+    purpose_=purpose;
+    chosen_guest_=-1;
     phase_=Phase::opening;
     vocabulary_=vocabulary;
     contacts_.clear();
@@ -30,6 +32,11 @@ void RoomFriendNotebook::Open(std::uint32_t buttons,const RoomVocabulary* vocabu
     previous_=buttons;
     held_.fill(0);
     effects_={12};
+}
+int RoomFriendNotebook::ChosenGuest() const {
+    if(purpose_!=Purpose::choose_guest || !closing())
+        throw std::logic_error("No visitor selection to return");
+    return chosen_guest_;
 }
 void RoomFriendNotebook::SortContacts() {
     const unsigned column=tab_==0 ? 2 : 1;
@@ -77,10 +84,16 @@ void RoomFriendNotebook::Step(std::uint32_t buttons,bool fade_complete,recovered
         selected_=(selected_+((edges&0x40)?1:n-1))%n;
         effects_.push_back(6);
     } else if (!contacts_.empty() && (edges&0x2000)) {
+        if (purpose_==Purpose::choose_guest) {
+            chosen_guest_=selected_row();
+            effects_={4,12};
+            phase_=Phase::closing;
+            return;
+        }
         own_card_=false;
         phase_=Phase::detail;
         effects_.push_back(4);
-    } else if (edges&0x1000) {
+    } else if (purpose_==Purpose::browse && (edges&0x1000)) {
         own_card_=true;
         // 2B238 populates the self fields; 2B240 selects one of three seals.
         if (!rng) throw std::runtime_error("Missing room RNG for friend notebook seal");

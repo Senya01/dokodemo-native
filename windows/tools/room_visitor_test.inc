@@ -168,3 +168,146 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
              <<command<<std::endl;
     return 0;
 }
+
+// A component-only copy puts the second guest at the last possible row.
+// Check the returned row after a sort, a fresh cancellation and a normal
+// notebook visit. Neither the live room nor the save uses the sparse copy.
+void CheckVisitorListOrder(const std::filesystem::path& game,
+                           const dokodemo::gameplay::AcceptedProfile& profile,
+                           const dokodemo::gameplay::RoomSaveOwners& state) {
+    using namespace dokodemo::gameplay;
+    auto dictionary=state.dictionary;
+    auto& rows=dictionary.children.at(0).children;
+    Require(!rows.at(699).children.at(0).children.at(0).word,"Last guest row was occupied");
+    rows.at(699)=rows.at(601);
+    auto& guest=rows.at(699).children.at(0).children;
+    guest.at(1).text=guest.at(2).text="B";
+    RoomVocabulary words;
+    std::string error;
+    if(!words.Load(game/"assets/game/post-profile",profile,error)) throw std::runtime_error(error);
+    words.RestoreSaveTables(dictionary,state.questions);
+    RoomFriendNotebook book;
+    const auto key=[&](unsigned button) { book.Step(button,true,nullptr); book.Step(0,true,nullptr); };
+    book.Open(0x2000,&words,RoomFriendNotebook::Purpose::choose_guest);
+    book.Step(0x2000,true,nullptr);
+    key(0x2000);
+    Require(book.ready() && book.count()==2 && book.selected_row()==601,"Held confirm opened a guest");
+    key(0x80);
+    Require(book.tab()==3 && book.selection()==0 && book.selected_row()==699,"Sorted visitor identity lost");
+    key(0x2000);
+    Require(book.closing() && book.ChosenGuest()==699,"Visitor selection used the displayed index");
+    book.Open(0,&words,RoomFriendNotebook::Purpose::choose_guest);
+    book.Step(0,true,nullptr);
+    key(0x4000);
+    Require(book.closing() && book.ChosenGuest()==-1,"Cancel reused a previous result");
+    book.Open(0,&words);
+    book.Step(0,true,nullptr);
+    key(0x2000);
+    Require(book.detail() && !book.closing() && book.selected_row()==601,"Notebook no longer opens a card");
+}
+
+// The modal visitor list and the notebook opened from the room share a
+// renderer. Only the script prompt can return a guest to the introduction.
+int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem::path& input) {
+    using namespace dokodemo::gameplay;
+    const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
+    const auto actor=saved.profile.ReadProfile().actor;
+    const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+    CheckVisitorCard(owners,BirthdayReply::date);
+    CheckVisitorListOrder(game,saved.profile.ReadProfile(),owners);
+    const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
+    auto clock=saved.profile.SavedAt();
+    clock[1]=0;
+    clock[2]=6;
+    clock[3]=12;
+    ResumeDayRoom run(game,saved,clock);
+    run.Start(day,day);
+    const auto old=run.room.activity_snapshot().serial;
+    const auto next=run.room.conversation_snapshot().serial+1;
+    run.OpenMenu();
+    for(unsigned n=0;n<3;++n) run.Key(0x40);
+    Require(run.room.teaching_snapshot().menu_cursor==4,"Missing Friends command");
+    run.Key(0x2000); run.Rest(30);
+    run.Key(0x2000);
+    unsigned prompt=0,open=0,feedback=0,resume=0,again=0,choices=0,mentions=0,last=0;
+    constexpr unsigned cancel_pc[]{0xbc8d,0xc7e4,0xbbc0,0xc92f,0xc5ea};
+    const std::string player(saved.profile.ReadProfile().player.text());
+    for(unsigned tick=1;tick<=3600;++tick) {
+        const auto view=run.room.conversation_snapshot();
+        if(view.boundary_pc) throw std::runtime_error("Returning visitor stopped at "+std::to_string(view.boundary_pc));
+        Require(view.serial==next && view.argument==2 && !view.word_entry_interactive,
+                "Visitor picker lost the introduction or opened a new name");
+        const auto card=run.room.notebook_snapshot();
+        if(card.visible && card.list_ready && !open) {
+            Require(choices==2 && card.resource==9 && !view.introduction_title && !view.introduction_navigation &&
+                    card.count==1 && card.row==601 && card.written=="A" && card.reading=="A" && !card.detail,
+                    "Saved visitor missing from list");
+            open=tick;
+            run.Key(0x20);
+            const auto other=run.room.notebook_snapshot();
+            Require(other.list_ready && other.tab==2 && other.row==601,"Wrong visitor after sorting");
+            run.Key(0x4000);
+            continue;
+        }
+        if(view.introduction_navigation && view.introduction_title && !view.message_pc) {
+            if(!prompt) {
+                prompt=tick;
+                run.Step(0x2000);
+                continue;
+            }
+            if(feedback && !resume) resume=tick;
+            if(resume && !again && tick>resume+12) {
+                again=tick;
+                run.Step(0x2000);
+                continue;
+            }
+        }
+        if(view.message_revealed && view.message_pc!=last && !view.displayed_lines.empty()) {
+            last=view.message_pc;
+            if(last==cancel_pc[actor]) {
+                Require(open && !feedback && !card.visible && view.introduction_title && SpeechPanelDrawn(run),
+                        "Visitor cancellation did not return to the speaker");
+                feedback=tick;
+            }
+            if(choices==3 && view.message.find(player)!=std::string::npos) ++mentions;
+        }
+        if(view.option_count) {
+            Require(choices<3 && view.option_count==3,"Unexpected returning visitor menu");
+            if(choices==0) Require(view.displayed_options.front()=="\x82\xb2\x8f\xd0\x89\xee \x8e\x6e\x82\xdf\x82\xe9",
+                                  "Missing invitation");
+            else Require(prompt && (choices==1 || again) &&
+                         view.displayed_options.at(1)=="\x91\x4f\x82\xc9\x89\xef\x82\xc1\x82\xc4\x82\xe9\x90\x6c" &&
+                         view.displayed_options.at(2).find(player)!=std::string::npos,"Wrong visitor options");
+            for(unsigned n=0;n<choices;++n) run.Key(0x40);
+            run.Key(0x2000);
+            ++choices;
+            Require(run.room.conversation_snapshot().chosen_option==int(choices),"Returning guest answer not accepted");
+            continue;
+        }
+        if(view.completed) break;
+        run.Step();
+    }
+    const auto closed=run.room.conversation_snapshot();
+    Require(closed.completed && choices==3 && mentions==2 && !closed.introduction_title &&
+            !closed.introduction_navigation && prompt && prompt<open && open<feedback &&
+            feedback+60<resume && resume<again,"Cancellation did not resume the open invitation");
+    run.Until([&]{
+        const auto current=run.room.activity_snapshot();
+        return current.serial>old && current.started_command.has_value();
+    },"No new room activity after the visitor list");
+    const auto command=*run.room.activity_snapshot().started_command;
+    run.Save();
+    const auto actual=DecodeRetailUtilityRequest(ReadRetailSlot(game/"savedata"/"UCJS10002000"),RetailSaveProfile{});
+    const auto after=RoomSaveOwners::FromActorGraph(actual.actor);
+    Require(after.contact_count.children.at(0).word==owners.contact_count.children.at(0).word &&
+            EncodeKscSaveGraph(after.questions.children.at(0))==EncodeKscSaveGraph(owners.questions.children.at(0)),
+            "Cancellation changed a question or contact count");
+    for(unsigned i=600;i<700;++i)
+        Require(EncodeKscSaveGraph(owners.dictionary.children.at(0).children.at(i).children.at(0))==
+                EncodeKscSaveGraph(after.dictionary.children.at(0).children.at(i).children.at(0)),
+                "Cancellation changed a visitor");
+    std::cout<<"Sparse visitor list actor "<<actor<<" chose 699 cancelled -1 browsed 601"<<std::endl;
+    std::cout<<"Visitor list actor "<<actor<<" row 601 tabs 2 opened "<<open<<" feedback "<<feedback
+             <<" resumed "<<resume<<" player "<<again<<" unchanged cards 100 ASC "<<command<<std::endl;
+    return 0;
+}

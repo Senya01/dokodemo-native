@@ -40,10 +40,16 @@ class JournalTests(unittest.TestCase):
                       "Visitor retry actor 0 choices 2 owner mentions 2 ASC 371",
                       "Restored guest actor 0 unchanged cards 100",
                       f"Verified actor 0 visitor reply {reply} across two six-file saves"]
+            if reply == "date":
+                lines += ["Sparse visitor list actor 0 chose 699 cancelled -1 browsed 601",
+                          "Visitor list actor 0 row 601 tabs 2 opened 392 feedback 481 resumed 546 player 559 "
+                          "unchanged cards 100 ASC 371",
+                          "Verified actor 0 cancelled a visit from the date save"]
         log, name = "\n".join(lines), "game-toro-visitors"
         result = measurements(name, log)
         self.assertEqual((result["registrations"], result["visitor_choices"], result["name_mentions"]), (3, 24, 15))
-        self.assertEqual((result["visitor_lines"], result["resumed_ticks"], result["system_saves"]), (60, 11016, 7))
+        self.assertEqual((result["visitor_lines"], result["resumed_ticks"], result["system_saves"]), (60, 11016, 8))
+        self.assertEqual((result["list_cancellations"], result["unchanged_cards_after_cancel"]), (1, 100))
         self.assertEqual((result["retry_restarts"], result["unchanged_cards_after_retry"]), (3, 300))
         for old, new in (("actor 0", "actor 1"), ("prepared 1", "prepared 0"), (lines[0], ""),
                          ("idle 15", "idle 14"), ("already", "private"), ("date choices 10", "date choices 7"),
@@ -51,6 +57,9 @@ class JournalTests(unittest.TestCase):
                          ("resumed 3672", "resumed 3600"), ("contacts 1", "contacts 0"), ("ASC 408", "ASC 0"),
                          ("row 601", "row 699"), ("reopened 494", "reopened 390"), ("messages 2", "messages 3"),
                          ("referrals 1", "referrals 0"), ("cards 100", "cards 99"), (lines[7], ""),
+                         ("chose 699", "chose 601"), ("cancelled -1", "cancelled 699"),
+                         ("tabs 2", "tabs 1"), ("feedback 481", "feedback 390"), ("resumed 546", "resumed 541"),
+                         ("player 559", "player 546"), ("date save", "different save"),
                          (lines[10], lines[10]+"\n"+lines[10]), (lines[-1], ""), (lines[-1], lines[8])):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))

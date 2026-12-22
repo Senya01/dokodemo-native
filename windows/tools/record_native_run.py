@@ -604,7 +604,8 @@ def visitor_measurements(name, output):
     actor = actors.index(name.split("-")[1])
     log = iter(line for line in output.splitlines() if line.startswith(
         ("Question actor ", "Question slot actor ", "Timed introduction ", "First visitor ",
-         "Name conflict ", "Visitor retry ", "Restored guest ", "Verified actor ")))
+         "Name conflict ", "Visitor retry ", "Restored guest ", "Verified actor ",
+         "Visitor list ", "Sparse visitor list ")))
     for visit, count in enumerate((4, 1)):
         if visit:
             wait = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
@@ -628,11 +629,21 @@ def visitor_measurements(name, output):
         require(next(log, "") == f"Restored guest actor {actor} unchanged cards 100" and
                 next(log, "") == f"Verified actor {actor} visitor reply {reply} across two six-file saves",
                 f"Missing restored {reply} answer in {name}")
+        if reply == "date":
+            require(next(log, "") == f"Sparse visitor list actor {actor} chose 699 cancelled -1 browsed 601",
+                    f"Missing sorted row, cancellation or browse result in {name}")
+            cancel = re.fullmatch(rf"Visitor list actor {actor} row 601 tabs 2 opened ([1-9]\d*) feedback (\d+) "
+                                  r"resumed (\d+) player (\d+) unchanged cards 100 ASC [1-9]\d*", next(log, ""))
+            require(cancel and int(cancel[1]) < int(cancel[2]) and
+                    int(cancel[2])+60 < int(cancel[3]) < int(cancel[4]) < 3600 and
+                    next(log, "") == f"Verified actor {actor} cancelled a visit from the date save",
+                    f"Invalid visitor list cancellation in {name}")
     require(next(log, None) is None, f"Unexpected extra visitor event in {name}")
     return {"registrations": 3, "birthday_dates": 1, "other_replies": 2, "visitor_choices": 24,
             "visitor_lines": lines, "name_mentions": mentions, "resumed_ticks": waiting,
             "counted_contacts": 3, "name_retries": 3, "unchanged_cards_after_retry": 300,
-            "system_saves": 7, "retry_restarts": 3}
+            "system_saves": 8, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 1,
+            "sparse_selections": 1, "unchanged_cards_after_cancel": 100}
 
 
 def question_measurements(name, output):
