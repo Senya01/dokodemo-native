@@ -4,8 +4,18 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
+#if defined(_M_X64)
+#include <emmintrin.h>
+#endif
 namespace dokodemo::gameplay {
 namespace {
+struct Screen {
+    float x, y, z, invw, u, v;
+    std::array<float, 4> color;
+    std::array<float, 4> specular; // alpha stays zero
+};
+
 // Title materials select linear filtering. Bilinear samples span adjacent
 // texels across an edge only for the axes marked repeat in the DVS sampler.
 struct FilterAxis {
@@ -25,6 +35,30 @@ FilterAxis Filter(float uv, unsigned size, bool repeat) {
     };
     return {index(base), index(base + 1), coord - float(base)};
 }
+#if defined(_M_X64)
+// The four lanes stay in RGBA order. Use the same multiply and add order
+// as the per-channel bilinear filter, including halfway cases.
+__m128 Channels(const uint8_t *pixel) {
+    int packed;
+    std::memcpy(&packed, pixel, sizeof(packed));
+    const auto zero = _mm_setzero_si128();
+    const auto words = _mm_unpacklo_epi8(_mm_cvtsi32_si128(packed), zero);
+    return _mm_cvtepi32_ps(_mm_unpacklo_epi16(words, zero));
+}
+
+__m128 Interpolate(__m128 a, __m128 b, float t) {
+    return _mm_add_ps(a, _mm_mul_ps(_mm_set1_ps(t), _mm_sub_ps(b, a)));
+}
+
+// Each result is in [0,255]. Round as lround does, independent of the
+// thread's rounding mode. Adding .5f first can change values just below .5.
+__m128i RoundChannels(__m128 value) {
+    const auto whole = _mm_cvttps_epi32(value);
+    const auto fraction = _mm_sub_ps(value, _mm_cvtepi32_ps(whole));
+    return _mm_sub_epi32(whole, _mm_castps_si128(_mm_cmpge_ps(fraction, _mm_set1_ps(.5f))));
+}
+#endif
+
 uint32_t Sample(const PokepiTexture &texture, unsigned repeat_axes, float u, float v) {
     const auto x = Filter(u, texture.width, repeat_axes & 1);
     const auto y = Filter(v, texture.height, repeat_axes & 2);
@@ -32,6 +66,13 @@ uint32_t Sample(const PokepiTexture &texture, unsigned repeat_axes, float u, flo
         return texture.pixels.data() + 4 * (size_t(row) * texture.width + column);
     };
     const auto a = ptr(y.a, x.a), b = ptr(y.a, x.b), c = ptr(y.b, x.a), d = ptr(y.b, x.b);
+#if defined(_M_X64)
+    const auto top = Interpolate(Channels(a), Channels(b), x.fraction);
+    const auto bottom = Interpolate(Channels(c), Channels(d), x.fraction);
+    const auto rgba = RoundChannels(Interpolate(top, bottom, y.fraction));
+    const auto words = _mm_packs_epi32(rgba, rgba);
+    return uint32_t(_mm_cvtsi128_si32(_mm_packus_epi16(words, words)));
+#else
     uint32_t result = 0;
     for (unsigned j = 0; j < 4; ++j) {
         const float top = a[j] + x.fraction * (float(b[j]) - a[j]);
@@ -39,69 +80,134 @@ uint32_t Sample(const PokepiTexture &texture, unsigned repeat_axes, float u, flo
         result |= uint32_t(std::lround(top + y.fraction * (bottom - top))) << (8 * j);
     }
     return result;
+#endif
+}
+
+uint32_t Shade(const std::array<Screen, 3> &p, float a, float b, float c, float denominator, uint32_t texel) {
+#if defined(_M_X64)
+    const auto interpolate = [=](const auto &v0, const auto &v1, const auto &v2) {
+        const auto x = _mm_mul_ps(_mm_set1_ps(a), _mm_loadu_ps(v0.data()));
+        const auto y = _mm_mul_ps(_mm_set1_ps(b), _mm_loadu_ps(v1.data()));
+        const auto z = _mm_mul_ps(_mm_set1_ps(c), _mm_loadu_ps(v2.data()));
+        const auto sum = _mm_add_ps(_mm_add_ps(x, y), z);
+        return _mm_min_ps(_mm_set1_ps(255.f), _mm_div_ps(sum, _mm_set1_ps(denominator)));
+    };
+    const auto base = RoundChannels(interpolate(p[0].color, p[1].color, p[2].color));
+    const auto gloss = _mm_cvttps_epi32(interpolate(p[0].specular, p[1].specular, p[2].specular));
+    const auto pixel = _mm_unpacklo_epi8(_mm_cvtsi32_si128(int(texel)), _mm_setzero_si128());
+    // Divide the 8-bit product by 255 with rounding. At most 255*255 + 128
+    // enters the shift and add, so even the intermediate sum fits in 16 bits.
+    const auto product = _mm_mullo_epi16(_mm_packs_epi32(base, base), pixel);
+    const auto biased = _mm_add_epi16(product, _mm_set1_epi16(128));
+    const auto tint = _mm_srli_epi16(_mm_add_epi16(biased, _mm_srli_epi16(biased, 8)), 8);
+    const auto lit = _mm_add_epi16(tint, _mm_packs_epi32(gloss, gloss));
+    return uint32_t(_mm_cvtsi128_si32(_mm_packus_epi16(lit, lit)));
+#else
+    uint32_t color = 0;
+    for (unsigned j = 0; j < 4; ++j) {
+        const auto channel =
+            (a * p[0].color[j] + b * p[1].color[j] + c * p[2].color[j]) / denominator;
+        const auto value = uint32_t(std::lround((std::clamp)(channel, 0.0f, 255.0f)));
+
+        const auto specular =
+            j == 3
+                ? 0u
+                : uint32_t((std::min)(255.0f, (a * p[0].specular[j] + b * p[1].specular[j] +
+                                             c * p[2].specular[j]) / denominator));
+        color |= (std::min)(255u, (value * ((texel >> (8 * j)) & 255) + 127) / 255 + specular)
+                 << (8 * j);
+    }
+    return color;
+#endif
 }
 } // namespace
 bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const PokepiTexture *texture,
                         unsigned repeat_axes, bool two_sided, std::vector<uint8_t> &vram, size_t offset) {
+    constexpr size_t surface = 512u * 272u * 4u;
+    if (offset > surface || vram.size() < surface * 2 + surface / 2)
+        return false;
+    if (texture) {
+        // Filter indexes the two adjacent texels with signed coordinates.
+        constexpr float limit = float((std::numeric_limits<int>::max)());
+        if (!texture->width || !texture->height || float(texture->width) >= limit ||
+            float(texture->height) >= limit ||
+            uint64_t(texture->width) * texture->height > texture->pixels.size() / 4)
+            return false;
+    }
     struct Vertex {
         std::array<float, 4> p, color;
         std::array<float, 3> specular;
         float u, v;
     };
-    std::vector<Vertex> polygon;
-    polygon.reserve(12);
-    for (const auto &v : vertices) {
+    std::array<Vertex, 3> input;
+    bool clipped = false;
+    for (unsigned i = 0; i < vertices.size(); ++i) {
+        const auto &v = vertices[i];
         for (auto x : v.clip)
             if (!std::isfinite(x) || std::abs(x) > 1e12f)
                 return false;
         if (!std::isfinite(v.u) || !std::isfinite(v.v) || std::abs(v.u) > 1e8f || std::abs(v.v) > 1e8f)
             return false;
-        Vertex p{v.clip, {}, v.specular, v.u, v.v};
+        for (auto channel : v.specular)
+            if (!std::isfinite(channel) || channel < 0.f)
+                return false;
+        const float w = v.clip[3];
+        clipped |= w < .00001f || std::abs(v.clip[0]) > w || std::abs(v.clip[1]) > w || std::abs(v.clip[2]) > w;
+        auto &p = input[i];
+        p.p = v.clip;
+        p.specular = v.specular;
+        p.u = v.u;
+        p.v = v.v;
         for (unsigned j = 0; j < 4; ++j)
             p.color[j] = float((v.color >> (8 * j)) & 255);
-        polygon.push_back(p);
     }
 
-    // Clip against the native OpenGL-style homogeneous frustum plus positiveW.
-    for (unsigned plane = 0; plane < 7 && !polygon.empty(); ++plane) {
-        const auto distance = [plane](const Vertex &v) {
-            if (plane == 6)
-                return v.p[3] - 0.00001f;
-            return v.p[3] + ((plane & 1) ? -v.p[plane / 2] : v.p[plane / 2]);
-        };
+    // Wholly visible faces need neither intersections nor temporary allocations.
+    // For a cut face, preserve the original plane order and reuse both buffers.
+    const Vertex *polygon = input.data();
+    size_t count = input.size();
+    std::vector<Vertex> work;
+    if (clipped) {
         std::vector<Vertex> next;
+        work.reserve(12);
         next.reserve(12);
-        auto a = polygon.back();
-        float da = distance(a);
-        for (const auto &b : polygon) {
-            const auto db = distance(b);
-            if ((da >= 0) != (db >= 0)) {
-                const auto t = da / (da - db);
-                Vertex cut{};
-                for (unsigned j = 0; j < 4; ++j) {
-                    cut.p[j] = a.p[j] + (b.p[j] - a.p[j]) * t;
-                    cut.color[j] = a.color[j] + (b.color[j] - a.color[j]) * t;
+        work.assign(input.begin(), input.end());
+        for (unsigned plane = 0; plane < 7 && !work.empty(); ++plane) {
+            const auto distance = [plane](const Vertex &v) {
+                if (plane == 6)
+                    return v.p[3] - 0.00001f;
+                return v.p[3] + ((plane & 1) ? -v.p[plane / 2] : v.p[plane / 2]);
+            };
+            next.clear();
+            auto a = work.back();
+            float da = distance(a);
+            for (const auto &b : work) {
+                const auto db = distance(b);
+                if ((da >= 0) != (db >= 0)) {
+                    const auto t = da / (da - db);
+                    Vertex cut{};
+                    for (unsigned j = 0; j < 4; ++j) {
+                        cut.p[j] = a.p[j] + (b.p[j] - a.p[j]) * t;
+                        cut.color[j] = a.color[j] + (b.color[j] - a.color[j]) * t;
+                    }
+                    for (unsigned j = 0; j < 3; ++j)
+                        cut.specular[j] = a.specular[j] + (b.specular[j] - a.specular[j]) * t;
+                    cut.u = a.u + (b.u - a.u) * t;
+                    cut.v = a.v + (b.v - a.v) * t;
+                    next.push_back(cut);
                 }
-                for (unsigned j = 0; j < 3; ++j)
-                    cut.specular[j] = a.specular[j] + (b.specular[j] - a.specular[j]) * t;
-                cut.u = a.u + (b.u - a.u) * t;
-                cut.v = a.v + (b.v - a.v) * t;
-                next.push_back(cut);
+                if (db >= 0)
+                    next.push_back(b);
+                a = b;
+                da = db;
             }
-            if (db >= 0)
-                next.push_back(b);
-            a = b;
-            da = db;
+            work.swap(next);
         }
-        polygon.swap(next);
+        if (work.size() < 3)
+            return true;
+        polygon = work.data();
+        count = work.size();
     }
-    if (polygon.size() < 3)
-        return true;
-    struct Screen {
-        float x, y, z, invw, u, v;
-        std::array<float, 4> color;
-        std::array<float, 3> specular;
-    };
     const auto screen = [](const Vertex &v) {
         const auto inv = 1 / v.p[3];
         Screen s{};
@@ -120,7 +226,7 @@ bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const Pokep
     const auto edge = [](const Screen &a, const Screen &b, float x, float y) {
         return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
     };
-    for (size_t fan = 2; fan < polygon.size(); ++fan) {
+    for (size_t fan = 2; fan < count; ++fan) {
         std::array<Screen, 3> p{{screen(polygon[0]), screen(polygon[fan - 1]), screen(polygon[fan])}};
         const auto area = edge(p[0], p[1], p[2].x, p[2].y);
         if (std::abs(area) < .00001f)
@@ -143,38 +249,41 @@ bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const Pokep
                 const auto denominator = a * p[0].invw + b * p[1].invw + c * p[2].invw;
                 if (denominator <= 0)
                     continue;
+                const auto z = (std::clamp)(a * p[0].z + b * p[1].z + c * p[2].z, -1.0f, 1.0f);
+                // The depth range is non-negative. Test the fractional part
+                // directly so 0.49999997f cannot round up.
+                const float exact = (1 - z) * .5f * 65535;
+                const auto whole = int(exact);
+                const auto depth = uint16_t(whole + (exact - float(whole) >= .5f));
+                const size_t pixel = size_t(y) * 512 + x;
+                auto *zp = vram.data() + 2 * 512 * 272 * 4 + 2 * pixel;
+                uint16_t previous;
+                std::memcpy(&previous, zp, sizeof(previous));
+                // Rejected fragments never sample textures. A fully transparent
+                // foreground still leaves the depth surface untouched.
+                if (depth < previous)
+                    continue;
                 uint32_t texel = 0xFFFFFFFF;
                 if (texture) {
                     auto u = (a * p[0].u + b * p[1].u + c * p[2].u) / denominator;
                     auto v = (a * p[0].v + b * p[1].v + c * p[2].v) / denominator;
                     texel = Sample(*texture, repeat_axes, u, v);
                 }
-                uint32_t color = 0;
-                for (unsigned j = 0; j < 4; ++j) {
-                    const auto channel =
-                        (a * p[0].color[j] + b * p[1].color[j] + c * p[2].color[j]) / denominator;
-                    const auto value = uint32_t(std::lround((std::clamp)(channel, 0.0f, 255.0f)));
-
-                    const auto specular =
-                        j == 3
-                            ? 0u
-                            : uint32_t((a * p[0].specular[j] + b * p[1].specular[j] + c * p[2].specular[j]) /
-                                       denominator);
-                    color |= (std::min)(255u, (value * ((texel >> (8 * j)) & 255) + 127) / 255 + specular)
-                             << (8 * j);
-                }
-                const auto z = (std::clamp)(a * p[0].z + b * p[1].z + c * p[2].z, -1.0f, 1.0f);
-                const auto depth = uint16_t(std::lround((1 - z) * .5f * 65535));
-                const size_t pixel = size_t(y) * 512 + x;
-                auto *zp = vram.data() + 2 * 512 * 272 * 4 + 2 * pixel;
-                uint16_t previous;
-                std::memcpy(&previous, zp, sizeof(previous));
+                const auto color = Shade(p, a, b, c, denominator, texel);
                 const unsigned alpha = color >> 24;
-                if (alpha && depth >= previous) {
+                if (alpha) {
                     auto *dst = vram.data() + offset + 4 * pixel;
-                    for (unsigned j = 0; j < 3; ++j)
-                        dst[j] = uint8_t((((color >> (8 * j)) & 255) * alpha + dst[j] * (255 - alpha) + 127) /
-                                         255);
+                    // Keep the destination alpha for both opaque and blended fragments.
+                    if (alpha == 255) {
+                        dst[0] = uint8_t(color);
+                        dst[1] = uint8_t(color >> 8);
+                        dst[2] = uint8_t(color >> 16);
+                    } else {
+                        for (unsigned j = 0; j < 3; ++j) {
+                            const unsigned source = (color >> (8 * j)) & 255;
+                            dst[j] = uint8_t((source * alpha + dst[j] * (255 - alpha) + 127) / 255);
+                        }
+                    }
                     std::memcpy(zp, &depth, sizeof(depth));
                 }
             }
