@@ -342,6 +342,12 @@ Run `ctest -C Release -R 'additional-outings$' --output-on-failure` for the othe
 
 Kaeru accepted an invitation and took ten of the calls away from home. On call 23 a straight approach crossed an obstacle. The actor now walks via visible, passable points and signals arrival after reaching the final segment. The test tracks the automatic trip home separately from the player's requests. Robo had one pause with no eligible activity. Long accepts that pause only with an empty selection and no actor command. These are controlled input sequences on the first day.
 
+### Preparing a first question
+
+The **Ask** column exercises the local introduction menu with each companion. The script test enters both halves of a custom question and verifies the stored text. The room test prepares a birthday question, keeps it on the next launch, then removes it. A third process checks the empty menu. Every visit resumes an activity and each of the three System saves checks all 140 question fields. The contact count remains unchanged. This test does not involve a remote player.
+
+Run `ctest -C Release -R 'first-questions$' --output-on-failure` for these five cases.
+
 ### Local friends menu
 
 The **Meet** column follows the three meeting modes through each companion's own dispatcher and dialogue. Previously four companions dropped the command when the menu closed. Toro omitted the farewell's contact increment from the next save.

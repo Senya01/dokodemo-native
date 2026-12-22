@@ -28,6 +28,26 @@ def minimal_logs():
 
 
 class JournalTests(unittest.TestCase):
+    def test_questions_require_the_old_card_and_two_empty_saves(self):
+        lines = ["Actor 2 prepared, kept and withdrew the custom question",
+                 "Question actor 2 stage 0 visit 0 choices 4 lines 6 ASC 345",
+                 "Question slot actor 2 stage 0 prepared 1 fields 140",
+                 "Question actor 2 stage 1 visit 0 choices 4 lines 4 ASC 400",
+                 "Question actor 2 stage 1 visit 1 choices 5 lines 4 ASC 341",
+                 "Question slot actor 2 stage 1 prepared 0 fields 140",
+                 "Question actor 2 stage 2 visit 0 choices 4 lines 5 ASC 399",
+                 "Question slot actor 2 stage 2 prepared 0 fields 140",
+                 "Verified actor 2 birthday question across three saves and two restarts"]
+        log, name = "\n".join(lines), "game-usagi-first-questions"
+        result = measurements(name, log)
+        self.assertEqual((result["messages"], result["answers"], result["saved_fields"]), (19, 17, 420))
+        for old, new in (("actor 2", "actor 3"), ("prepared 1", "prepared 0"), ("prepared 0", "prepared 1"),
+                         ("fields 140", "fields 139"), ("ASC 345", "ASC 0"), ("choices 5", "choices 4"),
+                         (lines[0], ""), (lines[3], ""), (lines[4], lines[3]), (lines[-1], ""),
+                         (lines[5], lines[5]+"\n"+lines[5])):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                measurements(name, log.replace(old, new, 1))
+
     def test_long_session_keeps_the_automatic_return_separate(self):
         events = ["Actor 4 day 1 contacts 2 hour 11 minute 37"]
         for i in range(1, 32):

@@ -15,6 +15,8 @@ void Check(bool value,const char* reason) {
     if(!value) throw std::runtime_error(reason);
 }
 
+#include "room_friends_custom_question_test.inc"
+
 const std::vector<std::string> places{
     "\x82\xc7\x82\xf1\x82\xae\x82\xe8\x82\xcc\x96\xd8", // どんぐりの木
     "\x83\x52\x83\x58\x83\x82\x83\x58\x94\xa8",         // コスモス畑
@@ -167,6 +169,8 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
     if(!bag.Load(dir.parent_path(),error)) throw std::runtime_error(error);
     auto& words=talk.vocabulary();
     Check(gameplay::CountIntroductionFriends(words)==0,"Expected an empty address book");
+    PreparedCustomQuestion(talk,font,actor);
+    std::cout<<"Actor "<<actor<<" prepared, kept and withdrew the custom question"<<std::endl;
     recovered::RngNativeOwner rng;
     rng.ApplyInitializerTimeT32(168,1,"Local friends menu");
     talk.EnablePeerMeetings();

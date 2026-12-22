@@ -74,6 +74,105 @@ int CheckLocalFriendsMenus(const std::filesystem::path& game,const std::filesyst
     return 0;
 }
 
+// Start from a genuine System slot. Each process receives the previous
+// six files only and follows the ordinary local menu with no peer.
+int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::path& input,unsigned stage) {
+    using namespace dokodemo::gameplay;
+    const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
+    const auto actor=saved.profile.ReadProfile().actor;
+    const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+    const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
+    auto clock=saved.profile.SavedAt();
+    clock[1]=0;
+    clock[2]=stage;
+    clock[3]=12;
+    const auto check=[&](const RoomSaveOwners& state,bool present) {
+        const auto& rows=state.questions.children.at(0).children;
+        Require(rows.size()==20,"Wrong question capacity");
+        for(unsigned i=0;i<rows.size();++i) {
+            const auto& fields=rows[i].children.at(0).children;
+            Require(fields.size()==7,"Wrong question structure");
+            for(unsigned j=0;j<fields.size();++j) {
+                unsigned expected=0;
+                if(present && !i) {
+                    if(!j) expected=0x2020040a;
+                    if(j==2) expected=state.day_words[1].children.at(0).word+720;
+                }
+                Require(fields[j].word==expected && fields[j].text.empty(),"Wrong saved birthday question");
+            }
+        }
+    };
+    check(owners,stage==1);
+    ResumeDayRoom run(game,saved,clock);
+    run.Start(day,day);
+    struct Choice { unsigned rows,cursor; std::string first; };
+    const std::string offer="\x82\xb2\x8f\xd0\x89\xee \x8e\x6e\x82\xdf\x82\xe9";
+    const std::string recipient="\x8f\x89\x82\xdf\x82\xc4\x82\xcc\x90\x6c\x82\xd6";
+    const std::string finish="\x8e\xbf\x96\xe2\x82\xcc\x97\x70\x88\xd3\x82\xa8\x82\xed\x82\xe8";
+    const std::string birthday="\x92\x61\x90\xb6\x93\xfa";
+    const std::string keep=birthday+"\x82\xf0\x95\xb7\x82\xb1\x82\xa4\x81\x49";
+    for(unsigned visit=0;visit<(stage==1?2u:1u);++visit) {
+        const auto activity=run.room.activity_snapshot().serial;
+        auto next=run.room.conversation_snapshot().serial+1;
+        run.OpenMenu();
+        for(unsigned n=0;n<3;++n) run.Key(0x40);
+        Require(run.room.teaching_snapshot().menu_cursor==4,"Friends row was not selected");
+        run.Key(0x2000); run.Rest(30);
+        run.Key(0x2000);
+        std::vector<Choice> menu{{3,1,offer},{2,0,recipient}};
+        if(stage==1) menu.push_back({2,visit,keep});
+        if(stage!=1 || visit) menu.push_back({5,stage==0?1u:0u,finish});
+        menu.push_back({3,2,offer});
+        unsigned asked=0,lines=0,last=0;
+        bool visible=false,complete=false;
+        for(unsigned tick=0;tick<6000;++tick) {
+            const auto view=run.room.conversation_snapshot();
+            if(view.boundary_pc) throw std::runtime_error("Introduction stopped at "+std::to_string(view.boundary_pc));
+            Require(view.serial==next && view.argument==2,"Introduction lost the room controller");
+            if(view.message_revealed && view.message_pc!=last && !view.displayed_lines.empty()) {
+                last=view.message_pc;
+                ++lines;
+                visible|=SpeechPanelDrawn(run);
+            }
+            if(view.option_count) {
+                Require(asked<menu.size(),"Unexpected introduction question");
+                const auto& choice=menu[asked++];
+                Require(view.option_count==choice.rows && view.displayed_options.front()==choice.first,
+                        "Wrong local introduction choices");
+                if(stage==0 && asked==3)
+                    Require(view.displayed_options.at(1)==birthday,"Missing birthday choice");
+                for(unsigned n=0;n<choice.cursor;++n) run.Key(0x40);
+                run.Key(0x2000);
+                Require(run.room.conversation_snapshot().chosen_option==int(choice.cursor)+1,
+                        "The introduction did not accept the requested option");
+                continue;
+            }
+            if(view.completed) {
+                complete=true;
+                break;
+            }
+            run.Step();
+        }
+        Require(complete && visible && lines && asked==menu.size(),"Incomplete introduction in the room");
+        run.Until([&]{
+            const auto current=run.room.activity_snapshot();
+            return current.serial>activity && current.started_command.has_value();
+        },"Room activity did not resume after the introduction");
+        std::cout<<"Question actor "<<actor<<" stage "<<stage<<" visit "<<visit<<" choices "<<asked
+                 <<" lines "<<lines<<" ASC "<<*run.room.activity_snapshot().started_command<<std::endl;
+    }
+    run.Save();
+    const auto actual=DecodeRetailUtilityRequest(ReadRetailSlot(game/"savedata"/"UCJS10002000"),RetailSaveProfile{});
+    const auto after=RoomSaveOwners::FromActorGraph(actual.actor);
+    check(after,stage==0);
+    Require(after.contact_count.children.at(0).word==owners.contact_count.children.at(0).word,
+            "Preparing a question advanced the contact counter");
+    Require(EncodeKscSaveGraph(after.inventory.children.at(0))==EncodeKscSaveGraph(owners.inventory.children.at(0)),
+            "Preparing a question changed the inventory");
+    std::cout<<"Question slot actor "<<actor<<" stage "<<stage<<" prepared "<<(stage==0)<<" fields 140"<<std::endl;
+    return 0;
+}
+
 class HoldGiftReady final : public dokodemo::gameplay::RoomMeetingChannel {
 public:
     HoldGiftReady(std::unique_ptr<RoomMeetingChannel> channel,std::filesystem::path marker)

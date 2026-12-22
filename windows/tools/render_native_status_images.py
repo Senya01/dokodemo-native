@@ -162,30 +162,36 @@ def map_svg(data: dict) -> str:
     step = 18
     available = width - 2 * margin
     height = 15 + (1 + len(layout["actors"])) * step
-    svg.append(rectangle(margin, top, available, height, "#1b242c"))
-
     def test_cells(names, left, y, pitch, size):
         for i, name in enumerate(names):
             state = results[name]
             rect = rectangle(left + pitch * i, y, size, size, check_colors[state])
             svg.append(f'<g data-layer="test" data-status="{state}"><title>{escape(name)} · {state}</title>{rect}</g>')
 
-    # Give long headings more room than short ones and centre each tile
-    # under its own label even when the number of registered routes changes.
-    widths = [max(4, len(label)) * 5 + 7 for label in layout["columns"]]
-    scale = (available - 51) / sum(widths)
-    left = margin + 49
-    centers = []
-    for column, weight in zip(layout["columns"], widths):
-        centers.append(round(left + weight * scale / 2))
-        svg.append(text(centers[-1], top + 16, column, 11, "#aec6db", center=True))
-        left += weight * scale
-    for i, row in enumerate(layout["actors"]):
-        y = top + 24 + i * step
-        svg.append(text(margin + 8, y + 11, row["title"], 12))
-        for name, center in zip(row["tests"], centers, strict=True):
-            test_cells([name], center - 6, y, 0, 13)
-    top += height + gap
+    # Split the matrix into balanced bands. Repeat the companion names so
+    # each route stays readable at the README's normal display width.
+    labels = layout["columns"]
+    bands = (len(labels) + 17) // 18
+    band_size = (len(labels) + bands - 1) // bands
+    for row in layout["actors"]:
+        if len(row["tests"]) != len(labels):
+            raise ValueError(f'Incomplete test matrix for {row["title"]}')
+    for offset in range(0, len(labels), band_size):
+        svg.append(rectangle(margin, top, available, height, "#1b242c"))
+        chunk = labels[offset:offset + band_size]
+        widths = [max(4, len(label)) * 6 + 9 for label in chunk]
+        scale = (available - 51) / sum(widths)
+        left, centers = margin + 49, []
+        for column, weight in zip(chunk, widths, strict=True):
+            centers.append(round(left + weight * scale / 2))
+            svg.append(text(centers[-1], top + 16, column, 12, "#aec6db", center=True))
+            left += weight * scale
+        for i, row in enumerate(layout["actors"]):
+            y = top + 24 + i * step
+            svg.append(text(margin + 8, y + 11, row["title"], 12))
+            for name, center in zip(row["tests"][offset:offset + band_size], centers, strict=True):
+                test_cells([name], center - 6, y, 0, 13)
+        top += height + gap
     # Let the actor matrix use the full width. Keep the smaller test groups
     # on their own row with the same heading and tile spacing as the panels.
     groups = len(layout["other"])

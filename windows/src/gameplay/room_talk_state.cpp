@@ -650,8 +650,13 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
         const bool dispatcher=pc==route.dispatcher && length==0x2b7 &&
             body[length-4]==0x10 && Word(body+length-3,3)==pc+2;
         const bool cancel=pc==route.meeting-3 && length==3 && body[1]==0 && body[2]==0x1b;
+        const auto& question=introductions[actor_number_];
+        const bool editor=pc==question.editor && length==0x1e7;
+        const bool choose=pc+0x531==question.entry && length==0xfc;
+        const bool retry=(editor || choose) && body[length-4]==0x10 &&
+                         Word(body+length-3,3)==pc+(editor?11:2);
         Require(pc>=previous_end && pc<=0xffffff && length<=0x1000000-pc && length>=3 && body[0]==0x30 &&
-                (body[length-1]==0x31 || trait_loop || dispatcher || cancel || (pc==0x6b88b && body[length-1]==0x1b) ||
+                (body[length-1]==0x31 || trait_loop || dispatcher || cancel || retry || (pc==0x6b88b && body[length-1]==0x1b) ||
                  (alternate_greeting_ && pc+11==alternate_greeting_->schedule.farewell && body[length-1]==0x1b)),
                 "Invalid named room procedure");
         code_[pc].assign(body,body+length);
@@ -1825,7 +1830,7 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
              (ref.data==friends.Pending() && pc_==friends.meeting+0x19c && value.kind==Kind::truth && value.data==1)))
         friends_cells_[ref.data]=std::move(value);
     else if(friends_introduction_ && ref.kind==Kind::constant_ref &&
-            (ref.data==0x2869 || ref.data==0x2877 || ref.data==0x2d54 || ref.data==0x2d55))
+            introductions[actor_number_].Local(ref.data))
         friends_cells_[ref.data]=std::move(value);
     else if((friends_introduction_ || scheduled_room_event_) &&
             ref.kind==Kind::constant_ref &&
@@ -2038,6 +2043,7 @@ bool RoomTalkState::CallNamedInvitation(unsigned target,const std::vector<Value>
 
 void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,bool preserve_result) {
     const auto& friends=friends_routes[actor_number_];
+    const auto& intro=introductions[actor_number_];
     if(executing_child_) {
         Require(HasCodeAt(target),"Missing child KSC procedure");
         EnterProcedure(target,std::move(args),indirect,preserve_result);
@@ -2115,12 +2121,12 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         phase_=Phase::done; indirect_topic_=0;
         return;
     }
-    if(friends_introduction_ && target==0x89787 && pc_==0x89a6d && !argc) {
+    if(friends_introduction_ && target==intro.timer && pc_==friends.contact+0x74 && !argc) {
         // The activity owner applies 89787's clock/RNG together with the ensuing 8D932(false).
         friend_timer_requested_=true;
         return;
     }
-    if(friends_introduction_ && target==0x8d932 && pc_==0x8e029) {
+    if(friends_introduction_ && target==friends.resume && pc_==friends.dispatcher+0x274) {
         Require(argc==1 && args[0].kind==Kind::truth && !args[0].data && callers_.empty() &&
                 friend_timer_requested_,"Unexpected friends introduction cleanup");
         friends_introduction_=ordinary_=false; ordinary_return_=true;
@@ -2388,7 +2394,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         Require(argc==3 && args[1].kind==Kind::string && args[2].kind==Kind::integer,
                 "Invalid word keyboard arguments");
         if(args[2].data!=2 || !ordinary_ || pc_!=readings[actor_number_].keyboard_return) {
-            const bool question=friends_introduction_ && (pc_==0xcf85 || pc_==0xd176);
+            const bool question=friends_introduction_ && (pc_==intro.subject+0x14 || pc_==intro.editor+0x15f);
             const bool suffix=actor_number_==0 && ordinary_ && pc_==0x74784 && args[2].data==1;
             Require(args[1].text.empty() && (suffix || (args[2].data==0 && (reserved_word_>=0 || question))),
                     "Unsupported word keyboard owner");
@@ -2548,7 +2554,8 @@ void RoomTalkState::InitializeArray(unsigned opcode) {
         capacity=cells->size();
     } else {
         if(opcode==0x75)
-            Require(friends_introduction_ && (index==0x2a3c || index==0x2a44),
+            Require(friends_introduction_ && (index==introductions[actor_number_].active_filter ||
+                    index==introductions[actor_number_].MatchFilter()),
                     "Unknown KSC context table array");
         const auto& row=opcode==0x71 ? locals_.at(index) : friends_cells_.at(index);
         Require(row.kind==Kind::array && row.cells,"Expected an owned KSC array");
@@ -3024,6 +3031,7 @@ void RoomTalkState::StepChildren(recovered::RngNativeOwner* rng) {
 
 void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
     const auto& friends=friends_routes[actor_number_];
+    const auto& intro=introductions[actor_number_];
     const auto& delivery=gift_scripts[actor_number_];
     const auto* named=alternate_greeting_? &alternate_greeting_->schedule : nullptr;
     for(unsigned budget=0;budget<script_instruction_limit;++budget) {
@@ -3297,9 +3305,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::integer,int(outing_camera_)});
             else if(excursion_ && index==contact_scripts[actor_number_].mood_tick-1)
                 stack_.push_back(outing_script_cells_.at(index));
-            else if(friends_introduction_ && (index==0x2d54 || index==0x2869))
+            else if(friends_introduction_ && (index==intro.friend_count || index==intro.mode))
                 stack_.push_back(friends_cells_.at(index));
-            else if(friends_introduction_ && index==0x2873)
+            else if(friends_introduction_ && index==intro.SkipFarewell())
                 stack_.push_back(skip_farewell_?Value{Kind::integer,2}:Value{});
             else if(scheduled_room_event_ && index==(alternate_greeting_?alternate_greeting_->schedule.event_cell:robo_greeting_?0x291bu:0x2867u))
                 stack_.push_back({Kind::integer,int(*scheduled_room_event_)});
@@ -3381,8 +3389,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if(scheduled_room_event_==0 && actor_number_==3 && array.kind==Kind::constant_ref &&
                     (array.data==0x95f7 || array.data==0x95ff) && index.kind==Kind::integer)
                 stack_.push_back({Kind::code,int(procedure_lists_.at(array.data).at(index.data))});
-            else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==0x2b0c) {
-                const unsigned label=phrase_lists_.at(0x2b0c).at(index.data);
+            else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.presets) {
+                const unsigned label=phrase_lists_.at(intro.presets).at(index.data);
                 auto row=std::make_shared<std::vector<Value>>(1,Value{Kind::string,0,pool_.at(label)});
                 stack_.push_back({Kind::array,0,{},0,std::move(row)});
             }
@@ -3439,7 +3447,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                      (alternate_greeting_ && unsigned(array.data)==alternate_greeting_->dictionary)) &&
                     index.kind==Kind::integer)
                 stack_.push_back({Kind::word_row,index.data});
-            else if(array.kind==Kind::global_ref && array.data==0x58df && index.kind==Kind::integer) {
+            else if(array.kind==Kind::global_ref && array.data==intro.questions && index.kind==Kind::integer) {
                 Require(unsigned(index.data)<RoomVocabulary::question_slots,"Invalid prepared question row");
                 stack_.push_back({Kind::question_row,index.data});
             }
@@ -3504,9 +3512,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::global_element,array.data,{},unsigned(index.data)});
             }
             else if(array.kind==Kind::array) stack_.push_back({Kind::element,index.data,{},0,array.cells});
-            else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==0x2a3c && index.data==2)
+            else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.active_filter && index.data==2)
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
-            else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==0x2a44 &&
+            else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.MatchFilter() &&
                     (index.data==2 || index.data==8 || index.data==11 || index.data==14))
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
             else if(array.kind==Kind::question_row)
@@ -4170,10 +4178,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 const auto value=Pop();
                 Require(value.kind==Kind::string || value.kind==Kind::nil,"Invalid KSC text for length");
                 result_={Kind::integer,static_cast<int>(ScriptCharacterCount(value.text))};
-            } else if(id==0x60 && argc==3 && friends_introduction_ && site==0xa7a4) {
+            } else if(id==0x60 && argc==3 && friends_introduction_ && site==intro.matching_rows+0x3b) {
                 const auto filter=Pop(),dest=Dereference(Pop()),source=Pop();
-                Require(source.kind==Kind::global_ref && source.data==0x58df &&
-                        filter.kind==Kind::constant_ref && filter.data==0x2a44 &&
+                Require(source.kind==Kind::global_ref && source.data==intro.questions &&
+                        filter.kind==Kind::constant_ref && filter.data==intro.MatchFilter() &&
                         dest.kind==Kind::array && dest.cells->size()==1,"Invalid question duplicate lookup");
                 const auto& terms=*friends_cells_.at(filter.data).cells;
                 const auto mask=terms[2];
@@ -4191,11 +4199,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                         result_.data=1; break;
                     }
                 }
-            } else if(id==0x60 && argc==3 && friends_introduction_ && site==0xa735) {
+            } else if(id==0x60 && argc==3 && friends_introduction_ && site==intro.active_rows+0x1d) {
                 const auto predicate=Pop(),dest=Dereference(Pop()),source=Pop();
-                Require(source.kind==Kind::global_ref && source.data==0x58df &&
+                Require(source.kind==Kind::global_ref && source.data==intro.questions &&
                         dest.kind==Kind::array && dest.cells->size()==RoomVocabulary::question_slots &&
-                        predicate.kind==Kind::constant_ref && predicate.data==0x2a3c,
+                        predicate.kind==Kind::constant_ref && predicate.data==intro.active_filter,
                         "Invalid prepared question search");
                 const auto mask=friends_cells_.at(predicate.data).cells->at(2);
                 Require(mask.kind==Kind::integer,"Invalid prepared question mask");
@@ -4375,8 +4383,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     friends_cells_[friends.Pending()]={Kind::truth,0}; // Native socket close has completed.
                 }
                 else if(friends_introduction_ && service.data==42 &&
-                        (site==0x8df4f || site==0x8df7a)) {
-                    Require(v.kind==Kind::integer && v.data==(site==0x8df4f?1:0),
+                        (site==friends.dispatcher+0x19a || site==friends.dispatcher+0x1c5)) {
+                    Require(v.kind==Kind::integer && v.data==(site==friends.dispatcher+0x19a?1:0),
                             "Invalid SYOUKAI channel-1 request");
                     friends_banner_=bool(v.data);
                 }

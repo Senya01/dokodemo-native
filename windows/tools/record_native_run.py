@@ -567,6 +567,30 @@ def meeting_measurements(name, output):
             "activity_returns": 3, "saved_contacts": 2, "save_files": 6}
 
 
+def question_measurements(name, output):
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-first-questions" for a in actors}, f"Unknown question actor in {name}")
+    actor = actors.index(name.split("-")[1])
+    log = iter(line for line in output.splitlines() if line.startswith(
+        ("Question actor ", "Question slot actor ", "Verified actor ")) or
+        re.match(r"^Actor \d+ prepared,", line))
+    require(next(log, "") == f"Actor {actor} prepared, kept and withdrew the custom question",
+            f"Missing custom question check in {name}")
+    lines = 0
+    for stage, choices in enumerate(((4,), (4, 5), (4,))):
+        for visit, count in enumerate(choices):
+            step = re.fullmatch(rf"Question actor {actor} stage {stage} visit {visit} choices {count} "
+                                r"lines ([1-9]\d*) ASC [1-9]\d*", next(log, ""))
+            require(step, f"Missing question visit {visit} in stage {stage} of {name}")
+            lines += int(step[1])
+        require(next(log, "") == f"Question slot actor {actor} stage {stage} prepared {int(stage == 0)} fields 140",
+                f"Wrong question table after stage {stage} of {name}")
+    require(next(log, "") == f"Verified actor {actor} birthday question across three saves and two restarts"
+            and next(log, None) is None, f"Missing or repeated question result in {name}")
+    return {"custom_questions": 1, "room_visits": 4, "answers": 17, "messages": lines,
+            "saved_fields": 420, "system_saves": 3, "cold_restarts": 2}
+
+
 def activity_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-scene-jobs" for a in actors}, f"Unknown activity case {name}")
@@ -640,6 +664,8 @@ def measurements(name, output):
         return solar_measurements(output)
     if name.endswith("-scene-jobs"):
         return activity_measurements(name, output)
+    if name.endswith("-first-questions"):
+        return question_measurements(name, output)
     if name.endswith("-friends-menu"):
         return meeting_measurements(name, output)
     if name.endswith(("-home-offers", "-place-revisits")):

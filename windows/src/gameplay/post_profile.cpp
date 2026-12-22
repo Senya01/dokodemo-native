@@ -884,8 +884,9 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
             }
         } else if (named_actor && (unavailable_travel ||
                    (room.pending_input==RoomInputEvent::friends_action &&
-                    (room.last_menu_result==8 || !room.talk.has_exchange_script() ||
-                     !room.introduction_done || room.scheduled_room_event)))) {
+                    (!room.introduction_done || room.scheduled_room_event ||
+                     (room.last_menu_result==8 ? !room.talk.has_introduction_script()
+                                               : !room.talk.has_exchange_script()))))) {
             // The native menu owns its input until the closed-menu event
             // returns. Unported actor callbacks must release that owner.
             room.input_gate.FinishAction();
@@ -2079,6 +2080,12 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
     if (const auto boundary=conversation.snapshot().boundary_pc) return stop(boundary);
     if (ready) {
         const auto argument=conversation.snapshot().argument;
+        if (argument==2) {
+            const auto entry=introductions[profile->actor].entry;
+            conversation.Play(entry);
+            if(!talk.BeginFriendsIntroduction()) stop(entry);
+            return;
+        }
         if (argument>=7 && argument<=9) {
             const auto entry=friends_routes[profile->actor].Exchange(argument);
             conversation.Play(entry);

@@ -81,7 +81,7 @@ bool RoomConversationFlow::Begin(unsigned argument) {
 
 bool RoomConversationFlow::BeginNamedContact(unsigned actor, unsigned argument) {
     // Same sequence of actor requests, based at each script's mood check.
-    if (actor<1 || actor>=sleep_checks.size() || (argument>1 && argument<6) || !Begin(argument)) return false;
+    if (actor<1 || actor>=sleep_checks.size() || (argument>2 && argument<6) || !Begin(argument)) return false;
     preparation_=sleep_checks[actor];
     return true;
 }

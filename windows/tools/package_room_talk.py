@@ -333,7 +333,48 @@ def exchange_entries(bits, h, species):
                meeting, first, prompt, farewell, meeting-3, 0x4e, 0x46}
     if species == "KAERU":
         entries.update((call(first+8), call(farewell+8)))
-    return entries, {names:[word & 0xfffffff for word in labels]}
+    # The introduction uses the same book as the card exchange. Follow
+    # the first-meeting branch in the selected KSC, including re-entry
+    # after each keyboard, confirmation and cancellation.
+    intro = call(root+0x1a3)
+    contact = call(root+0x1bd,2)
+    require(call(intro+0x15)==count and call(contact+2)==0xfd1, "Invalid local introduction owner")
+    question = call(intro+0x80)
+    first_meeting = call(question+0x5e)
+    active = call(first_meeting+7,1)
+    new = call(first_meeting+0x1c)
+    reopen = call(first_meeting+0x33,1)
+    require(call(first_meeting+0x44)==new, "Question replacement skipped the editor")
+    compose = call(new+0xbc,2)
+    editor = call(compose+0x6c,3)
+    matches = call(compose+0x96,4)
+    topic = call(editor+0xff)
+    presets = call(editor+0x127)
+    require(call(topic+0xf,3)==call(editor+0x15a,3), "Inconsistent custom question keyboards")
+    require(call(new+0xd8,1)==call(reopen+0x16c,1) and call(compose+0x79,1)==call(reopen+0x148,1),
+            "Inconsistent question confirmation")
+    entries.update((intro, contact, call(intro+3,1), call(intro+0x25), question,
+                    call(intro+0x9a), call(question+0x11), first_meeting, active,
+                    call(first_meeting+0x18), call(first_meeting+0x28,1), new, reopen, call(new+0x50,1),
+                    compose, call(new+0xd8,1), call(new+0xe0,1), call(reopen+0x148,1), call(reopen+0x163),
+                    editor, matches, call(compose+0xb8,4), call(editor+7), topic, presets,
+                    call(editor+0x1be,5), call(call(editor+0x1be,5)+0xe,4)))
+    rows = index(active+0x14,0x95)
+    mask = index(active+7,0x99)
+    match = index(matches+7,0x99)
+    require(rows==index(matches+0x32,0x95) and len(table(bits,h.global_start,rows)[1])==20,
+            "Wrong introduction question table")
+    require(match==mask+8 and table(bits,h.constant_start,mask)[1]==(0x20000000,0x20000006,0)
+            and table(bits,h.constant_start,match)[1]==(
+                0x20000000,0x20000006,0,0x20000000,0x20000007,0x20000010,
+                0x20000001,0x20000000,0,0x20000003,0x20000000,0,0x20000005,0x20000000,0),
+            "Invalid prepared question filters")
+    key = index(presets+5,0x99)
+    groups = table(bits,h.constant_start,key)[1]
+    require(len(groups)==5 and all(x>>16==0xb003 for x in groups), "Invalid question ending groups")
+    endings = [table(bits,h.constant_start,ref&0xffff)[1][0] for ref in groups]
+    require(all(x>>28==5 for x in endings[:4]) and endings[4]==0, "Invalid question ending labels")
+    return entries, {names:[word & 0xfffffff for word in labels]}, {key:[v&0xfffffff for v in endings[:4]]}
 
 
 def named_room_blocks(bits, instructions, entries):
@@ -354,7 +395,14 @@ def named_room_blocks(bits, instructions, entries):
         dispatch = any(entry==spec[0] for spec in EXCHANGE_ROUTES.values()) and (
             bits[ending["offset"]:ending["end"]] == b"\x10" + (entry+2).to_bytes(3, "little"))
         cancel = any(entry==spec[2]-3 for spec in EXCHANGE_ROUTES.values()) and ending["opcode"]==0x1b
-        require(ending["opcode"] == 0x31 or repeat or dispatch or cancel or
+        # A question can be replaced without exiting its menu. The editor
+        # returns to its first item after initializing its local arrays.
+        question_retry = entry in (0x112bc,0x106b2,0x1152f,0x11120)
+        edit_retry = entry in (0xdb69,0xcf5f,0xdddc,0xd9cd)
+        retry = entry+(2 if question_retry else 11)
+        loop = (question_retry or edit_retry) and retry in by_pc and (
+            bits[ending["offset"]:ending["end"]] == b"\x10"+retry.to_bytes(3,"little"))
+        require(ending["opcode"] == 0x31 or repeat or dispatch or cancel or loop or
                 (entry in (0x6b88b, 0x6776e, 0x6b943, 0x6b756) and ending["opcode"] == 0x1b),
                 "Unterminated named room routine")
         blocks[entry] = bits[instructions[i]["offset"]:instructions[j-1]["end"]]
@@ -433,7 +481,8 @@ def project_robo_intro(bits, boot):
             "Unknown ROBO reaction procedures")
     instructions = parse_code(bits)
     contacts, _, contact_phrases = collect_named_contacts(bits,"ROBO",instructions)
-    meetings, meeting_labels = exchange_entries(bits,h,"ROBO")
+    meetings, meeting_labels, endings = exchange_entries(bits,h,"ROBO")
+    contact_phrases.update(endings)
     blocks = robo_room_blocks(bits, instructions)
     blocks.update(named_room_blocks(bits,instructions,contacts | meetings))
     offsets = {ref["target"] for op in contact_rows(instructions,blocks)
@@ -481,7 +530,8 @@ def project_named_intro(bits, boot, species):
             "Unknown first-day motion or callback for " + species)
     instructions = parse_code(bits)
     contacts, _, contact_phrases = collect_named_contacts(bits,species,instructions)
-    meetings, meeting_labels = exchange_entries(bits,h,species)
+    meetings, meeting_labels, endings = exchange_entries(bits,h,species)
+    contact_phrases.update(endings)
     blocks = named_room_blocks(bits, instructions, set(named_actor_entries(species, instructions, bits)) | contacts | meetings)
     selected = contact_rows(instructions,blocks)
     selected_pc = {row["code_offset"] for row in selected}

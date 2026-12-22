@@ -794,7 +794,7 @@
           "id": "meet-menu",
           "status": "basic",
           "title": "Friends menu and prepared questions",
-          "detail": "Each companion handles the three meeting offers, checks prerequisites and resumes room activities after cancellation. A normal save keeps the two counted conversations. Toro also prepares, replaces and removes a question.",
+          "detail": "Each companion handles all three offers and resumes activity after cancellation. Ask checks a custom question and a birthday question. The latter survives a restart and stays removed after the next save and restart.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_friends.cpp",

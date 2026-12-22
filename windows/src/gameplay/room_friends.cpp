@@ -14,20 +14,27 @@ unsigned CountIntroductionFriends(const RoomVocabulary& vocabulary) {
     return count;
 }
 
+bool RoomTalkState::has_introduction_script() const {
+    const auto& route=introductions[actor_number_];
+    return code_.count(friends_routes[actor_number_].dispatcher) && code_.count(route.entry)
+        && code_.count(route.editor) && phrase_lists_.count(route.presets);
+}
 bool RoomTalkState::BeginFriendsIntroduction() {
-    if(phase_!=Phase::done || ordinary_ || !code_.count(0x8ddb5) || !code_.count(0x10c9b)) return false;
-    // The room owns 8D8CB. Its caller's argument-2 case resumes in 8DF4B.
-    pc_=0x8df4b; phase_=Phase::running; indirect_topic_=0x10c9b;
+    if(phase_!=Phase::done || ordinary_ || !has_introduction_script()) return false;
+    const auto& route=introductions[actor_number_];
+    // The room owns the approach. Resume in the dispatcher's argument-2 branch.
+    pc_=friends_routes[actor_number_].dispatcher+0x196;
+    phase_=Phase::running; indirect_topic_=route.entry;
     ordinary_=friends_introduction_=true; ordinary_return_=ordinary_rejected_=false;
     frontier_.reset(); friend_timer_requested_=false; counted_contact_=false;
-    if(!friends_cells_.count(0x2a3c)) {
+    if(!friends_cells_.count(route.active_filter)) {
         // A718 changes the operand of CT2A3C's field-0 contains-all filter.
         auto filter=std::make_shared<std::vector<Value>>(
             std::initializer_list<Value>{{Kind::integer,0},{Kind::integer,6},{}});
-        friends_cells_[0x2a3c]={Kind::array,0,{},0,std::move(filter)};
+        friends_cells_[route.active_filter]={Kind::array,0,{},0,std::move(filter)};
         // A769 replaces four operands in this five-triple comparison.
         auto match=std::make_shared<std::vector<Value>>(15);
-        friends_cells_[0x2a44]={Kind::array,0,{},0,std::move(match)};
+        friends_cells_[route.MatchFilter()]={Kind::array,0,{},0,std::move(match)};
     }
     last_answer_=-1; delay_=0; result_={}; locals_.clear(); stack_.clear(); callers_.clear();
     farewell_=actor_wait_=message_wait_=false;

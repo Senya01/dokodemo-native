@@ -59,7 +59,7 @@ private:
     }
 };
 
-void PreparedCustomQuestion(gameplay::RoomTalkState& talk,const recovered::PackageView& font) {
+void PreparedCustomQuestion(gameplay::RoomTalkState& talk,const recovered::PackageView& font,unsigned actor=0) {
     const std::string prepare="\x8e\xbf\x96\xe2\x82\xf0\x97\x70\x88\xd3\x82\xb7\x82\xe9";
     const std::string recipient="\x8f\x89\x82\xdf\x82\xc4\x82\xcc\x90\x6c\x82\xd6";
     const std::string finish="\x8e\xbf\x96\xe2\x82\xcc\x97\x70\x88\xd3\x82\xa8\x82\xed\x82\xe8";
@@ -166,8 +166,10 @@ void PreparedCustomQuestion(gameplay::RoomTalkState& talk,const recovered::Packa
         visit.Choose(3,2,cancel);
         visit.Finish();
         const std::string preview=subject+tte+"\x81\x63\n"+predicate+question+"\n";
-        Check(visit.messages.at(0xb19d)==preview && visit.messages.count(0xb1b2) &&
-              visit.messages.count(0xc9f3),"Custom question preview, request or acknowledgement missing");
+        constexpr unsigned previews[]{0xb19d,0xbc85,0xb0d2,0xbdd2,0xbaa9};
+        constexpr unsigned replies[]{0xc9f3,0xd520,0xc8fd,0xd78d,0xd388};
+        Check(visit.messages.at(previews[actor])==preview && visit.messages.count(previews[actor]+0x15) &&
+              visit.messages.count(replies[actor]),"Custom question preview, request or acknowledgement missing");
         expect_row(0x20010a,610);
     }
     for(bool withdraw:{false,true}) {
