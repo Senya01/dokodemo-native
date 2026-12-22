@@ -703,8 +703,30 @@ def solar_measurements(output):
             "periods": 6, "solar_rows": 7, "frames": 1596, "frames_without_light_track": fixed}
 
 
+def effect_measurements(output):
+    """Require one dry-note roster per bank and a complete null-queue run."""
+    # Motion banks in loader order and SE_SYS. Each dry sample is checked
+    # at five settings and ten event volumes. Menu notes add five renders.
+    roster = [(42, 543284, 1), (34, 441896, 1), (35, 415744, 0),
+              (34, 426160, 1), (35, 420056, 0), (22, 369504, 1)]
+    notes = sum(row[0] for row in roster)
+    absent = sum(row[2] for row in roster)
+    frames = 50 * sum(row[1] for row in roster) + 5 * 231252
+    expected = [f"Effect bank {i} dry {count} samples {size} absent {skipped}"
+                for i, (count, size, skipped) in enumerate(roster)]
+    expected.append(f"Effects banks 6 notes {notes} absent {absent} scaled {notes*50} menu 75 "
+                    f"stereo {frames} concurrent 4 ended 4 reused 1")
+    found = [line for line in output.splitlines() if line.startswith(("Effect bank ", "Effects banks "))]
+    require(found == expected, "Missing or inconsistent effect PCM checks")
+    return {"banks": 6, "notes": notes, "absent_keys": absent, "se_settings": 5, "menu_clips": 75,
+            "scaled_clips": 50*notes, "stereo_frames": frames, "overlapping_voices": 4,
+            "completed_voices": 4, "reused_voices": 1}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name == "game-effect-voices":
+        return effect_measurements(output)
     if name == "game-destination-seasons":
         return solar_measurements(output)
     if name.endswith("-scene-jobs"):

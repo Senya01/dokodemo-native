@@ -253,9 +253,10 @@
             "audio-null",
             "prx-sas"
           ],
-          "expect": "Using the silent audio sink, check PCM duration, pause, looping, volume and voice completion.",
+          "expect": "Verify PCM at five gain settings for 202 effects and 15 menu cues. Check silent keys, overlapping voices, pause, looping, completion and reuse on the null sink.",
           "tests": [
             "game-null-pcm",
+            "game-effect-voices",
             "game-startup-power",
             "game-title-transition"
           ]
@@ -270,7 +271,7 @@
             "prx-codec"
           ],
           "expect": "Compare reference PCM across game event groups, voice completion and concurrent audio channels.",
-          "gap": "Selected streams and scenarios are covered. The full event catalog, overlapping voices and edge cases still lack an integrated matrix."
+          "gap": "The packaged effect notes and four overlapping voices are checked before device output. Music balance, the full original catalog and final mixes still need comparison."
         }
       ]
     },

@@ -148,6 +148,25 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_effect_catalog_requires_all_notes_and_completed_channels(self):
+        name = "game-effect-voices"
+        log = """Effect bank 0 dry 42 samples 543284 absent 1
+Effect bank 1 dry 34 samples 441896 absent 1
+Effect bank 2 dry 35 samples 415744 absent 0
+Effect bank 3 dry 34 samples 426160 absent 1
+Effect bank 4 dry 35 samples 420056 absent 0
+Effect bank 5 dry 22 samples 369504 absent 1
+Effects banks 6 notes 202 absent 4 scaled 10100 menu 75 stereo 131988460 concurrent 4 ended 4 reused 1"""
+        result = measurements(name, log)
+        self.assertEqual((result["stereo_frames"], result["absent_keys"], result["se_settings"]),
+                         (131988460, 4, 5))
+        for before, after in (("absent 1", "absent 0"), ("426160", "426159"), ("dry 35", "dry 34"),
+                              ("131988460", "131988458"), ("ended 4", "ended 3"), ("reused 1", "reused 0"),
+                              ("menu 75", "menu 74"), ("scaled 10100", "scaled 202"),
+                              (log, log + "\n" + log), (log, log.partition("\n")[2])):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+
     def test_solar_boundaries_include_fixed_scenes_and_both_edges(self):
         name = "game-destination-seasons"
         events = ["Solar clock changeovers 12 minutes 10080"]

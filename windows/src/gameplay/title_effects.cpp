@@ -15,29 +15,12 @@ void TitleEffects::SetVolumeSetting(unsigned setting) {
     volume_setting_ = setting;
 }
 
-bool TitleEffects::Play(int sequence) try {
-    error_.clear();
+bool TitleEffects::Play(int sequence) {
     if (sequence < 0 || static_cast<std::size_t>(sequence) >= clips_.size()) {
         error_ = "Unsupported menu SE_SYS sequence";
         return false;
     }
-    // BOOT 14834 selector 0, D85B8. Packaged WAVs already carry the default gain.
-    constexpr unsigned gains[]{0, 15, 45, 70, 105};
-    if (volume_setting_ != 3)
-        return PlayNote(5, 0, sequence, gains[volume_setting_], sequence == 3);
-    auto& clip = clips_[sequence];
-    if (!clip) {
-        const auto name = "SE_SYS-" + std::to_string(sequence) + ".wav";
-        if (!audio::LoadPcm16Wave(directory_ / name, clip, error_)) {
-            error_ = name + ": " + error_;
-            return false;
-        }
-    }
-    if (sequence == 3) return character_.Play(clip, std::nullopt, error_);
-    return PlayOneShot(clip);
-} catch (const std::exception& e) {
-    error_ = e.what();
-    return false;
+    return Play(RoomSound{5, 0, unsigned(sequence), 0, false});
 }
 
 bool TitleEffects::PlayOneShot(std::shared_ptr<const audio::PcmClip> clip) {
@@ -114,24 +97,54 @@ bool TitleEffects::SetSuspended(bool suspended) {
 }
 
 bool TitleEffects::Play(const RoomSound& request) try {
-    if (!request.scaled && request.bank == 5 && request.group == 0 && request.sequence < clips_.size())
-        return Play(static_cast<int>(request.sequence));
     error_.clear();
-    if (!request.scaled || request.volume > 255) {
-        error_ = "Unsupported room sound volume mode";
-        return false;
-    }
-    // 4AD30 scales the event volume using the live SE setting.
-    return PlayNote(request.bank, request.group, request.sequence,
-                    std::min(128u, (request.volume / 4) * volume_setting_), false);
+    Voice voice;
+    if (!Prepare(request, voice)) return false;
+    if (!voice.clip) return true;
+    if (voice.character) return character_.Play(std::move(voice.clip), std::nullopt, error_);
+    return PlayOneShot(std::move(voice.clip));
 } catch (const std::exception& e) {
     error_ = e.what();
     return false;
 }
 
-bool TitleEffects::PlayNote(unsigned bank, unsigned group, unsigned sequence, unsigned gain, bool character) {
+bool TitleEffects::Prepare(const RoomSound& request, Voice& voice) {
+    voice = {};
+    if (request.scaled) {
+        if (request.volume > 255) {
+            error_ = "Unsupported room sound volume mode";
+            return false;
+        }
+        // 4AD30 first divides the event volume by four, then applies the SE setting.
+        const auto gain = std::min(128u, (request.volume / 4) * volume_setting_);
+        return MixNote(request, gain, voice);
+    }
+    if (request.bank != 5 || request.group != 0 || request.sequence >= clips_.size()) {
+        error_ = "Unsupported menu SE_SYS sequence";
+        return false;
+    }
+    // BOOT 14834 selector 0, D85B8. The menu's sequence 3 owns the
+    // character channel. DAK requests keep their one-shot routing.
+    constexpr unsigned gains[]{0, 15, 45, 70, 105};
+    voice.character = request.sequence == 3;
+    if (volume_setting_ != 3) return MixNote(request, gains[volume_setting_], voice);
+
+    // Packaged WAVs already carry the default gain.
+    auto& clip = clips_[request.sequence];
+    if (!clip) {
+        const auto name = "SE_SYS-" + std::to_string(request.sequence) + ".wav";
+        if (!audio::LoadPcm16Wave(directory_ / name, clip, error_)) {
+            error_ = name + ": " + error_;
+            return false;
+        }
+    }
+    voice.clip = clip;
+    return true;
+}
+
+bool TitleEffects::MixNote(const RoomSound& request, unsigned gain, Voice& voice) {
     if (room_notes_.empty()) LoadRoomNotes();
-    const auto it = room_notes_.find({bank, group, sequence});
+    const auto it = room_notes_.find({request.bank, request.group, request.sequence});
     if (it == room_notes_.end()) {
         error_ = "Unknown room sound note";
         return false;
@@ -150,8 +163,8 @@ bool TitleEffects::PlayNote(unsigned bank, unsigned group, unsigned sequence, un
         clip->samples.push_back(sample);
         clip->samples.push_back(sample);
     }
-    if (character) return character_.Play(std::move(clip), std::nullopt, error_);
-    return PlayOneShot(std::move(clip));
+    voice.clip = std::move(clip);
+    return true;
 }
 
 } // namespace dokodemo::gameplay

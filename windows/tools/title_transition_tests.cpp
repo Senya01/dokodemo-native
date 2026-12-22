@@ -86,12 +86,20 @@ void test_transition(StartupCoordinator& session, BootToDisplay& boot, const Pat
 }
 }
 
+#include "room_effect_voice_test.inc"
+
 int wmain(int argc, wchar_t** argv) try {
     using namespace dokodemo;
     using namespace std::chrono_literals;
-    check(argc == 2 && audio::Win32Player::UsesNullOutput(), "Need the null audio backend and game directory");
+    const bool voices = argc == 3 && std::wstring_view(argv[2]) == L"--effect-voices";
+    check((argc == 2 || voices) && audio::Win32Player::UsesNullOutput(),
+          "Need the null audio backend and game directory");
     const Path root = std::filesystem::canonical(argv[1]);
     check(!std::filesystem::exists(root / "savedata"), "Use a fresh install for the title test");
+    if (voices) {
+        gameplay::TitleEffectTests::Run(root / "assets/audio");
+        return 0;
+    }
     const auto decoder = root / "decoder";
     StartupRuntimeOptions options{(root / "assets/iso").wstring()};
     options.atrac_decoder_factory = audio::LoadFfmpegAtracDecoder(

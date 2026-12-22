@@ -24,7 +24,13 @@ private:
         unsigned rate, level;
         std::vector<std::int16_t> samples;
     };
-    bool PlayNote(unsigned bank, unsigned group, unsigned sequence, unsigned gain, bool character);
+    friend struct TitleEffectTests;
+    struct Voice {
+        std::shared_ptr<const audio::PcmClip> clip;
+        bool character = false;
+    };
+    bool Prepare(const RoomSound& request, Voice& voice);
+    bool MixNote(const RoomSound& request, unsigned gain, Voice& voice);
     unsigned volume_setting_ = 3;
     bool PlayOneShot(std::shared_ptr<const audio::PcmClip> clip);
     void LoadRoomNotes();

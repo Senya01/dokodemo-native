@@ -75,6 +75,14 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Room and menu effects
+
+With the private game directory configured, build `title-transition-tests` in Release. Run `ctest --test-dir <build> -C Release -R '^game-effect-voices$' --output-on-failure`. The process requires the null sink before it can load a voice. It does not create a window.
+
+The five character banks and the system bank contain 202 playable notes and four known missing keys in the packaged motions. The test compares both PCM channels to the dry note with independent integer gain and pan arithmetic. It checks all five SE settings, ten request volumes including rounding and clamping boundaries, and all 15 menu sounds. At the default setting, those 15 cases read the separately packaged WAVs. The menu routes sequence 3 to the character channel. A motion with the same sequence uses a one-shot channel.
+
+The same run pauses a character voice and three overlapping one-shots, checks that their cursors stay still, resumes all four and reuses a completed channel. The check covers the PCM sent to the Windows queues. The original game's complete cue inventory, hardware mixing and the balance of effects against music are still open.
+
 ## Calendar rollover on a recovered slot
 
 With local media configured, build the Release target `post-profile-tests` and run `ctest --test-dir <build> -C Release -R '^game-seam-calendar$' --output-on-failure`. The test starts with a fresh Toro profile and writes a real System save. In its temporary installation it moves that save to the recovery path and creates an incomplete staging file. An independent cold process recovers all six original files, crosses midnight from November 30 to December 1 while the room is active, opens the previous diary page, and saves day 2 through System. The same slot advances through day 14 and the farewell. A separate cold process uses Continue, opens the notebook in the departed room and returns to the title. Only the test's game clock is controlled. The four processes are headless and use null audio.
