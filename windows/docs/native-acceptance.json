@@ -550,7 +550,7 @@
             "room-roof-contact"
           ],
           "expect": "Eligible destinations are reachable by all five characters with valid inputs. Menus, tasks, return and repeat outings work at the location.",
-          "gap": "A timed invitation can unlock a new place for each companion. The wider route tests still isolate flags. Earning all destinations, seasonal conditions and location-specific tasks need further checks."
+          "gap": "The dialogue tests unlock every additional destination. Each companion has a full room test for one earned place across processes. Test the other earned places after a restart, seasonal changes and location-specific tasks."
         }
       ]
     },
@@ -938,7 +938,7 @@
             "room-outing",
             "room-activity"
           ],
-          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary. For each companion, unlock a place through an invitation and revisit it after a restart.",
+          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary. Exercise both lesson offers for all 14 additional places and revisit one saved place per companion after a restart.",
           "requires": [
             "roof-flow",
             "destination-media",
@@ -957,9 +957,14 @@
             "game-robo-home-offers",
             "game-usagi-home-offers",
             "game-inu-home-offers",
-            "game-kaeru-home-offers"
+            "game-kaeru-home-offers",
+            "game-toro-earned-trips",
+            "game-robo-earned-trips",
+            "game-usagi-earned-trips",
+            "game-inu-earned-trips",
+            "game-kaeru-earned-trips"
           ],
-          "evidence": "For the broad checks, Toro uses a prepared slot. The other four have separate starting, roof and additional routes. The additional routes isolate one unlock flag. In the invitation checks the contact counter starts at 19. An ordinary contact and a minute of game time precede the offer. Only the game changes the unlock flags."
+          "evidence": "The renderer checks use a prepared slot for Toro and isolate one unlock flag for the alternate routes. Separate dialogue tests learn a word for each offer, receive the scene request, return home and revisit the place by name. The room tests start the counter at 19. An ordinary contact and a minute of game time precede the offer. The game changes the unlock flags."
         },
         {
           "id": "seam-calendar",

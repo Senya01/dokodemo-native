@@ -160,10 +160,9 @@ def map_svg(data: dict) -> str:
     svg.append(text(margin, top + 11, f"Release tests · {tests} · local inputs, silent and headless", 15))
     top += 20
     step = 18
-    middle = 733
+    available = width - 2 * margin
     height = 15 + (1 + len(layout["actors"])) * step
-    svg.extend((rectangle(margin, top, middle - margin - gap, height, "#1b242c"),
-                rectangle(middle, top, width - margin - middle, height, "#1b242c")))
+    svg.append(rectangle(margin, top, available, height, "#1b242c"))
 
     def test_cells(names, left, y, pitch, size):
         for i, name in enumerate(names):
@@ -174,7 +173,7 @@ def map_svg(data: dict) -> str:
     # Give long headings more room than short ones and centre each tile
     # under its own label even when the number of registered routes changes.
     widths = [max(4, len(label)) * 5 + 7 for label in layout["columns"]]
-    scale = (middle - margin - gap - 51) / sum(widths)
+    scale = (available - 51) / sum(widths)
     left = margin + 49
     centers = []
     for column, weight in zip(layout["columns"], widths):
@@ -186,18 +185,25 @@ def map_svg(data: dict) -> str:
         svg.append(text(margin + 8, y + 11, row["title"], 12))
         for name, center in zip(row["tests"], centers, strict=True):
             test_cells([name], center - 6, y, 0, 13)
+    top += height + gap
+    # Let the actor matrix use the full width. Keep the smaller test groups
+    # on their own row with the same heading and tile spacing as the panels.
+    groups = len(layout["other"])
+    panel_width = (available - gap * (groups - 1)) // groups
+    columns = (panel_width - 16) // 11
+    lines = max((len(row["tests"]) + columns - 1) // columns for row in layout["other"])
+    height = 30 + lines * 11
     for i, row in enumerate(layout["other"]):
-        y = top + 8 + i * 38
+        x = margin + i * (panel_width + gap)
+        edge = width - margin if i == groups - 1 else x + panel_width
+        svg.append(rectangle(x, top, edge - x, height, "#1b242c"))
         n = len(row["tests"])
         passed = sum(results[t] == "passed" for t in row["tests"])
-        svg.append(text(middle + 8, y + 10, row["title"], 12))
-        svg.append(text(width - margin - 8, y + 10, f"{passed}/{n}", 11, "#aec6db", end=True))
-        span = width - margin - middle - 16
-        columns = max(1, n if n * 11 <= span else (n + 1) // 2)
-        pitch = min(11, span // columns)
-        for i in range(0, n, columns):
-            test_cells(row["tests"][i:i + columns], middle + 8,
-                       y + 16 + (i // columns) * pitch, pitch, pitch - 2)
+        svg.append(text(x + 8, top + 16, row["title"], 12))
+        svg.append(text(edge - 8, top + 16, f"{passed}/{n}", 11, "#aec6db", end=True))
+        for offset in range(0, n, columns):
+            test_cells(row["tests"][offset:offset + columns], x + 8,
+                       top + 23 + (offset // columns) * 11, 11, 9)
     top += height + gap
 
     top = section(top + 11, "Source inventory · static coverage", (

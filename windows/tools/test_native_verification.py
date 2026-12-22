@@ -106,6 +106,30 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_earned_trips_need_each_pair_and_all_six_periods(self):
+        day = {1: 1, 7: 2, 13: 3, 20: 4, 26: 5, 32: 6, 44: 8, 51: 9, 57: 10, 63: 11,
+               75: 13, 100: 17, 106: 18}
+        lines = []
+        for period, size in ((2, 26), (4, 18), (0, 26), (1, 26), (3, 20), (5, 18)):
+            entries = day if period == 2 else {38: 7} if period == 4 else {}
+            for first, place in entries.items():
+                for variant in (first, first+1):
+                    lines.extend((f"Starting offer 0 period {period} descriptor {variant} scene {place}",
+                                  f"Earned actor 0 descriptor {variant} scene {place} period {period} "
+                                  "word 163 answers 4 visits 2 home 2"))
+            lines.append(f"Availability actor 0 period {period} entries {size}")
+        name, log = "game-toro-earned-trips", "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["places"], result["earned_options"], result["returns"]), (14, 28, 56))
+        for before, after in (("actor 0", "actor 4"), ("scene 9 ", "scene 7 "), ("period 4 ", "period 3 "),
+                              ("descriptor 39 ", "descriptor 38 "), ("visits 2", "visits 1"), ("home 2", "home 1"),
+                              ("word 163", "word 0"), ("answers 4", "answers 1"), ("entries 18", "entries 20")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+        for bad in (log + "\n" + log, "\n".join(lines[2:]), log.rsplit("\n", 1)[0], ""):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_invitations_bind_both_pools_cancellation_and_the_return_visit(self):
         lines = [
             f"Offer actor 2 mode {mode} branch {b} destination {13 if mode else 1} "

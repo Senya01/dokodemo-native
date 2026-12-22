@@ -188,7 +188,17 @@ The **Trip** column follows each companion from the home conversation to a new d
 * The room tests begin with a System save created before the first lesson. They place the contact counter one short of the threshold. A contact, a minute in the component clock and a second contact trigger the invitation. Cancelling leaves the dictionary and destination flags unchanged. Accepting uses the word editor and the companion's questions.
 * A fresh process receives the six System files from the accepted route. It checks the learned word, the unlocked destination and the cleared travel flag. It selects the name it saw on the first visit in the shuffled menu and checks the actual scene and activity after both transfers.
 
-The tests cover one earned destination per character. The 15-kind travel checks still use controlled unlocks. They do not establish that every season, word or location-specific event works.
+These room tests cover one earned destination per character across processes. The 15-kind room checks still use controlled unlocks.
+
+### Unlocking all the additional destinations
+
+The **Unlock** column covers both lesson offers for each of the 14 additional places per companion. Use the same media and run `ctest -C Release -R "earned-trips$" --output-on-failure`.
+
+* Each dialogue test checks which offers are available during all six periods of the day. The selector uses a controlled random stream. The daytime pool includes 13 places. The evening pool adds the last one.
+* Each of the 140 offers starts with an independent dictionary and the original starting flag. The lesson supplies a word at the editor boundary. The test answers the companion's questions and the game sets exactly one additional destination flag.
+* The test acknowledges scene requests in memory, returns home, selects the same place by name in the shuffled menu and checks the second return. The active word must lose its travel flag both times.
+
+These are dialogue and actor checks. The room, rendering and cross-process checks above have their own scope. Full seasonal and location-specific event coverage remains open.
 
 ### Saved rumors
 

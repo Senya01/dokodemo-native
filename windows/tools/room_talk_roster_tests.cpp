@@ -423,28 +423,31 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     profile.adopted_at={0,0,0,12,19,11,2026};
     profile.nickname.Assign("Pokepi");
     profile.player.Assign("Nana");
+    std::string error;
+    const auto initialize=[&](gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,unsigned period,int hour) {
+        if (!talk.Load(dir,profile,error) || !body.Load(game,species,period,error))
+            throw std::runtime_error(error);
+        recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(168,1,"Room fallback roster fixture");
+        talk.vocabulary().StartActorScript(rng.NextC3234(),&rng);
+        talk.EnterWithoutIntroduction();
+        talk.SetRoomDay(1);
+        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,hour,0})));
+        body.EnterWithoutInvitation();
+        for (unsigned i=0;i<512 && !body.entrance_finished();++i)
+            if (!body.Advance()) throw std::runtime_error(body.error());
+        Check(body.entrance_finished(),"No actor entrance before fallback suite");
+    };
     gameplay::RoomTalkState base;
     gameplay::ColdRoomActor base_actor;
-    std::string error;
-    if (!base.Load(dir,profile,error) || !base_actor.Load(game,species,2,error))
-        throw std::runtime_error(error);
-    recovered::RngNativeOwner rng;
-    rng.ApplyInitializerTimeT32(168,1,"Room fallback roster fixture");
-    base.vocabulary().StartActorScript(rng.NextC3234(),&rng);
-    base.EnterWithoutIntroduction();
-    base.SetRoomDay(1);
-    base.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0})));
-    base_actor.EnterWithoutInvitation();
-    for (unsigned i=0;i<512 && !base_actor.entrance_finished();++i) {
-        if (!base_actor.Advance()) throw std::runtime_error(base_actor.error());
-    }
-    Check(base_actor.entrance_finished(),"No actor entrance before fallback suite");
+    initialize(base,base_actor,2,12);
     if(mode=="invitation") return CheckInvitations(base,base_actor,font,species);
     if(mode=="sleep") return CheckSleepResponses(base,base_actor,font,species);
     if(mode=="categories") return CheckLessonChoices(base,base_actor,font,species);
     if(mode=="readings") return CheckReadingRoutes(base,base_actor,font,species,game);
     if(mode=="rumors") return CheckRumors(base,base_actor,font,species);
     if(mode=="home-offers") return CheckHomeOffers(base,base_actor,font,species);
+    if(mode=="earned-trips") return CheckEarnedTrips(base,font,species,initialize);
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");

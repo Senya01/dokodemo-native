@@ -99,6 +99,9 @@ def location_lesson_entries(species, rows, script):
 def category_predicates(species, script, rows):
     """BI63 tests a single row against a flat list of field comparisons."""
     entries = category_entries(species, rows, script)
+    # The prompted place lesson has a second pair of tests on fields 8 and 7.
+    # Either subtype can reuse the existing word without a new classification.
+    entries.update(prompted_lesson_entries(species, rows, script))
     predicates = set()
     selected = False
     for i, op in enumerate(rows):
@@ -109,7 +112,7 @@ def category_predicates(species, script, rows):
         previous = rows[i-1]
         require(previous["opcode"] == 0x99, f"{species} missing category condition")
         predicates.add(int.from_bytes(script[previous["offset"]+1:previous["end"]], "little"))
-    require(len(predicates) == 10, f"{species} unexpected BI63 category conditions")
+    require(len(predicates) == 12, f"{species} unexpected BI63 category conditions")
     return predicates
 
 

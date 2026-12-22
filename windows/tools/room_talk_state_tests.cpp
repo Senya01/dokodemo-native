@@ -4473,6 +4473,8 @@ int main(int argc,char** argv) {
                 CheckNamedDelivery(argv[1],font,std::stoul(argv[4]));
             } else if (operation=="--home-offers") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"home-offers");
+            } else if (operation=="--earned-trips") {
+                CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"earned-trips");
             } else {
                 Check(operation=="--fallback-answers" || operation=="--fallback-roster","Unknown room text test");
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),operation=="--fallback-answers"?"answers":"first");

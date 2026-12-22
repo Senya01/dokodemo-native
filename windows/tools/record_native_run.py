@@ -239,6 +239,39 @@ def location_measurements(name, output):
             "repeat_place": second, "repeat_row": 163, "trait_mask": bits}
 
 
+def earned_measurements(name, output):
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-earned-trips" for a in actors}, f"Unknown travel actor in {name}")
+    actor = actors.index(name.split("-")[1])
+    places = ({*range(1, 12), 13, 17, 18} if not actor else
+              {*EXTRA_OUTINGS[actors[actor]][1], 12})
+    first = (0, 1, 7, 13, 20, 26, 32, 38, 44, 51, 57, 63, 69, 75, 82, 88, 94, 100, 106, 112)
+    expected = {first[k]+variant: k for k in places for variant in (0, 1)}
+    counts = ((26, 26, 26, 20, 18, 18), (26, 26, 26, 22, 20, 20), (26, 26, 26, 24, 18, 18),
+              (26, 26, 26, 22, 20, 20), (26, 26, 26, 20, 18, 18))[actor]
+    # The first period covers all but the evening destination. Check both
+    # descriptors for every kind, including the two that open only after dusk.
+    lines = iter(line for line in output.splitlines() if line.startswith(
+        ("Starting offer ", "Earned actor ", "Availability actor ")))
+    for period in (2, 4, 0, 1, 3, 5):
+        cases = 26 if period == 2 else 2 if period == 4 else 0
+        for _ in range(cases):
+            start = re.fullmatch(rf"Starting offer {actor} period {period} descriptor (\d+) scene (\d+)",
+                                 next(lines, ""))
+            require(start, f"Missing invitation start for {name}")
+            key, scene = map(int, start.groups())
+            require(expected.pop(key, None) == scene and (scene == 7) == (period == 4),
+                    f"Unexpected or repeated place for {name}")
+            require(re.fullmatch(rf"Earned actor {actor} descriptor {key} scene {scene} period {period} "
+                                 r"word 163 answers [3-8] visits 2 home 2", next(lines, "")),
+                    f"Missing lesson, revisit or return in {name}")
+        require(next(lines, "") == f"Availability actor {actor} period {period} entries {counts[period]}",
+                f"Incorrect invitation pool for {name}")
+    require(not expected and next(lines, None) is None, f"Wrong invitation set for {name}")
+    return {"places": len(places), "earned_options": 28, "manual_revisits": 28, "returns": 56,
+            "periods": len(counts), "eligible_options_across_periods": sum(counts)}
+
+
 def offer_measurements(name, output):
     actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
     start, scene, entry = ((12, 17, 100), (19, 4, 21), (3, 9, 51), (16, 4, 20), (11, 19, 112))[actor]
@@ -365,6 +398,8 @@ def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name.endswith("-home-offers"):
         return offer_measurements(name, output)
+    if name.endswith("-earned-trips"):
+        return earned_measurements(name, output)
     if name.endswith("-outing-gifts"):
         return gift_measurements(name, output)
     if name.endswith("-location-lesson"):
