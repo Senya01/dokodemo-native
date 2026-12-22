@@ -223,7 +223,7 @@ def room_activity_topic_media(root):
             strings[word&0xfffffff]=data[begin:data.index(0,begin,h.pool_end)]
     # The alien-story and rumor callers both dispatch a mode-zero procedure.
     procedure_lists = {}
-    for site in (0x4f55e,0x7d8f2,0x97b8,0x9bed):
+    for site in (0x4f55e,0x7d8f2,0x97b8,0x9bed,0xe95e):
         require(code[site] == 0x25 and code[site+3] == 0, "Wrong continuation call")
         ct = struct.unpack_from("<H", code, site+1)[0]
         start = h.constant_start + 4*ct

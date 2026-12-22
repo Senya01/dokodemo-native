@@ -64,6 +64,10 @@ def visitors(room, package, root, previous, actor):
             require(sum(line.startswith(f"Visitor list actor {actor} ".encode()) for line in cancel) == 1,
                     "Missing list cancellation")
             print(f"Verified actor {actor} cancelled a visit from the date save", flush=True)
+            _, visit = launch("list-select", first, "visitor-select")
+            require(sum(line.startswith(f"Second visit actor {actor} ".encode()) for line in visit) == 1,
+                    "Missing repeat guest")
+            print(f"Verified actor {actor} met the same guest twice from the date save", flush=True)
 
 
 def main():

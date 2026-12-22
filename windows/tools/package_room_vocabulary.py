@@ -7,7 +7,8 @@ from iso_reader import Region, require
 from ksc_format import parse_code, parse_dic, parse_header
 from package_room_teaching_category import category_predicates
 from package_room_common_topic import (GIFT_SOURCES, OUTING_ACTORS, collect_named_contacts, common_topic_vocabulary,
-                                       contact_predicate_terms, outing_gifts, outing_rows, room_invitation, room_sleep_check)
+                                       contact_predicate_terms, outing_gifts, outing_rows, room_invitation, room_sleep_check,
+                                       visitor_filters)
 
 
 FILTERS = (0x282D, 0x2837, 0x28DC, 0x28E2, 0x2931, 0x2AF0, 0x2AFF, 0xD4BF, 0xD4DB, 0xD4F8,
@@ -107,7 +108,7 @@ def project(script, dictionary, *, robo=False, alternate=None):
         exclusions=sorted(set(exclusions)|generic_phrases.keys())
     _, invite_filters, _ = room_invitation(script,h,species,instructions)
     _, sleep_filters, sleep_lists = room_sleep_check(script,h,species,instructions)
-    filters = sorted(set(filters) | invite_filters | sleep_filters)
+    filters = sorted(set(filters) | invite_filters | sleep_filters | visitor_filters(script,h,species))
     exclusions = sorted(set(exclusions) | {ct for ct, cells in sleep_lists.items() if cells[0]>>28 == 5})
     out.extend(struct.pack('<H', len(filters)))
     extension_filter = 0x291e if robo else {0x251c: 0x257e, 0x23fa: 0x2464, 0x2498: 0x24fa}.get(sayings, 0x286a)

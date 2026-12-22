@@ -45,6 +45,8 @@ struct IntroductionRoute {
     constexpr unsigned Finish() const { return entry-0x11; }
     constexpr unsigned ClearDrafts() const { return active_rows-0x198; }
     constexpr int MatchFilter() const { return active_filter+8; }
+    constexpr int GuestFilter() const { return active_filter-0x22; }
+    constexpr unsigned GuestRows() const { return active_rows-0xc0; }
     constexpr int SkipFarewell() const { return mode+10; }
     constexpr bool Local(int index) const {
         return index==mode || index==mode+14 || index==friend_count || index==friend_count+1 || index==deadline;

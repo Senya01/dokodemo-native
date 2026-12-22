@@ -195,6 +195,9 @@ bool RoomTalkState::BeginFriendsIntroduction() {
         // A769 replaces four operands in this five-triple comparison.
         auto match=std::make_shared<std::vector<Value>>(15);
         friends_cells_[route.MatchFilter()]={Kind::array,0,{},0,std::move(match)};
+        // A658 matches both the current mask and the guest row in field 1.
+        auto guest=std::make_shared<std::vector<Value>>(6);
+        friends_cells_[route.GuestFilter()]={Kind::array,0,{},0,std::move(guest)};
     }
     last_answer_=-1; delay_=0; result_={}; locals_.clear(); stack_.clear(); callers_.clear();
     farewell_=actor_wait_=message_wait_=false;

@@ -605,7 +605,7 @@ def visitor_measurements(name, output):
     log = iter(line for line in output.splitlines() if line.startswith(
         ("Question actor ", "Question slot actor ", "Timed introduction ", "First visitor ",
          "Name conflict ", "Visitor retry ", "Restored guest ", "Verified actor ",
-         "Visitor list ", "Sparse visitor list ")))
+         "Visitor list ", "Sparse visitor list ", "Second visit ")))
     for visit, count in enumerate((4, 1)):
         if visit:
             wait = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
@@ -638,11 +638,20 @@ def visitor_measurements(name, output):
                     int(cancel[2])+60 < int(cancel[3]) < int(cancel[4]) < 3600 and
                     next(log, "") == f"Verified actor {actor} cancelled a visit from the date save",
                     f"Invalid visitor list cancellation in {name}")
+            second = re.fullmatch(rf"Second visit actor {actor} row 601 count 2 choices 7 lines ([1-9]\d*) "
+                                  r"mentions ([1-9]\d*) replies 1 updates 1 resumed (\d+) cards 100 ASC [1-9]\d*",
+                                  next(log, ""))
+            require(second and int(second[1]) >= 15 and int(second[2]) <= int(second[1]) and
+                    3600 < int(second[3]) < 10000 and
+                    next(log, "") == f"Verified actor {actor} met the same guest twice from the date save",
+                    f"Missing second visit to the selected card in {name}")
     require(next(log, None) is None, f"Unexpected extra visitor event in {name}")
     return {"registrations": 3, "birthday_dates": 1, "other_replies": 2, "visitor_choices": 24,
             "visitor_lines": lines, "name_mentions": mentions, "resumed_ticks": waiting,
-            "counted_contacts": 3, "name_retries": 3, "unchanged_cards_after_retry": 300,
-            "system_saves": 8, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 1,
+            "counted_contacts": 4, "name_retries": 3, "unchanged_cards_after_retry": 300,
+            "system_saves": 9, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 2,
+            "second_visits": 1, "second_choices": 7, "second_lines": int(second[1]),
+            "second_mentions": int(second[2]), "second_wait_ticks": int(second[3]), "cards_checked_after_visit": 100,
             "sparse_selections": 1, "unchanged_cards_after_cancel": 100}
 
 

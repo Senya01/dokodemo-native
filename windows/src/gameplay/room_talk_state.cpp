@@ -618,8 +618,8 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
             "Truncated ROBO introduction");
     const auto format=Word(data.data(),4);
     const unsigned version=(format>>24)-'0';
-    Require(alternate_greeting_ ? (format&0xffffff)==0x494152 && version>=4 && version<=7 :
-            (format&0xffffff)==0x495252 && version>=1 && version<=8,
+    Require(alternate_greeting_ ? (format&0xffffff)==0x494152 && version>=4 && version<=8 :
+            (format&0xffffff)==0x495252 && version>=1 && version<=9,
             "Invalid actor introduction");
     std::size_t at=4;
     auto take=[&](std::size_t length) {
@@ -752,6 +752,17 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
             const auto pc=number(4);
             Require(code_.count(pc) && std::find(choices.begin(),choices.end(),pc)==choices.end(),
                     "Invalid rumor reaction");
+            choices.push_back(pc);
+        }
+    }
+    if(version>=(alternate_greeting_?8u:9u)) {
+        constexpr unsigned replies[]{0x2cfd,0x2df5,0x2a8f,0x2a1e,0x2c04};
+        auto& choices=procedure_lists_[replies[actor_number_]];
+        Require(choices.empty(),"Duplicate visitor remark table");
+        for(unsigned i=0;i<9;++i) {
+            const auto pc=number(4);
+            Require(code_.count(pc) && std::find(choices.begin(),choices.end(),pc)==choices.end(),
+                    "Invalid returning visitor remark");
             choices.push_back(pc);
         }
     }
@@ -3525,6 +3536,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if(array.kind==Kind::array) stack_.push_back({Kind::element,index.data,{},0,array.cells});
             else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.active_filter && index.data==2)
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
+            else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.GuestFilter() &&
+                    (index.data==2 || index.data==5))
+                stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
             else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.MatchFilter() &&
                     (index.data==2 || index.data==8 || index.data==11 || index.data==14))
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
@@ -4227,16 +4241,22 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                         result_.data=1; break;
                     }
                 }
-            } else if(id==0x60 && argc==3 && friends_introduction_ && site==intro.active_rows+0x1d) {
+            } else if(id==0x60 && argc==3 && friends_introduction_ &&
+                      (site==intro.active_rows+0x1d || site==intro.GuestRows()+0x27)) {
+                const bool guest=site==intro.GuestRows()+0x27;
                 const auto predicate=Pop(),dest=Dereference(Pop()),source=Pop();
                 Require(source.kind==Kind::global_ref && source.data==intro.questions &&
                         dest.kind==Kind::array && dest.cells->size()==RoomVocabulary::question_slots &&
-                        predicate.kind==Kind::constant_ref && predicate.data==intro.active_filter,
+                        predicate.kind==Kind::constant_ref && predicate.data==(guest?intro.GuestFilter():intro.active_filter),
                         "Invalid prepared question search");
-                const auto mask=friends_cells_.at(predicate.data).cells->at(2);
+                const auto& terms=*friends_cells_.at(predicate.data).cells;
+                const auto mask=terms.at(2);
                 Require(mask.kind==Kind::integer,"Invalid prepared question mask");
+                if(guest) Require(terms.at(5).kind==Kind::integer && terms[5].data>600 && terms[5].data<700,
+                                  "Invalid guest in prepared question search");
                 unsigned count=0;
                 for(unsigned i=0;i<RoomVocabulary::question_slots;++i) {
+                    if(guest && vocabulary_.QuestionField(i,1)!=(0x20000000u|unsigned(terms[5].data))) continue;
                     const unsigned flags=vocabulary_.QuestionField(i,0)&0x0fffffffu;
                     if((flags & unsigned(mask.data))==unsigned(mask.data))
                         dest.cells->at(count++)={Kind::integer,int(i)};
@@ -4477,6 +4497,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                             "Invalid outing scene request");
                     outing_scene_request_=unsigned(v.data);
                 } else if(service.data==36 && (excursion_ || ScheduledFarewell() || sleep_check_ || contact_greeting_==ContactGreeting::playing ||
+                           (introduction_phase_==IntroductionPhase::identity &&
+                            site==(actor_number_==0?0x25bau:actor_number_==1?0x25bbu:0x25d0u)) ||
                            (robo_greeting_ && ordinary_ && site==0x350f3)) && v.kind==Kind::nil)
                     result_={Kind::integer,int(outing_period_)};
                 else if(service.data==12 && excursion_ && (site==0x13249 || site==0x133a3) &&

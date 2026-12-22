@@ -388,6 +388,10 @@ Another copy of the date save checks the returning guest list. The introduction 
 
 The list returns the selected card's dictionary row to the caller. A separate component check puts a second guest at row 699, sorts that guest to the first position and confirms it. It then cancels a fresh selection and opens the same notebook in browse mode to check the detail page. The sparse copy stays in memory.
 
+A separate process starts from the same February 29 save and selects the returning guest in the sorted list. It chooses the second meeting greeting, cancels a custom question at the preset list and asks how the player is doing. The companion says goodbye and resumes waiting for visitors. When the invitation ends, the room starts a new activity.
+
+The ninth System save for each companion must still contain the birthday and the same answers. The test compares all 100 cards. Only row 601 receives new timestamps and a second visit. A successful dictionary draw also clears temporary search marks across the table.
+
 Run `ctest -C Release -R 'visitors$' --output-on-failure` with the rebuilt media and silent test settings.
 
 ### Local friends menu

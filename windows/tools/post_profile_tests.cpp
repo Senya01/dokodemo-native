@@ -2084,8 +2084,10 @@ int main(int argc, char **argv) try {
         return CheckIntroduction(argv[1],argv[3],2);
     if(argc==4 && std::string_view(argv[2])=="--session-question-duplicate")
         return CheckIntroduction(argv[1],argv[3],2,699);
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-select")
+        return CheckVisitorNotebook(argv[1],argv[3],true);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-cancel")
-        return CheckVisitorNotebook(argv[1],argv[3]);
+        return CheckVisitorNotebook(argv[1],argv[3],false);
     if(argc==5 && std::string_view(argv[2])=="--session-visitor-return")
         return CheckIntroduction(argv[1],argv[3],2,601,argv[4]);
     if(argc==5 && std::string_view(argv[2])=="--session-first-visitor")

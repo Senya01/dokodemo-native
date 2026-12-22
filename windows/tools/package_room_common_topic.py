@@ -864,6 +864,35 @@ def named_outing_media(root, spec):
     return bytes(out)
 
 
+# The visitor asks for one of nine closing remarks if the room has no
+# previously stored message. Keep the table in the current actor's script.
+_VISITOR_REPLIES = {
+    "NEKO": (0xe95e, 0x2cfd), "ROBO": (0xf4b0, 0x2df5), "USAGI": (0xe8a6, 0x2a8f),
+    "INU": (0xf723, 0x2a1e), "KAERU": (0xf314, 0x2c04),
+}
+
+
+def visitor_replies(data, h, species):
+    site, index = _VISITOR_REPLIES[species]
+    head, words = table(data, h.constant_start, index)
+    require(struct.unpack_from("<BHB", data, 28+site) == (0x25, index, 0)
+            and head == 0x90000009 and len(set(words)) == 9 and all(v >> 28 == 7 for v in words),
+            f"{species} unexpected visitor remarks")
+    return index, tuple(v & 0x0fffffff for v in words)
+
+
+def visitor_filters(data, h, species):
+    _, entries = visitor_replies(data, h, species)
+    code = data[28:h.pool_start]
+    filters = set()
+    for entry in entries:
+        require(code[entry+5] == code[entry+8] == 0x99 and
+                code[entry+11:entry+20] == b"\x84\x84\x87\x86\x20\x06\x8c\x12\x00",
+                f"{species} unexpected visitor remark lookup")
+        filters.update(struct.unpack_from("<H", code, entry+i)[0] for i in (6, 9))
+    return filters
+
+
 def introduction_wait(data, h, root):
     """Resolve the timed local introduction from the selected actor's dispatcher."""
     code = data[28:h.pool_start]
@@ -952,6 +981,25 @@ def introduction_wait(data, h, root):
             and code[pick+0x17:pick+0x20] == b"\x80\x2a\x80\x01\x8b\xf0\x02\x80\x1e",
             "Unexpected visitor notebook handoff")
     first.update({pick, notebook})
+    # The second branch of the identity question returns a real row.
+    # Keep both the prepared-answer selector and the live closing call.
+    returning = call(identity+0x117, 2)
+    repeat = call(returning+0xb3, 1)
+    search = call(repeat+0xc, 2)
+    note = call(returning+0x2d1)
+    draw, fresh, pending = call(note+5), call(note+0x13), call(note+0x21, 2)
+    species = next((name for name, (pc, _) in _VISITOR_REPLIES.items() if pc == fresh+5), None)
+    require(species and call(returning+0xd6, 3) == question == call(returning+0x1e1, 3)
+            and call(question+0x23, 2) == search == call(question+0x57, 2)
+            and search+0xc0 == call(question+0xe, 1)
+            and variable(search+7, 0x99)+0x22 == variable(search+0xc7, 0x99)
+            and table(data, h.constant_start, variable(search+7, 0x99))[1] ==
+                (0x20000000, 0x20000006, 0, 0x20000001, 0x20000000, 0),
+            "Invalid returning visitor search")
+    _, remarks = visitor_replies(data, h, species)
+    first.update({returning, call(returning+0x63, 2), repeat, search, call(returning+0xfa, 1),
+                  note, draw, fresh, pending, call(fresh+0x2d, 2), call(fresh+0x35),
+                  call(pending+0x18, 2), call(returning+0x2e0, 1), *remarks})
     return first | {lookup, conflict, call(entry+0x9a), resume, idle, finish, clear, visit, greeting, call(greeting+0xb, 1),
             identity, choices, owner, name, call(identity+2), call(owner+7), call(owner+0x1a),
             call(identity+0x6b), call(name+7), call(identity+0x42)}
