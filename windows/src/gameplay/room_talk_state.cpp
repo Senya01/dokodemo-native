@@ -1059,7 +1059,8 @@ void RoomTalkState::LoadOutings(const std::filesystem::path& dir) {
         return Word(bytes,size);
     };
     const auto version=read(4);
-    Require(version==0x36544f52 || version==0x35544f52 || version==0x34544f52,"Missing Toro outing data");
+    Require(version==0x37544f52 || version==0x36544f52 || version==0x35544f52 || version==0x34544f52,
+            "Missing Toro outing data");
     outing_enabled_=read(4);
     for(auto& mask : outing_period_masks_) mask=read(1);
     auto& order=global_arrays_[0x5f92];
@@ -1123,7 +1124,7 @@ void RoomTalkState::LoadOutings(const std::filesystem::path& dir) {
     Require(outing_details_[11]!=0,"Missing roof detail registration");
     global_arrays_[0].resize(8); // The eight mutable destination strings read by the scene.
     outing_script_cells_[0x2871]={Kind::integer,0};
-    if(version==0x36544f52) {
+    if(version>=0x36544f52) {
         for(int key:{0x60c5,0x60da,0x60ef}) {
             auto& actions=global_arrays_[key];
             for(unsigned i=0;i<20;++i) {
@@ -1157,13 +1158,21 @@ void RoomTalkState::LoadOutings(const std::filesystem::path& dir) {
             gifts.push_back({Kind::array,0,{},0,std::move(fields)});
         }
     }
+    if(version==0x37544f52) {
+        nil_inline_text_.resize(4);
+        Require(bool(file.read(nil_inline_text_.data(),4)) && nil_inline_text_.find('\0')==std::string::npos &&
+                ScriptCharacterCount(nil_inline_text_)==2,"Invalid outing text fallback");
+    }
     Require(file.peek()==std::char_traits<char>::eof(),"Trailing outing data");
 }
 
 unsigned RoomTalkState::SelectHomeInvitation(unsigned mode,unsigned period,recovered::RngNativeOwner& rng) {
     Require(mode<=1 && period<6 && outing_current_scene_==0,
             "Invalid home invitation context");
-    const auto& destinations=global_arrays_.at(0x59da);
+    const auto roster=contact_scripts[actor_number_].flags+0x38;
+    if(!global_arrays_.count(roster) || !code_.count(home_invitation_entries.at(actor_number_)))
+        return 0; // Older data only provides the manual outing menu.
+    const auto& destinations=global_arrays_.at(roster);
     std::vector<unsigned> eligible;
     // 2EB8/2F41 scan the descriptor IDs in numerical order. The shuffled
     // G5F92 index belongs to the player's outing menu, not this selection.
@@ -1200,7 +1209,10 @@ void RoomTalkState::LoadNamedOutings(const std::filesystem::path& dir) {
         Require(bool(file.read(result.data(),size)),"Truncated actor outing text");
         return result;
     };
-    Require(read(4)==0x31554f4e,"Invalid actor outing header");
+    const auto version=read(4);
+    const bool invitations=version==0x32554f4e;
+    Require(version==0x31554f4e || invitations,"Invalid actor outing header");
+    if(invitations) Require(code_.count(home_invitation_entries.at(actor_number_)),"Missing actor invitation");
     named_outing_departure_=read(4);
     named_outing_return_=read(4);
     Require(named_outing_departure_ && named_outing_return_ &&
@@ -1224,6 +1236,25 @@ void RoomTalkState::LoadNamedOutings(const std::filesystem::path& dir) {
                     (!destination.secondary || vocabulary_.HasPredicate(destination.secondary))
                     : !destination.primary && !destination.secondary && destination.label.empty()),
                 "Invalid actor outing destination");
+        if(invitations) {
+            const auto offer=read(1);
+            auto description=text(), prompt=text();
+            Require(offer<=1 && (destination.kind || (!offer && description.empty() && prompt.empty())),
+                    "Invalid destination offer");
+            auto fields=std::make_shared<std::vector<Value>>(9);
+            if(destination.kind) {
+                fields->at(0)={Kind::integer,int(destination.kind)};
+                fields->at(1)={Kind::constant_ref,int(destination.primary)};
+                if(destination.secondary) fields->at(2)={Kind::constant_ref,int(destination.secondary)};
+                if(!destination.title.empty()) fields->at(3)={Kind::string,0,destination.title};
+                fields->at(4)={Kind::string,0,destination.label};
+                if(!destination.description.empty()) fields->at(5)={Kind::string,0,destination.description};
+                fields->at(6)={Kind::truth,int(offer)};
+                if(!description.empty()) fields->at(7)={Kind::string,0,std::move(description)};
+                if(!prompt.empty()) fields->at(8)={Kind::string,0,std::move(prompt)};
+            }
+            global_arrays_[contact_scripts[actor_number_].flags+0x38].push_back({Kind::array,0,{},0,std::move(fields)});
+        }
         named_outing_destinations_.push_back(std::move(destination));
     }
     Require(file.peek()==std::char_traits<char>::eof(),"Trailing actor outing data");
@@ -1321,8 +1352,9 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
                 value.replace(at,6,written);
             return value;
         };
+        const auto description=item.description.empty() ? nil_inline_text_ : expand(item.description);
         outing_snapshot_=RoomOutingDescriptor{id,item.kind,unsigned(row),eligible,item.primary,item.secondary,
-                                             written,item.label,expand(item.title),expand(item.description)};
+                                             written,item.label,expand(item.title),description};
         NamedOutingSpeech(2,item.label,item.kind==8?2:1);
         named_outing_stage_=NamedOutingStage::depart;
         return;
@@ -1335,21 +1367,32 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
     case NamedOutingStage::walk:
         if(!actor_ready) return;
         actor_command_=175;
-        named_outing_stage_=NamedOutingStage::scene_request;
+        named_outing_stage_=excursion_?NamedOutingStage::prepared:NamedOutingStage::scene_request;
+        return;
+    case NamedOutingStage::prepared:
+        // Resume the invitation before copying the six descriptor fields.
+        if(actor_ready) named_outing_stage_=NamedOutingStage::inactive;
         return;
     case NamedOutingStage::prepare_return:
         outing_interrupt_requested_=!actor_ready && outing_interrupt_!=0;
         named_outing_stage_=NamedOutingStage::scene_request;
         return;
-    case NamedOutingStage::scene_request:
+    case NamedOutingStage::scene_request: {
         if(!actor_ready) return;
         Require(calendar_minute_.has_value(),"Missing calendar minute for outing transfer");
         // The shared scene-transfer procedure samples the game clock and
         // adds one inclusive 5–10 minute draw before requesting the scene.
         named_outing_deadline_=(*calendar_minute_+5+rng.NextC3234()%6)&0x0fffffffu;
-        outing_scene_request_=outing_returning_?0:outing_snapshot_->kind;
+        // 13095 and the corresponding transfer on the other three actors
+        // update the same word on both sides of GAME12, before the scene call.
+        const auto& d=outing_snapshot_.value();
+        const auto bits=vocabulary_.FieldInt(d.word,11);
+        vocabulary_.WriteNumber(d.word,11,outing_returning_ ? bits&~4 : bits|4);
+        if(!outing_returning_) outing_enabled_|=1u<<d.kind;
+        outing_scene_request_=outing_returning_?0:d.kind;
         phase_=Phase::outing_scene;
         return;
+    }
     case NamedOutingStage::arrived:
         named_outing_stage_=NamedOutingStage::finish;
         if(!outing_returning_) {
@@ -1363,6 +1406,7 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
         // ownership until it can actually accept the next ambient request.
         if(visible() || closing_ || !actor_ready) return;
         named_outing_stage_=NamedOutingStage::inactive;
+        if(excursion_) return; // the caller still owns its result and farewell
         ordinary_=false;
         ordinary_return_=true;
         phase_=Phase::done;
@@ -1385,14 +1429,14 @@ bool RoomTalkState::BeginOutingGift(RoomInventory& inventory) {
 }
 
 bool RoomTalkState::BeginHomeInvitation() {
+    const auto entry=home_invitation_entries.at(actor_number_);
     if(!home_invitation_id_ || phase_!=Phase::done || ordinary_ || outing_current_scene_!=0 ||
-       !code_.count(0x12f39)) return false;
-    // Resume the same 12F39 frame after its immediate mode-dependent selector.
-    // 12F4B/12F58 have stored that one RNG selection in local 1.
+       !code_.count(entry)) return false;
+    // The two branches converge at +20 after storing one draw in local 1.
     locals_.assign(16,Value{});
     locals_[0]={Kind::integer,int(home_invitation_mode_)};
     locals_[1]={Kind::integer,int(std::exchange(home_invitation_id_,0))};
-    phase_=Phase::running; pc_=0x12f59; indirect_topic_=0x12f39;
+    phase_=Phase::running; pc_=entry+0x20; indirect_topic_=entry;
     excursion_=ordinary_=true; outing_returning_=false;
     ordinary_return_=ordinary_rejected_=outing_room_request_=false;
     eligibility_words_.clear(); outing_snapshot_.reset();
@@ -1783,6 +1827,16 @@ void RoomTalkState::AppendText(Value& text,const Value& part) {
     text.text+=part.text;
 }
 
+std::string RoomTalkState::ScriptText(const Value& value) const {
+    // BOOT 75778. BI51 uses this conversion on all three arguments, including
+    // a NIL descriptor template, before looking for the replacement token.
+    if(value.kind==Kind::string) return value.text;
+    if(value.kind==Kind::integer) return std::to_string(ScriptInteger(unsigned(value.data)));
+    Require((value.kind==Kind::nil || value.kind==Kind::truth) && !nil_inline_text_.empty(),
+            "Unsupported KSC message operand");
+    return nil_inline_text_;
+}
+
 RoomTalkState::Value RoomTalkState::ReadText() {
     Value text{Kind::string};
     for(unsigned c=Read(1);c;c=Read(1)) {
@@ -1790,16 +1844,10 @@ RoomTalkState::Value RoomTalkState::ReadText() {
             const auto control_pc=pc_-1;
             const auto local=Read(2);
             const auto& value=locals_.at(local);
-            if(value.kind==Kind::integer) {
-                // BOOT 75778 converts a tagged script integer with "%d".
-                text.text+=std::to_string(ScriptInteger(unsigned(value.data)));
+            if(value.kind!=Kind::string) {
+                text.text+=ScriptText(value);
                 continue;
             }
-            if(value.kind==Kind::nil && !nil_inline_text_.empty()) {
-                text.text+=nil_inline_text_;
-                continue;
-            }
-            Require(value.kind==Kind::string,"Unsupported KSC message operand");
             const auto first=text.word_operands.size();
             AppendText(text,value);
             for(auto i=first;i<text.word_operands.size();++i) {
@@ -1867,6 +1915,42 @@ void RoomTalkState::ReturnFromGreeting() {
     phase_=Phase::done;
 }
 
+bool RoomTalkState::CallNamedInvitation(unsigned target,const std::vector<Value>& args) {
+    // The named room uses the same scene handoff as its manual outing menu.
+    // Keep the invitation frame parked while the actor and scene are busy.
+    const auto entry=home_invitation_entries.at(actor_number_);
+    if(indirect_topic_!=entry || !callers_.empty()) return false;
+    const unsigned location=actor_number_==1 ? 0x2498u : alternate_greeting_->schedule.location_cell;
+    if(pc_==entry+0x13c) {
+        Require(target==entry+0x155 && args.empty() && outing_snapshot_ && !outing_current_scene_,
+                "Unexpected invitation departure");
+        intro_flags_|=0x100;
+        named_outing_stage_=NamedOutingStage::depart;
+        return true;
+    }
+    if(pc_==entry+0x147) {
+        Require(target==(actor_number_==1?0x20dbu:0x20f0u) && args.size()==2 &&
+                args[0].kind==Kind::frame_ref && args[0].data==2 && args[0].depth==callers_.size() &&
+                args[0].frame_owner==FrameOwner() && locals_.at(2).cells && locals_.at(2).cells->size()==6 &&
+                args[1].kind==Kind::constant_ref && unsigned(args[1].data)==location,
+                "Invalid invitation descriptor copy");
+        return false; // execute 20DB or 20F0 with the original frame reference
+    }
+    if(pc_==entry+0x152) {
+        constexpr unsigned transfers[]{0,0x13095,0x12c6d,0x136d5,0x131e0};
+        const auto& d=outing_snapshot_.value();
+        const auto& current=global_arrays_.at(location);
+        Require(target==transfers[actor_number_] && args.size()==2 && args[0].kind==Kind::integer &&
+                unsigned(args[0].data)==d.kind && args[1].kind==Kind::integer &&
+                unsigned(args[1].data)==home_invitation_mode_ && unsigned(current.at(0).data)==d.destination &&
+                unsigned(current.at(2).data)==d.word && d.kind && d.kind<outing_period_masks_.size(),
+                "Invalid invitation scene request");
+        named_outing_stage_=NamedOutingStage::scene_request;
+        return true;
+    }
+    return false;
+}
+
 void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,bool preserve_result) {
     if(executing_child_) {
         Require(HasCodeAt(target),"Missing child KSC procedure");
@@ -1874,6 +1958,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         return;
     }
     const auto argc=args.size();
+    if(actor_number_ && excursion_ && CallNamedInvitation(target,args)) return;
     if (sleep_check_ && CallSleepControl(target,args)) return;
     const auto* source=alternate_greeting_? &alternate_greeting_->schedule : nullptr;
     if(scheduled_room_event_==7 && letter_script_ && target==letter_script_->diary_selector &&
@@ -2860,13 +2945,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             case 0x1269f: case 0x1c57: case 0x1c59: case 0x1c5a: case 0x1c64: case 0x1c69: case 0x126ad: case 0x13411: case 0x13218:
                 outing_sites_.push_back(site); break;
             }
-            if(site==0x133c8 || site==0x13015) {
-                const auto& d=*locals_.at(site==0x13015?2:13).cells;
+            const bool invited=site==home_invitation_entries.at(actor_number_)+0xdc;
+            if((!actor_number_ && site==0x133c8) || invited) {
+                const auto& d=*locals_.at(invited?2:13).cells;
                 const auto& r=*d.at(1).cells;
                 Require(d.at(0).kind==Kind::integer && d.at(2).kind==Kind::integer &&
                         d.at(3).kind==Kind::string && d.at(4).kind==Kind::string,"Incomplete outing descriptor");
                 const auto id=unsigned(d[0].data),word=unsigned(d[2].data);
-                outing_snapshot_=RoomOutingDescriptor{id,unsigned(r[0].data),word,site==0x13015?-1:int(eligibility_words_.at(id)),
+                outing_snapshot_=RoomOutingDescriptor{id,unsigned(r[0].data),word,invited?-1:int(eligibility_words_.at(id)),
                     unsigned(r[1].data),unsigned(r[2].data),std::string(vocabulary_.FieldText(word,1)),
                     r[4].text,d[3].text,d[4].text};
             }
@@ -3302,6 +3388,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::constant_ref,array.data,{},8});
             else if((excursion_ || scheduled_room_event_) && array.kind==Kind::constant_ref && array.data==0x243f)
                 stack_.push_back({Kind::global_element,0x243f,{},unsigned(index.data)});
+            else if(actor_number_ && excursion_ && indirect_topic_==home_invitation_entries.at(actor_number_) &&
+                    site==(actor_number_==1?0x20f4u:0x2109u) && array.kind==Kind::constant_ref &&
+                    unsigned(array.data)==(actor_number_==1?0x2498u:alternate_greeting_->schedule.location_cell) &&
+                    index.kind==Kind::integer && unsigned(index.data)<6)
+                stack_.push_back({Kind::global_element,array.data,{},unsigned(index.data)});
             else if(array.kind==Kind::constant_ref && unsigned(array.data)==contact_scripts[actor_number_].lesson_fields)
                 stack_.push_back({Kind::teach_field,index.data});
             else if(array.kind==Kind::global_ref && global_arrays_.count(array.data)) {
@@ -3607,7 +3698,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 target=selected.data;
             }
             Call(target,std::move(args),op==0x23);
-            if(phase_!=Phase::running) return;
+            if(phase_!=Phase::running || named_outing_stage_!=NamedOutingStage::inactive) return;
             break;
         }
         case 0x70: result_=Pop(); break;
@@ -3667,8 +3758,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     excursion_=false;
                     outing_inventory_=nullptr;
                 }
-                if(excursion_ && indirect_topic_==0x12f39) {
-                    Require((site==0x12fcb || site==0x13006 || site==0x1308d) &&
+                if(excursion_ && indirect_topic_==home_invitation_entries.at(actor_number_)) {
+                    const auto offset=site-indirect_topic_;
+                    Require((offset==0x92 || offset==0xcd || offset==0x154) &&
                             result_.kind==Kind::truth && result_.data,"Unexpected invitation return");
                     if(home_invitation_return_) home_invitation_return_();
                     excursion_=false;
@@ -3951,15 +4043,16 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 value.word_operands=std::move(kept);
                 result_=std::move(value);
             } else if(id==0x51 && argc==3 && excursion_) {
-                auto substitution=Pop(),token=Pop(),text=Pop();
-                Require(substitution.kind==Kind::string && token.kind==Kind::string && !token.text.empty() &&
-                        text.kind==Kind::string,"Invalid outing text substitution");
+                const auto substitution=ScriptText(Pop());
+                const auto token=ScriptText(Pop());
+                auto text=ScriptText(Pop());
+                Require(!token.empty(),"Empty outing replacement token");
                 std::size_t start=0;
-                while((start=text.text.find(token.text,start))!=std::string::npos) {
-                    text.text.replace(start,token.text.size(),substitution.text);
-                    start+=substitution.text.size();
+                while((start=text.find(token,start))!=std::string::npos) {
+                    text.replace(start,token.size(),substitution);
+                    start+=substitution.size();
                 }
-                result_={Kind::string,0,std::move(text.text)};
+                result_={Kind::string,0,std::move(text)};
             } else if(id==0x53 && argc==1) {
                 const auto value=Pop();
                 Require(value.kind==Kind::string || value.kind==Kind::nil,"Invalid KSC text for length");

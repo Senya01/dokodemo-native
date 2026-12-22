@@ -16,6 +16,20 @@ _CATEGORIES = {
 }
 
 
+def prompted_lesson_entries(species, instructions, data):
+    code = data[28:parse_header(data).pool_start]
+    # A prompted lesson can supply a mask covering several subtypes. Its
+    # dispatch is distinct from the 19-choice free lesson.
+    subtypes = {"NEKO": 0x7e75, "ROBO": 0x7ec0, "USAGI": 0x7ec0, "INU": 0x7e5f, "KAERU": 0x7de8}[species]
+    caller = subtypes+0x1db
+    require(code[caller:caller+5] == b"\x20\x02"+subtypes.to_bytes(3, "little"),
+            "Invalid prompted lesson selector for " + species)
+    targets = {op["references"][0]["target"] for op in instructions
+               if subtypes < op["code_offset"] < subtypes+0xb3 and op["opcode"] in (0x20, 0x21)}
+    require(len(targets) == 9, "Unexpected prompted subtype count")
+    return targets | {subtypes}
+
+
 def category_entries(species, rows, script):
     """Include the actor's complete category call graph, including redo paths."""
     root, subtype, person, display, keyboard, menu, follow = _CATEGORIES[species]
@@ -124,6 +138,7 @@ def project_teaching_category(data, rows=None):
             "Unexpected teaching category ASK or robot subcategory")
     blocks, strings = {}, {}
     entries_needed = category_entries('NEKO', rows, data) | set(_QUESTIONS + _REACTIONS)
+    entries_needed.update(prompted_lesson_entries("NEKO", rows, data))
     for start in sorted(entries_needed | location_lesson_entries('NEKO', rows, data)):
         i = bisect_left(entries, start)
         require(i + 1 < len(entries) and entries[i] == start, "Missing NEKO teaching function")

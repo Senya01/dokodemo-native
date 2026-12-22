@@ -353,6 +353,11 @@ if(BUILD_TESTING)
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}"
                 ${contact_options})
             set_tests_properties(game-${actor}-location-lesson PROPERTIES LABELS "extended" TIMEOUT 2450)
+            add_test(NAME game-${actor}-home-offers COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_home_offers.py"
+                "$<TARGET_FILE:post-profile-tests>" "$<TARGET_FILE:room-talk-state-tests>"
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}" ${contact_options})
+            set_tests_properties(game-${actor}-home-offers PROPERTIES LABELS "extended" TIMEOUT 2450)
             add_test(NAME game-${actor}-catalog COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --catalog "${actor_id}")

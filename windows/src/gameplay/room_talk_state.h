@@ -416,7 +416,7 @@ private:
         std::string title, label, description;
     };
     struct NamedOutingMessage { unsigned site; std::string pattern; };
-    enum class NamedOutingStage { inactive, menu, answer, depart, walk, prepare_return, scene_request, arrived, finish };
+    enum class NamedOutingStage { inactive, menu, answer, depart, walk, prepared, prepare_return, scene_request, arrived, finish };
     NamedOutingStage named_outing_stage_=NamedOutingStage::inactive;
     unsigned named_outing_departure_=0,named_outing_return_=0;
     std::optional<unsigned> named_outing_deadline_;
@@ -427,6 +427,7 @@ private:
     std::vector<unsigned> named_outing_options_;
     void LoadNamedOutings(const std::filesystem::path& dir);
     void AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor_ready);
+    bool CallNamedInvitation(unsigned target,const std::vector<Value>& args);
     void NamedOutingSpeech(unsigned line,const std::string& label={},unsigned verb=1);
     void StartMessage(unsigned site,Value text);
     bool excursion_=false,outing_room_request_=false;
@@ -520,6 +521,7 @@ private:
     void AppendUnit(std::string_view unit,const recovered::PackageView& font);
     std::size_t BreakGroupEnd() const;
     static void AppendText(Value& text,const Value& part);
+    std::string ScriptText(const Value& value) const;
     Value ReadText();
     void Message();
 };

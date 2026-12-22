@@ -128,7 +128,7 @@ def game_media(iso: Iso9660, modules: list[dict]) -> dict[Path, tuple[Region, st
     files.update(scene_rows_media(root))
     files.update(room_calendar_item_media(root))
     files.update(room_fallback_list_media(root))
-    files.update(room_outing_media(root))
+    files.update(room_outing_media(root, boot))
     files.update(outing_scene_media(root, boot))
     files.update(other_outing_media(root, boot))
     files.update(roof_sign_media(root, boot))

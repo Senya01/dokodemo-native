@@ -13,6 +13,12 @@
 namespace dokodemo::recovered { class RngNativeOwner; }
 namespace dokodemo::gameplay {
 
+// Each script calls the same invitation twice, first for a new destination,
+// then for an existing one. The selectors and the VM share this entry.
+inline constexpr std::array<unsigned,5> home_invitation_entries{
+    0x12f39,0x13983,0x13559,0x13fcb,0x13ad4
+};
+
 // Current script descriptor CT243F[0], CT243F[1][0], and the transfer
 // timestamp written to CT3DE7. The scene manager owns the loaded selector.
 struct RoomContactLocation {
@@ -61,6 +67,9 @@ class RoomActivityEvent {
     RoomEventSelection SelectCatalogTopic(unsigned key, bool mask, recovered::RngNativeOwner& rng);
     void SetStayDay(int day, int last_day, unsigned progress);
     RoomEventSelection SelectPenultimateTopic(recovered::RngNativeOwner& rng);
+    RoomEventSelection SelectNamedHomeOffer(std::uint32_t minute, RoomContactLocation location,
+                                           recovered::RngNativeOwner& rng);
+    unsigned home_offer_mode() const { return home_offer_mode_.value(); }
     RoomEventSelection SelectDayGroup(recovered::RngNativeOwner& rng);
     KscSaveValue ContactCountSaveWord() const;
     unsigned total_contacts() const { return total_contacts_; }

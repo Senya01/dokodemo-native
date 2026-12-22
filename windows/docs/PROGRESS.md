@@ -187,6 +187,16 @@ The **Place** column covers all five companions. Rebuild the local media with th
 * Save and restart once more. The first entry must have gained one trait. Check the original group and the three notebook entries before resuming activity at home.
 * These tests cover two visits to the starting destination for each companion. Other destinations and larger groups need separate checks.
 
+### Invitations to visit a new place
+
+The **Trip** column follows each companion from the home conversation to a new destination, back home and through a second visit. Rebuild the local media, then run `ctest -C Release -R "home-offers$" --output-on-failure` with silent mode enabled.
+
+* The dialogue tests check two invitation pools, one for new places and one for known places. Each can end with a refusal, a cancelled editor or a lesson and a scene transfer.
+* The room tests begin with a System save created before the first lesson. They place the contact counter one short of the threshold. A contact, a minute in the component clock and a second contact trigger the invitation. Cancelling leaves the dictionary and destination flags unchanged. Accepting uses the word editor and the companion's questions.
+* A fresh process receives the six System files from the accepted route. It checks the learned word, the unlocked destination and the cleared travel flag. It selects the name it saw on the first visit in the shuffled menu and checks the actual scene and activity after both transfers.
+
+The tests cover one earned destination per character. The 15-kind travel checks still use controlled unlocks. They do not establish that every season, word or location-specific event works.
+
 ### Saved rumors
 
 The **Rumor** column checks what happens to a local story already in a saved room. Rebuild the media and run `ctest -C Release -R "rumors$" --output-on-failure` with silent mode enabled.

@@ -106,6 +106,36 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_invitations_bind_both_pools_cancellation_and_the_return_visit(self):
+        lines = [
+            f"Offer actor 2 mode {mode} branch {b} destination {13 if mode else 1} "
+            f"answers {6 if b==2 else 1} editors {int(b>0)} visited {int(b==2)} word {163 if b==2 else 0}"
+            for mode in range(2) for b in range(3)]
+        start = "Home offer actor 2 before 19 clock 1234 interval 10"
+        lines.extend((
+            start, "After offer 1 answers 1 editors 1 entered 0 ASC 334",
+            "Offer save actor 2 scene 0 count 18 delay 5 flags 8 home ASC 334",
+            start, "Descriptor 51 scene 9 row 163 label 4142",
+            "After offer 1 answers 4 editors 1 entered 9 ASC 341",
+            "Offer save actor 2 scene 9 count 1 delay 130 flags 520 home ASC 342",
+            "Restored invite actor 2 scene 9 flags 520 away 0",
+            "Invitation list actor 2 places 1", "Evening actor 2 places 2 cancelled deferred 1 expired 1",
+            "Return visit actor 2 place 9 option 1 destination 51 away ASC 341 home ASC 423",
+            "Actor 2 home offers verified with cancellation, acceptance and a cold return visit"))
+        name, log = "game-usagi-home-offers", "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["new_scene"], result["cold_revisits"]), (9, 1))
+        self.assertNotIn("4142", str(result))
+        for before, after in (("destination 13", "destination 1"), ("branch 2", "branch 1"),
+                              ("count 18", "count 19"), ("row 163", "row 164"), ("delay 130", "delay 480"),
+                              ("flags 520", "flags 512"), ("away 0", "away 4"), ("option 1", "option 2"),
+                              ("Evening actor 2", "Other"), ("place 9", "place 8"), ("home ASC 423", "home ASC 0")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+        for bad in (log + "\n" + log, "\n".join(reversed(lines)), ""):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_location_lessons_require_both_branches_and_same_cold_group(self):
         log = (
             "Actor 3 scene 16 location 4\n"

@@ -344,7 +344,7 @@ struct PostProfile::Data {
     std::uint32_t named_cleanup_minute = 0;
     int named_next_hour_topic = 0;
     RoomPendingTopics named_pending_topics;
-    enum class NamedTopicStage { penultimate, first_word, calendar, day_class, alternative, fallback, exhausted };
+    enum class NamedTopicStage { penultimate, first_word, calendar, invitation, day_class, alternative, fallback, exhausted };
     NamedTopicStage named_topic_stage = NamedTopicStage::calendar;
     std::optional<unsigned> named_hour_topic;
     bool loaded_save = false, awaiting_entrance = false, return_to_title = false;
@@ -579,6 +579,7 @@ struct PostProfile::Data {
     unsigned BeginNamedTopic(unsigned minute, recovered::RngNativeOwner& rng);
     unsigned StartNamedTopicSelection(unsigned minute, recovered::RngNativeOwner& rng);
     unsigned ChooseNamedTopic(unsigned minute, recovered::RngNativeOwner& rng);
+    RoomContactLocation ContactLocation();
     void OpenTopic(const RoomEventSelection& selection);
     bool DrawScene(std::vector<std::uint8_t> &vram, std::size_t offset, std::uint32_t buttons,
                    const recovered::PackageView *font, recovered::RngNativeOwner *rng, const TitleRenderer *softkey);
@@ -972,9 +973,10 @@ void PostProfile::Data::AdvanceFarewell() {
 
 void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner& rng) {
     const auto& flow = conversation.snapshot();
+    const bool invited=flow.topic_pc==home_invitation_entries.at(profile->actor);
     if (!flow.running || (flow.argument != 3 && flow.argument != 4 &&
-                          flow.topic_pc != 0x12f39 && flow.topic_pc != 0x12c61)) return;
-    if ((flow.argument == 3 || flow.topic_pc == 0x12f39) && talk.outing_descriptor() && descriptor_serial != flow.serial) {
+                          !invited && flow.topic_pc != 0x12c61)) return;
+    if ((flow.argument == 3 || invited) && talk.outing_descriptor() && descriptor_serial != flow.serial) {
         const auto& d = *talk.outing_descriptor();
         DepartureEvent("selected", {{"index",int(d.destination)},{"kind",int(d.kind)},{"row",int(d.word)},
             {"eligibility",int(d.eligibility_word)},{"primary",int(d.primary_filter)},{"secondary",int(d.secondary_filter)}});
@@ -1062,6 +1064,11 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
 
 bool PostProfile::Data::HandleNamedOuting(unsigned minute,unsigned period,recovered::RngNativeOwner& rng) {
     const auto& flow=conversation.snapshot();
+    if(flow.running && flow.topic_pc==home_invitation_entries.at(profile->actor)) {
+        HandleTravel(period,rng);
+        // The ordinary contact owns cleanup and increments the contact count.
+        return false;
+    }
     if(flow.running && (flow.argument==3 || flow.argument==4)) {
         HandleTravel(period,rng);
         if(talk.ordinary_source_return()) {
@@ -1086,7 +1093,7 @@ bool PostProfile::Data::HandleNamedOuting(unsigned minute,unsigned period,recove
         }
         conversation.Finish();
     }
-    activity.ResumeRoomTurn();
+    if(has_activity) activity.ResumeRoomTurn();
     input_gate.ReleaseUnavailableContact();
     DepartureEvent("outing-unavailable",{{"activity",int(has_activity)},{"conversation",int(has_conversation)},
                                         {"site",int(activity.alternate_pc())}});
@@ -1099,6 +1106,9 @@ void PostProfile::Data::AdvanceRoomActivity(uint32_t minute, unsigned period, re
                                   actor.started_activity(), actor.command_ready(),scene, talk.outing_return_deadline(),activity_flag};
     activity.Advance(minute, frame, rng);
     if (activity.state()==RoomActivityPhase::State::invitation) {
+        // A running menu still owns the next input. Keep the due invitation
+        // pending until control returns, or the selected action takes the turn.
+        if(!input_gate.room_controls_ready()) return;
         const auto who=profile->actor;
         if (!(who ? conversation.BeginNamedContact(who,6) : conversation.Begin(6)) || !activity.BeginOrdinary())
             throw std::logic_error("Cannot start the room invitation");
@@ -1461,7 +1471,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (const auto command = talk.actor_command()) {
             if (!actor.Request(*command)) throw std::runtime_error("Unimplemented room actor request " + std::to_string(*command));
             if (talk.outing_descriptor() && conversation.snapshot().running &&
-                (conversation.snapshot().argument == 3 || conversation.snapshot().argument == 4)) {
+                (conversation.snapshot().argument == 3 || conversation.snapshot().argument == 4 ||
+                 conversation.snapshot().topic_pc==home_invitation_entries.at(profile->actor))) {
                 last_travel_command = command;
                 DepartureEvent("task", {{"command",int(*command)}});
             }
@@ -1534,11 +1545,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             else DepartureEvent("named-contact-return",{{"contacts",int(topics.total_contacts())}});
         } else if (introduction_done && (pending_input==RoomInputEvent::ordinary || pending_input==RoomInputEvent::teaching)) {
             const auto argument=pending_input==RoomInputEvent::teaching ? 1u : 0u;
-            if (activity.BeginOrdinary() && conversation.BeginNamedContact(profile->actor,argument)) {
+            const bool started=activity.BeginOrdinary();
+            if (started && conversation.BeginNamedContact(profile->actor,argument)) {
                 input_gate.RequestAction();
                 UpdateNamedConversation(minute,period,*rng);
             } else {
-                activity.ResumeRoomTurn();
+                if(started) activity.ResumeRoomTurn();
                 input_gate.ReleaseUnavailableContact();
             }
         } else if (activity.state()==RoomActivityPhase::State::ordinary) {
@@ -1869,6 +1881,17 @@ unsigned PostProfile::Data::StartNamedTopicSelection(unsigned minute, recovered:
     return ChooseNamedTopic(minute,rng);
 }
 
+RoomContactLocation PostProfile::Data::ContactLocation() {
+    auto location=talk.contact_location();
+    location.stamp_transfer_minute=[this](std::uint32_t now){ talk.StampContactLocation(now); };
+    location.current_minute=[this]{ return CurrentMinute(); };
+    location.current_destination_id=[this]{ return talk.contact_location().descriptor_id; };
+    location.select_home_offer=[this](unsigned mode,recovered::RngNativeOwner& owner) {
+        return talk.SelectHomeInvitation(mode,RoomPeriod(season,clock[3],clock[2]),owner);
+    };
+    return location;
+}
+
 unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNativeOwner& rng) {
     const int now=SignedTimeOperand(minute);
     const auto date=recovered::CalendarBcdDate68FE0(now);
@@ -1895,8 +1918,14 @@ unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNati
             break;
         }
         case NamedTopicStage::calendar:
-            named_topic_stage=NamedTopicStage::day_class;
+            named_topic_stage=NamedTopicStage::invitation;
             selection=topics.SelectCatalogTopic(date&0xffffu,false,rng); // 67BAA
+            break;
+        case NamedTopicStage::invitation:
+            named_topic_stage=NamedTopicStage::day_class;
+            selection=topics.SelectNamedHomeOffer(minute,ContactLocation(),rng);
+            if(selection.boundary_pc) return selection.boundary_pc;
+            if(selection.topic_pc) site=route.entry+(topics.home_offer_mode()?0x8b:0x7e);
             break;
         case NamedTopicStage::day_class:
             named_topic_stage=NamedTopicStage::alternative;
@@ -1953,6 +1982,8 @@ unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNati
     conversation.Play(topic);
     DepartureEvent(profile->actor==1?"robo-contact-topic":"named-contact-topic", {{"topic",int(topic)},
        {"row",selection.selected_row ? int(*selection.selected_row) : -1},{"site",int(site)}});
+    if (topic==home_invitation_entries.at(profile->actor))
+        return talk.BeginHomeInvitation() ? 0 : topic;
     if (profile->actor>=2 && topic==talk.named_contact_entry())
         return talk.BeginNamedContact() ? 0 : topic;
     return talk.BeginOrdinaryTopic(selection) ? 0 : topic;
@@ -2094,17 +2125,10 @@ void PostProfile::Data::UpdateConversation(unsigned minute, unsigned period, rec
         } else if (conversation.snapshot().argument == 1)
             OpenTopic(topics.SelectTeaching(minute, reset_vocabulary));
         else {
-            auto location=talk.contact_location();
-            location.stamp_transfer_minute=[this](std::uint32_t now){ talk.StampContactLocation(now); };
-            location.current_minute=[this]{ return CurrentMinute(); };
-            location.current_destination_id=[this]{ return talk.contact_location().descriptor_id; };
-            location.select_home_offer=[this](unsigned mode,recovered::RngNativeOwner& owner) {
-                return talk.SelectHomeInvitation(mode,RoomPeriod(season,clock[3],clock[2]),owner);
-            };
             topics.SetStayDay(activity.day_number(),activity.last_day(),talk.progress_flags());
             OpenTopic(topics.SelectConversation(clock[5], clock[4], minute, rng,
                                                 [&] { return talk.vocabulary().FirstContactSpecial(); },
-                                                reset_vocabulary, std::move(location)));
+                                                reset_vocabulary, ContactLocation()));
         }
     }
 }
@@ -2261,7 +2285,10 @@ RoomConversationSnapshot PostProfile::conversation_snapshot() const {
             status.message_revealed = talk.message_revealed();
             if (status.message_revealed) status.displayed_lines = talk.lines();
         }
-        if (talk.answer_interactive()) status.option_count = static_cast<unsigned>(talk.answer_options().size());
+        if (talk.answer_interactive()) {
+            status.displayed_options = talk.answer_options();
+            status.option_count = static_cast<unsigned>(status.displayed_options.size());
+        }
         if (status.topic_pc || named_greeting || scheduled) status.chosen_option = talk.last_answer();
     }
     return status;

@@ -32,7 +32,7 @@ struct RoomConversationSnapshot {
     std::string message;
     std::vector<int> word_rows;
     std::vector<RoomMessageWord> word_operands;
-    std::vector<std::string> displayed_lines;
+    std::vector<std::string> displayed_lines, displayed_options;
 };
 
 struct RoomConversationFrame {

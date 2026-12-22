@@ -239,6 +239,59 @@ def location_measurements(name, output):
             "repeat_place": second, "repeat_row": 163, "trait_mask": bits}
 
 
+def offer_measurements(name, output):
+    actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+    start, scene, entry = ((12, 17, 100), (19, 4, 21), (3, 9, 51), (16, 4, 20), (11, 19, 112))[actor]
+    # The fixture has a fixed save, clock and draw stream. No text from either
+    # the invitation or the displayed choices goes into the public proof.
+    prefixes = ("Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
+                "Offer save actor ", "Restored invite actor ", "Invitation list actor ",
+                "Return visit actor ", "Evening actor ", f"Actor {actor} home offers ")
+    lines = [line for line in output.splitlines() if line.startswith(prefixes)]
+
+    def take(pattern):
+        found = re.fullmatch(pattern, lines.pop(0)) if lines else None
+        require(found, f"Missing or unexpected home invitation event for {name}")
+        return found
+
+    first = []
+    for mode in range(2):
+        for branch in range(3):
+            entered = int(branch == 2)
+            result = take(rf"Offer actor {actor} mode {mode} branch {branch} destination ([1-9]\d*) "
+                          rf"answers ([1-9]\d*) editors {int(branch > 0)} visited {entered} word {163*entered}")
+            place = int(result[1])
+            if not branch:
+                first.append(place)
+            require(place == first[mode] and place < 133 and (int(result[2]) > 1) == entered,
+                    f"The invitation editor or destination changed for {name}")
+    require(first[0] != first[1], f"The two destination pools must be distinct for {name}")
+    flags = 1 << start
+    opener = rf"Home offer actor {actor} before 19 clock \d+ interval 10"
+    take(opener)
+    take(r"After offer 1 answers 1 editors 1 entered 0 ASC [1-9]\d*")
+    take(rf"Offer save actor {actor} scene 0 count 18 delay 5 flags {flags} home ASC [1-9]\d*")
+    take(opener)
+    take(rf"Descriptor {entry} scene {scene} row 163 label (?:[0-9a-f]{{2}})+")
+    answers = take(rf"After offer 1 answers ([1-9]\d*) editors 1 entered {scene} ASC [1-9]\d*")
+    flags |= 1 << scene
+    timer = take(rf"Offer save actor {actor} scene {scene} count 1 delay (\d+) flags {flags} home ASC [1-9]\d*")
+    require(int(answers[1]) > 1 and 120 <= int(timer[1]) < 480, f"Bad invitation answers or delay for {name}")
+    take(f"Restored invite actor {actor} scene {scene} flags {flags} away 0")
+    count = 1 if actor == 2 else 2
+    take(f"Invitation list actor {actor} places {count}")
+    if actor == 2:
+        take("Evening actor 2 places 2 cancelled deferred 1 expired 1")
+    follow = take(rf"Return visit actor {actor} place {scene} option ([12]) destination ([1-9]\d*) "
+                  r"away ASC [1-9]\d* home ASC [1-9]\d*")
+    require(int(follow[1]) <= count and int(follow[2]) < 133, f"Bad return trip for {name}")
+    take(f"Actor {actor} home offers verified with cancellation, acceptance and a cold return visit")
+    require(not lines, f"Repeated home invitation event for {name}")
+    return {"dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
+            "new_scene": scene, "invitation_descriptor": entry, "answers": int(answers[1]),
+            "manual_descriptor": int(follow[2]), "cold_revisits": 1, "menu_places": count}
+
+
 def gift_measurements(name, output):
     # The script cases and room processes exercise different paths. In the
     # latter, the slot and timer must survive the next cold inventory visit.
@@ -291,6 +344,8 @@ def gift_measurements(name, output):
 
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name.endswith("-home-offers"):
+        return offer_measurements(name, output)
     if name.endswith("-outing-gifts"):
         return gift_measurements(name, output)
     if name.endswith("-location-lesson"):

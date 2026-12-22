@@ -546,7 +546,7 @@
             "room-roof-contact"
           ],
           "expect": "Eligible destinations are reachable by all five characters with valid inputs. Menus, tasks, return and repeat outings work at the location.",
-          "gap": "The route tests isolate the unlock flags. Earning each destination in ordinary play, seasonal conditions and location-specific tasks still have gaps."
+          "gap": "A timed invitation can unlock a new place for each companion. The wider route tests still isolate flags. Earning all destinations, seasonal conditions and location-specific tasks need further checks."
         }
       ]
     },
@@ -934,7 +934,7 @@
             "room-outing",
             "room-activity"
           ],
-          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary.",
+          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary. For each companion, unlock a place through an invitation and revisit it after a restart.",
           "requires": [
             "roof-flow",
             "destination-media",
@@ -948,9 +948,14 @@
             "game-robo-additional-outings",
             "game-usagi-additional-outings",
             "game-inu-additional-outings",
-            "game-kaeru-additional-outings"
+            "game-kaeru-additional-outings",
+            "game-toro-home-offers",
+            "game-robo-home-offers",
+            "game-usagi-home-offers",
+            "game-inu-home-offers",
+            "game-kaeru-home-offers"
           ],
-          "evidence": "Toro uses a prepared slot. The four other actors have separate starting, roof and additional routes. The additional routes learn words from the menu, then isolate one unlocked destination in a copy of the slot."
+          "evidence": "For the broad checks, Toro uses a prepared slot. The other four have separate starting, roof and additional routes. The additional routes isolate one unlock flag. In the invitation checks the contact counter starts at 19. An ordinary contact and a minute of game time precede the offer. Only the game changes the unlock flags."
         },
         {
           "id": "seam-calendar",

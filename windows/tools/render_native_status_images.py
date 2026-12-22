@@ -171,14 +171,21 @@ def map_svg(data: dict) -> str:
             rect = rectangle(left + pitch * i, y, size, size, check_colors[state])
             svg.append(f'<g data-layer="test" data-status="{state}"><title>{escape(name)} · {state}</title>{rect}</g>')
 
-    step_x = (middle - margin - gap - 51) // len(layout["columns"])
-    first = margin + 49 + step_x // 2
-    for i, column in enumerate(layout["columns"]):
-        svg.append(text(first + i * step_x, top + 16, column, 11, "#aec6db", center=True))
+    # Give long headings more room than short ones and centre each tile
+    # under its own label even when the number of registered routes changes.
+    widths = [max(4, len(label)) * 5 + 7 for label in layout["columns"]]
+    scale = (middle - margin - gap - 51) / sum(widths)
+    left = margin + 49
+    centers = []
+    for column, weight in zip(layout["columns"], widths):
+        centers.append(round(left + weight * scale / 2))
+        svg.append(text(centers[-1], top + 16, column, 11, "#aec6db", center=True))
+        left += weight * scale
     for i, row in enumerate(layout["actors"]):
         y = top + 24 + i * step
         svg.append(text(margin + 8, y + 11, row["title"], 12))
-        test_cells(row["tests"], first - 6, y, step_x, 13)
+        for name, center in zip(row["tests"], centers, strict=True):
+            test_cells([name], center - 6, y, 0, 13)
     for i, row in enumerate(layout["other"]):
         y = top + 8 + i * 38
         n = len(row["tests"])

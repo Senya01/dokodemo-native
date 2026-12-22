@@ -673,9 +673,16 @@ def append_outing_gifts(result, data, h):
             result.extend(struct.pack("<H", len(text)) + text)
 
 
-def room_outing_media(root):
+def script_text_fallback(boot):
+    # BOOT 75778 also converts the input template when BI51 sees a NIL.
+    fallback = boot.read(0x80+0xe0760,5)
+    require(fallback[-1:]==b"\0" and b"\0" not in fallback[:-1], "Invalid inline text fallback")
+    return fallback[:-1]
+
+
+def room_outing_media(root, boot):
     data, h, mask, periods, indices, rows = actor_outing_source(root, OUTING_ACTORS[0])
-    result = bytearray(b"ROT6" + struct.pack("<I20B132B", mask, *(v&255 for v in periods+indices)))
+    result = bytearray(b"ROT7" + struct.pack("<I20B132B", mask, *(v&255 for v in periods+indices)))
     for row in rows:
         kind, primary, secondary = row[:3]
         if not kind:
@@ -707,6 +714,7 @@ def room_outing_media(root):
             else:
                 require(not tag or tag >> 16 == 0xb003, "Invalid destination display rule")
     append_outing_gifts(result, data, h)
+    result.extend(script_text_fallback(boot))
     resource = Region(bytes(result))
     files = {Path("assets/game/post-profile/toro-outings.bin"): (resource, resource.sha256())}
     for spec in OUTING_ACTORS[1:]:
@@ -748,7 +756,7 @@ def named_outing_media(root, spec):
         require(ref["kind"] == "pool", "Invalid outing menu string")
         return pool(0x50000000 | ref["target"])
 
-    out = bytearray(struct.pack("<4sIIB20B", b"NOU1", depart, back, spec[2], *(v & 255 for v in periods)))
+    out = bytearray(struct.pack("<4sIIB20B", b"NOU2", depart, back, spec[2], *(v & 255 for v in periods)))
 
     def text(value):
         require(len(value) <= 512, "Oversized outing display string")
@@ -765,8 +773,13 @@ def named_outing_media(root, spec):
                 primary >> 16 == 0xb003 and (not secondary or secondary >> 16 == 0xb003) and row[4] >> 28 == 5,
                 "Invalid alternate outing descriptor")
         out.extend(struct.pack("<BHH", kind & 255, primary & 65535, secondary & 65535))
+        require(not row[5] or pool(row[5]), "Empty alternate description must be NIL")
         for ref in (row[3], row[4], row[5]):
             text(pool(ref))
+        require(row[6] in ((0x10000000, 0x10000001) if kind else (0,)), "Invalid actor outing flag")
+        out.append(row[6] & 1)
+        text(pool(row[7]))
+        text(pool(row[8]))
     return bytes(out)
 
 

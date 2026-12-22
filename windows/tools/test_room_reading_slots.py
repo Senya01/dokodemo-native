@@ -20,6 +20,7 @@ def run(test, install, action, *args):
     sys.stdout.buffer.write(result.stdout)
     sys.stdout.buffer.flush()
     require(result.returncode == 0, f"{action} failed (0x{result.returncode:08X})")
+    return result.stdout
 
 
 def copy_slot(install, target):

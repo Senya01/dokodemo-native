@@ -315,6 +315,7 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 }
 #include "room_sleep_response_test.inc"
 #include "room_lesson_choices_test.inc"
+#include "room_home_offer_test.inc"
 
 void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
                       const recovered::PackageView& font,unsigned actor) {
@@ -443,6 +444,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="categories") return CheckLessonChoices(base,base_actor,font,species);
     if(mode=="readings") return CheckReadingRoutes(base,base_actor,font,species,game);
     if(mode=="rumors") return CheckRumors(base,base_actor,font,species);
+    if(mode=="home-offers") return CheckHomeOffers(base,base_actor,font,species);
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");

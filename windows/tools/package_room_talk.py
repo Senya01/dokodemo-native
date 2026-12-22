@@ -9,8 +9,8 @@ import struct
 from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
-from package_room_teaching_category import category_entries, location_lesson_entries
-from package_room_common_topic import (collect_named_contacts, named_contact_labels, robo_hour_callbacks,
+from package_room_teaching_category import category_entries, location_lesson_entries, prompted_lesson_entries
+from package_room_common_topic import (collect_named_contacts, named_contact_labels, robo_hour_callbacks, script_text_fallback,
                                        room_invitation, room_sleep_check, rumor_callbacks)
 
 
@@ -175,6 +175,43 @@ def check_room_contact(bits, h, species):
                 "Unexpected contact posture command for " + species)
 
 
+def home_visit_entries(species, bits, instructions):
+    # Each companion has a separate pair of timed callers. The room handles
+    # the initial descriptor choice and the final handoff to the outing actor.
+    # Keep the intervening word lesson, bounds check and dialogue in KSC.
+    root, timer, progress, roster = {
+        "ROBO": (0x13983, 0x67b53, 0x59c5, 0x59e2),
+        "USAGI": (0x13559, 0x63a7c, 0x59c6, 0x59e3),
+        "INU": (0x13fcb, 0x67c8c, 0x59d6, 0x59f3),
+        "KAERU": (0x13ad4, 0x67a85, 0x59c1, 0x59de),
+    }[species]
+    h = parse_header(bits)
+    code = bits[28:h.pool_start]
+    word = lambda i: struct.unpack_from("<I", bits, h.global_start + i*4)[0]
+    for mode, interval, site in ((0, 10, timer), (1, 30, timer-0x59)):
+        cell = progress + mode*5
+        require(tuple(word(cell+i) for i in range(5)) ==
+                (0x90000004, 0x20000000, 0x20000014, 0x20000000 | interval, 0x20000000)
+                and code[site+2:site+5] == struct.pack("<BH", 0x95, cell),
+                "Unexpected outing counter for " + species)
+        call = site + (0x33 if not mode else 0x27)
+        require(code[call:call+5] == b"\x20\x01"+root.to_bytes(3, "little"),
+                "Unexpected outing call for " + species)
+    require(code[root:root+2] == b"\x30\x10" and code[root+0x20] == 0x90 and
+            code[root+0x36:root+0x39] == struct.pack("<BH", 0x95, roster) and
+            all(code[root+off] == 0x31 for off in (0x2a, 0x92, 0xcd, 0x154)) and
+            code[root+0x138:root+0x13c] == b"\x21"+(root+0x155).to_bytes(3, "little"),
+            "Unexpected invitation frame for " + species)
+    entries = {root}
+    for off, argc in ((0x44, 1), (0xad, 1), (0xd7, 3), (0xfe, 2), (0x130, 2), (0x142, 2)):
+        pc = root+off
+        require(code[pc:pc+2] == bytes((0x20, argc)), "Missing invitation helper for " + species)
+        entries.add(int.from_bytes(code[pc+2:pc+5], "little"))
+    require(len(entries) == 7, "Duplicate invitation helper for " + species)
+    entries.update(prompted_lesson_entries(species, instructions, bits))
+    return entries
+
+
 def named_actor_entries(species, instructions, bits):
     entries = NAMED_INTROS[species][2]
     callback, motion, scene, bodies = NAMED_PENULTIMATE[species]
@@ -183,6 +220,7 @@ def named_actor_entries(species, instructions, bits):
               0x2202, 0x222c, 0x223d, 0x226a, 0x292f, 0x2978)
     return tuple(sorted({*entries, *shared, 0x1f1b, callback, motion, scene, *bodies, *calendar, farewell, *extra,
                          *MENU_LESSONS[species], *category_entries(species, instructions, bits),
+                         *home_visit_entries(species, bits, instructions),
                          *location_lesson_entries(species, instructions, bits), 0x25c8, *CONTACT_GREETINGS[species]}))
 
 
@@ -197,7 +235,7 @@ def robo_room_blocks(bits, instructions):
                 "Unexpected ROBO repeat lesson call")
     return named_room_blocks(bits, instructions,
         (*ROBO_INTRO_BLOCKS, *ROBO_CONTACT_BLOCKS, *ROBO_LESSON_BLOCKS,
-         *(target for _, _, target in repeat),
+          *(target for _, _, target in repeat), *home_visit_entries("ROBO", bits, instructions),
          *ROBO_PENULTIMATE_BLOCKS, *ROBO_FINAL_DAY_BLOCKS, *ROBO_EXTENSION_BLOCKS,
          *sorted(category_entries("ROBO", instructions, bits) |
                  location_lesson_entries("ROBO", instructions, bits))))
@@ -254,10 +292,7 @@ def actor_event_row(bits, header, base, event):
 
 
 def write_contact_labels(bundle, labels, boot):
-    # BOOT 75778 supplies this string when an inline operand is NIL.
-    fallback = boot.read(0x80+0xe0760,5)
-    require(fallback[-1:]==b"\0" and b"\0" not in fallback[:-1], "Invalid inline text fallback")
-    bundle.extend(fallback[:-1])
+    bundle.extend(script_text_fallback(boot))
     bundle.extend(struct.pack("<H",len(labels)))
     for index, refs in sorted(labels.items()):
         bundle.extend(struct.pack(f"<HH{len(refs)}I",index,len(refs),*refs))

@@ -152,22 +152,20 @@ dialog #close {display:block}
   .tile {width:26px;height:26px}
   .code-map,.code-files {grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
 }
-@media(min-width:586px) and (max-width:1375px) {
-  #matrix th {font-size:12px}
-  #matrix th:first-child {width:53px;padding-left:4px}
-  #matrix thead th+th {writing-mode:vertical-rl;transform:rotate(180deg);height:65px;text-align:left}
-  #matrix .tile {width:min(100%,26px);height:28px}
+@media(max-width:1420px) {
+  #matrix:not(.transposed) th {font-size:12px}
+  #matrix:not(.transposed) th:first-child {width:53px;padding-left:4px}
+  #matrix:not(.transposed) thead th+th {writing-mode:vertical-rl;transform:rotate(180deg);height:65px;text-align:left}
+  #matrix:not(.transposed) .tile {width:min(100%,26px);height:28px}
 }
 @media(max-width:370px) {
   .badges {display:flex}
   .tile {width:25px;height:25px}
 }
-@media(max-width:585px) {
-  #matrix th {font-size:12px}
-  #matrix th:first-child {width:72px;padding-left:5px}
-  #matrix thead th {font-weight:600}
-  #matrix .tile {height:34px;width:min(90%,44px)}
-}
+#matrix.transposed th {font-size:12px}
+#matrix.transposed th:first-child {width:72px;padding-left:5px}
+#matrix.transposed thead th {font-weight:600}
+#matrix.transposed .tile {height:34px;width:min(90%,44px)}
 @media(forced-colors:active) {
   .tile,.swatch {border:1px solid ButtonText}
   .tile[aria-pressed=true] {outline:2px solid Highlight}
@@ -208,7 +206,7 @@ dialog #close {display:block}
 <section id="cases" aria-labelledby="th">
   <div class="header-line"><h2 id="th">Release tests</h2><span id="case-count" class="muted"></span></div>
   <table id="matrix" aria-label="Companion test results"><thead></thead><tbody></tbody></table>
-  <p class="description">Types checks categories, repeat lessons and homophones. Edit and Load follow a corrected reading through a restart. Place checks words taught on two trips. Rumor checks a saved local story. Series follows consecutive conversations across saves. Dates covers calendar topics through the day before departure. Night, Wake and Dreams cover sleep and morning responses. Answers checks dialogue choices and Replies covers timed invitations.</p>
+  <p class="description">Types checks categories, repeat lessons and homophones. Edit and Load follow a corrected reading through a restart. Place checks words taught on two trips. Trip checks a new destination unlocked by a companion and revisited after loading. Rumor checks a saved local story. Series follows consecutive conversations across saves. Dates covers calendar topics through the day before departure. Night, Wake and Dreams cover sleep and morning responses. Answers checks dialogue choices and Replies covers timed invitations.</p>
   <div class="map test-map"></div>
 </section>
 <section id="code" aria-labelledby="sh">
@@ -369,6 +367,7 @@ dialog #close {display:block}
     // Keep the original buttons and their selection when rotating a phone.
     const focused=$("#matrix button:focus");
     const narrow=narrowMatrix.matches;
+    $("#matrix").classList.toggle("transposed",narrow);
     const across=narrow?companionNames:columns, down=narrow?columns:companionNames;
     const header=el("tr");
     header.append(el("th"));

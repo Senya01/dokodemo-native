@@ -298,7 +298,7 @@ RoomEventSelection RoomActivityEvent::Choose(unsigned key, bool mask, recovered:
 }
 
 void RoomActivityEvent::HomeInvitationReturned() {
-    if (!home_offer_mode_ || pending_topic_!=0x12f39)
+    if (!home_offer_mode_ || pending_topic_!=home_invitation_entries.at(unsigned(actor_)))
         throw std::logic_error("No selected home offer has returned");
     const auto destination=location_.current_destination_id ? location_.current_destination_id() : location_.descriptor_id;
     if (!destination) {
@@ -312,6 +312,8 @@ void RoomActivityEvent::HomeInvitationReturned() {
         count=outing_threshold-3;
     }
     home_offer_mode_.reset();
+    // The alternate scripts use FinishExternalContact after the shared farewell.
+    if(actor_!=RoomTopicTable::Actor::toro) pending_topic_.reset();
 }
 
 void RoomActivityEvent::OutingGiftReturned() {
@@ -518,11 +520,27 @@ std::uint32_t RoomActivityEvent::CurrentMinute() const {
     return location_.current_minute ? location_.current_minute() : minute_;
 }
 
+RoomEventSelection RoomActivityEvent::SelectNamedHomeOffer(std::uint32_t minute, RoomContactLocation location,
+                                                          recovered::RngNativeOwner& rng) {
+    if(actor_==RoomTopicTable::Actor::toro || stage_!=Stage::idle || pending_topic_ || home_offer_mode_)
+        throw std::logic_error("Invalid named outing selector state");
+    minute_=minute;
+    location_=std::move(location);
+    if(!location_.transfer_minute || !*location_.transfer_minute) {
+        location_.transfer_minute=CurrentMinute();
+        if(location_.stamp_transfer_minute) location_.stamp_transfer_minute(*location_.transfer_minute);
+    }
+    if(location_.descriptor_id) return {};
+    return CheckHomeOffers(rng);
+}
+
 RoomEventSelection RoomActivityEvent::CheckHomeOffers(recovered::RngNativeOwner& rng) {
+    const unsigned invitation=home_invitation_entries.at(unsigned(actor_));
+    constexpr unsigned due[]{0x1ddf,0x1de0,0x1df5,0x1df5,0x1df5};
     const auto stayed_one_minute=[&] {
         return SignedMinute(CurrentMinute())-SignedMinute(*location_.transfer_minute)>=1;
     };
-    if(home_count_>=outing_threshold && !home_timer_start_) return Boundary(0x1ddf);
+    if(home_count_>=outing_threshold && !home_timer_start_) return Boundary(due[unsigned(actor_)]);
     if(home_count_>=outing_threshold && home_timer_start_ && CounterDue(home_count_,outing_threshold,home_interval_,*home_timer_start_,CurrentMinute())
        && stayed_one_minute()) {
         // 89C61: Code38 returns 120 + builtin17(360), before 1E55 and 12F39(0).
@@ -530,21 +548,21 @@ RoomEventSelection RoomActivityEvent::CheckHomeOffers(recovered::RngNativeOwner&
         home_count_=0;
         home_timer_start_=CurrentMinute();
         home_interval_=interval;
-        if(!location_.select_home_offer) return Boundary(0x12f39);
+        if(!location_.select_home_offer) return Boundary(invitation);
         if(location_.select_home_offer(0,rng)) {
             home_offer_mode_=0;
-            pending_topic_=0x12f39;
+            pending_topic_=invitation;
             return Routine(*pending_topic_);
         }
     }
     // After a false 89C3C, 89EAE checks G59C2 even in the same contact.
-    if(outing_count_>=outing_threshold && !outing_timer_start_) return Boundary(0x1ddf);
+    if(outing_count_>=outing_threshold && !outing_timer_start_) return Boundary(due[unsigned(actor_)]);
     if(outing_count_>=outing_threshold && outing_timer_start_ && CounterDue(outing_count_,outing_threshold,outing_interval_,*outing_timer_start_,CurrentMinute())
        && stayed_one_minute()) {
-        if(!location_.select_home_offer) return Boundary(0x12f39);
+        if(!location_.select_home_offer) return Boundary(invitation);
         if(location_.select_home_offer(1,rng)) {
             home_offer_mode_=1;
-            pending_topic_=0x12f39;
+            pending_topic_=invitation;
             return Routine(*pending_topic_);
         }
         // 89C2F: only a completed false 12F39(1) applies this short retry.

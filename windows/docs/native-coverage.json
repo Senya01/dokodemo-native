@@ -646,8 +646,8 @@
         {
           "id": "room-outing",
           "status": "basic",
-          "title": "Roof outing and return",
-          "detail": "Toro can return home through the menu, on the clock or with a gift after Kuro visits. The roof gift test checks both choices and a cancelled word lesson.",
+          "title": "Outings and invitations",
+          "detail": "Each companion can suggest a new place, learn a word and unlock a repeat trip through the menu. Toro can return home through the menu, on the clock or with a gift after Kuro visits.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_menu.cpp",
