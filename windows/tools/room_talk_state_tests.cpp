@@ -4479,6 +4479,8 @@ int main(int argc,char** argv) {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"trip-series");
             } else if (operation=="--familiar-trips") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"familiar-trips");
+            } else if (operation=="--meetings") {
+                CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"meetings");
             } else {
                 Check(operation=="--fallback-answers" || operation=="--fallback-roster","Unknown room text test");
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),operation=="--fallback-answers"?"answers":"first");

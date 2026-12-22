@@ -34,18 +34,24 @@ bool RoomTalkState::BeginFriendsIntroduction() {
     return true;
 }
 
+bool RoomTalkState::has_exchange_script() const {
+    const auto& route=friends_routes[actor_number_];
+    return code_.count(route.dispatcher) && code_.count(route.meeting) && global_arrays_.count(route.labels);
+}
+
 bool RoomTalkState::BeginFriendsExchange(unsigned argument,const RoomInventory& inventory) {
+    const auto& route=friends_routes[actor_number_];
     if(phase_!=Phase::done || ordinary_ || argument<7 || argument>9 ||
-       !code_.count(0x8d028) || !global_arrays_.count(0x9a26)) return false;
-    constexpr unsigned arms[]={0x8dfc0,0x8dfe2,0x8e004};
-    constexpr unsigned entries[]={0x8b0bd,0x8b10b,0x8b0e2};
-    pc_=arms[argument-7]; indirect_topic_=entries[argument-7]; phase_=Phase::running;
+       !has_exchange_script() || !code_.count(route.Exchange(argument))) return false;
+    pc_=route.dispatcher+0x20b+(argument-7)*0x22;
+    indirect_topic_=route.Exchange(argument);
+    phase_=Phase::running;
     ordinary_=true; ordinary_return_=ordinary_rejected_=false;
     exchange_inventory_=&inventory; counted_contact_=friend_timer_requested_=false;
     meeting_event_depth_=0;
-    // G9A35 holds ten independently mutable two-cell records in this KSC instance.
-    if(!global_arrays_.count(0x9a35)) {
-        auto& roster=global_arrays_[0x9a35];
+    // Each actor owns ten independently mutable two-cell records.
+    if(!global_arrays_.count(route.Roster())) {
+        auto& roster=global_arrays_[route.Roster()];
         for(unsigned i=0;i<10;++i)
             roster.push_back({Kind::array,0,{},0,std::make_shared<std::vector<Value>>(2)});
     }
@@ -57,17 +63,18 @@ bool RoomTalkState::BeginFriendsExchange(unsigned argument,const RoomInventory& 
 }
 
 void RoomTalkState::FinishPeerMeeting(bool completed) {
-    if (phase_!=Phase::meeting || !meeting_request_ || !exchange_inventory_ || pc_!=0x8d0b8 ||
-        blocks_.empty() || blocks_.back().close!=0x8d19e)
+    const auto entry=friends_routes[actor_number_].meeting;
+    if (phase_!=Phase::meeting || !meeting_request_ || !exchange_inventory_ || pc_!=entry+0x90 ||
+        blocks_.empty() || blocks_.back().close!=entry+0x176)
         throw std::logic_error("No active meeting script");
     meeting_request_.reset();
     phase_=Phase::running;
     if (completed) {
         // The native connection owns the exchange. Rejoin the common
         // protected-block close and normal room/contact cleanup.
-        pc_=0x8d1f0;
+        pc_=entry+0x1c8;
     } else {
-        Call(0x8d025,{},false); // Retain the original cancellation unwind and farewell.
+        Call(entry-3,{},false); // Retain the original cancellation unwind and farewell.
     }
 }
 

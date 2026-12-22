@@ -794,10 +794,12 @@
           "id": "meet-menu",
           "status": "basic",
           "title": "Friends menu and prepared questions",
-          "detail": "Prepare a preset or custom question, remove it, and reopen the question card on the roof.",
+          "detail": "Each companion handles the three meeting offers, checks prerequisites and resumes room activities after cancellation. A normal save keeps the two counted conversations. Toro also prepares, replaces and removes a question.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_friends.cpp",
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/post_profile.cpp",
             "src/gameplay/room_friends_banner.cpp",
             "src/gameplay/room_menu.cpp"
           ]

@@ -15,6 +15,7 @@
 #include "room_answer_renderer.h"
 #include "room_word_entry.h"
 #include "room_menu.h"
+#include "room_friends.h"
 #include "room_friends_banner.h"
 #include "room_record_exchange.h"
 #include "room_shiritori.h"
@@ -52,6 +53,12 @@ namespace {
 using Matrix = std::array<float, 16>;
 constexpr Matrix identity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 constexpr std::size_t pixels = 512 * 272;
+
+unsigned FriendsArgument(int menu_result) {
+    // BOOT D9874 dispatches the same four arguments for each script.
+    constexpr std::array<unsigned,4> arguments{2,7,8,9};
+    return arguments.at(menu_result-8);
+}
 
 // The four catalog selectors have the same ordering and draw limits. Their
 // procedure addresses and word predicates belong to their own scripts.
@@ -875,12 +882,16 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
             case 4: room.SwitchTo(Data::View::notebook); break;
             case 6: room.SwitchTo(Data::View::diary); break;
             }
-        } else if (named_actor && (unavailable_travel || room.pending_input == RoomInputEvent::friends_action)) {
+        } else if (named_actor && (unavailable_travel ||
+                   (room.pending_input==RoomInputEvent::friends_action &&
+                    (room.last_menu_result==8 || !room.talk.has_exchange_script() ||
+                     !room.introduction_done || room.scheduled_room_event)))) {
             // The native menu owns its input until the closed-menu event
             // returns. Unported actor callbacks must release that owner.
             room.input_gate.FinishAction();
             room.DepartureEvent(room.profile->actor==1?"robo-room-action-unavailable":"actor-room-action-unavailable",
                                 {{"event",int(room.pending_input)},{"result",room.last_menu_result}});
+            room.pending_input=RoomInputEvent::none;
         }
         if (was_open || room.pending_input == RoomInputEvent::menu) {
             for (const auto cue : room.menu.effects()) room.effects.push_back({5, 0, cue, 128, false});
@@ -1528,14 +1539,19 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             talk.vocabulary().BeginConversation(); // 6B7F5 -> 0FD1
             conversation.Finish();
             input_gate.FinishAction();
-            activity.ReturnToRoom(minute,talk.mood(),*rng);
+            activity.ReturnToRoom(minute,talk.mood(),*rng,
+                                  conversation.snapshot().argument<7 || talk.friends_reset_contact_timer());
             return_wide=true;
             if (robo) DepartureEvent("robo-contact-return", {{"site",0x6b7f3},{"contacts",int(topics.total_contacts())}});
             else DepartureEvent("named-contact-return",{{"contacts",int(topics.total_contacts())}});
-        } else if (introduction_done && (pending_input==RoomInputEvent::ordinary || pending_input==RoomInputEvent::teaching)) {
-            const auto argument=pending_input==RoomInputEvent::teaching ? 1u : 0u;
+        } else if (introduction_done && (pending_input==RoomInputEvent::ordinary ||
+                   pending_input==RoomInputEvent::teaching || pending_input==RoomInputEvent::friends_action)) {
+            const auto argument=pending_input==RoomInputEvent::friends_action ? FriendsArgument(last_menu_result) :
+                                pending_input==RoomInputEvent::teaching ? 1u : 0u;
             const bool started=activity.BeginOrdinary();
             if (started && conversation.BeginNamedContact(profile->actor,argument)) {
+                if (pending_input==RoomInputEvent::friends_action)
+                    DepartureEvent("friends-choice", {{"result",last_menu_result},{"argument",int(argument)}});
                 input_gate.RequestAction();
                 UpdateNamedConversation(minute,period,*rng);
             } else {
@@ -1598,12 +1614,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             unsigned argument = 0;
             switch (pending_input) {
             case RoomInputEvent::teaching: argument = 1; break;
-            case RoomInputEvent::friends_action: {
-                // BOOT D9874 entries 8..11 dispatch event (0, argument).
-                constexpr unsigned arguments[]{2,7,8,9};
-                argument = arguments[last_menu_result - 8];
-                break;
-            }
+            case RoomInputEvent::friends_action: argument = FriendsArgument(last_menu_result); break;
             case RoomInputEvent::outing: argument = 3; break;
             case RoomInputEvent::return_home: argument = 4; break;
             default: break;
@@ -2067,6 +2078,13 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
     const bool ready=PrepareConversation(period);
     if (const auto boundary=conversation.snapshot().boundary_pc) return stop(boundary);
     if (ready) {
+        const auto argument=conversation.snapshot().argument;
+        if (argument>=7 && argument<=9) {
+            const auto entry=friends_routes[profile->actor].Exchange(argument);
+            conversation.Play(entry);
+            if (!talk.BeginFriendsExchange(argument,inventory)) stop(entry);
+            return;
+        }
         if (conversation.snapshot().argument==6) {
             conversation.Play(talk.RoomEventWrapper());
             scheduled_room_event=0;

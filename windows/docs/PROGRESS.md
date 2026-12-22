@@ -317,6 +317,16 @@ The outing menu for Robo, Usagi, Inu and Kaeru shuffles all 132 descriptor IDs i
 
 Run `ctest -C Release -R 'additional-outings$' --output-on-failure` for the other 13 destinations per companion. Each of these four tests creates two real first-day saves using the occupation and food lessons, then isolates one unlock flag at a time in memory. All 52 cases check cancellation, manual and automatic return, the learned spelling, reading and category after saving, and a cold menu. Eight of these cases also check the refusal message and the next home activity when the player taught an occupation instead of food. These tests cover 75 character and destination pairs together with the starting, roof and Toro routes. Earning the unlock flags, seasonal coverage and location-specific tasks are separate checks.
 
+## Local meeting menus
+
+The **Meet** column follows the three meeting modes through each companion's own dispatcher and dialogue. Previously four companions dropped the command when the menu closed. Toro omitted the farewell's contact increment from the next save.
+
+* Each script runs 20 cases. Five refusals cover a full address book, an empty inventory and zero, one or two eligible words. With the prerequisites met, each of the three activities offers four venues and a cancellation row. The test cancels at the menu once per mode and withdraws a local request at each of the four venues before a peer joins.
+* In the room test, a new process loads an ordinary first-day save. It opens the friends menu three times with controller input, cancels the card offer, hears the shiritori refusal and cancels the gift offer. A rendered speech panel and a new activity must follow each choice.
+* The System save must contain the same inventory and exactly two more contacts. The two venue cancellations call the counted farewell. The missing-word response leaves the count alone. The six input files must stay unchanged.
+
+Run `ctest --test-dir <build> -C Release -R '^game-.*-friends-menu$' --output-on-failure` with local media and the three room test binaries built. The script cases supply controlled words, gifts and cards. These tests run without an external peer. Cross-host play remains a separate requirement.
+
 ## Peer card exchange
 
 Configure the Windows CMake build with local media and `-DDOKODEMO_GAME_MEETING_TEST_SLOT=<UCJS10002000 directory>` pointing to a Toro slot with an empty friend notebook. Build `post-profile-tests` and run `ctest --test-dir <build> -C Release -R '^game-peer-card$' --output-on-failure`.

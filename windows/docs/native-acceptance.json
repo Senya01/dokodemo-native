@@ -802,10 +802,15 @@
             "meet-menu",
             "meet-shiritory-gate"
           ],
-          "expect": "Prepare and remove a question, check shiritori eligibility and leave the meeting menu.",
+          "expect": "Prepare and remove a question with Toro. For each companion, exercise all three meeting modes, eligibility failures, venue cancellation, local request withdrawal and the saved contact count.",
           "tests": [
             "game-room-talk-state",
-            "game-peer-shiritori"
+            "game-peer-shiritori",
+            "game-toro-friends-menu",
+            "game-robo-friends-menu",
+            "game-usagi-friends-menu",
+            "game-inu-friends-menu",
+            "game-kaeru-friends-menu"
           ]
         },
         {

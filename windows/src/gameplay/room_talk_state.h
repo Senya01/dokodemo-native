@@ -131,6 +131,7 @@ public:
     bool FinishOutingInventoryRestore();
     bool BeginTeaching();
     bool BeginFriendsIntroduction();
+    bool has_exchange_script() const;
     bool BeginFriendsExchange(unsigned argument,const RoomInventory& inventory);
     void EnablePeerMeetings() { peer_meetings_enabled_=true; }
     std::optional<MeetingPlace> meeting_request() const { return meeting_request_; }

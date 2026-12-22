@@ -335,11 +335,10 @@ void RoomActivityEvent::OutingGiftReturned(bool handled) {
 
 unsigned RoomActivityEvent::FinishConversation(std::uint32_t minute, bool count_contact) {
     if (stage_ == Stage::direct_menu) {
-        // These selected menu scripts return to 8E023 -> 8D932(false).
+        // All direct menu scripts return to 8E023. Meeting cleanup also
+        // calls 899F9(0,true) before that return, including venue cancel.
         pending_topic_.reset();
-        cleanup_minute_ = minute;
-        stage_ = Stage::idle;
-        return 0;
+        return CompleteContact(minute,count_contact);
     }
     if (!pending_topic_ && !awaiting_cleanup_)
         throw std::logic_error("No completed ordinary or teaching callback to retire");

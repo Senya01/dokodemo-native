@@ -49,6 +49,29 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_local_meetings_bind_venues_actor_returns_and_saved_count(self):
+        lines = ["Exchange 0 action 9 venue -1 missing 0"]
+        lines += [f"Exchange 0 action 8 venue -1 missing {n}" for n in (3, 2, 1)]
+        for action in (7, 8, 9):
+            lines += [f"Exchange 0 action {action} venue {n} missing 0" for n in (4, 0, 1, 2, 3)]
+        lines += ["Exchange 0 action 7 venue -1 missing 0",
+                  "Actor 0 local meetings refused 5 cancelled 3 tickets withdrawn 12 lines 76 commands 75",
+                  "Room meeting 0 action 7 venue 5 lines 4 ASC 371",
+                  "Room meeting 0 action 8 venue 0 lines 3 ASC 436",
+                  "Room meeting 0 action 9 venue 5 lines 4 ASC 344",
+                  "Room meetings actor 0 panels 3 eligible 2 saved contacts 2",
+                  "Verified actor 0 friends menus with six saved files"]
+        name, log = "game-toro-friends-menu", "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["script_cases"], result["room_messages"], result["saved_contacts"]), (20, 11, 2))
+        for old, new in (("saved contacts 2", "saved contacts 0"), ("3 ASC 436", "3 ASC 0"),
+                         ("action 7 venue 1", "action 7 venue 2"), ("7 venue 5", "7 venue 3"),
+                         ("withdrawn 12", "withdrawn 0"), ("missing 3", "missing 2"),
+                         (lines[1], ""), ("Exchange 0", "Exchange 1"), (lines[-1], ""),
+                         (lines[8], lines[8] + "\n" + lines[8])):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                measurements(name, log.replace(old, new, 1))
+
     def test_solar_boundaries_include_fixed_scenes_and_both_edges(self):
         name = "game-destination-seasons"
         events = ["Solar clock changeovers 12 minutes 10080"]

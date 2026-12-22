@@ -19,6 +19,8 @@
 using namespace dokodemo;
 
 void CheckInuAddress(const gameplay::RoomTalkState&,std::string_view);
+void CheckCompanionExchange(const std::filesystem::path&, const recovered::PackageView&,
+                            unsigned, gameplay::RoomTalkState&, gameplay::ColdRoomActor&);
 void CheckReadingRoutes(gameplay::RoomTalkState&, const gameplay::ColdRoomActor&,
                         const recovered::PackageView&, unsigned, const std::filesystem::path&);
 
@@ -452,6 +454,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="earned-trips") return CheckEarnedTrips(base,font,species,initialize);
     if(mode=="trip-series") return CheckCumulativeTrips(base,base_actor,font,species,initialize);
     if(mode=="familiar-trips") return CheckKnownTrips(base,base_actor,font,species,initialize);
+    if(mode=="meetings") return CheckCompanionExchange(dir,font,species,base,base_actor);
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");

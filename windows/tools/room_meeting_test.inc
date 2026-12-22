@@ -1,3 +1,79 @@
+int CheckLocalFriendsMenus(const std::filesystem::path& game,const std::filesystem::path& input) {
+    using namespace dokodemo::gameplay;
+    const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
+    const auto actor=saved.profile.ReadProfile().actor;
+    const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+    const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
+    RoomInventory items;
+    std::string error;
+    if(!items.Load(game/"assets"/"game",error)) throw std::runtime_error(error);
+    items.RestoreSaveTable(owners.inventory);
+    bool has_gift=false;
+    for(int i=0;i<RoomInventory::slot_count;++i) has_gift|=items.slot_item(i)!=nullptr;
+    auto clock=saved.profile.SavedAt();
+    clock[1]=clock[2]=0;
+    clock[3]=12;
+    ResumeDayRoom run(game,saved,clock);
+    run.Start(day,day);
+    unsigned meetings=0,panels=0;
+    for(unsigned arg:{7u,8u,9u}) {
+        const auto activity=run.room.activity_snapshot().serial;
+        const auto previous=run.room.conversation_snapshot().serial;
+        run.OpenMenu();
+        for(unsigned n=0;n<3;++n) run.Key(0x40);
+        Require(run.room.teaching_snapshot().menu_cursor==4,"Friends row was not selected");
+        run.Key(0x2000); run.Rest(30);
+        for(unsigned n=0;n<arg-6;++n) run.Key(0x40);
+        run.Key(0x2000);
+        const bool eligible=arg==7 || (arg==9 && has_gift);
+        unsigned last=0,lines=0;
+        bool answered=false,complete=false,visible=false;
+        for(unsigned tick=0;tick<4500;++tick) {
+            const auto view=run.room.conversation_snapshot();
+            Require(view.serial==previous+1 && view.argument==arg && !view.boundary_pc,
+                    "Friends choice lost its room controller");
+            if(view.message_revealed && view.message_pc!=last && !view.displayed_lines.empty()) {
+                last=view.message_pc;
+                ++lines;
+                visible|=SpeechPanelDrawn(run);
+            }
+            if(view.option_count) {
+                Require(eligible && !answered && view.option_count==5 &&
+                        view.displayed_options.back()=="\x82\xe2\x82\xc1\x82\xcf\x83\x84\x83\x81",
+                        "Unexpected meeting menu or missing cancel item");
+                run.Key(0x10); run.Key(0x2000);
+                Require(run.room.conversation_snapshot().chosen_option==5,"The local venue choice did not cancel");
+                answered=true;
+                continue;
+            }
+            if(view.completed) {
+                complete=true;
+                break;
+            }
+            run.Step();
+        }
+        Require(complete && lines && visible && answered==eligible,"Missing visible reply or return from friends action");
+        ++panels;
+        meetings+=answered;
+        run.Until([&]{
+            const auto current=run.room.activity_snapshot();
+            return current.serial>activity && current.started_command.has_value();
+        },"Room activity did not resume after the friends menu");
+        std::cout<<"Room meeting "<<actor<<" action "<<arg<<" venue "<<(answered?5:0)<<" lines "<<lines
+                 <<" ASC "<<*run.room.activity_snapshot().started_command<<std::endl;
+    }
+    run.Save();
+    const auto actual=DecodeRetailUtilityRequest(ReadRetailSlot(game/"savedata"/"UCJS10002000"),RetailSaveProfile{});
+    const auto after=RoomSaveOwners::FromActorGraph(actual.actor);
+    Require(EncodeKscSaveGraph(after.inventory.children.at(0))==EncodeKscSaveGraph(owners.inventory.children.at(0)),
+            "Local meeting changed the saved inventory");
+    const auto count=after.contact_count.children.at(0).word-owners.contact_count.children.at(0).word;
+    std::cout<<"Room meetings actor "<<actor<<" panels "<<panels<<" eligible "<<meetings
+             <<" saved contacts "<<count<<std::endl;
+    Require(count==meetings,"Saved contact count does not match the meeting farewell");
+    return 0;
+}
+
 class HoldGiftReady final : public dokodemo::gameplay::RoomMeetingChannel {
 public:
     HoldGiftReady(std::unique_ptr<RoomMeetingChannel> channel,std::filesystem::path marker)

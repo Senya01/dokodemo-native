@@ -646,8 +646,12 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
         const auto* body=take(length);
         const bool trait_loop=pc==lessons[actor_number_].trait_loop && length>=0x5a+4 &&
             body[length-4]==0x10 && Word(body+length-3,3)==pc+0x5a;
+        const auto& route=friends_routes[actor_number_];
+        const bool dispatcher=pc==route.dispatcher && length==0x2b7 &&
+            body[length-4]==0x10 && Word(body+length-3,3)==pc+2;
+        const bool cancel=pc==route.meeting-3 && length==3 && body[1]==0 && body[2]==0x1b;
         Require(pc>=previous_end && pc<=0xffffff && length<=0x1000000-pc && length>=3 && body[0]==0x30 &&
-                (body[length-1]==0x31 || trait_loop || (pc==0x6b88b && body[length-1]==0x1b) ||
+                (body[length-1]==0x31 || trait_loop || dispatcher || cancel || (pc==0x6b88b && body[length-1]==0x1b) ||
                  (alternate_greeting_ && pc+11==alternate_greeting_->schedule.farewell && body[length-1]==0x1b)),
                 "Invalid named room procedure");
         code_[pc].assign(body,body+length);
@@ -759,12 +763,19 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
         }};
         const auto expected=ids.at(profile.actor-1);
         const auto table_count=number(2);
-        Require(table_count==(expected[1]?2u:1u),"Invalid actor calendar table count");
+        const auto& friends=friends_routes[actor_number_];
+        const unsigned calendar_tables=expected[1]?2u:1u;
+        const bool meetings=code_.count(friends.meeting)!=0;
+        Require(table_count==calendar_tables+unsigned(meetings),"Invalid actor label table count");
         for(unsigned i=0;i<table_count;++i) {
             const auto index=number(2), length=number(2);
-            Require(index==expected[i] && length==(i==0?4u:7u),"Invalid actor calendar labels");
+            if(i==calendar_tables)
+                Require(index==unsigned(friends.labels) && length==3 &&
+                        code_.count(friends.dispatcher) && code_.count(friends.cards),
+                        "Invalid actor meeting labels");
+            else Require(index==expected[i] && length==(i==0?4u:7u),"Invalid actor calendar labels");
             auto [table, inserted]=global_arrays_.try_emplace(index);
-            Require(inserted,"Duplicate actor calendar table");
+            Require(inserted,"Duplicate actor label table");
             for(unsigned j=0;j<length;++j)
                 table->second.push_back({Kind::string,0,pool_.at(number(4))});
         }
@@ -1512,7 +1523,7 @@ bool RoomTalkState::BeginOuting(unsigned period) {
     outing_returning_=false; eligibility_words_.clear(); outing_snapshot_.reset();
     phase_=Phase::running; pc_=0x13219;
     excursion_=ordinary_=true; outing_period_=period; indirect_topic_=0x13219;
-    ordinary_return_=ordinary_rejected_=false; outing_room_request_=false;
+    ordinary_return_=ordinary_rejected_=counted_contact_=false; outing_room_request_=false;
     frontier_.reset(); last_answer_=-1; delay_=0;
     farewell_=skip_farewell_=actor_wait_=message_wait_=false;
     result_={}; locals_.clear(); stack_.clear(); callers_.clear();
@@ -1521,7 +1532,7 @@ bool RoomTalkState::BeginOuting(unsigned period) {
 
 bool RoomTalkState::BeginOutingReturn() {
     if(phase_!=Phase::done || ordinary_ || outing_current_scene_==0 || !outing_snapshot_) return false;
-    excursion_=ordinary_=outing_returning_=true; ordinary_return_=ordinary_rejected_=false;
+    excursion_=ordinary_=outing_returning_=true; ordinary_return_=ordinary_rejected_=counted_contact_=false;
     phase_=Phase::running; pc_=indirect_topic_=0x1320e;
     frontier_.reset(); result_={}; locals_.clear(); stack_.clear(); callers_.clear();
     return true;
@@ -1753,6 +1764,7 @@ RoomTalkState::Value RoomTalkState::DictionaryField(int row,int field) const {
 }
 
 void RoomTalkState::Assign(const Value& ref,Value value) {
+    const auto& friends=friends_routes[actor_number_];
     if(executing_child_)
         Require(ref.kind==Kind::frame_ref || ref.kind==Kind::script_local_ref ||
                 ref.kind==Kind::element || ref.kind==Kind::global_element ||
@@ -1809,8 +1821,8 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
             value.kind==Kind::truth)
         outing_script_cells_[ref.data]=std::move(value);
     else if(exchange_inventory_ && ref.kind==Kind::global_ref &&
-            (ref.data==0x98c3 || ref.data==0x9a32 ||
-             (ref.data==0x9a33 && pc_==0x8d1c4 && value.kind==Kind::truth && value.data==1)))
+            (ref.data==friends.state || ref.data==friends.Waiting() ||
+             (ref.data==friends.Pending() && pc_==friends.meeting+0x19c && value.kind==Kind::truth && value.data==1)))
         friends_cells_[ref.data]=std::move(value);
     else if(friends_introduction_ && ref.kind==Kind::constant_ref &&
             (ref.data==0x2869 || ref.data==0x2877 || ref.data==0x2d54 || ref.data==0x2d55))
@@ -2025,6 +2037,7 @@ bool RoomTalkState::CallNamedInvitation(unsigned target,const std::vector<Value>
 }
 
 void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,bool preserve_result) {
+    const auto& friends=friends_routes[actor_number_];
     if(executing_child_) {
         Require(HasCodeAt(target),"Missing child KSC procedure");
         EnterProcedure(target,std::move(args),indirect,preserve_result);
@@ -2076,14 +2089,15 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         args.clear();
     }
     if(exchange_inventory_ && peer_meetings_enabled_ && !argc &&
-       ((target==0x8bff6 && pc_==0x8d1e4) || (target==0x8bf9b && pc_==0x8d1e8))) {
+       ((target==friends.forget_request && pc_==friends.meeting+0x1bc) ||
+        (target==friends.close_link && pc_==friends.meeting+0x1c0))) {
         // The host socket and the waiting overlay were closed before this
         // cancellation continuation. The native owner has no pending callback.
-        const auto& pending=friends_cells_.at(0x9a33);
+        const auto& pending=friends_cells_.at(friends.Pending());
         Require(pending.kind==Kind::truth && pending.data==0,"Meeting close still has a callback");
         return;
     }
-    if(exchange_inventory_ && target==0x899f9 && pc_==0x8d1f8) {
+    if(exchange_inventory_ && target==friends.contact && pc_==friends.meeting+0x1d0) {
         Require(argc==2 && args[0].kind==Kind::integer && args[0].data==0 &&
                 args[1].kind==Kind::truth && args[1].data,"Invalid meeting farewell");
         // 899FB clears conversation marks, followed by the source farewell. The
@@ -2091,9 +2105,10 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         counted_contact_=friend_timer_requested_=true;
         vocabulary_.BeginConversation();
         if(skip_farewell_) { actor_command_=74; return; }
-        target=0x7d548; args.clear();
+        target=alternate_greeting_?alternate_greeting_->farewell:robo_greeting_?0x5be76u:0x7d548u;
+        args.clear();
     }
-    if(exchange_inventory_ && target==0x8d932 && pc_==0x8e029) {
+    if(exchange_inventory_ && target==friends.resume && pc_==friends.dispatcher+0x274) {
         Require(argc==1 && args[0].kind==Kind::truth && !args[0].data && callers_.empty() &&
                 !meeting_event_depth_ && blocks_.empty(),"Unbalanced exchange cleanup");
         exchange_inventory_=nullptr; ordinary_=false; ordinary_return_=true;
@@ -3008,6 +3023,7 @@ void RoomTalkState::StepChildren(recovered::RngNativeOwner* rng) {
 }
 
 void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
+    const auto& friends=friends_routes[actor_number_];
     const auto& delivery=gift_scripts[actor_number_];
     const auto* named=alternate_greeting_? &alternate_greeting_->schedule : nullptr;
     for(unsigned budget=0;budget<script_instruction_limit;++budget) {
@@ -3054,7 +3070,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             Require(!blocks_.empty() && (blocks_.back().restored || blocks_.back().close==site ||
                     (scheduled_room_event_ && blocks_.back().close==(alternate_greeting_?0x1a8du:robo_greeting_?0x1a78u:0x1a77u) &&
                      site==(alternate_greeting_?0x1a95u:robo_greeting_?0x1a80u:0x1a7fu)) ||
-                    (exchange_inventory_ && blocks_.back().close==0x8d19e && site==0x8d1f0)) &&
+                    (exchange_inventory_ && blocks_.back().close==friends.meeting+0x176 && site==friends.meeting+0x1c8)) &&
                     blocks_.back().depth==callers_.size() &&
                     blocks_.back().base==stack_.size(),"Unbalanced outing protected block");
             blocks_.pop_back(); break;
@@ -3073,13 +3089,13 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 phase_=Phase::done;
                 return;
             }
-            if(executing_child_ || !exchange_inventory_ || site!=0x8d027) {
+            if(executing_child_ || !exchange_inventory_ || site!=friends.meeting-1) {
                 EnterProtectedHandler(0x08000000u);
                 break;
             }
             Require(!blocks_.empty(),"Unexpected script unwind");
             const auto& handler=blocks_.back();
-            Require(handler.close==0x8d19e && callers_.size()==handler.depth+1 &&
+            Require(handler.close==friends.meeting+0x176 && callers_.size()==handler.depth+1 &&
                     handler.base<=stack_.size(),"Invalid meeting cancellation frame");
             auto parent=std::move(callers_.back()); callers_.pop_back();
             locals_=std::move(parent.locals); indirect_topic_=parent.indirect_topic;
@@ -3087,10 +3103,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             break;
         }
         case 0x0d:
-            Require(exchange_inventory_ && site==0x8d19e && !meeting_event_depth_,"Unexpected event lock");
+            Require(exchange_inventory_ && site==friends.meeting+0x176 && !meeting_event_depth_,"Unexpected event lock");
             ++meeting_event_depth_; break;
         case 0x0e:
-            Require(exchange_inventory_ && site==0x8d1ac && meeting_event_depth_==1,"Unbalanced event lock");
+            Require(exchange_inventory_ && site==friends.meeting+0x184 && meeting_event_depth_==1,"Unbalanced event lock");
             --meeting_event_depth_; break;
         case 0x0b:
             stack_.push_back({Kind::integer,instruction_cost_}); instruction_cost_=0; break;
@@ -3264,9 +3280,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::integer,ScriptInteger(scheduled_progress_.contacts)});
             else if(op==0x94 && scheduled_room_event_==3 && id==(robo_greeting_?0x59d4:0x59cc))
                 stack_.push_back({Kind::integer,ScriptInteger(scheduled_progress_.contacts)});
-            else if(op==0x94 && id==0x9a35 && exchange_inventory_)
+            else if(op==0x94 && id==friends.Roster() && exchange_inventory_)
                 stack_.push_back({Kind::integer,int(global_arrays_.at(id).size())});
-            else if(op==0x94 && id==0x98c3 && exchange_inventory_) stack_.push_back(friends_cells_.at(id));
+            else if(op==0x94 && id==friends.state && exchange_inventory_) stack_.push_back(friends_cells_.at(id));
             else if(op==0x94 && unsigned(id)==flags+12) stack_.push_back({Kind::integer,int(outing_enabled_)});
             else stack_.push_back({Kind::global_ref,id});
             break;
@@ -4218,18 +4234,18 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 }
             } else if(id==0x60 && argc==3 && exchange_inventory_ && site==0x1798) {
                 const auto filter=Pop(),dest=Pop(),source=Pop();
-                Require(source.kind==Kind::global_ref && source.data==0x3dd2 &&
-                        dest.kind==Kind::constant_ref && dest.data==0x24df &&
-                        filter.kind==Kind::constant_ref && filter.data==0xe25e,"Invalid shiritori word filter");
+                Require(source.kind==Kind::global_ref && source.data==friends.dictionary &&
+                        dest.kind==Kind::constant_ref && dest.data==friends.matches &&
+                        filter.kind==Kind::constant_ref && filter.data==friends.eligible,"Invalid shiritori word filter");
                 int count=0;
                 for(unsigned i=0;i<vocabulary_.row_count();++i)
                     if(vocabulary_.FieldInt(i,0)&0x4000) ++count;
                 result_={Kind::integer,count};
-            } else if(id==0x60 && argc==3 && exchange_inventory_ && site==0x8b0f8) {
+            } else if(id==0x60 && argc==3 && exchange_inventory_ && site==friends.cards+0x3b) {
                 const auto filter=Pop(),dest=Pop(),source=Pop();
                 const auto matches=Dereference(dest);
-                Require(source.kind==Kind::global_ref && source.data==0x4fad &&
-                        filter.kind==Kind::global_ref && filter.data==0x9a2a &&
+                Require(source.kind==Kind::global_ref && source.data==friends.inventory &&
+                        filter.kind==Kind::global_ref && filter.data==friends.Items() &&
                         matches.kind==Kind::array && matches.cells->size()==1,"Invalid gift exchange filter");
                 result_={Kind::integer,0};
                 for(int i=0;i<RoomInventory::slot_count;++i) if(exchange_inventory_->slot_item(i)) {
@@ -4237,11 +4253,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     result_.data=1;
                     break;
                 }
-            } else if(id==0x60 && argc==3 && (friends_introduction_ || exchange_inventory_) && site==0xb014) {
+            } else if(id==0x60 && argc==3 && (friends_introduction_ || exchange_inventory_) && site==friends.count_cards+11) {
                 const auto predicate=Pop(),dest=Pop(),source=Pop();
-                Require(source.kind==Kind::global_ref && source.data==0x3151 &&
-                        dest.kind==Kind::constant_ref && dest.data==0x24df &&
-                        predicate.kind==Kind::constant_ref && predicate.data==0x2b01,
+                Require(source.kind==Kind::global_ref && source.data==friends.book &&
+                        dest.kind==Kind::constant_ref && dest.data==friends.matches &&
+                        predicate.kind==Kind::constant_ref && predicate.data==friends.card_filter,
                         "Invalid friend notebook count operands");
                 result_={Kind::integer,int(CountIntroductionFriends(vocabulary_))};
             } else if(id==0x35 && argc==5) {
@@ -4338,7 +4354,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     scheduled_sound_=RoomSound{5,unsigned(fields[0].data),unsigned(fields[1].data),
                                                unsigned(fields[2].data),true};
                 }
-                else if(exchange_inventory_ && site==0x8d0b5 && service.data==49 &&
+                else if(exchange_inventory_ && site==friends.meeting+0x8d && service.data==49 &&
                         v.kind==Kind::integer && v.data>=0 && v.data<=2) {
                     if (peer_meetings_enabled_) {
                         const auto venue=locals_.at(2);
@@ -4353,10 +4369,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     return;
                 }
                 else if (exchange_inventory_ && peer_meetings_enabled_ &&
-                         ((service.data==68 && site==0x8d1d1 && v.kind==Kind::nil) ||
-                          (service.data==62 && site==0x8d1dd && v.kind==Kind::integer && v.data==0))) {
+                         ((service.data==68 && site==friends.meeting+0x1a9 && v.kind==Kind::nil) ||
+                          (service.data==62 && site==friends.meeting+0x1b5 && v.kind==Kind::integer && v.data==0))) {
                     Require(!meeting_request_,"Meeting socket was not closed before cancellation");
-                    friends_cells_[0x9a33]={Kind::truth,0}; // Native socket close has completed.
+                    friends_cells_[friends.Pending()]={Kind::truth,0}; // Native socket close has completed.
                 }
                 else if(friends_introduction_ && service.data==42 &&
                         (site==0x8df4f || site==0x8df7a)) {

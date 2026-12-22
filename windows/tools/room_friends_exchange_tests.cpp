@@ -1,4 +1,7 @@
 #include "gameplay/room_friends.h"
+#include "gameplay/cold_room_actor.h"
+#include "recovered/rng_native.h"
+#include <iostream>
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_talk_state.h"
 
@@ -153,4 +156,99 @@ void CheckFriendsExchange(const std::filesystem::path& media,const recovered::Pa
     // A genuine place choice reaches GAME49. This component provides no peer.
     Exchange(talk,bag,font,9,0);
     Check(bag.slot_item(slot) && bag.slot_item(slot)->id==98,"Starting a meeting consumed the gift");
+}
+
+// The real preflight and cancellation paths must work with each script's
+// own text and actor. A local handoff ticket never counts as a peer.
+void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::PackageView& font,
+        unsigned actor,gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body) {
+    std::string error;
+    gameplay::RoomInventory bag;
+    if(!bag.Load(dir.parent_path(),error)) throw std::runtime_error(error);
+    auto& words=talk.vocabulary();
+    Check(gameplay::CountIntroductionFriends(words)==0,"Expected an empty address book");
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(168,1,"Local friends menu");
+    talk.EnablePeerMeetings();
+    unsigned refused=0,cancelled=0,handoffs=0,commands=0,balloons=0;
+    auto visit=[&](unsigned arg,int choice,int missing=0) {
+        std::cout<<"Exchange "<<actor<<" action "<<arg<<" venue "<<choice<<" missing "<<missing<<std::endl;
+        Check(talk.BeginFriendsExchange(arg,bag) && !talk.BeginFriendsExchange(arg,bag),
+              "Local exchange unavailable or started twice");
+        bool pressed=false,confirmed=false,waiting=false,offered=false,declined=false,shortage=false;
+        unsigned prev=0,lines=0;
+        for(unsigned tick=0;tick<16000 && !talk.finished();++tick) {
+            if(!body.Advance()) throw std::runtime_error(body.error());
+            if(auto bound=talk.random_requested()) {
+                Check(*bound>0,"Empty meeting response draw");
+                talk.SupplyRandom(rng.NextC3234()%*bound);
+            }
+            if(auto ticket=talk.meeting_request()) {
+                Check(!waiting && choice>=0 && choice<4 && confirmed && int(ticket->mode)==int(arg-7) &&
+                      int(ticket->venue)==choice,"Wrong meeting request");
+                waiting=true;
+                talk.FinishPeerMeeting(false);
+            }
+            if(talk.visible() && talk.message_revealed() && talk.message_pc()!=prev) {
+                prev=talk.message_pc();
+                std::string text;
+                for(const auto& line:talk.lines()) text+=line;
+                if(text.find('\x04')!=std::string::npos)
+                    throw std::runtime_error("Unresolved meeting text at "+std::to_string(prev));
+                if(!text.empty()) ++lines;
+                if(text.find(ActivityName(arg))!=std::string::npos) {
+                    if(confirmed) declined=true;
+                    else offered=true;
+                }
+                if(missing && text.find(std::to_string(missing))!=std::string::npos) shortage=true;
+            }
+            unsigned keys=0;
+            if(talk.answer_interactive()) {
+                Check(choice>=0 && !confirmed && talk.answer_options()==places,"Unexpected venue list");
+                if(!pressed) {
+                    if(int(talk.answer_cursor())==choice) { keys=0x2000; confirmed=true; }
+                    else keys=0x40;
+                }
+            }
+            talk.Step(keys,true,body.command_ready(),&font,false,{},&rng);
+            pressed=keys!=0;
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Meeting stopped at "+std::to_string(*pc));
+            if(auto command=talk.actor_command()) {
+                if(!body.Request(*command)) throw std::runtime_error("Missing meeting motion "+std::to_string(*command));
+                ++commands;
+            }
+            body.SetMood(talk.mood());
+        }
+        Check(talk.finished() && talk.ordinary_source_return() && !talk.ordinary_frontier() &&
+              !talk.meeting_request() && lines && confirmed==(choice>=0) &&
+              waiting==(choice>=0 && choice<4),"Meeting did not return to owner");
+        Check(confirmed==talk.friends_reset_contact_timer() && confirmed==talk.counted_contact(),
+              "Wrong meeting contact or timer");
+        Check(!confirmed || (offered && declined),"Activity name absent from meeting or cancellation");
+        Check(!missing || shortage,"Wrong missing-word count");
+        balloons+=lines;
+        if(!confirmed) ++refused;
+        else if(waiting) ++handoffs;
+        else ++cancelled;
+    };
+    visit(9,-1);
+    const int slot=bag.AwardGift(actor,0,"Pokepi",2026,11,19);
+    Check(slot==0 && bag.slot_item(slot),"Missing test gift");
+    const auto item=bag.slot_item(slot)->id;
+    for(int count=0;count<3;++count) {
+        visit(8,-1,3-count);
+        words.WriteNumber(520+count,0,0x4000);
+    }
+    for(unsigned arg=7;arg<=9;++arg) {
+        visit(arg,4);
+        for(int venue=0;venue<4;++venue) visit(arg,venue);
+    }
+    for(unsigned row=601;row<700;++row) words.WriteText(row,1,"Card");
+    visit(7,-1);
+    Check(gameplay::CountIntroductionFriends(words)==99 && bag.slot_item(slot) &&
+          bag.slot_item(slot)->id==item && bag.slot_item(slot)->category==1,"Exchange changed an owned item or card");
+    Check(refused==5 && cancelled==3 && handoffs==12 && commands>0,"Missing meeting outcomes");
+    std::cout<<"Actor "<<actor<<" local meetings refused "<<refused<<" cancelled "<<cancelled
+             <<" tickets withdrawn "<<handoffs<<" lines "<<balloons<<" commands "<<commands<<std::endl;
 }

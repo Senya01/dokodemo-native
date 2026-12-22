@@ -12,7 +12,7 @@ from ksc_format import parse_code, parse_header
 from package_room_teaching_category import category_entries, location_lesson_entries, prompted_lesson_entries
 from package_room_common_topic import (GIFT_SOURCES, collect_named_contacts, gift_entries, named_contact_labels,
                                        robo_hour_callbacks, script_text_fallback,
-                                       room_invitation, room_sleep_check, rumor_callbacks)
+                                       room_invitation, room_sleep_check, rumor_callbacks, table)
 
 
 def project_toro_intro(bits, boot):
@@ -276,6 +276,66 @@ def robo_room_blocks(bits, instructions):
                  location_lesson_entries("ROBO", instructions, bits))))
 
 
+# The actor owns its menu dispatcher, greeting text, preflight and protected
+# meeting handler. The labels live next to that actor's exchangeable-item
+# predicate and ten-place scratch roster.
+EXCHANGE_ROUTES = {
+    # dispatcher, card limit, meeting, activity labels, roster state
+    "ROBO":  (0x6bc76, 0x68f7e, 0x6aeed, 0x958f, 0x942c),
+    "USAGI": (0x67b59, 0x64e63, 0x66dce, 0x9824, 0x96c1),
+    "INU":   (0x6bd2e, 0x69034, 0x6afa5, 0x98b1, 0x974e),
+    "KAERU": (0x6bb41, 0x68e47, 0x6adb6, 0x9675, 0x9512),
+}
+
+
+def exchange_entries(bits, h, species):
+    root, cards, meeting, names, state = EXCHANGE_ROUTES[species]
+    code = bits[28:h.pool_start]
+
+    def call(pc, argc=0):
+        op = b"\x21" if not argc else bytes((0x20, argc))
+        require(code[pc:pc+len(op)] == op, "Missing friends call")
+        return int.from_bytes(code[pc+len(op):pc+len(op)+3], "little")
+
+    def index(pc, op):
+        require(code[pc] == op, "Invalid meeting field")
+        return struct.unpack_from("<H", code, pc+1)[0]
+
+    for mode, target in enumerate((cards, cards+0x4e, cards+0x25)):
+        pc = root+0x20b+mode*0x22
+        require(call(pc) == target and code[pc+10] == mode+7 and call(pc+11, 1) == meeting,
+                "Invalid friends menu route")
+    count = call(cards+11)
+    first, prompt, farewell = (call(meeting+delta, 1 if delta != 0x46 else 0)
+                               for delta in (0x41, 0x46, 0x1c3))
+    require(code[meeting-3:meeting] == b"\x30\x00\x1b" and call(meeting+0x79) == meeting-3
+            and call(meeting+0x30) == 0x4e and call(meeting+0x1d0) == 0x46
+            and call(meeting+0x1cb, 2) == call(root+0x1bd, 2), "Unexpected exchange cleanup")
+    require(index(meeting+0x10,0x94) == index(meeting+0x18,0x95) == names+15
+            and index(meeting+0x2b,0x95) == index(meeting+0x7d,0x95) == state
+            and index(meeting+0x83,0x95) == names+12 and index(meeting+0x197,0x95) == names+13,
+            "Unexpected exchange state cells")
+    require(call(cards+0x4e+14,1) == 0x178d
+            and table(bits,h.constant_start,index(cards+0x59,0x99))[1] == (0x20000000,0x20000006,0x20004000)
+            and index(cards+0x38,0x95) == names+4
+            and table(bits,h.global_start,names+4)[1] == (0x20000000,0x20000001,0)
+            and table(bits,h.constant_start,index(count+8,0x99))[1] ==
+                (0x20000001,0x20000001,0,0x20000000,0x20000007,0x20000002),
+            "Unexpected friends eligibility filter")
+    _, roster = table(bits,h.global_start,names+15)
+    require(len(roster) == len(set(roster)) == 10 and all(
+        ref>>16 == 0xb004 and table(bits,h.global_start,ref & 0xffff)[1] == (0,0) for ref in roster),
+        "Unexpected friends roster")
+    _, labels = table(bits,h.global_start,names)
+    require(len(labels)==3 and all(word >> 28 == 5 for word in labels),"Invalid meeting labels")
+    entries = {root, cards, cards+0x4e, cards+0x25, count, 0x178d,
+               call(cards+0x1b), call(cards+0x4e+0x25,1), call(cards+0x25+0x1f),
+               meeting, first, prompt, farewell, meeting-3, 0x4e, 0x46}
+    if species == "KAERU":
+        entries.update((call(first+8), call(farewell+8)))
+    return entries, {names:[word & 0xfffffff for word in labels]}
+
+
 def named_room_blocks(bits, instructions, entries):
     by_pc = {row["code_offset"]: i for i, row in enumerate(instructions)}
     blocks = {}
@@ -289,7 +349,12 @@ def named_room_blocks(bits, instructions, entries):
         # A question about a learned trait loops back to its own question selector.
         repeat = entry in (0xb5fd, 0xaa4e, 0xb747, 0xb423) and entry+0x5a in by_pc and (
             bits[ending["offset"]:ending["end"]] == b"\x10" + (entry+0x5a).to_bytes(3, "little"))
-        require(ending["opcode"] == 0x31 or repeat or
+        # A room dispatcher loops to its first instruction. The protected
+        # cancellation helper adjacent to the meeting routine throws.
+        dispatch = any(entry==spec[0] for spec in EXCHANGE_ROUTES.values()) and (
+            bits[ending["offset"]:ending["end"]] == b"\x10" + (entry+2).to_bytes(3, "little"))
+        cancel = any(entry==spec[2]-3 for spec in EXCHANGE_ROUTES.values()) and ending["opcode"]==0x1b
+        require(ending["opcode"] == 0x31 or repeat or dispatch or cancel or
                 (entry in (0x6b88b, 0x6776e, 0x6b943, 0x6b756) and ending["opcode"] == 0x1b),
                 "Unterminated named room routine")
         blocks[entry] = bits[instructions[i]["offset"]:instructions[j-1]["end"]]
@@ -368,12 +433,14 @@ def project_robo_intro(bits, boot):
             "Unknown ROBO reaction procedures")
     instructions = parse_code(bits)
     contacts, _, contact_phrases = collect_named_contacts(bits,"ROBO",instructions)
+    meetings, meeting_labels = exchange_entries(bits,h,"ROBO")
     blocks = robo_room_blocks(bits, instructions)
-    blocks.update(named_room_blocks(bits,instructions,contacts))
+    blocks.update(named_room_blocks(bits,instructions,contacts | meetings))
     offsets = {ref["target"] for op in contact_rows(instructions,blocks)
                for ref in op["references"] if ref["kind"]=="pool"}
     offsets.update(offset for _, _, offset in diary_entries)
     labels = named_contact_labels(bits,h,"ROBO")
+    labels.update(meeting_labels)
     offsets.update(ref for refs in labels.values() for ref in refs)
     phrases = {}
     phrases.update(contact_phrases)
@@ -414,7 +481,8 @@ def project_named_intro(bits, boot, species):
             "Unknown first-day motion or callback for " + species)
     instructions = parse_code(bits)
     contacts, _, contact_phrases = collect_named_contacts(bits,species,instructions)
-    blocks = named_room_blocks(bits, instructions, set(named_actor_entries(species, instructions, bits)) | contacts)
+    meetings, meeting_labels = exchange_entries(bits,h,species)
+    blocks = named_room_blocks(bits, instructions, set(named_actor_entries(species, instructions, bits)) | contacts | meetings)
     selected = contact_rows(instructions,blocks)
     selected_pc = {row["code_offset"] for row in selected}
     offsets = {ref["target"] for row in selected
@@ -457,6 +525,7 @@ def project_named_intro(bits, boot, species):
         diary_offsets.append(value & 0xfffffff)
     offsets.update(diary_offsets)
     labels = named_contact_labels(bits,h,species)
+    labels.update(meeting_labels)
     offsets.update(ref for refs in labels.values() for ref in refs)
     def text(offset):
         at = h.pool_start+offset

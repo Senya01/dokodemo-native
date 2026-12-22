@@ -536,6 +536,37 @@ def gift_measurements(name, output):
             "two_note_frames": 50416, "cold_visits": 2}
 
 
+def meeting_measurements(name, output):
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-friends-menu" for a in actors}, f"Unknown meeting actor in {name}")
+    actor = actors.index(name.split("-")[1])
+    records = iter(line for line in output.splitlines() if line.startswith(
+        ("Exchange ", f"Actor {actor} local meetings ", "Room meeting ", "Room meetings actor ", "Verified actor ")))
+    cases = [(9, -1, 0), (8, -1, 3), (8, -1, 2), (8, -1, 1)]
+    cases.extend((arg, venue, 0) for arg in (7, 8, 9) for venue in (4, 0, 1, 2, 3))
+    cases.append((7, -1, 0))
+    for argument, choice, missing in cases:
+        require(next(records, "") == f"Exchange {actor} action {argument} venue {choice} missing {missing}",
+                f"Missing or reordered exchange case in {name}")
+    summary = re.fullmatch(rf"Actor {actor} local meetings refused 5 cancelled 3 tickets withdrawn 12 "
+                           r"lines ([1-9]\d*) commands ([1-9]\d*)", next(records, ""))
+    require(summary, f"Missing meeting outcomes in {name}")
+    lines, commands = map(int, summary.groups())
+    require(lines >= len(cases) and commands >= len(cases), f"Missing responses in {name}")
+    balloons = 0
+    for argument, choice in ((7, 5), (8, 0), (9, 5)):
+        record = re.fullmatch(rf"Room meeting {actor} action {argument} venue {choice} "
+                              r"lines ([1-9]\d*) ASC [1-9]\d*", next(records, ""))
+        require(record, f"Expected a visible reply and resumed activity for {argument} in {name}")
+        balloons += int(record.group(1))
+    require(next(records, "") == f"Room meetings actor {actor} panels 3 eligible 2 saved contacts 2" and
+            next(records, "") == f"Verified actor {actor} friends menus with six saved files" and
+            next(records, None) is None, f"Incomplete saved meeting counters in {name}")
+    return {"script_cases": len(cases), "refusals": 5, "menu_cancels": 3, "withdrawn_requests": 12,
+            "messages": lines, "commands": commands, "room_actions": 3, "room_messages": balloons,
+            "activity_returns": 3, "saved_contacts": 2, "save_files": 6}
+
+
 def activity_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-scene-jobs" for a in actors}, f"Unknown activity case {name}")
@@ -593,6 +624,8 @@ def measurements(name, output):
         return solar_measurements(output)
     if name.endswith("-scene-jobs"):
         return activity_measurements(name, output)
+    if name.endswith("-friends-menu"):
+        return meeting_measurements(name, output)
     if name.endswith(("-home-offers", "-place-revisits")):
         return offer_measurements(name, output)
     if name.endswith("-earned-trips"):
