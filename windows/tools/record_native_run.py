@@ -594,7 +594,7 @@ def question_measurements(name, output):
     actor = actors.index(name.split("-")[1])
     log = iter(line for line in output.splitlines() if line.startswith(
         ("Question actor ", "Question slot actor ", "Verified actor ", "Timed script ", "Timed introduction ",
-         "Owner introduction ", "Name retry ")) or
+         "Owner introduction ", "Name retry ", "Entered owner ")) or
         re.match(r"^Actor \d+ prepared,", line))
     for boundary, ticks in enumerate((3679, 3754)):
         require(next(log, "") == f"Timed script ticks {ticks} draws 28 boundary {boundary} motions 17",
@@ -602,7 +602,7 @@ def question_measurements(name, output):
     require(next(log, "") == f"Actor {actor} prepared, kept and withdrew the custom question",
             f"Missing custom question check in {name}")
     lines = 0
-    for stage, choices in enumerate(((4, 1), (4, 2, 5), (4, 3))):
+    for stage, choices in enumerate(((4, 1), (4, 2, 5), (4, 3, 2))):
         for visit, count in enumerate(choices):
             if stage==0 and visit==1:
                 timed = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
@@ -614,12 +614,18 @@ def question_measurements(name, output):
                                      next(log, ""))
                 require(retry and int(retry[1])+60 < int(retry[2]) < int(retry[3]) < 6000,
                         f"Invalid empty name retry in {name}")
-            if stage and visit==1:
+            typed_owner = stage == 2 and visit == 2
+            if typed_owner:
+                entered = re.fullmatch(rf"Entered owner actor {actor} editor (\d+) characters 3", next(log, ""))
+                require(entered, f"Missing owner name entry in {name}")
+            if (stage and visit == 1) or typed_owner:
                 owner = re.fullmatch(rf"Owner introduction actor {actor} early ([1-9]\d*) prompt ([1-9]\d*) "
                                      r"reply ([1-9]\d*) mentions 2 banners closed", next(log, ""))
                 require(owner and int(owner[1])+1 < int(owner[2]) < int(owner[3]) <= int(owner[2])+600,
                         f"Invalid response during the introduction in {name}")
-                if stage==2:
+                if typed_owner:
+                    require(int(owner[3]) < int(entered[1]) < 6000, f"Name entry out of order in {name}")
+                elif stage == 2:
                     require(int(owner[3]) < int(retry[1]), f"Retry without choosing the editor in {name}")
             step = re.fullmatch(rf"Question actor {actor} stage {stage} visit {visit} choices {count} "
                                 r"lines ([1-9]\d*) ASC [1-9]\d*", next(log, ""))
@@ -629,8 +635,8 @@ def question_measurements(name, output):
                 f"Wrong question table after stage {stage} of {name}")
     require(next(log, "") == f"Verified actor {actor} birthday question across three saves and two restarts"
             and next(log, None) is None, f"Missing or repeated question result in {name}")
-    return {"custom_questions": 1, "room_visits": 7, "answers": 23, "messages": lines,
-            "owner_replies": 2, "blank_names": 1, "retry_delay": int(retry[2])-int(retry[1]),
+    return {"custom_questions": 1, "room_visits": 8, "answers": 25, "messages": lines,
+            "owner_replies": 3, "entered_owner_names": 1, "blank_names": 1, "retry_delay": int(retry[2])-int(retry[1]),
             "card_checks": 300,
             "wait_ticks": int(timed[1]), "idle_actions": int(timed[2]), "scripted_motions": 17,
             "saved_fields": 420, "system_saves": 3, "cold_restarts": 2}

@@ -370,7 +370,9 @@ After a restart, the player keeps the birthday question and starts another intro
 
 On the last launch, after checking the empty card, the player selects the first identity option and leaves the name editor blank. The script responds, pauses and reopens the introduction. A fresh press brings back the two choices. The player chooses their own name and returns to a new room activity.
 
-The room check covers seven visits and 23 choices per companion. It compares all 100 visitor records at each of the three saves. The initial slot supplies the player name and has no registered visitors. No second player takes part.
+In a separate visit the player uses the visitor editor again, switches to the Latin keyboard and types the profile name, AKI. All five companions recognize the player, mention the name twice and finish the introduction without creating a visitor.
+
+The room check covers eight visits and 25 choices per companion. It compares all 100 visitor records at each of the three saves. The initial slot supplies the player name and has no registered visitors. No second player takes part.
 
 ### Local friends menu
 

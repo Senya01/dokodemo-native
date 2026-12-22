@@ -45,12 +45,16 @@ class JournalTests(unittest.TestCase):
                  "Name retry actor 2 editor 382 reopened 513 retry 525",
                  "Owner introduction actor 2 early 88 prompt 116 reply 304 mentions 2 banners closed",
                  "Question actor 2 stage 2 visit 1 choices 3 lines 12 ASC 371",
+                 "Entered owner actor 2 editor 390 characters 3",
+                 "Owner introduction actor 2 early 88 prompt 116 reply 304 mentions 2 banners closed",
+                 "Question actor 2 stage 2 visit 2 choices 2 lines 9 ASC 344",
                  "Question slot actor 2 stage 2 prepared 0 fields 140 unchanged cards 100",
                  "Verified actor 2 birthday question across three saves and two restarts"]
         log, name = "\n".join(lines), "game-usagi-first-questions"
         result = measurements(name, log)
-        self.assertEqual((result["messages"], result["answers"], result["saved_fields"]), (38, 23, 420))
-        self.assertEqual((result["room_visits"], result["owner_replies"], result["retry_delay"]), (7, 2, 131))
+        self.assertEqual((result["messages"], result["answers"], result["saved_fields"]), (47, 25, 420))
+        self.assertEqual((result["room_visits"], result["owner_replies"], result["retry_delay"]), (8, 3, 131))
+        self.assertEqual(result["entered_owner_names"], 1)
         self.assertEqual((result["wait_ticks"], result["idle_actions"]), (3721,14))
         for old, new in (("actor 2", "actor 3"), ("prepared 1", "prepared 0"), ("prepared 0", "prepared 1"),
                          ("fields 140", "fields 139"), ("ASC 345", "ASC 0"), ("choices 5", "choices 4"),
@@ -62,6 +66,9 @@ class JournalTests(unittest.TestCase):
                          (lines[8], ""), (lines[9], lines[8]), ("unchanged cards 100", "unchanged cards 99"),
                          ("editor 382", "editor 300"), ("reopened 513", "reopened 442"),
                          ("retry 525", "retry 513"), ("choices 3 lines 12", "choices 2 lines 12"),
+                         ("editor 390", "editor 304"), ("characters 3", "characters 2"),
+                         ("Entered owner actor 2", "Entered owner actor 0"), (lines[-5], ""),
+                         (lines[-3], ""), (lines[-5], lines[-5]+"\n"+lines[-5]),
                          (lines[5], lines[5]+"\n"+lines[5])):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))

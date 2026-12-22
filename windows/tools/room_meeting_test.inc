@@ -116,9 +116,10 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
     const std::string finish="\x8e\xbf\x96\xe2\x82\xcc\x97\x70\x88\xd3\x82\xa8\x82\xed\x82\xe8";
     const std::string birthday="\x92\x61\x90\xb6\x93\xfa";
     const std::string keep=birthday+"\x82\xf0\x95\xb7\x82\xb1\x82\xa4\x81\x49";
-    for(unsigned visit=0;visit<(stage==1?3u:2u);++visit) {
+    for(unsigned visit=0;visit<(stage==0?2u:3u);++visit) {
         const bool retry=stage==2 && visit==1;
-        const bool owner=visit==1 && stage!=0;
+        const bool typed_owner=stage==2 && visit==2;
+        const bool owner=(visit==1 && stage!=0) || typed_owner;
         const bool start=stage==0 && visit==1;
         const auto activity=run.room.activity_snapshot().serial;
         auto next=run.room.conversation_snapshot().serial+1;
@@ -133,6 +134,7 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
         menu.push_back({3,2,offer});
         if(start) menu={{3,0,offer}};
         if(owner) menu={{3,0,offer},{2,1,"\x82\xcd\x82\xb6\x82\xdf\x82\xc4\x82\xcc\x90\x6c"}};
+        if(typed_owner) menu.back().cursor=0;
         if(retry) menu.insert(menu.begin()+1,Choice{2,0,menu.back().first}); // First-time visitor, then player.
         const std::string player(saved.profile.ReadProfile().player.text());
         unsigned blocked=0,press=0,reply=0,player_messages=0;
@@ -144,11 +146,35 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
             const auto view=run.room.conversation_snapshot();
             if(view.boundary_pc) throw std::runtime_error("Introduction stopped at "+std::to_string(view.boundary_pc));
             Require(view.serial==next && view.argument==2,"Introduction lost the room controller");
-            if(retry && view.word_entry_interactive) {
+            if((retry || typed_owner) && view.word_entry_interactive) {
                 Require(asked==2 && !editor && !view.introduction_navigation && view.introduction_title,
                         "Wrong name editor during an introduction");
                 editor=tick;
-                run.Step(0x8000);run.Step();run.Step(0x8000);
+                if(typed_owner) {
+                    const auto tap=[&](unsigned key){ run.Step(); run.Step(key); run.Step(); };
+                    const auto letter=[&](unsigned position) {
+                        tap(0x2000);
+                        run.Rest(4);
+                        Require(run.room.teaching_snapshot().picking,"Missing Latin group in name editor");
+                        for(unsigned i=0;i<position;++i) tap(0x20);
+                        tap(0x2000);
+                    };
+                    // Move from the center kana cell to ABC on the second page.
+                    tap(0x10); tap(0x20); tap(0x20);
+                    run.Rest(4); // Wait for the second page to finish opening.
+                    tap(0x20);
+                    const auto page=run.room.teaching_snapshot();
+                    Require(page.page==1 && page.row==0 && page.column==1,"Missing ABC on the second page");
+                    letter(0);
+                    tap(0x40); letter(1);
+                    tap(0x80); letter(2);
+                    tap(0x8000); tap(0x8000);
+                    Require(player=="AKI" && run.room.teaching_snapshot().written==player,
+                            "Name entry did not match the saved player");
+                    tap(0x8000);
+                } else {
+                    run.Step(0x8000);run.Step();run.Step(0x8000);
+                }
                 continue;
             }
             if(view.introduction_navigation) {
@@ -220,6 +246,10 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
             const auto closed=run.room.conversation_snapshot();
             Require(reply>press && player_messages==2 && !closed.introduction_title &&
                     !closed.introduction_navigation,"Missing introduction owner response");
+            if(typed_owner) {
+                Require(editor>reply && !reopen && !retry_at,"Player name did not close the introduction");
+                std::cout<<"Entered owner actor "<<actor<<" editor "<<editor<<" characters 3"<<std::endl;
+            }
             if(retry) {
                 Require(editor>reply && reopen && retry_at,"Missing resumed introduction after a blank name");
                 std::cout<<"Name retry actor "<<actor<<" editor "<<editor<<" reopened "<<reopen
