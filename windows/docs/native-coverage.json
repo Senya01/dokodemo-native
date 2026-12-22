@@ -518,7 +518,7 @@
           "id": "room-activity",
           "status": "basic",
           "title": "Autonomous activities",
-          "detail": "Jobs checks selection, readiness and replay for 7,318 rows across all five companions. 7,124 use states from entry or earlier activities. 95 use a controlled seated pose. For 99 rows the filter and motion run separately. Two timed actions also exercise the doors and fridge.",
+          "detail": "Jobs checks selection, readiness and replay for 7,318 rows across all five companions. 7,124 use states from entry or earlier activities. 95 use a controlled seated pose. For 99 rows the filter and motion run separately. The same activity finishes lead to 12,113 turns, 8,009 direct approaches and 924 detours across the registered backgrounds. Two timed actions also exercise the doors and fridge.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_activity_phase.cpp",
@@ -547,7 +547,7 @@
           "id": "room-contact",
           "status": "basic",
           "title": "Ordinary conversation",
-          "detail": "All five companions select calendar topics. Dates checks 626 entries under two draw policies. Series verifies twelve calls, activities, a cancelled lesson, saving and another day. Rumor checks the local story, the two answers and a fresh load after consumption. Other relationship variants remain open.",
+          "detail": "All five companions select calendar topics. Dates checks 626 entries under two draw policies. Series follows twelve calls through a day change. Long follows thirty conversations, three diary timer resets, a cancelled lesson and a cold restart. Rumor checks a local story, both answers and a fresh load after consumption. Other relationship variants remain open.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_conversation_flow.cpp",

@@ -539,7 +539,7 @@ void ReadMesh(Reader& reader, Actor& actor, unsigned clip_count, bool build_acto
             const auto at = n.commonSource.offset+n.commonSource.bytes;
             const auto descriptor = Word(bytes,at);
             const auto selector = descriptor & 65535;
-            if (selector == 1 || selector == 2) {
+            if (selector <= 2) {
                 const auto shape = descriptor >> 16;
                 const float first = FloatWord(Word(bytes,at+4)), second = FloatWord(Word(bytes,at+8));
                 Need((shape==1 || shape==2) && first>0 && (shape==2 || second>0), "invalid room actor region");
@@ -865,6 +865,70 @@ RoomActorRegion RoomMesh::QueryActorRegion(const std::array<float,2>& p) const {
 bool RoomMesh::ContainsActor(const std::array<float,2>& p) const {
     return QueryActorRegion(p).inside;
 }
+// GAME17 starts at the actor's current position and must finish at the
+// center retained by GAME19. The returned list excludes the start.
+std::vector<XY> RoomMesh::ActorRoute(const XY& from,const XY& to) const {
+    if (DirectActorRoute(from,to)) return {to};
+    const auto& regions=data_->mesh.actor_regions;
+    const auto field=std::find_if(regions.begin(),regions.end(),[](const auto& r){return r.selector==0;});
+    if (field==regions.end() || field->shape!=1) return {};
+
+    // 26B80 registers three separate tables. 27194 samples the first
+    // table's rectangle in row-major order, stepping before each sample.
+    // Keep its deterministic lattice. A blocked link is never accepted
+    // just because a shorter route or a random sample was unavailable.
+    std::vector<XY> candidates;
+    candidates.reserve(32*32);
+    const float dx=field->second/32.f, dy=field->first/32.f;
+    float y=field->center[1]-field->first*.5f;
+    for (unsigned j=0;j<32;++j) {
+        y+=dy;
+        float x=field->center[0]-field->second*.5f;
+        for (unsigned i=0;i<32;++i) {
+            x+=dx;
+            const XY p{x,y};
+            if (p==from || p==to) continue;
+            const bool blocked=std::any_of(regions.begin(),regions.end(),[&](const auto& r) {
+                if (r.selector!=2) return false;
+                return r.shape==2 ? RegionDistance(p,CenterXY(r))<=r.first+100.f : RegionContains(r,p);
+            });
+            if (!blocked) candidates.push_back(p);
+        }
+    }
+
+    // 2732C selects the nearest visible candidate to the final target,
+    // resolving equal distances in registration order. Reserve both
+    // endpoints of the 32-point buffer and never reuse a candidate.
+    std::stable_sort(candidates.begin(),candidates.end(),[&](const XY& a,const XY& b) {
+        return RegionDistance(a,to)<RegionDistance(b,to);
+    });
+    std::vector<XY> route;
+    XY current=from;
+    for (unsigned n=0;n<30;++n) {
+        const auto next=std::find_if(candidates.begin(),candidates.end(),[&](const XY& p) {
+            return DirectActorRoute(current,p);
+        });
+        if (next==candidates.end()) return {};
+        current=*next;
+        candidates.erase(next);
+        route.push_back(current);
+        if (!DirectActorRoute(current,to)) continue;
+        route.push_back(to);
+
+        // 25DD0 visits far endpoints first and discards intermediate
+        // points only when the replacement segment is clear.
+        current=from;
+        for (auto first=route.begin();first!=route.end();++first) {
+            auto last=route.end()-1;
+            while (last!=first && !DirectActorRoute(current,*last)) --last;
+            first=route.erase(first,last);
+            current=*first;
+        }
+        return route;
+    }
+    return {};
+}
+
 bool RoomMesh::DirectActorRoute(const XY& from,const XY& to) const {
     Need(data_ && data_->actor_regions_built,"room route owner unavailable");
     // 2732C and 25CF4 keep the two endpoints when 261F0(mode 1)

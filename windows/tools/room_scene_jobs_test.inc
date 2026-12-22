@@ -103,6 +103,64 @@ Node Play(Node v,unsigned id,unsigned pause) {
     throw std::runtime_error("Activity did not finish");
 }
 
+// Check GAME19 at the position left by each completed activity on
+// every registered background for the scene. The copy can navigate to
+// the conversation without changing the state used for the next row.
+struct Approaches {
+    std::vector<RoomMesh> meshes;
+    unsigned rows=0, inside=0, direct=0, blocked=0;
+    void Load(const std::filesystem::path& directory,unsigned scene) {
+        meshes.resize(scene?3:1);
+        for(unsigned j=0;j<meshes.size();++j) {
+            const auto leaf=scene ? std::string(scene==12?"roof-":"destination-")+
+                                    std::to_string(30+3*scene+j)+".bin" : "bg_room.bin";
+            std::string error;
+            if(!meshes[j].Load(directory/leaf,error,true)) throw std::runtime_error(error);
+        }
+    }
+
+    void Probe(const Node& ending,unsigned row) {
+        ++rows;
+        for(const auto& room:meshes) {
+            auto actor=ending.actor;
+            const auto start=actor.position();
+            const auto request=room.QueryActorRegion(start);
+            if(request.inside) {
+                if(!actor.BeginConversationApproach(room,request)) throw std::runtime_error(actor.error());
+                for(unsigned tick=0;tick<256 && !actor.ConversationApproachDone();++tick) {
+                    Step(actor);
+                    Check(actor.position()==start,"An in-range turn moved the actor");
+                }
+                Check(actor.ConversationApproachDone() && request.target==start,"In-range turn never completed");
+                ++inside;
+                continue;
+            }
+            const auto path=room.ActorRoute(start,request.target);
+            if(path.empty()) throw std::runtime_error("Missing approach after activity row "+std::to_string(row));
+            const bool clear=room.DirectActorRoute(start,request.target);
+            if(clear) ++direct; else ++blocked;
+            Check((path.size()==1)==clear && path.back()==request.target && path.size()<=31,"Wrong GAME17 path");
+            auto point=start;
+            for(const auto& next:path) {
+                Check(point!=next && room.DirectActorRoute(point,next),"Planned step crossed a blocker");
+                point=next;
+            }
+            if(!actor.BeginConversationApproach(room,request)) throw std::runtime_error(actor.error());
+            Check(!actor.ConversationApproachDone() && actor.position()==start,"GAME18 released early");
+            unsigned arrived=0;
+            for(unsigned tick=0;tick<2500 && !actor.ConversationApproachDone();++tick) {
+                const auto before=actor.position();
+                Step(actor);
+                if(before==actor.position()) continue;
+                Check(room.DirectActorRoute(before,actor.position()),"Approach crossed a blocker");
+                if(arrived<path.size() && actor.position()==path[arrived]) ++arrived;
+            }
+            Check(actor.ConversationApproachDone() && actor.position()==request.target &&
+                  room.ContainsActor(actor.position()) && arrived==path.size(),"Incomplete approach to conversation");
+        }
+    }
+};
+
 // A controlled selector match and a state observed after another activity
 // are different evidence. Keep the two counts separate on every scene.
 struct Summary {
@@ -110,7 +168,7 @@ struct Summary {
     std::set<unsigned> commands;
 };
 void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
-          unsigned actor,unsigned scene,const Node& start,Summary& totals) {
+          unsigned actor,unsigned scene,const Node& start,Summary& totals,Approaches& routes) {
     std::deque<Node> states;
     std::set<State> history{start.key()};
     states.push_back(start);
@@ -141,6 +199,7 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
             input_actor.actor.SetMood(mood);
             try {
                 auto next=Play(std::move(input_actor),r[1],30+rng.NextC3234()%31);
+                routes.Probe(next,i);
                 if(history.insert(next.key()).second) states.push_back(std::move(next));
                 played.insert(r[1]);
                 done.insert(i);
@@ -176,7 +235,7 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
             Check((r[3]&(1u<<v.actor.source_field50()))!=0,"Wrong initial pose for isolated activity");
             ++isolated;
         }
-        Play(std::move(v),r[1],30);
+        routes.Probe(Play(std::move(v),r[1],30),i);
         played.insert(r[1]);
     }
     Check(total && linked+seated+isolated==total && played==available,"Incomplete scene activities");
@@ -211,7 +270,13 @@ void Verify(const std::filesystem::path& game,unsigned species) {
         if(OutingScene::Supports(scene) && !model.Load(directory,scene,2,error))
             throw std::runtime_error(error);
         Check(v.actor.AdoptScene(scene,OutingScene::Supports(scene)?&model.Placement():nullptr),"Missing scene placement");
-        Walk(rows,selector,rng,species,scene,v,totals);
+        Approaches routes;
+        routes.Load(directory,scene);
+        Walk(rows,selector,rng,species,scene,v,totals,routes);
+        Check(routes.rows*(scene?3u:1u)==routes.inside+routes.direct+routes.blocked,"Incomplete approach checks");
+        std::cout<<"Approach actor "<<species<<" scene "<<scene<<" rows "<<routes.rows
+                 <<" inside "<<routes.inside<<" direct "<<routes.direct<<" detour "<<routes.blocked
+                 <<std::endl;
     }
     Check(totals.linked+totals.seated+totals.isolated==rows.size(),"Lost activity table rows");
     std::cout<<"Activity table actor "<<species<<" selected "<<rows.size()<<" started "<<rows.size()

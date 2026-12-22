@@ -90,6 +90,7 @@ class ColdRoomActor {
     bool activity_active_ = false, activity_was_ready_ = false;
     int moving_ = -1, period_ = 0, mood_ = 0;
     bool conversation_approach_ = false;
+    std::vector<std::array<float,2>> approach_waypoints_;
     int scene_pair_ = -1;
     std::optional<unsigned> game28_write_;
     std::optional<bool> lamp_write_;

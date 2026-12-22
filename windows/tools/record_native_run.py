@@ -17,7 +17,7 @@ from native_verification import (
     plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS
-from room_series import first_series
+from room_series import first_series, long_series
 
 
 def folder_stamp(root):
@@ -573,10 +573,14 @@ def activity_measurements(name, output):
     actor = actors.index(name.split("-")[1])
     total, commands, pairs = ((1523, 680, 1240), (1412, 687, 1135), (1472, 679, 1199),
                               (1481, 679, 1200), (1430, 695, 1153))[actor]
-    lines = [line for line in output.splitlines() if line.startswith(("Activities actor ", "Activity table actor "))]
-    require(len(lines) == 21, f"Missing or repeated activity scene in {name}")
+    lines = [line for line in output.splitlines() if line.startswith(
+        ("Activities actor ", "Approach actor ", "Activity table actor "))]
+    require(len(lines) == 41, f"Missing or repeated activity scene in {name}")
+    turns = straight = detours = 0
+    expected_detours = {1: 9, 2: 9, 3: 33 if actor == 3 else 30, 7: 18,
+                        9: 66 if actor in (3, 4) else 63, 13: 45, 18: 9}
     linked = seated = isolated = played = 0
-    for scene, line in enumerate(lines[:-1]):
+    for scene, line in enumerate(lines[:-1:2]):
         match = re.fullmatch(rf"Activities actor {actor} scene {scene} rows (\d+) commands (\d+) "
                              r"linked (\d+) seated (\d+) isolated (\d+)", line)
         require(match, f"Expected scene {scene} in {name}")
@@ -587,6 +591,15 @@ def activity_measurements(name, output):
         require(0 < count <= rows and from_state > 0 and rows == from_state + sitting + direct
                 and sitting == int(scene != 0) and direct == {7: 4, 13: 1, 14: 14}.get(scene, extra),
                 f"Wrong activity state coverage for scene {scene} in {name}")
+        approach = re.fullmatch(rf"Approach actor {actor} scene {scene} rows {rows} inside (\d+) "
+                                r"direct (\d+) detour (\d+)", lines[2 * scene + 1])
+        require(approach, f"Missing approach after activities in scene {scene} in {name}")
+        inside, walking, blocked = map(int, approach.groups())
+        require(inside + walking + blocked == rows * (3 if scene else 1)
+                and blocked == expected_detours.get(scene, 0), f"Wrong route coverage in scene {scene} in {name}")
+        turns += inside
+        straight += walking
+        detours += blocked
         linked += from_state
         seated += sitting
         isolated += direct
@@ -594,7 +607,10 @@ def activity_measurements(name, output):
     require(linked + seated + isolated == total and played == pairs and
             lines[-1] == f"Activity table actor {actor} selected {total} started {total} ready {total} "
                          f"replayed {total} pairs {pairs} distinct {commands}", f"Unfinished activity table in {name}")
+    require((turns, straight) == ((2571, 1631), (2296, 1583), (2458, 1589), (2451, 1619),
+                                  (2337, 1587))[actor], f"Wrong approach totals in {name}")
     return {"scenes": 20, "selected_rows": total, "actor_ready": total, "repeat_starts": total,
+            "in_range_turns": turns, "direct_paths": straight, "detours": detours,
             "commands": commands, "scene_commands": pairs, "linked_rows": linked,
             "seated_setups": seated, "isolated_commands_by_row": isolated}
 
@@ -653,6 +669,11 @@ def measurements(name, output):
                 f"Missing timed or cold contact results for {name}")
         return {"contacts": len(contacts), "greetings": 2, "resumes": resumes,
                 "answers": sum(int(r[1]) for r in contacts), "editors": sum(int(r[2]) for r in contacts)}
+    if name.endswith("-long-session"):
+        actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+        expected = f"Verified actor {actor} after 30 contacts, one cancelled lesson and a cold reload"
+        require(output.splitlines().count(expected) == 1, f"Missing long-session reload for {name}")
+        return {**long_series(output, actor), "cold_resumes": 1}
     if name.endswith("-room-continuity"):
         match = re.search(r"^Verified (\d+) room contacts, diary timer, next-day contact, System saves and cold lesson$",
                           output, re.MULTILINE)

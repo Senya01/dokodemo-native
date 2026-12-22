@@ -185,6 +185,8 @@ bool ColdRoomActor::Request(unsigned command) {
     activity_was_ready_ = false;
     moving_ = -1;
     turning_ = false;
+    conversation_approach_ = false;
+    approach_waypoints_.clear();
     entry_sequence_ = false;
     greeting_ = false;
     repeat_delay_ = -1;
@@ -240,9 +242,13 @@ bool ColdRoomActor::InterruptCommand() {
     return true;
 }
 bool ColdRoomActor::BeginConversationApproach(const RoomMesh& room, const RoomActorRegion& saved_query) {
-    if (!saved_query.inside && !room.DirectActorRoute(position(),saved_query.target)) {
-        error_ = "GAME17 route crosses a selector-2 obstacle; 2732C detour is unavailable";
-        return false;
+    std::vector<std::array<float,2>> route;
+    if (!saved_query.inside) {
+        route=room.ActorRoute(position(),saved_query.target);
+        if (route.empty()) {
+            error_ = "GAME17 found no passable route to the saved conversation center";
+            return false;
+        }
     }
     // GAME17 -> C144 terminates the ASC and sets its 258 ready bit.
     // The independent movement owner (+298) is what GAME18 polls.
@@ -251,15 +257,22 @@ bool ColdRoomActor::BeginConversationApproach(const RoomMesh& room, const RoomAc
     conversation_approach_ = true;
     moving_ = -1;
     turning_ = false;
+    approach_waypoints_.clear();
     if (saved_query.inside) {
         target_heading_ = pi; // 8B5C converts zero degrees by its +180 convention.
         turning_ = true;
         return true;
     }
-    target_ = saved_query.target;
-    // A278 measures the entire path. Direct mode-4 routes below D7E98
-    // (600 units) select logical walk 1; the other ones select run 5.
-    moving_ = std::hypot(target_[0]-x_,target_[1]-y_) < 600.f ? 0 : 1;
+    // A278 chooses logical walk 1 or run 5 once for the whole route.
+    float length=0;
+    auto previous=position();
+    for (const auto& point:route) {
+        length+=std::hypot(point[0]-previous[0],point[1]-previous[1]);
+        previous=point;
+    }
+    moving_=length<600.f ? 0 : 1;
+    target_=route.front();
+    approach_waypoints_.assign(route.rbegin(),route.rend()-1);
     field50_ = 0;
     return StartLogical(moving_ ? 5 : 1);
 }
@@ -297,6 +310,11 @@ bool ColdRoomActor::AdvanceMovement() {
     if (remaining < 2) {
         x_ = target_[0];
         y_ = target_[1];
+        if (conversation_approach_ && !approach_waypoints_.empty()) {
+            target_=approach_waypoints_.back();
+            approach_waypoints_.pop_back();
+            return true;
+        }
         moving_ = -1;
         return FinishTravel();
     }

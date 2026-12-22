@@ -65,6 +65,8 @@ class RoomMesh {
     bool ContainsActor(const std::array<float,2>& point) const;
     RoomActorRegion QueryActorRegion(const std::array<float,2>& point) const;
     bool DirectActorRoute(const std::array<float,2>& from, const std::array<float,2>& to) const;
+    std::vector<std::array<float,2>> ActorRoute(const std::array<float,2>& from,
+                                               const std::array<float,2>& to) const;
     RoomLighting Lighting(unsigned clip, uint32_t time) const { return Lighting({{clip, time}}); }
     RoomLighting Lighting(const std::vector<std::pair<unsigned, uint32_t>>& active_clips) const;
     std::vector<std::pair<unsigned,uint32_t>> SoundKeys(unsigned clip) const;

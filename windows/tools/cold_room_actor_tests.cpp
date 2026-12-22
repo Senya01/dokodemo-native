@@ -354,6 +354,53 @@ void VerifyRepeated(const std::filesystem::path &dir, const ColdRoomActor &after
               << " distinct (location, posture, flag) tuples\n";
     if (jobs.size()!=70) throw std::runtime_error("Repeated activity records seen " + std::to_string(jobs.size()));
 }
+void VerifyBlockedApproach(const std::filesystem::path& dir) {
+    // At midday Kaeru's 533 and 538 activities end next to a selector-2 obstacle.
+    ColdRoomActor actor;
+    std::string error;
+    dokodemo::gameplay::RoomMesh room;
+    if(!room.Load(dir/"assets/game/post-profile/destination-40.bin",error,true)) throw std::runtime_error(error);
+    if(!actor.Load(dir,4,2,error)) throw std::runtime_error(error);
+    actor.EnterWithoutInvitation();
+    for(unsigned i=0;i<512 && !actor.entrance_finished();++i) Step(actor);
+    Check(actor.entrance_finished(),"Kaeru did not enter the room");
+    for(unsigned command:{533u,538u}) {
+        Check(actor.RequestActivity(command),"Kaeru corner activity");
+        for(unsigned i=0;i<2500 && !actor.command_ready();++i) Step(actor);
+        Check(actor.command_ready() && actor.command()==command,"Corner activity never completed");
+        std::cout<<"Command "<<command<<" stopped at "<<actor.position()[0]<<","<<actor.position()[1]<<std::endl;
+    }
+    const auto origin=actor.position();
+    const auto saved=room.QueryActorRegion(origin);
+    std::cout<<"Requested "<<saved.target[0]<<","<<saved.target[1]<<std::endl;
+    Check(!saved.inside && !room.DirectActorRoute(origin,saved.target),"Test needs an obstructed route");
+    const auto path=room.ActorRoute(origin,saved.target);
+    Check(origin==std::array<float,2>{2600,2300} && path.size()==2 &&
+          path[0]==std::array<float,2>{1125,1384.375f} && path[1]==saved.target &&
+          room.DirectActorRoute(origin,path.front()) && room.DirectActorRoute(path.front(),saved.target),
+          "Unexpected selector-0 grid route in destination 3");
+    Check(actor.RequestConversationControl(186),"Corner approach did not start");
+    for(unsigned i=0;i<512 && !actor.command_ready();++i) Step(actor);
+    Check(actor.command_ready() && actor.position()==origin,"Corner approach prep moved Kaeru");
+    if(!actor.BeginConversationApproach(room,saved)) throw std::runtime_error(actor.error());
+    Check(!actor.ConversationApproachDone() && actor.position()==origin,"Actor skipped approach");
+    unsigned steps=0;
+    bool passed_corner=false;
+    for(unsigned i=0;i<2500 && !actor.ConversationApproachDone();++i) {
+        const auto before=actor.position();
+        Step(actor);
+        if(actor.position()==path.front()) {
+            Check(!actor.ConversationApproachDone(),"GAME18 released before the second leg");
+            passed_corner=true;
+        }
+        Check(room.DirectActorRoute(before,actor.position()),"Approach crossed the blocking geometry");
+        if(actor.position()!=before) ++steps;
+    }
+    Check(steps>1 && passed_corner && actor.ConversationApproachDone() && actor.position()==saved.target &&
+          room.ContainsActor(actor.position()) && actor.source_field50()==1,"Kaeru never reached the saved center");
+    std::cout<<"Kaeru approach completed in "<<steps<<" moving updates\n";
+}
+
 void VerifyOutsideConversation(const std::filesystem::path &dir, ColdRoomActor actor) {
     using namespace dokodemo::gameplay;
     RoomMesh room;
@@ -486,6 +533,7 @@ int main(int argc,char** argv) try {
     const auto path = std::filesystem::path(argv[1]) / "assets/game/post-profile/bg_room.bin";
     if (!room.Load(path,error,true)) throw std::runtime_error(error);
     Check(room.ContainsActor({600,-300}) && !room.ContainsActor({9000,9000}),"GAME19 DVS region query");
+    VerifyBlockedApproach(argv[1]);
     for (unsigned species = 0; species < 5; ++species)
         for (int period : {0,2}) Verify(argv[1], species, period);
     std::cout << "Cold-room entrance, invitation and Toro conversation motions verified\n";

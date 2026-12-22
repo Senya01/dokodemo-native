@@ -28,21 +28,59 @@ def minimal_logs():
 
 
 class JournalTests(unittest.TestCase):
+    def test_long_session_keeps_the_automatic_return_separate(self):
+        events = ["Actor 4 day 1 contacts 2 hour 11 minute 37"]
+        for i in range(1, 32):
+            serial = i + int(i >= 30)
+            if i == 30:
+                events.append("Automatic return 30 before input 30")
+            if i <= 30:
+                scene = 3 if 20 <= i < 30 else 0
+                command = 539 if i == 23 else 345
+                events.append(f"Play minute {697+i} scene {scene} activity {2*i} command {command} request {serial}")
+            pc = "8d2d" if i == 31 else "66058"
+            events += [f"Selection {serial} site 67dca topic {pc} row -1",
+                       f"Contact {serial} topic {pc} last 960a messages 3 answers 1 editors 1 completed 1 frame {175*i}",
+                       f"After contact {serial} activity {2*i+1} command 341"]
+        events += ["After save day 1 contacts 32 diary 2 expected 2 resets 3",
+                   "Verified actor 4 after 30 contacts, one cancelled lesson and a cold reload"]
+        name, log = "game-kaeru-long-session", "\n".join(events)
+        actual = measurements(name, log)
+        self.assertEqual((actual["consecutive_contacts"], actual["automatic_returns"], actual["away_contacts"],
+                          actual["messages"], actual["cold_resumes"]), (30, 1, 10, 90, 1))
+        for old, new in (("Automatic return 30", "Automatic return 31"), ("command 539", "command 538"),
+                         ("request 31", "request 30"), ("minute 720", "minute 719"),
+                         ("activity 47", "activity 46"), ("completed 1", "completed 0"),
+                         ("Selection 23 site 67dca topic 66058", "Selection 23 site 67dca topic 8d2d"),
+                         ("contacts 32", "contacts 33"), (events[-1], ""), ("resets 3", "resets 2"),
+                         (events[1], ""), (events[2], events[2] + "\n" + events[2])):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                measurements(name, log.replace(old, new, 1))
+
     def test_activity_rows_keep_controlled_states_separate(self):
         events = []
         rows = (92, 74, 80, 67, 68, 78, 69, 64, 84, 85, 66, 93, 69, 81, 89, 67, 81, 76, 73, 67)
         counts = (83, 58, 59, 60, 59, 63, 60, 55, 62, 68, 59, 67, 64, 67, 55, 58, 61, 59, 59, 64)
+        turns = (60, 159, 126, 114, 111, 102, 135, 120, 105, 48, 141, 210, 177, 120, 168, 132, 114, 147, 153, 129)
         for scene, (n, count) in enumerate(zip(rows, counts, strict=True)):
             seated = int(scene != 0)
             direct = {7: 4, 13: 1, 14: 14}.get(scene, 0)
             events.append(f"Activities actor 0 scene {scene} rows {n} commands {count} "
                           f"linked {n-seated-direct} seated {seated} isolated {direct}")
+            detours = {1: 9, 2: 9, 3: 30, 7: 18, 9: 63, 13: 45, 18: 9}.get(scene, 0)
+            straight = n * (3 if scene else 1) - turns[scene] - detours
+            events.append(f"Approach actor 0 scene {scene} rows {n} inside {turns[scene]} "
+                          f"direct {straight} detour {detours}")
         events.append("Activity table actor 0 selected 1523 started 1523 ready 1523 replayed 1523 pairs 1240 distinct 680")
         name, log = "game-toro-scene-jobs", "\n".join(events)
         parsed = measurements(name, log)
         self.assertEqual((parsed["linked_rows"], parsed["seated_setups"], parsed["isolated_commands_by_row"]),
                          (1485, 19, 19))
+        self.assertEqual((parsed["in_range_turns"], parsed["direct_paths"], parsed["detours"]), (2571, 1631, 183))
         for old, new in (("ready 1523", "ready 1522"), ("scene 9 ", "scene 8 "), ("seated 1", "seated 0"),
+                         ("inside 60 direct 32", "inside 61 direct 31"), ("detour 30", "detour 29"),
+                         ("inside 114 direct 57 detour 30", "inside 114 direct 58 detour 29"),
+                         (events[3], ""), (events[3], events[1]),
                          ("actor 0", "actor 1"), ("replayed 1523", "replayed 0"), ("commands 83", "commands 82"),
                          ("linked 59 seated 1 isolated 4", "linked 63 seated 1 isolated 0"),
                          (events[0], ""), (events[1], events[1] + "\n" + events[1])):

@@ -379,6 +379,11 @@ if(BUILD_TESTING)
                 "$<TARGET_FILE:post-profile-tests>" "$<TARGET_FILE:room-talk-state-tests>"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}" ${contact_options})
             set_tests_properties(game-${actor}-friends-menu PROPERTIES LABELS "extended" TIMEOUT 1800)
+            add_test(NAME game-${actor}-long-session COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
+                "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+                "${actor_id}" --long-session ${contact_options})
+            set_tests_properties(game-${actor}-long-session PROPERTIES LABELS "extended" TIMEOUT 4800 COST 20)
             add_test(NAME game-${actor}-outing-gifts COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_outing_gifts.py"
                 "$<TARGET_FILE:post-profile-tests>" "$<TARGET_FILE:room-talk-state-tests>"

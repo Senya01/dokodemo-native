@@ -249,11 +249,32 @@ int CheckRoomSequence(const std::filesystem::path& game,const std::filesystem::p
         Require(minute<1440,"Unexpected calendar rollover");
         run->calendar[3]=minute/60;
         run->calendar[2]=minute%60;
+        const auto initial=run->room.conversation_snapshot().serial;
         if (elapsed) {
             const auto prior=run->room.activity_snapshot();
             run->Rest(prior.remaining_ticks+1);
             run->Until([&]{return run->room.activity_snapshot().serial>prior.serial &&
                                   run->room.activity_snapshot().remaining_ticks>3;},"Timer stopped the room");
+        }
+        if(attempts==30) {
+            const auto state=run->room.activity_snapshot();
+            Require(state.remaining_ticks>3,"No pause before contact");
+            // 13563 also starts the pause when no activity matches.
+            if(state.selected_command)
+                Require(state.eligible_rows && state.selected_row && state.started_command==state.selected_command &&
+                        state.actor_wait_released,"Activity was not ready before contact");
+            else
+                Require(!state.eligible_rows && !state.selected_row && !state.started_command &&
+                        !state.actor_wait_released,"Missing command after a non-empty selection");
+            const auto prior=run->room.conversation_snapshot();
+            if(prior.serial!=initial) {
+                Require(prior.serial==initial+1 && prior.argument==4 && prior.completed && !prior.running &&
+                        state.inputs.scene==0,"Unexpected conversation before player input");
+                std::cout<<"Automatic return "<<prior.serial<<" before input "<<i+1<<std::endl;
+            }
+            std::cout<<"Play minute "<<minute<<" scene "<<state.inputs.scene<<" activity "<<state.serial
+                     <<" command "<<(state.selected_command?std::to_string(*state.selected_command):"none")
+                     <<" request "<<prior.serial+1<<std::endl;
         }
         run->Contact();
         // The script's ten-minute deadline falls to eight at 11 contacts

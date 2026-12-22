@@ -84,10 +84,11 @@ void CheckContact(const std::filesystem::path& install, bool lesson, bool cold, 
     auto clock=boot->Calendar();
     const auto saved=DecodeRetailUtilityRequest(bytes,RetailSaveProfile{}).profile;
     const auto profile=saved.ReadProfile();
-    Require(saved.SavedAt()==clock && clock[2]==0 && clock[3]==12,"Unexpected calendar at the saved room");
+    const unsigned start_minute=cold ? minutes : 0;
+    Require(saved.SavedAt()==clock && clock[2]==start_minute && clock[3]==12,"Unexpected calendar at the saved room");
     Require(profile.actor==actor && profile.player.text()=="AKI" && profile.phone.text()=="123" &&
             !profile.nickname.text().empty(),"Room save lost the selected character or profile");
-    clock[2]=minutes;
+    if(!cold) clock[2]=minutes;
     boot->SetUpdateCalendar(clock);
     const auto serial=boot->RoomConversation().serial+1;
     const auto activity=boot->RoomActivity().serial;
@@ -188,13 +189,15 @@ int main(int argc, char** argv) try {
     std::size_t length=0;
     Require(!getenv_s(&length,audio,sizeof(audio),"DOKODEMO_TEST_AUDIO") &&
             length==sizeof(audio) && std::string_view(audio)=="null","Tests require null audio");
-    Require(argc==4 || argc==5,"Usage: room-contact-tests install talk|lesson before|due|reload [actor]");
+    Require(argc==4 || argc==5,"Usage: room-contact-tests install talk|lesson before|due|reload|reload-long [actor]");
     const auto actor=argc==5 ? std::stoul(argv[4]) : 0u;
     Require(actor<5,"Unknown actor");
     const std::string_view action=argv[2], when=argv[3];
     Require(action=="talk" || action=="lesson","Unknown room action");
-    Require(when=="before" || when=="due" || when=="reload","Unknown timing");
-    CheckContact(argv[1],action=="lesson",when=="reload",when=="before"?4:when=="due"?5:0,actor);
+    const bool extended=when=="reload-long";
+    const bool cold=extended || when=="reload";
+    Require(when=="before" || when=="due" || cold,"Unknown timing");
+    CheckContact(argv[1],action=="lesson",cold,when=="before"?4:when=="due"?5:extended?30:0,actor);
     return 0;
 } catch (const std::exception& error) {
     std::cerr<<error.what()<<'\n';

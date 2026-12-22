@@ -76,3 +76,76 @@ def first_series(output, actor):
             raise ValueError("Expected distinct calendar topics and the ordinary fallback")
         result.update(catalog_picks=len(catalog), fallback_picks=ordinary, reading_skips=skipped)
     return result
+
+
+def long_series(output, actor):
+    """Match the 30 player inputs, lesson cancellation and saved counters."""
+    prefixes = ("Play minute ", "Automatic return ", "Selection ", "Rejected ",
+                "Contact ", "After contact ", "After save day ")
+    rows = iter(line for line in output.splitlines() if line.startswith(prefixes)
+                or re.match(r"^Actor \d+ day ", line))
+
+    def take(expression):
+        line = next(rows, "")
+        match = re.fullmatch(expression, line)
+        if not match:
+            raise ValueError(f"Missing event for actor {actor}, expected {expression}")
+        return match.groups()
+
+    initial = 2 if actor else 1
+    hour, minute = take(rf"Actor {actor} day 1 contacts {initial} hour (\d+) minute (\d+)")
+    start = int(hour) * 60 + int(minute)
+    last_frame = last_activity = total_messages = total_answers = total_editors = 0
+    away = returns = empty = 0
+    previous_scene = 0
+    for i in range(1, 32):
+        # The timed return can use a separate conversation serial. Do not
+        # charge that system action to the player's contact counter.
+        home = actor == 4 and i == 30
+        if home:
+            take("Automatic return 30 before input 30")
+            returns += 1
+        serial = i + returns
+        if i <= 30:
+            scene, active, command = take(
+                rf"Play minute {start+i} scene (\d+) activity ([1-9]\d*) command ([1-9]\d*|none) request {serial}")
+            scene, active = int(scene), int(active)
+            empty += int(command == "none")
+            if not (0 <= scene <= 19 and active > last_activity):
+                raise ValueError(f"Missing fresh activity before request {serial}")
+            if home and (scene or not previous_scene):
+                raise ValueError("Missing transition from a destination back home")
+            if actor == 4 and i == 23 and (scene, command) != (3, "539"):
+                raise ValueError("Missing Kaeru's conversation after activity 539 in scene 3")
+            last_activity = active
+            previous_scene = scene
+            away += int(scene != 0)
+
+        if actor:
+            if actor == 3 and i == 3:
+                take("Selection 3 site 67fac topic 4d85 row -1")
+                take("Rejected 3 topic 4d85")
+            chosen, = take(rf"Selection {serial} site [0-9a-f]+ topic ([0-9a-f]+) row -?\d+")
+        pc, messages, answers, editors, frame = take(
+            rf"Contact {serial} topic ([0-9a-f]+) last [0-9a-f]+ messages ([1-9]\d*) answers (\d+) "
+            r"editors (\d+) completed 1 frame (\d+)")
+        activity, = take(rf"After contact {serial} activity (\d+) command [1-9]\d*")
+        if int(frame) <= last_frame or int(activity) <= last_activity or int(pc, 16) == 0:
+            raise ValueError(f"No completed conversation and new activity for request {serial}")
+        if actor and pc != chosen:
+            raise ValueError(f"Completed a different topic at request {serial}")
+        last_frame, last_activity = int(frame), int(activity)
+        if i == 31:
+            if editors != "1" or int(pc, 16) != (0x8DBA, 0x8E05, 0x8E05, 0x8DA4, 0x8D2D)[actor]:
+                raise ValueError("Missing final lesson cancellation")
+        else:
+            total_messages += int(messages)
+            total_answers += int(answers)
+            total_editors += int(editors)
+    diary = 2 if actor else 0
+    take(f"After save day 1 contacts {initial+30} diary {diary} expected {diary} resets 3")
+    if next(rows, None) is not None:
+        raise ValueError("Unexpected extra room event")
+    return {"consecutive_contacts": 30, "resumed_activities": 31, "away_contacts": away, "idle_pauses": empty,
+            "automatic_returns": returns, "messages": total_messages, "answers": total_answers,
+            "editors": total_editors, "cancelled_lessons": 1, "diary_resets": 3}

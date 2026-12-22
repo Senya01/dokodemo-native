@@ -289,6 +289,23 @@ The motion test follows the actor from room entry, places it at the scene coordi
 
 Two exceptions keep this from being a playthrough of every row. For command 309 outside the room, the test sets up a seated pose using 306. In scenes 7, 13, 14 and 15, some previous-activity values never appear in the sampled transitions. For those rows it exercises the selector with the required value and runs the command independently from a standing pose. It never writes the previous-activity field into the actor.
 
+### Approaches after an activity
+
+The Jobs checks keep a copy of the actor after each activity. For the room they test its regular background. For each of the 19 other scenes they load the three background variants and ask GAME19 where a conversation would start. A character in range turns in place. Otherwise the test follows the motion from GAME17 until GAME18 releases it, checking every movement segment and the saved endpoint.
+
+| Companion | In range | Direct | Detour |
+| --- | ---: | ---: | ---: |
+| Toro | 2,571 | 1,631 | 183 |
+| Robo | 2,296 | 1,583 | 183 |
+| Usagi | 2,458 | 1,589 | 183 |
+| Inu | 2,451 | 1,619 | 189 |
+| Kaeru | 2,337 | 1,587 | 186 |
+| **Total** | **12,113** | **8,009** | **924** |
+
+A case represents one activity row and background. Rows can share endpoints. Scenes 1, 2, 3, 7, 9, 13 and 18 contain blocked links. The separate Kaeru check follows activities 533 and 538 in scene 3 and verifies the corner before the final approach.
+
+The native planner uses the 32 by 32 sample grid, visibility checks and deterministic path shortening. The original can add random samples and shorten the path with random choices. Those steps and exact travel timings remain unverified. These checks cover sampled finishes. They do not cover every interruption during motion.
+
 Run `ctest --test-dir <build> -C Release -R '^game-.*-scene-jobs$' --output-on-failure` with local media and `cold-room-actor-tests` built.
 
 ## Seasonal lighting at destinations
@@ -317,7 +334,15 @@ The outing menu for Robo, Usagi, Inu and Kaeru shuffles all 132 descriptor IDs i
 
 Run `ctest -C Release -R 'additional-outings$' --output-on-failure` for the other 13 destinations per companion. Each of these four tests creates two real first-day saves using the occupation and food lessons, then isolates one unlock flag at a time in memory. All 52 cases check cancellation, manual and automatic return, the learned spelling, reading and category after saving, and a cold menu. Eight of these cases also check the refusal message and the next home activity when the player taught an occupation instead of food. These tests cover 75 character and destination pairs together with the starting, roof and Toro routes. Earning the unlock flags, seasonal coverage and location-specific tasks are separate checks.
 
-## Local meeting menus
+## Conversations and local meetings
+
+### Thirty calls in one session
+
+**Long** follows each companion through 30 conversations. The test advances the room's calendar input by one minute per call and uses the first answer or closes the editor. It checks each return to activity, opens and cancels a separate lesson, saves, and loads in another process. All five runs reset the diary timer three times. The restart checks a greeting and access to the editor. The four companions other than Toro also check the saved memo.
+
+Kaeru accepted an invitation and took ten of the calls away from home. On call 23 a straight approach crossed an obstacle. The actor now walks via visible, passable points and signals arrival after reaching the final segment. The test tracks the automatic trip home separately from the player's requests. Robo had one pause with no eligible activity. Long accepts that pause only with an empty selection and no actor command. These are controlled input sequences on the first day.
+
+### Local friends menu
 
 The **Meet** column follows the three meeting modes through each companion's own dispatcher and dialogue. Previously four companions dropped the command when the menu closed. Toro omitted the farewell's contact increment from the next save.
 

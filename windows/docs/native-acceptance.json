@@ -127,7 +127,7 @@
             "gfx-actor",
             "room-activity"
           ],
-          "expect": "All five actors load, select every activity row under matching conditions, execute its command, report readiness and accept a repeat.",
+          "expect": "All five actors load, select every activity row under matching conditions, execute its command, report readiness and accept a repeat. From each finish, turn in place or reach the conversation point on every scene variant without crossing an obstacle.",
           "tests": [
             "game-room-actor",
             "game-toro-scene-jobs",
@@ -285,7 +285,7 @@
             "room-activity",
             "room-time"
           ],
-          "expect": "All five companions start activities, respond to timed invitations and resume. Repeat contacts, load from disk and cross midnight. Follow each companion from evening through sleep to a morning lesson and System save. Verify that the player can leave a sleeper alone and later start a conversation or lesson with the correct saved count.",
+          "expect": "All five companions start activities, respond to timed invitations and resume. Finish 30 conversations across 30 in-game minutes, cancel a lesson, check the saved counters and restart. Follow each companion through sleep and a morning lesson. Leave a sleeper alone, then start a conversation or lesson.",
           "tests": [
             "game-room-timed-actions",
             "game-post-profile",
@@ -299,6 +299,11 @@
             "game-usagi-room-continuity",
             "game-inu-room-continuity",
             "game-kaeru-room-continuity",
+            "game-toro-long-session",
+            "game-robo-long-session",
+            "game-usagi-long-session",
+            "game-inu-long-session",
+            "game-kaeru-long-session",
             "game-toro-room-night",
             "game-robo-room-night",
             "game-usagi-room-night",
