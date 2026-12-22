@@ -2153,6 +2153,8 @@ int main(int argc, char **argv) try {
         return CheckColdLocation(argv[1],argv[3]);
     if(argc==4 && std::string_view(argv[2])=="--session-location-lesson")
         return CheckLocationLesson(argv[1],argv[3]);
+    if(argc==4 && std::string_view(argv[2])=="--session-location-repeat")
+        return CheckLocationLesson(argv[1],argv[3],true);
     if(argc==5 && std::string_view(argv[2])=="--outing-lesson-save") {
         const unsigned actor=unsigned(std::stoul(argv[3]));
         const std::string_view category=argv[4];

@@ -1,6 +1,65 @@
+// Reload a completed lesson, return to the destination and offer the first
+// word again. The second lesson must update a trait without taking a new row.
+void RepeatAway(ResumeDayRoom& run, unsigned actor, unsigned scene, int location,
+                const std::string& display, unsigned place_ask, unsigned place_no) {
+    constexpr unsigned question[]{0xabe9,0xb6cb,0xab1c,0xb815,0xb4f1};
+    const auto& room=run.room;
+    const auto prev=room.activity_snapshot().serial;
+    auto tap=[&](unsigned input) { run.Step();run.Step(input);run.Step(); };
+    run.OpenMenu();tap(0x2000);
+    run.Until([&]{return room.conversation_snapshot().word_entry_interactive;},"No repeat editor");
+    tap(0x2000);run.Rest(4);
+    Require(room.teaching_snapshot().picking,"Repeat kana group");
+    tap(0x2000);tap(0x8000);tap(0x8000);
+    Require(room.teaching_snapshot().written=="\x82\xc8","Repeat editor did not select the same spelling");
+    tap(0x8000);
+    unsigned last=0;
+    bool answered=false,offered=false,declined=false;
+    for(unsigned t=0;t<7200;++t) {
+        const auto state=room.conversation_snapshot();
+        if(state.boundary_pc) throw std::runtime_error("Repeat boundary "+std::to_string(state.boundary_pc));
+        if(state.message_revealed && !state.message.empty() && state.message_pc!=last) {
+            last=state.message_pc;
+            if(last==place_ask) {
+                const auto word=state.message.find("\x82\xc8");
+                Require(answered && location!=163 && word!=std::string::npos &&
+                        state.message.find(display,word+2)!=std::string::npos,
+                        "Unexpected word or location during the second visit");
+            }
+            if(last==place_no) declined=true;
+        }
+        if(state.option_count) {
+            if(!answered) {
+                Require(last==question[actor] && state.option_count==3,"Missing repeat trait choices");
+                answered=true;
+            } else {
+                // 81A0 and its counterparts skip the offer when both arguments are the same row.
+                Require(last==place_ask && !offered && state.option_count==2,"Unexpected second visit prompt");
+                offered=true;
+                tap(0x40);
+            }
+            tap(0x2000);
+        } else run.Step();
+        const auto a=room.activity_snapshot();
+        if(!state.completed || !a.started_command || a.serial<=prev || a.remaining_ticks<=3) continue;
+        Require(answered && offered==(location!=163) && declined==offered && a.inputs.scene==scene &&
+                !room.teaching_snapshot().learned_serial,
+                "Unexpected new word or automatic return");
+        std::cout<<"Repeat actor "<<actor<<" question "<<std::hex<<question[actor]<<std::dec
+                 <<" row 163 answer 1 declined "<<declined<<" away ASC "<<*a.started_command<<std::endl;
+        run.OpenMenu();run.Key(0x40);run.Key(0x2000);
+        run.Until([&]{
+            const auto home=room.activity_snapshot();
+            return home.serial>a.serial && home.started_command && !home.inputs.scene;
+        },"Repeat did not return home",6400);
+        return;
+    }
+    throw std::runtime_error("No activity after repeating an existing spelling");
+}
+
 // Use the first unlocked destination. The words must be taught in the room
 // that owns the current location, with a different spelling for each answer.
-int CheckLocationLesson(const std::filesystem::path& game,const std::filesystem::path& input) {
+int CheckLocationLesson(const std::filesystem::path& game,const std::filesystem::path& input,bool repeat=false) {
     using namespace dokodemo::gameplay;
     const auto original=ReadRetailSlot(input);
     const auto saved=DecodeTestSlot(original);
@@ -34,8 +93,33 @@ int CheckLocationLesson(const std::filesystem::path& game,const std::filesystem:
             display=event.text.at(0);
         }
     }
-    std::cout<<"Actor "<<actor<<" scene "<<room.activity_snapshot().inputs.scene<<" location "<<location<<std::endl;
-    Require(idle(old,sites.scene) && location>=0 && location<163 && !display.empty(),"Missing location word");
+    std::cout<<(repeat?"Second visit actor ":"Actor ")<<actor<<" scene "<<room.activity_snapshot().inputs.scene
+             <<" location "<<location<<std::endl;
+    Require(idle(old,sites.scene) && location>=0 && location<(repeat?166:163) && !display.empty(),
+            "Missing location word");
+    if(repeat) {
+        const auto before=RoomSaveOwners::FromActorGraph(saved->actor);
+        const auto& original_row=before.dictionary.children.at(0).children.at(163).children.at(0).children;
+        Require(original_row.at(1).text=="\x82\xc8" && original_row.at(2).text==original_row.at(1).text &&
+                !(original_row.at(15).word&0x0fffffffu),"Unexpected prior word history");
+        const auto& original_place=before.dictionary.children.at(0).children.at(location).children.at(0).children;
+        Require(original_place.at(1).text==display,"Place spelling differs from the restored dictionary");
+        RepeatAway(*run,actor,sites.scene,location,display,sites.ask,sites.no);
+        const auto command=*room.activity_snapshot().started_command;
+        run->Save();
+        const auto updated=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
+        const auto after=RoomSaveOwners::FromActorGraph(updated->actor);
+        const auto& rows=after.dictionary.children.at(0).children;
+        const auto& row=rows.at(163).children.at(0).children;
+        const auto bits=row.at(15).word&0x0fffffffu;
+        Require(bits && !(bits&(bits-1)) && bits<(1u<<22) && row.at(1).text==original_row.at(1).text &&
+                row.at(2).text==original_row.at(2).text && row.at(7).word==original_row.at(7).word &&
+                row.at(8).word==original_row.at(8).word && !rows.at(166).children.at(0).children.at(0).word,
+                "Repeat changed the row or missed the trait");
+        Require(ReadRetailSlot(input)==original && run->saves==1,"Repeat changed the incoming slot");
+        std::cout<<"Repeat actor "<<actor<<" saved one trait "<<bits<<" home ASC "<<command<<std::endl;
+        return 0;
+    }
     std::string words[3];
     for(unsigned pass=0;pass<3;++pass) {
         const auto expected_scene=pass==2?0u:sites.scene;
@@ -127,6 +211,10 @@ int CheckColdLocation(const std::filesystem::path& game,const std::filesystem::p
     const auto actor=saved->profile.ReadProfile().actor;
     const auto& rows=owners.dictionary.children.at(0).children;
     const auto& group=rows.at(164).children.at(0).children.at(10);
+    const auto& trait=rows.at(163).children.at(0).children.at(15);
+    const unsigned bits=trait.word&0x0fffffffu;
+    Require(trait.word>>28==2 && bits && !(bits&(bits-1)) && bits<(1u<<22),
+            "The cold slot lost the repeated trait");
     Require(actor>=0 && actor<5 && group.word==0x20000000u &&
             !rows.at(163).children.at(0).children.at(10).word &&
             !rows.at(165).children.at(0).children.at(10).word &&
@@ -164,7 +252,7 @@ int CheckColdLocation(const std::filesystem::path& game,const std::filesystem::p
     },"The cold notebook did not resume control at home",6400);
     Require(ReadRetailSlot(input)==original && !std::filesystem::exists(game/"savedata"),
             "The restored notebook modified a save");
-    std::cout<<"Actor "<<actor<<" cold location "<<place<<" linked 164 memo 3 return "
+    std::cout<<"Actor "<<actor<<" cold location "<<place<<" linked 164 memo 3 trait "<<bits<<" return "
              <<*run->room.activity_snapshot().started_command<<'\n';
     return 0;
 }

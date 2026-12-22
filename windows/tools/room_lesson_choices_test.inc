@@ -1,3 +1,77 @@
+// The lookup uses spelling. A different proposed reading must not replace
+// the stored one. A new spelling with the same reading needs its own row.
+enum class AnotherWord { agree,disagree,explain_yes,explain_no,homophone };
+void RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
+                  const recovered::PackageView& font,unsigned actor,AnotherWord choice) {
+    constexpr unsigned question[]{0xabe9,0xb6cb,0xab1c,0xb815,0xb4f1};
+    constexpr unsigned registered[]{0x466d,0x468e,0x9695,0x4597,0x4568};
+    constexpr unsigned closing[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
+    const std::string kana="\x82\xc8",kanji="\x96\xbc";
+    const bool distinct=choice==AnotherWord::homophone;
+    const bool explain=choice==AnotherWord::explain_yes || choice==AnotherWord::explain_no;
+    const bool positive=choice==AnotherWord::agree || choice==AnotherWord::explain_yes;
+    const auto& words=talk.vocabulary();
+    const int kind=words.FieldInt(163,7),detail=words.FieldInt(163,8),relation=words.FieldInt(163,12);
+    Check(talk.BeginTeaching() && !talk.BeginTeaching(),"Repeat lesson owner");
+    unsigned editors=0,previous=0,questions=0,last=0;
+    bool answered=false;
+    for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
+        if(!body.Advance()) throw std::runtime_error(body.error());
+        if(auto bound=talk.random_requested()) {
+            Check(*bound>0,"Invalid repeated lesson draw");
+            talk.SupplyRandom(0);
+        }
+        if(talk.word_entry_requested()) {
+            Check(++editors==1,"Unexpected second editor for an existing word");
+            talk.FinishWordEntry(distinct ? kanji : kana,choice==AnotherWord::disagree ? kana+kana : kana);
+        }
+        if(!talk.answer_visible()) answered=false;
+        unsigned buttons=0;
+        if(talk.answer_interactive() && !answered && !previous) {
+            unsigned option=1;
+            if(distinct) {
+                if(!questions) {
+                    Check(talk.answer_options().size()==19,"No new category for a different spelling");
+                    option=17;
+                }
+            } else {
+                option=explain && !questions ? 3 : (positive ? 1 : 2);
+                Check(last==question[actor] && talk.answer_options().size()==(questions?2u:3u),
+                      "Missing trait question or explanation");
+            }
+            if(talk.answer_cursor()+1!=option) buttons=0x40;
+            else {
+                buttons=0x2000;
+                answered=true;
+                ++questions;
+            }
+        }
+        talk.Step(buttons,true,body.command_ready(),&font);
+        previous=buttons;
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Existing word frontier "+std::to_string(*pc));
+        if(buttons==0x2000) Check(talk.last_answer()>0,"Lost repeated word input");
+        if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported existing word motion");
+        body.SetMood(talk.mood());
+        last=talk.message_pc();
+    }
+    Check(talk.finished() && !talk.ordinary_active() && talk.ordinary_source_return() && editors==1 &&
+          talk.counted_contact()==distinct && last==(distinct?registered[actor]:closing[actor]),"Second lesson did not return");
+    Check(words.FindWritten(kana)==163 &&
+          words.FieldText(163,1)==kana && words.FieldText(163,2)==kana && words.FieldInt(163,7)==kind &&
+          words.FieldInt(163,8)==detail && words.FieldInt(163,12)==relation,
+          "The existing word changed identity or classification");
+    if(distinct) {
+        Check(questions>=3 && talk.learned_word_serial()==2 && talk.learned_word_row()==164 &&
+              words.FindWritten(kanji)==164 && words.FieldText(164,2)==kana &&
+              words.FieldInt(164,7)==65536 && !words.FieldInt(163,15),"No separate homophone row");
+    } else {
+        Check(questions==(explain?2u:1u) && talk.learned_word_serial()==1 && !words.HasField(164,0) &&
+              words.FieldInt(163,15)==1 && words.FieldInt(163,14)==int(positive),
+              "Wrong repeated word trait or response");
+    }
+}
+
 // Keep the clock and dictionary fixed. Drive each category once, then replay
 // its real answer history to take every other choice at each new question.
 // A repeated menu falls back to its first choice so redo paths terminate.
@@ -12,7 +86,7 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
         {8192,2,4}, {8192,8,3}, {16384,0,3}, {32768,24,5}, {65536,0,3}, {131072,0,3},
         {1,18,8},
     };
-    unsigned failures=0,passed=0,primaries=0,alternatives=0,total_answers=0;
+    unsigned failures=0,passed=0,primaries=0,alternatives=0,total_answers=0,repeated=0,homophones=0;
     for (unsigned choice=1;choice<=std::size(expected);++choice) {
         std::set<std::pair<unsigned,std::vector<std::string>>> visited;
         std::vector<Answers> pending{{choice-1}};
@@ -79,6 +153,11 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
                     Check(played.size()==want.answers && editors==(choice==19?2u:1u) && selected==editors &&
                           words.FieldInt(*row,7)==want.kind && words.FieldInt(*row,8)==want.detail &&
                           (words.FieldInt(*row,12)&6),"Category, subtype or response differed");
+                    for(auto response:{AnotherWord::agree,AnotherWord::disagree,AnotherWord::explain_yes,
+                                       AnotherWord::explain_no,AnotherWord::homophone}) {
+                        RepeatLesson(talk,body,font,species,response);
+                        if(response==AnotherWord::homophone) ++homophones; else ++repeated;
+                    }
                     ++primaries;
                 } else ++alternatives;
                 ++passed;
@@ -95,6 +174,8 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
     }
     std::cout<<"Actor "<<species<<" completed lessons "<<primaries<<" alternatives "<<alternatives
              <<" paths "<<passed<<" answers "<<total_answers<<" errors "<<failures<<std::endl;
-    Check(!failures && primaries==19 && alternatives==614 && passed==primaries+alternatives && total_answers==5496,
+    std::cout<<"Actor "<<species<<" repeat lessons "<<repeated<<" homophones "<<homophones<<std::endl;
+    Check(!failures && primaries==19 && alternatives==614 && passed==primaries+alternatives && total_answers==5496 &&
+          repeated==76 && homophones==19,
           "Incomplete teaching choices");
 }

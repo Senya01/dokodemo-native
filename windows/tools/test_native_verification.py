@@ -113,14 +113,23 @@ class JournalTests(unittest.TestCase):
             "Location lesson 164 accepted 1 reply 43ee away ASC 409\n"
             "Home lesson 165 without location ASC 345\n"
             "Actor 3 location 4 group 0 saved with row 164 only\n"
-            "Actor 3 cold location 4 linked 164 memo 3 return 396\n"
-            "Actor 3 location lessons verified in three processes with two six-file transfers")
+            "Second visit actor 3 scene 16 location 165\n"
+            "Repeat actor 3 question b815 row 163 answer 1 declined 1 away ASC 376\n"
+            "Repeat actor 3 saved one trait 2048 home ASC 372\n"
+            "Actor 3 cold location 4 linked 164 memo 3 trait 2048 return 396\n"
+            "Actor 3 location lessons verified in four processes with three six-file transfers")
         name = "game-inu-location-lesson"
         self.assertEqual(measurements(name, log)["location_row"], 4)
+        same = log.replace("location 165", "location 163").replace("declined 1", "declined 0")
+        self.assertEqual(measurements(name, same)["repeat_place"], 163)
+        self.assertEqual(measurements(name, same)["trait_mask"], 2048)
         for before, after in (("3 scene", "4 scene"), ("scene 16", "scene 12"), ("4437", "43ee"),
                               ("location 4", "location 163"), ("accepted 1", "accepted 0"),
                               ("Home lesson 165", "Home lesson 164"), ("return 396", "return 0"),
-                              ("cold location 4", "cold location 5"), ("row 164 only", "row 163 only")):
+                              ("cold location 4", "cold location 5"), ("row 164 only", "row 163 only"),
+                              ("2048 return", "1 return"), ("2048", "0"), ("2048", "2049"), ("2048", "4194304"),
+                              ("b815", "abe9"), ("declined 1", "declined 0"), ("location 165", "location 166"),
+                              ("row 163 answer", "row 164 answer"), ("ASC 372", "ASC 0"), ("ASC 905", "ASC")):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after))
         for bad in (log + "\n" + log, "\n".join(reversed(log.splitlines())), ""):
@@ -220,11 +229,14 @@ class JournalTests(unittest.TestCase):
 
     def test_lesson_paths_require_all_answers_from_the_selected_actor(self):
         name = "game-kaeru-lesson-categories"
-        log = "Actor 4 completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0"
+        log = ("Actor 4 completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0\n"
+               "Actor 4 repeat lessons 76 homophones 19")
         self.assertEqual(measurements(name, log)["paths"], 633)
+        self.assertEqual(measurements(name, log)["repeats"], 76)
         for bad in (log.replace("Actor 4", "Actor 1"), log.replace("19", "18"), log.replace("614", "0"),
                     log.replace("633", "632"), log.replace("5496", "5495"), log.replace("errors 0", "errors 1"),
-                    log + "\n" + log, ""):
+                    log.splitlines()[0], log.replace("76", "75"), log.replace("homophones 19", "homophones 18"),
+                    log.replace("4 repeat", "2 repeat"), log + "\n" + log, ""):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 

@@ -187,8 +187,17 @@ def named_actor_entries(species, instructions, bits):
 
 
 def robo_room_blocks(bits, instructions):
+    # Free lessons on an existing spelling follow a separate word check.
+    # Include the target of 8B38 and the three checks it calls before
+    # handing control back to the existing category and question code.
+    repeat = ((0x8b38, 2, 0x8a01), (0x8a0e, 2, 0x8992),
+              (0x8a25, 3, 0x88e0), (0x8a3a, 3, 0x4452))
+    for pc, argc, target in repeat:
+        require(bits[28+pc:28+pc+5] == bytes((0x20, argc)) + target.to_bytes(3, "little"),
+                "Unexpected ROBO repeat lesson call")
     return named_room_blocks(bits, instructions,
         (*ROBO_INTRO_BLOCKS, *ROBO_CONTACT_BLOCKS, *ROBO_LESSON_BLOCKS,
+         *(target for _, _, target in repeat),
          *ROBO_PENULTIMATE_BLOCKS, *ROBO_FINAL_DAY_BLOCKS, *ROBO_EXTENSION_BLOCKS,
          *sorted(category_entries("ROBO", instructions, bits) |
                  location_lesson_entries("ROBO", instructions, bits))))

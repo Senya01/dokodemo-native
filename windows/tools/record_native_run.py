@@ -206,26 +206,37 @@ def rumor_measurements(name, output):
 
 def location_measurements(name, output):
     actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
-    scene, no, yes = ((12, "451c", "44d0"), (19, "4555", "4511"), (3, "4528", "44e1"),
-                      (16, "4437", "43ee"), (11, "43f6", "43ad"))[actor]
-    lines = [line for line in output.splitlines()
-             if line.startswith(("Actor ", "Location lesson ", "Home lesson "))]
-    require(len(lines) == 7, f"Missing or repeated location lesson for {name}")
+    scene, no, yes, trait = ((12, "451c", "44d0", "abe9"), (19, "4555", "4511", "b6cb"),
+                             (3, "4528", "44e1", "ab1c"), (16, "4437", "43ee", "b815"),
+                             (11, "43f6", "43ad", "b4f1"))[actor]
+    lines = [line for line in output.splitlines() if line.startswith(
+        ("Actor ", "Location lesson ", "Home lesson ", "Repeat actor ", "Second visit actor "))]
+    require(len(lines) == 10, f"Missing or repeated location lesson for {name}")
     start = re.fullmatch(rf"Actor {actor} scene {scene} location (\d+)", lines[0])
-    require(start and int(start[1]) < 163, f"Wrong destination or source row for {name}")
-    place = int(start[1])
+    again = re.fullmatch(rf"Second visit actor {actor} scene {scene} location (\d+)", lines[5])
+    require(start and int(start[1]) < 163 and again and int(again[1]) < 166,
+            f"Wrong destination or source row for {name}")
+    place, second = int(start[1]), int(again[1])
+    saved = re.fullmatch(rf"Repeat actor {actor} saved one trait (\d+) home ASC [1-9]\d*", lines[7])
+    require(saved, f"Missing repeated lesson save for {name}")
+    bits = int(saved[1])
+    require(0 < bits < 1 << 22 and bits.bit_count() == 1, f"Unexpected trait mask for {name}")
     expected = [
-        f"Location lesson 163 accepted 0 reply {no} away ASC",
-        f"Location lesson 164 accepted 1 reply {yes} away ASC",
-        "Home lesson 165 without location ASC",
+        rf"Location lesson 163 accepted 0 reply {no} away ASC [1-9]\d*",
+        rf"Location lesson 164 accepted 1 reply {yes} away ASC [1-9]\d*",
+        r"Home lesson 165 without location ASC [1-9]\d*",
         f"Actor {actor} location {place} group 0 saved with row 164 only",
-        f"Actor {actor} cold location {place} linked 164 memo 3 return",
-        f"Actor {actor} location lessons verified in three processes with two six-file transfers",
+        again[0],
+        rf"Repeat actor {actor} question {trait} row 163 answer 1 declined {int(second != 163)} away ASC [1-9]\d*",
+        saved[0],
+        rf"Actor {actor} cold location {place} linked 164 memo 3 trait {bits} return [1-9]\d*",
+        f"Actor {actor} location lessons verified in four processes with three six-file transfers",
     ]
-    actual = [re.sub(r" (ASC|return) [1-9]\d*$", r" \1", line) for line in lines[1:]]
-    require(actual == expected, f"Unverified location choice, return or cold word for {name}")
+    require(all(re.fullmatch(pattern, line) for pattern, line in zip(expected, lines[1:])),
+            f"Unverified location choice, return or cold word for {name}")
     return {"site": scene, "location_row": place, "away_lessons": 2, "linked": 1,
-            "home_lessons": 1, "cold_entries": 3, "saved_slots": 2}
+            "home_lessons": 1, "cold_entries": 3, "saved_slots": 3,
+            "repeat_place": second, "repeat_row": 163, "trait_mask": bits}
 
 
 def gift_measurements(name, output):
@@ -331,11 +342,13 @@ def measurements(name, output):
                 "cold_menus": len(cold), "refusals": len(refused)}
     if name.endswith("-lesson-categories"):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
-        rows = re.findall(r"^Actor (\d+) completed lessons (\d+) alternatives (\d+) paths (\d+) "
-                          r"answers (\d+) errors (\d+)$", output, re.MULTILINE)
-        require(rows == [(str(actor), "19", "614", "633", "5496", "0")],
-                f"Missing or incomplete lesson paths for {name}")
-        return {"categories": 18, "redo": 1, "alternatives": 614, "paths": 633, "answers": 5496}
+        rows = [line for line in output.splitlines() if line.startswith("Actor ")]
+        require(rows == [
+            f"Actor {actor} completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0",
+            f"Actor {actor} repeat lessons 76 homophones 19",
+        ], f"Missing or incomplete lesson paths for {name}")
+        return {"categories": 18, "redo": 1, "alternatives": 614, "paths": 633, "answers": 5496,
+                "repeats": 76, "homophones": 19}
     if name.endswith(("-room-wake", "-sleep-replies")):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         if name.endswith("-sleep-replies"):

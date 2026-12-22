@@ -182,8 +182,10 @@ and a full bag. These checks cover one destination and two rewards.
 The **Place** column covers all five companions. Rebuild the local media with the current packer and run `ctest -C Release -R "location-lesson$" --output-on-failure` in the silent test environment.
 
 * Each test starts from a System save created before the first lesson. Travel uses the companion's original unlocked destination. The question must display both the new spelling and the word chosen for that location.
-* Decline the association for the first word and accept it for the second. Return home, teach a third word and save again. The saved relation must include just the existing location word and the second lesson. A fresh process reads only the resulting six files, opens the notebook and checks all three spellings and readings before resuming activity.
-* This checks the initial trip for each companion. Other destinations, larger groups and later changes to the dictionary need separate checks.
+* Decline the association for the first word and accept it for the second. Return home, teach a third word and save again. The saved relation must include just the existing location word and the second lesson.
+* Send only those six files to a new process. Visit the destination again and teach the first word once more. This time the companion asks about a trait. If the destination uses a different word, decline the new association. If the two match, the question must be skipped.
+* Save and restart once more. The first entry must have gained one trait. Check the original group and the three notebook entries before resuming activity at home.
+* These tests cover two visits to the starting destination for each companion. Other destinations and larger groups need separate checks.
 
 ### Saved rumors
 
@@ -309,6 +311,8 @@ The **Wake** cells cover direct interaction. Run `ctest -C Release -R 'room-wake
 The **Dreams** cells exercise the three response tables for waking, dreaming and sleeping. They select each entry under two draw policies, check both draws that skip a reply and start one lesson per character. These component tests check the posture change, camera request, mood and return to the caller. The counts describe a fixed dictionary and calendar.
 
 The **Types** cells cover the 18 word categories and the option to enter another word. Rebuild the room media and run `ctest -C Release -R 'lesson-categories$' --output-on-failure` with silent mode enabled. Each actor uses its own lesson procedures and dictionary filters. The test supplies the same kana at the editor boundary, checks the primary category and subtype, then replays choices to explore a different answer at each new question. Every path checks the learned spelling, reading and return to the caller. The 633 paths per character use one fixed draw policy and coalesce repeated questions with the same message and options. Other words and combinations of earlier answers can expose more paths.
+
+Each of the 19 starting choices also has a second lesson. Four answers on a repeated spelling test agreement and disagreement, both directly and after asking for an explanation. The original reading and category must survive. Offering a new spelling with the same reading must produce a separate entry. These 95 cases per companion use the editor result directly. The **Place** checks enter the word again through the keyboard after a restart.
 
 ## Invitations after a long pause
 

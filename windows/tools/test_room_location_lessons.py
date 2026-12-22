@@ -24,8 +24,8 @@ def main():
     room, package = (p.resolve(strict=True) for p in (args.room, args.package))
     with TemporaryDirectory(prefix="location-lesson-", dir=package.parent) as directory:
         root = Path(directory)
-        initial, story, cold = (root / phase for phase in ("initial", "trip", "cold"))
-        for game in (initial, story, cold):
+        initial, story, repeat, cold = (root / phase for phase in ("initial", "trip", "repeat", "cold"))
+        for game in (initial, story, repeat, cold):
             shutil.copytree(package / "assets", game / "assets", copy_function=os.link)
         if args.toro:
             run(args.toro.resolve(strict=True), initial, "lesson", "before")
@@ -35,10 +35,12 @@ def main():
         before = copy_slot(initial, root / "input" / SLOT)
         run(room, story, "--session-location-lesson", before[1])
         after = copy_slot(story, root / "saved" / SLOT)
-        run(room, cold, "--session-location-cold", after[1])
-        for source, copy, receipt in (before, after):
+        run(room, repeat, "--session-location-repeat", after[1])
+        final = copy_slot(repeat, root / "updated" / SLOT)
+        run(room, cold, "--session-location-cold", final[1])
+        for source, copy, receipt in (before, after, final):
             require(receipt == snapshot(source) == snapshot(copy), "An input save changed")
-    print(f"Actor {args.actor} location lessons verified in three processes with two six-file transfers")
+    print(f"Actor {args.actor} location lessons verified in four processes with three six-file transfers")
 
 
 if __name__ == "__main__":

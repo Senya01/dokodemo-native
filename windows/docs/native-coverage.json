@@ -676,7 +676,7 @@
           "id": "words-learn",
           "status": "basic",
           "title": "Word lessons",
-          "detail": "Each companion can learn at home and on a trip. A word can be associated with the current destination. The Place column checks both answers, another home lesson and the three saved words on a fresh load.",
+          "detail": "All five companions can learn at home and away. Repeat a spelling to discuss a trait or enter a different spelling with the same reading to add a word. Place checks the saved trait, the link to the destination and three notebook entries after two visits.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_learned_word.cpp",
