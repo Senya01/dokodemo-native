@@ -106,6 +106,32 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_familiar_offers_distinguish_length_and_repeat_word_outcomes(self):
+        sizes = {1:"58554", 2:"58665", 3:"66566", 4:"875656", 5:"47865",
+                 6:"66665", 7:"54555", 8:"76556", 9:"86667", 10:"85666",
+                 11:"77777", 12:"75456", 13:"666666", 17:"65766", 18:"66556"}
+        offsets = (0,1,7,13,20,26,32,38,44,51,57,63,69,75,82,88,94,100,106)
+        reused = {3,13,17,22,24,29,40,41,45,46,53,55,65,70,73,75,76,100,102,109,110}
+        lines = []
+        for scene, group in sizes.items():
+            for key, limit in enumerate(group, offsets[scene]):
+                lines.append(f"Starting familiar actor 0 descriptor {key}")
+                lines.append(f"Familiar actor 0 scene {scene} descriptor {key} limit {limit} reuse {int(key in reused)}")
+        lines.append("Familiar actor 0 covered 77 offers in 418 paths")
+        name, log = "game-toro-familiar-trips", "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["offers"], result["paths"], result["second_editors"]), (77,418,56))
+        self.assertEqual((result["over_limit_stays"], result["maximum_length_visits"]), (71,6))
+        for before, after in (("actor 0", "actor 1"), ("limit 8", "limit 9"), ("reuse 0", "reuse 1"),
+                              ("scene 9 ", "scene 7 "), ("descriptor 1 ", "descriptor 3 "),
+                              ("covered 77", "covered 76"), ("418 paths", "417 paths")):
+            self.assertIn(before, log)
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+        for bad in ("", "\n".join(lines[2:]), "\n".join(lines[:2] + lines)):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_tour_keeps_the_same_words_and_accumulating_place_flags(self):
         order = ((1,1), (2,7), (3,13), (4,20), (5,26), (6,32), (8,44), (9,51),
                  (10,57), (11,63), (13,75), (17,100), (18,106), (7,38))

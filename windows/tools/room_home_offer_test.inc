@@ -74,12 +74,12 @@ struct CheckArrival {
 struct LearnVisit {
     unsigned answers,editors,row;
     bool arrived;
+    unsigned last;
 };
 
-LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                           const recovered::PackageView& font,recovered::RngNativeOwner& rng,
-                          unsigned id,unsigned branch,unsigned species,
-                          const std::string& word="\x82\xc8",unsigned expected_row=163) {
+                          unsigned id,unsigned species,const std::vector<std::string>& replies) {
     CheckArrival speech{arrival_sites[species]};
     OutboundChecks outbound{species};
     unsigned returned=0,editors=0,answers=0,last=0;
@@ -92,14 +92,14 @@ LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
         if(talk.message_revealed()) last=talk.message_pc();
         if(arrived) speech.Observe(talk,false);
         if(talk.word_entry_requested()) {
-            Check(++editors==1,"Multiple invitation editors");
-            const std::string kana=branch==1?"":word;
+            Check(editors<replies.size(),"Unexpected invitation editor");
+            const auto& kana=replies[editors++];
             talk.FinishWordEntry(kana,kana);
         }
         unsigned keys=0;
         if(!talk.answer_visible()) answered=false;
         if(talk.answer_interactive() && !answered && !held) {
-            unsigned option=!answers && !branch?2:1;
+            unsigned option=!answers && replies.empty()?2:1;
             if(talk.answer_cursor()+1!=option) keys=0x40;
             else {
                 ++answers;
@@ -124,12 +124,23 @@ LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
     outbound.Complete(arrived);
     if(arrived) speech.Complete(false);
     const auto row=talk.learned_word_row().value_or(0);
-    Check(last && talk.finished() && returned==1 && talk.ordinary_source_return(),
+    Check(last && editors==replies.size() && talk.finished() && returned==1 && talk.ordinary_source_return(),
           "Missing final invitation receipt");
+    return {answers,editors,row,arrived,last};
+}
+
+LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+                          const recovered::PackageView& font,recovered::RngNativeOwner& rng,
+                          unsigned id,unsigned branch,unsigned species,
+                          const std::string& word="\x82\xc8",unsigned expected_row=163) {
+    std::vector<std::string> replies;
+    if(branch) replies.push_back(branch==1?"":word);
+    const auto response=PlayInvitation(talk,body,font,rng,id,species,replies);
+    const auto [answers,editors,row,arrived,last]=response;
     Check(editors==unsigned(branch!=0) && arrived==(branch==2) &&
           (arrived ? answers>1 && row==expected_row : answers==1 && !row),
           "Unexpected invitation response");
-    return {answers,editors,row,arrived};
+    return response;
 }
 
 // Check first refusal, cancelling the keyboard and accepting the full lesson
@@ -142,7 +153,7 @@ void CheckHomeOffers(const gameplay::RoomTalkState& room, const gameplay::ColdRo
         rng.ApplyInitializerTimeT32(0,2,"component first outing invitation");
         const auto id=talk.SelectHomeInvitation(mode,0,rng);
         auto body=actor;
-        const auto [answers,editors,row,arrived]=DriveHomeOffer(talk,body,font,rng,id,branch,species);
+        const auto [answers,editors,row,arrived,last]=DriveHomeOffer(talk,body,font,rng,id,branch,species);
         std::cout<<"Offer actor "<<species<<" mode "<<mode<<" branch "<<branch<<" destination "<<id
                  <<" answers "<<answers<<" editors "<<editors<<" visited "<<arrived<<" word "<<row<<std::endl;
     }
@@ -245,11 +256,15 @@ void CheckFamiliarSelection(gameplay::RoomTalkState& talk,unsigned actor) {
     }
 }
 
-template<typename Initialize>
-void CheckCumulativeTrips(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
-                          const recovered::PackageView& font,unsigned actor,const Initialize& initialize) {
+struct LearnedPlaces {
+    std::vector<std::string> words;
+    VisitList places;
+    unsigned mask;
+};
+
+LearnedPlaces VisitAllPlaces(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+                            const recovered::PackageView& font,unsigned actor,recovered::RngNativeOwner& rng) {
     using namespace invitation_cases;
-    recovered::RngNativeOwner rng;
     rng.ApplyInitializerTimeT32(168,1,"successive trips with one dictionary");
     unsigned flags=0x20000000u | (1u<<initial[actor]);
     std::vector<std::string> learned;
@@ -287,6 +302,14 @@ void CheckCumulativeTrips(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
         }
     }
     Check(learned.size()==14,"Some destinations never opened");
+    return {std::move(learned),std::move(places_to_visit),flags};
+}
+
+template<typename Initialize>
+void CheckCumulativeTrips(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+                          const recovered::PackageView& font,unsigned actor,const Initialize& initialize) {
+    recovered::RngNativeOwner rng;
+    const auto [learned,places_to_visit,flags]=VisitAllPlaces(talk,body,font,actor,rng);
     gameplay::RoomTalkState restored;
     gameplay::ColdRoomActor fresh;
     initialize(restored,fresh,2,12);
@@ -303,7 +326,7 @@ void CheckCumulativeTrips(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
         restored.SetOutingEnvironment(false,false,period,0);
         VisitList open_now;
         for(const auto& item:places_to_visit)
-            if((open[item.second]&(1u<<period)) && (period==2 || item.second==7))
+            if((invitation_cases::open[item.second]&(1u<<period)) && (period==2 || item.second==7))
                 open_now.push_back(item);
         Check(open_now.size()==(period==2?13u:1u),"Incorrect itinerary");
         unsigned draws=0;

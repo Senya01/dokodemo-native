@@ -361,6 +361,10 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
                 "$<TARGET_FILE:room-talk-state-tests>" --trip-series "${actor_id}")
             set_tests_properties(game-${actor}-trip-series PROPERTIES LABELS "extended" TIMEOUT 900)
+            add_test(NAME game-${actor}-familiar-trips COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+                "$<TARGET_FILE:room-talk-state-tests>" --familiar-trips "${actor_id}")
+            set_tests_properties(game-${actor}-familiar-trips PROPERTIES LABELS "extended" TIMEOUT 900)
             add_test(NAME game-${actor}-place-revisits COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_home_offers.py"
                 "$<TARGET_FILE:post-profile-tests>" "$<TARGET_FILE:room-talk-state-tests>"

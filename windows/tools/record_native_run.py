@@ -284,6 +284,47 @@ def tour_measurements(name, output):
             "cancelled_menus": int(summary[1]), "known_options_across_periods": sum(pools)}
 
 
+def familiar_measurements(name, output):
+    """Keep title limits separate from the eight-character editor and the repeat-word question."""
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-familiar-trips" for a in actors}, f"Unknown travel actor in {name}")
+    actor = actors.index(name.split("-")[1])
+    places = earned_places(actor) | {(12,19,3,16,11)[actor]}
+    offers = {SCENE_START[k]+n: k for k in places for n in range(6 if k in (4,13) else 5)}
+    # Independent first-group length checks from the five destination lists.
+    # The other entries have a six-character title limit.
+    limits = {3: (114,), 4: (5,26,39,71),
+              5: (1,3,4,7,11,15,22,24,30,36,38,40,41,42,46,47,58,70,72,101,108,109),
+              7: (21,27,44,55,63,64,65,66,67,69,88,89,91,97,102),
+              8: (2,8,20,28,51,57,94)}
+    length = {entry: n for n, ids in limits.items() for entry in ids}
+    lines = iter(s for s in output.splitlines() if s.startswith(("Starting familiar ", "Familiar actor ")))
+    visited = set()
+    paths = reused = over = maximum = 0
+    for _ in offers:
+        start = re.fullmatch(rf"Starting familiar actor {actor} descriptor (\d+)", next(lines, ""))
+        require(start, f"Missing known invitation for {name}")
+        key = int(start[1])
+        require(key in offers and key not in visited, f"Unexpected or repeated known invitation in {name}")
+        visited.add(key)
+        limit = length.get(key, 6)
+        result = re.fullmatch(rf"Familiar actor {actor} scene {offers[key]} descriptor {key} "
+                              rf"limit {limit} reuse ([01])", next(lines, ""))
+        require(result, f"Wrong invitation or word length in {name}")
+        reuse = int(result[1])
+        reused += reuse
+        over += limit < 8
+        maximum += limit == 8
+        # Short word, exact limit, one over when possible, longest if distinct,
+        # then either reuse or the two alternatives at the second editor.
+        paths += 2 + (limit < 8) + (limit < 7) + (2 - reuse)
+    require(reused == (21,16,14,16,18)[actor] and
+            next(lines, "") == f"Familiar actor {actor} covered {len(offers)} offers in {paths} paths"
+            and not next(lines, None), f"Incomplete known-place outcomes for {name}")
+    return {"offers": len(offers), "paths": paths, "maximum_length_visits": maximum,
+            "over_limit_stays": over, "reused_words": reused, "second_editors": len(offers)-reused}
+
+
 def earned_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-earned-trips" for a in actors}, f"Unknown travel actor in {name}")
@@ -487,6 +528,8 @@ def measurements(name, output):
         return earned_measurements(name, output)
     if name.endswith("-trip-series"):
         return tour_measurements(name, output)
+    if name.endswith("-familiar-trips"):
+        return familiar_measurements(name, output)
     if name.endswith("-outing-gifts"):
         return gift_measurements(name, output)
     if name.endswith("-location-lesson"):

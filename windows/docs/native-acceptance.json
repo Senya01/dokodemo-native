@@ -972,7 +972,12 @@
             "game-robo-trip-series",
             "game-usagi-trip-series",
             "game-inu-trip-series",
-            "game-kaeru-trip-series"
+            "game-kaeru-trip-series",
+            "game-toro-familiar-trips",
+            "game-robo-familiar-trips",
+            "game-usagi-familiar-trips",
+            "game-inu-familiar-trips",
+            "game-kaeru-familiar-trips"
           ],
           "evidence": "Renderer checks use a prepared slot for Toro and isolate one unlock flag for alternate routes. Visit starts each place with a pre-lesson save, 19 contacts and a controlled draw stream. After a lesson, a second process visits that place from six saved files. Tour checks 14 consecutive invitations and another 14 menu trips after restoring the combined word and progress tables in memory."
         },

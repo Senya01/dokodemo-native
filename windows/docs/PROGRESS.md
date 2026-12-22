@@ -218,7 +218,15 @@ The **Tour** column runs `ctest -C Release -R "trip-series$" --output-on-failure
 
 A fresh dialogue controller receives the combined dictionary, questions, relationship counter, contact history and progress flags in memory. The test visits every earned place again using the shuffled menu. If none of the remaining places appears it cancels and reopens the menu. It checks all 14 spellings and readings, all 28 returns, the absence of further new places and the known-place choices in all six periods.
 
-Tour calls the invitation selector directly and acknowledges scene changes in the component. Visit checks the separate disk and rendering path. The familiar-place pool check measures selection only.
+Tour calls the invitation selector directly and acknowledges scene changes in the component. Visit checks the separate disk and rendering path. Tour measures selection of familiar places in all six periods.
+
+### Invitations to familiar places
+
+The **Known** column exercises 383 combinations of companion and invitation after learning all 14 additional places. The five tests use `ctest -C Release -R "familiar-trips$" --output-on-failure`. They restore the same dictionary and draw for each alternative. The input starts at the word editor's return to the script.
+
+* Each invitation accepts a short word and a word exactly as long as the destination allows. The limit ranges from three to eight characters. For shorter limits, the test also supplies one extra character and the longest legal editor input. The dictionary retains the new word even if the invitation ends at home.
+* The first learned word fits 85 invitation prompts. Those reuse the original entry. For the other 298, a second editor lets the player cancel or supply a replacement. Both answers are checked with the original spelling and reading still present.
+* Each trip requires the intended descriptor, word and scene, speech in both directions and the return home. The 2,092 cases cover these inputs and the first dialogue choices. The room timers, physical input and disk saves are separate checks.
 
 ### Saved rumors
 
