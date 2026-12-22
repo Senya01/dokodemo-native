@@ -418,6 +418,11 @@ private:
     struct NamedOutingMessage { unsigned site; std::string pattern; };
     enum class NamedOutingStage { inactive, menu, answer, depart, walk, prepared, prepare_return, scene_request, arrived, finish };
     NamedOutingStage named_outing_stage_=NamedOutingStage::inactive;
+    struct ArrivalCaller {
+        std::size_t depth, stack_size;
+        bool excursion;
+    };
+    std::optional<ArrivalCaller> named_arrival_;
     unsigned named_outing_departure_=0,named_outing_return_=0;
     std::optional<unsigned> named_outing_deadline_;
     std::array<NamedOutingMessage,3> named_outing_messages_{};

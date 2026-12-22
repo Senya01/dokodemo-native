@@ -1,3 +1,4 @@
+#include "room_arrival_checks.h"
 #include "gameplay/room_talk_state.h"
 #include "gameplay/cold_room_actor.h"
 #include "recovered/calendar_native.h"

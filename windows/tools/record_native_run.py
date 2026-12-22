@@ -263,13 +263,14 @@ def earned_measurements(name, output):
             require(expected.pop(key, None) == scene and (scene == 7) == (period == 4),
                     f"Unexpected or repeated place for {name}")
             require(re.fullmatch(rf"Earned actor {actor} descriptor {key} scene {scene} period {period} "
-                                 r"word 163 answers [3-8] visits 2 home 2", next(lines, "")),
-                    f"Missing lesson, revisit or return in {name}")
+                                 rf"word 163 answers [3-8] visits 2 home 2 phrase {int(key in (2, 20, 51))} lines 6",
+                                 next(lines, "")), f"Missing lesson, arrival speech, revisit or return in {name}")
         require(next(lines, "") == f"Availability actor {actor} period {period} entries {counts[period]}",
                 f"Incorrect invitation pool for {name}")
     require(not expected and next(lines, None) is None, f"Wrong invitation set for {name}")
     return {"places": len(places), "earned_options": 28, "manual_revisits": 28, "returns": 56,
-            "periods": len(counts), "eligible_options_across_periods": sum(counts)}
+            "periods": len(counts), "eligible_options_across_periods": sum(counts),
+            "trip_lines": 168, "first_visit_phrases": 3}
 
 
 def offer_measurements(name, output):
@@ -279,6 +280,7 @@ def offer_measurements(name, output):
     # the invitation or the displayed choices goes into the public proof.
     prefixes = ("Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
                 "Offer save actor ", "Restored invite actor ", "Invitation list actor ",
+                "Visible trip panels actor ", "Visible repeat panels actor ",
                 "Return visit actor ", "Evening actor ", f"Actor {actor} home offers ")
     lines = [line for line in output.splitlines() if line.startswith(prefixes)]
 
@@ -307,22 +309,26 @@ def offer_measurements(name, output):
     take(opener)
     take(rf"Descriptor {entry} scene {scene} row 163 label (?:[0-9a-f]{{2}})+")
     answers = take(rf"After offer 1 answers ([1-9]\d*) editors 1 entered {scene} ASC [1-9]\d*")
+    take(f"Visible trip panels actor {actor} descriptor {entry} arrival 2 home 1")
     flags |= 1 << scene
     timer = take(rf"Offer save actor {actor} scene {scene} count 1 delay (\d+) flags {flags} home ASC [1-9]\d*")
     require(int(answers[1]) > 1 and 120 <= int(timer[1]) < 480, f"Bad invitation answers or delay for {name}")
     take(f"Restored invite actor {actor} scene {scene} flags {flags} away 0")
     count = 1 if actor == 2 else 2
     take(f"Invitation list actor {actor} places {count}")
+    repeat = take(rf"Visible repeat panels actor {actor} descriptor ([1-9]\d*) arrival 2 home 1")
     if actor == 2:
         take("Evening actor 2 places 2 cancelled deferred 1 expired 1")
     follow = take(rf"Return visit actor {actor} place {scene} option ([12]) destination ([1-9]\d*) "
                   r"away ASC [1-9]\d* home ASC [1-9]\d*")
-    require(int(follow[1]) <= count and int(follow[2]) < 133, f"Bad return trip for {name}")
+    require(int(follow[1]) <= count and int(follow[2]) < 133 and follow[2] == repeat[1],
+            f"Bad return trip for {name}")
     take(f"Actor {actor} home offers verified with cancellation, acceptance and a cold return visit")
     require(not lines, f"Repeated home invitation event for {name}")
     return {"dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
             "new_scene": scene, "invitation_descriptor": entry, "answers": int(answers[1]),
-            "manual_descriptor": int(follow[2]), "cold_revisits": 1, "menu_places": count}
+            "manual_descriptor": int(follow[2]), "cold_revisits": 1, "menu_places": count,
+            "visible_lines": 6}
 
 
 def gift_measurements(name, output):

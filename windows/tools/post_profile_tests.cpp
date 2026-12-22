@@ -1,3 +1,4 @@
+#include "room_arrival_checks.h"
 #include "room_delivery_checks.h"
 #include "gameplay/boot_to_display.h"
 #include "game/verify_startup_room.h"

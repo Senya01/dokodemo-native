@@ -116,12 +116,14 @@ class JournalTests(unittest.TestCase):
                 for variant in (first, first+1):
                     lines.extend((f"Starting offer 0 period {period} descriptor {variant} scene {place}",
                                   f"Earned actor 0 descriptor {variant} scene {place} period {period} "
-                                  "word 163 answers 4 visits 2 home 2"))
+                                  f"word 163 answers 4 visits 2 home 2 phrase {int(variant in (2, 20, 51))} lines 6"))
             lines.append(f"Availability actor 0 period {period} entries {size}")
         name, log = "game-toro-earned-trips", "\n".join(lines)
         result = measurements(name, log)
         self.assertEqual((result["places"], result["earned_options"], result["returns"]), (14, 28, 56))
+        self.assertEqual((result["trip_lines"], result["first_visit_phrases"]), (168, 3))
         for before, after in (("actor 0", "actor 4"), ("scene 9 ", "scene 7 "), ("period 4 ", "period 3 "),
+                              ("phrase 0", "phrase 1"), ("phrase 1", "phrase 0"), ("lines 6", "lines 5"),
                               ("descriptor 39 ", "descriptor 38 "), ("visits 2", "visits 1"), ("home 2", "home 1"),
                               ("word 163", "word 0"), ("answers 4", "answers 1"), ("entries 18", "entries 20")):
             with self.assertRaises(ValueError):
@@ -141,16 +143,23 @@ class JournalTests(unittest.TestCase):
             "Offer save actor 2 scene 0 count 18 delay 5 flags 8 home ASC 334",
             start, "Descriptor 51 scene 9 row 163 label 4142",
             "After offer 1 answers 4 editors 1 entered 9 ASC 341",
+            "Visible trip panels actor 2 descriptor 51 arrival 2 home 1",
             "Offer save actor 2 scene 9 count 1 delay 130 flags 520 home ASC 342",
             "Restored invite actor 2 scene 9 flags 520 away 0",
-            "Invitation list actor 2 places 1", "Evening actor 2 places 2 cancelled deferred 1 expired 1",
+            "Invitation list actor 2 places 1",
+            "Visible repeat panels actor 2 descriptor 51 arrival 2 home 1",
+            "Evening actor 2 places 2 cancelled deferred 1 expired 1",
             "Return visit actor 2 place 9 option 1 destination 51 away ASC 341 home ASC 423",
             "Actor 2 home offers verified with cancellation, acceptance and a cold return visit"))
         name, log = "game-usagi-home-offers", "\n".join(lines)
         result = measurements(name, log)
         self.assertEqual((result["new_scene"], result["cold_revisits"]), (9, 1))
+        self.assertEqual(result["visible_lines"], 6)
         self.assertNotIn("4142", str(result))
         for before, after in (("destination 13", "destination 1"), ("branch 2", "branch 1"),
+                              ("arrival 2", "arrival 1"), ("home 1", "home 0"), ("Visible trip", "Dropped"),
+                              ("repeat panels actor 2 descriptor 51", "repeat panels actor 2 descriptor 52"),
+                              ("destination 51", "destination 52"),
                               ("count 18", "count 19"), ("row 163", "row 164"), ("delay 130", "delay 480"),
                               ("flags 520", "flags 512"), ("away 0", "away 4"), ("option 1", "option 2"),
                               ("Evening actor 2", "Other"), ("place 9", "place 8"), ("home ASC 423", "home ASC 0")):

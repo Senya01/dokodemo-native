@@ -8,13 +8,39 @@ std::string InvitationLabel(std::string_view label) {
     return out;
 }
 
+struct ArrivalPanels {
+    unsigned seen=0;
+
+    void Observe(const ResumeDayRoom& game,unsigned actor,unsigned id,bool home) {
+        const auto state=game.room.conversation_snapshot();
+        if(!state.message_revealed || state.message.empty()) return;
+        const auto& sites=arrival_sites[actor];
+        const auto expected=home ? sites.home : seen==0 ? sites.title :
+                            UsesArrivalPhrase(id)?sites.phrase:sites.description;
+        if(seen>=(home?1u:2u) || state.message_pc!=expected) return;
+        // Look at the completed 480x272 surface, excluding the row padding.
+        // A message can have finished revealing while the wipe is still open.
+        const auto offset=((game.frames-1)%2)*surface;
+        unsigned fill=0,edge=0,ink=0;
+        for(unsigned y=0;y<272;++y) for(unsigned x=0;x<480;++x) {
+            const auto* px=game.frame.data()+offset+4*(512*y+x);
+            const unsigned rgb=unsigned(px[0])<<16|unsigned(px[1])<<8|px[2];
+            if(rgb==0xfbf3bb) ++fill;
+            if(rgb==0xc79f2f) ++edge;
+            if(rgb==0x552f0d) ++ink;
+        }
+        if(fill>=7000 && edge>=1800 && ink>=100) ++seen;
+    }
+};
+
 struct OfferResponse {
     unsigned id=0,scene=0,row=0,word_count=0,answers=0,last=0;
     bool saw_offer=false,arrived=false;
     std::string spelling;
 };
 
-OfferResponse PlayHomeOffer(ContinuousRoom& game,unsigned script,bool accept) {
+OfferResponse PlayHomeOffer(ContinuousRoom& game,unsigned actor,unsigned script,bool accept) {
+    ArrivalPanels panels;
     auto& room=game.room;
     const auto old=room.activity_snapshot().serial;
     const auto serial=room.conversation_snapshot().serial+1;
@@ -28,6 +54,7 @@ OfferResponse PlayHomeOffer(ContinuousRoom& game,unsigned script,bool accept) {
         if(state.boundary_pc) throw std::runtime_error("Invitation boundary "+std::to_string(state.boundary_pc));
         if(state.serial!=serial) continue;
         if(state.topic_pc==script) result.saw_offer=true;
+        if(result.arrived) panels.Observe(game,actor,result.id,false);
         if(state.message_revealed && !state.message.empty() && state.message_pc!=result.last) {
             result.last=state.message_pc;
             std::cout<<"Visible "<<std::hex<<result.last<<std::dec<<std::endl;
@@ -76,8 +103,8 @@ OfferResponse PlayHomeOffer(ContinuousRoom& game,unsigned script,bool accept) {
             Require(state.topic_pc==script && result.word_count==1 && result.last && result.answers,
                     "Invitation missing its editor, response or return");
             Require(accept==result.arrived,"Invitation travel did not match the answer");
-            if(accept) Require(moves==std::vector<unsigned>({174,175}) && result.row==163,
-                               "Missing invitation motions or new word");
+            if(accept) Require(moves==std::vector<unsigned>({174,175}) && result.row==163 && panels.seen==2,
+                               "Missing invitation motions, new word or visible arrival lines");
         }
         game.Until([&]{
             const auto a=room.activity_snapshot();
@@ -123,17 +150,21 @@ int CheckHomeVisit(const std::filesystem::path& game,const std::filesystem::path
     for(unsigned contact=1;contact<=3;++contact) {
         run->Until([&]{return room.activity_snapshot().remaining_ticks>3;},"No pause at threshold");
         run->calendar[2]=contact;
-        result=PlayHomeOffer(*run,entry[actor],accept);
+        result=PlayHomeOffer(*run,actor,entry[actor],accept);
         if(result.saw_offer) break;
     }
     Require(room.conversation_snapshot().topic_pc==entry[actor],"Missing invitation");
     if(result.arrived) {
+        ArrivalPanels home_panels;
         const auto old=room.activity_snapshot().serial;
         run->OpenMenu();run->Key(0x40);run->Key(0x2000);
         run->Until([&]{
+            home_panels.Observe(*run,actor,result.id,true);
             const auto next=room.activity_snapshot();
             return next.serial>old && next.started_command && !next.inputs.scene;
         },"Missing manual return from invitation",6400);
+        Require(home_panels.seen==1,"Missing visible invitation return greeting");
+        std::cout<<"Visible trip panels actor "<<actor<<" descriptor "<<result.id<<" arrival 2 home 1"<<std::endl;
     }
     const auto home=*room.activity_snapshot().started_command;
     run->Save();
@@ -197,6 +228,7 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
             "New place missing from the manual list");
     if(index) run->Key(0x40);
     unsigned id=0,consumed=0;
+    ArrivalPanels arrival_panels,home_panels;
     const auto previous=room.activity_snapshot().serial;
     auto active=[&](unsigned serial,unsigned place){
         const auto next=room.activity_snapshot();
@@ -206,6 +238,7 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
         run->Step(tick==1?0x2000:0);
         const auto state=room.conversation_snapshot();
         Require(!state.boundary_pc,"Unfinished return visit");
+        if(consumed) arrival_panels.Observe(*run,actor,id,false);
         for(const auto& e:room.departure_events()) {
             auto field=[&](std::string_view name){
                 for(const auto& [key,value]:e.values) if(key==name) return unsigned(value);
@@ -225,7 +258,12 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
     const auto visit=*room.activity_snapshot().started_command;
     const auto prior=room.activity_snapshot().serial;
     run->OpenMenu();run->Key(0x40);run->Key(0x2000);
-    run->Until([&]{return active(prior,0);},"No home activity after the return visit",6400);
+    run->Until([&]{
+        home_panels.Observe(*run,actor,id,true);
+        return active(prior,0);
+    },"No home activity after the return visit",6400);
+    Require(arrival_panels.seen==2 && home_panels.seen==1,"Missing visible return visit speech");
+    std::cout<<"Visible repeat panels actor "<<actor<<" descriptor "<<id<<" arrival 2 home 1"<<std::endl;
     const auto home=*room.activity_snapshot().started_command;
     if(actor==2) {
         run->calendar[3]=20;

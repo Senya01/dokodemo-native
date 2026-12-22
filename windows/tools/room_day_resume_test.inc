@@ -244,7 +244,7 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
     bool arrived=false,handed_off=false,returned=false,home_control=false;
     unsigned model=0,away=0,away_serial=0;
     int arrival_minute=-1,deadline=-1;
-    std::vector<int> motions;
+    std::vector<int> motions,arrival_motions;
     std::string unavailable;
     bool saw_refusal=false,resumed_after_refusal=false;
     auto step=[&](unsigned key=0) {
@@ -261,7 +261,8 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
             if (name=="control" && field(event,"scene")==int(scene)) handed_off=true;
             if (name=="consumed" && field(event,"scene")==0) returned=true;
             if (name=="return" && field(event,"scene")==0) home_control=true;
-            if (name=="task") motions.push_back(field(event,"command"));
+            if (name=="task" && !handed_off)
+                (arrived?arrival_motions:motions).push_back(field(event,"command"));
             if (name=="outing-unavailable")
                 unavailable="; refused at "+std::to_string(field(event,"site"))+
                     ", activity "+std::to_string(field(event,"activity"))+
@@ -335,13 +336,21 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         model=away=away_serial=0;
         arrival_minute=deadline=-1;
         motions.clear();
+        arrival_motions.clear();
         unavailable.clear();
         open_outing();
         key(0x2000);
         until([&]{return handed_off && away;},"No active destination handoff and ASC");
         const auto image=Visible(run.frame,((run.frames-1)%2)*surface);
         Require(arrived && image.visible>1000,"Destination was not drawn");
-        if(named) Require(motions==std::vector<int>{174,175},"Wrong actor departure motion order");
+        if(named) {
+            Require(motions==std::vector<int>{174,175},"Wrong actor departure motion order");
+            if(arrival_motions!=std::vector<int>{186,188,190,191,178,79,40,74}) {
+                std::string actual;
+                for(int command:arrival_motions) actual+=' '+std::to_string(command);
+                throw std::runtime_error("Wrong actor arrival motion order"+actual);
+            }
+        }
         if(check_deadline)
             Require(arrival_minute>=0 && deadline-arrival_minute>=5 && deadline-arrival_minute<=10,
                     "Outing did not arm a return deadline 5 to 10 minutes after departure");

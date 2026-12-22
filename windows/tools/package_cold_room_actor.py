@@ -180,6 +180,15 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             require(at(preparation+0x33, "81 ae 00 20 01") and
                     at(preparation+0x3e, "81 af 00 20 01"), "Unknown actor outing motion")
             requests.update((174,175))
+            # The return trip uses the actor's 16-bit motion helper. ROBO's
+            # ordinary builtin-22 scan only sees short immediate commands.
+            transfer = GIFT_SOURCES[species].transfer
+            handler = script[preparation+0x38:preparation+0x3b]
+            for offset in (0x9c, 0xa7, 0xb2, 0xbd, 0xd6, 0xe1, 0xfb, 0x106, 0x115):
+                pc = transfer + offset
+                require(script[pc] == 0x81 and script[pc+3:pc+8] == b"\x20\x01" + handler,
+                        "Unexpected post-transfer motion for " + species)
+                requests.add(struct.unpack_from("<H", script, pc+1)[0])
             # Mood variants and the seated second controller share the room locomotion owner.
             requests.update((2, 3, 4, 6, 7, 8, 10, 11, 12, 13))
 

@@ -10,8 +10,8 @@ from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
 from package_room_teaching_category import category_entries, location_lesson_entries, prompted_lesson_entries
-from package_room_common_topic import (collect_named_contacts, gift_entries, named_contact_labels,
-                                      robo_hour_callbacks, script_text_fallback,
+from package_room_common_topic import (GIFT_SOURCES, collect_named_contacts, gift_entries, named_contact_labels,
+                                       robo_hour_callbacks, script_text_fallback,
                                        room_invitation, room_sleep_check, rumor_callbacks)
 
 
@@ -88,7 +88,7 @@ ROBO_FINAL_DAY_BLOCKS = (
     0x1f06, 0x2162, 0x2193, 0x5b42d, 0x5b6bc, 0x674e2, 0x67501, 0x6b69b, 0x6b729, 0x6b88b,
 )
 ROBO_EXTENSION_BLOCKS = (0x2a6e, 0x5b81e, 0x5bad9, 0x675a2, 0x6765c)
-ROBO_PHRASES = (0x24da, 0x24e6, 0x24fa, 0x2506, 0x2528)
+ROBO_PHRASES = (0x24c8, 0x24da, 0x24e6, 0x24fa, 0x2506, 0x2528)
 NAMED_INTROS = {
     "USAGI": (0x96a0, 0x63396, (
         0x123d, 0x128c, 0x2062, 0x2167, 0x22ec, 0x967f, 0x9e1e,
@@ -176,6 +176,26 @@ def check_room_contact(bits, h, species):
                 "Unexpected contact posture command for " + species)
 
 
+def arrival_entries(species, code):
+    """Keep the original post-transfer motions, waits and arrival branches."""
+    move = GIFT_SOURCES[species].transfer
+    arrival = move - 0x7b
+    require(code[move:move+2] == b"\x30\x02" and
+            code[move+0x92:move+0x98] == bytes.fromhex("9001008003c1") and
+            code[move+0x12c:move+0x132] == b"\x20\x01"+arrival.to_bytes(3, "little")+b"\x31" and
+            code[arrival:arrival+2] == b"\x30\x01" and code[arrival+0x6c] == 0xf5,
+            "Changed post-transfer continuation for " + species)
+    entries = {move, arrival}
+    for offset, prefix in ((0x23, b"\x21"), (0x31, b"\x20\x01"),
+                           (0x4a, b"\x20\x01"), (0x5c, b"\x20\x01")):
+        start = arrival + offset
+        at = start + len(prefix)
+        require(code[start:at] == prefix, "Missing arrival speech call for " + species)
+        entries.add(int.from_bytes(code[at:at+3], "little"))
+    require(len(entries)==6, "Unexpected arrival speech count for " + species)
+    return entries
+
+
 def home_visit_entries(species, bits, instructions):
     # Each companion has a separate pair of timed callers. The room handles
     # the initial descriptor choice and the final handoff to the outing actor.
@@ -211,6 +231,7 @@ def home_visit_entries(species, bits, instructions):
     require(len(entries) == 7, "Duplicate invitation helper for " + species)
     entries.update(prompted_lesson_entries(species, instructions, bits))
     entries.update(gift_entries(species, bits, instructions))
+    entries.update(arrival_entries(species, code))
     return entries
 
 

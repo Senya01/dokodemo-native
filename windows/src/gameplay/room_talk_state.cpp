@@ -1418,7 +1418,24 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
         phase_=Phase::outing_scene;
         return;
     }
-    case NamedOutingStage::arrived:
+    case NamedOutingStage::arrived: {
+        const auto transfer=gift_scripts[actor_number_].transfer;
+        if(code_.count(transfer) && !outing_inventory_) {
+            // GAME12 has been consumed and the scene owner has published the
+            // location and inventory. Resume at the mode check with both
+            // arguments. The script owns the motions, wipe and speech.
+            Require(!named_arrival_ && code_.count(transfer-0x7b) && outing_snapshot_,
+                    "Incomplete arrival script");
+            const int mode=excursion_?int(home_invitation_mode_):1;
+            named_arrival_=ArrivalCaller{callers_.size()+1,stack_.size(),excursion_};
+            named_outing_stage_=NamedOutingStage::inactive;
+            excursion_=true;
+            EnterProcedure(transfer+0x92,{{Kind::integer,int(outing_current_scene_)},{Kind::integer,mode}},
+                           false,false);
+            return;
+        }
+        // Earlier packs lack the continuation. A gift transfer (mode 3)
+        // leaves the next conversation to the inventory script.
         named_outing_stage_=NamedOutingStage::finish;
         if(!outing_returning_) {
             const auto& destination=*outing_snapshot_;
@@ -1426,6 +1443,7 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
                 StartMessage(indirect_topic_,{Kind::string,0,destination.title+"\n"+destination.description});
         }
         return;
+    }
     case NamedOutingStage::finish:
         // Both cancel and return can leave an earlier ASC in flight. Keep
         // ownership until it can actually accept the next ambient request.
@@ -1574,12 +1592,14 @@ bool RoomTalkState::FinishOutingScene(unsigned selector) {
             current.at(1)=selector ? roster->second.at(outing_snapshot_->destination) : Value{};
             current.at(3)=selector ? Value{Kind::string,0,outing_snapshot_->title} : Value{};
             current.at(4)=selector ? Value{Kind::string,0,outing_snapshot_->description} : Value{};
-            if(!selector) current.at(5)={};
+            current.at(5)=code_.count(gift_scripts[actor_number_].transfer) && !outing_inventory_
+                ? Value{Kind::truth,1} : Value{};
         }
         if(!selector) named_outing_deadline_.reset();
         if(calendar_minute_) StampContactLocation(*calendar_minute_);
         named_outing_stage_=NamedOutingStage::arrived;
-        outing_wipe_=true;
+        if(!code_.count(gift_scripts[actor_number_].transfer) || outing_inventory_)
+            outing_wipe_=true;
     }
     return true;
 }
@@ -1755,7 +1775,7 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
             vocabulary_.WriteNumber(ref.data,unsigned(ref.depth),value.kind==Kind::nil?std::nullopt:std::optional<int>(value.data));
         }
     }
-    else if((scheduled_room_event_ || outing_inventory_) && ref.kind==Kind::constant_ref &&
+    else if((scheduled_room_event_ || outing_inventory_ || named_arrival_) && ref.kind==Kind::constant_ref &&
             unsigned(ref.data)==(alternate_greeting_?alternate_greeting_->schedule.motion_cell:robo_greeting_?0x3ec9u:0x3df7u) &&
             value.kind==Kind::integer)
         outing_script_cells_[ref.data]=std::move(value);
@@ -3432,6 +3452,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::constant_ref,array.data,{},8});
             else if((excursion_ || scheduled_room_event_) && array.kind==Kind::constant_ref && array.data==0x243f)
                 stack_.push_back({Kind::global_element,0x243f,{},unsigned(index.data)});
+            else if(named_arrival_ && site==delivery.transfer-0x7b+0x6c &&
+                    array.kind==Kind::constant_ref && index.kind==Kind::integer && index.data==5 &&
+                    unsigned(array.data)==(actor_number_==1?0x2498u:alternate_greeting_->schedule.location_cell))
+                stack_.push_back({Kind::global_element,array.data,{},5});
             else if(actor_number_ && excursion_ && indirect_topic_==home_invitation_entries.at(actor_number_) &&
                     site==(actor_number_==1?0x20f4u:0x2109u) && array.kind==Kind::constant_ref &&
                     unsigned(array.data)==(actor_number_==1?0x2498u:alternate_greeting_->schedule.location_cell) &&
@@ -3862,7 +3886,16 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 break;
             }
             auto parent=std::move(callers_.back()); callers_.pop_back();
-            pc_=parent.resume; locals_=std::move(parent.locals); indirect_topic_=parent.indirect_topic; break;
+            pc_=parent.resume; locals_=std::move(parent.locals); indirect_topic_=parent.indirect_topic;
+            if(named_arrival_ && !executing_child_ && callers_.size()+1==named_arrival_->depth) {
+                Require(site==delivery.transfer+0x131 && stack_.size()==named_arrival_->stack_size,
+                        "Unexpected arrival caller");
+                excursion_=named_arrival_->excursion;
+                named_arrival_.reset();
+                named_outing_stage_=NamedOutingStage::finish;
+                return;
+            }
+            break;
         }
         case 0x40: {
             const auto offset=Pop();
