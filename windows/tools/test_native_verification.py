@@ -241,6 +241,10 @@ class JournalTests(unittest.TestCase):
                 f"Offer save actor 0 scene {scene} count 1 delay 200 flags {mask} home ASC 401",
                 f"Restored invite actor 0 scene {scene} flags {mask} away 0",
                 "Invitation list actor 0 places 2",
+                f"Starting conversation actor 0 place {scene} variant {entry+2} command 456",
+                "Contact 2 topic 7d43a last 7d617 messages 7 answers 2 editors 0 completed 1 frame 2000",
+                "After contact 2 activity 4 command 456",
+                f"Resumed destination {scene} actor 0 variant {entry+2} activity 4 command 456",
                 f"Visible repeat panels actor 0 descriptor {entry+2} arrival 2 home 1 walk 75 wipe 40 covered 47",
                 f"Return visit actor 0 place {scene} option 2 destination {entry+2} away ASC 456 home ASC 344",
                 f"Verified actor 0 earned scene {scene} through a six-file restart"))
@@ -249,8 +253,14 @@ class JournalTests(unittest.TestCase):
         result = measurements(name, log)
         self.assertEqual((result["places"], result["cold_revisits"], result["visible_lines"]), (14, 14, 84))
         self.assertEqual((result["departures"], result["covered_frames"]), (28, 14 * 95))
+        self.assertEqual((result["away_conversations"], result["messages"], result["answers"], result["editors"]),
+                         (14, 98, 28, 0))
         self.assertNotIn("4142", str(result))
         for before, after in (("draws 4", "draws 2048"), ("delay 200 flags", "delay 201 flags"),
+                              ("Resumed destination 3 ", "Resumed destination 4 "),
+                              ("completed 1", "completed 0"), ("messages 7", "messages 0"),
+                              ("After contact 2 activity 4", "After contact 2 activity 3"),
+                              ("away ASC 456", "away ASC 457"), ("variant 3 command", "variant 4 command"),
                               ("walk 75", "walk 60"), ("wipe 40", "wipe 39"), ("covered 47", "covered 0"),
                               ("scene 7 hour 20", "scene 7 hour 13"), ("row 163", "row 164"),
                               ("flags 4098 away", "flags 4096 away"), ("arrival 2", "arrival 1"),
@@ -259,7 +269,7 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after))
         wrong = log.replace("descriptor 3 arrival", "descriptor 7 arrival").replace("destination 3 ", "destination 7 ")
-        for bad in (wrong, "", "\n".join(events[11:]), "\n".join(events[:11] + events)):
+        for bad in (wrong, "", "\n".join(events[15:]), "\n".join(events[:15] + events)):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 

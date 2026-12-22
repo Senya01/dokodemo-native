@@ -1,17 +1,32 @@
+// Sample the completed colour surface, excluding the row padding. A message
+// can finish revealing before the wipe has uncovered its speech panel.
+bool SpeechPanelDrawn(const ResumeDayRoom& game) {
+    const auto offset=((game.frames-1)%2)*surface;
+    unsigned fill=0,edge=0,ink=0;
+    for(unsigned y=0;y<272;++y) for(unsigned x=0;x<480;++x) {
+        const auto* px=game.frame.data()+offset+4*(512*y+x);
+        const unsigned rgb=unsigned(px[0])<<16|unsigned(px[1])<<8|px[2];
+        if(rgb==0xfbf3bb) ++fill;
+        if(rgb==0xc79f2f) ++edge;
+        if(rgb==0x552f0d) ++ink;
+    }
+    return fill>=7000 && edge>=1800 && ink>=100;
+}
+
 // Start from a real System slot. Drive the normal room state machine, including
 // the actor and input gate. Only the cross-check of G59D4 changes an input cell.
 struct ContinuousRoom : ResumeDayRoom {
     using ResumeDayRoom::ResumeDayRoom;
     unsigned wake_prompts=0;
 
-    void Contact(bool lesson=false,bool sleeping=false) {
+    void Contact(bool lesson=false,bool sleeping=false,std::optional<unsigned> destination={}) {
         const auto activity=room.activity_snapshot().serial;
         const auto next=room.conversation_snapshot().serial+1;
         if (lesson) OpenMenu();
         Step();
         Step(0x2000);
         unsigned replies=0,messages=0,last_pc=0,editors=0,topic=0;
-        bool answered=false;
+        bool answered=false,shown=false;
         for (unsigned i=0;i<12000;++i) {
             Step();
             const auto state=room.conversation_snapshot();
@@ -25,6 +40,11 @@ struct ContinuousRoom : ResumeDayRoom {
             Require(state.serial==next && state.argument==unsigned(lesson),"Contact owner changed");
             // A declined script can select a new topic in this same contact.
             if (state.topic_pc) topic=state.topic_pc;
+            if (destination && !shown && state.topic_pc && state.message_revealed &&
+                state.message_pc && !state.displayed_lines.empty() && SpeechPanelDrawn(*this)) {
+                Require(room.activity_snapshot().inputs.scene==int(*destination),"Conversation moved to another scene");
+                shown=true;
+            }
             if (state.message_revealed && !state.message.empty() && state.message_pc!=last_pc) {
                 ++messages;
                 last_pc=state.message_pc;
@@ -49,6 +69,7 @@ struct ContinuousRoom : ResumeDayRoom {
                   << " completed " << state.completed << " frame " << frames << std::endl;
         Require(state.serial==next && state.completed && !state.running && topic,"Incomplete room conversation");
         Require(lesson ? editors==1 : messages!=0,"Contact did not display the requested content");
+        Require(!destination || shown,"No visible dialogue after selecting an away topic");
         Until([&]{
             const auto current=room.activity_snapshot();
             return current.serial>activity && current.started_command.has_value();

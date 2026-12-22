@@ -370,6 +370,8 @@ def offer_measurements(name, output):
                 "Visible trip panels actor ", "Visible repeat panels actor ",
                 "Return visit actor ", "Evening actor ", "Planned visit actor ", "Verified actor ",
                 f"Actor {actor} home offers ", f"Actor {actor} returned from ")
+    if name.endswith("-place-revisits"):
+        prefixes += ("Starting conversation actor ", "Contact 2 ", "After contact 2 ", "Resumed destination ")
     lines = [line for line in output.splitlines() if line.startswith(prefixes)]
 
     def take(pattern):
@@ -382,6 +384,7 @@ def offer_measurements(name, output):
         scenes = sorted(earned_places(actor))
         require(len(scenes) == 14 and start not in scenes, f"Unexpected place list in {name}")
         durations = []
+        conversations = []
         for kind in scenes:
             take(opener)
             hour = 20 if kind == 7 else 13
@@ -390,12 +393,15 @@ def offer_measurements(name, output):
             selected, delay, draws = map(int, plan.groups())
             require(SCENE_START[kind] <= selected < SCENE_START[kind]+2 and draws < 2048,
                     f"Unexpected offer plan in {name}")
-            *_, frames = accepted_visit(take, name, actor, start, kind, selected, delay)
+            *_, frames, conversation = accepted_visit(take, name, actor, start, kind, selected, delay)
+            conversations.append(conversation)
             durations.extend(frames)
             take(f"Verified actor {actor} earned scene {kind} through a six-file restart")
         take(f"Actor {actor} returned from 14 earned places after a restart")
         require(not lines, f"Repeated visit in {name}")
         return {"places": 14, "earned_visits": 14, "cold_revisits": 14, "home_returns": 28,
+                "away_conversations": len(conversations), "messages": sum(c[0] for c in conversations),
+                "answers": sum(c[1] for c in conversations), "editors": sum(c[2] for c in conversations),
                 "daytime_places": 13, "evening_places": 1, "visible_lines": 84,
                 "departures": len(durations), "covered_frames": sum(durations)}
 
@@ -416,7 +422,7 @@ def offer_measurements(name, output):
     take(r"After offer 1 answers 1 editors 1 entered 0 ASC [1-9]\d*")
     take(rf"Offer save actor {actor} scene 0 count 18 delay 5 flags {flags} home ASC [1-9]\d*")
     take(opener)
-    answers, manual, count, frames = accepted_visit(take, name, actor, start, scene, entry)
+    answers, manual, count, frames, _ = accepted_visit(take, name, actor, start, scene, entry)
     take(f"Actor {actor} home offers verified with cancellation, acceptance and a cold return visit")
     require(not lines, f"Repeated home invitation event for {name}")
     return {"dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
@@ -439,16 +445,26 @@ def accepted_visit(take, name, actor, start, scene, entry, delay=None):
     take(f"Restored invite actor {actor} scene {scene} flags {flags} away 0")
     count = 1 if actor == 2 and delay is None else 2
     take(f"Invitation list actor {actor} places {count}")
+    interaction = None
+    if delay is not None:
+        before = take(rf"Starting conversation actor {actor} place {scene} variant ([1-9]\d*) command ([1-9]\d*)")
+        speech = take(r"Contact 2 topic [1-9a-f][0-9a-f]* last [1-9a-f][0-9a-f]* messages ([1-9]\d*) "
+                      r"answers (\d+) editors (\d+) completed 1 frame [1-9]\d*")
+        after = take(r"After contact 2 activity ([1-9]\d*) command ([1-9]\d*)")
+        take(f"Resumed destination {scene} actor {actor} variant {before[1]} activity {after[1]} command {after[2]}")
+        interaction = tuple(map(int, speech.groups()))
     repeat = take(rf"Visible repeat panels actor {actor} descriptor ([1-9]\d*) arrival 2 home 1" + cover)
     if count == 1:
         take("Evening actor 2 places 2 cancelled deferred 1 expired 1")
     follow = take(rf"Return visit actor {actor} place {scene} option ([12]) destination ([1-9]\d*) "
-                  r"away ASC [1-9]\d* home ASC [1-9]\d*")
+                  r"away ASC ([1-9]\d*) home ASC [1-9]\d*")
     manual = int(follow[2])
+    if interaction is not None:
+        require(follow[2] == before[1] and follow[3] == before[2], f"Conversation changed the visit in {name}")
     require(int(follow[1]) <= count and SCENE_START[scene] <= manual < SCENE_START[scene+1]
             and follow[2] == repeat[1],
             f"Bad return trip for {name}")
-    return int(answers[1]), manual, count, (int(first[1]), int(repeat[2]))
+    return int(answers[1]), manual, count, (int(first[1]), int(repeat[2])), interaction
 
 
 def gift_measurements(name, output):

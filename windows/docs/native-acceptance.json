@@ -945,7 +945,7 @@
             "room-outing",
             "room-activity"
           ],
-          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary. Exercise both lesson offers for all 14 additional places. Earn each place in the room and revisit it after a restart.",
+          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary. Exercise both lesson offers for all 14 additional places. After a restart, revisit each earned place and complete a conversation there before going home.",
           "requires": [
             "roof-flow",
             "destination-media",

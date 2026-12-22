@@ -18,18 +18,7 @@ struct ArrivalPanels {
         const auto expected=home ? sites.home : seen==0 ? sites.title :
                             UsesArrivalPhrase(id)?sites.phrase:sites.description;
         if(seen>=(home?1u:2u) || state.message_pc!=expected) return;
-        // Look at the completed 480x272 surface, excluding the row padding.
-        // A message can have finished revealing while the wipe is still open.
-        const auto offset=((game.frames-1)%2)*surface;
-        unsigned fill=0,edge=0,ink=0;
-        for(unsigned y=0;y<272;++y) for(unsigned x=0;x<480;++x) {
-            const auto* px=game.frame.data()+offset+4*(512*y+x);
-            const unsigned rgb=unsigned(px[0])<<16|unsigned(px[1])<<8|px[2];
-            if(rgb==0xfbf3bb) ++fill;
-            if(rgb==0xc79f2f) ++edge;
-            if(rgb==0x552f0d) ++ink;
-        }
-        if(fill>=7000 && edge>=1800 && ink>=100) ++seen;
+        if(SpeechPanelDrawn(game)) ++seen;
     }
 };
 
@@ -252,7 +241,12 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
     Require(flags==((1u<<initial[actor]) | (1u<<scene)) && !away &&
             row.at(1).text=="\x82\xc8" && row.at(2).text==row.at(1).text &&
             !rows.at(164).children.at(0).children.at(0).word,"Stale invitation save");
-    auto run=std::make_unique<ResumeDayRoom>(game,*saved,saved->profile.SavedAt());
+    auto run=std::make_unique<ContinuousRoom>(game,*saved,saved->profile.SavedAt());
+    if(earned) {
+        run->keyboard=std::make_unique<TitleRenderer>();
+        std::string error;
+        Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing SOFTKEY for a conversation away from home");
+    }
     run->Start(1,1);
     auto& room=run->room;
     run->OpenMenu();run->Key(0x40);run->Key(0x2000);
@@ -300,6 +294,15 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
     Require(active(previous,scene) && consumed==1,"Missing new activity in the unlocked place");
     cover.Complete(actor);
     const auto visit=*room.activity_snapshot().started_command;
+    if(earned) {
+        const auto there=room.activity_snapshot().serial;
+        std::cout<<"Starting conversation actor "<<actor<<" place "<<scene<<" variant "<<id<<" command "<<visit<<std::endl;
+        run->Contact(false,false,scene);
+        Require(active(there,scene),"The conversation did not give control back at the destination");
+        const auto resumed=room.activity_snapshot();
+        std::cout<<"Resumed destination "<<scene<<" actor "<<actor<<" variant "<<id
+                 <<" activity "<<resumed.serial<<" command "<<*resumed.started_command<<std::endl;
+    }
     const auto prior=room.activity_snapshot().serial;
     run->OpenMenu();run->Key(0x40);run->Key(0x2000);
     run->Until([&]{
