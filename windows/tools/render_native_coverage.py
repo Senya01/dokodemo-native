@@ -25,7 +25,7 @@ def case_layout(tests):
         ("Letters", "room-letters"), ("Ending", "ending"), ("Answers", "answers"),
         ("Replies", "invitation-answers"), ("Dreams", "sleep-replies"), ("Trip", "home-offers"),
         ("Gift", "outing-gifts"), ("Unlock", "earned-trips"), ("Visit", "place-revisits"),
-        ("Tour", "trip-series"), ("Known", "familiar-trips"),
+        ("Tour", "trip-series"), ("Known", "familiar-trips"), ("Jobs", "scene-jobs"),
     ]
     actors = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")
     matrix, remaining = [], set(tests)

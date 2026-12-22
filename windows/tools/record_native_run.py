@@ -520,6 +520,38 @@ def gift_measurements(name, output):
             "two_note_frames": 50416, "cold_visits": 2}
 
 
+def activity_measurements(name, output):
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-scene-jobs" for a in actors}, f"Unknown activity case {name}")
+    actor = actors.index(name.split("-")[1])
+    total, commands, pairs = ((1523, 680, 1240), (1412, 687, 1135), (1472, 679, 1199),
+                              (1481, 679, 1200), (1430, 695, 1153))[actor]
+    lines = [line for line in output.splitlines() if line.startswith(("Activities actor ", "Activity table actor "))]
+    require(len(lines) == 21, f"Missing or repeated activity scene in {name}")
+    linked = seated = isolated = played = 0
+    for scene, line in enumerate(lines[:-1]):
+        match = re.fullmatch(rf"Activities actor {actor} scene {scene} rows (\d+) commands (\d+) "
+                             r"linked (\d+) seated (\d+) isolated (\d+)", line)
+        require(match, f"Expected scene {scene} in {name}")
+        rows, count, from_state, sitting, direct = map(int, match.groups())
+        # A controlled pose precedes 309. The other isolated rows have a +58
+        # condition which is checked separately from playing the command.
+        extra = 2 if actor in (1, 4) and scene == 15 else 0
+        require(0 < count <= rows and from_state > 0 and rows == from_state + sitting + direct
+                and sitting == int(scene != 0) and direct == {7: 4, 13: 1, 14: 14}.get(scene, extra),
+                f"Wrong activity state coverage for scene {scene} in {name}")
+        linked += from_state
+        seated += sitting
+        isolated += direct
+        played += count
+    require(linked + seated + isolated == total and played == pairs and
+            lines[-1] == f"Activity table actor {actor} selected {total} started {total} ready {total} "
+                         f"replayed {total} pairs {pairs} distinct {commands}", f"Unfinished activity table in {name}")
+    return {"scenes": 20, "selected_rows": total, "actor_ready": total, "repeat_starts": total,
+            "commands": commands, "scene_commands": pairs, "linked_rows": linked,
+            "seated_setups": seated, "isolated_commands_by_row": isolated}
+
+
 def solar_measurements(output):
     observed = [line for line in output.splitlines() if line.startswith("Solar ")]
     expected = ["Solar clock changeovers 12 minutes 10080"]
@@ -543,6 +575,8 @@ def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-destination-seasons":
         return solar_measurements(output)
+    if name.endswith("-scene-jobs"):
+        return activity_measurements(name, output)
     if name.endswith(("-home-offers", "-place-revisits")):
         return offer_measurements(name, output)
     if name.endswith("-earned-trips"):

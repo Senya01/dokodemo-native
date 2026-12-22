@@ -1,0 +1,221 @@
+// Test matching independently from playing the command. A row can have the
+// same command as its neighbour but a different predecessor or weight.
+namespace scene_jobs {
+using namespace dokodemo::gameplay;
+using Engine=dokodemo::recovered::RngNativeOwner;
+using Row=std::array<std::uint16_t,7>;
+using Roster=std::vector<Row>;
+using State=std::tuple<unsigned,unsigned,bool>;
+
+Roster ReadRows(const std::filesystem::path& directory,unsigned species) {
+    constexpr const char* names[]{"toro","robo","usagi","inu","kaeru"};
+    std::ifstream file(directory/(std::string(names[species])+"-room-activities.bin"),std::ios::binary);
+    file.seekg(4);
+    const auto word=[&] {
+        const auto lo=file.get(),hi=file.get();
+        Check(lo>=0 && hi>=0,"Missing selector input");
+        return std::uint16_t(lo+256*hi);
+    };
+    Roster roster(word());
+    Check(word()>0,"Invalid selector capacity");
+    for(auto& row:roster) for(auto& cell:row) cell=word();
+    Check(file.peek()==std::char_traits<char>::eof(),"Trailing selector bytes");
+    return roster;
+}
+
+int FirstBit(unsigned bits) {
+    Check(bits!=0,"Empty activity mask");
+    int n=0;
+    while(!(bits&(1u<<n))) ++n;
+    return n;
+}
+bool Eligible(const Row& r,unsigned scene,unsigned prev,unsigned posture,unsigned period,unsigned mood,bool flag) {
+    Check(posture<16 && period<6 && mood<6,"Invalid filter bit");
+    return r[0]==scene && r[2]==prev && (r[3]&(1u<<posture)) && (r[4]&(1u<<period)) &&
+           (r[5]&(1u<<mood)) && (r[6]&(1u<<flag));
+}
+
+void SelectRows(const Roster& roster,const RoomActivitySelector& selector,Engine& rng) {
+    std::set<unsigned> drawn;
+    Engine draws=rng;
+    for(unsigned index=0;index<roster.size();++index) {
+        if(drawn.count(index)) continue;
+        const auto& row=roster[index];
+        const int scene=row[0],prev=row[2],posture=FirstBit(row[3]);
+        const int period=FirstBit(row[4]),mood=FirstBit(row[5]),flag=FirstBit(row[6]);
+        Check(scene<20 && posture<8 && period<6 && mood<6 && flag<2,"Unrecognized selector input");
+        std::vector<std::uint16_t> expected;
+        for(unsigned j=0;j<roster.size();++j)
+            if(Eligible(roster[j],scene,prev,posture,period,mood,flag!=0))
+                expected.push_back(std::uint16_t(j));
+        const RoomActivityInputs input{true,scene,prev,posture,period,mood,flag!=0};
+        unsigned remaining=0;
+        for(const auto id:expected) remaining+=!drawn.count(id);
+        for(unsigned attempt=0;attempt<4096 && remaining;++attempt) {
+            draws.NextC3234(); // 134CE draws even on the first selection after cleanup.
+            Check(!expected.empty(),"Source row did not pass its own predicates");
+            const auto selected=expected.at(draws.NextC3234()%expected.size());
+            auto next=selector.Select(input,rng);
+            Check(next.rows==expected && next.selected_row==selected && next.effective_field58==prev &&
+                  next.command==roster[selected][1],"Changed selector order, draw or command");
+            if(drawn.insert(selected).second) --remaining;
+        }
+        Check(!remaining,"Missed a matching activity row");
+    }
+    Check(drawn.size()==roster.size(),"The selector skipped a row");
+    // A non-existent scene consumes only the precondition roll. Do this
+    // on a copy so the follow-up walk keeps its independent draw history.
+    Engine empty=rng;
+    auto nil=selector.Select({true,20,0,1,2,0,false},empty);
+    draws.NextC3234();
+    Check(nil.rows.empty() && !nil.selected_row && !nil.command &&
+          draws.Snapshot().seed==empty.Snapshot().seed,"Empty activity selection consumed a choice");
+}
+
+struct Node {
+    ColdRoomActor actor;
+    bool tv;
+    State key() const { return {actor.source_field58(),actor.source_field50(),tv}; }
+};
+void Update(Node& v) {
+    if(!v.actor.Advance()) throw std::runtime_error("Activity failed: "+v.actor.error());
+    if(auto flag=v.actor.game28_write()) v.tv=*flag!=0;
+}
+Node Play(Node v,unsigned id,unsigned pause) {
+    Check(v.actor.RequestActivity(id) && !v.actor.command_ready(),"Could not queue activity");
+    Check(!v.actor.RequestActivity(id),"A queued activity accepted a second reservation");
+    unsigned ready=0;
+    for(unsigned tick=1;tick<=8000;++tick) {
+        Update(v);
+        Check(v.actor.started_activity()==(tick==1?std::optional<unsigned>(id):std::nullopt),
+              "Activity start count");
+        if(!ready && v.actor.command_ready()) ready=tick;
+        if(ready && tick==ready+pause) {
+            // A new occurrence can repeat the last command, even when the
+            // actor has cleared the flag that originally ended the wait.
+            auto copy=v;
+            Check(copy.actor.RequestActivity(id) && !copy.actor.command_ready(),"Repeat did not reset readiness");
+            Update(copy);
+            Check(copy.actor.started_activity()==id,"Repeat never started");
+            return v;
+        }
+    }
+    throw std::runtime_error("Activity did not finish");
+}
+
+// A controlled selector match and a state observed after another activity
+// are different evidence. Keep the two counts separate on every scene.
+struct Summary {
+    unsigned linked=0, seated=0, isolated=0, pairs=0;
+    std::set<unsigned> commands;
+};
+void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
+          unsigned actor,unsigned scene,const Node& start,Summary& totals) {
+    std::deque<Node> states;
+    std::set<State> history{start.key()};
+    states.push_back(start);
+    std::set<unsigned> played,available,done;
+    for(const auto& row:rows) if(row[0]==scene) available.insert(row[1]);
+    while(!states.empty()){
+        Node v=std::move(states.front());
+        states.pop_front();
+        const auto [prev,posture,flag]=v.key();
+        const bool first=played.empty();
+        for(unsigned i=0;i<rows.size();++i) {
+            const auto& r=rows[i];
+            if(r[0]!=scene || done.count(i) || (r[2] && r[2]!=prev)) continue;
+            const auto period=FirstBit(r[4]),mood=FirstBit(r[5]);
+            if(!Eligible(r,scene,r[2],posture,period,mood,flag)) continue;
+            if(first && r[2]!=prev) continue;
+            const RoomActivityInputs input{first,int(scene),int(prev),int(posture),period,mood,flag};
+            bool found=false;
+            for(unsigned draw=0;draw<4096;++draw) {
+                auto selected=selector.Select(input,rng);
+                if(selected.selected_row!=i) continue;
+                Check(selected.command==r[1],"Mismatched command");
+                found=true;
+                break;
+            }
+            Check(found,"Failed to choose a reachable activity");
+            auto input_actor=v;
+            input_actor.actor.SetMood(mood);
+            try {
+                auto next=Play(std::move(input_actor),r[1],30+rng.NextC3234()%31);
+                if(history.insert(next.key()).second) states.push_back(std::move(next));
+                played.insert(r[1]);
+                done.insert(i);
+            } catch(const std::exception& e) {
+                throw std::runtime_error("Scene "+std::to_string(scene)+" row "+std::to_string(i)+
+                                         " command "+std::to_string(r[1])+" "+e.what());
+            }
+        }
+    }
+    const auto linked=done.size();
+    unsigned seated=0,isolated=0,total=0;
+    for(unsigned i=0;i<rows.size();++i) {
+        const auto& r=rows[i];
+        if(r[0]!=scene) continue;
+        ++total;
+        if(done.count(i)) continue;
+        // Outside the room, the seated pose required by 309 is absent
+        // from the ordinary walk above. Run 306 as a separate test setup.
+        Node v=start;
+        v.actor.SetMood(FirstBit(r[5]));
+        if(r[1]==309 && r[2]==0 && r[3]==8) {
+            v=Play(std::move(v),306,30);
+            Check(Eligible(r,scene,v.actor.source_field58(),v.actor.source_field50(),
+                           FirstBit(r[4]),FirstBit(r[5]),v.tv),"Invalid seated state");
+            ++seated;
+        } else {
+            // These rows depend on +58 values that this path does not
+            // produce. SelectRows checked their filter inputs separately.
+            // Exercise the motion from a real idle actor without editing +58.
+            Check((scene==7 && r[2]==62) || (scene==13 && r[2]==102) ||
+                  (scene==14 && (r[2]==116 || r[2]==117)) ||
+                  (scene==15 && (r[2]==121 || r[2]==122)), "New activity predecessor gap");
+            Check((r[3]&(1u<<v.actor.source_field50()))!=0,"Wrong initial pose for isolated activity");
+            ++isolated;
+        }
+        Play(std::move(v),r[1],30);
+        played.insert(r[1]);
+    }
+    Check(total && linked+seated+isolated==total && played==available,"Incomplete scene activities");
+    totals.linked+=unsigned(linked);
+    totals.seated+=seated;
+    totals.isolated+=isolated;
+    totals.pairs+=unsigned(played.size());
+    totals.commands.insert(played.begin(),played.end());
+    std::cout<<"Activities actor "<<actor<<" scene "<<scene<<" rows "<<total<<" commands "<<played.size()
+             <<" linked "<<linked<<" seated "<<seated<<" isolated "<<isolated<<'\n';
+}
+
+void Verify(const std::filesystem::path& game,unsigned species) {
+    Check(species<5,"Unknown companion");
+    const auto directory=game/"assets/game/post-profile";
+    RoomActivitySelector selector;
+    std::string error;
+    if(!selector.Load(directory,error,species)) throw std::runtime_error(error);
+    Engine rng;
+    rng.ImportCurrentState64(747,1,"Scene activity test");
+    const auto rows=ReadRows(directory,species);
+    SelectRows(rows,selector,rng);
+    Summary totals;
+    Node initial{};
+    if(!initial.actor.Load(game,species,2,error)) throw std::runtime_error(error);
+    initial.actor.EnterWithoutInvitation();
+    for(unsigned i=0;i<2500 && !initial.actor.entrance_finished();++i) Update(initial);
+    Check(initial.actor.entrance_finished() && initial.actor.command_ready(),"No idle actor after entry");
+    for(unsigned scene=0;scene<=19;++scene) {
+        Node v=initial;
+        OutingScene model;
+        if(OutingScene::Supports(scene) && !model.Load(directory,scene,2,error))
+            throw std::runtime_error(error);
+        Check(v.actor.AdoptScene(scene,OutingScene::Supports(scene)?&model.Placement():nullptr),"Missing scene placement");
+        Walk(rows,selector,rng,species,scene,v,totals);
+    }
+    Check(totals.linked+totals.seated+totals.isolated==rows.size(),"Lost activity table rows");
+    std::cout<<"Activity table actor "<<species<<" selected "<<rows.size()<<" started "<<rows.size()
+             <<" ready "<<rows.size()<<" replayed "<<rows.size()<<" pairs "<<totals.pairs
+             <<" distinct "<<totals.commands.size()<<std::endl;
+}
+} // namespace scene_jobs

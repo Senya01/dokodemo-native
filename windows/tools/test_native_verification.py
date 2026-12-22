@@ -28,6 +28,27 @@ def minimal_logs():
 
 
 class JournalTests(unittest.TestCase):
+    def test_activity_rows_keep_controlled_states_separate(self):
+        events = []
+        rows = (92, 74, 80, 67, 68, 78, 69, 64, 84, 85, 66, 93, 69, 81, 89, 67, 81, 76, 73, 67)
+        counts = (83, 58, 59, 60, 59, 63, 60, 55, 62, 68, 59, 67, 64, 67, 55, 58, 61, 59, 59, 64)
+        for scene, (n, count) in enumerate(zip(rows, counts, strict=True)):
+            seated = int(scene != 0)
+            direct = {7: 4, 13: 1, 14: 14}.get(scene, 0)
+            events.append(f"Activities actor 0 scene {scene} rows {n} commands {count} "
+                          f"linked {n-seated-direct} seated {seated} isolated {direct}")
+        events.append("Activity table actor 0 selected 1523 started 1523 ready 1523 replayed 1523 pairs 1240 distinct 680")
+        name, log = "game-toro-scene-jobs", "\n".join(events)
+        parsed = measurements(name, log)
+        self.assertEqual((parsed["linked_rows"], parsed["seated_setups"], parsed["isolated_commands_by_row"]),
+                         (1485, 19, 19))
+        for old, new in (("ready 1523", "ready 1522"), ("scene 9 ", "scene 8 "), ("seated 1", "seated 0"),
+                         ("actor 0", "actor 1"), ("replayed 1523", "replayed 0"), ("commands 83", "commands 82"),
+                         ("linked 59 seated 1 isolated 4", "linked 63 seated 1 isolated 0"),
+                         (events[0], ""), (events[1], events[1] + "\n" + events[1])):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                measurements(name, log.replace(old, new, 1))
+
     def test_solar_boundaries_include_fixed_scenes_and_both_edges(self):
         name = "game-destination-seasons"
         events = ["Solar clock changeovers 12 minutes 10080"]

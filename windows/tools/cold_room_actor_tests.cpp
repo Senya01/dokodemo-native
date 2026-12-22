@@ -2,6 +2,8 @@
 #include "gameplay/room_motion_effects.h"
 #include "gameplay/room_activity_phase.h"
 #include "gameplay/room_activity_selector.h"
+#include "gameplay/roof_scene.h"
+#include <fstream>
 #include "recovered/rng_native.h"
 #include <set>
 #include <deque>
@@ -467,7 +469,13 @@ void Verify(const std::filesystem::path &dir, unsigned species, int period) {
     Check(!actor.Request(0xffff), "unknown ASC request");
 }
 }
+#include "room_scene_jobs_test.inc"
+
 int main(int argc,char** argv) try {
+    if (argc==4 && std::string_view(argv[2])=="--scene-jobs") {
+        scene_jobs::Verify(argv[1],std::stoul(argv[3]));
+        return 0;
+    }
     if (argc==4 && std::string_view(argv[2])=="--motion-effects") {
         VerifyMotionEffects(argv[1],argv[3]);
         return 0;

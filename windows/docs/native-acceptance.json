@@ -124,11 +124,17 @@
           "id": "actor-motion",
           "title": "Rigs and motion",
           "tiles": [
-            "gfx-actor"
+            "gfx-actor",
+            "room-activity"
           ],
-          "expect": "All five models load, play the selected commands and report readiness.",
+          "expect": "All five actors load, select every activity row under matching conditions, execute its command, report readiness and accept a repeat.",
           "tests": [
-            "game-room-actor"
+            "game-room-actor",
+            "game-toro-scene-jobs",
+            "game-robo-scene-jobs",
+            "game-usagi-scene-jobs",
+            "game-inu-scene-jobs",
+            "game-kaeru-scene-jobs"
           ]
         },
         {

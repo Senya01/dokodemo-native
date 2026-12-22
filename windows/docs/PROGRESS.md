@@ -269,6 +269,27 @@ The headless test opens the empty room and checks the previous Pokepi's word mem
 
 Configure the Windows CMake build with local media and `-DDOKODEMO_GAME_DEPARTED_TEST_SLOT=<UCJS10002000 directory>`, build `room-readoption-tests`, then run `ctest --test-dir <build> -C Release -R '^game-readoption$' --output-on-failure`. CTest sets the null audio mode and the runner creates a temporary installation next to the prepared package.
 
+## Autonomous activities
+
+The **Jobs** column exercises each companion's own activity table. The five tests cover the room and 19 destination IDs per companion, including entries outside the normal travel menu. A row is a weighted choice with a location and conditions. Different rows can point to the same command.
+
+| Companion | Rows | Commands | Scene and command pairs | Linked to a state | Seated setup | Filter and motion separate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Toro | 1,523 | 680 | 1,240 | 1,485 | 19 | 19 |
+| Robo | 1,412 | 687 | 1,135 | 1,372 | 19 | 21 |
+| Usagi | 1,472 | 679 | 1,199 | 1,434 | 19 | 19 |
+| Inu | 1,481 | 679 | 1,200 | 1,443 | 19 | 19 |
+| Kaeru | 1,430 | 695 | 1,153 | 1,390 | 19 | 21 |
+| **Total** | **7,318** | **3,420** | **5,927** | **7,124** | **95** | **99** |
+
+The selector test supplies matching conditions, checks the complete ordered row list and follows both random draws to the selected command. It includes duplicate rows. The empty-list check verifies that no choice is drawn.
+
+The motion test follows the actor from room entry, places it at the scene coordinates and uses observed posture, previous activity and TV state for the next choices. Time period and mood are controlled inputs. Each start must yield readiness and accept a new occurrence of the same command after the pause. The test uses a copy for the repeat so it can also follow the original result to the next choice.
+
+Two exceptions keep this from being a playthrough of every row. For command 309 outside the room, the test sets up a seated pose using 306. In scenes 7, 13, 14 and 15, some previous-activity values never appear in the sampled transitions. For those rows it exercises the selector with the required value and runs the command independently from a standing pose. It never writes the previous-activity field into the actor.
+
+Run `ctest --test-dir <build> -C Release -R '^game-.*-scene-jobs$' --output-on-failure` with local media and `cold-room-actor-tests` built.
+
 ## Seasonal lighting at destinations
 
 The [room clock](../src/gameplay/room_solar_time.h) uses seven solar tracks. The track changes on the seventh day of each month. Each track divides the day into six periods that choose one of three models when travelling. The media packer checks the month table, period bounds and model choices against the supplied game.

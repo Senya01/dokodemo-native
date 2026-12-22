@@ -518,7 +518,7 @@
           "id": "room-activity",
           "status": "basic",
           "title": "Autonomous activities",
-          "detail": "The actor starts and completes selected activities. All five actors also handle two timed home actions with both alternatives, changing the sliding door, inner door and fridge during playback.",
+          "detail": "Jobs checks selection, readiness and replay for 7,318 rows across all five companions. 7,124 use states from entry or earlier activities. 95 use a controlled seated pose. For 99 rows the filter and motion run separately. Two timed actions also exercise the doors and fridge.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_activity_phase.cpp",

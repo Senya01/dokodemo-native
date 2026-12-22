@@ -308,6 +308,8 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --fallback-all)
         set(actor_id 0)
         foreach(actor IN ITEMS toro robo usagi inu kaeru)
+            add_test(NAME game-${actor}-scene-jobs COMMAND cold-room-actor-tests
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --scene-jobs ${actor_id})
             set(contact_options)
             if(actor_id EQUAL 0)
                 list(APPEND contact_options --toro "$<TARGET_FILE:room-contact-tests>")
