@@ -111,7 +111,8 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
     const std::string finish="\x8e\xbf\x96\xe2\x82\xcc\x97\x70\x88\xd3\x82\xa8\x82\xed\x82\xe8";
     const std::string birthday="\x92\x61\x90\xb6\x93\xfa";
     const std::string keep=birthday+"\x82\xf0\x95\xb7\x82\xb1\x82\xa4\x81\x49";
-    for(unsigned visit=0;visit<(stage==1?2u:1u);++visit) {
+    for(unsigned visit=0;visit<(stage==2?1u:2u);++visit) {
+        const bool start=stage==0 && visit==1;
         const auto activity=run.room.activity_snapshot().serial;
         auto next=run.room.conversation_snapshot().serial+1;
         run.OpenMenu();
@@ -123,12 +124,22 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
         if(stage==1) menu.push_back({2,visit,keep});
         if(stage!=1 || visit) menu.push_back({5,stage==0?1u:0u,finish});
         menu.push_back({3,2,offer});
+        if(start) menu={{3,0,offer}};
         unsigned asked=0,lines=0,last=0;
+        unsigned waiting=0,actions=0,idles=0;
         bool visible=false,complete=false;
         for(unsigned tick=0;tick<6000;++tick) {
             const auto view=run.room.conversation_snapshot();
             if(view.boundary_pc) throw std::runtime_error("Introduction stopped at "+std::to_string(view.boundary_pc));
             Require(view.serial==next && view.argument==2,"Introduction lost the room controller");
+            if(view.introduction_navigation) {
+                Require(start && view.introduction_title,"Unexpected introduction prompt");
+                ++waiting;
+                if(view.dialogue_motion) {
+                    if(*view.dialogue_motion==74) ++idles;
+                    else ++actions;
+                }
+            }
             if(view.message_revealed && view.message_pc!=last && !view.displayed_lines.empty()) {
                 last=view.message_pc;
                 ++lines;
@@ -153,7 +164,15 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
             }
             run.Step();
         }
-        Require(complete && visible && lines && asked==menu.size(),"Incomplete introduction in the room");
+        Require(visible && lines && asked==menu.size(),"Incomplete introduction exchange");
+        Require(complete,"Menu conversation still active after the introduction");
+        if(start) {
+            const auto closed=run.room.conversation_snapshot();
+            Require(waiting>3630 && !closed.introduction_title && !closed.introduction_navigation &&
+                    idles==actions+1 && actions>0,"Introduction ended before its deadline or left a banner");
+            std::cout<<"Timed introduction actor "<<actor<<" ticks "<<waiting<<" actions "<<actions
+                     <<" idle "<<idles<<" banners closed"<<std::endl;
+        }
         run.Until([&]{
             const auto current=run.room.activity_snapshot();
             return current.serial>activity && current.started_command.has_value();

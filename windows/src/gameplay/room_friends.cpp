@@ -14,6 +14,111 @@ unsigned CountIntroductionFriends(const RoomVocabulary& vocabulary) {
     return count;
 }
 
+bool RoomTalkState::CallIntroduction(unsigned target, const std::vector<Value>& args) {
+    const auto& menu=friends_routes[actor_number_];
+    const auto& intro=introductions[actor_number_];
+    if(target==intro.timer && pc_==menu.contact+0x74 && args.empty()) {
+        friend_timer_requested_=true;
+        return true;
+    }
+    const bool closing=introduction_phase_==IntroductionPhase::waiting;
+    if(target==menu.resume && pc_==menu.dispatcher+(closing ? 0x2a6 : 0x274)) {
+        if(args.size()!=1 || args[0].kind!=Kind::truth || bool(args[0].data)!=closing ||
+           !callers_.empty() || !stack_.empty() || !blocks_.empty())
+            throw std::runtime_error("Unbalanced introduction return");
+        const auto mode=friends_cells_.at(intro.mode);
+        if(mode.kind!=Kind::integer || mode.data!=int(!friend_timer_requested_) ||
+           (closing && friend_timer_requested_))
+            throw std::runtime_error("Invalid introduction mode");
+        if(friend_timer_requested_) {
+            // Cancellation has already played the farewell. The room applies
+            // the contact timer and returns the camera to its normal view.
+            friends_introduction_=ordinary_=false;
+            ordinary_return_=true; phase_=Phase::done; indirect_topic_=0;
+            return true;
+        }
+
+        // Re-enter at 8D94D after the shared contact and activity bookkeeping.
+        // Leave the mode decision, deadline and both banners to the KSC.
+        vocabulary_.BeginConversation();
+        introduction_phase_=closing ? IntroductionPhase::close : IntroductionPhase::start;
+        locals_=args;
+        pc_=menu.resume+0x1b;
+        return true;
+    }
+    if(introduction_phase_==IntroductionPhase::menu) return false;
+    const auto reset=alternate_greeting_?alternate_greeting_->schedule.reset:robo_greeting_?0x6b38du:0x8d4ccu;
+    if(target==reset && (pc_==menu.resume+0x52 || pc_==menu.resume+0x6d)) {
+        const auto expected=introduction_phase_==IntroductionPhase::start ? 3 : 1;
+        if(args.size()!=2 || args[0].kind!=Kind::integer || args[0].data!=expected || args[1].kind!=Kind::nil)
+            throw std::runtime_error("Invalid introduction controller handoff");
+        return true;
+    }
+    if(introduction_phase_==IntroductionPhase::close) {
+        if(target==0xe34 && pc_==menu.resume+0x26 && args.empty()) {
+            // 0E34 releases temporary dictionary rows before clearing question
+            // drafts. A committed lesson no longer carries the reservation bit.
+            for(unsigned i=162;i<600;++i)
+                if(vocabulary_.FieldInt(i,0)&1) vocabulary_.ReleaseWord(i);
+            return true;
+        }
+        if(target==(actor_number_==0?0x2962u:actor_number_==1?0x2963u:0x2978u) && pc_==menu.resume+0x44) {
+            if(args.size()!=1 || args[0].kind!=Kind::integer || args[0].data)
+                throw std::runtime_error("Invalid introduction camera request");
+            wide_camera_requested_=true;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool RoomTalkState::AdvanceIntroduction() {
+    const auto& menu=friends_routes[actor_number_];
+    const auto& intro=introductions[actor_number_];
+    if(pc_==menu.resume+0x8e) { // Last mode assignment complete, release the menu argument.
+        if(!callers_.empty() || locals_.size()!=1 || !stack_.empty())
+            throw std::runtime_error("Unbalanced introduction handoff");
+        locals_.clear();
+        if(introduction_phase_==IntroductionPhase::close) {
+            const auto mode=friends_cells_.at(intro.mode);
+            if(mode.kind!=Kind::integer || mode.data!=0 || friends_cells_.at(intro.mode+14).kind!=Kind::nil)
+                throw std::runtime_error("Introduction still owns the room");
+            introduction_phase_=IntroductionPhase::menu;
+            friends_introduction_=ordinary_=false;
+            ordinary_return_=true; phase_=Phase::done; indirect_topic_=0;
+            return true;
+        }
+        if(introduction_phase_!=IntroductionPhase::start ||
+           friends_cells_.at(intro.deadline).kind!=Kind::integer)
+            throw std::runtime_error("Missing introduction deadline");
+        introduction_phase_=IntroductionPhase::waiting;
+    } else if(pc_!=menu.dispatcher+0x2ae) {
+        return false;
+    }
+    if(introduction_phase_!=IntroductionPhase::waiting || !callers_.empty() || !stack_.empty())
+        throw std::runtime_error("Invalid introduction idle loop");
+    // Yield at the end of one main update. The next update enters case 3.
+    // 8E049 checks elapsed time only after the current motion completes.
+    pc_=menu.dispatcher+0x290;
+    return true;
+}
+
+int RoomTalkState::ClearQuestionDrafts() {
+    const auto& route=introductions[actor_number_];
+    const auto actions=Pop(),condition=Pop(),table=Pop();
+    if(table.kind!=Kind::global_ref || table.data!=route.questions ||
+       condition.kind!=Kind::constant_ref || condition.data!=route.active_filter-0x5e ||
+       actions.kind!=Kind::constant_ref || actions.data!=route.active_filter-0x4e)
+        throw std::runtime_error("Wrong introduction cleanup table");
+    int count=0;
+    for(unsigned row=0;row<RoomVocabulary::question_slots;++row) {
+        if(!(vocabulary_.QuestionField(row,0)&1)) continue;
+        for(unsigned field=0;field<7;++field) vocabulary_.WriteQuestionField(row,field,0);
+        ++count;
+    }
+    return count;
+}
+
 bool RoomTalkState::has_introduction_script() const {
     const auto& route=introductions[actor_number_];
     return code_.count(friends_routes[actor_number_].dispatcher) && code_.count(route.entry)

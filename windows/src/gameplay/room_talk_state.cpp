@@ -2121,18 +2121,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         phase_=Phase::done; indirect_topic_=0;
         return;
     }
-    if(friends_introduction_ && target==intro.timer && pc_==friends.contact+0x74 && !argc) {
-        // The activity owner applies 89787's clock/RNG together with the ensuing 8D932(false).
-        friend_timer_requested_=true;
-        return;
-    }
-    if(friends_introduction_ && target==friends.resume && pc_==friends.dispatcher+0x274) {
-        Require(argc==1 && args[0].kind==Kind::truth && !args[0].data && callers_.empty() &&
-                friend_timer_requested_,"Unexpected friends introduction cleanup");
-        friends_introduction_=ordinary_=false; ordinary_return_=true;
-        phase_=Phase::done; indirect_topic_=0;
-        return;
-    }
+    if(friends_introduction_ && CallIntroduction(target,args)) return;
     constexpr unsigned relationship_lookup[]{0x11cf5,0x126ec,0x122c8,0x12cff,0x1283b};
     if(target==0xf30 && (excursion_ || (ordinary_ && (pc_==relationship_lookup[actor_number_] ||
                                                      (actor_number_==4 && pc_==0x1c2e1))))) {
@@ -3039,6 +3028,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             Require(child_budget_!=0,"Child KSC instruction budget exhausted");
             --child_budget_;
         }
+        if(friends_introduction_ && !executing_child_ && AdvanceIntroduction()) return;
         if(ordinary_ && !executing_child_ && !HasCodeAt(pc_)) {
             frontier_=pc_; phase_=Phase::frontier; return;
         }
@@ -3299,14 +3289,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         case 0x98: {
             const auto index=Read(2);
             if(index==0) stack_.push_back({Kind::truth,event20_cleanup_}); // event 20 at 8DC38
+            else if(friends_introduction_ && (index==intro.friend_count || index==intro.mode || index==intro.deadline))
+                stack_.push_back(friends_cells_.at(index));
             else if(actor_number_ && index==(alternate_greeting_?alternate_greeting_->schedule.event_cell+2:0x291du))
                 stack_.push_back({Kind::integer,0}); // Cold local room.
             else if(excursion_ && index==contact_scripts[actor_number_].mood_tick+2)
                 stack_.push_back({Kind::integer,int(outing_camera_)});
             else if(excursion_ && index==contact_scripts[actor_number_].mood_tick-1)
                 stack_.push_back(outing_script_cells_.at(index));
-            else if(friends_introduction_ && (index==intro.friend_count || index==intro.mode))
-                stack_.push_back(friends_cells_.at(index));
             else if(friends_introduction_ && index==intro.SkipFarewell())
                 stack_.push_back(skip_farewell_?Value{Kind::integer,2}:Value{});
             else if(scheduled_room_event_ && index==(alternate_greeting_?alternate_greeting_->schedule.event_cell:robo_greeting_?0x291bu:0x2867u))
@@ -3326,6 +3316,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         case 0xf6: {
             const unsigned mode=Read(1);
+            if(mode==0 && friends_introduction_ && site==intro.Idle()+0x47) {
+                auto list=Dereference(Pop());
+                Require(list.kind==Kind::array && list.cells && list.cells->size()==17,
+                        "Expected the local introduction action list");
+                random_bound_=unsigned(list.cells->size());
+                stack_.push_back(std::move(list));
+                random_use_=RandomUse::array_value; phase_=Phase::random; return;
+            }
             if(mode==0) {
                 Require(!stack_.empty() && stack_.back().kind==Kind::constant_ref,"Missing phrase array");
                 random_bound_=static_cast<unsigned>(phrase_lists_.at(stack_.back().data).size());
@@ -4277,6 +4275,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 result_={};
             } else if(id==0x61 && argc==2) {
                 result_={Kind::integer,ApplyArrayRecords(false)};
+            } else if(id==0x62 && argc==3 && friends_introduction_ && site==intro.ClearDrafts()+0xb) {
+                result_={Kind::integer,ClearQuestionDrafts()};
             } else if(id==0x62 && argc==3) {
                 result_={Kind::integer,ApplyArrayRecords(true)};
             } else if(id==0x63 && argc==2) {
@@ -4382,8 +4382,18 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     Require(!meeting_request_,"Meeting socket was not closed before cancellation");
                     friends_cells_[friends.Pending()]={Kind::truth,0}; // Native socket close has completed.
                 }
+                else if(friends_introduction_ && service.data==3 && site==friends.resume+0x47) {
+                    Require(v.kind==Kind::nil,"Invalid introduction release");
+                    // FinishAction releases the input owner on return to the room.
+                }
+                else if(friends_introduction_ && service.data==43 &&
+                        (site==friends.resume+0x62 || site==friends.resume+0x3b)) {
+                    Require(v.kind==Kind::integer && v.data==(site==friends.resume+0x62?1:0),
+                            "Invalid introduction navigation request");
+                    scheduled_navigation_=bool(v.data);
+                }
                 else if(friends_introduction_ && service.data==42 &&
-                        (site==friends.dispatcher+0x19a || site==friends.dispatcher+0x1c5)) {
+                        (site==friends.dispatcher+0x19a || site==friends.dispatcher+0x1c5 || site==friends.resume+0x35)) {
                     Require(v.kind==Kind::integer && v.data==(site==friends.dispatcher+0x19a?1:0),
                             "Invalid SYOUKAI channel-1 request");
                     friends_banner_=bool(v.data);
@@ -4731,6 +4741,9 @@ void RoomTalkState::SupplyRandom(unsigned value) {
         // The BOOT selector returns a one-based slot. This vector omits the list header.
         const auto offset=phrase_lists_.at(stack_.back().data).at(value);
         stack_.back()={Kind::string,0,pool_.at(offset)};
+    } else if(random_use_==RandomUse::array_value) {
+        auto array=Pop();
+        stack_.push_back(array.cells->at(value));
     } else if(random_use_==RandomUse::array_reference) {
         auto array=Pop();
         stack_.push_back({Kind::element,int(value),{},0,std::move(array.cells)});

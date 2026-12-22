@@ -11,7 +11,7 @@ from package_room_activity_selector import project_activity_rows
 from package_room_activity_topic import project_topic_bodies, scheduled_room_row
 from package_room_common_topic import (GIFT_SOURCES, OUTING_ACTORS, WAKE_CHECKS, collect_named_contacts,
                                        gift_procedures, room_invitation, room_sleep_check)
-from package_room_talk import (NAMED_INTROS, NAMED_PENULTIMATE, actor_event_row, named_actor_entries,
+from package_room_talk import (EXCHANGE_ROUTES, NAMED_INTROS, NAMED_PENULTIMATE, actor_event_row, named_actor_entries,
                                named_room_blocks, robo_event_row, robo_room_blocks)
 
 
@@ -173,6 +173,17 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             rows = project_activity_rows(script_file, species)
             activity_ids.update(row[1] for row in struct.iter_unpack("<7H", rows[8:]))
             requests.update(activity_ids)
+            # During local introductions the script chooses F6(local[0]).
+            # These commands are data, so a scan for immediate GAME calls
+            # misses the actor's 17 possible moves while waiting for a player.
+            dispatch = 0x8ddb5 if not actor else EXCHANGE_ROUTES[species][0]
+            cursor = dispatch + 0x290
+            idle = int.from_bytes(script[cursor+1:cursor+4], "little")
+            require(script[cursor] == 0x21 and at(idle+2, "4e 00 00 11 00") and
+                    at(idle+0x29, "80 11 71 00 00"), "Unexpected introduction action list")
+            for pc in range(idle+7, idle+0x29, 2):
+                require(script[pc] == 0x80, "Unknown introduction motion")
+                requests.add(script[pc+1])
         if 1 <= actor <= 4:
             depart = OUTING_ACTORS[actor][4]
             require(script[depart+0x1df] == 0x21, "Unknown actor outing preparation")

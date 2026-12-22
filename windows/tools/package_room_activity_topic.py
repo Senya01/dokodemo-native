@@ -152,6 +152,9 @@ def room_activity_topic_media(root):
                 require(code[at-9:at] == bytes.fromhex("900300900500f485f4"),
                         "Changed outing fallback phrase lookup")
                 continue
+            if at == 0x110ef:  # Frame-local introduction action, verified by introduction_wait.
+                require(code[at-3:at] == b"\x91\0\0", "Changed introduction action operand")
+                continue
             require(code[at-3] == 0x99, "Unresolved F6 phrase list")
             ct = struct.unpack_from("<H", code, at-2)[0]
             include_strings(ct)

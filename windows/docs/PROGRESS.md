@@ -348,6 +348,12 @@ The **Ask** column exercises the local introduction menu with each companion. Th
 
 Run `ctest -C Release -R 'first-questions$' --output-on-failure` for these five cases.
 
+### Waiting for an introduction
+
+**Ask** also starts an introduction while the birthday question is on file. The title and Circle prompt stay visible while the character alternates between actions and the idle pose. At the end of each cycle the script checks whether more than 3,600 updates have passed. It then waits 30 updates and closes both controls. Each actor resumes a room activity. The question survives this timeout and a save.
+
+The script check supplies the two extremes of the delay draw and visits all 17 moves in the local action list. One run reaches exactly 3,600 updates at the end of a move, so another move must run. The separate room check uses the actor's animation completion signal and records the actual duration. No peer is created during the wait.
+
 ### Local friends menu
 
 The **Meet** column follows the three meeting modes through each companion's own dispatcher and dialogue. Previously four companions dropped the command when the menu closed. Toro omitted the farewell's contact increment from the next save.

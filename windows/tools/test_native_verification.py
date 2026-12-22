@@ -29,8 +29,12 @@ def minimal_logs():
 
 class JournalTests(unittest.TestCase):
     def test_questions_require_the_old_card_and_two_empty_saves(self):
-        lines = ["Actor 2 prepared, kept and withdrew the custom question",
+        lines = ["Timed script ticks 3679 draws 28 boundary 0 motions 17",
+                 "Timed script ticks 3754 draws 28 boundary 1 motions 17",
+                 "Actor 2 prepared, kept and withdrew the custom question",
                  "Question actor 2 stage 0 visit 0 choices 4 lines 6 ASC 345",
+                 "Timed introduction actor 2 ticks 3721 actions 14 idle 15 banners closed",
+                 "Question actor 2 stage 0 visit 1 choices 1 lines 2 ASC 370",
                  "Question slot actor 2 stage 0 prepared 1 fields 140",
                  "Question actor 2 stage 1 visit 0 choices 4 lines 4 ASC 400",
                  "Question actor 2 stage 1 visit 1 choices 5 lines 4 ASC 341",
@@ -40,10 +44,13 @@ class JournalTests(unittest.TestCase):
                  "Verified actor 2 birthday question across three saves and two restarts"]
         log, name = "\n".join(lines), "game-usagi-first-questions"
         result = measurements(name, log)
-        self.assertEqual((result["messages"], result["answers"], result["saved_fields"]), (19, 17, 420))
+        self.assertEqual((result["messages"], result["answers"], result["saved_fields"]), (21, 18, 420))
+        self.assertEqual((result["wait_ticks"], result["idle_actions"]), (3721,14))
         for old, new in (("actor 2", "actor 3"), ("prepared 1", "prepared 0"), ("prepared 0", "prepared 1"),
                          ("fields 140", "fields 139"), ("ASC 345", "ASC 0"), ("choices 5", "choices 4"),
                          (lines[0], ""), (lines[3], ""), (lines[4], lines[3]), (lines[-1], ""),
+                         ("ticks 3721", "ticks 3630"), ("idle 15", "idle 14"), ("boundary 1", "boundary 0"),
+                         ("banners closed", "banners open"), ("motions 17", "motions 16"),
                          (lines[5], lines[5]+"\n"+lines[5])):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))

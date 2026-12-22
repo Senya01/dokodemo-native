@@ -1520,7 +1520,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             scheduled_room_event.reset();
         } else if (scheduled_room_event) {
             // The pending source callback owns the scene until its enclosing return.
-        } else if (return_wide) {
+        } else if (return_wide && !talk.ordinary_source_return()) {
+            // The welcome and a completed introduction both request the
+            // wide camera. Only the latter still owns a menu conversation.
             introduction_done=(talk.ProgressFlagWords()[0].word&1)!=0;
             if (introduction_done) {
                 topics.FinishIntroduction(minute);
@@ -1540,8 +1542,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             talk.vocabulary().BeginConversation(); // 6B7F5 -> 0FD1
             conversation.Finish();
             input_gate.FinishAction();
+            const auto arg=conversation.snapshot().argument;
             activity.ReturnToRoom(minute,talk.mood(),*rng,
-                                  conversation.snapshot().argument<7 || talk.friends_reset_contact_timer());
+                                  (arg<7 && arg!=2) || talk.friends_reset_contact_timer());
             return_wide=true;
             if (robo) DepartureEvent("robo-contact-return", {{"site",0x6b7f3},{"contacts",int(topics.total_contacts())}});
             else DepartureEvent("named-contact-return",{{"contacts",int(topics.total_contacts())}});
@@ -1604,8 +1607,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 talk.vocabulary().BeginConversation(); // 8D934 before return to room
                 input_gate.FinishAction(); // GAME3 in 8D932(false)
                 const auto argument = conversation.snapshot().argument;
-                const bool reset_timer = !talk.ordinary_source_return() || argument < 3 ||
-                                         (argument >= 7 && argument <= 9 && talk.friends_reset_contact_timer());
+                const bool reset_timer = !talk.ordinary_source_return() || argument < 2 ||
+                                         ((argument == 2 || (argument >= 7 && argument <= 9)) &&
+                                          talk.friends_reset_contact_timer());
                 activity.ReturnToRoom(minute, talk.mood(), *rng, reset_timer);
                 return_wide = true;
             }
@@ -2289,6 +2293,9 @@ RoomConversationSnapshot PostProfile::conversation_snapshot() const {
     auto status = data_->conversation.snapshot();
     const auto& talk = data_->talk;
     status.invitation_ready=talk.prompt_visible();
+    status.introduction_title=data_->friends_banner.title_visible();
+    status.introduction_navigation=data_->friends_banner.navigation_visible();
+    status.dialogue_motion=talk.actor_command();
     const bool named_greeting=data_->profile && data_->profile->actor>=1;
     const bool scheduled=talk.scheduled_room_event_active();
     if (status.serial || named_greeting || scheduled) {

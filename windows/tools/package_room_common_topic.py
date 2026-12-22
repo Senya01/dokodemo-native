@@ -864,6 +864,39 @@ def named_outing_media(root, spec):
     return bytes(out)
 
 
+def introduction_wait(data, h, root):
+    """Resolve the timed local introduction from the selected actor's dispatcher."""
+    code = data[28:h.pool_start]
+
+    def call(pc, argc=0):
+        prefix = b"\x21" if not argc else bytes((0x20, argc))
+        require(code[pc:pc+len(prefix)] == prefix, "Missing introduction call")
+        return int.from_bytes(code[pc+len(prefix):pc+len(prefix)+3], "little")
+
+    def variable(pc, opcode):
+        require(code[pc] == opcode, "Missing introduction operand")
+        return struct.unpack_from("<H", code, pc+1)[0]
+
+    entry, resume = call(root+0x1a3), call(root+0x26f, 1)
+    idle, finish = call(root+0x290), call(resume+0x2e)
+    require(code[idle+2:idle+7] == b"\x4e\0\0\x11\0" and
+            code[idle+0x44:idle+0x49] == b"\x91\0\0\xf6\0",
+            "Expected the local 17-action introduction array")
+    clear = call(finish+2)
+    require(call(root+0x2a1, 1) == resume and call(resume+0x4d, 2) == call(resume+0x68, 2)
+            and finish + 0x11 == entry, "Inconsistent introduction return")
+    require(variable(root+0x295, 0x98) == variable(resume+0x6d, 0x99)
+            and code[resume+0x70:resume+0x76] == b"\x8d\x81\x10\x0e\xe0\x51"
+            and code[root+0x29d:root+0x2a1] == b"\x80\x1e\x44\x87",
+            "Inconsistent introduction deadline")
+    conditions = table(data, h.constant_start, variable(clear+5, 0x99))[1]
+    actions = table(data, h.constant_start, variable(clear+8, 0x99))[1]
+    require(conditions == (0x20000000, 0x20000006, 0x20000001) and
+            actions == tuple(v for i in range(7) for v in (0x20000000+i, 0x20000000, 0)),
+            "Unexpected temporary question cleanup")
+    return {call(entry+0x9a), resume, idle, finish, clear}
+
+
 def collect(data):
     h = parse_header(data)
     code = data[28:h.pool_start]
@@ -911,6 +944,8 @@ def collect(data):
                0x2275, 0x94af, 0x9c8a, 0x50659,
                0x97a3,0x96fb,0x9655,0x95af,0x9b4a,0x9ae4,0x9a71,0x99fb,
                0x1ea6,0x2445,0x233f,0x21ab,0xad2a,0xad13,0xacbb,0xab1b):
+        include(pc, *body(pc))
+    for pc in sorted(introduction_wait(data, h, 0x8ddb5)):
         include(pc, *body(pc))
     # 89BBF passes the current destination kind into a separate conversation.
     for pc in sorted(gift_entries("NEKO", data, rows)):

@@ -807,7 +807,7 @@
             "meet-menu",
             "meet-shiritory-gate"
           ],
-          "expect": "For each companion, compose a custom question and follow a birthday question through three saves and two restarts. Exercise all three meeting modes, eligibility failures, venue cancellation, local withdrawal and the saved contact count.",
+          "expect": "For each companion, compose a question and keep a birthday question through a timed wait. Check three saves, two restarts, all three meeting modes, eligibility failures, venue cancellation, local withdrawal and the contact count.",
           "tests": [
             "game-room-talk-state",
             "game-peer-shiritori",

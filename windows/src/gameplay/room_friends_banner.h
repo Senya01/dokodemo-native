@@ -10,6 +10,8 @@ public:
     bool Load(const std::filesystem::path& room_talk_dir, std::string& error);
     void Set(bool show);
     void SetNavigation(bool show);
+    bool title_visible() const { return frame_!=0; }
+    bool navigation_visible() const { return navigation_frame_!=0; }
     void Step();
     bool Draw(std::vector<std::uint8_t>& vram, std::size_t offset) const;
 private:

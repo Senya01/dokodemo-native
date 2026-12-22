@@ -572,13 +572,21 @@ def question_measurements(name, output):
     require(name in {f"game-{a}-first-questions" for a in actors}, f"Unknown question actor in {name}")
     actor = actors.index(name.split("-")[1])
     log = iter(line for line in output.splitlines() if line.startswith(
-        ("Question actor ", "Question slot actor ", "Verified actor ")) or
+        ("Question actor ", "Question slot actor ", "Verified actor ", "Timed script ", "Timed introduction ")) or
         re.match(r"^Actor \d+ prepared,", line))
+    for boundary, ticks in enumerate((3679, 3754)):
+        require(next(log, "") == f"Timed script ticks {ticks} draws 28 boundary {boundary} motions 17",
+                f"Missing introduction deadline check in {name}")
     require(next(log, "") == f"Actor {actor} prepared, kept and withdrew the custom question",
             f"Missing custom question check in {name}")
     lines = 0
-    for stage, choices in enumerate(((4,), (4, 5), (4,))):
+    for stage, choices in enumerate(((4, 1), (4, 5), (4,))):
         for visit, count in enumerate(choices):
+            if stage==0 and visit==1:
+                timed = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
+                                     r"idle (\d+) banners closed", next(log, ""))
+                require(timed and 3630 < int(timed[1]) < 6000 and int(timed[3]) == int(timed[2])+1,
+                        f"Invalid introduction timeout in {name}")
             step = re.fullmatch(rf"Question actor {actor} stage {stage} visit {visit} choices {count} "
                                 r"lines ([1-9]\d*) ASC [1-9]\d*", next(log, ""))
             require(step, f"Missing question visit {visit} in stage {stage} of {name}")
@@ -587,7 +595,8 @@ def question_measurements(name, output):
                 f"Wrong question table after stage {stage} of {name}")
     require(next(log, "") == f"Verified actor {actor} birthday question across three saves and two restarts"
             and next(log, None) is None, f"Missing or repeated question result in {name}")
-    return {"custom_questions": 1, "room_visits": 4, "answers": 17, "messages": lines,
+    return {"custom_questions": 1, "room_visits": 5, "answers": 18, "messages": lines,
+            "wait_ticks": int(timed[1]), "idle_actions": int(timed[2]), "scripted_motions": 17,
             "saved_fields": 420, "system_saves": 3, "cold_restarts": 2}
 
 

@@ -279,6 +279,11 @@ private:
     RoomVocabulary vocabulary_;
     bool first_day_diary_request_ = false;
     bool friends_introduction_=false,friend_timer_requested_=false;
+    enum class IntroductionPhase { menu, start, waiting, close };
+    IntroductionPhase introduction_phase_=IntroductionPhase::menu;
+    bool CallIntroduction(unsigned target, const std::vector<Value>& args);
+    bool AdvanceIntroduction();
+    int ClearQuestionDrafts();
     const RoomInventory* exchange_inventory_=nullptr;
     unsigned meeting_event_depth_=0;
     bool peer_meetings_enabled_=false;
@@ -480,7 +485,7 @@ private:
     bool attention_=false,attention_return_=false;
     unsigned columns_=9,rows_=4,message_style_=0;
     bool message_secondary_=false;
-    enum class RandomUse { rumor_pick,rumor_replace,value,word,fallback,trait,repeated_trait,phrase,procedure,array_reference };
+    enum class RandomUse { rumor_pick,rumor_replace,value,word,fallback,trait,repeated_trait,phrase,procedure,array_reference,array_value };
     unsigned pending_procedure_list_=0,pending_procedure_arguments_=0;
     RandomUse random_use_=RandomUse::value;
     void StepAnswer(std::uint32_t buttons,std::uint32_t edges);

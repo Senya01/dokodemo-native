@@ -10,7 +10,7 @@ from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
 from package_room_teaching_category import category_entries, location_lesson_entries, prompted_lesson_entries
-from package_room_common_topic import (GIFT_SOURCES, collect_named_contacts, gift_entries, named_contact_labels,
+from package_room_common_topic import (GIFT_SOURCES, collect_named_contacts, gift_entries, introduction_wait, named_contact_labels,
                                        robo_hour_callbacks, script_text_fallback,
                                        room_invitation, room_sleep_check, rumor_callbacks, table)
 
@@ -337,6 +337,7 @@ def exchange_entries(bits, h, species):
     # the first-meeting branch in the selected KSC, including re-entry
     # after each keyboard, confirmation and cancellation.
     intro = call(root+0x1a3)
+    entries.update(introduction_wait(bits, h, root))
     contact = call(root+0x1bd,2)
     require(call(intro+0x15)==count and call(contact+2)==0xfd1, "Invalid local introduction owner")
     question = call(intro+0x80)
@@ -540,8 +541,12 @@ def project_named_intro(bits, boot, species):
     phrases = dict(contact_phrases)
     for refs in contact_phrases.values():
         offsets.update(refs)
+    action_call = 28 + EXCHANGE_ROUTES[species][0] + 0x290
+    idle = int.from_bytes(bits[action_call+1:action_call+4], "little")
     for previous, current in zip(instructions, instructions[1:]):
         if current["opcode"] != 0xf6 or bits[current["offset"]+1] != 0 or current["code_offset"] not in selected_pc:
+            continue
+        if current["code_offset"] == idle+0x47:  # Frame-local action, verified by introduction_wait.
             continue
         if current["code_offset"]==0x292b:  # 2926 loads its incoming phrase array.
             require(previous["opcode"]==0x90,"Changed dynamic phrase operand")

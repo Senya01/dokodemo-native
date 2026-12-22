@@ -28,17 +28,75 @@ public:
         Check(talk_.ordinary_source_return() && !talk_.counted_contact(),"Wrong local question cleanup");
     }
     void WaitForAsk() { Wait(Modal::ask); }
+    void Start(bool land_on_deadline=false) {
+        starting_=true;
+        boundary_=land_on_deadline;
+        Choose(3,0,"\x82\xb2\x8f\xd0\x89\xee \x8e\x6e\x82\xdf\x82\xe9"); // ご紹介 始める
+        Finish();
+        Check(title_on_ && title_off_==tick_ && opened_ && closed_==tick_ &&
+              !talk_.friends_reset_contact_timer(),"Introduction did not close both controls");
+        // With immediate readiness a normal command takes one update. The
+        // other three hold for 60. Two controlled delay draws add 75 updates
+        // so the 27th action ends at exactly 3600. C4 is strictly greater.
+        Check(delays_==28 && draws_==28 && commands_==57 &&
+              tick_-opened_==(boundary_?3754u:3679u),"Wrong introduction deadline");
+        std::cout<<"Timed script ticks "<<tick_-opened_<<" draws "<<draws_
+                 <<" boundary "<<boundary_<<" motions 17"<<std::endl;
+    }
     std::map<unsigned,std::string> messages;
 private:
     enum class Modal { ask,keyboard,done };
     gameplay::RoomTalkState& talk_;
     const recovered::PackageView& font_;
+    bool starting_=false,boundary_=false;
+    unsigned tick_=0,opened_=0,closed_=0,title_on_=0,title_off_=0;
+    unsigned draws_=0,delays_=0,commands_=0,last_=0,last_motion_=0;
+    void TraceStart() {
+        if(auto show=talk_.TakeFriendsBanner()) {
+            Check(*show ? !title_on_ : title_on_ && !title_off_,"Unexpected introduction title");
+            (*show?title_on_:title_off_)=tick_;
+        }
+        if(auto show=talk_.TakeScheduledNavigation()) {
+            Check(*show ? title_on_ && !opened_ : opened_ && !closed_,"Unexpected introduction prompt");
+            (*show?opened_:closed_)=tick_;
+        }
+        if(!opened_) return;
+        if(auto motion=talk_.actor_command()) {
+            constexpr unsigned list[]{79,102,103,106,109,111,112,113,114,115,116,117,118,29,62,77,110};
+            if(commands_&1) {
+                const auto index=commands_/2;
+                const auto extra=boundary_&&index<2?(index?15u:60u):0u;
+                Check(*motion==list[index%17] && tick_-last_==123+extra,
+                      "Wrong local F6 action or delay");
+            } else {
+                Check(*motion==74 && (!commands_ || tick_-last_==
+                      (last_motion_==62 || last_motion_==77 || last_motion_==110 ? 60u:1u)),
+                      "Introduction did not respect motion readiness");
+            }
+            ++commands_;
+            last_=tick_;
+            last_motion_=*motion;
+        }
+        if(closed_) Check(tick_-last_==30,"Introduction skipped the closing pause");
+    }
     void Tick(unsigned buttons) {
         if(auto count=talk_.random_requested()) {
-            Check(*count==1,"Unexpected number of prepared first-meeting questions");
-            talk_.SupplyRandom(0);
+            Check(*count==1 || (starting_ && (*count==2 || *count==61 || *count==17)),
+                  "Unexpected number of prepared first-meeting questions");
+            unsigned pick=0;
+            if(*count==61) {
+                Check(opened_ && draws_==delays_,"Double introduction delay");
+                if(boundary_ && delays_<2) pick=delays_?15:60;
+                ++delays_;
+            } else if(*count==17) {
+                Check(delays_==draws_+1,"Introduction motion before delay");
+                pick=draws_++%17;
+            }
+            talk_.SupplyRandom(pick);
         }
         talk_.Step(buttons,true,true,&font_);
+        ++tick_;
+        if(starting_) TraceStart();
         if(!talk_.error().empty()) throw std::runtime_error(talk_.error());
         if(auto pc=talk_.ordinary_frontier())
             throw std::runtime_error("Custom question source frontier "+std::to_string(*pc));
@@ -172,6 +230,21 @@ void PreparedCustomQuestion(gameplay::RoomTalkState& talk,const recovered::Packa
               visit.messages.count(replies[actor]),"Custom question preview, request or acknowledgement missing");
         expect_row(0x20010a,610);
     }
+    {
+        CustomQuestionVisit visit(talk,font);
+        // Simulate an interrupted draft alongside a completed question.
+        // Only rows carrying the temporary bit belong to 0E34 and A580.
+        auto& table=talk.vocabulary();
+        const auto temporary=table.ReserveWord();
+        table.WriteQuestionField(1,0,0x2020010b);
+        table.WriteQuestionText(1,3,subject);
+        table.WriteQuestionText(1,5,predicate);
+        visit.Start();
+        Check(!table.HasField(temporary,0) && !table.HasField(temporary,4) &&
+              table.QuestionText(1,3).empty() && table.QuestionText(1,5).empty(),
+              "Introduction timeout retained a temporary word or question");
+        expect_row(0x20010a,610);
+    }
     for(bool withdraw:{false,true}) {
         talk.SetCalendarMinute(withdraw?612:611);
         CustomQuestionVisit visit(talk,font);
@@ -187,5 +260,10 @@ void PreparedCustomQuestion(gameplay::RoomTalkState& talk,const recovered::Packa
         visit.Choose(3,2,cancel);
         visit.Finish();
         expect_row(withdraw?0:0x20010a,611);
+    }
+    {
+        CustomQuestionVisit visit(talk,font);
+        visit.Start(true);
+        expect_row(0,0);
     }
 }
