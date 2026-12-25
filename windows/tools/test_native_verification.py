@@ -28,6 +28,23 @@ def minimal_logs():
 
 
 class JournalTests(unittest.TestCase):
+    def test_guest_topics_require_every_case_and_an_ordered_return(self):
+        test = "game-usagi-guest-topics"
+        lines = [f"Guest topic actor 2 topic {i} visits {n} answers {a} messages {n*20} "
+                 f"trait draws {traits} retries {repeats} contacts {n}"
+                 for i, (n, a, traits, repeats) in enumerate(((24, 168, 0, 0), (32, 224, 0, 0),
+                    (16, 112, 0, 0), (16, 112, 0, 0), (304, 2280, 304, 152)))]
+        log = "\n".join(lines)
+        actual = measurements(test, log)
+        self.assertEqual((actual["guest_cases"], actual["guest_answers"], actual["guest_contacts"]), (392, 2896, 392))
+        self.assertEqual((actual["player_traits"], actual["clarifications"]), (19, 152))
+        for before, after in (("actor 2", "actor 1"), ("visits 24", "visits 23"), ("answers 224", "answers 223"),
+                              ("messages 480", "messages 0"), ("trait draws 304", "trait draws 303"),
+                              ("retries 152", "retries 151"), ("contacts 16", "contacts 15"), (lines[1], lines[2]),
+                              (lines[3], ""), (lines[4], lines[4]+"\n"+lines[4]), (lines[1], "Guest case error\n"+lines[1])):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(test, log.replace(before, after, 1))
+
     def test_guest_registration_and_retry_require_the_same_answer(self):
         lines = ["Question actor 0 stage 0 visit 0 choices 4 lines 6 ASC 345",
                  "Timed introduction actor 0 ticks 3721 actions 14 idle 15 banners closed",

@@ -794,7 +794,7 @@
           "id": "meet-menu",
           "status": "basic",
           "title": "Friends menu and prepared questions",
-          "detail": "Each companion handles all three offers. Ask checks question editing, waiting, a timeout and the player's reply. Guest registers a visitor, saves each of three birthday replies separately and checks duplicate names and cancellation from the guest list after a restart.",
+          "detail": "Each companion handles all three offers. Ask checks question editing, waiting, a timeout and the player's reply. Guest checks first and second visits, saved replies and cancellation after a restart. Topics covers all five automatic questions on a new guest card.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_friends.cpp",

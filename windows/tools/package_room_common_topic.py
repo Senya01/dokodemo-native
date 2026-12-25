@@ -1027,6 +1027,14 @@ def introduction_wait(data, h, root):
     require(call(rank+0x15a, 3) == set_flag and call(rank+0x192, 6) == save_answer,
             "Unexpected visitor rank answer")
     first.update({rank, call(rank+0x12, 1), call(rank+0x14e, 1)})
+    partner, trait = call(automatic+0x286, 3), call(automatic+0x29f, 2)
+    ask_trait, label = call(trait+0x7a, 2), call(trait+0x90, 2)
+    choose_again = call(ask_trait+0xb, 2)
+    require(call(partner+0x144, 3) == set_flag and call(partner+0x169, 6) == save_answer
+            and call(automatic+0x30e, 2) == trait and call(trait+0xbc, 6) == save_answer
+            and call(trait+0x62, 1) == call(choose_again+0x12, 1),
+            "Unexpected relationship or player trait question")
+    first.update({partner, call(partner+0x3f, 1), call(partner+0x119, 1), trait, label})
     first.update({returning, call(returning+0x63, 2), repeat, search, call(returning+0xfa, 1),
                   note, draw, fresh, pending, call(fresh+0x2d, 2), call(fresh+0x35),
                   call(pending+0x18, 2), call(returning+0x2e0, 1), *remarks})

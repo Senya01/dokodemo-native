@@ -808,7 +808,7 @@
             "meet-menu",
             "meet-shiritory-gate"
           ],
-          "expect": "For each companion, compose a question and keep a birthday question through a timeout and a player reply. Retry after an empty name and recognize the profile name typed in the visitor editor. Check all 100 visitor cards, three saves, two restarts, all meeting modes, eligibility, cancellation, local withdrawal and the contact count. Register a local visitor with each of three birthday answers. Reopen each save and detect a duplicate name without changing the saved cards or answers. Change tabs and cancel the guest list, then verify the next prompt. Check the selected row after sorting separately.",
+          "expect": "For each companion, compose a question and keep a birthday question through a timeout and a player reply. Retry after an empty name and recognize the profile name typed in the visitor editor. Check all 100 visitor cards, three saves, two restarts, all meeting modes, eligibility, cancellation, local withdrawal and the contact count. Register a local visitor with each of three birthday answers. Reopen each save and detect a duplicate name without changing the saved cards or answers. Change tabs and cancel the guest list, then verify the next prompt. Select a returning guest after sorting and save a second visit. Cover each initial automatic question, the 19 eligible player traits and both replies with and without clarification.",
           "tests": [
             "game-room-talk-state",
             "game-peer-shiritori",
@@ -826,7 +826,12 @@
             "game-robo-visitors",
             "game-usagi-visitors",
             "game-inu-visitors",
-            "game-kaeru-visitors"
+            "game-kaeru-visitors",
+            "game-toro-guest-topics",
+            "game-robo-guest-topics",
+            "game-usagi-guest-topics",
+            "game-inu-guest-topics",
+            "game-kaeru-guest-topics"
           ]
         },
         {

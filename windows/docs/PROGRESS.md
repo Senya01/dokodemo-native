@@ -398,6 +398,20 @@ In the five controlled first visits, Toro asks about the relationship, Robo, Usa
 
 Run `ctest -C Release -R 'visitors$' --output-on-failure` with the rebuilt media and silent test settings.
 
+### Questions without a prior request
+
+The **Topics** cells exercise five questions available on a new local visitor's card. The test starts the introduction, interrupts the wait through the invitation event and gives the editor a one-letter name. It selects a question through the script's random draw. The script owns the eligibility list. The component supplies immediate actor readiness.
+
+| Question | Answer paths per opening | Visits per companion |
+|---|---:|---:|
+| Relationship | 6 | 24 |
+| Opinion of the player | 8 | 32 |
+| Relative status | 4 | 16 |
+| Partner | 4 | 16 |
+| Player trait | 19 traits × 2 answers × 2 clarification paths | 304 |
+
+Each path runs with both gender choices and both replies to the opening question. Checks cover the pending and accepted options, guest card, answer history, player trait and polarity, farewell, counted contact, invitation timeout and return. The 392 independent runs per companion use in-memory state. The Guest cells separately check visits across System saves. These results cover the initial five-way draw. Returning visitors and cards with prior answers can have different options.
+
 ### Local friends menu
 
 The **Meet** column follows the three meeting modes through each companion's own dispatcher and dialogue. Previously four companions dropped the command when the menu closed. Toro omitted the farewell's contact increment from the next save.

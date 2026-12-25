@@ -588,6 +588,30 @@ def meeting_measurements(name, output):
             "activity_returns": 3, "saved_contacts": 2, "save_files": 6}
 
 
+def guest_topic_measurements(name, output):
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-guest-topics" for a in actors}, f"Unknown guest topic actor in {name}")
+    actor = actors.index(name.split("-")[1])
+    log = iter(line for line in output.splitlines() if line.startswith(("Guest topic ", "Guest case ")))
+    visits = messages = answers = 0
+    for topic, amount in enumerate((24, 32, 16, 16, 304)):
+        # Two genders and two opening replies. The player trait question
+        # also runs with a request for clarification before the answer.
+        traits = amount if topic == 4 else 0
+        retries = traits // 2
+        count = 7 * amount + retries
+        row = re.fullmatch(rf"Guest topic actor {actor} topic {topic} visits {amount} answers {count} "
+                           rf"messages ([1-9]\d*) trait draws {traits} retries {retries} contacts {amount}",
+                           next(log, ""))
+        require(row and int(row[1]) >= amount, f"Missing guest topic {topic} in {name}")
+        visits += amount
+        answers += count
+        messages += int(row[1])
+    require(next(log, None) is None, f"Unexpected extra guest route in {name}")
+    return {"guest_topics": 5, "guest_cases": visits, "guest_answers": answers, "guest_messages": messages,
+            "guest_contacts": visits, "player_traits": 19, "trait_draws": 304, "clarifications": 152}
+
+
 def visitor_retry(log, name, actor, row):
     messages = 3 if actor in (2, 4) else 2
     conflict = re.fullmatch(rf"Name conflict actor {actor} row {row} editor ([1-9]\d*) messages {messages} "
@@ -817,6 +841,8 @@ def measurements(name, output):
         return solar_measurements(output)
     if name.endswith("-scene-jobs"):
         return activity_measurements(name, output)
+    if name.endswith("-guest-topics"):
+        return guest_topic_measurements(name, output)
     if name.endswith("-visitors"):
         return visitor_measurements(name, output)
     if name.endswith("-first-questions"):
