@@ -163,9 +163,42 @@ void CheckHomeOffers(const gameplay::RoomTalkState& room, const gameplay::ColdRo
 // cancelled menu. A zero selection is the last menu row, never a scene.
 using VisitList = std::vector<std::pair<std::string,unsigned>>;
 
+struct TravelWindow {
+    // The fourteen learned labels come from the earlier invitation visits.
+    // Only the starting place has no such visit. Bind its first label here
+    // and check the actual scene number when that option is selected.
+    VisitList places;
+    std::set<unsigned> eligible;
+    std::vector<unsigned> kinds;
+    std::string selection;
+    // Descriptor 36 (pool) shares the bathhouse scene, but the menu
+    // prints a different name from invitation descriptors 32 and 33.
+    static constexpr auto pool="\x83\x76\x81\x5b\x83\x8b";
+    unsigned offered=0;
+    void CheckMenu(const std::vector<std::string>& options) {
+        Check(options.size()==1+std::min<std::size_t>(3,eligible.size()),"Wrong destination menu size");
+        selection.clear();
+        kinds.clear();
+        for(auto it=options.begin();it!=options.end()-1;++it) {
+            auto where=std::find_if(places.begin(),places.end(),[&](const auto& pair){
+                return pair.first==*it || (pair.second==6 && *it==pool);
+            });
+            if(where==places.end()) {
+                Check(!it->empty() && places.back().first.empty(),"Unknown destination label");
+                places.back().first=*it;
+                where=places.end()-1;
+            }
+            Check(eligible.count(where->second)==1,"Closed destination offered");
+            Check(std::find(kinds.begin(),kinds.end(),where->second)==kinds.end(),"Duplicate scene in menu");
+            kinds.push_back(where->second);
+            ++offered;
+        }
+    }
+};
+
 unsigned DriveTravelMenu(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                          const recovered::PackageView& font,recovered::RngNativeOwner& rng,
-                         unsigned period,unsigned species,const VisitList& wanted) {
+                         unsigned period,unsigned species,const VisitList& wanted,TravelWindow* window=nullptr) {
     const bool home=wanted.empty();
     const auto previous=talk.contact_location().scene;
     Check(bool(previous)==home,"Unexpected scene before outing");
@@ -173,7 +206,7 @@ unsigned DriveTravelMenu(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& 
     Check(talk.has_named_outings() ? talk.BeginNamedOuting(period,home,rng)
                                     : home ? talk.BeginOutingReturn() : talk.BeginOuting(period),
           "Could not start the return or the manual visit");
-    bool arrived=false,confirmed=false,held=false;
+    bool arrived=false,confirmed=false,held=false,checked=false;
     unsigned scene=0;
     CheckArrival speech{arrival_sites[species]};
     OutboundChecks outbound{species};
@@ -188,13 +221,21 @@ unsigned DriveTravelMenu(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& 
         if(talk.answer_interactive() && !confirmed && !held) {
             const auto& options=talk.answer_options();
             Check(!home && options.size()>=2 && options.size()<=4,"Invalid destination menu");
+            if(window && !checked) {
+                window->CheckMenu(options);
+                checked=true;
+            }
             const auto last=options.end()-1;
             Check(std::set<std::string>(options.begin(),last).size()==options.size()-1,
                   "Duplicate destination label");
             auto position=last;
             for(const auto& [label,kind]:wanted) {
-                position=std::find(options.begin(),last,label);
+                if(window) {
+                    auto match=std::find(window->kinds.begin(),window->kinds.end(),kind);
+                    position=options.begin()+(match-window->kinds.begin());
+                } else position=std::find(options.begin(),last,label);
                 if(position!=last) {
+                    if(window) window->selection=*position;
                     scene=kind;
                     break;
                 }

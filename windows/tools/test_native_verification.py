@@ -372,6 +372,42 @@ Effects banks 6 notes 202 absent 4 scaled 10100 menu 75 stereo 131988460 concurr
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_travel_hours_bind_menu_and_returned_descriptors_to_season(self):
+        labels = {1:1, 2:7, 3:13, 4:20, 5:26, 6:36, 7:38, 8:44, 9:51, 10:57,
+                  11:63, 12:120, 13:75, 17:100, 18:106}
+        flags = 1 << 12
+        lines = []
+        for i, scene in enumerate((1,2,3,4,5,6,8,9,10,11,13,17,18,7)):
+            flags |= 1 << scene
+            descriptor = 32 if scene == 6 else labels[scene]
+            lines.append(f"Tour 0 lesson {i+1} scene {scene} descriptor {descriptor} word {163+i} open {flags}")
+        for s in range(7):
+            limits = (0, 240-10*s, 360-10*s, 600, 930+10*s, 1080+10*s, 1440)
+            for i, phase in enumerate((5,0,1,2,3,4)):
+                closed = {1,5,10,13,18} if phase>=4 else {2,3,7,18} if phase==3 else {7}
+                route = [k for k in labels if k not in closed]
+                mask = sum(1 << k for k in route)
+                n = len(route)
+                for minute in (limits[i], limits[i+1]-1):
+                    lines.append(f"Travel period actor 0 season {s} phase {phase} minute {minute} "
+                                 f"visits {n} scenes {mask} menus {n+1} cancelled 1 offered {3*n+3} route "
+                                 + " ".join(str(labels[k]) for k in route))
+        name, log = "game-toro-travel-periods", "\n".join(lines)
+        actual = measurements(name, log)
+        self.assertEqual((actual["period_edges"], actual["round_trips"], actual["pool_visits"]), (84, 1022, 84))
+        for before, after in (("actor 0", "actor 1"), ("season 6", "season 5"), ("phase 0", "phase 5"),
+                              ("minute 239", "minute 240"), ("minute 180 ", "minute 179 "),
+                              ("visits 10", "visits 11"), ("scenes 409470", "scenes 409598"),
+                              ("menus 11", "menus 12"), ("cancelled 1", "cancelled 0"), ("offered 33", "offered 32"),
+                              ("36 38", "36 36"), ("36 38", "36 75"), ("120 100", "123 100"),
+                              ("route 7", "route 7 13"), ("word 164", "word 163")):
+            self.assertIn(before, log)
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+        for malformed in (lines[1:], lines[:-1], lines+lines[-1:]):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(malformed))
+
     def test_tour_keeps_the_same_words_and_accumulating_place_flags(self):
         order = ((1,1), (2,7), (3,13), (4,20), (5,26), (6,32), (8,44), (9,51),
                  (10,57), (11,63), (13,75), (17,100), (18,106), (7,38))

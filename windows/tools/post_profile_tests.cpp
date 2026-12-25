@@ -18,6 +18,7 @@
 #include "platform/room_meeting_win32.h"
 #include "core_hash.h"
 #include "gameplay/roof_scene.h"
+#include "room_solar_limits.h"
 #include "gameplay/room_solar_time.h"
 #include <cmath>
 #include "gameplay/title_renderer.h"

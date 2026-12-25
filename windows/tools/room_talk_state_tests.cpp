@@ -4496,6 +4496,8 @@ int main(int argc,char** argv) {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"trip-series");
             } else if (operation=="--familiar-trips") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"familiar-trips");
+            } else if (operation=="--travel-periods") {
+                CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"travel-periods");
             } else if (operation=="--guest-topics") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"guest-topics");
             } else if (operation=="--meetings") {

@@ -25,7 +25,8 @@ def case_layout(tests):
         ("Letters", "room-letters"), ("Ending", "ending"), ("Answers", "answers"),
         ("Replies", "invitation-answers"), ("Dreams", "sleep-replies"), ("Trip", "home-offers"),
         ("Gift", "outing-gifts"), ("Unlock", "earned-trips"), ("Visit", "place-revisits"),
-        ("Tour", "trip-series"), ("Known", "familiar-trips"), ("Jobs", "scene-jobs"),
+        ("Tour", "trip-series"), ("Known", "familiar-trips"), ("Hours", "travel-periods"),
+        ("Jobs", "scene-jobs"),
         ("Meet", "friends-menu"), ("Long", "long-session"),
         ("Ask", "first-questions"), ("Guest", "visitors"), ("Topics", "guest-topics"),
     ]

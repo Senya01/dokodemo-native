@@ -1,15 +1,8 @@
 // BOOT 709C, 7398 and 4848. Keep the boundaries independent of the
 // production formula. The packer checks each pair of source hour/minute fields.
-namespace solar_test {
+namespace solar_checks {
+using namespace solar_test;
 using namespace dokodemo::gameplay;
-constexpr unsigned starts[7][7]{
-    {0,240,360,600,930,1080,1440}, {0,230,350,600,940,1090,1440},
-    {0,220,340,600,950,1100,1440}, {0,210,330,600,960,1110,1440},
-    {0,200,320,600,970,1120,1440}, {0,190,310,600,980,1130,1440},
-    {0,180,300,600,990,1140,1440}};
-constexpr unsigned periods[]{5,0,1,2,3,4};
-constexpr unsigned variants[]{0,0,1,1,2,0};
-
 void CheckClock() {
     constexpr unsigned before[]{0,1,2,3,4,5,6,5,4,3,2,1};
     for (unsigned month=1;month<=12;++month)
@@ -122,10 +115,10 @@ unsigned CheckScene(Scene& model,const RoofScene* roof,const std::filesystem::pa
              <<" tracks "<<tracks.first<<" samples "<<samples<<'\n';
     return samples;
 }
-} // namespace solar_test
+} // namespace solar_checks
 
 int CheckDestinationSeasons(const std::filesystem::path& game) {
-    using namespace solar_test;
+    using namespace solar_checks;
     CheckClock();
     const auto media=game/"assets/game/post-profile";
     std::vector<std::uint8_t> vram(surface*2+surface/2);

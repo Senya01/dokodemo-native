@@ -233,6 +233,8 @@ Tour calls the invitation selector directly and acknowledges scene changes in th
 
 ### Invitations to familiar places
 
+The **Hours** column runs `ctest -C Release -R "travel-periods$" --output-on-failure`. Each companion earns 14 destinations through lessons. From these tables and the starting place, the script opens the shuffled travel menu at the first and last minute of each of six periods on seven seasonal schedules. The check visits every eligible scene, confirms the chosen descriptor and spoken arrival, returns home and checks the words and travel flags. The pool and bathhouse labels share scene 6. The journal requires each of 420 boundaries and 5,208 round trips across the five characters. The room renderer and the change of period during a stay have separate checks.
+
 The **Known** column exercises 383 combinations of companion and invitation after learning all 14 additional places. The five tests use `ctest -C Release -R "familiar-trips$" --output-on-failure`. They restore the same dictionary and draw for each alternative. The input starts at the word editor's return to the script.
 
 * Each invitation accepts a short word and a word exactly as long as the destination allows. The limit ranges from three to eight characters. For shorter limits, the test also supplies one extra character and the longest legal editor input. The dictionary retains the new word even if the invitation ends at home.

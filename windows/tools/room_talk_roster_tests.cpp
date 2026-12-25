@@ -1,4 +1,6 @@
 #include "room_arrival_checks.h"
+#include "gameplay/room_solar_time.h"
+#include "room_solar_limits.h"
 #include "gameplay/room_talk_state.h"
 #include "gameplay/cold_room_actor.h"
 #include "recovered/calendar_native.h"
@@ -321,6 +323,7 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 #include "room_home_offer_test.inc"
 #include "room_familiar_trip_test.inc"
 #include "room_guest_topic_test.inc"
+#include "room_travel_period_test.inc"
 
 void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
                       const recovered::PackageView& font,unsigned actor) {
@@ -455,6 +458,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="earned-trips") return CheckEarnedTrips(base,font,species,initialize);
     if(mode=="trip-series") return CheckCumulativeTrips(base,base_actor,font,species,initialize);
     if(mode=="familiar-trips") return CheckKnownTrips(base,base_actor,font,species,initialize);
+    if(mode=="travel-periods") return CheckTravelPeriods(base,base_actor,font,species,initialize);
     if(mode=="guest-topics") return CheckGuestTopics(base,font,species);
     if(mode=="meetings") return CheckCompanionExchange(dir,font,species,base,base_actor);
     gameplay::RoomFallbackList roster;

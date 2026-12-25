@@ -248,36 +248,79 @@ def earned_places(actor):
     return {*EXTRA_OUTINGS[("robo", "usagi", "inu", "kaeru")[actor-1]][1], 12}
 
 
+def travel_period_measurements(name, output):
+    """Match the actual descriptor on each return to the independent per-period roster."""
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-travel-periods" for a in actors}, f"Unknown travel actor in {name}")
+    actor = actors.index(name.split("-")[1])
+    lines = iter(s for s in output.splitlines() if s.startswith(("Tour ", "Travel period ")))
+    tour_visits(name, lines, actor)
+    start = (12, 19, 3, 16, 11)[actor]
+    places = earned_places(actor) | {start}
+    opening = (63,15,55,55,63,15,63,48,63,63,15,63,63,15,15,15,63,63,7,63)
+    scene_by_id = {i: k for k in places for i in range(SCENE_START[k], SCENE_START[k+1])}
+    scene_by_id.update({118 + 3*actor + n: start for n in range(3)})
+    menus = options = cancelled = trips = pools = 0
+    for season in range(7):
+        delta = season * 10
+        limits = (0, 240-delta, 360-delta, 600, 930+delta, 1080+delta, 1440)
+        for i, phase in enumerate((5, 0, 1, 2, 3, 4)):
+            eligible = {k for k in places if opening[k] & (1 << phase)}
+            mask = sum(1 << k for k in eligible)
+            size = len(eligible)
+            for minute in (limits[i], limits[i+1]-1):
+                row = re.fullmatch(
+                    rf"Travel period actor {actor} season {season} phase {phase} minute {minute} "
+                    rf"visits {size} scenes {mask} menus (\d+) cancelled (\d+) offered (\d+) route((?: \d+)+)",
+                    next(lines, ""))
+                require(row, f"Missing or incorrect travel boundary for season {season} minute {minute} in {name}")
+                draws, skipped, shown = map(int, row.groups()[:3])
+                route = list(map(int, row[4].split()))
+                require(draws == size + skipped and draws <= 256 and shown == draws * 3,
+                        f"Invalid menu or cancellation count in {name}")
+                require(len(route) == size and {scene_by_id.get(j) for j in route} == eligible,
+                        f"Missing, closed or duplicate destination in {name}")
+                menus += draws
+                cancelled += skipped
+                options += shown
+                trips += size
+                pools += route.count(36)
+    require(not next(lines, None), f"Extra travel records in {name}")
+    return {"lessons": 14, "period_edges": 84, "round_trips": trips, "menu_draws": menus,
+            "cancelled_menus": cancelled, "offered_places": options, "pool_visits": pools}
+
+
+def tour_visits(name, lines, actor, returning=False):
+    remaining = earned_places(actor)
+    mask = 1 << (12, 19, 3, 16, 11)[actor]
+    for i in range(14):
+        prefix = "restored" if returning else f"lesson {i+1}"
+        suffix = "" if returning else rf" word {163+i} open (\d+)"
+        match = re.fullmatch(rf"Tour {actor} {prefix} scene (\d+) descriptor (\d+)" + suffix, next(lines, ""))
+        require(match, f"Missing or reordered tour visit in {name}")
+        scene, label = int(match[1]), int(match[2])
+        require(scene in remaining and (scene == 7) == (i == 13), f"Invalid scene or period in {name}")
+        remaining.remove(scene)
+        end = SCENE_START[scene+1] if returning else SCENE_START[scene]+2
+        require(SCENE_START[scene] <= label < end, f"Wrong destination in {name}")
+        mask |= 1 << scene
+        if not returning:
+            require(int(match[3]) == mask, f"Lost or unexpected place in {name}")
+
+
 def tour_measurements(name, output):
     """One dictionary across all the invitations, then another actor from the saved tables."""
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-trip-series" for a in actors}, f"Unknown tour actor in {name}")
     actor = actors.index(name.split("-")[1])
-    start = (12, 19, 3, 16, 11)[actor]
-    places = earned_places(actor)
     lines = iter(s for s in output.splitlines() if s.startswith(("Tour ", "Known actor ")))
-    mask = 1 << start
-    for returning in (False, True):
-        remaining = places.copy()
-        for i in range(14):
-            prefix = "restored" if returning else f"lesson {i+1}"
-            suffix = "" if returning else rf" word {163+i} open (\d+)"
-            match = re.fullmatch(rf"Tour {actor} {prefix} scene (\d+) descriptor (\d+)" + suffix, next(lines, ""))
-            require(match, f"Missing or reordered tour visit in {name}")
-            scene, label = int(match[1]), int(match[2])
-            require(scene in remaining and (scene == 7) == (i == 13), f"Invalid scene or period in {name}")
-            remaining.remove(scene)
-            end = SCENE_START[scene+1] if returning else SCENE_START[scene]+2
-            require(SCENE_START[scene] <= label < end, f"Wrong destination in {name}")
-            if not returning:
-                mask |= 1 << scene
-                require(int(match[3]) == mask, f"Lost or unexpected place in {name}")
-        if not returning:
-            pools = ((72,72,72,57,51,51), (71,71,71,61,56,56), (72,72,72,62,51,51),
-                     (71,71,71,61,56,56), (72,72,72,57,51,51))[actor]
-            for period, size in enumerate(pools):
-                require(next(lines, "") == f"Known actor {actor} period {period} options {size}",
-                        f"Incorrect invitation pool in {name}")
+    tour_visits(name, lines, actor)
+    pools = ((72,72,72,57,51,51), (71,71,71,61,56,56), (72,72,72,62,51,51),
+             (71,71,71,61,56,56), (72,72,72,57,51,51))[actor]
+    for period, size in enumerate(pools):
+        require(next(lines, "") == f"Known actor {actor} period {period} options {size}",
+                f"Incorrect invitation pool in {name}")
+    tour_visits(name, lines, actor, returning=True)
     summary = re.fullmatch(rf"Tour {actor} retained 14 words after 28 returns, cancellations (\d+)", next(lines, ""))
     require(summary and int(summary[1]) <= 496 and not next(lines, None), f"Invalid tour summary in {name}")
     return {"lessons": 14, "retained_words": 14, "returns": 28, "menu_revisits": 14,
@@ -853,6 +896,8 @@ def measurements(name, output):
         return offer_measurements(name, output)
     if name.endswith("-earned-trips"):
         return earned_measurements(name, output)
+    if name.endswith("-travel-periods"):
+        return travel_period_measurements(name, output)
     if name.endswith("-trip-series"):
         return tour_measurements(name, output)
     if name.endswith("-familiar-trips"):

@@ -563,7 +563,7 @@
             "room-roof-contact"
           ],
           "expect": "Eligible destinations are reachable by all five characters with valid inputs. Menus, tasks, return and repeat outings work at the location.",
-          "gap": "All five companions visit one place as it closes on a November afternoon. Other time boundaries and location-specific tasks still need coverage."
+          "gap": "Hours checks menu entries and scripted round trips at each opening boundary. The full room covers one place as it closes in November. Local tasks across destinations still need testing."
         }
       ]
     },
@@ -1010,7 +1010,12 @@
             "game-robo-familiar-trips",
             "game-usagi-familiar-trips",
             "game-inu-familiar-trips",
-            "game-kaeru-familiar-trips"
+            "game-kaeru-familiar-trips",
+            "game-toro-travel-periods",
+            "game-robo-travel-periods",
+            "game-usagi-travel-periods",
+            "game-inu-travel-periods",
+            "game-kaeru-travel-periods"
           ],
           "evidence": "Renderer checks use a prepared slot for Toro and isolate one unlock flag for alternate routes. Visit starts each place with a pre-lesson save, 19 contacts and a controlled draw stream. After a lesson, a second process visits that place from six saved files. Tour checks 14 consecutive invitations and another 14 menu trips after restoring the combined word and progress tables in memory."
         },
