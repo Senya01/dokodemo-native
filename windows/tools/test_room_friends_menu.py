@@ -69,6 +69,11 @@ def visitors(room, package, root, previous, actor):
                     "Missing repeat guest")
             print(f"Verified actor {actor} met the same guest twice from the date save", flush=True)
 
+    _, automatic = launch("no-request", previous, "visitor-auto")
+    require(sum(line.startswith(f"Guest question actor {actor} ".encode()) for line in automatic) == 1,
+            "Missing guest question without a request")
+    print(f"Verified actor {actor} asked a guest without a pending question", flush=True)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

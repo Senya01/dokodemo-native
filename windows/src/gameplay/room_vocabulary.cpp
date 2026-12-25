@@ -550,7 +550,8 @@ std::string_view RoomVocabulary::FieldText(unsigned id,unsigned field) const {
 
 void RoomVocabulary::WriteNumber(unsigned id,unsigned field,std::optional<int> value) {
     Require(!pending_ && field!=1 && field!=2 && field!=13,"Invalid vocabulary numeric write");
-    if(id>600 && (field==20 || field==23 || field==29)) {
+    // F2CB stores the visitor's opinion of the player in column 27.
+    if(id>600 && (field==20 || field==23 || field==27 || field==29)) {
         friend_tails_.at(id-600).at(field-19)={value?Integer(*value):0,{},{}};
         return;
     }

@@ -3678,7 +3678,12 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         case 0xc2: case 0xc3: case 0xc4: case 0xc5: {
             auto rhs=Pop(),lhs=Pop();
-            Require((lhs.kind==Kind::integer && rhs.kind==Kind::integer) ||
+            // BOOT 72458..7290C and 75078 compare the signed payload for
+            // NIL, truth and integers. A new guest's visit count is NIL.
+            const auto scalar=[](const Value& v) {
+                return v.kind==Kind::integer || v.kind==Kind::truth || v.kind==Kind::nil;
+            };
+            Require((scalar(lhs) && scalar(rhs)) ||
                     (((friends_introduction_ && site==intro.active_rows-0x12f) ||
                       (scheduled_room_event_ && site==(alternate_greeting_?0x1a73u:robo_greeting_?0x1a5eu:0x1a5du))) &&
                      lhs.kind==Kind::calendar_time && rhs.kind==Kind::calendar_time),

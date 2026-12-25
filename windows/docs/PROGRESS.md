@@ -392,6 +392,10 @@ A separate process starts from the same February 29 save and selects the returni
 
 The ninth System save for each companion must still contain the birthday and the same answers. The test compares all 100 cards. Only row 601 receives new timestamps and a second visit. A successful dictionary draw also clears temporary search marks across the table.
 
+The tenth save starts from a copy of the initial room before the player prepared a question. The companion chooses a question from the guest's card. A new guest has no visit count. The interpreter compares this NIL with an integer as zero while preserving its type for equality and storage. BOOT dispatches C2 through C5 at 72458, 725E8, 7277C and 7290C. The opcode test covers 196 ordered comparisons.
+
+In the five controlled first visits, Toro asks about the relationship, Robo, Usagi and Inu ask about the visitor's opinion of the player, and Kaeru asks about their relative status. The check follows the answer through the question history and the corresponding relationship flag, opinion field or status flag on card 601. These five runs cover three of the available questions.
+
 Run `ctest -C Release -R 'visitors$' --output-on-failure` with the rebuilt media and silent test settings.
 
 ### Local friends menu

@@ -94,6 +94,22 @@ struct RoomTalkOpcodeTests {
             throw std::runtime_error("Unexpected KSC value for opcode "+std::to_string(opcode));
     }
 
+    static void ScalarOrder() {
+        const Value operands[]{{}, {Kind::truth,0}, {Kind::truth,1}, {Kind::integer,-1},
+                               {Kind::integer,0}, {Kind::integer,1}, {Kind::integer,4}};
+        for(const auto& lhs:operands) for(const auto& rhs:operands) {
+            const bool expected[]{lhs.data<rhs.data,lhs.data<=rhs.data,lhs.data>rhs.data,lhs.data>=rhs.data};
+            for(unsigned i=0;i<4;++i) {
+                const auto vm=Execute(0xc2+i,0,{{Kind::integer,53},lhs,rhs});
+                if(vm.stack_.size()!=2) throw std::runtime_error("Wrong scalar comparison stack effect");
+                CheckValue(vm.stack_[0],Kind::integer,53,0xc2+i);
+                CheckValue(vm.stack_[1],Kind::truth,expected[i],0xc2+i);
+            }
+        }
+        // A missing count compares as zero but is still NIL for equality.
+        CheckValue(Execute(0xc0,0,{{},{Kind::integer,0}}).stack_.at(0),Kind::truth,0,0xc0);
+    }
+
     static void Builtins() {
         const auto check=[](unsigned char id,std::vector<Value> args,Kind type,int expected) {
             const auto argc=static_cast<unsigned char>(args.size());
@@ -1138,6 +1154,7 @@ struct RoomTalkOpcodeTests {
     }
 
     static void Run() {
+        ScalarOrder();
         ScriptModuleLoad();
         ScriptMapRegistration();
         ScriptContextRegistration();

@@ -2090,6 +2090,8 @@ int main(int argc, char **argv) try {
         return CheckVisitorNotebook(argv[1],argv[3],false);
     if(argc==5 && std::string_view(argv[2])=="--session-visitor-return")
         return CheckIntroduction(argv[1],argv[3],2,601,argv[4]);
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-auto")
+        return CheckNewVisitor(argv[1],argv[3],"automatic");
     if(argc==5 && std::string_view(argv[2])=="--session-first-visitor")
         return CheckNewVisitor(argv[1],argv[3],argv[4]);
     if(argc==4 && std::string_view(argv[2])=="--session-meetings")

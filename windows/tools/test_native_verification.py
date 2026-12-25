@@ -48,12 +48,16 @@ class JournalTests(unittest.TestCase):
                           "Second visit actor 0 row 601 count 2 choices 7 lines 15 mentions 3 replies 1 updates 1 "
                           "resumed 3671 cards 100 ASC 345",
                           "Verified actor 0 met the same guest twice from the date save"]
+        lines += ["Guest question actor 0 row 601 mask 8 category 16384 prepared 0 recorded 1",
+                  "First visitor actor 0 reply automatic choices 7 lines 21 mentions 5 updates 1 resumed 3653 contacts 1 ASC 371",
+                  "Verified actor 0 asked a guest without a pending question"]
         log, name = "\n".join(lines), "game-toro-visitors"
         result = measurements(name, log)
-        self.assertEqual((result["registrations"], result["visitor_choices"], result["name_mentions"]), (3, 24, 15))
-        self.assertEqual((result["visitor_lines"], result["resumed_ticks"], result["system_saves"]), (60, 11016, 9))
+        self.assertEqual((result["registrations"], result["visitor_choices"], result["name_mentions"]), (4, 31, 20))
+        self.assertEqual((result["visitor_lines"], result["resumed_ticks"], result["system_saves"]), (81, 14669, 10))
+        self.assertEqual((result["automatic_questions"], result["guest_question_mask"]), (1, 8))
         self.assertEqual((result["second_visits"], result["second_mentions"], result["second_choices"]), (1, 3, 7))
-        self.assertEqual((result["second_wait_ticks"], result["counted_contacts"]), (3671, 4))
+        self.assertEqual((result["second_wait_ticks"], result["counted_contacts"]), (3671, 5))
         self.assertEqual((result["list_cancellations"], result["unchanged_cards_after_cancel"]), (1, 100))
         self.assertEqual((result["retry_restarts"], result["unchanged_cards_after_retry"]), (3, 300))
         for old, new in (("actor 0", "actor 1"), ("prepared 1", "prepared 0"), (lines[0], ""),
@@ -68,6 +72,8 @@ class JournalTests(unittest.TestCase):
                          ("count 2 choices", "count 1 choices"), ("lines 15", "lines 14"),
                          ("mentions 3", "mentions 16"), ("replies 1", "replies 0"),
                          ("resumed 3671", "resumed 3600"), ("same guest", "another guest"),
+                         ("mask 8", "mask 16"), ("category 16384", "category 8192"), ("recorded 1", "recorded 0"),
+                         ("automatic choices 7", "automatic choices 6"), ("resumed 3653", "resumed 0"),
                          (lines[10], lines[10]+"\n"+lines[10]), (lines[-1], ""), (lines[-1], lines[8])):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))

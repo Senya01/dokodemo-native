@@ -605,7 +605,7 @@ def visitor_measurements(name, output):
     log = iter(line for line in output.splitlines() if line.startswith(
         ("Question actor ", "Question slot actor ", "Timed introduction ", "First visitor ",
          "Name conflict ", "Visitor retry ", "Restored guest ", "Verified actor ",
-         "Visitor list ", "Sparse visitor list ", "Second visit ")))
+         "Visitor list ", "Sparse visitor list ", "Second visit ", "Guest question ")))
     for visit, count in enumerate((4, 1)):
         if visit:
             wait = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
@@ -645,11 +645,20 @@ def visitor_measurements(name, output):
                     3600 < int(second[3]) < 10000 and
                     next(log, "") == f"Verified actor {actor} met the same guest twice from the date save",
                     f"Missing second visit to the selected card in {name}")
+    flag, category = (8, 16384) if actor == 0 else (32, 32768) if actor == 4 else (16, 8192)
+    require(next(log, "") == f"Guest question actor {actor} row 601 mask {flag} category {category} prepared 0 recorded 1",
+            f"Missing automatic guest question in {name}")
+    free = re.fullmatch(rf"First visitor actor {actor} reply automatic choices 7 lines ([1-9]\d*) "
+                        r"mentions ([1-9]\d*) updates 1 resumed (\d+) contacts 1 ASC [1-9]\d*", next(log, ""))
+    require(free and 0 < int(free[2]) <= int(free[1]) and 3600 < int(free[3]) < 6000 and
+            next(log, "") == f"Verified actor {actor} asked a guest without a pending question",
+            f"Missing completed automatic guest question in {name}")
     require(next(log, None) is None, f"Unexpected extra visitor event in {name}")
-    return {"registrations": 3, "birthday_dates": 1, "other_replies": 2, "visitor_choices": 24,
-            "visitor_lines": lines, "name_mentions": mentions, "resumed_ticks": waiting,
-            "counted_contacts": 4, "name_retries": 3, "unchanged_cards_after_retry": 300,
-            "system_saves": 9, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 2,
+    return {"registrations": 4, "birthday_dates": 1, "other_replies": 2, "visitor_choices": 31,
+            "visitor_lines": lines+int(free[1]), "name_mentions": mentions+int(free[2]),
+            "resumed_ticks": waiting+int(free[3]), "automatic_questions": 1, "guest_question_mask": flag,
+            "counted_contacts": 5, "name_retries": 3, "unchanged_cards_after_retry": 300,
+            "system_saves": 10, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 2,
             "second_visits": 1, "second_choices": 7, "second_lines": int(second[1]),
             "second_mentions": int(second[2]), "second_wait_ticks": int(second[3]), "cards_checked_after_visit": 100,
             "sparse_selections": 1, "unchanged_cards_after_cancel": 100}

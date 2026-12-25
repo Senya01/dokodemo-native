@@ -890,7 +890,9 @@ def visitor_filters(data, h, species):
                 code[entry+11:entry+20] == b"\x84\x84\x87\x86\x20\x06\x8c\x12\x00",
                 f"{species} unexpected visitor remark lookup")
         filters.update(struct.unpack_from("<H", code, entry+i)[0] for i in (6, 9))
-    return filters
+    _, base = _VISITOR_REPLIES[species]
+    # Toro reads flat BI63 predicates from his topic data.
+    return filters if species == "NEKO" else filters | {base+0x49, base+0x50}
 
 
 def introduction_wait(data, h, root):
@@ -997,6 +999,34 @@ def introduction_wait(data, h, root):
                 (0x20000000, 0x20000006, 0, 0x20000001, 0x20000000, 0),
             "Invalid returning visitor search")
     _, remarks = visitor_replies(data, h, species)
+    # A guest without a pending question gets a topic from the live card.
+    # Returning guests can explicitly ask the companion to pick one too.
+    automatic = call(tell+0x9f, 1)
+    eligible = call(automatic+0x13, 3)
+    require(automatic == call(returning+0x1f5, 1) and eligible == clear_flag+0x13
+            and all(call(automatic+at, 3) == eligible for at in (0x40,0x6d,0x9a,0xcb,0xea,0x109))
+            and call(automatic+0x1e7, 3) == birthday,
+            "Unexpected visitor question dispatcher")
+    for at, displacement in ((0xab, 0x49), (0x11a, 0x50)):
+        predicate = variable(automatic+at, 0x99)
+        require(predicate == _VISITOR_REPLIES[species][1]+displacement
+                and code[automatic+at+3:automatic+at+6] == b"\x8b\x63\x02"
+                and table(data,h.constant_start,predicate)[1] ==
+                (0x20000008,0x20000006,0x20000020,0x20000007,0x20000000,0x20000004),
+                "Unexpected visitor category predicate")
+    first.update({automatic,eligible,call(automatic+0x1c4,1)})
+    relation, opinion = call(automatic+0x237, 2), call(automatic+0x251, 2)
+    select_relation = call(relation+0x1d, 1)
+    require(call(relation+0x6c, 3) == call(opinion+0x54, 3) == set_flag
+            and call(relation+0x9d, 6) == call(opinion+0x87, 6) == save_answer,
+            "Unexpected visitor answers")
+    first.update({relation, opinion, call(relation+0x12, 1), select_relation, call(select_relation+0x28, 2),
+                  call(relation+0x60, 1), call(opinion+0xf), call(opinion+0x16),
+                  call(opinion+0x30, 1), call(opinion+0x49)})
+    rank = call(automatic+0x26b, 2)
+    require(call(rank+0x15a, 3) == set_flag and call(rank+0x192, 6) == save_answer,
+            "Unexpected visitor rank answer")
+    first.update({rank, call(rank+0x12, 1), call(rank+0x14e, 1)})
     first.update({returning, call(returning+0x63, 2), repeat, search, call(returning+0xfa, 1),
                   note, draw, fresh, pending, call(fresh+0x2d, 2), call(fresh+0x35),
                   call(pending+0x18, 2), call(returning+0x2e0, 1), *remarks})

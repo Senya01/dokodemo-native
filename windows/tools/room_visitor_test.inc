@@ -1,11 +1,12 @@
-// Leave the profile clock alone. The fixture supplies minute 4 and visits
-// the player's birthday question with a first-time visitor named A.
-enum class BirthdayReply { already, date, private_answer };
+// The component clock supplies 12:04. The player can prepare a birthday
+// question or let the companion ask a first-time guest about the player.
+enum class BirthdayReply { already, date, private_answer, no_request };
 
 BirthdayReply VisitorReply(std::string_view value) {
     if(value=="already") return BirthdayReply::already;
     if(value=="date") return BirthdayReply::date;
     if(value=="private") return BirthdayReply::private_answer;
+    if(value=="automatic") return BirthdayReply::no_request;
     throw std::invalid_argument("Unknown birthday reply");
 }
 
@@ -36,17 +37,50 @@ void CheckVisitorCard(const dokodemo::gameplay::RoomSaveOwners& state,BirthdayRe
             "Missing answer for visitor 601 or the next question");
 }
 
+void CheckAutomaticQuestion(const dokodemo::gameplay::RoomSaveOwners& state,unsigned actor,
+                            const std::string& player) {
+    const auto& guest=state.dictionary.children.at(0).children.at(601).children.at(0).children;
+    const auto& questions=state.questions.children.at(0).children;
+    const auto& answer=questions.at(0).children.at(0).children;
+    const auto minute=state.day_words[1].children.at(0).word+724;
+    // At this controlled date the five independent saves exercise three
+    // different questions. No draw or card field is supplied by the test.
+    const bool relation=actor==0,rank=actor==4;
+    const auto bit=relation?8u:rank?32u:16u;
+    const auto category=relation?0x4000u:rank?0x8000u:0x2000u;
+    const auto name="\x16"+player+"\x16";
+    const auto prompt=name+(relation?"\x82\xc6 \x82\xc7\x82\xf1\x82\xc8 \x8a\xd6\x8c\x57\x82\xa9":
+                        rank?"\x82\xc6 \x94\xe4\x82\xd7\x82\xbd\x82\xe7 \x82\xc7\x82\xf1\x82\xc8\x90\x6c\x82\xa9":
+                             "\x82\xf0 \x82\xc7\x82\xa4 \x8e\x76\x82\xc1\x82\xc4\x82\xe9\x82\xa9");
+    const std::string response=relation?"\x83\x67\x83\x82\x83\x5f\x83\x60":
+                                rank?name+"\x82\xe6\x82\xe8\x82\xe0 \x83\x47\x83\x89\x83\x43\x90\x6c":
+                                     "\x91\xe5\x8d\x44\x82\xab\x82\xc8\x90\x6c";
+    Require(guest.size()==30 && guest[0].word==0x20000d24 && guest[1].text=="A" && guest[2].text=="A" &&
+            guest[7].word==0x20000004 && guest[8].word==(relation?0x20000012:0x20000002) &&
+            guest[9].word==(rank?0x20000106:0x20000006) && guest[20].word==0x20000001 &&
+            !guest[23].word && guest[27].word==(bit==16?0x20000002:0) && guest[29].word==(0x20000000|bit),
+            "Incorrect relationship, opinion or status after automatic question");
+    Require(answer.at(0).word==(0x20000014|category) && answer.at(1).word==0x20000259 &&
+            answer.at(2).word==minute && answer.at(3).text==prompt && answer.at(4).text==response &&
+            !answer.at(5).word && !answer.at(6).word &&
+            !questions.at(1).children.at(0).children.at(0).word,
+            "Incorrect automatic answer or unexpected pending question");
+    std::cout<<"Guest question actor "<<actor<<" row 601 mask "<<bit<<" category "<<category
+             <<" prepared 0 recorded 1"<<std::endl;
+}
+
 int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::path& input,std::string_view mode) {
     using namespace dokodemo::gameplay;
     const auto reply=VisitorReply(mode);
+    const bool automatic=reply==BirthdayReply::no_request;
     const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
     const auto actor=saved.profile.ReadProfile().actor;
     const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
     const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
     const auto& prior=owners.dictionary.children.at(0).children;
     Require(!prior.at(601).children.at(0).children.at(0).word &&
-            owners.questions.children.at(0).children.at(0).children.at(0).children.at(0).word==0x2020040a,
-            "Expected the first guest and a pending birthday question");
+            owners.questions.children.at(0).children.at(0).children.at(0).children.at(0).word==(automatic?0:0x2020040a),
+            "Unexpected guest or pending question in the starting slot");
     auto clock=saved.profile.SavedAt();
     clock[1]=0;
     clock[2]=4;
@@ -70,7 +104,11 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
         {2,0,"\x8f\x97"},
         {2,1,"\x89\xbd\x82\xa9\x82\xc8\x81\x48"}
     };
-    if(reply==BirthdayReply::date) {
+    if(automatic) {
+        if(actor==0) menu.push_back({6,2,"\x83\x67\x83\x82\x83\x5f\x83\x60"});
+        else if(actor==4) menu.push_back({4,0,"\x83\x47\x83\x89\x83\x43\x90\x6c"});
+        else menu.push_back({8,1,"\x91\xe5\x8d\x44\x82\xab"});
+    } else if(reply==BirthdayReply::date) {
         menu.push_back({3,0,"\x82\xa2\x82\xa2\x82\xe6"});
         menu.push_back({12,1,"2\x8c\x8e"});
         menu.push_back({29,28,"29"});
@@ -156,7 +194,8 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
     run.Save();
     const auto actual=DecodeRetailUtilityRequest(ReadRetailSlot(game/"savedata"/"UCJS10002000"),RetailSaveProfile{});
     const auto after=RoomSaveOwners::FromActorGraph(actual.actor);
-    CheckVisitorCard(after,reply);
+    if(automatic) CheckAutomaticQuestion(after,actor,std::string(saved.profile.ReadProfile().player.text()));
+    else CheckVisitorCard(after,reply);
     Require(after.contact_count.children.at(0).word==owners.contact_count.children.at(0).word+1,
             "First visitor was not one counted contact");
     for(unsigned i=600;i<700;++i)
