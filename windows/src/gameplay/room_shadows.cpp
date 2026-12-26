@@ -3,6 +3,9 @@
 #include "model_formats.hpp"
 #include <algorithm>
 #include <cmath>
+#if defined(_M_X64)
+#include <emmintrin.h>
+#endif
 #include <cstring>
 
 namespace dokodemo::gameplay {
@@ -89,15 +92,24 @@ bool Clip(const std::array<Point,4>& side, Polygon& polygon) {
     return true;
 }
 
-void DrawSide(const std::array<Point,4>& side, const std::uint8_t* depths, bool increment,
-              RoomShadowMask& mask) {
-    Polygon poly;
-    if (!Clip(side,poly)) return;
+struct ProjectedSide {
+    Polygon polygon;
+    int top, bottom;
+};
+enum class Pass { discard, increment, decrement };
+
+int Boundary(float x, float limit) {
+    return int(std::ceil((std::clamp)(x,0.f,limit) - .5f));
+}
+
+Pass PrepareSide(const std::array<Point,4>& side, ProjectedSide& projected) {
+    auto& poly = projected.polygon;
+    if (!Clip(side,poly)) return Pass::discard;
     auto& p = poly.points;
     float ymin = 272, ymax = 0;
     for (unsigned i = 0; i < poly.count; ++i) {
         auto& v = p[i];
-        if (v[3] <= 0) return;
+        if (v[3] <= 0) return Pass::discard;
         const float inv = 1 / v[3];
         v[0] = (1 + v[0]*inv)*240;
         v[1] = (1 - v[1]*inv)*136;
@@ -109,12 +121,17 @@ void DrawSide(const std::array<Point,4>& side, const std::uint8_t* depths, bool 
     for (unsigned k = 2; k < poly.count; ++k)
         area += (p[k-1][0]-p[0][0])*(p[k][1]-p[0][1]) -
                 (p[k-1][1]-p[0][1])*(p[k][0]-p[0][0]);
-    if (std::abs(area) < .00001f || (area < 0) != increment) return;
-    const auto boundary = [](float x, float limit) {
-        return int(std::ceil((std::clamp)(x,0.f,limit) - .5f));
-    };
-    const int top = boundary(ymin,272), bottom = boundary(ymax,272);
-    for (int y = top; y < bottom; ++y) {
+    if (std::abs(area) < .00001f) return Pass::discard;
+    projected.top = Boundary(ymin,272);
+    projected.bottom = Boundary(ymax,272);
+    return area < 0 ? Pass::increment : Pass::decrement;
+}
+
+void DrawSide(const ProjectedSide& side, const std::uint8_t* depths, bool increment,
+              RoomShadowMask& mask) {
+    const auto& poly = side.polygon;
+    const auto& p = poly.points;
+    for (int y = side.top; y < side.bottom; ++y) {
         const float py = y + .5f;
         float lx = 481, rx = -1, lz = 0, rz = 0;
         for (unsigned i = 0, j = poly.count-1; i < poly.count; j = i++) {
@@ -127,11 +144,56 @@ void DrawSide(const std::array<Point,4>& side, const std::uint8_t* depths, bool 
             if (x < lx) { lx = x; lz = z; }
             if (x > rx) { rx = x; rz = z; }
         }
-        const int left = boundary(lx,480), right = boundary(rx,480);
+        int left = Boundary(lx,480), right = Boundary(rx,480);
+        auto& span = mask.rows[y];
+        if (!increment) {
+            // Only a prior increment can have set a nonzero byte on this row.
+            left = (std::max)(left, span.left);
+            right = (std::min)(right, span.right);
+        }
         if (left >= right) continue;
         const float dz = (rz-lz)/(rx-lx);
-        auto& span = mask.rows[y];
-        for (int x = left; x < right; ++x) {
+        int x = left;
+#if defined(_M_X64)
+        // Process four consecutive receivers. Keep the scalar pixel-centre
+        // expression and the same reversed-depth half-unit comparison.
+        if (right-left >= 4) {
+            const auto one = _mm_set1_ps(1.f);
+            const auto nearZ = _mm_set1_ps(-1.f);
+            const auto x0 = _mm_set1_ps(lx);
+            const auto z0 = _mm_set1_ps(lz);
+            const auto slope = _mm_set1_ps(dz);
+            auto px = _mm_add_ps(_mm_set1_ps(float(left)),_mm_setr_ps(.5f,1.5f,2.5f,3.5f));
+            for (; x+4 <= right; x+=4,px=_mm_add_ps(px,_mm_set1_ps(4.f))) {
+                const auto pixel = y*pitch + x;
+                const auto raw = _mm_loadl_epi64(reinterpret_cast<const __m128i*>(depths+2*pixel));
+                const auto depth = _mm_cvtepi32_ps(_mm_unpacklo_epi16(raw,_mm_setzero_si128()));
+                const auto value = _mm_add_ps(z0,_mm_mul_ps(_mm_sub_ps(px,x0),slope));
+                const auto z = _mm_min_ps(one,_mm_max_ps(nearZ,value));
+                const auto floor = _mm_sub_ps(depth,_mm_set1_ps(.5f));
+                const auto range = _mm_mul_ps(_mm_sub_ps(one,z),_mm_set1_ps(32767.5f));
+                const auto hit = _mm_and_ps(_mm_cmpgt_ps(depth,_mm_setzero_ps()),_mm_cmpnlt_ps(range,floor));
+                const unsigned bits = unsigned(_mm_movemask_ps(hit));
+                if (!bits) continue;
+                const auto lanes = _mm_castps_si128(hit);
+                const auto words = _mm_packs_epi32(lanes,lanes);
+                const auto step = _mm_and_si128(_mm_packs_epi16(words,words),_mm_set1_epi8(1));
+                int packed;
+                std::memcpy(&packed,mask.stencil.data()+pixel,4);
+                const auto before = _mm_cvtsi32_si128(packed);
+                const auto after = increment ? _mm_adds_epu8(before,step) : _mm_subs_epu8(before,step);
+                packed = _mm_cvtsi128_si32(after);
+                std::memcpy(mask.stencil.data()+pixel,&packed,4);
+                if (increment) {
+                    constexpr int first[16]{0,0,1,0,2,0,1,0,3,0,1,0,2,0,1,0};
+                    constexpr int end[16]{0,1,2,2,3,3,3,3,4,4,4,4,4,4,4,4};
+                    span.left = (std::min)(span.left,x+first[bits]);
+                    span.right = (std::max)(span.right,x+end[bits]);
+                }
+            }
+        }
+#endif
+        for (; x < right; ++x) {
             const auto pixel = y*pitch + x;
             std::uint16_t depth;
             std::memcpy(&depth, depths + 2*pixel, 2);
@@ -204,12 +266,21 @@ bool RoomShadows::Resolve(const std::vector<std::uint8_t>& vram, RoomLighting& l
     mask_.stencil.assign(surface,0);
     mask_.rows.fill({});
     const auto* depths = vram.data() + 8*surface;
+    std::vector<ProjectedSide> deferred;
     std::size_t first = 0;
     for (auto last : parts_) {
-        // Front and back strips use saturating increment and decrement per node.
-        for (bool increment : {true,false})
-            for (auto n = first; n < last; ++n)
-                DrawSide(sides_[n].corners,depths,increment,mask_);
+        // Saturation requires all increments before any decrement within each node.
+        // Prepare in place so only the second pass retains projected polygons.
+        deferred.clear();
+        deferred.reserve(last-first);
+        for (auto n = first; n < last; ++n) {
+            auto& side = deferred.emplace_back();
+            const auto pass = PrepareSide(sides_[n].corners,side);
+            if (pass == Pass::decrement) continue;
+            if (pass == Pass::increment) DrawSide(side,depths,true,mask_);
+            deferred.pop_back();
+        }
+        for (const auto& side : deferred) DrawSide(side,depths,false,mask_);
         first = last;
     }
     for (std::size_t y = 0; y < height; ++y) {

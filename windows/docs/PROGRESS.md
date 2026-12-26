@@ -75,6 +75,18 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Shadow volume pass
+
+The renderer clips each side once and retains projected polygons only for the decrement pass within its node. Decrements outside earlier receiver spans cannot change a zero byte. The x64 path tests four depth values together and applies saturating byte updates. Short rows and trailing pixels follow the scalar path.
+
+Run `game-room-shadows` for the analytic plate, clipped silhouette and invalid input checks. The sparse-depth test exercises all 16 four-pixel patterns across 257 overlapping silhouettes. It requires the exact stencil values, row spans, padding and an unchanged depth surface. `game-destination-shadows` also covers real actor silhouettes in all 57 scene variants.
+
+## Repeated room backgrounds
+
+The home pass can reuse a finished background when the model, camera, applied pose, lights and input colour and depth surfaces are identical. One entry belongs to the current room. Changes to any receiver invalidate the hit. Actors, shadows, gifts, wipes, clocks and game events continue to update every frame.
+
+The home shadow test compares 18 complete 2 MiB surfaces with direct draws. It covers both display pages, unchanged views, colour and depth padding, a foreground receiver, camera motion, lighting changes and a later clock reading.
+
 ## Moving shadows at home
 
 The room renderer reads the casting light from the scene and tests the adjacent faces of each animated mesh against it. The resulting edges project through the current camera. Two stencil passes per part account for visible geometry in the depth buffer. The second lighting pass omits the casting light for opaque receivers under the shadow. Gifts advance once after both passes.

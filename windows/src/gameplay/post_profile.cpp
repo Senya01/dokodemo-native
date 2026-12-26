@@ -228,6 +228,7 @@ struct RoomCameraState {
 
 struct PostProfile::Data {
     RoomMesh background;
+    std::shared_ptr<RoomMesh::BackgroundCache> background_cache;
     std::vector<RoomMesh> decorations;
     ColdRoomActor actor;
     std::optional<ColdRoomActor> secondary_actor;
@@ -1682,8 +1683,10 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             for (const auto &decoration : decorations)
                 if (!decoration.Draw({}, identity, view, vram, offset, &lighting)) return false;
         }
-        return background.Draw(clips, identity, view, vram, offset, &lighting) &&
-               (!scene_models.bound() || scene_models.DrawGifts(background, clips, view, vram, offset, &lighting));
+        const bool ok = measuring || lighting.shadows
+            ? background.Draw(clips, identity, view, vram, offset, &lighting)
+            : background.DrawBackground(clips, view, vram, offset, lighting, background_cache);
+        return ok && (!scene_models.bound() || scene_models.DrawGifts(background, clips, view, vram, offset, &lighting));
     };
     bool drawn = false;
     if (scene == 12) {

@@ -85,6 +85,34 @@ void CheckShadowPlane() {
         Require(std::all_of(line+480,line+512,[](unsigned char s){return !s;}),"Stencil wrote to row padding");
     }
     Require(right==40,"Off-screen shadow edge count");
+    // Exercise every four-pixel hit mask, including zero and maximum depth.
+    // Repeated casts saturate instead of carrying into an adjacent byte.
+    const auto enabled=[](unsigned x,unsigned y) {
+        const auto pattern=(y+x/4)&15;
+        return (pattern & (1u<<(x&3)))!=0;
+    };
+    for (unsigned y=0;y<272;++y) for (unsigned x=0;x<480;++x)
+        set_depth(x,y,enabled(x,y)?floor_depth:((y&1)?65535:0));
+    const auto guard=vram;
+    current=rig;
+    Require(shadows.Begin(current),"Missing repeat shadow light");
+    for (unsigned i=0;i<257;++i)
+        Require(shadows.Cast(square,points,view),"Repeated silhouette missing");
+    Require(shadows.Resolve(vram,current) && vram==guard,"Saturated shadow changed the depth surface");
+    const auto& repeated=*shadows.mask();
+    for (unsigned y=0;y<272;++y) {
+        int left=480, last=-1;
+        for (int x=0;x<512;++x) {
+            const bool projected=x>=132 && x<348 && y>=75 && y<197;
+            const bool inside=x>=168 && x<312 && y>=95 && y<177;
+            const bool marked=projected && !inside && enabled(x,y);
+            Require(repeated.stencil[y*512+x]==(marked?255:0),"Stencil lane, carry or saturation mismatch");
+            if (marked) { left=(std::min)(left,x); last=x; }
+        }
+        const auto& span=repeated.rows[y];
+        Require(last<0 ? span.left>=span.right : (span.left==left && span.right==last+1),
+                "Incorrect stencil row after sparse depth tests");
+    }
     auto bad = square;
     bad.secondaryTriangleRecords.front()[2] = -2;
     Require(shadows.Begin(rig) && !shadows.Cast(bad,points,view), "Invalid adjacency accepted");
@@ -99,9 +127,64 @@ void CheckShadowPlane() {
     Require(shadows.Begin(rig) && shadows.Cast(empty,points,view) && !shadows.Resolve(vram,rig) &&
             !shadows.mask() && rig.points.size()==3,"Empty frame inherited the previous mask");
     Require(hits==14542,"Incorrect orthographic coverage");
-    std::cout << "Shadow plane pixels=" << hits << " right=" << right << " guards=3\n";
+    std::cout << "Shadow plane pixels=" << hits << " right=" << right << " guards=3 masks=16 repeats=257\n";
 }
 
+void CheckHomeBackground(RoomMesh& room, const std::vector<std::pair<unsigned,uint32_t>>& clips) {
+    std::shared_ptr<RoomMesh::BackgroundCache> cache;
+    constexpr float y = 3.7320508f, x = y*272/480, z = 10500.f/10300.f;
+    ViewMatrix camera{x,0,0,0, 0,0,z,1, 0,y,0,0, 0,-980*y,4400*z-2080000.f/10300.f,4400};
+    auto active=clips;
+    auto rig=room.Lighting(active);
+    std::vector<uint8_t> input(2*1024*1024,0);
+    unsigned frames=0;
+    const auto probe=[&](size_t page) {
+        auto expected=input;
+        auto actual=input;
+        Require(room.Draw(active,shadow_identity,camera,expected,page,&rig) &&
+                room.DrawBackground(active,camera,actual,page,rig,cache),
+                "Background comparison failed to render");
+        Require(actual==expected,"Stale colour or depth from a different background");
+        ++frames;
+        return actual;
+    };
+    const auto initial=probe(0);
+    Require(initial!=input,"Home comparison drew no geometry");
+    probe(surface);
+    probe(0);
+    probe(surface);
+    // Padding must survive a hit just as it survives a normal draw.
+    input[surface+4*489+3]=0x9b;
+    probe(surface);
+    input[2*surface+2*510]=0x7d;
+    probe(surface);
+    input.assign(input.size(),0);
+    probe(0);
+    // A placed object can cover a fragment in front of the room.
+    const std::size_t center=136*512+240;
+    input[2*surface+center*2]=input[2*surface+center*2+1]=255;
+    input[center*4+2]=197;
+    probe(0);
+    input.assign(input.size(),0);
+    probe(0);
+    camera[12]+=388;
+    const auto moved=probe(0);
+    Require(moved!=initial,"Camera change did not move the room");
+    probe(0);
+    probe(surface);
+    rig.ambient={0,0,0};
+    rig.points.clear();
+    Require(probe(0)!=moved,"Light change did not affect the room");
+    probe(0);
+    probe(surface);
+    active.front().second+=6*216000;
+    rig=room.Lighting(active);
+    probe(0);
+    probe(surface);
+    probe(0);
+    Require(frames==18,"Missing background comparison");
+    std::cout<<"Background frames="<<frames<<" pages=2 bytes="<<input.size()<<"\n";
+}
 int RoomShadowTests(const std::filesystem::path& game) {
     CheckShadowPlane();
     RoomMesh room;
@@ -111,6 +194,7 @@ int RoomShadowTests(const std::filesystem::path& game) {
     const auto season = RoomSolarSeason(11,18);
     const unsigned tick = 11 * 216000 + 32 * 3600;
     const std::vector<std::pair<unsigned,uint32_t>> clips{{4+season,tick},{1,0},{0,0}};
+    CheckHomeBackground(room,clips);
     RoomShadows shadows;
     for (unsigned id = 0; id < 5; ++id) {
         ColdRoomActor actor;

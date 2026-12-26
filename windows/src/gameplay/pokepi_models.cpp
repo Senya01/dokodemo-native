@@ -15,7 +15,11 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <new>
 #include <stdexcept>
+#if defined(_M_X64)
+#include <xmmintrin.h>
+#endif
 
 namespace dokodemo::gameplay {
 namespace {
@@ -1143,6 +1147,102 @@ bool RoomMesh::Draw(const std::vector<std::pair<unsigned,uint32_t>>& active, con
     }
     return DrawMesh(mesh,pose,root,camera,data_->textures,nullptr,vram,offset);
 } catch(const std::exception&) {return false;}
+
+// One entry owned by the current room. The two colour pages alternate, but
+// RasterTriangle reads only the selected page and the common depth surface.
+struct RoomMesh::BackgroundCache {
+    static constexpr size_t pixels = 512u*272u;
+    struct Surface {
+        std::array<uint8_t,4*pixels> rgba;
+        std::array<uint8_t,2*pixels> z;
+        bool Matches(const uint8_t* color, const uint8_t* depth) const {
+            return std::memcmp(rgba.data(),color,rgba.size())==0 && std::memcmp(z.data(),depth,z.size())==0;
+        }
+        void Save(const uint8_t* color, const uint8_t* depth) {
+            std::memcpy(rgba.data(),color,rgba.size());
+            std::memcpy(z.data(),depth,z.size());
+        }
+        void Restore(uint8_t* color, uint8_t* depth) const {
+            std::memcpy(color,rgba.data(),rgba.size());
+            std::memcpy(depth,z.data(),z.size());
+        }
+    };
+    Surface before, after;
+    bool ready = false;
+    std::shared_ptr<const Data> source;
+    GameMatrix view;
+    std::vector<Pose> pose;
+    Vec3 ambient;
+    std::vector<RoomLight> points;
+
+    template<class T> static bool SameBits(const T& a, const T& b) {
+        return std::memcmp(&a,&b,sizeof(T))==0;
+    }
+    static bool SamePose(const Pose& a, const Pose& b) {
+        // DrawMesh and WorldMatrices consume these fields. Light tracks have
+        // already been converted to the actual light rig by RoomMesh::Lighting.
+        return SameBits(a.position,b.position) && SameBits(a.rotation,b.rotation) &&
+               SameBits(a.opacity,b.opacity) && a.material==b.material &&
+               SameBits(a.texture_offset_u,b.texture_offset_u) && SameBits(a.texture_offset_v,b.texture_offset_v);
+    }
+    static bool SameLight(const RoomLight& a, const RoomLight& b) {
+        return SameBits(a.position,b.position) && SameBits(a.color,b.color) &&
+               SameBits(a.spot_direction,b.spot_direction) && SameBits(a.spot_exponent,b.spot_exponent) &&
+               SameBits(a.quadratic_attenuation,b.quadratic_attenuation) && a.casts_shadow==b.casts_shadow;
+    }
+};
+
+bool RoomMesh::DrawBackground(const std::vector<std::pair<unsigned,uint32_t>>& active, const GameMatrix& camera,
+                              std::vector<uint8_t>& vram, size_t offset, const RoomLighting& lights,
+                              std::shared_ptr<BackgroundCache>& cache) const try {
+    constexpr auto pixels = BackgroundCache::pixels;
+#if defined(_M_X64)
+    // Ignore sticky status flags, but require the default SSE arithmetic controls.
+    const bool default_fp = (_mm_getcsr() & 0xffc0u) == _MM_MASK_MASK;
+#else
+    const bool default_fp = false;
+#endif
+    const auto root = ModelIdentity();
+    if (!default_fp || !data_ || lights.shadows || (offset!=0 && offset!=4*pixels) || vram.size()<10*pixels)
+        return Draw(active,root,camera,vram,offset,&lights);
+    if (!cache) {
+        try { cache = std::make_shared<BackgroundCache>(); }
+        catch (const std::bad_alloc&) { return Draw(active,root,camera,vram,offset,&lights); }
+    }
+    const auto& mesh = data_->mesh;
+    auto pose = mesh.bind;
+    for (const auto& clip : active) Animate(pose,mesh.clips.at(clip.first),clip.second);
+    auto& frame = *cache;
+    const bool same = frame.source==data_ && BackgroundCache::SameBits(frame.view,camera) &&
+        BackgroundCache::SameBits(frame.ambient,lights.ambient) &&
+        std::equal(frame.points.begin(),frame.points.end(),lights.points.begin(),lights.points.end(),BackgroundCache::SameLight) &&
+        std::equal(frame.pose.begin(),frame.pose.end(),pose.begin(),pose.end(),BackgroundCache::SamePose);
+    auto* color = vram.data()+offset;
+    auto* depth = vram.data()+8*pixels;
+    // Decorations precede the background. Blending and depth rejection depend
+    // on their exact output, including alpha and equal-depth fragments.
+    if (same && frame.ready && frame.before.Matches(color,depth)) {
+        frame.after.Restore(color,depth);
+        return true;
+    }
+    // Avoid copying surfaces while the camera, lighting or animation is moving.
+    frame.ready = false;
+    if (same) frame.before.Save(color,depth);
+    TitleLighting rig(lights);
+    if (!DrawMesh(mesh,pose,root,camera,data_->textures,&rig,vram,offset)) return false;
+    if (same) {
+        frame.after.Save(color,depth);
+        frame.ready = true;
+    } else {
+        frame.source = data_;
+        frame.view = camera;
+        frame.ambient = rig.ambient;
+        frame.points = std::move(rig.lights);
+        frame.pose = std::move(pose);
+    }
+    return true;
+} catch (const std::exception&) { return false; }
+
 bool RoomMesh::SignWorld(unsigned marker, const std::vector<std::pair<unsigned,uint32_t>>& clips,
                          GameMatrix& out) const {
     if (!NodeWorld(marker, clips, out)) return false;

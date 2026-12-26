@@ -890,8 +890,10 @@ def effect_measurements(output):
 
 
 def shadow_measurements(output):
+    require([line for line in output.splitlines() if line.startswith("Background frames=")] ==
+            ["Background frames=18 pages=2 bytes=2097152"], "Missing full-page background comparison")
     rows = [line for line in output.splitlines() if line.startswith("Shadow ")]
-    require(len(rows) == 16 and rows[0] == "Shadow plane pixels=14542 right=40 guards=3",
+    require(len(rows) == 16 and rows[0] == "Shadow plane pixels=14542 right=40 guards=3 masks=16 repeats=257",
             "Missing analytic shadow plane or off-screen guards")
     edge_counts = ((226, 208, 209), (408, 420, 422), (212, 198, 200),
                    (194, 181, 194), (194, 200, 205))
@@ -909,7 +911,7 @@ def shadow_measurements(output):
             shaded += changed
     return {"characters": 5, "poses": 15, "edges": edges, "marked_pixels": marked,
             "shaded_pixels": shaded, "plane_pixels": 14542, "clipped_border": 40,
-            "invalid_records": 3}
+            "invalid_records": 3, "depth_patterns": 16, "repeat_casts": 257, "background_frames": 18}
 
 
 def measurements(name, output):

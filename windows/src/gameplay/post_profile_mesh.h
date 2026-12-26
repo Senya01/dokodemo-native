@@ -80,6 +80,10 @@ class RoomMesh {
               std::vector<uint8_t> &vram, size_t offset, const RoomLighting *lights = nullptr,
               const RoomPoseBlend *blend = nullptr, const RoomJointLayer *layer = nullptr,
               const RoomMaterialVariant* variant = nullptr) const;
+    struct BackgroundCache;
+    bool DrawBackground(const std::vector<std::pair<unsigned,uint32_t>>& active_clips,
+                        const std::array<float,16>& view, std::vector<uint8_t>& vram, size_t offset,
+                        const RoomLighting& lights, std::shared_ptr<BackgroundCache>& cache) const;
     bool DrawSign(const std::array<float,16>& root, const std::array<float,16>& camera,
                   const std::vector<PokepiTexture>& glyphs, uint32_t diffuse_rgb,
                   std::vector<uint8_t>& vram, size_t offset) const;

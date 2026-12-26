@@ -232,7 +232,8 @@ class JournalTests(unittest.TestCase):
     def test_room_shadow_requires_clipping_depth_and_all_poses(self):
         name = "game-room-shadows"
         edges = (226, 208, 209, 408, 420, 422, 212, 198, 200, 194, 181, 194, 194, 200, 205)
-        lines = ["Shadow plane pixels=14542 right=40 guards=3"]
+        lines = ["Shadow plane pixels=14542 right=40 guards=3 masks=16 repeats=257",
+                 "Background frames=18 pages=2 bytes=2097152"]
         for i, count in enumerate(edges):
             lines.append(f"Shadow pose actor={i//3} frame={(104,234,350)[i%3]} "
                          f"edges={count} marked=1000 shaded=800")
@@ -241,6 +242,8 @@ class JournalTests(unittest.TestCase):
         self.assertEqual((result["edges"],result["poses"],result["shaded_pixels"]),
                          (sum(edges),15,12000))
         for before, after in (("14542","14543"), ("right=40","right=0"), ("guards=3","guards=2"),
+                              ("masks=16","masks=15"), ("repeats=257","repeats=255"),
+                              ("frames=18","frames=17"), ("pages=2","pages=1"), ("bytes=2097152","bytes=4"),
                               ("actor=0","actor=1"), ("frame=350","frame=234"), ("edges=226","edges=228"),
                               ("shaded=800","shaded=0"), ("marked=1000","marked=799"),
                               ("marked=1000","marked=130560"), (lines[-1],""), (log,log+"\n"+lines[1])):
