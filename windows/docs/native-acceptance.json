@@ -560,10 +560,46 @@
           "tiles": [
             "gfx-destinations",
             "room-outing",
-            "room-roof-contact"
+            "room-roof-contact",
+            "room-activity",
+            "words-notebook"
           ],
           "expect": "Eligible destinations are reachable by all five characters with valid inputs. Menus, tasks, return and repeat outings work at the location.",
-          "gap": "Hours checks menu entries and scripted round trips at each opening boundary. The full room covers one place as it closes in November. Local tasks across destinations still need testing."
+          "tests": [
+            "game-destination-scenes",
+            "game-destination-seasons",
+            "game-toro-location-lesson",
+            "game-robo-location-lesson",
+            "game-usagi-location-lesson",
+            "game-inu-location-lesson",
+            "game-kaeru-location-lesson",
+            "game-toro-earned-trips",
+            "game-robo-earned-trips",
+            "game-usagi-earned-trips",
+            "game-inu-earned-trips",
+            "game-kaeru-earned-trips",
+            "game-toro-place-revisits",
+            "game-robo-place-revisits",
+            "game-usagi-place-revisits",
+            "game-inu-place-revisits",
+            "game-kaeru-place-revisits",
+            "game-toro-trip-series",
+            "game-robo-trip-series",
+            "game-usagi-trip-series",
+            "game-inu-trip-series",
+            "game-kaeru-trip-series",
+            "game-toro-travel-periods",
+            "game-robo-travel-periods",
+            "game-usagi-travel-periods",
+            "game-inu-travel-periods",
+            "game-kaeru-travel-periods",
+            "game-toro-scene-jobs",
+            "game-robo-scene-jobs",
+            "game-usagi-scene-jobs",
+            "game-inu-scene-jobs",
+            "game-kaeru-scene-jobs"
+          ],
+          "evidence": "Each companion visits a starting place and 14 places reached by lessons. In all 75 cases the player opens a memo on site, checks its reading and date tabs and resumes an activity there. The starting trip includes a lesson. Earned trips include a conversation after a restart. Separate script tests visit every opening on 7 seasonal schedules at both ends of all 6 periods. The full room crosses one closing boundary per companion."
         }
       ]
     },

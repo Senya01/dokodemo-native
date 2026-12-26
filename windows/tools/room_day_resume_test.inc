@@ -8,6 +8,9 @@ struct ResumeDayRoom {
     std::vector<std::uint8_t> frame = std::vector<std::uint8_t>(2*1024*1024);
     unsigned frames=0, saves=0, clears=0, restored=0, scheduled=0;
     int previous=-1, day=-1;
+    using TripEvent = dokodemo::gameplay::RoomDepartureEvent;
+    std::optional<TripEvent> destination;
+    std::vector<TripEvent> notebook_events;
 
     ResumeDayRoom(const std::filesystem::path& install, const dokodemo::gameplay::RetailUtilityContents& saved,
                   const Calendar& test_calendar)
@@ -21,6 +24,8 @@ struct ResumeDayRoom {
             throw std::runtime_error(room.last_error());
         for (const auto& event:room.departure_events()) {
             const std::string_view name=event.name;
+            if(name=="selected") destination=event;
+            if(name=="notebook-open" || name=="notebook-return") notebook_events.push_back(event);
             if (name=="named-contact-rejected") {
                 for (const auto& [key,value]:event.values) if (std::string_view(key)=="topic")
                     std::cout<<"Rejected "<<room.conversation_snapshot().serial<<" topic "
@@ -82,6 +87,46 @@ struct ResumeDayRoom {
         Key(0x4000);
         Until([&]{return !room.notebook_snapshot().visible;},"Notebook did not close");
         Rest(40);
+    }
+    void CheckTravelMemo(unsigned actor,unsigned scene) {
+        const auto field=[](const TripEvent& event,std::string_view key) {
+            for(const auto& [name,value]:event.values) if(key==name) return unsigned(value);
+            throw std::runtime_error("Missing travel field");
+        };
+        Require(destination && field(*destination,"kind")==scene && destination->text.size()==4 &&
+                !destination->text[1].empty() && !destination->text[2].empty(),"Travel record missing");
+        const auto id=field(*destination,"index");
+        const std::vector<std::string> names{destination->text[1],destination->text[2]};
+        const auto before=room.activity_snapshot();
+        Require(scene && before.inputs.scene==scene && before.started_command,"Not in the expected place");
+        notebook_events.clear();
+        OpenSection(1,8);
+        for(unsigned i=0;i<4;++i) Key(0x20);
+        const auto check=[&](int tab) {
+            const auto row=room.notebook_snapshot();
+            Require(row.list_ready && row.tab==tab && row.count==1 && row.selection==0 &&
+                    row.row==163 && row.written=="\x82\xc8" && row.reading==row.written,
+                    "Wrong memo while away");
+        };
+        check(5);
+        for(unsigned i=0;i<5;++i) Key(0x80);
+        check(13);
+        CloseSection();
+        Require(notebook_events.size()==2 && std::string_view(notebook_events[0].name)=="notebook-open" &&
+                std::string_view(notebook_events[1].name)=="notebook-return","Missing notebook transitions");
+        const auto resource=field(notebook_events[0],"resource");
+        for(const auto& event:notebook_events)
+            Require(field(event,"scene")==scene && field(event,"kind")==scene &&
+                    field(event,"index")==id && event.text==names && resource &&
+                    field(event,"resource")==resource,"Opening the notebook changed the destination");
+        Until([&]{
+            const auto a=room.activity_snapshot();
+            return a.serial>before.serial && a.inputs.scene==scene && a.started_command && a.remaining_ticks>3;
+        },"No new activity after the local notebook");
+        const auto next=room.activity_snapshot();
+        std::cout<<"Trip memo actor "<<actor<<" scene "<<scene<<" descriptor "<<id<<" resource "<<resource
+                 <<" tabs 5 13 row 163 activity "<<before.serial<<" to "<<next.serial
+                 <<" command "<<*next.started_command<<std::endl;
     }
     void CheckWord() {
         OpenSection(1,8);

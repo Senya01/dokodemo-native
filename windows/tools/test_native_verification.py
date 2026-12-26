@@ -480,11 +480,13 @@ Effects banks 6 notes 202 absent 4 scaled 10100 menu 75 stereo 131988460 concurr
                 "Contact 2 topic 7d43a last 7d617 messages 7 answers 2 editors 0 completed 1 frame 2000",
                 "After contact 2 activity 4 command 456",
                 f"Resumed destination {scene} actor 0 variant {entry+2} activity 4 command 456",
+                f"Trip memo actor 0 scene {scene} descriptor {entry+2} resource {30+3*scene+(scene!=7)} "
+                "tabs 5 13 row 163 activity 4 to 5 command 352",
                 f"Visible repeat panels actor 0 descriptor {entry+2} arrival 2 home 1 walk 75 wipe 40 covered 47",
                 f"Return visit actor 0 place {scene} option 2 destination {entry+2} away ASC 456 home ASC 344",
                 f"Verified actor 0 earned scene {scene} through a six-file restart"))
             if scene == 2:
-                afternoon = events[-9:-1]
+                afternoon = events[-10:-1]
                 afternoon.insert(2, "Period change actor 0 scene 2 from 939 to 940")
                 afternoon.insert(-1, "Afternoon actor 0 closed 2 places 1 lines 2 ASC 451")
                 events[-1:-1] = afternoon
@@ -493,12 +495,15 @@ Effects banks 6 notes 202 absent 4 scaled 10100 menu 75 stereo 131988460 concurr
         result = measurements(name, log)
         self.assertEqual((result["places"], result["cold_revisits"], result["visible_lines"]), (14, 15, 87))
         self.assertEqual((result["period_changes"], result["available_after_change"]), (1, 1))
+        self.assertEqual(result["local_notebooks"], 15)
         self.assertEqual((result["departures"], result["covered_frames"]), (29, 14 * 95 + 47))
         self.assertEqual((result["away_conversations"], result["messages"], result["answers"], result["editors"]),
                          (15, 105, 30, 0))
         self.assertNotIn("4142", str(result))
         for before, after in (("draws 4", "draws 2048"), ("delay 200 flags", "delay 201 flags"),
                               ("Resumed destination 3 ", "Resumed destination 4 "),
+                              ("3 resource 34", "4 resource 34"), ("resource 51", "resource 52"),
+                              ("activity 4 to 5", "activity 3 to 5"), ("activity 4 to 5", "activity 4 to 4"),
                               ("from 939 to 940", "from 939 to 941"), ("closed 2 places 1", "closed 2 places 0"),
                               ("Afternoon actor 0", "Other actor 0"), ("Period change actor 0", "Period change actor 4"),
                               ("completed 1", "completed 0"), ("messages 7", "messages 0"),
@@ -559,6 +564,7 @@ Effects banks 6 notes 202 absent 4 scaled 10100 menu 75 stereo 131988460 concurr
         log = (
             "Actor 3 scene 16 location 4\n"
             "Location lesson 163 accepted 0 reply 4437 away ASC 905\n"
+            "Trip memo actor 3 scene 16 descriptor 127 resource 79 tabs 5 13 row 163 activity 7 to 8 command 907\n"
             "Location lesson 164 accepted 1 reply 43ee away ASC 409\n"
             "Home lesson 165 without location ASC 345\n"
             "Actor 3 location 4 group 0 saved with row 164 only\n"
@@ -569,11 +575,14 @@ Effects banks 6 notes 202 absent 4 scaled 10100 menu 75 stereo 131988460 concurr
             "Actor 3 location lessons verified in four processes with three six-file transfers")
         name = "game-inu-location-lesson"
         self.assertEqual(measurements(name, log)["location_row"], 4)
+        self.assertEqual(measurements(name, log)["local_notebooks"], 1)
         same = log.replace("location 165", "location 163").replace("declined 1", "declined 0")
         self.assertEqual(measurements(name, same)["repeat_place"], 163)
         self.assertEqual(measurements(name, same)["trait_mask"], 2048)
         for before, after in (("3 scene", "4 scene"), ("scene 16", "scene 12"), ("4437", "43ee"),
                               ("location 4", "location 163"), ("accepted 1", "accepted 0"),
+                              ("tabs 5 13", "tabs 5 5"), ("descriptor 127", "descriptor 126"),
+                              ("resource 79", "resource 67"), ("to 8 command", "to 7 command"),
                               ("Home lesson 165", "Home lesson 164"), ("return 396", "return 0"),
                               ("cold location 4", "cold location 5"), ("row 164 only", "row 163 only"),
                               ("2048 return", "1 return"), ("2048", "0"), ("2048", "2049"), ("2048", "4194304"),

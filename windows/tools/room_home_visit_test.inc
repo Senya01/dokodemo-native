@@ -355,6 +355,7 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
         if(changing) Require(resumed.inputs.period==3,"The current visit did not survive the period change");
         std::cout<<"Resumed destination "<<scene<<" actor "<<actor<<" variant "<<id
                  <<" activity "<<resumed.serial<<" command "<<*resumed.started_command<<std::endl;
+        run->CheckTravelMemo(actor,scene);
     }
     const auto prior=room.activity_snapshot().serial;
     run->OpenMenu();run->Key(0x40);run->Key(0x2000);

@@ -647,7 +647,7 @@
           "id": "room-outing",
           "status": "basic",
           "title": "Outings and invitations",
-          "detail": "Trip checks invitations and cancellation. Unlock covers 28 offers per companion. Visit checks a conversation at every earned place after loading, then repeats one across closing time. Tour retains 14 lessons in one dictionary. Known checks word length and repeats. Gift follows both presents home.",
+          "detail": "Trip checks invitations and cancellation. Unlock covers 28 offers per companion. Visit checks a conversation, two memo tabs and a fresh activity at every earned place after loading. Place checks the starting location. Tour retains 14 lessons in one dictionary. Hours checks seasonal menus. Known checks word length and repeats. Gift follows both presents home.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_menu.cpp",

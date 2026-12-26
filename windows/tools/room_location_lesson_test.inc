@@ -186,6 +186,7 @@ int CheckLocationLesson(const std::filesystem::path& game,const std::filesystem:
         Require(asked && reply,"Location question or response missing");
         std::cout<<"Location lesson "<<163+pass<<" accepted "<<pass<<" reply "<<std::hex
                  <<(pass?sites.yes:sites.no)<<std::dec<<" away ASC "<<*room.activity_snapshot().started_command<<std::endl;
+        if(!pass) run->CheckTravelMemo(actor,sites.scene);
     }
     run->Save();
     const auto after=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));

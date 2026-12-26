@@ -204,14 +204,24 @@ def rumor_measurements(name, output):
             "incomplete_refusals": 1, "cold_fallbacks": 1, "saved_slots": 2}
 
 
+def trip_memo(actor, scene):
+    resource = 30 + 3*scene + int(scene != 7)
+    return (rf"Trip memo actor {actor} scene {scene} descriptor ([1-9]\d*) resource {resource} "
+            r"tabs 5 13 row 163 activity ([1-9]\d*) to ([1-9]\d*) command [1-9]\d*")
+
+
 def location_measurements(name, output):
     actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
     scene, no, yes, trait = ((12, "451c", "44d0", "abe9"), (19, "4555", "4511", "b6cb"),
                              (3, "4528", "44e1", "ab1c"), (16, "4437", "43ee", "b815"),
                              (11, "43f6", "43ad", "b4f1"))[actor]
     lines = [line for line in output.splitlines() if line.startswith(
-        ("Actor ", "Location lesson ", "Home lesson ", "Repeat actor ", "Second visit actor "))]
-    require(len(lines) == 10, f"Missing or repeated location lesson for {name}")
+        ("Actor ", "Location lesson ", "Trip memo ", "Home lesson ", "Repeat actor ", "Second visit actor "))]
+    require(len(lines) == 11, f"Missing or repeated location lesson for {name}")
+    memo = re.fullmatch(trip_memo(actor, scene), lines.pop(2))
+    require(memo and int(memo[3]) > int(memo[2]), f"Missing on-site notebook return for {name}")
+    require(SCENE_START[scene] <= int(memo[1]) < SCENE_START[scene+1]
+            or 118 + 3*actor <= int(memo[1]) < 121 + 3*actor, f"Wrong on-site descriptor for {name}")
     start = re.fullmatch(rf"Actor {actor} scene {scene} location (\d+)", lines[0])
     again = re.fullmatch(rf"Second visit actor {actor} scene {scene} location (\d+)", lines[5])
     require(start and int(start[1]) < 163 and again and int(again[1]) < 166,
@@ -235,7 +245,7 @@ def location_measurements(name, output):
     require(all(re.fullmatch(pattern, line) for pattern, line in zip(expected, lines[1:])),
             f"Unverified location choice, return or cold word for {name}")
     return {"site": scene, "location_row": place, "away_lessons": 2, "linked": 1,
-            "home_lessons": 1, "cold_entries": 3, "saved_slots": 3,
+            "home_lessons": 1, "cold_entries": 3, "saved_slots": 3, "local_notebooks": 1,
             "repeat_place": second, "repeat_row": 163, "trait_mask": bits}
 
 
@@ -415,7 +425,7 @@ def offer_measurements(name, output):
                 f"Actor {actor} home offers ", f"Actor {actor} returned from ")
     if name.endswith("-place-revisits"):
         prefixes += ("Starting conversation actor ", "Contact 2 ", "After contact 2 ", "Resumed destination ",
-                     "Period change actor ", "Afternoon actor ")
+                     "Period change actor ", "Afternoon actor ", "Trip memo ")
     lines = [line for line in output.splitlines() if line.startswith(prefixes)]
 
     def take(pattern):
@@ -448,7 +458,7 @@ def offer_measurements(name, output):
         take(f"Actor {actor} returned from 14 earned places after a restart")
         require(not lines, f"Repeated visit in {name}")
         return {"places": 14, "earned_visits": 14, "cold_revisits": 15, "home_returns": 29,
-                "period_changes": 1, "available_after_change": int(actor!=2),
+                "period_changes": 1, "available_after_change": int(actor!=2), "local_notebooks": 15,
                 "away_conversations": len(conversations), "messages": sum(c[0] for c in conversations),
                 "answers": sum(c[1] for c in conversations), "editors": sum(c[2] for c in conversations),
                 "daytime_places": 13, "evening_places": 1, "visible_lines": 87,
@@ -514,6 +524,9 @@ def return_visit(take, name, actor, start, scene, contact, changing=False):
                       r"answers (\d+) editors (\d+) completed 1 frame [1-9]\d*")
         after = take(r"After contact 2 activity ([1-9]\d*) command ([1-9]\d*)")
         take(f"Resumed destination {scene} actor {actor} variant {before[1]} activity {after[1]} command {after[2]}")
+        memo = take(trip_memo(actor, scene))
+        require(memo[1] == before[1] and memo[2] == after[1] and int(memo[3]) > int(memo[2]),
+                f"Notebook changed the destination or did not resume activity in {name}")
         interaction = tuple(map(int, speech.groups()))
     repeat = take(rf"Visible repeat panels actor {actor} descriptor ([1-9]\d*) arrival 2 home 1" + cover)
     if changing:
