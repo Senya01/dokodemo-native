@@ -1,6 +1,7 @@
 // Title mesh subset of the retained GameGraphics homogeneous software
 // rasterizer.
 #include "pokepi_raster.h"
+#include "room_shadows.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -121,8 +122,10 @@ uint32_t Shade(const std::array<Screen, 3> &p, float a, float b, float c, float 
 #endif
 }
 } // namespace
-bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const PokepiTexture *texture,
-                        unsigned repeat_axes, bool two_sided, std::vector<uint8_t> &vram, size_t offset) {
+template<bool relight>
+static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const PokepiTexture *texture,
+                           unsigned repeat_axes, bool two_sided, std::vector<uint8_t> &vram, size_t offset,
+                           const RoomShadowMask* mask) {
     constexpr size_t surface = 512u * 272u * 4u;
     if (offset > surface || vram.size() < surface * 2 + surface / 2)
         return false;
@@ -238,9 +241,15 @@ bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const Pokep
         const auto top = (std::max)(0, int(std::floor((std::min)({p[0].y, p[1].y, p[2].y}))));
         const auto right = (std::min)(int(480), int(std::ceil((std::max)({p[0].x, p[1].x, p[2].x}))));
         const auto bottom = (std::min)(int(272), int(std::ceil((std::max)({p[0].y, p[1].y, p[2].y}))));
-        for (int y = top; y < bottom; ++y)
-            for (int x = left; x < right; ++x) {
-
+        for (int y = top; y < bottom; ++y) {
+            int start = left, end = right;
+            if constexpr (relight) {
+                start = (std::max)(start,mask->rows[y].left);
+                end = (std::min)(end,mask->rows[y].right);
+            }
+            for (int x = start; x < end; ++x) {
+                if constexpr (relight)
+                    if (!mask->stencil[y*512+x]) continue;
                 const auto a = edge(p[1], p[2], float(x) + .5f, float(y) + .5f) / area;
                 const auto b = edge(p[2], p[0], float(x) + .5f, float(y) + .5f) / area;
                 const auto c = 1 - a - b;
@@ -261,8 +270,9 @@ bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const Pokep
                 std::memcpy(&previous, zp, sizeof(previous));
                 // Rejected fragments never sample textures. A fully transparent
                 // foreground still leaves the depth surface untouched.
-                if (depth < previous)
-                    continue;
+                if constexpr (relight) {
+                    if (depth != previous || !previous) continue;
+                } else if (depth < previous) continue;
                 uint32_t texel = 0xFFFFFFFF;
                 if (texture) {
                     auto u = (a * p[0].u + b * p[1].u + c * p[2].u) / denominator;
@@ -271,6 +281,10 @@ bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const Pokep
                 }
                 const auto color = Shade(p, a, b, c, denominator, texel);
                 const unsigned alpha = color >> 24;
+                // A blended fragment has already been composited with the
+                // background. Never blend that result with itself.
+                if constexpr (relight)
+                    if (alpha != 255) continue;
                 if (alpha) {
                     auto *dst = vram.data() + offset + 4 * pixel;
                     // Keep the destination alpha for both opaque and blended fragments.
@@ -284,10 +298,18 @@ bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const Pokep
                             dst[j] = uint8_t((source * alpha + dst[j] * (255 - alpha) + 127) / 255);
                         }
                     }
-                    std::memcpy(zp, &depth, sizeof(depth));
+                    if constexpr (!relight) std::memcpy(zp, &depth, sizeof(depth));
                 }
             }
+        }
     }
     return true;
+}
+bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const PokepiTexture *texture,
+                        unsigned repeat_axes, bool two_sided, std::vector<uint8_t> &vram, size_t offset,
+                        const RoomShadowMask* mask) {
+    if (!mask) return RasterTriangle<false>(vertices,texture,repeat_axes,two_sided,vram,offset,nullptr);
+    if (mask->stencil.size() < 512*272) return false;
+    return RasterTriangle<true>(vertices,texture,repeat_axes,two_sided,vram,offset,mask);
 }
 } // namespace dokodemo::gameplay

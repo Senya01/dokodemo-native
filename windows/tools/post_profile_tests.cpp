@@ -4,6 +4,9 @@
 #include "game/verify_startup_room.h"
 #include "room_greeting_check.h"
 #include "gameplay/post_profile.h"
+#include "gameplay/room_shadows.h"
+#include "gameplay/pokepi_raster.h"
+#include "model_formats.hpp"
 #include "gameplay/title_effects.h"
 #include "gameplay/retail_save_slot.h"
 #include "gameplay/retail_slot_files.h"
@@ -2069,8 +2072,11 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_rumor_slot_test.inc"
 #include "room_location_lesson_test.inc"
 #include "room_home_visit_test.inc"
+#include "room_shadow_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==3 && std::string_view(argv[2])=="--room-shadows")
+        return RoomShadowTests(argv[1]);
     if(argc==5 && std::string_view(argv[2])=="--session-place-offer")
         return CheckHomeVisit(argv[1],argv[3],1,std::stoul(argv[4]));
     if(argc==6 && std::string_view(argv[2])=="--session-place-change")

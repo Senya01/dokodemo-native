@@ -75,6 +75,12 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Moving shadows at home
+
+The room renderer reads the casting light from the scene and tests the adjacent faces of each animated mesh against it. The resulting edges project through the current camera. Two stencil passes per part account for visible geometry in the depth buffer. The second lighting pass omits the casting light for opaque receivers under the shadow. Gifts advance once after both passes.
+
+Run `game-room-shadows` with the local game media. An orthographic plate checks all 14,542 expected pixels, two occlusions, the clipped right edge and invalid mesh records. Three poses per companion exercise the actual room light and actor meshes. Every changed channel must darken or stay constant. The test also checks alpha, depth, row padding and the other display page. The scope covers the home rig. Translucent receivers, destination lighting and arbitrary-frame parity remain open.
+
 ## Room and menu effects
 
 With the private game directory configured, build `title-transition-tests` in Release. Run `ctest --test-dir <build> -C Release -R '^game-effect-voices$' --output-on-failure`. The process requires the null sink before it can load a voice. It does not create a window.

@@ -9,16 +9,19 @@
 
 namespace dokodemo::gameplay {
 struct PokepiTexture;
+class RoomShadows;
 struct RoomLight {
     std::array<float, 3> position{}, color{};
     std::array<float, 3> spot_direction{};
     float spot_exponent = -1, quadratic_attenuation = 0;
+    bool casts_shadow = false;
     float SpotFactor(const std::array<float,3>& unit_to_light, float distance_squared) const;
 };
 
 struct RoomLighting {
     std::array<float, 3> ambient{};
     std::vector<RoomLight> points;
+    RoomShadows* shadows = nullptr;
 };
 
 struct RoomPoseBlend {

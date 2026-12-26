@@ -15,6 +15,8 @@ struct PokepiTexture {
     unsigned width = 0, height = 0;
     std::vector<uint8_t> pixels;
 };
+struct RoomShadowMask;
 bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const PokepiTexture *texture,
-                        unsigned repeat_axes, bool two_sided, std::vector<uint8_t> &vram, size_t offset);
+                        unsigned repeat_axes, bool two_sided, std::vector<uint8_t> &vram, size_t offset,
+                        const RoomShadowMask* mask = nullptr);
 } // namespace dokodemo::gameplay

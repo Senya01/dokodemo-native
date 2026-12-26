@@ -16,7 +16,8 @@ public:
     bool StoreGift(RoomCalendarItems& calendar, RoomInventory& inventory, int slot, std::string& error);
     bool DrawGifts(const RoomMesh& room, const std::vector<std::pair<unsigned,uint32_t>>& clips,
                    const std::array<float,16>& view, std::vector<uint8_t>& vram, size_t offset,
-                   const RoomLighting* lighting);
+                   const RoomLighting* lighting) const;
+    void AdvanceGifts();
     void Clear() { *this = {}; }
     bool bound() const { return bound_; }
     bool Draw(const RoomMesh& room, const std::vector<std::pair<unsigned,uint32_t>>& clips,

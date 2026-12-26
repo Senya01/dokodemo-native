@@ -136,11 +136,12 @@
           "id": "gfx-world",
           "status": "basic",
           "title": "Room geometry, materials and lighting",
-          "detail": "The room, item models and seasonal lighting work. Shadow and arbitrary-frame parity remain open.",
+          "detail": "Room geometry, placed gifts and seasonal lights render together. The first active shadow light projects moving silhouettes from all five characters onto visible opaque surfaces at home. Other scenes and translucent receivers remain open.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_scene_models.cpp",
             "src/gameplay/room_scene_rows.cpp",
+            "src/gameplay/room_shadows.cpp",
             "src/gameplay/pokepi_raster.cpp"
           ]
         },

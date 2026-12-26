@@ -147,6 +147,8 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --destination-seasons)
         add_test(NAME game-room-timed-actions COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --timed-actions)
+        add_test(NAME game-room-shadows COMMAND post-profile-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --room-shadows)
         add_executable(room-television-tests tools/room_television_tests.cpp)
         configure_cpp(room-television-tests)
         target_link_libraries(room-television-tests PRIVATE dokodemo-core)

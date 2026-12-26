@@ -889,8 +889,33 @@ def effect_measurements(output):
             "completed_voices": 4, "reused_voices": 1}
 
 
+def shadow_measurements(output):
+    rows = [line for line in output.splitlines() if line.startswith("Shadow ")]
+    require(len(rows) == 16 and rows[0] == "Shadow plane pixels=14542 right=40 guards=3",
+            "Missing analytic shadow plane or off-screen guards")
+    edge_counts = ((226, 208, 209), (408, 420, 422), (212, 198, 200),
+                   (194, 181, 194), (194, 200, 205))
+    edges = marked = shaded = 0
+    for actor, expected in enumerate(edge_counts):
+        for i, frame in enumerate((104, 234, 350)):
+            match = re.fullmatch(r"Shadow pose actor=(\d+) frame=(\d+) edges=(\d+) "
+                                 r"marked=(\d+) shaded=(\d+)", rows[1+actor*3+i])
+            require(match, "Missing room shadow pose")
+            model, tick, count, mask, changed = map(int, match.groups())
+            require((model, tick, count) == (actor, frame, expected[i]) and
+                    0 < changed <= mask < 480*272, "Unbound silhouette or invalid shadow coverage")
+            edges += count
+            marked += mask
+            shaded += changed
+    return {"characters": 5, "poses": 15, "edges": edges, "marked_pixels": marked,
+            "shaded_pixels": shaded, "plane_pixels": 14542, "clipped_border": 40,
+            "invalid_records": 3}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name == "game-room-shadows":
+        return shadow_measurements(output)
     if name == "game-effect-voices":
         return effect_measurements(output)
     if name == "game-destination-seasons":

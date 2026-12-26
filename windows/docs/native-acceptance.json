@@ -114,9 +114,10 @@
             "gfx-world",
             "room-tv"
           ],
-          "expect": "Render the home scene in controlled states. Compare the room pixels before and after the TV light changes.",
+          "expect": "Render the home scene with changing TV light. Project a known shadow onto a depth plane, then verify the silhouettes and relit pixels of three moving poses per character.",
           "tests": [
             "game-room-television",
+            "game-room-shadows",
             "game-post-profile"
           ]
         },

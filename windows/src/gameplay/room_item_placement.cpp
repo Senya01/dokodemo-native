@@ -78,7 +78,7 @@ bool RoomItemPlacement::LoadSaved(const std::filesystem::path& directory,unsigne
 
 bool RoomItemPlacement::Draw(const RoomMesh& room, const std::vector<std::pair<unsigned,uint32_t>>& clips,
                              const std::array<float,16>& camera, std::vector<uint8_t>& vram, size_t offset,
-                             const RoomLighting* lights) {
+                             const RoomLighting* lights) const {
     if (item_id_ < 0)
         return true;
     // BOOT 4865C room bone lookup. Selector zero has no parent. Translate
@@ -92,9 +92,11 @@ bool RoomItemPlacement::Draw(const RoomMesh& room, const std::vector<std::pair<u
     const uint32_t duration = mesh_.Duration(0);
     if (!duration)
         return mesh_.Draw({}, basis, camera, vram, offset, lights);
-    if (!mesh_.Draw({{0,clip_time_}}, basis, camera, vram, offset, lights))
-        return false;
-    clip_time_ = (clip_time_ + 160) % duration;
-    return true;
+    return mesh_.Draw({{0,clip_time_}}, basis, camera, vram, offset, lights);
+}
+void RoomItemPlacement::Advance() {
+    if (item_id_ < 0) return;
+    if (const auto duration = mesh_.Duration(0))
+        clip_time_ = (clip_time_ + 160) % duration;
 }
 } // namespace dokodemo::gameplay

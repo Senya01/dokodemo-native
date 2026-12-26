@@ -49,6 +49,7 @@ src/gameplay/retail_savedata_crypto.cpp
 src/gameplay/room_calendar_items.cpp
 src/gameplay/room_scene_rows.cpp
 src/gameplay/room_scene_models.cpp
+src/gameplay/room_shadows.cpp
 src/gameplay/room_motion_effects.cpp
 src/gameplay/room_save_owners.cpp
 src/gameplay/post_profile.cpp

@@ -246,9 +246,12 @@ bool RoomSceneModels::PlaceGift(const std::filesystem::path& media,RoomCalendarI
 
 bool RoomSceneModels::DrawGifts(const RoomMesh& room,const std::vector<std::pair<unsigned,uint32_t>>& clips,
                                 const std::array<float,16>& view,std::vector<uint8_t>& vram,size_t offset,
-                                const RoomLighting* lighting) {
-    for(auto& model:slots_) if(model.inventory_slot>=0 && !model.gift.Draw(room,clips,view,vram,offset,lighting)) return false;
+                                const RoomLighting* lighting) const {
+    for(const auto& model:slots_) if(model.inventory_slot>=0 && !model.gift.Draw(room,clips,view,vram,offset,lighting)) return false;
     return true;
+}
+void RoomSceneModels::AdvanceGifts() {
+    for(auto& model:slots_) if(model.inventory_slot>=0) model.gift.Advance();
 }
 
 bool RoomSceneModels::Draw(const RoomMesh& room, const std::vector<std::pair<unsigned,uint32_t>>& clips,

@@ -6,6 +6,7 @@
 #include "room_television.h"
 #include "model_formats.hpp"
 #include "pokepi_raster.h"
+#include "room_shadows.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -214,6 +215,7 @@ struct Actor {
         unsigned index;
         float spot_exponent = -1;
         float quadratic_attenuation = 0;
+        bool casts_shadow = false;
     };
     std::vector<LightNode> lights;
     struct ActorRegion {
@@ -247,7 +249,9 @@ struct TitleLighting {
     Vec3 ambient{};
     std::vector<TitleLight> lights;
     Vec3 viewer{0,0,1};
-    explicit TitleLighting(const RoomLighting& room) : ambient(room.ambient), lights(room.points), viewer{0,-1,0} {}
+    RoomShadows* shadows = nullptr;
+    explicit TitleLighting(const RoomLighting& room)
+        : ambient(room.ambient), lights(room.points), viewer{0,-1,0}, shadows(room.shadows) {}
     explicit TitleLighting(const model::Bytes &dvs) {
         ambient = Channels(Word(dvs, 12));
         for (const auto &node : model::parseDvs(dvs).nodes) {
@@ -552,6 +556,7 @@ void ReadMesh(Reader& reader, Actor& actor, unsigned clip_count, bool build_acto
             const bool television_spot = descriptor == 0x00200002;
             if ((descriptor & 65535) == 1 || television_spot) {
                 Actor::LightNode light{static_cast<unsigned>(actor.bind.size())};
+                light.casts_shadow = (descriptor & 0x10000) != 0;
                 if (television_spot) {
                     // Loader 7EDC8 and GE writer 8EC60. Bit 0x20 chooses
                     // quadratic falloff, and the DVS cone angle is full-width
@@ -627,11 +632,17 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
               const std::vector<PokepiTexture>* glyphs = nullptr, uint32_t diffuse_rgb = 0) {
     std::vector<float> opacity(pose.size());
     auto world = WorldMatrices(actor, pose, root, &opacity);
+    auto* shadows = lights ? lights->shadows : nullptr;
+    const auto* mask = shadows ? shadows->mask() : nullptr;
+    std::vector<GameVector4> points;
     for (size_t i = 0; i < pose.size(); ++i) {
         const auto &n = actor.model.nodes[i];
         const auto &g = n.geometry;
         if (opacity[i] <= 0 || actor.faces[i].empty())
             continue;
+        if (mask && (g.normals.empty() || pose[i].material < 0)) continue;
+        const bool casting = shadows && !mask && !g.secondaryTriangleRecords.empty();
+        if (casting) points.resize(g.vertexCount);
         const PokepiTexture *texture = nullptr;
         bool two_sided = false;
         unsigned repeat_axes = 0;
@@ -666,6 +677,7 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
                                                : Skin(g, static_cast<uint32_t>(j), palette, vec);
             };
             auto pos = transform({p.x, p.y, p.z, 1});
+            if (casting) points[j] = pos;
             auto &v = vertices[j];
             v.clip = ModelTransform(camera, pos);
             if (texture) {
@@ -690,9 +702,10 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
                     actor.materials.at(pose[i].material));
             }
         }
+        if (casting && !shadows->Cast(g,points,camera)) return false;
         for (const auto &face : actor.faces[i]) {
             if (!DrawPokepiTriangle({{vertices.at(face[0]), vertices.at(face[1]), vertices.at(face[2])}},
-                                    texture, repeat_axes, two_sided, vram, offset))
+                                    texture, repeat_axes, two_sided, vram, offset, mask))
                 return false;
         }
     }
@@ -1090,6 +1103,7 @@ RoomLighting RoomMesh::Lighting(const std::vector<std::pair<unsigned, uint32_t>>
         auto rgb=pose[n].light_color;
         for (auto& c:rgb) c=std::floor(c*255.f*pose[n].light_level);
         RoomLight light{{world[n][12],world[n][13],world[n][14]},rgb};
+        light.casts_shadow = descriptor.casts_shadow;
         if (descriptor.spot_exponent >= 0) {
             // 8C450 initializes +Z. 8ECD8 transforms this vector using
             // the light's three world-space basis vectors.

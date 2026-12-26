@@ -20,7 +20,8 @@ public:
     void Clear() { *this = {}; }
     bool Draw(const RoomMesh& room, const std::vector<std::pair<unsigned,uint32_t>>& clips,
               const std::array<float,16>& camera, std::vector<uint8_t>& vram, size_t offset,
-              const RoomLighting* lights);
+              const RoomLighting* lights) const;
+    void Advance();
     int item_id() const { return item_id_; }
     unsigned selector() const { return selector_; }
     unsigned layout_index() const { return layout_index_; }
