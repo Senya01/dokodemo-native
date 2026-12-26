@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 from native_verification import (
     MEDIA_INPUTS, ROOT, check_plan, digest, load_json, parts, plan_stamp, plan_tests,
-    source_stamp, validate_record, verification,
+    requirement_states, source_stamp, validate_record, verification,
 )
 from record_native_run import command_links, folder_stamp, measurements, read_logs
 from render_native_coverage import build
@@ -863,6 +863,50 @@ class MapTests(unittest.TestCase):
         self.features["groups"][0]["items"][0]["sources"].append("src/unknown.cpp")
         with self.assertRaises(ValueError):
             check_plan(ROOT, self.plan, self.features)
+
+    def test_requirement_links_are_known_unique_and_acyclic(self):
+        key = "room-frame-input"
+        for invalid in ("lesson", None, [3], [["lesson"]], ["unknown-check"], ["lesson", "lesson"], [key]):
+            plan = deepcopy(self.plan)
+            part = next(p for p in parts(plan) if p["id"] == key)
+            part["requires"] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                check_plan(ROOT, plan, self.features)
+        checks = {p["id"]: p for p in parts(self.plan)}
+        checks["actor-motion"]["requires"] = [key]
+        with self.assertRaisesRegex(ValueError, "cycle"):
+            check_plan(ROOT, self.plan, self.features)
+
+    def test_each_failed_prerequisite_reaches_its_dependents(self):
+        ordered = check_plan(ROOT, self.plan, self.features)
+        tests = dict.fromkeys(plan_tests(self.plan), "passed")
+        good = requirement_states(ordered, tests, True)
+        for item in ordered:
+            for key in item.get("requires", []):
+                self.assertEqual(good[item["id"]], "passed")
+                prior = next(p for p in ordered if p["id"] == key)
+                labels = prior["tests"]
+                name = next((t for t in labels if t not in item["tests"]), labels[0])
+                with self.subTest(child=item["id"], parent=key, test=name):
+                    states = requirement_states(ordered, {**tests, name: "failed"}, True)
+                    self.assertEqual(states[key], "failed")
+                    self.assertEqual(states[item["id"]], "failed")
+
+    def test_transitive_failures_and_unmeasured_requirements(self):
+        ordered = check_plan(ROOT, self.plan, self.features)
+        tests = dict.fromkeys(plan_tests(self.plan), "passed")
+        tests["game-room-timed-actions"] = "failed"
+        states = requirement_states(ordered, tests, True)
+        for key in ("clock-scheduler", "out-and-back", "destination-matrix"):
+            self.assertEqual(states[key], "failed")
+        self.assertEqual(states["lesson"], "passed")
+        self.assertNotIn("passed", requirement_states(ordered, tests, False).values())
+        next(p for p in parts(self.plan) if p["id"] == "lesson")["requires"] = ["windows-device"]
+        ordered = check_plan(ROOT, self.plan, self.features)
+        tests["game-room-timed-actions"] = "passed"
+        states = requirement_states(ordered, tests, True)
+        for key in ("windows-device", "lesson", "contact-to-save", "destination-matrix"):
+            self.assertEqual(states[key], "blocked")
 
     def test_rejects_incomplete_criteria(self):
         for bad in ([], ["unknown name"], ["game-room-menus"] * 2):

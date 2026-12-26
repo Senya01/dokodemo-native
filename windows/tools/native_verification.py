@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from graphlib import TopologicalSorter
 import hashlib
 import json
 from pathlib import Path
@@ -92,6 +93,8 @@ def check_plan(root, plan, features):
     checks = parts(plan)
     require(checks and len(checks) == len({p["id"] for p in checks}), "Empty or duplicate requirement ID")
     require(plan["prerequisites"] == ["native-map-targets"], "The game target comparison is required")
+    by_id = {p["id"]: p for p in checks}
+    requirements = TopologicalSorter()
     linked = set()
     for p in checks:
         key, tests = p["id"], p.get("tests", [])
@@ -99,10 +102,37 @@ def check_plan(root, plan, features):
         require(bool(tests) != bool(p.get("gap", "").strip()), f"{key} needs either tests or an open gap")
         require(isinstance(tests, list) and len(tests) == len(set(tests)), f"Invalid tests for {key}")
         require(p["tiles"] and set(p["tiles"]) <= ids, f"Unknown feature for {key}")
+        needs = p.get("requires", [])
+        require(isinstance(needs, list) and all(isinstance(dep, str) and dep in by_id for dep in needs)
+                and len(set(needs)) == len(needs), f"Invalid prerequisites for {key}")
+        requirements.add(key, *needs)
         if tests:
             linked.update(p["tiles"])
     require(ids == linked, f"Features without an active check: {sorted(ids - linked)}")
     require(all(TEST_ID.fullmatch(t) for t in plan_tests(plan)), "Invalid CTest name")
+    # The display order is independent of evaluation order. static_order
+    # raises CycleError (a ValueError) even when no run is available.
+    return [by_id[key] for key in requirements.static_order()]
+
+
+def requirement_states(ordered, tests, verified_targets):
+    states = {}
+    for part in ordered:
+        if part.get("gap"):
+            state = "blocked"
+        elif not verified_targets:
+            state = "unverified"
+        else:
+            outcomes = {tests[name] for name in part["tests"]}
+            outcomes.update(states[key] for key in part.get("requires", []))
+            if outcomes == {"passed"}:
+                state = "passed"
+            elif "failed" in outcomes:
+                state = "failed"
+            else:
+                state = "blocked" if "blocked" in outcomes else "unverified"
+        states[part["id"]] = state
+    return states
 
 
 def valid_stamp(stamp):
@@ -143,7 +173,7 @@ def validate_record(run):
 
 def verification(root, features, plan, run=None, local=None):
     """Compute every state anew. No passed flags from the requirements file."""
-    check_plan(root, plan, features)
+    ordered = check_plan(root, plan, features)
     stale = []
     if run is None:
         stale.append("No Release run has been recorded.")
@@ -166,15 +196,7 @@ def verification(root, features, plan, run=None, local=None):
     results = run["tests"] if run else {}
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
-    states = {}
-    for part in parts(plan):
-        if part.get("gap"):
-            state = "blocked"
-        elif not verified_targets:
-            state = "unverified"
-        else:
-            state = "passed" if all(tests[name] == "passed" for name in part["tests"]) else "failed"
-        states[part["id"]] = state
+    states = requirement_states(ordered, tests, verified_targets)
     counts = Counter(states.values())
     feature_status = {}
     for group in features["groups"]:

@@ -565,6 +565,12 @@
             "words-notebook"
           ],
           "expect": "Eligible destinations are reachable by all five characters with valid inputs. Menus, tasks, return and repeat outings work at the location.",
+          "requires": [
+            "out-and-back",
+            "lesson",
+            "notebook-diary",
+            "actor-motion"
+          ],
           "tests": [
             "game-destination-scenes",
             "game-destination-seasons",

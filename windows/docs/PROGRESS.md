@@ -21,7 +21,7 @@ The three measures answer different questions.
 | Measure | What counts |
 | --- | --- |
 | Native implementation | The [feature list](native-coverage.json) records a reviewed native path. Basic includes partial implementations. Exact applies only to the named comparison. |
-| Windows requirements | The [plan](native-acceptance.json) defines the expected behavior and required CTest names. Every listed check for a requirement must pass on one build. An open requirement needs more coverage even when every executable test passes. |
+| Windows requirements | The [plan](native-acceptance.json) defines the expected behavior, direct CTest names and prerequisites. A requirement passes only when its own tests and the entire chain of prerequisites pass on one build. The map links in both directions. An open requirement needs more coverage even when every executable test passes. |
 | Source inventory | CMake supplies the translation units. KSC cells identify explicit room-handler branches for the active BOOT v1.01 IDs. GAME cells show the IDs found in the handler. The full GAME denominator is unknown. |
 
 The score is scoped to the listed requirements. It cannot establish complete playability. The desktop, physical XInput, rendering, sound, script branches, vocabulary, two-host networking and completeness of the route model still have gaps. Complete enrollment of the current code and full behavioral coverage are separate properties.

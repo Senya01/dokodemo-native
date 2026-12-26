@@ -352,7 +352,7 @@ dialog #close {display:block}
   for (const group of v.modules) {
     panel(".check-map",group.title,group.parts.map(q=>({
       id:checkId(q.id),kind:"Requirement",title:q.title,state:v.states[q.id],data:q,
-      related:[...(q.tests||[]).map(testId), ...q.tiles.map(featureId)]
+      related:[...(q.requires||[]).map(checkId), ...(q.tests||[]).map(testId), ...q.tiles.map(featureId)]
     })));
   }
   const actors = v.layout.actors, columns = v.layout.columns;
@@ -488,8 +488,17 @@ dialog #close {display:block}
       if (data.gap) detail.append(el("p",data.gap,"readout"));
       else if (!fresh) detail.append(el("p",v.stale.join(" "),"readout"));
       else if (!v.verified_targets) detail.append(el("p","The target comparison failed. Results need review.","readout"));
-      else detail.append(el("p",ratio(data.tests.filter(t=>v.tests[t]==="passed").length,data.tests.length)
-        +" checks passed on "+short(v.source_revision)+".","readout"));
+      else {
+        const passed=data.tests.filter(t=>v.tests[t]==="passed").length;
+        const missing=(data.requires||[]).filter(key=>v.states[key]!=="passed");
+        const cause=missing.length?" "+missing.length+(missing.length===1?" prerequisite has":" prerequisites have")
+          +" yet to pass.":"";
+        detail.append(el("p",ratio(passed,data.tests.length)+" direct tests passed on "
+          +short(v.source_revision)+"."+cause,"readout"));
+      }
+      if (data.evidence && item.state==="passed") detail.append(el("p",data.evidence));
+      rows("Prerequisites",related("Requirement"));
+      rows("Required by",allChecks.filter(q=>q.requires?.includes(data.id)).map(q=>checkId(q.id)));
       if (data.tests) rows("Tests",related("Test"));
       rows("Related features",related("Feature"));
     } else if (item.kind==="Test") {
