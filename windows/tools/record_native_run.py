@@ -916,6 +916,21 @@ def shadow_measurements(output):
 
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name == "game-room-chests":
+        rows = [line for line in output.splitlines() if line.startswith("Chest ")]
+        require(len(rows) == 3 and rows[2] == "Chest entry=2 controls=6 clocks=2 reset=2",
+                "Missing home object reset")
+        visible = opened = 0
+        for i, control in enumerate((8, 11)):
+            match = re.fullmatch(r"Chest control=(\d+) visible=(\d+) moving=(\d+) open=(\d+) hidden=1", rows[i])
+            require(match, "Missing chest transition")
+            key, pixels, changes, lid = map(int, match.groups())
+            require(key == control and 0 < pixels < 480*272 and 2 <= changes <= 4 and 0 < lid < 480*272,
+                    "Unbound chest or empty animation")
+            visible += pixels
+            opened += lid
+        return {"chests": 2, "controls": 6, "clocks": 2, "resets": 2,
+                "changed_pixels": visible, "lid_pixels": opened}
     if name == "game-room-shadows":
         return shadow_measurements(output)
     if name == "game-effect-voices":

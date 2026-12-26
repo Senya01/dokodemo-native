@@ -99,6 +99,7 @@ class RoomMesh {
 // Commands for another object leave the first playback position alone.
 class RoomObjectMotions {
 public:
+    RoomObjectMotions();
     void Select(unsigned value);
     void Append(std::vector<std::pair<unsigned,std::uint32_t>>& clips) const;
     void Advance(const RoomMesh& background);

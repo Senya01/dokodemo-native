@@ -61,13 +61,19 @@ def post_profile_media(root, boot):
         pairs.append([name[:-4] for name in names[:2]])
     clips = (["TUZURA_BIG_OPEN", "TUZURA_SMALL_OPEN", *pairs[1]] +
              [f"LIGHT{i:02}" for i in range(1, 8)] + ["LIGHT_ON", *pairs[0], *pairs[2], *pairs[3]])
-    # Controls 8..13 address two groups of three. Unlike the switches
-    # above, both also have an OPEN clip, already present in slots 0 and 1.
+    # 5D0C selects the first pointer of each 8-byte control entry.
+    # 68E8 runs the scene's default commands through the same table.
+    table, = struct.unpack("<I", boot.read(data + 0x2a8, 4))
+    home, = struct.unpack("<I", boot.read(data + 0x354, 4))
+    require(table == 0x198 and home == 0x2f8 and
+            struct.unpack("<3i", boot.read(data + home, 12)) == (10, 13, -1),
+            "Unexpected home control table or initial chest commands")
     for i, size in enumerate(("BIG", "SMALL")):
         refs = struct.unpack("<6I", boot.read(data + 0x1d8 + i*24, 24))
         names = [boot.read(code + ptr, 24).split(b"\0")[0].decode("ascii").upper() for ptr in refs]
-        require(names == [f"TUZURA_{size}_{action}.DAK" for action in ("ON", "OFF", "OPEN")] * 2,
-                "Unexpected outing chest motions")
+        require(names[::2] == [f"TUZURA_{size}_{action}.DAK" for action in ("ON", "OPEN", "OFF")] and
+                names[1::2] == [f"TUZURA_{size}_{action}.DAK" for action in ("OFF", "ON", "OPEN")],
+                "Unexpected home chest motions")
         clips.extend(name[:-4] for name in names[:2])
     files = room_motion_effect_media(root)
     # The five shipped character scripts use the same date-ranged scene0

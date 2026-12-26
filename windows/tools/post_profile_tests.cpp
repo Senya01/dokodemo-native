@@ -295,7 +295,7 @@ void TimedBackground(const dokodemo::gameplay::RoomMesh& background) {
         const auto frame=[&](unsigned trigger) {
             motions.Select(trigger);
             for (unsigned ticks=0;ticks<600;++ticks) motions.Advance(background);
-            std::vector<std::pair<unsigned,std::uint32_t>> clips{{4,0},{1,0},{0,0}};
+            std::vector<std::pair<unsigned,std::uint32_t>> clips{{4,0}};
             motions.Append(clips);
             const auto code=trigger==2 || trigger==3 ? trigger : trigger+10;
             Require(clips.size()==(pair==6?5u:4u) && clips.back().first==code && clips.back().second==background.Duration(code),
@@ -2073,8 +2073,11 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_location_lesson_test.inc"
 #include "room_home_visit_test.inc"
 #include "room_shadow_test.inc"
+#include "room_chest_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==3 && std::string_view(argv[2])=="--room-chests")
+        return RoomChestTests(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--room-shadows")
         return RoomShadowTests(argv[1]);
     if(argc==5 && std::string_view(argv[2])=="--session-place-offer")

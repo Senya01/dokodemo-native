@@ -75,6 +75,12 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Home entry and the two chests
+
+The room's initial control list selects 10 and 13 when the room loads and when the player returns. Each chest starts hidden. The six controls in table order show the large chest, open its lid, hide it, then repeat those operations for the small chest. Commands advance the lids independently. The packer checks both columns of the original motion table and the two initial commands on the supplied disc.
+
+`game-room-chests` compares the initial and returning room against both authored hidden tracks. It tests all six commands, the five authored lid key times, both end poses and overlapping playback. These checks cover visibility and playback when the commands are delivered. They do not measure how often a story sends each command.
+
 ## Shadow volume pass
 
 The renderer clips each side once and retains projected polygons only for the decrement pass within its node. Decrements outside earlier receiver spans cannot change a zero byte. The x64 path tests four depth values together and applies saturating byte updates. Short rows and trailing pixels follow the scalar path.

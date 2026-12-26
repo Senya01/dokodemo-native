@@ -979,28 +979,24 @@ uint32_t RoomMesh::Duration(unsigned clip) const {
     return data_ && clip<data_->mesh.clips.size() ? data_->mesh.clips[clip].tracks.durationWord : 0;
 }
 
+RoomObjectMotions::RoomObjectMotions() {
+    // 68E8 runs the scene-zero list at DATA+2F8 on each room mount.
+    Select(10);
+    Select(13);
+}
 void RoomObjectMotions::Select(unsigned value) {
-    // DATA+198..207. ON/OFF/OPEN for each chest reuse the two resident
-    // OPEN clips. Zero is itself a clip ID, so track selection separately.
-    constexpr unsigned clips[]{12,13,2,3,14,15,16,17,18,19,0,20,21,1};
+    // 5D0C and 6E24 read pairs of pointers, with the selected clip first.
+    // ON / OPEN / OFF for the two chests reuse resident open clips 0 and 1.
+    constexpr unsigned clips[]{12,13,2,3,14,15,16,17,18,0,19,20,1,21};
     if (value>=std::size(clips)) throw std::invalid_argument("Unknown background motion");
     const unsigned object=value<8 ? value/2 : 4+(value-8)/3;
     objects_[object]={clips[value],0,true};
 }
 
 void RoomObjectMotions::Append(std::vector<std::pair<unsigned,std::uint32_t>>& clips) const {
-    for (unsigned index:{5u,4u}) {
+    for (unsigned index:{5u,4u,1u,0u,2u,3u}) {
         const auto& motion=objects_[index];
-        if (!motion.selected) continue;
-        const auto home=std::find_if(clips.begin(),clips.end(),[&](const auto& clip) {
-            return clip.first==index-4;
-        });
-        if(home==clips.end()) clips.emplace_back(motion.clip,motion.time);
-        else *home={motion.clip,motion.time};
-    }
-    for (unsigned index:{1u,0u,2u,3u}) {
-        const auto& motion=objects_[index];
-        if (motion.clip) clips.emplace_back(motion.clip,motion.time);
+        if (motion.selected) clips.emplace_back(motion.clip,motion.time);
     }
 }
 

@@ -229,6 +229,19 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_chests_require_two_independent_lids_and_home_reset(self):
+        log = """Chest control=8 visible=731 moving=4 open=1204 hidden=1
+Chest control=11 visible=448 moving=3 open=793 hidden=1
+Chest entry=2 controls=6 clocks=2 reset=2"""
+        name = "game-room-chests"
+        result = measurements(name, log)
+        self.assertEqual((result["changed_pixels"], result["lid_pixels"]), (1179, 1997))
+        for before, after in (("control=11","control=8"), ("moving=4","moving=1"), ("open=793","open=0"),
+                              ("hidden=1","hidden=0"), ("visible=731","visible=0"), ("reset=2","reset=1"),
+                              (log, log+"\n"+log), (log, log.partition("\n")[2])):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before,after,1))
+
     def test_room_shadow_requires_clipping_depth_and_all_poses(self):
         name = "game-room-shadows"
         edges = (226, 208, 209, 408, 420, 422, 212, 198, 200, 194, 181, 194, 194, 200, 205)

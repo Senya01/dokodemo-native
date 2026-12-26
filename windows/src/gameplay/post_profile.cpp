@@ -237,7 +237,7 @@ struct PostProfile::Data {
     RoomMotionEffects motion_effects;
     unsigned season = 0;
     RoomObjectMotions room_objects;
-    std::uint32_t light_time = 0, lamp_time = 0, paired_time = 0;
+    std::uint32_t light_time = 0, lamp_time = 0;
     bool music = false;
     RoofScene roof;
     RoofSigns signs;
@@ -1036,7 +1036,7 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
         destination={};
         // Restore the room's own scene controls. Its mesh stays resident during the outing.
         room_objects={};
-        paired_time = lamp_time = 0;
+        lamp_time = 0;
     }
     const auto* placement=OutingScene::Supports(*request) ? &destination.Placement() : nullptr;
     if (!actor.AdoptScene(*request,placement)) throw std::runtime_error("Outing actor placement failed");
@@ -1670,8 +1670,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     const auto view = RoomCamera(camera.x, camera.z, camera.fov);
     const unsigned seasonal_clip = actor.light_on() ? 11 : 4 + season;
     const auto time = actor.light_on() ? lamp_time : light_time;
-    std::vector<std::pair<unsigned, std::uint32_t>> clips{
-        {seasonal_clip, time}, {1, paired_time}, {0, paired_time}};
+    std::vector<std::pair<unsigned, std::uint32_t>> clips{{seasonal_clip, time}};
     room_objects.Append(clips);
     RoomLighting lighting;
     const bool measuring = report_view && travel_cover == TravelCover::inactive && !switching &&
@@ -1787,7 +1786,6 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                            "Nothing was exchanged.",""});
         }
     }
-    paired_time = std::min(paired_time + 160, std::max(background.Duration(0), background.Duration(1)));
     room_objects.Advance(background);
     if (actor.light_on())
         lamp_time = std::min(lamp_time + 160, background.Duration(11));
