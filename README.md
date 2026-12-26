@@ -1,11 +1,13 @@
 # dokodemo-native
 
 <!-- native-progress:start -->
-[![Native map progress](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-map-progress.svg?v=4d2ffe6a9005)](windows/docs/native-coverage.html)
+[![Native map progress](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-map-progress.svg?v=36666f9a7bbf)](windows/docs/native-coverage.html)
 
-**68/68 tracked features have a native implementation.** Byte-exact within the recorded scope **1/68**. **Windows checks need a fresh run.**
+**68/68 tracked features have a native implementation.** Byte-exact within the recorded scope **1/68**. **52/60 Windows requirements passed (86.7%).**
 
-[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=8df5045a0e5b)](windows/docs/native-coverage.html)
+[Source cac3606618](https://github.com/Senya01/dokodemo-native/commit/cac360661883839e86f51af73a94995d8c1fc542) · [Release test log](windows/docs/native-run.json) · 220/220 tests passed with local inputs, no audio output and no windows.
+
+[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=167dab54125c)](windows/docs/native-coverage.html)
 <!-- native-progress:end -->
 
 [Download the interactive map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-coverage.html) and open it locally to explore source files, test conditions and results. [How to verify the report](windows/docs/PROGRESS.md#acceptance-and-code-map).
