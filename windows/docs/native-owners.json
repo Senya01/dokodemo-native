@@ -65,6 +65,17 @@
     "metric": "cold_cards",
     "minimum": 2
   },
+  "GAME12": {
+    "title": "Request the next scene",
+    "scope": "Toro dispatches GAME12 while travelling. The other four actors reach their native scene request in a separate controller.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "outing_scene_request_=unsigned(v.data);",
+    "test": "game-toro-home-offers",
+    "program": "room-talk-state-tests.exe",
+    "metric": "invitation_game_12",
+    "minimum": 2
+  },
   "GAME16": {
     "title": "Destination labels",
     "scope": "The sign renderer reads a label from the eight current cells or uses the board fallback. Tests supply the labels and compare the affected pixels on 57 resources.",
