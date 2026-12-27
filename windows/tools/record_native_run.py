@@ -984,10 +984,12 @@ def guest_topic_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-guest-topics" for a in actors}, f"Unknown guest topic actor in {name}")
     actor = actors.index(name.split("-")[1])
-    log = iter(line for line in output.splitlines() if line.startswith(("Guest topic ", "Guest case ", "Guest lesson")))
+    log = iter(line for line in output.splitlines() if line.startswith(("Guest topic ", "Guest case ", "Guest lesson", "Guest return ")))
     require(next(log, "") == (f"Guest lessons actor {actor} entries 9 answers 112 contacts 9 "
                               "words 8 questions 6 canceled 3"), f"Missing guest lesson outcomes in {name}")
     visits = messages = answers = 0
+    require(next(log, "") == f"Guest return actor {actor} row 601 visits 2 answers 9 flags 24 contacts 1",
+            f"Missing second visit or automatic question in {name}")
     for topic, amount in enumerate((24, 32, 16, 16, 304)):
         # Two genders and two opening replies. The player trait question
         # also runs with a request for clarification before the answer.
@@ -1005,7 +1007,7 @@ def guest_topic_measurements(name, output):
     return {"guest_topics": 5, "guest_cases": visits, "guest_answers": answers, "guest_messages": messages,
             "guest_contacts": visits, "player_traits": 19, "trait_draws": 304, "clarifications": 152,
             "guest_lesson_cases": 9, "guest_lesson_answers": 112, "guest_lesson_contacts": 9,
-            "guest_words": 8, "guest_questions": 6, "guest_cancellations": 3}
+            "guest_words": 8, "guest_questions": 6, "guest_cancellations": 3, "guest_return_answers": 9}
 
 
 def visitor_retry(log, name, actor, row):

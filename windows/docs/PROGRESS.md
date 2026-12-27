@@ -1949,3 +1949,9 @@ In **Companion programs**, choose Guests, Trips, Lessons or Invitations and slee
 These four groups cover 55 tests, eleven for each companion. The runner includes guest interviews and a guest teaching a word, earned destinations and manual trips, period changes, lessons and corrected readings, vocabulary capacity, invitations and sleep. It records the actual command position before dispatch. A guest who declines or cancels an action can still execute commands. Only the resident program contributes to this map. The registered child scripts have their own address spaces.
 
 The local wrapper checks each recorded position and operation against the original script. The report checks which program and scenario produced it, rejects repeated or foreign traces and joins it to the procedure boundaries. A complete tile can combine different answers. It does not show that every sequence of answers or every game mode was tested.
+
+## Another question for a returning visitor
+
+The first option on the next visit now plays the invitation and asks the companion to pick a new question. Each resident starts from a first interview in which the guest answered a relationship question. The test reopens the introduction, chooses the same card in the visitor list and answers an eight-option question about the player. It checks both recorded answers, the two distinct topic flags, one visit increment and the farewell before ordinary control returns.
+
+The automatic choice uses a controlled draw from the live four-item list. This test continues in the same room and does not change a saved guest record.

@@ -1171,7 +1171,15 @@ def introduction_wait(data, h, root):
                 and table(data,h.constant_start,predicate)[1] ==
                 (0x20000008,0x20000006,0x20000020,0x20000007,0x20000000,0x20000004),
                 "Unexpected visitor category predicate")
-    first.update({automatic,eligible,call(automatic+0x1c4,1)})
+    # The first choice for a returning visitor plays two lines, then
+    # looks for a reply on the card before choosing another question.
+    invitation = call(returning+0x1d2)
+    require(code[invitation:invitation+5] == b"\x30\x00\x80\x33\x84"
+            and invitation < call(returning+0x63, 2)
+            and code[returning+0x1d6:returning+0x1d9] == b"\x80\x3c\x44",
+            f"{species} unexpected visitor request to pick a question")
+    builtin(invitation+5, 0x22, 2)
+    first.update({automatic,eligible,invitation,call(automatic+0x1c4,1)})
     # The third prepared question shares its phone prompt with the automatic
     # visitor topic. The script owns confirmation, re-entry and the choice
     # between updating the number, clearing it and keeping the previous value.

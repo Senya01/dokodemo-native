@@ -13,7 +13,82 @@ struct GuestTotals {
     unsigned words=0, questions=0, canceled=0;
 };
 
-void CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
+// Ask the returning guest to let the companion choose a question.
+// This starts from the card earned by the first visit, with no row edits.
+void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageView& font,unsigned actor) {
+    constexpr unsigned entry[]{0xc7a8,0xd2c3,0xc688,0xd53d,0xd127};
+    const std::pair<unsigned,unsigned> menus[]{
+        {3,0},{3,1},{2,1},{3,0},{2,1},{8,7},{2,1},{2,1},{2,1}
+    };
+    talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,10})));
+    Check(talk.BeginFriendsIntroduction(),"Missing next guest invitation");
+    unsigned questions=0,updates=0,last=0,lines=0,resumed=0;
+    bool called=false,selected=false,prompt=false,picked=false;
+    for(unsigned tick=0;tick<15000 && !talk.finished();++tick) {
+        if(auto bound=talk.random_requested()) {
+            if(questions==4 && !picked) {
+                Check(*bound==4 && prompt,"Unexpected automatic topic list");
+                picked=true;
+            }
+            talk.SupplyRandom(0);
+        }
+        if(talk.TakeVisitorContact()) {
+            Check(questions==std::size(menus),"Guest left before the last answer");
+            ++updates;
+        }
+        if(updates && talk.waiting_for_introduction()) ++resumed;
+        if(talk.visible() && talk.message_revealed() && last!=talk.message_pc()) {
+            last=talk.message_pc();
+            if(last==entry[actor]+8) {
+                Check(questions==4 && !prompt,"Guest prompt out of order");
+                prompt=true;
+            }
+            ++lines;
+        }
+        Check(!talk.word_entry_requested(),"Unexpected editor on the return visit");
+        if(talk.choosing_visitor()) {
+            Check(questions==2 && !selected,"Missing visitor selection");
+            talk.FinishVisitorChoice(601);
+            selected=true;
+            continue;
+        }
+        unsigned button=0;
+        if(talk.answer_interactive()) {
+            Check(questions<std::size(menus),"Unexpected extra guest choice");
+            const auto [count,index]=menus[questions];
+            Check(talk.answer_options().size()==count && !talk.answer_options().at(index).empty(),
+                  "Wrong menu on the return visit");
+            button=talk.answer_cursor()==index?0x2000:0x40;
+        }
+        const auto open=talk.TakeScheduledNavigation();
+        const bool request=!called && open && *open;
+        talk.TakeFriendsBanner();
+        talk.Step(button,true,true,&font,false,request);
+        if(button==0x2000) {
+            Check(talk.answer_closing() && talk.last_answer()==int(menus[questions].second+1),
+                  "Missing guest answer on return");
+            ++questions;
+        }
+        if(button) talk.Step(0,true,true,&font);
+        if(request) {
+            Check(talk.TakeIntroductionReturn() && talk.BeginFriendsIntroduction(),"Missing returning guest");
+            called=true;
+        }
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Missing operation "+std::to_string(*pc));
+    }
+    const auto& vocab=talk.vocabulary();
+    const auto card=vocab.FriendCard(601).children;
+    Check(talk.finished() && talk.ordinary_source_return() && called && selected && prompt && picked &&
+          updates==1 && resumed>=3600 && questions==std::size(menus) && lines>=16,
+          "Incomplete guest return");
+    Check(card[1].text=="A" && card[20].word==0x20000002 && card[29].word==0x20000018 &&
+          vocab.QuestionField(0,0)==0x20004014 && vocab.QuestionField(1,0)==0x20002014 &&
+          vocab.QuestionField(1,1)==0x20000259 && !vocab.QuestionText(1,4).empty() && !vocab.QuestionField(2,0),
+          "Wrong guest or question history on return");
+}
+
+gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
                     const GuestTrial& test,GuestTotals& totals) {
     auto talk=original;
     talk.SetOutingEnvironment(false,false,2,0);
@@ -164,6 +239,7 @@ void CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::Pac
     totals.contacts+=updates;
     totals.retries+=test.ask_again;
     totals.trait_draws+=picked_trait;
+    return talk;
 }
 
 void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor) {
@@ -190,7 +266,11 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
         for(unsigned answer=0;answer<answers[topic];++answer) for(unsigned trait=0;trait<(topic==4?19u:1u);++trait)
         for(unsigned retry=0;retry<=(topic==4?1u:0u);++retry) {
             try {
-                CheckGuestPlay(original,font,{gender,greeting,topic,answer,trait,retry},totals);
+                auto guest=CheckGuestPlay(original,font,{gender,greeting,topic,answer,trait,retry},totals);
+                if(!topic && !gender && !greeting && !answer && !retry) {
+                    CheckGuestRevisit(guest,font,actor);
+                    std::cout<<"Guest return actor "<<actor<<" row 601 visits 2 answers 9 flags 24 contacts 1"<<std::endl;
+                }
             } catch(const std::exception& e) {
                 std::cout<<"Guest case actor "<<actor<<" topic "<<topic<<" gender "<<gender<<" prompt "<<greeting
                          <<" answer "<<answer<<" trait "<<trait<<" retry "<<retry<<" error "<<e.what()<<std::endl;
