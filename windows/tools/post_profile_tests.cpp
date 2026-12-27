@@ -2217,6 +2217,14 @@ int main(int argc, char **argv) try {
         return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::read);
     if(argc==5 && std::string_view(argv[2])=="--session-visitor-return")
         return CheckIntroduction(argv[1],argv[3],2,601,argv[4]);
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-lesson-keep")
+        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::keep);
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-lesson-replace")
+        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::replace);
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-keep")
+        return CheckGuestLessonMemo(argv[1],argv[3],false);
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-replace")
+        return CheckGuestLessonMemo(argv[1],argv[3],true);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-template")
         return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::exchange);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-comparison")

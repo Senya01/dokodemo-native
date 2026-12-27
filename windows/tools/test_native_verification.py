@@ -73,6 +73,33 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             measurements(test, line+"\n"+line)
 
+    def test_guest_lesson_requires_both_reopened_memos(self):
+        names = ("toro", "robo", "usagi", "inu", "kaeru")
+        for actor, key in enumerate(names):
+            name = f"game-{key}-guest-lessons"
+            row, mask = (164, 7) if actor else (163, 3)
+            flag, category = (8, 16384) if not actor else (32, 32768) if actor == 4 else (16, 8192)
+            events = [f"Guest question actor {actor} row 601 mask {flag} category {category} prepared 0 recorded 1",
+                      f"First visitor actor {actor} reply lesson choices 12 lines 30 mentions 6 "
+                      "updates 1 resumed 3635 contacts 1 ASC 348",
+                      f"Guest confirm actor {actor} reply lesson delay 1 count 1 volume 128"]
+            for i, mode in enumerate(("keep", "replace")):
+                events.extend((f"Visitor lesson actor {actor} row 601 choice {i+1} answers 10 words 2 "
+                               f"saying {row+i} updates 1 resumed 3644 ASC 381",
+                               f"Visitor memo actor {actor} row 601 saying {row+i} restored 2 tab 5 mask {mask} visits 2 ASC 381",
+                               f"Verified actor {actor} guest lesson {mode} via six files"))
+            log = "\n".join(events)
+            result = measurements(name, log)
+            self.assertEqual((result["first_word"], result["second_word"], result["memo_mask"],
+                              result["cold_reads"], result["invitation_updates"]), (row, row+1, mask, 2, 10923))
+            for before, after in ((events[0], ""), (events[4], ""), (events[6], events[3]),
+                                  (events[-1], events[-1]+"\n"+events[-1]), ("resumed 3644", "resumed 0"),
+                                  ("volume 128", "volume 0"), ("tab 5", "tab 13"), ("row 601", "row 602"),
+                                  ("restored 2", "restored 1"), (f"saying {row}", f"saying {row+1}"),
+                                  ("visits 2", "visits 3"), ("ASC 348", "ASC 0"), ("answers 10", "answers 9")):
+                with self.subTest(actor=key, field=before), self.assertRaises(ValueError):
+                    measurements(name, log.replace(before, after, 1))
+
     def test_guest_topics_require_every_case_and_an_ordered_return(self):
         test = "game-usagi-guest-topics"
         lines = [f"Guest topic actor 2 topic {i} visits {n} answers {a} messages {n*20} "

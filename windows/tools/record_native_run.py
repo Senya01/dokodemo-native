@@ -885,6 +885,39 @@ def meeting_measurements(name, output):
             "card_dialogues": count - 1, "card_editors": int(address == 7), **notebook_gifts(actor, output)}
 
 
+def guest_lesson_measurements(name, output):
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-guest-lessons" for a in actors}, f"Unknown guest lesson actor in {name}")
+    actor = actors.index(name.split("-")[1])
+    log = iter(line for line in output.splitlines() if line.startswith(
+        ("Guest question ", "First visitor ", "Guest confirm ", "Visitor lesson ", "Visitor memo ", "Verified actor ")))
+    flag, category = (8, 16384) if actor == 0 else (32, 32768) if actor == 4 else (16, 8192)
+    require(next(log, "") == f"Guest question actor {actor} row 601 mask {flag} category {category} prepared 0 recorded 1",
+            f"Missing the guest interview before the first lesson in {name}")
+    first = re.fullmatch(rf"First visitor actor {actor} reply lesson choices 12 lines ([1-9]\d*) "
+                         r"mentions ([1-9]\d*) updates 1 resumed (\d+) contacts 1 ASC [1-9]\d*", next(log, ""))
+    require(first and int(first[2]) <= int(first[1]) and 3600 < int(first[3]) < 6000 and
+            next(log, "") == f"Guest confirm actor {actor} reply lesson delay 1 count 1 volume 128",
+            f"Missing first visit or lesson confirmation in {name}")
+    # The four non-Toro profiles bring their own first entry into the two
+    # visits. Both paths must show it beside the two guest entries.
+    start, mask = (164, 7) if actor else (163, 3)
+    wait = int(first[3])
+    for offset, mode in enumerate(("keep", "replace")):
+        result = re.fullmatch(rf"Visitor lesson actor {actor} row 601 choice {offset+1} answers 10 "
+                              rf"words 2 saying {start+offset} updates 1 resumed (\d+) ASC [1-9]\d*", next(log, ""))
+        require(result and 3600 < int(result[1]) < 6000, f"Missing {mode} lesson choice for {name}")
+        wait += int(result[1])
+        require(re.fullmatch(rf"Visitor memo actor {actor} row 601 saying {start+offset} "
+                             rf"restored 2 tab 5 mask {mask} visits 2 ASC [1-9]\d*", next(log, "")) and
+                next(log, "") == f"Verified actor {actor} guest lesson {mode} via six files",
+                f"Missing the cold memo after {mode} in {name}")
+    require(next(log, None) is None, f"Unexpected extra visit in {name}")
+    return {"guest": 601, "lesson_contacts": 3, "lesson_replies": 32, "first_word": start,
+            "second_word": start+1, "kept": 1, "replaced": 1, "cold_reads": 2, "memo_mask": mask,
+            "invitation_updates": wait}
+
+
 def guest_topic_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-guest-topics" for a in actors}, f"Unknown guest topic actor in {name}")
@@ -3146,6 +3179,8 @@ def measurements(name, output):
         return solar_measurements(output)
     if name.endswith("-scene-jobs"):
         return activity_measurements(name, output)
+    if name.endswith("-guest-lessons"):
+        return guest_lesson_measurements(name, output)
     if name.endswith("-guest-topics"):
         return guest_topic_measurements(name, output)
     if name.endswith("-visitors"):

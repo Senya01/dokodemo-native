@@ -23,9 +23,9 @@ void Tap(ResumeDayRoom& run,unsigned key) {
     run.Step();
 }
 
-void TypeWord(ResumeDayRoom& run,const std::string& word) {
+void TypeWord(ResumeDayRoom& run,const std::string& word,int menu=0) {
     const auto initial=run.room.teaching_snapshot();
-    Require(initial.word_open && initial.menu_result==0 && !initial.page &&
+    Require(initial.word_open && initial.menu_result==menu && !initial.page &&
             initial.row==1 && initial.column==1 && initial.composition.empty() &&
             initial.written.empty(),"Lesson did not open the initial SOFTKEY group");
     for (unsigned pos=1;pos<word.size();pos+=2) {

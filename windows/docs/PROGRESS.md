@@ -1925,3 +1925,9 @@ The gold cell marks question 1,130 in Toro's ordinary list. On two visits to ent
 A guest can accept the offer to teach a word on their first visit. The word records the guest as its teacher. The visitor card keeps a copy and the player's own saying stays unchanged. After the lesson, the guest can choose a preset ending, write one, revise it or withdraw the question.
 
 Each companion runs nine additional first visits using its own script. Eight visits add a word. Six leave a question. The test restores the dictionary and questions from the two session tables and checks the guest ID, both strings and the farewell. The 392 earlier guest interviews per companion are counted separately.
+
+## Two visits from one teacher
+
+The Teach column covers real keyboard input and System saves for each of the five companions in the headless room. Both choices start with the same six files from the first guest lesson. On the second visit the player can keep the earlier word on card 601 or replace it with a new one. A separate process opens each saved result, reads both words on the same tab, returns to an activity and saves again. The four starting profiles with a word already on the tab retain it.
+
+These are local visits under controlled dates. The tests check ownership, names, readings, the visit count and the unchanged question list. They require no other player or network.

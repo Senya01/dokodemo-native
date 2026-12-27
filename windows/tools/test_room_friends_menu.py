@@ -36,7 +36,7 @@ def questions(room, package, root, previous, actor):
     require(snapshot(retry/"savedata"/SLOT).keys() == set(FILES), "Missing name retry save")
 
 
-def visitors(room, package, root, previous, actor):
+def visitors(room, package, root, previous, actor, lessons=False):
     def launch(label, parent, mode, *args):
         target = root / label
         shutil.copytree(package/"assets", target/"assets", copy_function=os.link)
@@ -45,6 +45,22 @@ def visitors(room, package, root, previous, actor):
         require(before == snapshot(slot) == snapshot(source), f"{label} changed its input slot")
         require(snapshot(target/"savedata"/SLOT).keys() == set(FILES), f"Incomplete save after {label}")
         return target, log
+
+    if lessons:
+        learned, lines = launch("new-word", previous, "first-visitor", "lesson")
+        require(sum(line.startswith(f"First visitor actor {actor} reply lesson choices 12 ".encode())
+                    for line in lines) == 1, "Missing first lesson")
+        # Each choice starts from exactly the same six files. Reopen the
+        # result once more to read both entries in the notebook.
+        for option, name in enumerate(("keep", "replace"), 1):
+            saved, branch = launch("word-"+name, learned, "visitor-lesson-"+name)
+            require(sum(line.startswith(f"Visitor lesson actor {actor} row 601 choice {option} ".encode())
+                        for line in branch) == 1, "Missing the second guest word")
+            _, memo = launch("read-"+name, saved, "visitor-memo-"+name)
+            require(sum(line.startswith(f"Visitor memo actor {actor} row 601 saying {(163 if actor else 162)+option} ".encode())
+                        for line in memo) == 1, "Missing a restored visitor memo")
+            print(f"Verified actor {actor} guest lesson {name} via six files", flush=True)
+        return
 
     ready, lines = launch("prepared", previous, "question")
     require(lines.count(f"Question slot actor {actor} stage 0 prepared 1 fields 140 unchanged cards 100".encode()) == 1,
@@ -120,6 +136,7 @@ def main():
     parser.add_argument("--toro", type=Path)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--questions", action="store_true", help="Prepare, keep, withdraw and check a question")
+    action.add_argument("--lessons", action="store_true", help="Teach words as a new and returning guest")
     action.add_argument("--visitors", action="store_true", help="Register a guest and try the same name after a restart")
     args = parser.parse_args()
     if os.name != "nt" or os.environ.get("DOKODEMO_TEST_AUDIO") != "null":
@@ -127,12 +144,12 @@ def main():
     if (args.actor == 0) != bool(args.toro):
         parser.error("--toro applies exactly to actor 0")
     room, talk, package = (p.resolve(strict=True) for p in (args.room, args.talk, args.package))
-    if not args.visitors:
+    if not args.visitors and not args.lessons:
         check(package, talk, False, meetings=args.actor)
     with TemporaryDirectory(prefix="friends-menu-", dir=package.parent) as directory:
         root = Path(directory)
         first, second = root/"first", root/"second"
-        for game in ((first,) if args.questions or args.visitors else (first, second)):
+        for game in ((first,) if args.questions or args.visitors or args.lessons else (first, second)):
             shutil.copytree(package/"assets", game/"assets", copy_function=os.link)
         if args.toro:
             run(args.toro.resolve(strict=True), first, "lesson", "before")
@@ -140,8 +157,8 @@ def main():
             run(room, first, "--contact-save-write", args.actor)
         if args.questions:
             return questions(room, package, root, first, args.actor)
-        if args.visitors:
-            return visitors(room, package, root, first, args.actor)
+        if args.visitors or args.lessons:
+            return visitors(room, package, root, first, args.actor, args.lessons)
         source, slot, before = copy_slot(first, root/"input"/SLOT)
         run(room, second, "--session-meetings", slot)
         require(before == snapshot(slot) == snapshot(source), "Friends test changed its input save")

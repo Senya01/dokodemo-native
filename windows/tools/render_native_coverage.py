@@ -99,7 +99,7 @@ def case_layout(tests):
         ("Jobs", "scene-jobs"),
         ("Meet", "friends-menu"), ("Long", "long-session"),
         ("Ask", "first-questions"), ("Guest", "visitors"), ("Topics", "guest-topics"),
-        ("24 days", "earned-stay"),
+        ("Teach", "guest-lessons"), ("24 days", "earned-stay"),
     ]
     actors = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")
     matrix, remaining = [], set(tests)
