@@ -65,6 +65,17 @@
     "metric": "corner_approaches",
     "minimum": 2
   },
+  "GAME24": {
+    "title": "Read the previous location",
+    "scope": "The activity selector filters on the preceding location. The test checks the first draw against all 1,523 Toro rows. Some predecessor values come from separate setups.",
+    "source": "src/gameplay/room_activity_selector.cpp",
+    "function": "RoomActivitySelector::Select",
+    "expression": "const int field58 = !input.first_after_cleanup && roll == 0 ? 0 : input.actor_field58;",
+    "test": "game-toro-scene-jobs",
+    "program": "cold-room-actor-tests.exe",
+    "metric": "selected_rows",
+    "minimum": 1523
+  },
   "GAME29": {
     "title": "Stage a diary caption",
     "scope": "The room passes today's staged text to the diary with its calendar date. The evening test follows staging, a save and the next open page.",
