@@ -1060,10 +1060,20 @@ def measurements(name, output):
         ]
         require(rows == expected, "Missing or inconsistent mixed keyboard lists")
         return {"queries": 13608 + 13527, "candidates": 19572 + 20482}
+    if name == "game-word-phonetic-input":
+        rows = [s for s in output.splitlines() if s.startswith("Kana ")]
+        expected = [
+            "Kana singles lists=81 candidates=2548 sha256=369167288a406c10aac093a57f21a0a5aaea2d900be8699331a2ee0beee70ec3",
+            "Kana pairs lists=6561 candidates=31816 sha256=522def3c9a78c844ab34bb83a1598274f341cce5a55d9d0ac2a3b05105f7a20a",
+            "Kana prolonged lists=81 candidates=276 sha256=8b4e34989c94cd19e43febdaa3907d38b577ed1283c0e95850afe02cdd7f099c",
+        ]
+        require(rows == expected, "Missing or inconsistent phonetic keyboard lists")
+        return {"queries": 81 + 6561 + 81, "candidates": 2548 + 31816 + 276}
     if name == "game-word-long-history":
         rows = [s for s in output.splitlines() if s.startswith(("Input ", "Learn bytes ", "Prediction ", "Capacity "))]
         expected = ["Input ABC 2 cancel 1 committed 1 prefix 1 restored 1 ink 98 98",
                     "Input mixed 2 options 2 cancel 1 committed 1 prefix 1 restored 1 ink 107 103",
+                    "Input kana 100 moves 99 limit 1 committed 1 restored 1 first 1",
                     "Input preview 2 expanded 7 committed 7 frames 3 ink 212 212"]
         expected.extend(f"Input units {n} bytes {4*n} cancel 1 commit 1 restore 1" for n in (6, 7, 8))
         expected.extend(["Input spelling 16 reading 16 user 1 duplicate 0",
@@ -1077,7 +1087,7 @@ def measurements(name, output):
         expected.append(f"Capacity learned 961 user 100 bytes {max_bytes} limits 40 40")
         require(rows == expected, "Missing extended keyboard, predictive dictionary or capacity result")
         return {"predictions": 1530, "readings": 1414, "suggestions": 2055, "prolonged_readings": 46,
-                "keyboard_frames": 7, "committed_ink": 212, "long_inputs": 3,
+                "keyboard_frames": 9, "committed_ink": 212, "long_inputs": 3,
                 "learning_pages": 961, "registrations": 100, "retired": retired, "max_history": max_bytes}
     if name == "game-scene-layers":
         return layer_measurements(output)

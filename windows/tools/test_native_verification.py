@@ -332,9 +332,25 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_phonetic_input_requires_all_three_corpora(self):
+        rows = [
+            "Kana singles lists=81 candidates=2548 sha256=369167288a406c10aac093a57f21a0a5aaea2d900be8699331a2ee0beee70ec3",
+            "Kana pairs lists=6561 candidates=31816 sha256=522def3c9a78c844ab34bb83a1598274f341cce5a55d9d0ac2a3b05105f7a20a",
+            "Kana prolonged lists=81 candidates=276 sha256=8b4e34989c94cd19e43febdaa3907d38b577ed1283c0e95850afe02cdd7f099c",
+        ]
+        name, log = "game-word-phonetic-input", "\n".join(rows)
+        self.assertEqual(measurements(name, log), {"queries": 6723, "candidates": 34640})
+        for bad in (rows[1:], rows[:-1], [*rows, rows[-1]], reversed(rows)):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(bad))
+        for fragment in ("2548", "31816", "276", "sha256=8b4e", "pairs"):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(fragment, "000", 1))
+
     def test_long_history_requires_all_pages_and_native_confirmations(self):
         rows = ["Input ABC 2 cancel 1 committed 1 prefix 1 restored 1 ink 98 98",
                 "Input mixed 2 options 2 cancel 1 committed 1 prefix 1 restored 1 ink 107 103",
+                "Input kana 100 moves 99 limit 1 committed 1 restored 1 first 1",
                 "Input preview 2 expanded 7 committed 7 frames 3 ink 212 212"]
         rows.extend(f"Input units {n} bytes {4*n} cancel 1 commit 1 restore 1" for n in (6, 7, 8))
         rows.extend(["Input spelling 16 reading 16 user 1 duplicate 0",
@@ -348,7 +364,7 @@ class JournalTests(unittest.TestCase):
         for bad in (rows[1:], rows[:-1], [*rows, rows[-1]], rows[:1]+rows[3:]):
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(bad))
-        for src in ("98 98", "107 103", "212", "1530", "1414", "2055", "46", "retired 11", "bytes 59",
+        for src in ("98 98", "107 103", "moves 99", "212", "1530", "1414", "2055", "46", "retired 11", "bytes 59",
                     "commit 1", "user 1", "duplicate 0", "restore 1", "961", "40317"):
             with self.subTest(field=src), self.assertRaises(ValueError):
                 measurements(name, log.replace(src, "0", 1))

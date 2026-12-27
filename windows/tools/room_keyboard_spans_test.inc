@@ -80,4 +80,19 @@ int Mixed(const std::filesystem::path& directory) {
     check(!cold.Lookup("ABCDEFGH"+kana[0]) && !cold.Lookup("\x01"+kana[1]),"Invalid mixed reading");
     return 0;
 }
+
+int Phonetic(const std::filesystem::path& directory) {
+    RoomWordConversion cold;
+    Text error;
+    if(!cold.Load(directory,error)) throw std::runtime_error(error);
+    const auto letters=Hiragana();
+    Lists singles,pairs,prolonged;
+    for(const auto& key:letters) singles.read(cold,key);
+    singles.verify("Kana singles","369167288a406c10aac093a57f21a0a5aaea2d900be8699331a2ee0beee70ec3");
+    for(const auto& head:letters) for(const auto& tail:letters) pairs.read(cold,head+tail);
+    pairs.verify("Kana pairs","522def3c9a78c844ab34bb83a1598274f341cce5a55d9d0ac2a3b05105f7a20a");
+    for(const auto& key:letters) prolonged.read(cold,key+Encoded(0x815b));
+    prolonged.verify("Kana prolonged","8b4e34989c94cd19e43febdaa3907d38b577ed1283c0e95850afe02cdd7f099c");
+    return 0;
+}
 } // namespace keyboard_spans

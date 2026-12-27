@@ -87,6 +87,7 @@ void learn(const RoomWordConversion& cold, unsigned index, unsigned alternative,
 int main(int argc, char** argv) try {
     if(argc==3 && Text(argv[2])=="--spans") return keyboard_spans::Run(argv[1]);
     if(argc==3 && Text(argv[2])=="--mixed") return keyboard_spans::Mixed(argv[1]);
+    if(argc==3 && Text(argv[2])=="--phonetic") return keyboard_spans::Phonetic(argv[1]);
     if(argc==3) return long_history::Run(argv[1],argv[2]);
     check(argc==2,"Supply the local post-profile assets");
     RoomWordConversion cold;

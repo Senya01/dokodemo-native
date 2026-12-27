@@ -75,6 +75,12 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Every one-key and two-key reading
+
+`game-word-phonetic-input` compares the original converter's complete ordered output with the native result for all 81 hiragana keys, their 6,561 ordered pairs and 81 readings ending in the prolonged sound mark. These 6,723 cold queries yield 34,640 candidates. The comparison includes the two grammatical classes and the original 100-result limit. The keyboard test moves to the hundredth candidate, accepts it, saves and reloads the history, then selects the same word at the head of the new list.
+
+Together, the phonetic, mixed input and alphabet tests cover all 249 onscreen units and their 62,001 ordered pairs in an empty session. They use independent measurements of the original lookup function. Repeat selections and longer combinations have separate, bounded tests.
+
 ## Mixed input
 
 `game-word-mixed-input` compares 27,135 ordered lists and 40,054 candidates with the original conversion routine, including written form, reading, both grammatical classes and order. The 81 hiragana keys follow each of the 168 other keys and precede 167. A trailing prolonged sound mark stays in the phonetic reading and is outside this count.

@@ -298,33 +298,130 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Ke
 
 // NJL1 stores the banks in source order. The packer checks that their
 // incoming classes remain disjoint, including all 199 suffix classes.
+const std::vector<RoomWordConversion::Stem>& RoomWordConversion::Lexicon::Entries(
+        std::string_view key) const {
+    static const std::vector<Stem> none;
+    const auto row=stems.find(key);
+    return row==stems.end()?none:row->second;
+}
+
 const RoomWordConversion::Candidate* RoomWordConversion::Lexicon::Suffix(
-        std::string_view key,unsigned previous) const {
-    const auto group=stems.find(key);
-    if(group==stems.end()) return nullptr;
-    for(const auto& item:group->second) {
+        std::string_view key,unsigned previous,bool terminal) const {
+    for(const auto& item:Entries(key)) {
         const auto& form=item.form;
-        if(form.left_pos==190 || form.left_pos==186 || form.left_pos==198) continue;
-        if(Allows(form.left_pos,previous) && Allows(terminal_class,form.right_pos)) return &form;
+        if(item.IsSuffix() && Allows(form.left_pos,previous) &&
+           (!terminal || Allows(terminal_class,form.right_pos))) return &form;
     }
     return nullptr;
 }
 
 const RoomWordConversion::Stem* RoomWordConversion::Lexicon::FirstBase(
         std::string_view reading,std::string_view suffix) const {
-    const auto group=stems.find(reading);
-    if(group==stems.end()) return nullptr;
     const Stem* best=nullptr;
     unsigned slots=0;
-    for(const auto& item:group->second) {
+    for(const auto& item:Entries(reading)) {
         const auto& form=item.form;
-        if(form.left_pos!=190 || !Allows(form.left_pos,initial_class)) continue;
+        if(!item.IsBase() || !Allows(form.left_pos,initial_class)) continue;
         // The five-slot limit precedes the final connection check.
         if(++slots>5) break;
         if(suffix.empty() ? !Allows(terminal_class,form.right_pos) : !Suffix(suffix,form.right_pos)) continue;
         if(!best || item.grade>best->grade) best=&item;
     }
     return best;
+}
+
+RoomWordConversion::Candidate RoomWordConversion::Lexicon::InitialKana(std::string_view key) const {
+    if(const auto* head=FirstBase(key)) return head->form;
+    const auto* suffix=Suffix(key,raw_right);
+    return {std::string(key),std::string(key),raw_left,suffix?suffix->right_pos:raw_right};
+}
+
+void RoomWordConversion::Lexicon::FirstPair(std::string_view reading,std::vector<Candidate>& forms) const {
+    const auto head=reading.substr(0,2),tail=reading.substr(2);
+    const std::string raw(reading);
+    const auto* whole=FirstBase(reading);
+    const auto* prefix=FirstBase(head,tail);
+    if(whole && (!prefix || whole->grade>=prefix->grade)) {
+        forms.push_back(whole->form);
+        return;
+    }
+    if(prefix) {
+        const auto* suffix=Suffix(tail,prefix->form.right_pos);
+        forms.push_back({raw,prefix->form.written+suffix->written,prefix->form.left_pos,suffix->right_pos});
+        return;
+    }
+
+    // A path reaching the end without a terminal connection still takes
+    // precedence over splitting the reading into two independent words.
+    bool spans=Suffix(reading,raw_right,false)!=nullptr;
+    const Candidate* ending=Suffix(reading,raw_right);
+    for(const auto& item:Entries(reading))
+        if(item.IsBase() && Allows(item.form.left_pos,initial_class)) spans=true;
+    unsigned slots=0;
+    for(const auto& item:Entries(head)) {
+        const auto& form=item.form;
+        if(item.IsSuffix() && Allows(form.left_pos,raw_right)) {
+            if(!ending) ending=Suffix(tail,form.right_pos);
+            if(Suffix(tail,form.right_pos,false)) spans=true;
+        }
+        if(item.IsBase() && Allows(form.left_pos,initial_class) && ++slots<=5 &&
+           Suffix(tail,form.right_pos,false)) spans=true;
+    }
+    if(spans) {
+        forms.push_back({raw,raw,raw_left,ending?ending->right_pos:raw_right});
+        return;
+    }
+    const auto first=InitialKana(head);
+    if(first.left_pos==raw_left && first.right_pos==raw_right) {
+        if(const auto* suffix=Suffix(tail,raw_right)) {
+            forms.push_back({raw,raw,raw_left,suffix->right_pos});
+            return;
+        }
+    }
+    forms.push_back({raw,first.written+InitialKana(tail).written,first.left_pos,first.right_pos});
+    if(!Suffix(tail,first.right_pos,false))
+        forms.push_back({raw,first.written+std::string(tail),first.left_pos,first.right_pos});
+}
+
+std::vector<RoomWordConversion::Candidate> RoomWordConversion::Lexicon::ShortKanaForms(
+        std::string_view reading) const {
+    std::vector<Candidate> forms;
+    const std::string raw(reading);
+    const bool pair=reading.size()==4;
+    if(pair) FirstPair(reading,forms);
+    else forms.push_back(InitialKana(reading));
+
+    // The full enumeration keeps the bank order on ties. In a join the
+    // suffix is the outer loop, so competing endings can share a spelling
+    // while offering different outgoing classes to a future selection.
+    std::vector<Stem> ranked;
+    for(const auto& item:Entries(reading))
+        if(!item.IsSuffix() && Allows(item.form.left_pos,initial_class) &&
+           Allows(terminal_class,item.form.right_pos)) ranked.push_back(item);
+    const auto head=reading.substr(0,2),tail=reading.substr(2);
+    if(pair) {
+        for(const auto& ending:Entries(tail)) {
+            const auto& suffix=ending.form;
+            if(!ending.IsSuffix() || !Allows(terminal_class,suffix.right_pos)) continue;
+            for(const auto& item:Entries(head)) {
+                const auto& root=item.form;
+                if(!item.IsBase() || !Allows(root.left_pos,initial_class) ||
+                   !Allows(suffix.left_pos,root.right_pos)) continue;
+                ranked.push_back({{raw,root.written+suffix.written,root.left_pos,suffix.right_pos},
+                                  item.grade+unsigned(ending.grade!=0)});
+            }
+        }
+    }
+    std::stable_sort(ranked.begin(),ranked.end(),[](const Stem& a,const Stem& b) {
+        return a.grade>b.grade;
+    });
+    for(auto& row:ranked) forms.push_back(std::move(row.form));
+    if(pair)
+        if(const auto* suffix=Suffix(tail,raw_right))
+            forms.push_back({raw,Katakana(head)+std::string(tail),raw_left,suffix->right_pos});
+    forms.push_back({raw,raw,raw_left,raw_right});
+    forms.push_back({raw,Katakana(raw),raw_left,raw_right});
+    return forms;
 }
 
 std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::LookupMixed(
@@ -368,10 +465,8 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
         };
         if(const auto* best=lexicon_.FirstBase(reading,mark)) attach(best->form);
         else put(raw,left,literal->right_pos);
-        const auto group=lexicon_.stems.find(reading);
-        if(group!=lexicon_.stems.end())
-            for(const auto& item:group->second)
-                if(item.form.left_pos==190 && lexicon_.Allows(190,lexicon_.initial_class)) attach(item.form);
+        for(const auto& item:lexicon_.Entries(reading))
+            if(item.IsBase() && lexicon_.Allows(item.form.left_pos,lexicon_.initial_class)) attach(item.form);
         put(Katakana(reading)+literal->written,left,literal->right_pos);
         put(raw,left,right);
         return history_.Compose(query,{},forms);
@@ -425,6 +520,14 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
         std::string_view query) const {
     constexpr unsigned max_units=8;
     if(lexicon_.stems.empty() || query.size()>2*max_units || !IsKanaReading(query)) return std::nullopt;
+    std::vector<Candidate> predictions;
+    for(const auto& row:lexicon_.predictions)
+        if(row.reading.compare(0,query.size(),query)==0) predictions.push_back(row);
+    if(query.size()<=4) {
+        auto choices=history_.Compose(query,predictions,lexicon_.ShortKanaForms(query));
+        if(choices.size()>100) choices.resize(100);
+        return choices;
+    }
 
     struct Path {
         std::string written;
@@ -497,10 +600,6 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
     forms.push_back({std::string(query),std::string(query),lexicon_.raw_left,lexicon_.raw_right});
     forms.push_back({std::string(query),Katakana(query),lexicon_.raw_left,lexicon_.raw_right});
 
-    std::vector<Candidate> predictions;
-    for(const auto& row:lexicon_.predictions) {
-        if(row.reading.compare(0,query.size(),query)==0) predictions.push_back(row);
-    }
     auto choices=history_.Compose(query,predictions,forms);
     if(choices.size()>64) choices.resize(64);
     return choices;

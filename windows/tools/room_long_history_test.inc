@@ -296,6 +296,51 @@ void MixedInput(const std::filesystem::path& directory,const char* path) {
     check(editor.written()==word && editor.reading()==reading,"Wrong mixed prediction after load");
     std::cout<<"Input mixed 2 options 2 cancel 1 committed 1 prefix 1 restored 1 ink 107 103\n";
 }
+void FullPage(const std::filesystem::path& directory,const char* path) {
+    const auto font=dokodemo::load_test_font(path);
+    TitleRenderer renderer;
+    Text error;
+    RoomWordEntry editor;
+    check(editor.Load(directory,error) && renderer.LoadSoftkey(directory,error),"Cannot load kana keyboard");
+    const auto draw=[&] {
+        Bytes frame(512*272*4);
+        check(editor.Draw(renderer,frame,0,&font),"Long conversion list drawing failed");
+        return frame;
+    };
+    constexpr unsigned up=0x10,right=0x20,circle=0x2000,triangle=0x1000;
+    const Text reading="\x82\xa9",word="\xe2\x97";
+    const auto start=[&] {
+        editor.Open(0);
+        Tap(editor,0);
+        for(unsigned key:{up,circle,circle}) Tap(editor,key);
+        check(editor.composition()==reading,"Expected kana on the top middle key");
+        Tap(editor,triangle);
+    };
+    start();
+    check(editor.choosing_candidate() && editor.candidate_count()==100,"Incomplete kana list");
+    check(editor.candidate_texts()[63]=="\x8c\x55" && editor.candidate_texts()[99]==word,
+          "The last kana page changed");
+    const auto first=draw();
+    for(unsigned i=1;i<=99;++i) {
+        Tap(editor,right);
+        check(editor.candidate_index()==i,"Could not reach the last kana candidate");
+    }
+    const auto last=draw();
+    check(first!=last,"Kana list did not advance to its last page");
+    Tap(editor,right);
+    check(editor.candidate_index()==99,"Cursor exceeded the last kana candidate");
+    Tap(editor,circle);
+    check(editor.written()==word && editor.reading()==reading,"Wrong last kana candidate");
+    Tap(editor,0x8000);
+    Tap(editor,0x8000);
+    check(editor.phase()==RoomWordEntry::Phase::closed_word,"Did not finish a late selection");
+    check(editor.RestoreHistory(ThroughUtility(editor.SaveHistory())),"Could not reload kana history");
+    start();
+    check(editor.candidate_count()==100 && editor.candidate_texts()[0]==word,"Lost last kana selection");
+    Tap(editor,circle);
+    check(editor.written()==word && editor.reading()==reading,"Wrong learned kana candidate");
+    std::cout<<"Input kana 100 moves 99 limit 1 committed 1 restored 1 first 1\n";
+}
 void RegisterSpelling(const std::filesystem::path& directory) {
     Text reading,written;
     for(unsigned i=0;i<8;i++) { reading+=prefix; written+="\x96\xbc"; }
@@ -369,6 +414,7 @@ void Saturate() {
 int Run(const std::filesystem::path& directory,const char* font) {
     Alphabet(directory,font);
     MixedInput(directory,font);
+    FullPage(directory,font);
     KeyboardPrediction(directory,font);
     Select(directory);
     RegisterSpelling(directory);

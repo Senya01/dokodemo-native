@@ -39,6 +39,8 @@ private:
     struct Stem {
         Candidate form;
         unsigned grade;
+        bool IsBase() const { return form.left_pos==190; }
+        bool IsSuffix() const { return !IsBase() && form.left_pos!=186 && form.left_pos!=198; }
     };
     struct Lexicon {
         std::map<std::string,std::vector<Stem>,std::less<>> stems;
@@ -47,8 +49,12 @@ private:
         unsigned left_count=0, right_count=0;
         unsigned initial_class=0, terminal_class=0, raw_left=0, raw_right=0;
         bool Allows(unsigned next, unsigned previous) const;
-        const Candidate* Suffix(std::string_view key,unsigned previous) const;
+        const std::vector<Stem>& Entries(std::string_view key) const;
+        const Candidate* Suffix(std::string_view key,unsigned previous,bool terminal=true) const;
         const Stem* FirstBase(std::string_view reading,std::string_view suffix={}) const;
+        Candidate InitialKana(std::string_view reading) const;
+        void FirstPair(std::string_view reading,std::vector<Candidate>& forms) const;
+        std::vector<Candidate> ShortKanaForms(std::string_view reading) const;
     };
     static bool LoadLexicon(const std::filesystem::path& path, Lexicon& lexicon);
     std::optional<std::vector<Candidate>> KeyboardForms(std::string_view query) const;
