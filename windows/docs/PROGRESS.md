@@ -2039,3 +2039,7 @@ The five companion scripts contain 1,618 switches with 7,558 choices including d
 ## Finding untested switch cases
 
 The Switch cases section has one square per choice. It distinguishes a selected case, another choice of a reached switch, a switch with no observations and a switch outside the conversation runner. Use Find untested case, Find unseen switch or Find default to pick a square, then Show procedure for context. The same procedure can include more than one switch. Some thresholds and combinations may be unreachable.
+
+## Switch cases on the repository map
+
+The static map in the main README uses the same switches, order and four states as the interactive map. Each companion has a separate panel. Its count covers selected choices across the completed runs. The older two-way branch grid remains separate so a selected case contributes only once.

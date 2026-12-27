@@ -104,7 +104,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"question": "ABC", "procedure": "AB", "decision": "A"}[kind]
+        accepted = {"question": "ABC", "procedure": "AB", "decision": "A", "switch": "A"}[kind]
         reached = sum(v in accepted for v in cells)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
                     text(left+panel-padding, top+16, f"{reached:,}/{len(cells):,}", 11, "#d0e0ec", end=True)))
@@ -145,6 +145,20 @@ def decision_states(procedures, outcomes):
             raise ValueError("Conditional outcome outside the program")
         stages = {"0": "-" if proc == "-" else "C", "1": "B", "2": "B", "3": "A"}
         states.extend(stages[digit] for digit in row)
+    return "".join(states)
+
+
+def switch_states(procedures, outcomes):
+    """Show every case and the final default in declaration order."""
+    states = []
+    for proc, row in zip(procedures, outcomes, strict=True):
+        if not row:
+            continue
+        for arms in row.split("."):
+            if not 1 <= len(arms) <= 64 or set(arms) - {"0", "1"} or proc in "C-" and "1" in arms:
+                raise ValueError("Invalid switch choices")
+            missed = "-" if proc == "-" else "B" if "1" in arms else "C"
+            states.extend("A" if arm == "1" else missed for arm in arms)
     return "".join(states)
 
 
@@ -328,6 +342,16 @@ def map_svg(data: dict) -> str:
             top = section(bottom+18, label, palette.values())
             decisions = {actor: decision_states(grid[actor], packed[actor]["decisions"]) for actor in grid}
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, decisions, palette, 4, "decision")
+        if all("switches" in row for row in programs.values()):
+            palette = {"A": ("#39b873", "Selected"), "B": ("#efbe60", "Other case selected"),
+                       "C": ("#8090a1", "Switch unseen"), "-": ("#344152", "Outside this runner")}
+            label = (f'Switch cases    {total("selected_arms"):,}/{total("arms"):,} selected'
+                     f'    ·    {total("used_switches"):,}/{total("switches"):,} switches reached')
+            top = section(bottom+18, label, palette.values())
+            choices = {actor: switch_states(grid[actor], packed[actor]["switches"]) for actor in grid}
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, choices, palette, 4, "switch")
+            svg.append(text(margin, bottom+10, "Each switch includes a final default case. Some choices may be unreachable.", 12, "#aec6db"))
+            bottom += 19
     height = bottom + margin - gap
     return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
             f"viewBox='0 0 {width} {height}' role='img' aria-label='Native port map'>\n"

@@ -3463,6 +3463,20 @@ class DialogueTests(unittest.TestCase):
                      4, "decision")
         self.assertIn(">1/7<", "".join(svg))
 
+    def test_readme_switch_squares_keep_each_default_separate(self):
+        from render_native_status_images import dense_panels, switch_states
+        states = switch_states("ABC-", ["101.11", "00.10", "", "000"])
+        self.assertEqual(states, "ABAAACCAB---")
+        for invalid in ("0..0", "10.0", "1", "0"*65, "2", "7"):
+            with self.assertRaises(ValueError):
+                switch_states("-", [invalid])
+        with self.assertRaises(ValueError):
+            switch_states("C", ["10"])
+        svg = []
+        dense_panels(svg, 14, 30, 902, 9, {"Toro": states}, dict.fromkeys(states, ("#fff", "cells")),
+                     4, "switch")
+        self.assertIn(">5/12<", "".join(svg))
+
     def test_flag_path_requires_taken_and_untaken_helper_edges(self):
         from test_room_text import guard_decisions
         from record_native_run import checked_guard
