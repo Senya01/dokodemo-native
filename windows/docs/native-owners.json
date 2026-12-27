@@ -20,5 +20,16 @@
     "program": "cold-room-actor-tests.exe",
     "metric": "corner_steps",
     "minimum": 178
+  },
+  "GAME19": {
+    "title": "Find the approach target",
+    "scope": "The actor queries the conversation region and keeps the selected target for the walk around the corner. The same test follows a second approach after command 539.",
+    "source": "src/gameplay/pokepi_models.cpp",
+    "function": "RoomMesh::QueryActorRegion",
+    "expression": "if (RegionContains(r,p)) return {true,p};",
+    "test": "game-room-actor",
+    "program": "cold-room-actor-tests.exe",
+    "metric": "corner_approaches",
+    "minimum": 2
   }
 }
