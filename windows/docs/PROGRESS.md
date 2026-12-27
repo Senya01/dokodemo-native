@@ -1983,3 +1983,7 @@ Each test gets a new word and teacher from an actual visitor lesson. A second le
 ## The first guest word after four visits
 
 After the fourth visit a new process gets just the six save files. It enters the first guest word through the ordinary teaching keyboard. Each companion names the same visitor twice, accepts the second opinion and resumes an activity. The next save still has both guest words and four visits. The contact count rises by one and the original word holds the new opinion. The checks run headlessly with audio output disabled.
+
+## Toro's invitation to play a word chain
+
+After an ordinary lesson, Toro can offer a local word game. The scheduled contact reads the opening word and its pronunciation separately. A matching answer sets the initial kana for Toro's dictionary lookup and clears it when the lookup finishes. Nine rounds cover a normal reply, either player ending in N, unsuitable and exhausted choices, a wrong opening, reuse prevention, declining and cancelling. The tests follow the actual invitation through its return. This is separate from the meeting menu for playing with another system.

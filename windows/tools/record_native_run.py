@@ -2486,6 +2486,25 @@ def dialogue_measurements(name, output):
         require(test and test[1] in TALK_ACTORS, f"Unknown dialogue test {name}")
         actor, mode = TALK_ACTORS.index(test[1]), test[2]
         if mode == "invitation-answers":
+            if actor == 0:
+                # The local game follows lessons. Keep these paths distinct
+                # from the cold invitation tree at the eight original draws.
+                rounds = (("empty-pool", "891a4"), ("reply", "88cee"), ("reply-n", "88ca0"),
+                          ("wrong-initial", "88f4d"), ("player-n", "89102"), ("wrong-pool", "891a4"),
+                          ("decline", "88dac"), ("cancel", "3f59"), ("used", "891a4"))
+                moves = entries = replies = 0
+                for game, outcome in rounds:
+                    answers = 2 if game == "decline" else 3 if game == "cancel" else 10
+                    editor = int(game != "decline")
+                    reply = 164 if game in ("reply", "reply-n") else 0
+                    require(next(lines, "") == f"Local chain {game} answers {answers} editor {editor} "
+                            f"opening {editor} reply {reply} outcome {outcome} restored 1 returned 1",
+                            f"Missing completed local word game {game} in {name}")
+                    moves += answers
+                    entries += editor
+                    replies += bool(reply)
+                extra = {"chain_rounds": len(rounds), "chain_answers": moves, "chain_editors": entries,
+                         "chain_replies": replies}
             # CheckInvitations exhausts every answer prefix at eight fixed draws.
             expected = ((16, 16, 10, 0), (24, 40, 27, 0), (22, 34, 18, 0),
                         (50, 100, 104, 0), (63200, 692104, 62, 24300))[actor]
@@ -2493,7 +2512,7 @@ def dialogue_measurements(name, output):
                                   r"messages (\d+) editors (\d+)", next(lines, ""))
             require(result and tuple(map(int, result.groups())) == expected and next(lines, None) is None,
                     f"Missing or inconsistent invitation paths for {name}")
-            return dict(zip(("paths", "answers", "messages", "editors"), expected))
+            return {**dict(zip(("paths", "answers", "messages", "editors"), expected)), **extra}
         if mode.startswith("quiz-"):
             require(actor == 2, f"Unexpected quiz actor in {name}")
             # Each quiz has one decline. Every accepted sequence also answers

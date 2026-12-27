@@ -17,9 +17,9 @@ std::string Word(unsigned index) {
 
 unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
             const recovered::PackageView& font,unsigned index,unsigned expected,bool cancel=false,
-            unsigned category=0,const Answers* path=nullptr) {
-    const auto reading=Word(index);
-    const auto name=std::string("\x96\xbc")+reading.substr(2);
+            unsigned category=0,const Answers* path=nullptr,const std::string& kana={}) {
+    const auto reading=kana.empty()?Word(index):kana;
+    const auto name=kana.empty()?std::string("\x96\xbc")+reading.substr(2):kana;
     Check(talk.BeginTeaching(),"Could not start the next lesson");
     unsigned editors=0,questions=0,previous=0;
     bool answered=false;

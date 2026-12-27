@@ -93,6 +93,16 @@ def room_invitation(data, h, species, instructions):
                   0xa773,0x66896,0x667bb,0x669f4,0x66b02,0x66be6),
     }
     entries = set(roots[species])
+    if species == "NEKO":
+        # In a local word chain the helper selects a reply by the last kana
+        # of the player's reading. It patches and clears the last CT operand.
+        code = data[28:h.pool_start]
+        require(code[0x89148:0x8914d] == bytes((0x20,2,0x32,0x13,0)) and
+                table(data,h.constant_start,0x2813)[1] == (0xb00327c9,) and
+                table(data,h.constant_start,0x27c9)[1] ==
+                tuple(0x20000000 | k for k in (0,6,4, 11,7,2, 0,6,0x1000, 18,0)) + (0,),
+                "Invalid local word chain filter")
+        entries.add(0x1332)
     lists = {}
     if species=="INU":
         # A draw selects the same column from the two seven-entry tables.

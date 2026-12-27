@@ -3470,8 +3470,23 @@ class DialogueTests(unittest.TestCase):
             name = f"game-{actors[actor]}-invitation-answers"
             log = (f"Actor {actor} invitation paths {paths} errors 0 accepted answers {answers} "
                    f"messages {messages} editors {editors}")
-            self.assertEqual(measurements(name, log), {"paths": paths, "answers": answers,
-                                                       "messages": messages, "editors": editors})
+            expected = {"paths": paths, "answers": answers, "messages": messages, "editors": editors}
+            if actor == 0:
+                with self.assertRaises(ValueError):
+                    measurements(name, log)
+                rounds = (("empty-pool", 10, 0, "891a4"), ("reply", 10, 164, "88cee"),
+                          ("reply-n", 10, 164, "88ca0"), ("wrong-initial", 10, 0, "88f4d"),
+                          ("player-n", 10, 0, "89102"), ("wrong-pool", 10, 0, "891a4"),
+                          ("decline", 2, 0, "88dac"), ("cancel", 3, 0, "3f59"), ("used", 10, 0, "891a4"))
+                games = [f"Local chain {mode} answers {count} editor {int(count>2)} opening {int(count>2)} "
+                         f"reply {reply} outcome {site} restored 1 returned 1"
+                         for mode, count, reply, site in rounds]
+                log = "\n".join([*games, log])
+                expected.update(chain_rounds=9, chain_answers=75, chain_editors=8, chain_replies=2)
+                self.reject_changes(name, log, (games[1], games[2]), ("reply 164", "reply 163"),
+                                    ("outcome 891a4", "outcome 88cee"), ("restored 1", "restored 0"),
+                                    ("editor 0", "editor 1"), ("returned 1", "returned 0"))
+            self.assertEqual(measurements(name, log), expected)
             self.reject_changes(name, log, (f"Actor {actor}", f"Actor {(actor + 1) % 5}"),
                                 (f"paths {paths}", "paths 9"), ("errors 0", "errors 1"),
                                 (f"answers {answers}", "answers 0"), (f"messages {messages}", "messages 0"),

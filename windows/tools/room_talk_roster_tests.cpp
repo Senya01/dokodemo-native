@@ -547,9 +547,12 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 #include "room_guest_topic_test.inc"
 #include "room_travel_period_test.inc"
 
+#include "room_word_chain_test.inc"
+
 void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
                       const recovered::PackageView& font,unsigned actor,std::vector<unsigned short>& seen) {
     const auto now=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0}));
+    if(!actor) CheckLocalWordChain(base,base_actor,font,now,seen);
     unsigned answers=0,cases=0,editors=0,errors=0;
     std::set<unsigned> messages;
     // Visit each of the dog's seven procedure pairs. Other actors have

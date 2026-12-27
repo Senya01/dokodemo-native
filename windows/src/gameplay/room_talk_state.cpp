@@ -2050,6 +2050,12 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
              unsigned(ref.data)==contact_scripts[actor_number_].mood_tick+2 ||
              ref.data==0x2875 || ref.data==0x3de7 || ref.data==0x3df7))
         outing_script_cells_[ref.data]=std::move(value);
+    else if(scheduled_room_event_==0u && !actor_number_ && ref.kind==Kind::constant_ref &&
+            ref.data==0x27c9 && ref.depth==11 && !callers_.empty() && callers_.back().resume==0x8914d) {
+        Require((pc_==0x1342 && value.kind==Kind::integer) || (pc_==0x135b && value.kind==Kind::nil),
+                "Invalid word chain assignment");
+        vocabulary_.SetWordChainInitial(value.kind==Kind::integer ? std::optional<int>(value.data) : std::nullopt);
+    }
     else if(outing_inventory_ && ref.kind==Kind::constant_ref && ref.data==gift_scripts[actor_number_].relation && ref.depth==8 &&
             pc_==0x12da && value.kind==Kind::integer)
         vocabulary_.SetOutingRelationGroup(value.data,ref.data+0x5c);
@@ -3991,6 +3997,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 Require(index.data>=0 && index.data<array.data,"Invalid KSC local array reference");
                 stack_.push_back({Kind::script_local_ref,int(array.depth+1+unsigned(index.data))});
             }
+            else if(scheduled_room_event_==0u && !actor_number_ && array.kind==Kind::constant_ref &&
+                    array.data==0x27c9 && index.data==11 && (site==0x1339 || site==0x1358))
+                stack_.push_back({Kind::constant_ref,array.data,{},11});
             else if(outing_inventory_ && array.kind==Kind::constant_ref && array.data==delivery.relation &&
                     index.data==8 && site==0x12d5)
                 stack_.push_back({Kind::constant_ref,array.data,{},8});

@@ -852,6 +852,17 @@ void RoomVocabulary::SetOutingRelationGroup(int group,unsigned predicate) {
     term.arg=Integer(group);
 }
 
+void RoomVocabulary::SetWordChainInitial(std::optional<int> kana) {
+    auto& groups=conditions_.at(0x2813);
+    Require(!pending_ && groups.size()==1 && groups.front().size()==4,
+            "Invalid word chain conditions");
+    auto& term=groups.front().back();
+    Require(term.field==18 && term.op==0 &&
+            (kana ? (!term.arg && *kana>0 && *kana<=0xffff) : (term.arg>>28)==2),
+            "Invalid word chain initial");
+    term.arg=kana ? Integer(*kana) : 0;
+}
+
 void RoomVocabulary::LinkWordGroup(unsigned source_row,unsigned target_row) {
     Require(!pending_, "Cannot link rows during a dictionary selection");
     auto& source=rows_.at(source_row).fields[10];
