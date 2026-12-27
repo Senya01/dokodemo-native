@@ -42,5 +42,16 @@
     "program": "cold-room-actor-tests.exe",
     "metric": "corner_approaches",
     "minimum": 2
+  },
+  "GAME29": {
+    "title": "Stage a diary caption",
+    "scope": "The room passes today's staged text to the diary with its calendar date. The evening test follows staging, a save and the next open page.",
+    "source": "src/gameplay/post_profile.cpp",
+    "function": "PostProfile::Data::CommitDiary",
+    "expression": "diary.RecordToday(descriptor,messages.DiaryText(),clock[6],clock[5],clock[4])",
+    "test": "game-toro-diary-evening",
+    "program": "post-profile-tests.exe",
+    "metric": "staged",
+    "minimum": 1
   }
 }
