@@ -1394,6 +1394,11 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
             for action, old, new in ((13, "a", "b"), (14, "b", "a")):
                 lines.append(f"Souvenir actor 0 answer {choice} item {item} action {action} slot 1 "
                              f"spot {17 if choice == 1 else 6} changed 330 saves 1 before {old*64} after {new*64}")
+            for command, end in ((0, "0 rebound 1 slot 1 category 0 items 2"),
+                                 (15, "1 rebound -1 slot 1 category 2 items 2"),
+                                 (16, "1 rebound -1 slot -1 category -1 items 1")):
+                lines.append(f"Trip inventory actor 0 scene 12 item {item} action {command} "
+                             f"rows 3 cancelled 1 declined 1 events {end} home rows 5 saves 1 reload 1")
         lines.append("Toro outing gift completed both answers, two cold inventory visits and one declined lesson")
         log = "\n".join(lines)
         name = "game-toro-outing-gifts"
@@ -1401,6 +1406,13 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
         seen = measurements(name, log)
         self.assertEqual((seen["delivery_events"], seen["delivery_renders"], seen["muted_renders"],
                           seen["second_note_tail"], seen["channel_reuses"]), (2, 10, 2, 1192, 8))
+        self.assertEqual((seen["roof_bag_visits"], seen["roof_bag_changes"], seen["roof_bag_reloads"]), (6, 4, 6))
+        for before, after in (("rows 3 cancelled", "rows 5 cancelled"), ("action 15 rows", "action 13 rows"),
+                              ("declined 1 events 0", "declined 1 events 1"), ("rebound 1 slot", "rebound 0 slot"),
+                              ("category -1 items 1", "category 0 items 2"), ("home rows 5", "home rows 3"),
+                              ("item 117 action 16", "item 112 action 16"), ("saves 1 reload 1", "saves 0 reload 1")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         self.assertEqual((seen["souvenir_placements"], seen["souvenir_releases"], seen["model_saves"],
                           seen["decorated_pixels"]), (2, 2, 4, 660))
         for before, after in (("ports 59 57", "ports 57 59"), ("settings 5", "settings 4"), ("bgm 0", "bgm 1"),

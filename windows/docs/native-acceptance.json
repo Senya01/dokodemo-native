@@ -612,7 +612,7 @@
             "room-trade-mark",
             "room-outing"
           ],
-          "expect": "Check placement and storage for the full gift catalogue, both discard answers, marking and filtering. At each companion's first destination, decline a lesson or choose a gift. Check the visitor, trip home, bag and room after placing and storing each reward across restarts.",
+          "expect": "Check placement and storage for the full gift catalogue, both discard answers, marking and filtering. At each companion's first destination, decline a lesson or choose a gift. Check the visitor, trip home, bag and room after placing and storing each reward across restarts. On the roof cancel, mark and discard each of Toro's two placed rewards. Check all six saved outcomes.",
           "tests": [
             "game-inventory-actions",
             "game-gift-catalogue",

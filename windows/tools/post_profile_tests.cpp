@@ -138,6 +138,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_day_resume_test.inc"
 #include "room_continuity_test.inc"
 #include "room_away_timer_test.inc"
+#include "room_trip_inventory_test.inc"
 #include "room_night_test.inc"
 #include "room_final_day_test.inc"
 #include "room_toro_stay_test.inc"
@@ -2194,6 +2195,8 @@ int main(int argc, char **argv) try {
         return CheckAwayTimer(argv[1],argv[3],std::stoul(argv[4]),true);
     if(argc==5 && std::string_view(argv[2])=="--session-away-delivery")
         return CheckAwayTimer(argv[1],argv[3],std::stoul(argv[4]),false);
+    if(argc==5 && std::string_view(argv[2])=="--session-trip-inventory")
+        return CheckTripInventory(argv[1],argv[3],std::stoul(argv[4]));
     if(argc==5 && std::string_view(argv[2])=="--session-away-place")
         return CheckSouvenir(argv[1],argv[3],std::stoul(argv[4]),false);
     if(argc==5 && std::string_view(argv[2])=="--session-away-store")

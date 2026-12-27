@@ -609,7 +609,7 @@
           "id": "room-inventory",
           "status": "basic",
           "title": "Inventory and placement",
-          "detail": "Inspect, place, store and discard items. The room loads 170 gifts with 201 positions. Each companion brings home either of two rewards. Check both choices, their room models and removal after a restart. A separate roof case checks that a full bag keeps its contents.",
+          "detail": "Inspect, place, store and discard items. The room loads 170 gifts with 201 positions. Each companion brings home either of two rewards. Check both choices, their room models and removal after a restart. On the roof check a full bag, the three permitted actions and the saved outcome for two placed gifts.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_inventory.cpp",

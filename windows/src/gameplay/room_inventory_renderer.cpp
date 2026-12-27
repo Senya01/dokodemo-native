@@ -95,8 +95,9 @@ bool RoomInventoryRenderer::Draw(const RoomInventory& inventory,const recovered:
     }
     if (!list_.Draw(1,pose,vram,offset) || !list_.Draw(2,pose,vram,offset)) return false;
     if (inventory.actions_visible()) {
-        if (!DrawItemActions(select_, inventory.action_clip(), inventory.action_frame(), 5,
-                             inventory.action_cursor(), 64.f, RoomInventory::ActionLabel, font, vram, offset))
+        const auto label=[&](unsigned row){ return inventory.VisibleActionLabel(row); };
+        if (!DrawItemActions(select_, inventory.action_clip(), inventory.action_frame(), inventory.action_count(),
+                             inventory.action_cursor(), 64.f, label, font, vram, offset))
             return false;
     }
     if (inventory.discard_visible()) {

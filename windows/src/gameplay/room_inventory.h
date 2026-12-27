@@ -31,7 +31,7 @@ public:
     void RestoreSaveTable(const KscSaveValue& table);
     std::uint32_t PlacementWord(int slot,unsigned field) const;
     void SetPlacementWord(int slot,unsigned field,std::uint32_t word);
-    void Open(int requested_slot,std::uint32_t held_buttons);
+    void Open(int requested_slot,std::uint32_t held_buttons,bool away=false);
     // The room fade owner can hold the open gate while its surface is still covered.
     void Step(std::uint32_t buttons,bool fade_complete=true);
     bool visible() const { return phase_!=Phase::idle && phase_!=Phase::closed; }
@@ -51,6 +51,7 @@ public:
         return phase_==Phase::discard && discard_.active() ? int(discard_.cursor()) : -1;
     }
     unsigned filter() const { return filter_; }
+    unsigned action_count() const { return 5-first_action_; }
     unsigned action_cursor() const { return action_cursor_; }
     unsigned selection() const { return selection_; }
     unsigned count() const { return static_cast<unsigned>(visible_rows_.size()); }
@@ -58,6 +59,9 @@ public:
     const RoomInventoryItem* selected_item() const { return item_at(selection_); }
     const RoomInventoryItem* slot_item(int slot) const;
     static std::string_view ActionLabel(unsigned index);
+    std::string_view VisibleActionLabel(unsigned row) const {
+        return row<action_count() ? ActionLabel(first_action_+row) : std::string_view{};
+    }
     unsigned requested_action() const { return event_; }
     const RoomInventoryItem* action_item() const { return event_ ? slot_item(event_slot_) : nullptr; }
     void CompleteAction();
@@ -69,7 +73,7 @@ private:
     Phase phase_=Phase::idle;
     std::array<RoomInventoryItem,slot_count> slots_{};
     std::vector<unsigned> visible_rows_;
-    unsigned filter_=1,selection_=0,action_cursor_=0,action_frame_=0,event_=0;
+    unsigned filter_=1,selection_=0,first_action_=0,action_cursor_=0,action_frame_=0,event_=0;
     int event_slot_=-1;
     std::uint32_t previous_=0;
     std::array<unsigned,4> held_{};

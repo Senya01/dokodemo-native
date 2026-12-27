@@ -59,12 +59,14 @@ void round_trip(const RoomInventory& bag, const std::filesystem::path& assets, i
     check(category<0 ? !row : row && row->id==18 && row->category==category,
           "Lost the first gift or changed its category on restore");
 }
+#include "room_inventory_away_test.inc"
 }
 
 int main(int argc, char** argv) try {
     using namespace dokodemo::gameplay;
     check(argc==4, "Expected game assets, font and test directory");
     const std::filesystem::path assets=argv[1], media=assets/"post-profile";
+    CheckAwayInventory(assets);
     RoomInventory bag;
     RoomInventoryRenderer renderer;
     RoomSceneRows scene;

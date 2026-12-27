@@ -483,7 +483,7 @@ struct PostProfile::Data {
                 current_view = next_view;
                 view_changed = true;
                 if (current_view == View::inventory) {
-                    inventory.Open(input_gate.owns_inventory() ? -1 : gift_slot, buttons);
+                    inventory.Open(input_gate.owns_inventory() ? -1 : gift_slot, buttons, scene!=0);
                     ReceiveSystemSounds(inventory.TakeEffects());
                 } else if (current_view == View::notebook) {
                     notebook.Open(talk.vocabulary(), buttons);

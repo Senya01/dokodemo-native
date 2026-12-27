@@ -261,9 +261,11 @@ const RoomInventoryItem* RoomInventory::item_at(unsigned i) const {
     return i<count()? &slots_[visible_rows_[i]]:nullptr;
 }
 
-void RoomInventory::Open(int requested_slot,std::uint32_t held_buttons) {
+void RoomInventory::Open(int requested_slot,std::uint32_t held_buttons,bool away) {
     if (visible()) return;
     filter_=1; selection_=event_=0; event_slot_=-1;
+    // BOOT 3690C only adds the two room placement commands when 1B214 reports home.
+    first_action_=away?2:0;
     action_cursor_=action_frame_=0;
     effects_.push_back(12); // 364CC
     previous_=held_buttons; held_.fill(0);
@@ -355,18 +357,21 @@ void RoomInventory::Step(std::uint32_t buttons,bool fade_complete) {
         }
     } else if (phase_==Phase::action_open || phase_==Phase::action_close) {
         if (++action_frame_<10) return;
-        if (phase_==Phase::action_open) phase_=Phase::actions;
-        else if (action_cursor_==4) phase_=Phase::list;
-        else if (action_cursor_==3) { discard_.Open(buttons); phase_=Phase::discard; }
-        else Queue(13+action_cursor_);
+        if (phase_==Phase::action_open) { phase_=Phase::actions; return; }
+        // 36A9C maps the visible selection back to the full DA640 command table.
+        const unsigned action=first_action_+action_cursor_;
+        if (action==4) phase_=Phase::list;
+        else if (action==3) { discard_.Open(buttons); phase_=Phase::discard; }
+        else Queue(13+action);
     } else if (phase_==Phase::actions) {
+        const unsigned rows=action_count();
         if (move[0]) {
-            if (action_cursor_<4 || (edges&dirs[0])) {
-                action_cursor_=(action_cursor_+1)%5;
+            if (action_cursor_+1<rows || (edges&dirs[0])) {
+                action_cursor_=(action_cursor_+1)%rows;
                 effects_.push_back(6);
             }
         } else if (move[1] && (action_cursor_ || (edges&dirs[1]))) {
-            action_cursor_=(action_cursor_+4)%5;
+            action_cursor_=(action_cursor_+rows-1)%rows;
             effects_.push_back(6);
         }
         // 368B4 gives FFFC a disabled Cross cancellation flag. Last list
@@ -381,7 +386,7 @@ void RoomInventory::Step(std::uint32_t buttons,bool fade_complete) {
         const auto mask=discard_.se_mask();
         for (unsigned i:{4u,6u,10u,11u}) if (mask&(1u<<i)) effects_.push_back(i);
         if (discard_.result()==1) Queue(16);
-        else if (discard_.result()) OpenActions(3); // 36C2C,119D4 one-based 4
+        else if (discard_.result()) OpenActions(action_count()-2); // 36BA0/36CD4: one-based 2 away, 4 at home.
     }
 }
 } // namespace dokodemo::gameplay

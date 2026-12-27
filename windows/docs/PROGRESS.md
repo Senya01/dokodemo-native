@@ -810,3 +810,18 @@ Only the view to the left may change, inside the projected curtain bounds.
 
 These checks cover room placement and storage. The full range of interactions,
 alternate animation clips and reflective materials remains open.
+
+## Using the bag away from home
+
+The bag now follows the destination flag. Opening it on the roof offers three
+actions in the game's order. Mark the item for exchange, discard it or cancel.
+Only the home list has the two additional actions for putting an item in the
+room or back in the bag. Declining a discard keeps the correct row selected
+in both menus.
+
+The inventory component checks the labels, both wrap directions, held input
+and the two confirmation answers. Six separate Toro visits take two placed
+souvenirs through each of the three outcomes. Cancelling leaves the model in
+place. Marking it puts it back in the bag and discarding removes the row. Each
+visit returns home, saves, reads the slot again and checks the result. These
+are local actions. They do not exchange data with another player.

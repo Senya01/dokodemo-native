@@ -90,6 +90,14 @@ def main():
                 restored = snapshot(stored / "savedata" / SLOT)
                 require(restored.keys() == receipt.keys() and restored != attached,
                         "Storing the souvenir did not update a complete slot")
+                if args.actor == 0:
+                    for command in (0, 15, 16):
+                        trip = install(f"roof-{choice}-{command}")
+                        run(room, trip, "--session-trip-inventory", donor2, command)
+                        require(snapshot(trip / "savedata" / SLOT).keys() == attached.keys(),
+                                "The outing action did not write the whole slot")
+                        require(attached == snapshot(active) == snapshot(donor2),
+                                "Opening the bag on the roof changed the source slot")
             require(receipt == snapshot(saved) == snapshot(copy), "An outing save changed on reload")
     who = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")[args.actor]
     print(f"{who} outing gift completed both answers, two cold inventory visits and one declined lesson")
