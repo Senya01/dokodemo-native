@@ -285,6 +285,17 @@
     "metric": "invitation_game_36",
     "minimum": 2
   },
+  "GAME37": {
+    "title": "Switch the active speaker",
+    "scope": "Usagi alternates the visitor and host records six times per successful delivery. Both choices run at each of three draw positions.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "scheduled_selections_.push_back(unsigned(scheduled_secondary_));",
+    "test": "game-usagi-outing-gifts",
+    "program": "room-talk-state-tests.exe",
+    "metric": "gift_game_37",
+    "minimum": 6
+  },
   "GAME39": {
     "title": "Normalize word readings",
     "scope": "The editor runs the recovered converter before registration and filters the secondary reading when needed. The test covers kana, full-width letters and digits, marks and the registration arguments.",
