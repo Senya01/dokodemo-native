@@ -2505,6 +2505,17 @@ def dialogue_measurements(name, output):
                     replies += bool(reply)
                 extra = {"chain_rounds": len(rounds), "chain_answers": moves, "chain_editors": entries,
                          "chain_replies": replies}
+            elif actor == 4:
+                # The second invitation uses the first match's new move before
+                # the repeated name is rejected. Each pair owns one vocabulary.
+                for side, first, guard, count in (("win", 12, 1, 5), ("loss", 14, 0, 3)):
+                    for again in (0, 1):
+                        require(next(lines, "") == (
+                            f"Battle {side} match {1+again} answers {first+again} editors {1+again} "
+                            f"repeated {again} row {163+again} reused {count*again} guard {guard*(1+again)} returned 1"),
+                            f"Missing completed {side} match {1+again} in {name}")
+                extra = {"battle_matches": 4, "battle_answers": 54, "battle_editors": 6,
+                         "battle_duplicates": 2, "battle_reuses": 8}
             # CheckInvitations exhausts every answer prefix at eight fixed draws.
             expected = ((16, 16, 10, 0), (24, 40, 27, 0), (22, 34, 18, 0),
                         (50, 100, 104, 0), (63200, 692104, 62, 24300))[actor]

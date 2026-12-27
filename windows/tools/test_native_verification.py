@@ -3539,6 +3539,19 @@ class DialogueTests(unittest.TestCase):
                 self.reject_changes(name, log, (games[1], games[2]), ("reply 164", "reply 163"),
                                     ("outcome 891a4", "outcome 88cee"), ("restored 1", "restored 0"),
                                     ("editor 0", "editor 1"), ("returned 1", "returned 0"))
+            elif actor == 4:
+                games = [
+                    "Battle win match 1 answers 12 editors 1 repeated 0 row 163 reused 0 guard 1 returned 1",
+                    "Battle win match 2 answers 13 editors 2 repeated 1 row 164 reused 5 guard 2 returned 1",
+                    "Battle loss match 1 answers 14 editors 1 repeated 0 row 163 reused 0 guard 0 returned 1",
+                    "Battle loss match 2 answers 15 editors 2 repeated 1 row 164 reused 3 guard 0 returned 1",
+                ]
+                log = "\n".join([*games, log])
+                expected.update(battle_matches=4, battle_answers=54, battle_editors=6, battle_duplicates=2,
+                                battle_reuses=8)
+                self.reject_changes(name, log, (games[1], games[3]), ("reused 5", "reused 3"),
+                                    ("repeated 1", "repeated 0"), ("row 164", "row 163"),
+                                    ("guard 2", "guard 1"), ("returned 1", "returned 0"))
             self.assertEqual(measurements(name, log), expected)
             self.reject_changes(name, log, (f"Actor {actor}", f"Actor {(actor + 1) % 5}"),
                                 (f"paths {paths}", "paths 9"), ("errors 0", "errors 1"),
@@ -3599,6 +3612,15 @@ class MapTests(unittest.TestCase):
             checks = {name for part in parts if tile in part["tiles"] for name in part.get("tests", ())}
             self.assertTrue(checks)
             self.assertEqual("game-toro-invitation-answers" in checks, linked)
+
+    def test_kaeru_home_battle_links_to_the_return_match_check(self):
+        items = {item["id"]: item for group in self.features["groups"] for item in group["items"]}
+        battle = items["room-battle"]
+        self.assertIn("src/gameplay/room_vocabulary.cpp", battle["sources"])
+        self.assertIn("src/gameplay/room_talk_state.cpp", battle["sources"])
+        evidence = [check for group in self.plan["modules"] for part in group["parts"]
+                    if battle["id"] in part["tiles"] for check in part.get("tests", ())]
+        self.assertIn("game-kaeru-invitation-answers", evidence)
 
     def test_missing_proof_never_preserves_passes(self):
         view = verification(ROOT, self.features, self.plan)

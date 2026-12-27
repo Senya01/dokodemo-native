@@ -2005,3 +2005,9 @@ The Branches section follows the same script order as Companion programs. A gree
 ## Conditional outcomes in the README
 
 The last row of the README map uses the same order, colors and recorded outcomes as the interactive Branches section. The first fraction counts sites tested both ways. The second counts individual outcomes, so a site visited one way contributes one and a site visited both ways contributes two. The denominator includes conditional jumps outside the conversation runner. This measure is separate from the implementation and Windows requirement percentages.
+
+## Teaching Kaeru a new move at home
+
+The local invitation test plays two matches in one room, then repeats the pair with the other winner. It names a move after the first match. In the next match it verifies that the game prints the learned spelling in attack and defense messages. When the same name is entered again, the game asks for a replacement. The first row keeps its spelling and reading, and a second row holds the new move.
+
+The test uses the scheduled event entry point and controlled draws. It checks four real returns, both guard reactions and eight uses of the move in battle messages. It supplies text at the end of the editor and advances the test calendar by 30 minutes between matches. Spontaneous scheduling, the on-screen keyboard and a later reload are separate checks.

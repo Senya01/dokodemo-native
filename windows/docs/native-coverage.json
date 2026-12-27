@@ -664,6 +664,17 @@
           ]
         },
         {
+          "id": "room-battle",
+          "status": "basic",
+          "title": "Kaeru battle moves",
+          "detail": "Two pairs of home battles cover a win and a loss, both guard reactions, a move learned in the first match and used in the next, a duplicate name and a replacement in a new dictionary row.",
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_vocabulary.cpp"
+          ]
+        },
+        {
           "id": "room-outing",
           "status": "basic",
           "title": "Outings and invitations",
