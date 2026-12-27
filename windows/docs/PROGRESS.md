@@ -2017,3 +2017,9 @@ The test uses the scheduled event entry point and controlled draws. It checks fo
 A scheduled invitation chooses one of five rankings. The test teaches six names through the room editor, checks that the countdown uses five and verifies that the reserve name remains untouched. In four lists a draw from 1 through 14 can replace a name with the player. A place in the top five opens a three-way question. The fifth list keeps all five names. The test checks the displayed place, name, dictionary operand and reaction.
 
 Two player profiles exercise 204 completed invitations, including ten runs with zero to four names, 120 player appearances and 324 accepted answers. The test provides the draws and typed text and checks the return to room control. It does not measure how frequently the event occurs.
+
+## Robo guest news
+
+A Robo room with a card from another Robo now loads the six story procedures selected by the bulletin. The package builder collects the procedure table, text options and word filters from the local game. The Windows loader checks the selector size and targets. Rebuild the local game media to refresh the room events and Robo vocabulary together.
+
+The scheduled event test receives a card using the ordinary card code. It checks the player and companion fields in each report, both date labels, three closing reactions and each of the nine phrase choices where applicable. A card for a different companion and a removed card exercise the fallback. The check completes 246 guest stories and two fallbacks. It controls the draws and uses local cards without a network connection.

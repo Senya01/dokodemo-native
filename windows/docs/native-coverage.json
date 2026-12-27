@@ -686,6 +686,17 @@
           ]
         },
         {
+          "id": "room-news",
+          "status": "basic",
+          "title": "Robo guest news",
+          "detail": "A card from another Robo enables six reports using both names. Tests cover each story and closing comment, all nine phrase choices, reports across midnight and the fallback after a different or removed card.",
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_vocabulary.cpp"
+          ]
+        },
+        {
           "id": "room-outing",
           "status": "basic",
           "title": "Outings and invitations",

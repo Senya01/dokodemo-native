@@ -395,13 +395,13 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
     return talk;
 }
 
-static gameplay::RoomTalkState ReceivedGuest(const gameplay::RoomTalkState& original,
-                                              const std::filesystem::path& media,unsigned actor) {
+static gameplay::RoomTalkState ReceivedCardFrom(const gameplay::RoomTalkState& original,
+                                                 const std::filesystem::path& media,unsigned sender) {
     auto talk=original;
     gameplay::ProfileText nickname,name,phone;
     Check(nickname.Assign("POKE") && name.Assign("MINA"),"Invalid visiting profile");
     gameplay::RoomVocabulary peer;
-    const auto profile=gameplay::AdoptProfile((actor+1)%5,nickname,name,2,1980,1,1,1,phone,{0,0,0,12,19,11,2026});
+    const auto profile=gameplay::AdoptProfile(sender,nickname,name,2,1980,1,1,1,phone,{0,0,0,12,19,11,2026});
     std::string error;
     if(!peer.Load(media,profile,error)) throw std::runtime_error(error);
     recovered::RngNativeOwner rng;
@@ -414,7 +414,7 @@ static gameplay::RoomTalkState ReceivedGuest(const gameplay::RoomTalkState& orig
 
 static void CheckReceivedGuest(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
                                const std::filesystem::path& media,unsigned actor) {
-    auto guest=ReceivedGuest(original,media,actor);
+    auto guest=ReceivedCardFrom(original,media,(actor+1)%5);
     auto& prior=guest.vocabulary();
     Check(prior.FriendCard(601).children.at(24).word==0x20000001 && !prior.QuestionField(0,0),
           "Unexpected blood type or question on receipt");

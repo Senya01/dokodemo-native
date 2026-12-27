@@ -2505,6 +2505,12 @@ def dialogue_measurements(name, output):
                     replies += bool(reply)
                 extra = {"chain_rounds": len(rounds), "chain_answers": moves, "chain_editors": entries,
                          "chain_replies": replies}
+            elif actor == 1:
+                require(next(lines, "") == (
+                    "Robo news returned 248 selected 246 stories 63 phrases 216 previous 124 fallback 2"),
+                    f"Incomplete Robo news dispatch in {name}")
+                extra = {"news_shows": 248, "news_stories": 6, "news_selected": 246,
+                         "news_phrases": 216, "news_previous": 124, "news_fallback": 2}
             elif actor == 2:
                 for gender in (0, 1):
                     require(next(lines, "") == (

@@ -3539,6 +3539,14 @@ class DialogueTests(unittest.TestCase):
                 self.reject_changes(name, log, (games[1], games[2]), ("reply 164", "reply 163"),
                                     ("outcome 891a4", "outcome 88cee"), ("restored 1", "restored 0"),
                                     ("editor 0", "editor 1"), ("returned 1", "returned 0"))
+            elif actor == 1:
+                news = "Robo news returned 248 selected 246 stories 63 phrases 216 previous 124 fallback 2"
+                log = news + "\n" + log
+                expected.update(news_shows=248, news_stories=6, news_selected=246, news_phrases=216,
+                                news_previous=124, news_fallback=2)
+                self.reject_changes(name, log, ("stories 63", "stories 62"), ("previous 124", "previous 0"),
+                                    ("phrases 216", "phrases 214"), ("fallback 2", "fallback 1"),
+                                    ("selected 246", "selected 245"), ("returned 248", "returned 247"))
             elif actor == 2:
                 rankings = [f"Monthly ranking profile {gender} lessons 40 runs 102 player 60 answers 162 "
                             "places 32767 returned 102" for gender in (0, 1)]
@@ -3637,6 +3645,15 @@ class MapTests(unittest.TestCase):
         tests = {test for module in self.plan["modules"] for part in module["parts"]
                  if "room-ranking" in part["tiles"] for test in part.get("tests", ())}
         self.assertIn("game-usagi-invitation-answers", tests)
+
+    def test_robo_news_tile_links_card_selection_to_the_script_and_invitation(self):
+        items = {item["id"]: item for group in self.features["groups"] for item in group["items"]}
+        news = items["room-news"]
+        self.assertIn("src/gameplay/room_vocabulary.cpp", news["sources"])
+        self.assertIn("src/gameplay/room_talk_state.cpp", news["sources"])
+        tests = {test for module in self.plan["modules"] for part in module["parts"]
+                 if news["id"] in part["tiles"] for test in part.get("tests", ())}
+        self.assertIn("game-robo-invitation-answers", tests)
 
     def test_missing_proof_never_preserves_passes(self):
         view = verification(ROOT, self.features, self.plan)

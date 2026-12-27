@@ -104,6 +104,20 @@ def room_invitation(data, h, species, instructions):
                 "Invalid local word chain filter")
         entries.add(0x1332)
     lists = {}
+    if species=="ROBO":
+        # The local bulletin only dispatches a story after finding a
+        # visiting Robo card. Opcode 24 passes the owner and companion.
+        code = data[28:h.pool_start]
+        at = 0x66fb2 + 0x10c
+        require(code[at:at+5] == bytes((0x24,2,0xd8,0xca,0)), "Invalid Robo bulletin selector")
+        ct = int.from_bytes(code[at+2:at+4], "little")
+        _, targets = table(data,h.constant_start,ct)
+        starts = {row["code_offset"] for row in instructions if row["opcode"] == 0x30}
+        require(len(targets) == len(set(targets)) == 6 and
+                all(pc >> 28 == 7 and (pc & 0x0fffffff) in starts for pc in targets),
+                "Invalid Robo bulletin procedures")
+        lists[ct] = targets
+        entries.update(pc & 0x0fffffff for pc in targets)
     if species=="INU":
         # A draw selects the same column from the two seven-entry tables.
         for ct in (0x95f7,0x95ff):

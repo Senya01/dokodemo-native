@@ -577,12 +577,22 @@ void RoomTalkState::LoadRoomEvents(const std::filesystem::path& dir) {
         }
         if(invitations) {
             const auto lists=read();
-            Require(lists<=8,"Invalid invitation table count");
+            // The six guest stories have their own procedure selector.
+            // Older room packages do not contain this extra table.
+            const bool robo_bulletin=sleep_checks && index==1;
+            Require(lists<=8u+unsigned(robo_bulletin),"Invalid invitation table count");
+            bool has_bulletin=false;
             for(unsigned i=0;i<lists;++i) {
                 const auto ct=read(), count=read();
                 const bool sleep=sleep_lists.count(ct)!=0;
-                const bool procedures=sleep || (index==3 && (ct==0x95f7 || ct==0x95ff));
-                Require(ct<=65535 && count>0 && (procedures ? count==(sleep?sleep_lists.at(ct):7u) : count<=16),
+                const bool bulletin=robo_bulletin && ct==0xcad8;
+                if(bulletin) {
+                    Require(!has_bulletin,"Repeated Robo bulletin table");
+                    has_bulletin=true;
+                }
+                const bool procedures=sleep || bulletin || (index==3 && (ct==0x95f7 || ct==0x95ff));
+                const unsigned expected_size=sleep ? sleep_lists.at(ct) : bulletin ? 6u : 7u;
+                Require(ct<=65535 && count>0 && (procedures ? count==expected_size : count<=16),
                         "Invalid invitation table");
                 std::vector<unsigned> entries;
                 for(unsigned j=0;j<count;++j) {
@@ -590,6 +600,8 @@ void RoomTalkState::LoadRoomEvents(const std::filesystem::path& dir) {
                     Require(procedures ? word>>28==7 && code_.count(offset)
                                        : word>>28==5 && pool_.count(offset),
                             "Missing invitation procedure or phrase");
+                    if(bulletin) Require(std::find(entries.begin(),entries.end(),offset)==entries.end(),
+                                         "Repeated Robo bulletin procedure");
                     entries.push_back(offset);
                 }
                 auto& table_list=procedures?procedure_lists_:phrase_lists_;
@@ -597,6 +609,7 @@ void RoomTalkState::LoadRoomEvents(const std::filesystem::path& dir) {
                 Require(inserted || it->second==entries,"Conflicting invitation table");
                 sleep_lists.erase(ct);
             }
+            Require(lists<=8 || has_bulletin,"Missing Robo bulletin table");
             Require(sleep_lists.empty(),"Missing wake response table");
         }
         LetterScript script{callback,selector,{}};
