@@ -81,6 +81,7 @@ main>section+section,.journal {margin-top:24px;border-top:1px solid var(--line);
 .tile:hover,.tile:focus-visible,.tile[aria-pressed=true] {z-index:2;outline:2px solid white;outline-offset:0}
 .tile[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--bg)}
 .tile.related::after {content:"";position:absolute;inset:auto 2px 2px 2px;border-bottom:3px solid #091721}
+.code-map .tile.seen::before {content:"";position:absolute;inset:50% auto auto 50%;background:#10232b;width:6px;height:6px;transform:translate(-50%,-50%);border-radius:50%}
 .tile[disabled] {background-color:var(--line)}
 #matrix {width:100%;border-spacing:0;border-collapse:collapse;table-layout:fixed;margin:14px 0 8px}
 th,td {padding:2px 0;text-align:center}
@@ -212,6 +213,7 @@ dialog #close {display:block}
 <section id="code" aria-labelledby="sh">
   <div class="header-line"><h2 id="sh">Code links</h2><div class="legend code-legend"></div></div>
   <p class="description">The five companion scripts contain <span id="site-count"></span>. <span id="owner-count"></span> Green links a controller to a passing measurement. Amber marks a direct branch found in source. Each ID counts once. Select a tile for the code, script counts and test scope.</p>
+  <p class="description" id="direct-count" hidden></p>
   <div class="map code-map"></div>
   <div class="map code-files"></div>
 </section>
@@ -286,6 +288,13 @@ dialog #close {display:block}
   $("#site-count").textContent = p.script_calls+" GAME calls to "+p.selectors+" IDs";
   $("#owner-count").textContent = "Tests cover Windows behavior for "+p.controllers+" of those IDs, including "+p.indirect+
     " outside the "+p.direct+" direct ID comparisons.";
+  if (p.conversations) {
+    const direct = $("#direct-count");
+    direct.hidden = false;
+    direct.textContent = "● A dot marks "+p.conversations.visits+" of "+p.commands+" IDs reached across "+
+      p.conversations.paths.toLocaleString("en-US")+" conversations that returned on the first attempt. "+
+      "This sample excludes retries and other game modes.";
+  }
   $("#case-count").textContent = fresh
     ? ratio(p.test_passes,p.tests) + " passed · silent, headless" : "Needs recheck";
   const attr = state => ["basic","exact","missing"].includes(state) ? "status"
@@ -322,6 +331,10 @@ dialog #close {display:block}
     button.id=item.id;
     button.dataset[attr(item.state)]=item.state;
     button.title=item.title + " · " + labels[item.state];
+    if (item.data?.conversations?.length) {
+      button.classList.add("seen");
+      button.title+=" · Reached in ordinary conversations";
+    }
     button.setAttribute("aria-label",button.title);
     button.setAttribute("aria-pressed","false");
     button.addEventListener("click",()=>select(item.id));
@@ -534,6 +547,11 @@ dialog #close {display:block}
           :"No direct ID comparison in the room dispatcher. Other controllers may handle this route.");
         if (!data.owner_line) detail.append(el("p",note,"readout"));
         if (data.owner && !data.owner_line) linkToFile(data.owner,[]);
+        if (data.conversations?.length) {
+          rows("Reached on first attempt",data.conversations.map(testId));
+        } else if (p.conversations) {
+          detail.append(el("p","No first-try conversation in the five sweeps reached this ID.","muted"));
+        }
         rows("Script index",[testId("game-actor-script-index")]);
         if (data.checks) rows("Related test cases",data.checks.filter(name=>name!==data.measurement?.test).map(testId));
         rows("Source files",item.related);

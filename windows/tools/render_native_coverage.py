@@ -74,6 +74,49 @@ def owner_line(source, function, expression):
     return 1 + code.count("\n", 0, start + body.index(expression))
 
 
+def direct_conversations(code, run, current):
+    """Show direct dispatch separately from implementation and acceptance."""
+    names = ("opcodes", "builtins", "game_services")
+    groups = {name: group["items"] for name, group in zip(names, code["groups"])}
+    for rows in groups.values():
+        for item in rows:
+            item.pop("conversations", None)
+    if not current:
+        return None
+    tests = [f"game-{actor.lower()}-roster-sweep" for actor in ACTORS]
+    visited = {}
+    paths = 0
+    for actor, test in zip(ACTORS, tests):
+        row = run["tests"].get(test)
+        if not (row and row["state"] == "passed" and "room-talk-state-tests.exe" in row["programs"]):
+            return None
+        stats = row["observations"]
+        if type(stats.get("direct")) is not int or stats["direct"] <= 0:
+            return None
+        paths += stats["direct"]
+        for name, items in groups.items():
+            selected = []
+            for item in items:
+                value = int(item["label"].removeprefix("GAME"), 0)
+                hit = stats.get(f"visited_{name}_{value}", 0)
+                if type(hit) is not int or hit not in (0, 1):
+                    return None
+                if hit:
+                    if not item["sites"].get(actor) or not item["lines"]:
+                        return None
+                    selected.append(item)
+            expected = stats.get("distinct_" + name)
+            keys = [key for key in stats if key.startswith("visited_" + name + "_")]
+            if (not selected or type(expected) is not int or len(selected) != expected or len(keys) != expected):
+                return None
+            for item in selected:
+                visited.setdefault((name, item["label"]), []).append(test)
+    for name, items in groups.items():
+        for item in items:
+            item["conversations"] = visited.get((name, item["label"]), [])
+    return {"visits": len(visited), "paths": paths}
+
+
 def link_controllers(root, code, status, owners):
     """Count only declared GAME clients with a current measurement. Keep direct dispatch separate."""
     selectors = next(group["items"] for group in code["groups"] if group["kind"] == "selectors")
@@ -118,6 +161,7 @@ def link_controllers(root, code, status, owners):
             row["state"] = "tested"
     entries = [item for group in code["groups"] if group["kind"] != "files" for item in group["items"]]
     return {
+        "conversations": direct_conversations(code, run, current),
         "script_calls": sites, "selectors": len(indexed), "direct": sum(bool(r["lines"]) for r in indexed),
         "controllers": sum(r["state"] == "tested" for r in indexed),
         "indirect": sum(r["state"] == "tested" and not r["lines"] for r in indexed),

@@ -2948,6 +2948,36 @@ class ControllerMapTests(unittest.TestCase):
         self.assertEqual(owner_line("void f() { if (x) {\n do_work(); }}", "f", "do_work();"), 2)
         self.assertEqual(owner_line("void f() try {do_work();} catch (...) {}", "f", "do_work();"), 1)
 
+    def test_direct_conversation_marks_require_all_five_measured_runs(self):
+        names = ["game-" + actor + "-roster-sweep" for actor in ("toro", "robo", "usagi", "inu", "kaeru")]
+        tests = self.status["run"]["tests"]
+        for name in names:
+            self.status["tests"][name] = "passed"
+            tests[name] = {
+                "programs": ["room-talk-state-tests.exe"], "state": "passed",
+                "observations": {"direct": 3, "distinct_opcodes": 1, "visited_opcodes_139": 1,
+                                 "distinct_builtins": 1, "visited_builtins_240": 1,
+                                 "distinct_game_services": 1, "visited_game_services_21": 1},
+            }
+        self.assertEqual(self.link()["conversations"], {"visits": 3, "paths": 15})
+        tile = next(item for g in self.code["groups"] for item in g["items"] if item["label"] == "GAME21")
+        self.assertEqual(tile["conversations"], names)
+        self.assertEqual(tile["state"], "present")
+        stats = tests[names[2]]["observations"]
+        for key in ("visited_opcodes_139", "distinct_builtins", "direct", "visited_game_services_21"):
+            prior = stats.pop(key)
+            self.assertIsNone(self.link()["conversations"])
+            self.assertNotIn("conversations", tile)
+            stats[key] = prior
+        stats["visited_opcodes_511"] = 1
+        self.assertIsNone(self.link()["conversations"])
+        del stats["visited_opcodes_511"]
+        tests[names[0]]["programs"] = ["other-tests.exe"]
+        self.assertIsNone(self.link()["conversations"])
+        tests[names[0]]["programs"] = ["room-talk-state-tests.exe"]
+        self.status["stale"] = ["source"]
+        self.assertIsNone(self.link()["conversations"])
+
     def test_controller_call_in_a_condition_is_not_a_definition(self):
         caller = "void open() { if (!fits(peer) || absent()) {reject();} }\n"
         with self.assertRaises(ValueError):
