@@ -28,7 +28,7 @@ struct RoomConversationSnapshot {
     bool running = false, completed = false, word_entry_interactive = false;
     unsigned indirect_topic = 0;
     bool message_revealed = false, invitation_ready = false;
-    bool introduction_title = false, introduction_navigation = false;
+    bool introduction_title = false, introduction_navigation = false, introduction_waiting = false;
     std::optional<unsigned> dialogue_motion;
     std::optional<bool> wake_accepted;
     std::string message;

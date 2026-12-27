@@ -2225,6 +2225,8 @@ int main(int argc, char **argv) try {
         return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::replace);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-keep")
         return CheckGuestLessonMemo(argv[1],argv[3],false);
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-again")
+        return CheckGuestLessonMemo(argv[1],argv[3],false,4);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-replace")
         return CheckGuestLessonMemo(argv[1],argv[3],true);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-template")
@@ -2237,6 +2239,8 @@ int main(int argc, char **argv) try {
         return CheckGuestReply(argv[1],argv[3],unsigned(std::stoul(argv[4])));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-late")
         return CheckFrequentVisitor(argv[1],argv[3]);
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-topic")
+        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::automatic);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-again")
         return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::repeat);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-contact")

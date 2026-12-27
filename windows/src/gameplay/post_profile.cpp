@@ -2937,6 +2937,7 @@ RoomConversationSnapshot PostProfile::conversation_snapshot() const {
     status.invitation_ready=talk.prompt_visible();
     status.introduction_title=data_->friends_banner.title_visible();
     status.introduction_navigation=data_->friends_banner.navigation_visible();
+    status.introduction_waiting=talk.waiting_for_introduction();
     status.dialogue_motion=talk.actor_command();
     // The replacement greeting can ask for input before the first contact serial.
     const bool greeting=data_->profile && (data_->profile->actor>=1 ||

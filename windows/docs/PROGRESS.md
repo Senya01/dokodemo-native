@@ -1967,3 +1967,9 @@ Each test starts with two actual interviews. Copies of the resulting state exerc
 A card received from another player can offer the companion a question that a new local guest cannot. Asking about blood type used to stop the conversation before the answer menu. The Windows build now loads that question and lets the script update the visitor's record. Choosing a type records it, choosing privacy clears it and saying the guest has already answered leaves the value intact.
 
 Each companion receives a card from another character's profile. The test selects it from the list and exercises the six replies on separate copies. It checks the response, the text saved in the history, the return of control and the saved tables after a reload in memory. The AB option uses full-width letters on the button and ASCII in the history. A separate check rejects writes to the resident's own entry, a vacant slot and two invalid numbers. These checks use a local card handoff and a controlled topic draw.
+
+## The same visitor after two lessons
+
+After keeping the first of two words as a guest's saying, the room test comes back twice with the same visitor. Each process receives the six files from the previous System save. The companion picks a topic using the ordinary room controller and a fixed test clock and random initializer. The test answers through the menu, checks a line from the response and a rendered speech panel, waits for room activity and saves again. A new process then opens the notebook and checks both words, their readings, the teacher and the visit count. The other branch still checks the choice to replace the first saying.
+
+The invitation clock and the visible button have separate checks. In Kaeru's fourth visit the controller waits for 3,649 updates and the prompt is visible for 3,599 of them. Counting only the visible frames incorrectly reported an early return. The snapshot now exposes the existing wait state without changing the deadline.

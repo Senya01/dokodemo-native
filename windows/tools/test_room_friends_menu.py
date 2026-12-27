@@ -56,10 +56,20 @@ def visitors(room, package, root, previous, actor, lessons=False):
             saved, branch = launch("word-"+name, learned, "visitor-lesson-"+name)
             require(sum(line.startswith(f"Visitor lesson actor {actor} row 601 choice {option} ".encode())
                         for line in branch) == 1, "Missing the second guest word")
-            _, memo = launch("read-"+name, saved, "visitor-memo-"+name)
+            reader, memo = launch("read-"+name, saved, "visitor-memo-"+name)
             require(sum(line.startswith(f"Visitor memo actor {actor} row 601 saying {(163 if actor else 162)+option} ".encode())
                         for line in memo) == 1, "Missing a restored visitor memo")
             print(f"Verified actor {actor} guest lesson {name} via six files", flush=True)
+            if option == 1:
+                follow = reader
+                for visit in (3, 4):
+                    follow, lines = launch(f"teacher-{visit}", follow, "visitor-topic")
+                    require(sum(line.startswith(f"Visitor follow-up save actor {actor} visit {visit} ".encode())
+                                for line in lines) == 1, "Missing a later visit from the same guest")
+                _, final = launch("check-teacher", follow, "visitor-memo-again")
+                require(sum(line.startswith(f"Visitor memo actor {actor} row 601 ".encode()) and
+                            b" visits 4 ASC " in line for line in final) == 1, "Missing both words after four visits")
+                print(f"Verified actor {actor} guest lesson after four visits via six files", flush=True)
         return
 
     ready, lines = launch("prepared", previous, "question")

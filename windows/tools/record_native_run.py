@@ -952,7 +952,8 @@ def guest_lesson_measurements(name, output):
     require(name in {f"game-{a}-guest-lessons" for a in actors}, f"Unknown guest lesson actor in {name}")
     actor = actors.index(name.split("-")[1])
     log = iter(line for line in output.splitlines() if line.startswith(
-        ("Guest question ", "First visitor ", "Guest confirm ", "Visitor lesson ", "Visitor memo ", "Verified actor ")))
+        ("Guest question ", "First visitor ", "Guest confirm ", "Visitor lesson ", "Visitor memo ",
+         "Visitor follow-up ", "Verified actor ")))
     flag, category = (8, 16384) if actor == 0 else (32, 32768) if actor == 4 else (16, 8192)
     require(next(log, "") == f"Guest question actor {actor} row 601 mask {flag} category {category} prepared 0 recorded 1",
             f"Missing the guest interview before the first lesson in {name}")
@@ -965,6 +966,7 @@ def guest_lesson_measurements(name, output):
     # visits. Both paths must show it beside the two guest entries.
     start, mask = (164, 7) if actor else (163, 3)
     wait = int(first[3])
+    idle = prompts = followups = 0
     for offset, mode in enumerate(("keep", "replace")):
         result = re.fullmatch(rf"Visitor lesson actor {actor} row 601 choice {offset+1} answers 10 "
                               rf"words 2 saying {start+offset} updates 1 resumed (\d+) ASC [1-9]\d*", next(log, ""))
@@ -974,10 +976,35 @@ def guest_lesson_measurements(name, output):
                              rf"restored 2 tab 5 mask {mask} visits 2 ASC [1-9]\d*", next(log, "")) and
                 next(log, "") == f"Verified actor {actor} guest lesson {mode} via six files",
                 f"Missing the cold memo after {mode} in {name}")
+        if mode == "keep":
+            # The next two contacts start in separate processes, each
+            # consuming just the previous System save. The companion picks.
+            replies = (("c433", "a88b"), ("cd78", "cf65"), ("c165", "c329"),
+                       ("d9b3", "d9b3"), ("cd7a", "b195"))[actor]
+            flags = ((72, 72), (48, 112), (48, 112), (16, 16), (96, 96))[actor]
+            for visit, (reply, bits) in enumerate(zip(replies, flags), 3):
+                sizes = ("243222" if actor == 3 else "24232222" if visit == 4 and actor in (0, 4)
+                         else "2424222")
+                result = re.fullmatch(rf"Visitor follow-up actor {actor} row 601 visit {visit} choices {sizes} "
+                                      rf"reply {reply} visible 1 lines (\d+) updates 1 idle (\d+) prompt (\d+)",
+                                      next(log, ""))
+                require(result and int(result[1]) >= len(sizes) and 3600 < int(result[2]) < 6000 and
+                        0 < int(result[3]) <= int(result[2]), f"Missing reply or idle phase on visit {visit} in {name}")
+                followups += len(sizes)
+                idle += int(result[2])
+                prompts += int(result[3])
+                require(re.fullmatch(rf"Visitor follow-up save actor {actor} visit {visit} words 2 "
+                                     rf"flags {bits} ASC [1-9]\d*", next(log, "")),
+                        f"Missing restored words or activity on visit {visit} in {name}")
+            require(re.fullmatch(rf"Visitor memo actor {actor} row 601 saying {start} "
+                                 rf"restored 2 tab 5 mask {mask} visits 4 ASC [1-9]\d*", next(log, "")) and
+                    next(log, "") == f"Verified actor {actor} guest lesson after four visits via six files",
+                    f"Missing notebook after four visits in {name}")
     require(next(log, None) is None, f"Unexpected extra visit in {name}")
     return {"guest": 601, "lesson_contacts": 3, "lesson_replies": 32, "first_word": start,
-            "second_word": start+1, "kept": 1, "replaced": 1, "cold_reads": 2, "memo_mask": mask,
-            "invitation_updates": wait}
+            "second_word": start+1, "kept": 1, "replaced": 1, "cold_reads": 3, "memo_mask": mask,
+            "invitation_updates": wait, "followup_visits": 2, "followup_answers": followups,
+            "followup_idle": idle, "followup_prompts": prompts}
 
 
 def guest_topic_measurements(name, output):

@@ -98,12 +98,12 @@ void CheckAutomaticQuestion(const dokodemo::gameplay::RoomSaveOwners& state,unsi
 // A returning visitor can keep the earlier word on their card or replace
 // it. Both words belong to the same teacher in either outcome.
 void CheckVisitorWords(const dokodemo::gameplay::RoomSaveOwners& state,
-                       unsigned actor,unsigned words,bool replace) {
+                       unsigned actor,unsigned words,bool replace,unsigned visits=0) {
     const auto& rows=state.dictionary.children.at(0).children;
     const auto& guest=rows.at(601).children.at(0).children;
     const auto saying=earned_stay::Spelling(replace?1:0);
     Require(guest.at(1).text=="A" && guest.at(2).text=="A" &&
-            guest.at(20).word==0x20000000u+words && guest.at(26).text==saying &&
+            guest.at(20).word==0x20000000u+(visits?visits:words) && guest.at(26).text==saying &&
             guest.at(28).text==saying,"Unexpected teacher, visit count or saying on guest card");
     // The four named introduction slots already contain the player's
     // short word. Leave it on the tab alongside both of the visitor's.
@@ -841,12 +841,12 @@ int CheckReturningLesson(ResumeDayRoom& run,const std::filesystem::path& game,
     return 0;
 }
 
-int CheckGuestLessonMemo(const std::filesystem::path& game,const std::filesystem::path& input,bool replace) {
+int CheckGuestLessonMemo(const std::filesystem::path& game,const std::filesystem::path& input,bool replace,unsigned visits=2) {
     using namespace dokodemo::gameplay;
     const auto saved=DecodeTestSlot(ReadRetailSlot(input));
     const auto actor=saved->profile.ReadProfile().actor;
     const auto owners=RoomSaveOwners::FromActorGraph(saved->actor);
-    CheckVisitorWords(owners,actor,2,replace);
+    CheckVisitorWords(owners,actor,2,replace,visits);
     const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
     ResumeDayRoom run(game,*saved,saved->profile.SavedAt());
     run.Start(day,day);
@@ -876,22 +876,104 @@ int CheckGuestLessonMemo(const std::filesystem::path& game,const std::filesystem
     run.Save();
     const auto fresh=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
     const auto after=RoomSaveOwners::FromActorGraph(fresh->actor);
-    CheckVisitorWords(after,actor,2,replace);
+    CheckVisitorWords(after,actor,2,replace,visits);
     Require(after.contact_count.children.at(0).word==owners.contact_count.children.at(0).word,
             "Reading the guest memo counted as another visit");
     std::cout<<"Visitor memo actor "<<actor<<" row 601 saying "<<(actor?164:163)+unsigned(replace)
-             <<" restored 2 tab 5 mask "<<seen<<" visits 2 ASC "<<command<<std::endl;
+             <<" restored 2 tab 5 mask "<<seen<<" visits "<<visits<<" ASC "<<command<<std::endl;
     return 0;
 }
 
-enum class GuestNotebookMode { read, select, repeat, exchange, comparison, keep, replace };
+int NextGuestTopic(ResumeDayRoom& run,const std::filesystem::path& game,
+                   const dokodemo::gameplay::RoomSaveOwners& before,unsigned actor,unsigned old,
+                   unsigned serial,unsigned visit) {
+    using namespace dokodemo::gameplay;
+    const auto& original=before.dictionary.children.at(0).children.at(601).children.at(0).children;
+    CheckVisitorWords(before,actor,2,false,visit-1);
+    // Same calendar and initializer as the two lessons. The guest picks
+    // the topic. Match a line of each response after the relevant answer.
+    constexpr unsigned reply[][2]={{0xc433,0xa88b},{0xcd78,0xcf65},{0xc165,0xc329},
+                                    {0xd9b3,0xd9b3},{0xcd7a,0xb195}};
+    const bool quiz=actor==3, retry=visit==4 && (actor==0 || actor==4);
+    const std::string_view menus=quiz?"243222":retry?"24232222":"2424222";
+    Require(visit==3 || visit==4,"Wrong follow-up visit");
+    unsigned answers=0,updates=0,idle=0,navigation=0,lines=0,last=0;
+    bool reacted=false,visible=false;
+    run.Key(0x2000);
+    for(unsigned tick=1;tick<=12000;++tick) {
+        const auto view=run.room.conversation_snapshot();
+        if(view.boundary_pc) throw std::runtime_error("Guest stopped at "+std::to_string(view.boundary_pc));
+        Require(view.serial==serial && view.argument==2 && !view.word_entry_interactive,
+                "Unexpected editor or guest command");
+        for(const auto& event:run.room.departure_events())
+            if(std::string_view(event.name)=="visitor-contact") {
+                Require(answers==menus.size() && reacted && !updates,"Unexpected teacher contact");
+                ++updates;
+            }
+        // The script clock runs while the banner slides into view. Test
+        // the controller's waiting state and the visible prompt separately.
+        if(updates && view.introduction_waiting) {
+            ++idle;
+            if(view.introduction_navigation && view.introduction_title && !view.message_pc) ++navigation;
+        }
+        if(last!=view.message_pc && view.message_revealed && !view.displayed_lines.empty()) {
+            last=view.message_pc;
+            if(last==reply[actor][visit-3]) {
+                Require(!reacted && answers==menus.size()-3,"Unexpected automatic guest reply");
+                reacted=true;
+            }
+            if(reacted && !updates) visible|=SpeechPanelDrawn(run);
+            ++lines;
+        }
+        if(view.option_count) {
+            Require(answers<menus.size() && view.option_count==unsigned(menus[answers]-'0'),
+                    "Unexpected teacher choices");
+            const auto choice=answers==1?1u:view.option_count;
+            Require(!view.displayed_options.at(choice-1).empty(),"Missing guest choice text");
+            for(unsigned n=1;n<choice;++n) run.Key(0x40);
+            run.Key(0x2000);
+            Require(run.room.conversation_snapshot().chosen_option==int(choice),"Visitor response refused");
+            ++answers;
+            continue;
+        }
+        if(view.completed) break;
+        run.Step();
+    }
+    const auto closed=run.room.conversation_snapshot();
+    std::cout<<"Visitor follow-up actor "<<actor<<" row 601 visit "<<visit<<" choices "<<menus
+             <<" reply "<<std::hex<<reply[actor][visit-3]<<std::dec<<" visible "<<visible<<" lines "<<lines
+             <<" updates "<<updates<<" idle "<<idle<<" prompt "<<navigation<<std::endl;
+    Require(closed.completed && answers==menus.size() && visible && reacted && lines>=answers &&
+            updates==1 && idle>3600 && navigation && !closed.introduction_title && !closed.introduction_navigation,
+            "Visitor did not release control");
+    run.Until([&]{
+        const auto current=run.room.activity_snapshot();
+        return current.serial>old && current.started_command.has_value();
+    },"Room activity did not resume after the guest's question");
+    const auto command=*run.room.activity_snapshot().started_command;
+    run.Save();
+    const auto fresh=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
+    const auto after=RoomSaveOwners::FromActorGraph(fresh->actor);
+    CheckVisitorWords(after,actor,2,false,visit);
+    Require(after.contact_count.children.at(0).word==before.contact_count.children.at(0).word+1,
+            "Automatic visitor question did not count as one contact");
+    const auto& fields=after.dictionary.children.at(0).children.at(601).children.at(0).children;
+    const unsigned added=quiz || retry?0u:((actor==1 || actor==2) && visit==3?32u:64u);
+    Require(fields.at(29).word==(original.at(29).word|added),"Wrong follow-up topic on the visitor card");
+    std::cout<<"Visitor follow-up save actor "<<actor<<" visit "<<visit<<" words 2 flags "
+             <<(fields.at(29).word&0xffff)<<" ASC "<<command<<std::endl;
+    return 0;
+}
+
+enum class GuestNotebookMode { read, select, repeat, exchange, comparison, keep, replace, automatic };
 
 int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem::path& input,GuestNotebookMode mode) {
     const bool select=mode!=GuestNotebookMode::read;
     const bool preset=mode==GuestNotebookMode::exchange;
     const bool comparison=mode==GuestNotebookMode::comparison;
     const bool lesson=mode==GuestNotebookMode::keep || mode==GuestNotebookMode::replace;
-    const bool returning=preset || comparison || lesson || mode==GuestNotebookMode::repeat;
+    const bool automatic=mode==GuestNotebookMode::automatic;
+    const bool returning=preset || comparison || lesson || automatic || mode==GuestNotebookMode::repeat;
     using namespace dokodemo::gameplay;
     const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
     const auto actor=saved.profile.ReadProfile().actor;
@@ -939,6 +1021,7 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
             run.Key(0x20);
             const auto other=run.room.notebook_snapshot();
             Require(other.list_ready && other.tab==2 && other.row==601,"Wrong visitor after sorting");
+            if(automatic) return NextGuestTopic(run,game,owners,actor,old,next,repeat);
             if(lesson) return CheckReturningLesson(run,game,owners,actor,old,next,mode==GuestNotebookMode::replace);
             if(preset) return CheckGuestTemplate(run,game,actor,old,next,repeat,owners);
             if(comparison) return CheckGuestComparison(run,game,actor,old,next,repeat,owners);

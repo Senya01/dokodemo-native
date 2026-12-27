@@ -73,7 +73,7 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             measurements(test, line+"\n"+line)
 
-    def test_guest_lesson_requires_both_reopened_memos(self):
+    def test_guest_lesson_requires_both_branches_and_four_visits(self):
         names = ("toro", "robo", "usagi", "inu", "kaeru")
         for actor, key in enumerate(names):
             name = f"game-{key}-guest-lessons"
@@ -88,11 +88,30 @@ class JournalTests(unittest.TestCase):
                                f"saying {row+i} updates 1 resumed 3644 ASC 381",
                                f"Visitor memo actor {actor} row 601 saying {row+i} restored 2 tab 5 mask {mask} visits 2 ASC 381",
                                f"Verified actor {actor} guest lesson {mode} via six files"))
+                if i == 0:
+                    prompts = (("c433", 72, "a88b", 72), ("cd78", 48, "cf65", 112),
+                               ("c165", 48, "c329", 112), ("d9b3", 16, "d9b3", 16),
+                               ("cd7a", 96, "b195", 96))[actor]
+                    for j in (0, 1):
+                        sizes = ("243222" if actor == 3 else "24232222" if actor in (0, 4) and j else "2424222")
+                        events.extend((
+                            f"Visitor follow-up actor {actor} row 601 visit {3+j} choices {sizes} "
+                            f"reply {prompts[j*2]} visible 1 lines 20 updates 1 idle 3649 prompt 3599",
+                            f"Visitor follow-up save actor {actor} visit {3+j} words 2 flags {prompts[j*2+1]} ASC 371"))
+                    events.extend((
+                        f"Visitor memo actor {actor} row 601 saying {row} restored 2 tab 5 mask {mask} visits 4 ASC 395",
+                        f"Verified actor {actor} guest lesson after four visits via six files"))
             log = "\n".join(events)
             result = measurements(name, log)
             self.assertEqual((result["first_word"], result["second_word"], result["memo_mask"],
-                              result["cold_reads"], result["invitation_updates"]), (row, row+1, mask, 2, 10923))
-            for before, after in ((events[0], ""), (events[4], ""), (events[6], events[3]),
+                              result["cold_reads"], result["invitation_updates"]), (row, row+1, mask, 3, 10923))
+            self.assertEqual((result["followup_visits"], result["followup_answers"],
+                              result["followup_idle"], result["followup_prompts"]),
+                             (2, (15, 14, 14, 12, 15)[actor], 7298, 7198))
+            for before, after in ((events[0], ""), (events[4], ""), (events[6], events[3]), (events[8], ""),
+                                  (events[9], events[7]), (events[10], events[4]), (events[11], ""),
+                                  ("idle 3649", "idle 3600"), ("prompt 3599", "prompt 3650"),
+                                  ("visible 1", "visible 0"), ("visit 4", "visit 3"), ("words 2 flags", "words 1 flags"),
                                   (events[-1], events[-1]+"\n"+events[-1]), ("resumed 3644", "resumed 0"),
                                   ("volume 128", "volume 0"), ("tab 5", "tab 13"), ("row 601", "row 602"),
                                   ("restored 2", "restored 1"), (f"saying {row}", f"saying {row+1}"),
