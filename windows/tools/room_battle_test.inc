@@ -1,7 +1,7 @@
 // Play the next invitation in the same vocabulary. An empty editor in
 // the exhaustive cold runs cannot exercise the new move or the retry.
 static void CheckBattleMoves(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
-                             const recovered::PackageView& font,unsigned noon,std::vector<unsigned short>& seen) {
+                             const recovered::PackageView& font,unsigned noon,ObservedProgram& seen) {
     struct Move { const char* text; const char* reading; };
     const Move moves[]={{"\x83\x4a\x83\x5e\x83\x69","\x82\xa9\x82\xbd\x82\xc8"},
                         {"\x83\x6e\x83\x69","\x82\xcd\x82\xc8"}};

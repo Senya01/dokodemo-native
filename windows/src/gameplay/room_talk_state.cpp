@@ -4310,11 +4310,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         case 0x13: {
             const auto key=Pop();
+            unsigned arm=1;
             for(unsigned tag=Read(4);tag;tag=Read(4)) {
                 const unsigned next=Read(3);
                 if((tag>>28)==2 && key.kind==Kind::integer && int(tag&0x0fffffff)==key.data) break;
                 pc_=next;
+                ++arm;
             }
+            if(trace) visits_->program.back().arm=static_cast<unsigned short>(arm);
             break;
         }
         case 0x24: case 0x25: {

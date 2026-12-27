@@ -107,13 +107,25 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     conditionals = [i for i, r in enumerate(instructions) if r["opcode"] in (0x11, 0x12)]
     branches = {site: n for n, site in enumerate(conditionals)}
     edges = bytearray((len(branches)+3)//4)
+    switches = {}
+    choices = 0
+    for i, op in enumerate(instructions):
+        if op["opcode"] == 0x13:
+            width = op["switch_arms"]
+            if not 1 <= width <= 64:
+                raise ValueError("Invalid switch width")
+            switches[i] = (choices, width)
+            choices += width
+    selected = 0
     for row, profile in zip(traces, expected, strict=True):
         prefix = f"room_trace {actor} {profile} ".encode()
         if not row.startswith(prefix) or len(row[len(prefix):]) % 8:
             raise ValueError("Wrong program trace header or extent")
         previous = -1
-        for offset in range(len(prefix), len(row), 8):
+        offset = len(prefix)
+        while offset < len(row):
             item = row[offset:offset+8]
+            offset += 8
             value = int(item, 16)
             outcome, pc, op = value >> 30, (value >> 8) & 0x3fffff, value & 255
             if pc <= previous or item != f"{value:08x}".encode() or pc not in by_pc or by_pc[pc][1] != op:
@@ -124,6 +136,16 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
             if outcome:
                 n = branches[index]
                 edges[n // 4] |= outcome << (2 * (n % 4))
+            if index in switches:
+                first, width = switches[index]
+                field = row[offset:offset+16]
+                if len(field) != 16:
+                    raise ValueError("Truncated switch mask")
+                bits = int(field, 16)
+                if field != f"{bits:016x}".encode() or not 0 < bits < (1 << width):
+                    raise ValueError("Invalid switch mask for the original table")
+                selected |= bits << first
+                offset += 16
             result[index // 8] |= 1 << (index % 8)
             previous = pc
     total = sum(v.bit_count() for v in result)
@@ -132,6 +154,8 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     label = f"route_commands actor={actor} profile={route}" if route is not None else (
         f"direct_commands actor={actor} reports={len(traces)}")
     outcomes = f" edges={edges.hex()}" if edges else ""
+    if choices:
+        outcomes += " switches=" + selected.to_bytes((choices+7)//8, "little").hex()
     return f"{label} total={len(instructions)} seen={total} mask={result.hex()}{outcomes}"
 
 

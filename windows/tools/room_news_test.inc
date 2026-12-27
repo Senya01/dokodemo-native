@@ -3,7 +3,7 @@
 // belongs in row 601 and only another Robo can supply a story.
 static void CheckBulletins(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
                            const recovered::PackageView& font,const std::filesystem::path& dir,
-                           std::vector<unsigned short>& seen) {
+                           ObservedProgram& seen) {
     constexpr unsigned stories[]{0x66d39,0x66c94,0x66c1a,0x66b66,0x66a75,0x669a8};
     constexpr unsigned first[]{0x66d3b,0x66cd5,0x66c33,0x66bb4,0x66b01,0x66a0e};
     constexpr unsigned final[]{0x66dcf,0x66d14,0x66c6e,0x66bfc,0x66b44,0x66a4b};

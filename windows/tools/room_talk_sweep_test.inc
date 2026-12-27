@@ -31,7 +31,7 @@ using Path=std::vector<Decision>;
 
 struct Counts {
     gameplay::RoomScriptVisits direct_visits;
-    std::vector<unsigned short> commands_seen;
+    ObservedProgram commands_seen;
     std::set<std::pair<unsigned,unsigned>> direct_answers;
     unsigned trials{},direct{},retried{},refused{},retry_steps{},errors{},unreached{};
     unsigned planned{},unstarted{},recovered{};

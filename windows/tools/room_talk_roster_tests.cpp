@@ -47,7 +47,7 @@ enum class Draws { first, zero, seeded };
 #include "room_rumor_routes_test.inc"
 
 struct Counts {
-    std::vector<unsigned short> commands_seen;
+    ObservedProgram commands_seen;
     std::vector<unsigned char> catalog_outcomes;
     unsigned direct{}, refused{}, retried{}, runs{}, accepted{}, alternate{}, quizzes{};
     std::set<unsigned> toro_reactions, robo_prompts;
@@ -545,7 +545,7 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 #include "room_news_test.inc"
 
 void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
-                      const recovered::PackageView& font,unsigned actor,std::vector<unsigned short>& seen) {
+                      const recovered::PackageView& font,unsigned actor,ObservedProgram& seen) {
     const auto now=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0}));
     if(!actor) CheckLocalWordChain(base,base_actor,font,now,seen);
     if(actor==4) CheckBattleMoves(base,base_actor,font,now,seen);
@@ -1033,7 +1033,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         initialize(talk,body,period,hour);
         rooms.push_back(talk_sweep::Track(talk,true));
     };
-    std::vector<unsigned short> seen;
+    ObservedProgram seen;
     const auto verify=[&](Route route,auto exercise) {
         rooms.push_back(talk_sweep::Track(base,true));
         exercise();

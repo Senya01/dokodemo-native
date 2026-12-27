@@ -171,7 +171,7 @@ LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
 // Check first refusal, cancelling the keyboard and accepting the full lesson
 // for each of the two invitation pools.
 void CheckHomeOffers(const gameplay::RoomTalkState& room, const gameplay::ColdRoomActor& actor,
-                     const recovered::PackageView& font,unsigned species,std::vector<unsigned short>& seen) {
+                     const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
     for(unsigned mode:{0u,1u}) for(unsigned branch=0;branch<3;++branch) {
         auto talk=room;
         recovered::RngNativeOwner rng;

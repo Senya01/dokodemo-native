@@ -47,6 +47,8 @@ struct RoomScriptVisits {
         unsigned site;
         unsigned char opcode;
         Outcome outcome{Outcome::other};
+        // One-based position in the switch chain, with the default last.
+        unsigned short arm{};
     };
     std::vector<Dispatch> program;
 };

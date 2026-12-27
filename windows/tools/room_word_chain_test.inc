@@ -1,7 +1,7 @@
 // Toro's scheduled invitation can enter a local round after a lesson.
 // This does not open a meeting or use a second character.
 static void CheckLocalWordChain(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
-                                const recovered::PackageView& font,unsigned now,std::vector<unsigned short>& seen) {
+                                const recovered::PackageView& font,unsigned now,ObservedProgram& seen) {
     constexpr char naka[]="\x82\xc8\x82\xa9", kao[]="\x82\xa9\x82\xa8", kan[]="\x82\xa9\x82\xf1";
     struct Round {
         const char* name;

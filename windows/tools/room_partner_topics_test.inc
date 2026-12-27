@@ -294,7 +294,7 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
     host->Finish(1);
     Check(host->talk.vocabulary().HasField(601,25),"Missing disclosed test phone");
     std::map<unsigned,unsigned> visited;
-    std::vector<unsigned short> seen;
+    ObservedProgram seen;
     const auto run=[&](unsigned rank,bool refuse) {
         try {
             // Each rank starts at the same actual post-interview state.

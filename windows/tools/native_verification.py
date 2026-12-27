@@ -196,6 +196,8 @@ def program_summary(tests, maps):
     index = counters("game-actor-script-index", "test_room_script_index.py")
     scenarios = counters("game-topic-conditions", "test_room_text.py")
     has_decisions = any(key.endswith("_conditionals") for key in index)
+    has_switches = any(key.endswith("_switches") for key in index)
+    require(not has_switches or has_decisions, "Missing branch counts in switch record")
     require(not has_decisions or digits == 8, "Missing route profiles in conditional map")
     # Only current records include the five ordered partner masks. Earlier
     # decision maps carry no partner counts in the shared room transcript.
@@ -211,9 +213,14 @@ def program_summary(tests, maps):
         entries = info["opcodes"]["0x30"]
         packed = maps[actor]
         if has_decisions:
-            require(isinstance(packed, dict) and set(packed) == {"procedures", "decisions"} and
+            fields = {"procedures", "decisions", "switches"} if has_switches else {"procedures", "decisions"}
+            require(isinstance(packed, dict) and set(packed) == fields and
                     isinstance(packed["decisions"], list) and len(packed["decisions"]) == entries,
                     f"Incomplete conditional map for {actor}")
+            if has_switches:
+                switches = packed["switches"]
+                require(isinstance(switches, list) and len(switches) == entries, f"Bad switch groups for {actor}")
+                switch_count = loaded_switches = arms = loaded_arms = taken = whole = touched = defaults = 0
             patterns, packed = packed["decisions"], packed["procedures"]
         require(isinstance(packed, str) and len(packed) == digits*entries and re.fullmatch("[0-9a-f]+", packed),
                 f"Incomplete procedures for {actor}")
@@ -247,6 +254,24 @@ def program_summary(tests, maps):
                 jump_only += jump
                 both += pair
                 rows_with_both += bool(sites) and pair == sites
+                if has_switches:
+                    row = switches[start//digits]
+                    require(isinstance(row, str), f"Invalid switch sequence for {actor}")
+                    blocks = row.split(".") if row else []
+                    require(all(re.fullmatch("[01]{1,64}", b) for b in blocks), f"Invalid arms for {actor}")
+                    reached_sites = sum("1" in b for b in blocks)
+                    require(sites+len(blocks) < size and tested+reached_sites <= count
+                            and sites+len(blocks)-tested-reached_sites <= size-count,
+                            f"Switch and conditional counts disagree for {actor}")
+                    width = sum(map(len, blocks))
+                    switch_count += len(blocks)
+                    loaded_switches += len(blocks)*present
+                    arms += width
+                    loaded_arms += width*present
+                    taken += row.count("1")
+                    whole += sum("0" not in b for b in blocks)
+                    touched += reached_sites
+                    defaults += sum(b.endswith("1") for b in blocks)
             for n in range(len(ROUTE_PROFILES)):
                 if routes & (1 << n):
                     route_sizes[n] += count
@@ -313,6 +338,13 @@ def program_summary(tests, maps):
                     f"Conditional totals disagree for {actor}")
             summary[actor].update(observed, loaded_conditions=loaded_conditions,
                                   rows_with_both=rows_with_both)
+        if has_switches:
+            observed = dict(switches=switch_count, arms=arms, selected_arms=taken)
+            require(switch_count == info["opcodes"]["0x13"] and arms == switch_count+info["switch_cases"]
+                    and all(type(index.get(name+"_"+key)) is int and index[name+"_"+key] == value
+                            for key, value in observed.items()), f"Switch totals disagree for {actor}")
+            summary[actor].update(observed, loaded_switches=loaded_switches, loaded_arms=loaded_arms,
+                                  complete_switches=whole, used_switches=touched, default_arms=defaults)
     return summary
 
 

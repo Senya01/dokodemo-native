@@ -1,7 +1,7 @@
 // Consume a pair from the actual three-slot owner. The middle slot is
 // incomplete so the second eligible index must resolve to physical slot 2.
 void CheckRumors(const gameplay::RoomTalkState& base, const gameplay::ColdRoomActor& initial,
-                 const recovered::PackageView& font, unsigned actor,std::vector<unsigned short>& seen) {
+                 const recovered::PackageView& font, unsigned actor,ObservedProgram& seen) {
     using namespace gameplay;
     struct Site { unsigned entry, last[6]; };
     static constexpr Site sites[]{

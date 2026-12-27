@@ -3,7 +3,7 @@
 // list skips that draw. No dictionary fields are written by this test.
 static void CheckMonthlyRanking(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
                                 const recovered::PackageView& font,unsigned profile,
-                                std::vector<unsigned short>& seen) {
+                                ObservedProgram& seen) {
     constexpr unsigned headlines[]{0x62b69,0x62be0,0x62c44,0x62c94,0x62ce0};
     constexpr unsigned replies[]{0x6292c,0x62952,0x6297b};
     const auto now=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0}));

@@ -1167,6 +1167,54 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 program_layout(script, 8, bad, topics)
 
+    def test_selected_switch_arms_must_match_each_dispatch_and_script(self):
+        from test_room_text import trace_masks
+        from record_native_run import ConditionalCoverage, SwitchCoverage, join_procedures, trace_members
+
+        # The second real case jumps to the same successor as the default.
+        # Only the actual comparison can tell which one was selected.
+        code = [dict(code_offset=0, opcode=0x30), dict(code_offset=2, opcode=0x13, switch_arms=3),
+                dict(code_offset=9, opcode=-1), dict(code_offset=17, opcode=0x11),
+                dict(code_offset=23, opcode=0x30), dict(code_offset=25, opcode=0x13, switch_arms=36)]
+
+        def line(low, high):
+            row = f"room_trace 0 21 0000003000000213{low:016x}400011110000173000001913{high:016x}".encode()
+            return trace_masks(0, code, [row], conditions=True)
+
+        def fresh():
+            switches = SwitchCoverage("000042000123", 5, 2, 37)
+            return ConditionalCoverage("04", 5, 1, switches)
+
+        profile = fresh()
+        left = line(2, 1 << 35)
+        right = line(4, 1)
+        for record in (left, right, left):
+            self.assertEqual(trace_members([record], "Toro", 0, 1, 5, decisions=profile), 31)
+        cells = join_procedures([3075, 1026], 5, 31, 0, 0, 0, [0, 0], [0]*4, profile)
+        self.assertEqual(cells["switches"], ["011", "1"+"0"*34+"1"])
+        self.assertEqual(cells["decisions"], ["1", ""])
+        self.assertEqual(profile.switches.procedures([1029]), ["011.1"+"0"*34+"1"])
+        for bad in ((0, 1), (8, 1), (1, 1 << 36), (1, 0)):
+            with self.assertRaises(ValueError):
+                line(*bad)
+        with self.assertRaises(ValueError):
+            trace_masks(0, code, [b"room_trace 0 21 000000300000021300000000"], conditions=True)
+        for layout in ("000042", "000042000042", "000042000163", "000123000042", "000041000123"):
+            with self.assertRaises(ValueError):
+                SwitchCoverage(layout, 5, 2, 37)
+        with self.assertRaises(ValueError):
+            ConditionalCoverage("02", 5, 1, fresh().switches)
+        for raw in ("", " switches=00", " switches=0000000000", " switches=0100000080", " switches=0100000000"):
+            with self.assertRaises(ValueError):
+                trace_members([left.split(" switches=")[0]+raw], "Toro", 0, 1, 5, decisions=fresh())
+        with self.assertRaises(ValueError):
+            trace_members([left.replace("seen=5 mask=1f", "seen=4 mask=1d")],
+                          "Toro", 0, 1, 5, decisions=fresh())
+        with self.assertRaises(ValueError):
+            profile.switches.procedures([1028, 1025])
+        with self.assertRaises(ValueError):
+            profile.switches.procedures([1027])
+
     def test_program_conditionals_use_evaluated_edges_and_match_dispatch(self):
         from test_room_text import trace_masks
         from record_native_run import ConditionalCoverage, join_procedures, trace_members

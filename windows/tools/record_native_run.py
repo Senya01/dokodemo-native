@@ -3464,10 +3464,60 @@ def measurements(name, output):
     return {}
 
 
+class SwitchCoverage:
+    """Combine the arms selected by dispatch, including each terminal default."""
+
+    def __init__(self, data, size, expected, cases):
+        require(len(data) == 6*expected and re.fullmatch("[0-9a-f]+", data), "Malformed switch layout")
+        self.sites = []
+        self.count = 0
+        self.mask = 0
+        self.size = size
+        last = -1
+        for offset in range(0, len(data), 6):
+            value = int(data[offset:offset+6], 16)
+            site, width = value >> 6, (value & 63)+1
+            require(last < site < size, "Unordered or misplaced switch")
+            self.sites.append((site, self.count, width))
+            self.count += width
+            last = site
+        require(self.count == cases+expected, "Switch choices disagree with the original index")
+
+    def add(self, seen, raw):
+        require(raw and len(raw) == 2*((self.count+7)//8) and re.fullmatch("[0-9a-f]+", raw),
+                "Missing or malformed switch result")
+        bits = int.from_bytes(bytes.fromhex(raw), "little")
+        require(bits.bit_length() <= self.count, "Switch mask extends past the last arm")
+        seen_bytes = seen.to_bytes((self.size+7)//8, "little")
+        for site, start, width in self.sites:
+            hit = (bits >> start) & ((1 << width)-1)
+            require(bool(hit) == bool(seen_bytes[site//8] & (1 << (site%8))),
+                    "Switch arms disagree with the observed dispatches")
+        self.mask |= bits
+
+    def procedures(self, layout):
+        # The first character of each group is the first tested case.
+        # The last is the default even when it merely ends the switch.
+        packed, start, pos = [], 0, 0
+        for group in layout:
+            end = start+(group & 1023)
+            entries = []
+            while pos < len(self.sites) and self.sites[pos][0] < end:
+                site, shift, width = self.sites[pos]
+                require(site > start, "Switch at procedure entry")
+                entries.append(f"{(self.mask >> shift) & ((1 << width)-1):0{width}b}"[::-1])
+                pos += 1
+            packed.append(".".join(entries))
+            start = end
+        require(pos == len(self.sites) and start == self.size, "Unbound switch sites")
+        return packed
+
+
 class ConditionalCoverage:
     """Fold private per-run outcomes into anonymous counts for each procedure."""
 
-    def __init__(self, mask, size, expected):
+    def __init__(self, mask, size, expected, switches=None):
+        self.switches = switches
         require(len(mask) == 2*((size+7)//8) and re.fullmatch("[0-9a-f]+", mask),
                 "Malformed conditional layout")
         self.positions = int.from_bytes(bytes.fromhex(mask), "little")
@@ -3476,6 +3526,9 @@ class ConditionalCoverage:
         self.size = size
         self.sites = [byte*8+i for byte, value in enumerate(bytes.fromhex(mask))
                       for i in range(8) if value & (1 << i)]
+        if switches is not None:
+            require(switches.size == size and not set(self.sites).intersection(p for p, _, _ in switches.sites),
+                    "Switch and conditional layouts overlap")
         self.edges = bytearray(expected)
 
     def add(self, seen, raw):
@@ -3514,13 +3567,18 @@ def trace_members(records, actor, number, expected, size, *, route=False, decisi
     require(len(rows) == 1, f"Expected exactly one command mask for {actor}")
     header = f"route_commands actor={number} profile" if route else f"direct_commands actor={number} reports"
     match = re.fullmatch(rf"{header}={expected} total={size} "
-                         rf"seen=([1-9]\d*) mask=([0-9a-f]{{{2*((size+7)//8)}}})(?: edges=([0-9a-f]+))?", rows[0])
+                         rf"seen=([1-9]\d*) mask=([0-9a-f]{{{2*((size+7)//8)}}})"
+                         r"(?: edges=([0-9a-f]+))?(?: switches=([0-9a-f]+))?", rows[0])
     require(match, f"Wrong command record for {actor}")
     seen = int.from_bytes(bytes.fromhex(match[2]), "little")
     require(seen.bit_length() <= size and seen.bit_count() == int(match[1]),
             f"Wrong command padding or count for {actor}")
     if decisions is not None:
         decisions.add(seen, match[3])
+        if decisions.switches is not None:
+            decisions.switches.add(seen, match[4])
+        else:
+            require(match[4] is None, "Unbound switch result")
     return seen
 
 
@@ -3561,8 +3619,11 @@ def join_procedures(layout, size, primary, later, conditions, calendar, callback
             "Different script and trace lengths")
     if decisions is not None:
         require(digits == 8, "Missing routes in decision map")
-        return {"procedures": "".join(f"{cell:08x}" for cell in cells),
-                "decisions": decisions.procedures(layout)}
+        bundle = {"procedures": "".join(f"{cell:08x}" for cell in cells),
+                  "decisions": decisions.procedures(layout)}
+        if decisions.switches is not None:
+            bundle["switches"] = decisions.switches.procedures(layout)
+        return bundle
     return "".join(f"{cell:0{digits}x}" for cell in cells)
 
 
@@ -3631,7 +3692,8 @@ def program_map(results, lines):
         size = index_row["instructions"]
         entries = index_row["opcodes"]["0x30"]
         match = re.fullmatch(rf"program_layout actor={i} ranges=([1-9]\d*) bytes=([1-9]\d*) "
-                             rf"groups={entries} cells=([0-9a-f]{{{3*entries}}}) conditions=([0-9a-f]+)", row)
+                             rf"groups={entries} cells=([0-9a-f]{{{3*entries}}}) conditions=([0-9a-f]+) "
+                             r"switches=([0-9a-f]+)", row)
         require(match and int(match[2]) <= index_row["code_size"], f"Wrong layout for {actor}")
         layout = [int(match[3][j:j+3], 16) for j in range(0, 3*entries, 3)]
         groups = sum(bool(v & 1024) for v in layout)
@@ -3640,7 +3702,8 @@ def program_map(results, lines):
         require(groups == int(match[1]) + (2 if i == 0 else 0) and ordinary == FIRST_ROSTER[i][0],
                 f"Unexpected grouped ranges or missing topics for {actor}")
         binary_count = sum(index_row["opcodes"][op] for op in ("0x11", "0x12"))
-        decisions = ConditionalCoverage(match[4], size, binary_count)
+        switches = SwitchCoverage(match[5], size, index_row["opcodes"]["0x13"], index_row["switch_cases"])
+        decisions = ConditionalCoverage(match[4], size, binary_count, switches)
         a, b = names[2*i:2*i+2]
         initial = trace_members(lines[a], actor, i, 6, size, decisions=decisions)
         repeat = trace_members(lines[b], actor, i, (11, 13, 9, 9, 7)[i], size, decisions=decisions)
@@ -3668,6 +3731,9 @@ def program_map(results, lines):
         totals[actor.lower()+"_fall_only"] = decisions.edges.count(1)
         totals[actor.lower()+"_jump_only"] = decisions.edges.count(2)
         totals[actor.lower()+"_both"] = decisions.edges.count(3)
+        totals[actor.lower()+"_switches"] = len(switches.sites)
+        totals[actor.lower()+"_arms"] = switches.count
+        totals[actor.lower()+"_selected_arms"] = switches.mask.bit_count()
         controls[actor.lower()+"_direct_commands"] = extra.bit_count()
         controls[actor.lower()+"_additional_commands"] = (extra & ~(initial | repeat)).bit_count()
         for tag, count in (("loaded_commands", compiled), ("loaded_procedures", groups),

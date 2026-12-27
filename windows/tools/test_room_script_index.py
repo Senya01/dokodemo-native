@@ -153,13 +153,23 @@ def check_program(game, executable, key, number, data, header, rows):
         raise ValueError("Missing roster procedure reference")
     groups = program_layout(rows, header.code_size, spans, [v & 0xfffffff for v in entries])
     fields = "".join(f"{n:03x}" for n in groups)
-    code = [row["opcode"] for row in rows if row["opcode"] >= 0]
+    code = []
+    switches = []
+    for row in rows:
+        if row["opcode"] < 0:
+            continue
+        if row["opcode"] == 0x13:
+            width = row["switch_arms"]
+            if len(code) >= (1 << 18) or not 1 <= width <= 64:
+                raise ValueError("Invalid switch layout")
+            switches.append(f"{(len(code)<<6) | (width-1):06x}")
+        code.append(row["opcode"])
     conditions = bytearray((len(code)+7)//8)
     for site, op in enumerate(code):
         if op in (0x11, 0x12):
             conditions[site//8] |= 1 << (site%8)
     print(f"program_layout actor={number} ranges={len(spans)} bytes={sum(hi-lo for lo, hi in spans)} "
-          f"groups={len(groups)} cells={fields} conditions={conditions.hex()}")
+          f"groups={len(groups)} cells={fields} conditions={conditions.hex()} switches={''.join(switches)}")
 
 
 def main():

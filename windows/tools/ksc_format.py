@@ -137,6 +137,8 @@ def parse_code(data):
                 if size == 4:
                     break
                 at = HEADER_SIZE + refs[-1]["target"]
+            # Include the terminal default even when it only exits.
+            row["switch_arms"] = len(seen)
             pos += first_size
         else:
             if opcode not in FIXED and opcode not in NO_IMMEDIATE:

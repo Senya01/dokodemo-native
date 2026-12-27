@@ -2031,3 +2031,7 @@ The Replies layer includes the dispatches in 2,112 completed conversations about
 ## Card partners on the procedure map
 
 The shared room test starts from a completed card interview. It checks each of 182 partner topics in a fresh copy of the post-interview room and records the resident's dispatches only after the conversation returns. The test wrapper validates five separate traces in companion order. The Guests layer joins their positions and branch outcomes to the existing visits. Commands already reached through any layer count once in the total. The seven refusals, later retries, card setup and deferred reports remain separate assertions. These checks use a local peer.
+
+## Outcomes of multi-way script decisions
+
+The five companion scripts contain 1,618 switches with 7,558 choices including defaults. The largest switch has 36 choices. The optional observer records the selected index during the actual comparison, so two choices with the same destination remain distinct. The final index is the default. Tests match each result to the original command, case count and procedure. The public record holds grouped flags in procedure order. It contains no case values, addresses or dialogue.
