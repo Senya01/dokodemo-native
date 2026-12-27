@@ -515,6 +515,41 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before,after,1))
 
+    def test_staff_roll_rejects_repeated_samples_and_clipped_ink(self):
+        frames = ((18, 0), (800, 5), (1900, 38), (3400, 84), (4600, 122), (6000, 161), (6690, 165))
+        lines = [f"Staff tick {tick} first {first} pixels 1000 bounds 10 301" for tick, first in frames]
+        lines.append("Staff rows 166 printed 133 gap 33 scroll 6690 hold 6597 wipe 36 samples 7")
+        log = "\n".join(lines)
+        result = measurements("game-staff-roll", log)
+        self.assertEqual((result["printed"], result["staff_screens"]), (133, 7))
+        for before, after in (("bounds 10", "bounds 0"), ("301", "479"), ("1000", "0"),
+                              ("tick 1900", "tick 800"), ("first 165", "first 164"), ("6597", "6690"),
+                              (lines[-1], ""), ("wipe 36", "wipe 35"), (lines[5], lines[5]+"\n"+lines[5])):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements("game-staff-roll", log.replace(before, after, 1))
+
+    def test_ending_binds_each_staff_roll_to_its_own_farewell(self):
+        stages = ("farewell-cover-closed", "farewell-save-written",
+                  "farewell-save-acknowledged", "scheduled-farewell-complete")
+        def playback(actor, mode):
+            sep = " update " if mode == 2 else " at update "
+            lines = [stage + sep + str(2130+i) for i, stage in enumerate(stages)]
+            lines.append(f"Staff actor {actor} mode {mode} music 4 rows 166 ticks 6690 samples 6 "
+                         "last 165 hold 6597 wipe 36 title 1")
+            return "\n".join(lines)
+        self.assertEqual(measurements("game-seam-calendar", playback(0, 0))["credits"], 1)
+        for actor, key in enumerate(("toro", "robo", "usagi", "inu", "kaeru")):
+            name = f"game-{key}-ending"
+            modes = 3 if actor < 2 else 1
+            log = "\n".join(playback(actor, i) for i in range(modes))
+            self.assertEqual(measurements(name, log)["credits"], modes)
+            for before, after in ((f"actor {actor}", "actor 9"), ("mode 0", "mode 2"), ("title 1", "title 0"),
+                                  ("music 4", "music 3"), ("6690", "0"), ("last 165", "last 164"),
+                                  ("2132", "2133"), (stages[2], stages[1]), ("Staff actor", "Partial actor"),
+                                  (log, log+"\n"+playback(actor, 0))):
+                with self.subTest(actor=key, field=before), self.assertRaises(ValueError):
+                    measurements(name, log.replace(before, after, 1))
+
     def test_music_banks_require_every_original_index_and_its_frames(self):
         name = "game-music-banks"
         log = """Bank 0 BGM_TITLE frames 8921024

@@ -95,6 +95,42 @@ float MeasureUiText(std::string_view text,const recovered::PackageView& font,flo
     return width>0?width-spacing*scale:0.f;
 }
 
+// EC68 uses the shared XFT with a scale of height / 16. The staff
+// layout has its own axes and supports a 20 pixel heading. 51D14
+// splits the two parts of names at the half-width space.
+void DrawStaffText(std::string_view text, unsigned kind, unsigned size, float y,
+                   const recovered::PackageView& font,
+                   std::vector<std::uint8_t>& vram, std::size_t offset) {
+    if (offset>vram.size() || 4*(512*271+480)>vram.size()-offset ||
+        (size!=14 && size!=16 && size!=20)) return;
+    const auto scale=float(size)/16.f;
+    const auto print=[&](std::string_view value,float x) {
+        DrawText(value,x,int(y),font,vram,offset,false,{253,253,253},true,scale,{},scale);
+    };
+    if (kind==6) {
+        float x=190.f;
+        for (;;) {
+            auto stop=text.find(' ');
+            print(text.substr(0,stop),x);
+            if (stop==std::string_view::npos) break;
+            x+=float(stop+1)*size*.5f;
+            text.remove_prefix(stop+1);
+        }
+    } else {
+        const auto width=MeasureUiText(text,font,scale);
+        if (kind==0) print(text,224.f-width*.5f);
+        if (kind==1 || kind==3) {
+            // Preserve the right anchor and the baseline. A few long roles
+            // need narrower glyphs with the Windows font renderer.
+            const float edge=kind==1 ? 178.f : 172.f;
+            const float advance=width>edge-5.f ? scale*(edge-5.f)/width : scale;
+            const auto left=edge-MeasureUiText(text,font,advance);
+            DrawText(text,left,int(y),font,vram,offset,false,{253,253,253},true,advance,{},scale);
+        }
+        if (kind==2) print(text,190.f);
+    }
+}
+
 void DrawUiText(std::string_view text,int left,int y,const recovered::PackageView& font,
                 std::vector<std::uint8_t>& vram,std::size_t offset,std::array<unsigned,3> ink,
                 float scale,std::array<int,4> clip,float spacing) {

@@ -1035,6 +1035,46 @@ def layer_measurements(output):
             "occluded_pixels": blocked, "far_pixels": clipped}
 
 
+def ending_measurements(name, output):
+    actor = 0 if name == "game-seam-calendar" else (
+        "toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+    modes = 3 if actor < 2 and name != "game-seam-calendar" else 1
+    stages = ("farewell-cover-closed", "farewell-save-written",
+              "farewell-save-acknowledged", "scheduled-farewell-complete")
+    rows = [s for s in output.splitlines() if s.startswith((*stages, "Staff "))]
+    require(len(rows) == 5 * modes, "Missing or duplicate ending event")
+    for mode in range(modes):
+        group = rows[5*mode:5*mode+5]
+        for index, stage in enumerate(stages):
+            suffix = " update " if mode == 2 else " at update "
+            match = re.fullmatch(stage + suffix + r"([1-9]\d*)", group[index])
+            require(match, "Out-of-order ending event")
+            if index == 0:
+                start = int(match[1])
+            require(int(match[1]) == start + index, "Save and credit handoff skipped an update")
+        require(group[-1] == f"Staff actor {actor} mode {mode} music 4 rows 166 ticks 6690 samples 6 "
+                "last 165 hold 6597 wipe 36 title 1", "Incomplete GAME75 staff roll")
+    return {"departures": modes, "credits": modes, "music_starts": modes,
+            "scroll_frames": modes * 6690, "staff_screens": modes * 6, "closing_frames": modes * 36}
+
+
+def staff_measurements(output):
+    rows = [s for s in output.splitlines() if s.startswith("Staff ")]
+    frames = ((18, 0), (800, 5), (1900, 38), (3400, 84), (4600, 122), (6000, 161), (6690, 165))
+    require(len(rows) == 8 and rows[-1] ==
+            "Staff rows 166 printed 133 gap 33 scroll 6690 hold 6597 wipe 36 samples 7",
+            "Missing staff rows, clock or final wipe")
+    for line, (tick, first) in zip(rows, frames):
+        sample = re.fullmatch(r"Staff tick (\d+) first (\d+) pixels (\d+) bounds (\d+) (\d+)", line)
+        require(sample, "Missing staff sample")
+        t, index, pixels, left, right = map(int, sample.groups())
+        require((t, index) == (tick, first) and 2 <= left < right < 478
+                and 16 < pixels < 30000 and pixels <= (right - left + 1) * 272,
+                "Invalid staff position or bounds")
+    return {"rows": 166, "printed": 133, "spacers": 33, "hold": 6597, "scroll_frames": 6690,
+            "closing_frames": 36, "staff_screens": 7}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-room-actor":
@@ -1170,6 +1210,10 @@ def measurements(name, output):
             opened += lid
         return {"chests": 2, "controls": 6, "clocks": 2, "resets": 2,
                 "changed_pixels": visible, "lid_pixels": opened}
+    if name == "game-staff-roll":
+        return staff_measurements(output)
+    if name == "game-seam-calendar" or re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-ending", name):
+        return ending_measurements(name, output)
     if name == "game-room-shadows":
         return shadow_measurements(output)
     if name == "game-music-banks":

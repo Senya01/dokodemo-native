@@ -14,6 +14,9 @@ float MeasureUiText(std::string_view text,const recovered::PackageView& font,flo
 void DrawUiText(std::string_view text,int left,int y,const recovered::PackageView& font,
                 std::vector<std::uint8_t>& vram,std::size_t offset,std::array<unsigned,3> ink,
                 float scale=1.f,std::array<int,4> clip={0,0,480,272},float spacing=2.f);
+void DrawStaffText(std::string_view text, unsigned kind, unsigned size, float y,
+                   const recovered::PackageView& font,
+                   std::vector<std::uint8_t>& vram, std::size_t offset);
 void DrawProfileField(std::string_view cp932, int center_x, int y, bool active,
                       const recovered::PackageView& font,
                       std::vector<std::uint8_t>& vram, std::size_t offset,

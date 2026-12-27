@@ -75,6 +75,12 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Staff roll after GAME75
+
+The room now checks the packaged staff data before writing the farewell slot. After the script acknowledges the save, the scroll requests bank 4 once, advances for 6,690 updates, holds its last line from update 6,597 and closes over 36 more updates. The media builder reads all 166 rows from the supplied image. The 133 strings and 33 spacing records stay local. The Windows renderer fits long role labels to the left column. The original lighting layer and per-pixel equivalence have not been verified.
+
+Run `ctest -C Release -R 'game-(staff-roll|music-banks|.*-ending|seam-calendar)$' --output-on-failure` in the headless test build. The independent roll checks both edges throughout the scroll, seven sampled screens, the visible row index, the closing frame and the untouched depth buffer. Each story path checks its own save, music request and six visible text frames before the handoff. The ordinary ending is covered for all five companions. The extended routes use controlled slots for Toro and Robo. Playback tests decode the finite ending track into the null device. The extended epilogue and immediate return to the extended room after the roll are separate work.
+
 ## A full vocabulary
 
 The Full column exercises 439 accepted lessons and one cancellation for each companion. Each script receives a controlled room clock, distinct spellings and readings, and answers in the lesson menu. The tests check all 437 initially empty word rows, six round trips of the dictionary and question tables, and the original field types. A lookup changes last use without changing registration. On a tie the earlier eligible row is replaced.

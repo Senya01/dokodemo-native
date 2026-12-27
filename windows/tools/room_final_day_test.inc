@@ -37,6 +37,58 @@ void PrepareExtendedStayFixture(dokodemo::gameplay::RetailUtilityContents& saved
     saved=extended;
 }
 
+// Count only displays after the script has actually closed the room and
+// finished its save. A direct jump to the title used to pass these tests.
+struct StaffPlayback {
+    unsigned ticks=0, fades=0, starts=0, screen_checks=0;
+    bool closed=false, saved=false, started=false, finished=false;
+    void Inspect(const ResumeDayRoom& run) {
+        const auto& room=run.room;
+        for(const auto& evt:room.departure_events()) {
+            const std::string_view name=evt.name;
+            if(name=="farewell-cover-closed") {
+                Require(!closed,"Repeated farewell cover");
+                closed=true;
+            } else if(name=="scheduled-farewell-complete") {
+                Require(closed && !saved,"Unexpected farewell completion");
+                saved=true;
+            } else if(name=="staff-start") {
+                Require(saved && !started && evt.values.at(0).second==4 && room.music_requested(),
+                        "Credits started outside the farewell handoff");
+                started=true;
+            } else if(name=="staff-complete") {
+                Require(started && !finished && ticks==6725 && evt.values.at(0).second==6726 &&
+                        evt.values.at(1).second==165 && evt.values.at(2).second==6597 &&
+                        room.return_to_title_requested(),"Staff roll did not finish on the closing wipe");
+                finished=true;
+            }
+        }
+        if(!closed) return;
+        fades+=room.fade_scene_music();
+        if(room.new_scene_music()==4) {
+            Require(started && room.music_requested() && fades==1 && !starts,"Ending music did not follow one fade");
+            ++starts;
+        } else Require(!room.music_requested(),"Unexpected music during the credits");
+        if(!starts) return;
+        ++ticks;
+        if(ticks==18 || ticks==800 || ticks==1900 || ticks==3400 || ticks==4600 || ticks==6690) {
+            const auto off=((run.frames-1)%2)*surface;
+            unsigned light=0;
+            for(unsigned y=0;y<272;++y) for(unsigned x=0;x<480;++x)
+                if(run.frame[off+(y*512+x)*4]>32) ++light;
+            Require(light>16 && light<30000,"No visible credit glyphs");
+            ++screen_checks;
+        }
+    }
+
+    void Complete(unsigned who,unsigned mode) const {
+        Require(closed && saved && started && finished && fades==1 && starts==1 && ticks==6726 && screen_checks==6,
+                "The title returned before the staff roll");
+        std::cout<<"Staff actor "<<who<<" mode "<<mode<<" music 4 rows 166 ticks 6690 samples "
+                 <<screen_checks<<" last 165 hold 6597 wipe 36 title 1\n";
+    }
+};
+
 int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesystem::path& source,
                       bool extended=false) {
     using namespace dokodemo::gameplay;
@@ -77,8 +129,10 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
     bool invitation=false, last_day_cleared=false;
     unsigned return_day=0, extended_limit=0;
     std::vector<std::uint8_t> staged_diary;
-    for (unsigned update=0;update<(named?14000u:4800u) && !run.room.return_to_title_requested();++update) {
+    StaffPlayback credits;
+    for (unsigned update=0;update<(named?14000u:4800u)+6800u && !run.room.return_to_title_requested();++update) {
         run.Step(buttons);
+        credits.Inspect(run);
         buttons=0;
         if (robo || named) {
             const auto talk=run.room.conversation_snapshot();
@@ -144,6 +198,7 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
                         last_day_cleared && return_day && !staged_diary.empty()) &&
             stage==sequence.size() && run.room.return_to_title_requested(),
             "The farewell scene did not finish");
+    credits.Complete(species,extended?1:0);
     const auto request=ReadRetailSlot(slot);
     Require(request!=original && ReadRetailSlot(source)==original,"Incorrect save replacement");
     const auto finished=DecodeRetailUtilityRequest(request,RetailSaveProfile{});
@@ -604,8 +659,10 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
     bool deadline=false, cleared=false;
     const unsigned departure_motion=(species==0 || species==3)?283:285;
     std::vector<std::uint8_t> staged;
-    for (unsigned i=0;i<(species>=2?17000u:7900u) && !run.room.return_to_title_requested();++i) {
+    StaffPlayback credits;
+    for (unsigned i=0;i<(species>=2?17000u:7900u)+6800u && !run.room.return_to_title_requested();++i) {
         run.Step(next);
+        credits.Inspect(run);
         next=0;
         for (const auto& e : run.room.departure_events()) {
             const std::string_view name=e.name;
@@ -646,6 +703,7 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
     Require(run.scheduled==1 && run.previous==23 && run.day==24 && choices==expected_answers[species] && motions==2 &&
             stage==sequence.size() && cleared && return_day && !staged.empty() &&
             run.room.return_to_title_requested(),"Incomplete final day of the extension");
+    credits.Complete(species,2);
     const auto final=DecodeRetailUtilityRequest(ReadRetailSlot(destination),RetailSaveProfile{});
     const auto final_owners=RoomSaveOwners::FromActorGraph(final.actor);
     const auto& diary=final_owners.diary_staging.children.at(0);

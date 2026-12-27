@@ -722,6 +722,9 @@
             "game-robo-menu-save",
             "game-robo-room-continuity",
             "game-robo-ending"
+          ],
+          "requires": [
+            "music"
           ]
         },
         {
@@ -736,6 +739,9 @@
             "game-usagi-menu-save",
             "game-usagi-room-continuity",
             "game-usagi-ending"
+          ],
+          "requires": [
+            "music"
           ]
         },
         {
@@ -750,6 +756,9 @@
             "game-inu-menu-save",
             "game-inu-room-continuity",
             "game-inu-ending"
+          ],
+          "requires": [
+            "music"
           ]
         },
         {
@@ -764,6 +773,9 @@
             "game-kaeru-menu-save",
             "game-kaeru-room-continuity",
             "game-kaeru-ending"
+          ],
+          "requires": [
+            "music"
           ]
         },
         {
@@ -789,11 +801,15 @@
             "story-toro-final",
             "story-toro-extension"
           ],
-          "expect": "From a new slot reach the penultimate day and both ordinary and extended departures under controlled dates. Cold load and use Continue.",
+          "expect": "From a new slot reach the penultimate day and both ordinary and extended departures under controlled dates. Cold load and use Continue. Check that the farewell starts the credits, holds the last line and completes the closing wipe.",
           "tests": [
-            "game-toro-ending"
+            "game-toro-ending",
+            "game-staff-roll"
           ],
-          "evidence": "A fresh Toro profile went from the title to the first save, successive dates and the penultimate scene. Day 14 and day 24 branched from the same slot and each cold-loaded into the empty room. Extension prerequisites were set at the branch."
+          "evidence": "A fresh Toro profile went from the title to the first save, successive dates and the penultimate scene. Day 14 and day 24 branched from the same slot and each cold-loaded into the empty room. Extension prerequisites were set at the branch. Each covered branch checks the staff scroll after the save, the ending music request and six visible text samples.",
+          "requires": [
+            "music"
+          ]
         },
         {
           "id": "return-letter",

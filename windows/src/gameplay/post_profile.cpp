@@ -9,6 +9,7 @@
 #include "room_save_owners.h"
 #include "room_scene_models.h"
 #include "room_shadows.h"
+#include "room_credits.h"
 #include "room_scene_rows.h"
 #include "room_calendar_items.h"
 #include "room_activity_event.h"
@@ -340,6 +341,7 @@ struct PostProfile::Data {
     NamedTopicStage named_topic_stage = NamedTopicStage::calendar;
     std::optional<unsigned> named_hour_topic;
     bool loaded_save = false, awaiting_entrance = false, return_to_title = false;
+    std::optional<RoomCredits> credits;
     bool actor_departed = false;
     std::optional<unsigned> scheduled_room_event;
     std::filesystem::path game_directory;
@@ -810,6 +812,24 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
     room.view_changed = false;
     std::fill_n(vram.begin() + offset, pixels * 4, 0);
     std::fill_n(vram.begin() + pixels * 8, pixels * 2, 0);
+    if (room.credits && room.credits->active()) {
+        if (!common_font) throw std::runtime_error("Missing staff font");
+        auto& roll=*room.credits;
+        if (roll.done()) return true;
+        if (!roll.tick()) {
+            // Scene 10, 19754 and 197DC. A finite bank replaces room music.
+            room.scene_music=4;
+            room.music=true;
+            room.DepartureEvent("staff-start", {{"bank",4}});
+        }
+        roll.Draw(*common_font,vram,offset);
+        if (roll.done()) {
+            room.DepartureEvent("staff-complete", {{"updates",int(roll.tick())},
+                                {"last",int(roll.first_row())},{"hold",int(roll.hold_frame())}});
+            room.return_to_title=true;
+        }
+        return true;
+    }
     bool ok = false;
     switch (room.current_view) {
     case Data::View::options: ok = room.DrawOptions(vram, offset, buttons, common_font); break;
@@ -954,6 +974,9 @@ void PostProfile::Data::AdvanceFarewell() {
     case Action::wait_for_cover:
         // GAME75's room-manager request waits for the closing transition.
         if (switching || travel_cover!=TravelCover::closed) return;
+        // Check the projected staff table before the last-day slot is replaced.
+        credits.emplace(media);
+        fade_music=true;
         save_profile.RememberLetterSender();
         DepartureEvent("farewell-cover-closed", {{"game",75},{"site",int(sites.game75)},{"mode",int(talk.farewell_mode())}});
         break;
@@ -1434,7 +1457,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 DepartureEvent("scheduled-farewell-complete", {{"event",int(*scheduled_room_event)},
                                {"day",activity.day_number()},{"site",int(talk.farewell_sites().reset)}});
                 scheduled_room_event.reset();
-                return_to_title=true;
+                if (!credits) throw std::runtime_error("Farewell did not prepare the staff list");
+                credits->Begin();
                 return true;
             }
         }

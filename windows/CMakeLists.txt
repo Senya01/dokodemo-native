@@ -152,6 +152,8 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --timed-actions)
         add_test(NAME game-room-shadows COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --room-shadows)
+        add_test(NAME game-staff-roll COMMAND post-profile-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --staff-roll)
         add_test(NAME game-room-chests COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --room-chests)
         add_test(NAME game-destination-objects COMMAND post-profile-tests
