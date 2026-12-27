@@ -1,4 +1,15 @@
 {
+  "GAME16": {
+    "title": "Destination labels",
+    "scope": "The sign renderer reads a label from the eight current cells or uses the board fallback. Tests supply the labels and compare the affected pixels on 57 resources.",
+    "source": "src/gameplay/roof_signs.cpp",
+    "function": "DestinationSigns::Load",
+    "expression": "const auto units=TextUnits(labels[cell].value_or(fallback),mapping);",
+    "test": "game-destination-signs",
+    "program": "post-profile-tests.exe",
+    "metric": "resources",
+    "minimum": 57
+  },
   "GAME17": {
     "title": "Start an approach",
     "scope": "The actor starts at its current position and follows the saved route around a corner. The test observes two approaches with Kaeru.",
