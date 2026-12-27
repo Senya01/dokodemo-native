@@ -373,6 +373,17 @@
     "metric": "gift_game_44",
     "minimum": 6
   },
+  "GAME45": {
+    "title": "Check the actor lock",
+    "scope": "Kaeru reads the current actor lock before taking the host role in the delivery script. Both answers reach the inventory and the return home.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "result_={Kind::truth,outing_locked_};",
+    "test": "game-kaeru-outing-gifts",
+    "program": "room-talk-state-tests.exe",
+    "metric": "gift_game_45",
+    "minimum": 6
+  },
   "GAME46": {
     "title": "Save the current room",
     "scope": "The room exports its owners, profile and word history into a save request. Toro's departure test checks the scripted site, the write and a later restart.",
