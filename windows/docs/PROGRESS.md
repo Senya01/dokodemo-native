@@ -2035,3 +2035,7 @@ The shared room test starts from a completed card interview. It checks each of 1
 ## Outcomes of multi-way script decisions
 
 The five companion scripts contain 1,618 switches with 7,558 choices including defaults. The largest switch has 36 choices. The optional observer records the selected index during the actual comparison, so two choices with the same destination remain distinct. The final index is the default. Tests match each result to the original command, case count and procedure. The public record holds grouped flags in procedure order. It contains no case values, addresses or dialogue.
+
+## Finding untested switch cases
+
+The Switch cases section has one square per choice. It distinguishes a selected case, another choice of a reached switch, a switch with no observations and a switch outside the conversation runner. Use Find untested case, Find unseen switch or Find default to pick a square, then Show procedure for context. The same procedure can include more than one switch. Some thresholds and combinations may be unreachable.
