@@ -13,10 +13,16 @@ struct Site {
     std::vector<std::string> labels;
     auto key() const { return std::tie(p.kind,p.resume,p.topic,p.caller,bound,labels); }
     bool operator<(const Site& other) const { return key()<other.key(); }
+
+    unsigned size() const { return bound+unsigned(p.kind==Kind::ask); }
+    unsigned choice(unsigned i) const {
+        if (p.kind==Kind::ask) return i==bound ? 0 : i+1; // Expire the SELECT clock last.
+        if (p.kind==Kind::editor) return i;
+        return bound-1-i;
+    }
 };
 
 struct Branches {
-    std::vector<unsigned> values;
     std::set<unsigned> attempted,finished;
 };
 using Sites=std::map<Site,Branches>;
@@ -27,6 +33,7 @@ struct Counts {
     gameplay::RoomScriptVisits direct_visits;
     unsigned trials{},direct{},retried{},refused{},retry_steps{},errors{},unreached{};
     unsigned planned{},unstarted{},recovered{};
+    unsigned wide_sites{},wide_values{},max_bound{};
     std::set<unsigned> recovered_sites;
     unsigned from_nil{},from_preset{},from_editor{};
     unsigned menus{},labels{},timeouts{},submissions{},cancellations{},draws{},lookups{},sampled_out{};
@@ -40,7 +47,21 @@ struct Counts {
 struct Plan {
     unsigned root;
     Sites sites;
-    std::vector<Path> paths{Path{}};
+    // A numeric draw can expose 20,001 results. Keep one prefix per site,
+    // producing its siblings in discovery order as the dispatcher needs them.
+    struct Family { Path before; Sites::value_type* site; unsigned next; };
+    std::vector<Family> queue;
+    std::size_t next_family{};
+
+    bool Next(Path& out) {
+        if (next_family==queue.size()) return false;
+        auto& family=queue[next_family];
+        const auto& site=family.site->first;
+        out=family.before;
+        out.push_back({family.site,site.choice(family.next++)});
+        if (family.next==site.size()) ++next_family;
+        return true;
+    }
 
     unsigned Choose(const Talk& talk,unsigned bound,Path& played,const Path& prefix) {
         const auto pause=talk_sweep::Observe(talk);
@@ -49,22 +70,6 @@ struct Plan {
         Site site{pause,bound,{}};
         if (kind==Kind::ask) site.labels=talk.answer_options();
         auto [it,fresh]=sites.try_emplace(std::move(site));
-        auto& values=it->second.values;
-        if (fresh) {
-            if (kind==Kind::ask) {
-                for (unsigned i=1;i<=bound;++i) values.push_back(i);
-                values.push_back(0); // Let the real SELECT clock expire.
-            } else if (kind==Kind::editor) values={0,1};
-            else if (bound>16 && kind!=Kind::procedure &&
-                     !(pause.block==root && (kind==Kind::draw || kind==Kind::phrase))) {
-                // A shared dictionary can contain hundreds of eligible rows.
-                // Keep both ends and the middle visible as a sample.
-                values={bound-1,bound/2,0};
-            } else {
-                Check(bound<=512,"Unexpectedly large direct selector");
-                for (unsigned n=bound;n;--n) values.push_back(n-1);
-            }
-        }
         Check(played.size()<192,"Conversation did not progress between repeated requests");
         auto* point=&*it;
         unsigned value;
@@ -77,15 +82,11 @@ struct Plan {
             // scheduled explicitly and never used as the default response.
             const auto previous=std::count_if(played.begin(),played.end(),
                 [&](const Decision& d){return d.site==point;});
-            value=values[std::size_t(previous)%(kind==Kind::ask ? bound : values.size())];
+            value=point->first.choice(unsigned(previous)%bound);
         }
-        if (fresh) {
-            for (auto sibling:values) if (sibling!=value) {
-                Check(paths.size()<4096,"Conversation branch budget exceeded");
-                auto path=played;
-                path.push_back({point,sibling});
-                paths.push_back(std::move(path));
-            }
+        if (fresh && point->first.size()>1) {
+            Check(value==point->first.choice(0),"Unexpected initial decision on a new branch");
+            queue.push_back({played,point,1});
         }
         it->second.attempted.insert(value);
         played.push_back({point,value});
@@ -120,11 +121,24 @@ struct Plan {
         for (const auto& [site,edges]:sites) {
             // An attempted step in a failed trial still needs a witness
             // returning from the dispatcher. Count each site/value only once.
-            counts.planned+=unsigned(edges.values.size());
-            counts.unstarted+=unsigned(edges.values.size()-edges.attempted.size());
-            counts.unreached+=unsigned(edges.values.size()-edges.finished.size());
+            const auto choices=site.size();
+            counts.planned+=choices;
+            counts.unstarted+=choices-unsigned(edges.attempted.size());
+            counts.unreached+=choices-unsigned(edges.finished.size());
             if (site.p.kind==Kind::ask) ++counts.menus;
-            else counts.sampled_out+=site.bound-unsigned(edges.values.size());
+            else {
+                counts.sampled_out+=site.bound-unsigned(edges.attempted.size());
+                counts.max_bound=std::max(counts.max_bound,site.bound);
+                if(site.bound>16) {
+                    ++counts.wide_sites;
+                    counts.wide_values+=site.bound;
+                }
+            }
+            Check(edges.attempted.empty() || *edges.attempted.rbegin()<choices,
+                  "Out-of-range decision recorded in a conversation");
+            if (!counts.errors)
+                Check(edges.finished.size()==choices && *edges.finished.begin()==0 &&
+                      *edges.finished.rbegin()==choices-1,"A reached decision has missing results");
         }
     }
 };
@@ -365,10 +379,10 @@ void Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,c
         auto source=roster;
         Plan plan{source.Consume(rank)};
         Check(roots.insert(plan.root).second,"Duplicate fallback root");
-        for (std::size_t i=0;i<plan.paths.size();++i) {
-            const auto prefix=plan.paths[i]; // Discovering siblings can reallocate the queue.
+        Path prefix;
+        do {
             Trial(font,actor,rank,base,body,roster,plan,prefix,counts);
-        }
+        } while (plan.Next(prefix));
         plan.Count(counts);
     }
     // Per-script counts include sites that this profile may never expose.
@@ -389,6 +403,7 @@ void Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,c
              <<" suffix_editor="<<counts.from_editor<<" menus="<<counts.menus<<" labels="<<counts.labels
              <<" timeout="<<counts.timeouts<<" submitted="<<counts.submissions<<" cancelled="<<counts.cancellations
              <<" draws="<<counts.draws<<" lookups="<<counts.lookups<<" sampled_out="<<counts.sampled_out
+             <<" wide_sites="<<counts.wide_sites<<" wide_values="<<counts.wide_values<<" max_bound="<<counts.max_bound
              <<" targets="<<counts.targets.size()<<" messages="<<counts.messages.size()
              <<" commands="<<counts.commands.size()<<" planned="<<counts.planned<<" unstarted="<<counts.unstarted
              <<" unreached="<<counts.unreached<<" errors="<<counts.errors;
@@ -400,7 +415,7 @@ void Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,c
     Check(counts.planned==counts.unreached+counts.labels+counts.timeouts+counts.submissions+
                           counts.cancellations+counts.draws+counts.lookups &&
           counts.unstarted<=counts.unreached,"Inconsistent observed branch accounting");
-    Check(!counts.errors && !counts.unreached && counts.timeouts==counts.menus &&
+    Check(!counts.errors && !counts.unreached && !counts.sampled_out && counts.timeouts==counts.menus &&
           counts.trials==counts.direct+counts.retried+counts.refused+counts.recovered,
           "Unresolved ordinary conversation branches");
     for (unsigned k=0;k<4;++k)

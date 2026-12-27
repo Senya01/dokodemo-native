@@ -2649,20 +2649,21 @@ class DialogueTests(unittest.TestCase):
 
     def test_sweep_distinguishes_direct_returns_from_protected_recovery(self):
         name = "game-usagi-roster-sweep"
-        log = ("roster_sweep actor=2 first=0 roots=490 paths=19686 direct=19684 retry=0 retry_steps=0 "
-               "refused=0 recovered=2 handlers=2 suffix_nil=0 suffix_preset=0 suffix_editor=0 menus=2093 "
-               "labels=7589 timeout=2093 submitted=340 cancelled=340 draws=12266 lookups=3095 "
-               "sampled_out=24007 targets=0 messages=2785 commands=59 planned=25723 unstarted=0 "
+        log = ("roster_sweep actor=2 first=0 roots=490 paths=43809 direct=43807 retry=0 retry_steps=0 "
+               "refused=0 recovered=2 handlers=2 suffix_nil=0 suffix_preset=0 suffix_editor=0 menus=2127 "
+               "labels=7691 timeout=2127 submitted=340 cancelled=340 draws=33092 lookups=6291 "
+               "sampled_out=0 wide_sites=292 wide_values=24883 max_bound=401 "
+               "targets=0 messages=2785 commands=59 planned=49881 unstarted=0 "
                "unreached=0 errors=0 ask_sites=348/512 ask_edges=775/1119 random_sites=123/167 "
                "random_edges=382/565 phrase_sites=162/256 phrase_edges=873/1428 call_sites=0/0 call_edges=0/0")
-        dispatch = ("room_dispatch actor=2 direct=19684 opcodes=16,17,18,19,32,33,34,35,48,49,68,72,78,"
+        dispatch = ("room_dispatch actor=2 direct=43807 opcodes=16,17,18,19,32,33,34,35,48,49,68,72,78,"
                     "80,81,83,101,103,112,128,129,130,132,133,134,135,136,137,138,139,141,142,144,145,"
                     "148,149,152,153,177,178,179,180,184,185,192,193,194,195,196,197,200,201,208,209,"
                     "210,212,224,225,226,227,240,244,245,246 builtins=4,9,10,12,17,33,34,35,83,99,240 "
                     "services=21,22")
         for bad in ("", dispatch + "\n" + dispatch, dispatch.replace("16,17", "17,16"),
                     dispatch.replace("80,81", "188,81"), dispatch.replace("=2 ", "=4 "),
-                    dispatch.replace("19684", "19686"), dispatch.replace("21,22", "21,22,23"),
+                    dispatch.replace("43807", "43809"), dispatch.replace("21,22", "21,22,23"),
                     dispatch.replace("4,9,10", "4,4,10")):
             with self.assertRaises(ValueError):
                 measurements(name, log + "\n" + bad)
@@ -2673,12 +2674,14 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual(counts["visited_opcodes_80"], 1)
         self.assertNotIn("visited_game_services_23", counts)
         self.assertEqual((counts["direct"], counts["recovered"], counts["ask_sites"],
-                          counts["ask_sites_total"]), (19684, 2, 348, 512))
-        self.reject_changes(name, log, ("direct=19684", "direct=19686"), ("handlers=2", "handlers=1"),
+                          counts["ask_sites_total"]), (43807, 2, 348, 512))
+        self.reject_changes(name, log, ("direct=43807", "direct=43809"), ("handlers=2", "handlers=1"),
                             ("first=0", "first=1"), ("suffix_nil=0", "suffix_nil=1"), ("490", "489"),
-                            ("timeout=2093", "timeout=2092"), ("submitted=340", "submitted=339"),
+                            ("timeout=2127", "timeout=2126"), ("submitted=340", "submitted=339"),
                             ("unreached=0", "unreached=1"), ("348/512", "348/348"),
-                            ("sampled_out=24007", "sampled_out=0"), ("planned=25723", "planned=25722"),
+                            ("sampled_out=0", "sampled_out=1"), ("planned=49881", "planned=49880"),
+                            ("wide_sites=292", "wide_sites=291"), ("wide_values=24883", "wide_values=0"),
+                            ("max_bound=401", "max_bound=16"),
                             ("382/565", "565/565"), ("errors=0", "errors=1"), (log, log + "\nroster_failure"))
         for other in ("game-robo-roster-sweep", "game-unknown-roster-sweep"):
             with self.assertRaises(ValueError):

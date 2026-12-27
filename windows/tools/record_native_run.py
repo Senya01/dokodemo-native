@@ -1895,14 +1895,15 @@ CALENDAR_ROSTER = (
 
 # Counts refer to distinct observed menus and replayed contacts. Direct script
 # instructions have separate denominators. A helper can serve several callers.
-# Per row: trials, retried, recovered, menus, labels, editors, sampled draws,
-# lookups, omitted draws, child targets, messages and actor commands.
+# Per row: trials, retried, recovered, menus, labels, editors, draws, lookups,
+# selectors wider than 16, values across those selectors, largest bound,
+# child targets, messages and actor commands.
 SWEEP_COUNTS = (
-    (54647, 170, 0, 7548, 26257, 958, 29724, 7593, 77728, 9, 4169, 47),
-    (27819, 144, 0, 2712, 8541, 330, 20664, 3683, 60549, 3, 3255, 45),
-    (19686, 0, 2, 2093, 7589, 340, 12266, 3095, 24007, 0, 2785, 59),
-    (19534, 14, 0, 1423, 4720, 203, 14427, 4008, 16888, 0, 4664, 43),
-    (24587, 387, 0, 1179, 3498, 198, 18489, 5907, 28279, 0, 4314, 53),
+    (135481, 655, 0, 9093, 29347, 958, 96269, 18796, 1083, 81038, 109, 9, 4169, 47),
+    (90233, 333, 0, 3420, 10383, 330, 74101, 10822, 488, 62060, 20001, 3, 3255, 45),
+    (43809, 0, 2, 2127, 7691, 340, 33092, 6291, 292, 24883, 401, 0, 2785, 59),
+    (38392, 31, 0, 2086, 6681, 203, 26556, 8779, 336, 18027, 501, 0, 4664, 43),
+    (52925, 765, 0, 1205, 3550, 198, 39796, 12888, 412, 29602, 10001, 0, 4314, 53),
 )
 # ASK, random draw, phrase array, dynamic call. Each tuple records reached
 # sites, total direct sites, reached alternatives and total direct alternatives.
@@ -1953,14 +1954,15 @@ def sweep_measurements(name, output):
     match = re.fullmatch(r"game-([a-z]+)-roster-sweep", name)
     require(match and match[1] in TALK_ACTORS, f"Unknown sweep {name}")
     actor = TALK_ACTORS.index(match[1])
-    paths, retry, recovered, menus, labels, editors, draws, lookups, skipped, targets, messages, commands = (
-        SWEEP_COUNTS[actor])
+    (paths, retry, recovered, menus, labels, editors, draws, lookups, wide_sites, wide_values,
+     max_bound, targets, messages, commands) = SWEEP_COUNTS[actor]
     suffix = int(actor == 1)
     result = dict(roots=FIRST_ROSTER[actor][0], paths=paths, direct=paths - retry - recovered,
                   retry=retry, retry_steps=retry, refused=0, recovered=recovered, handlers=recovered,
                   suffix_nil=suffix, suffix_preset=suffix, suffix_editor=suffix,
                   menus=menus, labels=labels, timeout=menus, submitted=editors, cancelled=editors,
-                  draws=draws, lookups=lookups, sampled_out=skipped, targets=targets,
+                  draws=draws, lookups=lookups, sampled_out=0, wide_sites=wide_sites,
+                  wide_values=wide_values, max_bound=max_bound, targets=targets,
                   messages=messages, commands=commands, planned=labels + menus + 2 * editors + draws + lookups,
                   unstarted=0, unreached=0, errors=0)
     expected = [f"roster_sweep actor={actor} first=0", *(f"{k}={v}" for k, v in result.items())]

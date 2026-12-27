@@ -1582,20 +1582,20 @@ GAME67 item viewer is outside this check.
 The **Sweep** column follows the actual pauses in all 3,118 starting entries. For each
 entry the test starts a clean contact and replays the prefix that reached a choice.
 It tries every observed menu label and a timeout, submits and cancels in each editor,
-and follows calls and draws. Large indirect draws use the first, middle and last
-positions. There are 207,451 untried values in those draws. A single observed choice
-can belong to many larger decision trees.
+and follows calls and draws. The original three-position sample of large indirect
+draws left 207,451 untried values. The test now enumerates every value at each
+observed choice. One choice can belong to many larger decision trees.
 
 | Companion | Starts | Replays | Direct returns | After retry | Protected exits |
 |---|---:|---:|---:|---:|---:|
-| Toro | 1,057 | 54,647 | 54,477 | 170 | 0 |
-| Robo | 512 | 27,819 | 27,675 | 144 | 0 |
-| Usagi | 490 | 19,686 | 19,684 | 0 | 2 |
-| Inu | 512 | 19,534 | 19,520 | 14 | 0 |
-| Kaeru | 547 | 24,587 | 24,200 | 387 | 0 |
-| **Total** | **3,118** | **146,273** | **145,556** | **715** | **2** |
+| Toro | 1,057 | 135,481 | 134,826 | 655 | 0 |
+| Robo | 512 | 90,233 | 89,900 | 333 | 0 |
+| Usagi | 490 | 43,809 | 43,807 | 0 | 2 |
+| Inu | 512 | 38,392 | 38,361 | 31 | 0 |
+| Kaeru | 547 | 52,925 | 52,160 | 765 | 0 |
+| **Total** | **3,118** | **360,840** | **359,054** | **1,784** | **2** |
 
-All 189,474 planned choices were exercised. The test records the direct instructions
+All 407,031 planned choices were exercised. The test records the direct instructions
 separately so unseen branches remain visible.
 
 | Kind | Direct sites reached | Alternatives reached |
@@ -1811,10 +1811,10 @@ not attach this observer. It stores no arguments or dialogue text. Each
 sweep starts a new observer on the untouched dispatcher before the contact.
 It merges a set only when the first attempt returned through the source and
 the requested branch, caller history and speech checks passed. The two
-handled Usagi transfers and the 715 retries do not contribute any IDs.
+handled Usagi transfers and the 1,784 retries do not contribute any IDs.
 The independent checks of a subsequent contact also run outside the count.
 
-Across 145,556 direct returns the five sweeps reach 66 distinct opcodes,
+Across 359,054 direct returns the five sweeps reach 66 distinct opcodes,
 13 built-ins and three GAME IDs. The five individual opcode totals are
 65, 65, 64, 64 and 63. All five reach GAME21 and GAME22. The Toro sample
 also reaches GAME23. Each actor's sorted lists must match the regression
@@ -1843,3 +1843,7 @@ The day 14 departure and day 24 departure change the profile menu word from one 
 ## Leaving home during an activity
 
 The outing driver starts the actual home activity 395 during an early period. It follows the actor lock and interruption fields, consumes a single GAME26 request and waits through 61 busy updates before release. The actor turns the lit lamp off with command 154 before departure 174. The return script requests 153 between 176 and 157 on this trip. The original daylight case still returns without 153. The controlled setup leaves the probability of spontaneous selection unmeasured.
+
+## Full ranges at observed conversation choices
+
+The test holds a single prefix for each newly reached choice and advances through all its results in order. The 2,611 selectors with more than 16 results supplied 215,610 distinct site and value pairs. The largest exposed 20,001 results. Across 3,118 starting entries, 360,840 contacts exercised all 407,031 observed choices. Each recorded result needs a return through the dispatcher. The direct instruction totals are unchanged. Replaying a witness per choice still leaves alternative states and combinations open.
