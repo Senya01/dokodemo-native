@@ -2975,6 +2975,7 @@ bool IsChildOpcode(unsigned op) {
     switch(op) {
     case 0x08:
     case 0x03:
+    case 0x00:
     case 0x0b: case 0x0c: case 0x0f: case 0x10: case 0x11: case 0x13:
     case 0x18: case 0x19: case 0x1a: case 0x1b: case 0x1c:
     case 0x20: case 0x21: case 0x22: case 0x23:
@@ -3134,6 +3135,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         case 0x08: // BOOT 6B9B8 continues after the one-byte fetch.
             break;
         case 0x03: // The one-local timer routine uses the same default target.
+            break;
+        case 0x00: // Also used for alignment. A preceding 0x38 stops before this byte.
             break;
         case 0x0f:
             phase_=Phase::suspended; // 6B9AC sets the context to state 1.

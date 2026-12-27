@@ -1190,6 +1190,18 @@ struct RoomTalkOpcodeTests {
             throw std::runtime_error("KSC default slot advanced into the timer literal");
         CheckValue(timer.stack_[0],Kind::integer,7,0x03);
         CheckValue(timer.locals_[0],Kind::integer,13,0x03);
+        // Alignment is present in the file but the terminal stop wins.
+        for(unsigned n:{1u,2u}) {
+            RoomTalkState tail;
+            tail.phase_=RoomTalkState::Phase::running;
+            std::vector<unsigned char> code{0x38};
+            code.insert(code.end(),n,0);
+            tail.code_.emplace(0,std::move(code));
+            tail.Execute(nullptr);
+            if(tail.phase_!=RoomTalkState::Phase::done || tail.pc_!=1)
+                throw std::runtime_error("Terminal KSC stop consumed alignment");
+        }
+        CheckDefaultSlot(0x00); // Explicit dispatch, separate from the file tail.
         ScalarOrder();
         ScriptModuleLoad();
         ScriptMapRegistration();
