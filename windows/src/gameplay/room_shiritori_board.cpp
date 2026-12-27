@@ -23,9 +23,11 @@ bool Approach(float& value,float target) {
 }
 }
 
-ShiritoriBoard::ShiritoriBoard(const std::filesystem::path& directory,const AcceptedProfile& profile,unsigned local)
-    : actor_(profile.actor),local_(local),player_(profile.player.text()),nickname_(profile.nickname.text()) {
-    if (local_>=2 || actor_>=5) throw std::invalid_argument("Invalid Shiritori participant");
+ShiritoriBoard::ShiritoriBoard(const std::filesystem::path& directory,unsigned local,
+                               const ShiritoriPlayer& own,const ShiritoriPlayer& peer) : local_(local) {
+    if (local_>=2 || own.actor>=5 || peer.actor>=5) throw std::invalid_argument("Invalid Shiritori participant");
+    players_[local_]=own;
+    players_[1-local_]=peer;
     std::string error;
     if (!scene_.Load(directory,board_media,error)) throw std::runtime_error(error);
     std::ifstream in(directory/"shiritori-seats.bin",std::ios::binary|std::ios::ate);
@@ -73,7 +75,7 @@ void ShiritoriBoard::Advance(std::vector<RoomSound>& effects) {
             remaining_=1;
             selected_=1-*out_;
             position_=target_=0;
-            effects.push_back({actor_,4,5,128,false}); // 45AC4
+            effects.push_back({players_[local_].actor,4,5,128,false}); // 45AC4
         }
         return;
     }
@@ -136,15 +138,13 @@ bool ShiritoriBoard::Draw(ShiritoriState result,bool cancel,const recovered::Pac
         if (y<=-step || y>=3*step) continue;
         // 8C432 submits player and Pokepi names. 4622C reverses the two
         // buffers, so 455E8/45614 bind nickname to 96 and player to 95.
-        // The native word channel conveys neither the remote name nor
-        // actor. Use the unknown seal (146C0) and a role label.
-        const bool mine=seat==local_;
-        const int seal=mine ? seats_[2*actor_] : 7;
+        const auto& player=players_[seat];
+        const int seal=seats_[2*player.actor];
         const auto color=ink(seat);
         if (!scene_.Draw(2,{{2,int(seat+1)},{1,seal},{7,int(seat+1)},{9,2}},vram,offset,{0,y},
                 [&](unsigned node,int x,int line) {
-                    if (node==95) write(mine ? std::string_view(player_) : "Peer",x,line,86,color,1);
-                    if (node==96 && mine) write(nickname_,x,line,86,color,1);
+                    if (node==95) write(player.player,x,line,86,color,1);
+                    if (node==96) write(player.nickname,x,line,86,color,1);
                     if (node==97 && y<=step && !(y==step && collapsing_)) {
                         const auto& text=words_[seat];
                         const bool tight=MeasureUiText(text,font,.9375f,-3.f)>=118.f;
@@ -159,7 +159,7 @@ bool ShiritoriBoard::Draw(ShiritoriState result,bool cancel,const recovered::Pac
     const auto line=result==ShiritoriState::won ? "Your Pokepi won" :
                     result==ShiritoriState::lost ? "Your Pokepi lost" :
                     out_ ? "Waiting for acknowledgement" :
-                    local_==selected_ ? "Your Pokepi's turn" : "Peer's turn";
+                    local_==selected_ ? "Your Pokepi's turn" : players_[selected_].nickname+"'s turn";
     write(line,316,91,246,ink(selected_),1);
     write(last_,316,119,246,ink(selected_),1);
     if (cancel) write("Esc: return to room",316,162,246,ink(local_),1);

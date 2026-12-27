@@ -1100,7 +1100,7 @@
           "tiles": [
             "meet-shiritory-play"
           ],
-          "expect": "Check offers, wins, losses, cancellation, invalid moves and return to autonomous play. Verify the slot and count effects on a loss, a pass and cancellation. Exercise two chains beyond 30 words with opposite winners and verify the extra wait for a reply.",
+          "expect": "Check offers, wins, losses, cancellation, invalid moves and return to autonomous play. Verify the slot and count effects on a loss, a pass and cancellation. Exercise two chains beyond 30 words with opposite winners and verify the extra wait for a reply. Check the version and opposite seat before exchanging two display names and the companion number. Draw all five peer portraits and reject malformed introductions.",
           "tests": [
             "game-peer-shiritori",
             "game-shiritori-board",

@@ -687,11 +687,15 @@ class JournalTests(unittest.TestCase):
 
     def test_shiritori_board_requires_both_roles_and_elimination(self):
         name = "game-shiritori-board"
-        output = ("DOKODEMO_NULL_PCM_V1\nShiritori board two rooms, local 0/1, GAME77 seat changes 2+2, "
+        output = ("DOKODEMO_NULL_PCM_V1\n"
+                  "Shiritori identity v1, fields 1/21/22, 5 peer seals, 9 invalid greetings, "
+                  "20 invalid names, retry, repeat, cancel and isolation\n"
+                  "Shiritori board two rooms, local 0/1, GAME77 seat changes 2+2, "
                   "GAME76 smoke 15, 2 to 1 after 55 updates, actor 4/5 once per room, "
                   "5 banks x 5 SE levels, result 90, cancel and disconnect, null PCM")
         self.assertEqual(measurements(name, output)["seat_changes"], 4)
-        for token in ("DOKODEMO_NULL_PCM_V1", "local 0/1", "2+2", "15", "55", "4/5", "5 banks", "5 SE",
+        for token in ("DOKODEMO_NULL_PCM_V1", "fields 1/21/22", "5 peer seals", "9 invalid greetings",
+                      "20 invalid names", "retry", "repeat", "isolation", "local 0/1", "2+2", "15", "55", "4/5", "5 banks", "5 SE",
                       "90", "cancel", "disconnect", "null PCM"):
             with self.assertRaises(ValueError):
                 measurements(name, output.replace(token, "-"))
@@ -728,7 +732,7 @@ class JournalTests(unittest.TestCase):
 
     def test_shiritori_cues_require_count_order_and_both_winners(self):
         name = "game-shiritori-cues"
-        paired = ("Shiritori paired rooms GAME76 actor 4/10=2+2, GAME77 SYS 0/6=2+2, packets=2+2, "
+        paired = ("Shiritori paired rooms GAME76 actor 4/10=2+2, GAME77 SYS 0/6=2+2, packets=4+4, "
                   "5 actor banks, 5 SE levels, null queues\n")
         output = (f"DOKODEMO_NULL_PCM_V1\n{paired}Shiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
                   "paired 31/62 words scores 33+31/62+64, two late replays rejected, "
@@ -743,7 +747,7 @@ class JournalTests(unittest.TestCase):
             measurements(name, output.replace(paired, ""))
         for part in ("DOKODEMO_NULL_PCM_V1", "3/2", "2/1", "wait 30", "31/62", "33+31", "62+64", "two",
                      "five", "retries", "disconnect",
-                     "null SE", "GAME76 actor 4/10=2+2", "GAME77 SYS 0/6=2+2", "packets=2+2", "5 actor banks",
+                     "null SE", "GAME76 actor 4/10=2+2", "GAME77 SYS 0/6=2+2", "packets=4+4", "5 actor banks",
                      "5 SE levels", "null queues"):
             with self.assertRaises(ValueError):
                 measurements(name, output.replace(part, "-"))

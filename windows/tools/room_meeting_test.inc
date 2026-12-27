@@ -383,11 +383,25 @@ public:
     bool FirstParticipant() const override { return true; }
     bool HasPendingOutput() const override { return false; }
     bool Send(const std::vector<std::uint8_t>& message) override {
+        if (!introduced_) {
+            if (!version_) {
+                Require(message==std::vector<std::uint8_t>{0x53,1,0},"Expected a Shiritori version check");
+                version_=true;
+                reply_=std::vector<std::uint8_t>{0x53,1,1};
+            } else {
+                Require(message.size()>=6 && message[0]==0x54 && message[1]==0 &&
+                        message.size()==4u+message[2]+message[3],"Expected only the Toro player's display fields");
+                introduced_=true;
+                reply_=std::vector<std::uint8_t>{0x54,1,1,1,'A','B'};
+            }
+            return true;
+        }
         Require(!played_ && message.size()>2 && message.front()==1,"Expected one genuine local word before the test reply");
         played_=true;
         return true;
     }
     std::optional<std::vector<std::uint8_t>> Receive() override {
+        if (reply_) return std::exchange(reply_,std::nullopt);
         if (!played_ || delivered_) return {};
         // Both いぬ (wrong link) and もも (repeat) have valid readings.
         // あん is in the same position but has a forbidden final kana.
@@ -400,6 +414,8 @@ public:
         return packet;
     }
 private:
+    std::optional<std::vector<std::uint8_t>> reply_;
+    bool version_=false,introduced_=false;
     BadShiritoriMove move_;
     bool& delivered_;
     bool played_=false;

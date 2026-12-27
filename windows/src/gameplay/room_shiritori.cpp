@@ -1,16 +1,67 @@
 #include "room_shiritori.h"
 #include "room_exchange_save.h"
+#include "profile_adoption.h"
 #include "room_learned_word.h"
 #include "room_scene_models.h"
 #include "room_vocabulary.h"
 #include "recovered/game_primitives.h"
 #include <algorithm>
 #include <utility>
+#include <windows.h>
 
 namespace dokodemo::gameplay {
 namespace {
 constexpr std::uint8_t play=1, pass=2, pass_received=3;
+constexpr std::uint8_t version_packet=0x53, player_packet=0x54, version=1;
 constexpr unsigned word_ticks=36, reply_wait=30, seat_wait=30;
+using Packet=std::vector<std::uint8_t>;
+
+bool ValidName(std::string_view name) {
+    if (name.empty() || name.size()>=ProfileText{}.bytes.size()) return false;
+    // The title editor admits printable ASCII and complete two-byte
+    // CP932 glyphs. read_glyph alone substitutes several malformed pairs.
+    bool visible=false;
+    for (std::size_t p=0;p<name.size();) {
+        const auto* bytes=reinterpret_cast<const std::uint8_t*>(name.data()+p);
+        const auto lead=bytes[0];
+        if (lead<0x80) {
+            if (lead<0x20 || lead==0x7f) return false;
+            visible|=lead!=' ';
+            ++p;
+            continue;
+        }
+        if (name.size()-p<2 || !((lead>=0x81 && lead<=0x9f) || (lead>=0xe0 && lead<=0xfc)) ||
+            bytes[1]<0x40 || bytes[1]==0x7f || bytes[1]>0xfc) return false;
+        recovered::Glyph glyph;
+        if (MultiByteToWideChar(932,MB_ERR_INVALID_CHARS,name.data()+p,2,nullptr,0)!=1 ||
+            !recovered::read_glyph(bytes,2,glyph) || glyph.index<32 || glyph.index>=8224) return false;
+        visible|=lead!=0x81 || bytes[1]!=0x40;
+        p+=2;
+    }
+    return visible;
+}
+
+bool ValidPlayer(const ShiritoriPlayer& value) {
+    return value.actor<5 && ValidName(value.player) && ValidName(value.nickname);
+}
+
+Packet PlayerPacket(const ShiritoriPlayer& value) {
+    Packet packet{player_packet,std::uint8_t(value.actor),std::uint8_t(value.player.size()),
+                  std::uint8_t(value.nickname.size())};
+    packet.insert(packet.end(),value.player.begin(),value.player.end());
+    packet.insert(packet.end(),value.nickname.begin(),value.nickname.end());
+    return packet;
+}
+
+std::optional<ShiritoriPlayer> ReadPlayer(const Packet& packet) {
+    constexpr auto capacity=ProfileText{}.bytes.size();
+    if (packet.size()<4 || packet[0]!=player_packet || !packet[2] || !packet[3] ||
+        packet[2]>=capacity || packet[3]>=capacity || packet.size()!=4u+packet[2]+packet[3]) return {};
+    const auto* text=reinterpret_cast<const char*>(packet.data()+4);
+    ShiritoriPlayer player{packet[1],std::string(text,packet[2]),std::string(text+packet[2],packet[3])};
+    if (!ValidPlayer(player)) return {};
+    return player;
+}
 
 bool ValidText(std::string_view text) {
     if (text.empty() || text.size()>60) return false;
@@ -33,6 +84,61 @@ std::optional<RoomShiritori::Word> ReadWord(const std::vector<std::uint8_t>& byt
     return word;
 }
 } // namespace
+
+std::optional<ShiritoriPlayer> ShiritoriPlayer::FromCard(const KscSaveValue& card) {
+    // NEKO 8C432 reads row 600, fields 1, 21 and 22 in that order.
+    const auto& fields=card.children;
+    if (fields.size()!=30) return {};
+    for (unsigned index:{1u,21u}) {
+        const auto tag=fields[index].word>>28;
+        if ((tag!=5 && tag!=6) || !fields[index].children.empty()) return {};
+    }
+    const auto& actor=fields[22];
+    if ((actor.word>>28)!=2 || !actor.text.empty() || !actor.children.empty()) return {};
+    ShiritoriPlayer result{actor.word&0x0fffffffu,fields[1].text,fields[21].text};
+    if (!ValidPlayer(result)) return {};
+    return result;
+}
+
+ShiritoriIntroduction::ShiritoriIntroduction(std::unique_ptr<RoomMeetingChannel> channel,ShiritoriPlayer local)
+    : channel_(std::move(channel)),local_(std::move(local)) {
+    if (!ValidPlayer(local_)) state_=State::incompatible;
+    else if (!channel_) state_=State::disconnected;
+}
+
+ShiritoriIntroduction::State ShiritoriIntroduction::Poll() {
+    if (state_!=State::waiting) return state_;
+    const auto connection=channel_->Poll();
+    if (connection==MeetingConnection::looking && !local_seat_) return state_;
+    if (connection!=MeetingConnection::connected) return state_=State::disconnected;
+    const auto seat=channel_->FirstParticipant() ? 0u : 1u;
+    if (local_seat_ && *local_seat_!=seat) return state_=State::incompatible;
+    local_seat_=seat;
+    // A queued local descriptor may have drained on this poll. Leave
+    // any following packet for the match's own input checks.
+    if (peer_ && sent_player_ && !channel_->HasPendingOutput()) return state_=State::ready;
+    // A previous client only accepts 1/2/3 and will reject the version
+    // message. Wait for a compatible reply before sending either name.
+    if (!sent_version_) sent_version_=channel_->Send({version_packet,version,std::uint8_t(seat)});
+    else if (received_version_ && !sent_player_) sent_player_=channel_->Send(PlayerPacket(local_));
+    if (const auto packet=channel_->Receive()) {
+        if (!received_version_) {
+            if (*packet!=Packet{version_packet,version,std::uint8_t(1-seat)}) return state_=State::incompatible;
+            received_version_=true;
+        } else {
+            if (!sent_version_ || peer_) return state_=State::incompatible;
+            peer_=ReadPlayer(*packet);
+            if (!peer_) return state_=State::incompatible;
+        }
+    }
+    if (peer_ && sent_player_ && !channel_->HasPendingOutput()) state_=State::ready;
+    return state_;
+}
+
+std::unique_ptr<RoomMeetingChannel> ShiritoriIntroduction::Release() {
+    if (state_!=State::ready) return {};
+    return std::move(channel_);
+}
 
 void ShiritoriSeatCues::Eliminate(unsigned actor,std::vector<RoomSound>& effects) {
     // GAME76: 464A8 checks +664 and +624 before calling 46660. The caller
@@ -144,6 +250,10 @@ ShiritoriState RoomShiritori::PollPeer() {
         local_seat_=turn_ ? 0u : 1u;
     }
     if (const auto payload=channel_->Receive()) {
+        if (!payload->empty() && (payload->front()==version_packet || payload->front()==player_packet)) {
+            repeated_introduction_=true;
+            return state_=ShiritoriState::failed;
+        }
         if (payload->size()==1 && payload->front()==pass_received && passed_)
             return state_=ShiritoriState::lost;
         if (passed_ || turn_ || peer_passed_) return state_=ShiritoriState::failed;

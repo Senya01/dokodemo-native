@@ -2175,11 +2175,15 @@ def measurements(name, output):
                 "erased_questions": 45, "erased_round_trips": 15,
                 "registration_steps": 275, "id_refusals": 25, "card_round_trips": 25}
     if name == "game-shiritori-board":
-        require(output.strip() == "DOKODEMO_NULL_PCM_V1\nShiritori board two rooms, local 0/1, "
+        require(output.strip() == "DOKODEMO_NULL_PCM_V1\n"
+                "Shiritori identity v1, fields 1/21/22, 5 peer seals, 9 invalid greetings, "
+                "20 invalid names, retry, repeat, cancel and isolation\n"
+                "Shiritori board two rooms, local 0/1, "
                 "GAME77 seat changes 2+2, GAME76 smoke 15, 2 to 1 after 55 updates, "
                 "actor 4/5 once per room, 5 banks x 5 SE levels, result 90, cancel and disconnect, null PCM",
                 "Incomplete participant, animation or cleanup check for the word game")
-        return {"boards": 2, "seat_changes": 4, "smoke_ticks": 15, "removal_tick": 55, "result_ticks": 90,
+        return {"boards": 2, "peer_seals": 5, "invalid_greetings": 9, "invalid_names": 20,
+                "seat_changes": 4, "smoke_ticks": 15, "removal_tick": 55, "result_ticks": 90,
                 "removal_cues": 2, "audio_cases": 25, "aborts": 2}
     if name == "game-shiritori-rank":
         require(output.strip() == "Shiritori score pair 2/4 thresholds 6 models 6 reloads 6 away 1 cap 1000 "
@@ -2212,7 +2216,7 @@ def measurements(name, output):
                 "scored_slots": 2, "cold_awards": 2 if paired else 0, "no_award_cases": 4 if paired else 0}
     if name == "game-shiritori-cues":
         require(output.strip() == "DOKODEMO_NULL_PCM_V1\n"
-                "Shiritori paired rooms GAME76 actor 4/10=2+2, GAME77 SYS 0/6=2+2, packets=2+2, "
+                "Shiritori paired rooms GAME76 actor 4/10=2+2, GAME77 SYS 0/6=2+2, packets=4+4, "
                 "5 actor banks, 5 SE levels, null queues\n"
                 "Shiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
                 "paired 31/62 words scores 33+31/62+64, two late replays rejected, "
@@ -2222,7 +2226,7 @@ def measurements(name, output):
                 "first_length": 31, "second_length": 62, "late_replays": 2, "invalid_replies": 5,
                 "first_home": 33, "first_guest": 31, "second_home": 62, "second_guest": 64,
                 "paired_rooms": 2, "elimination_requests_per_room": 2, "seat_changes_per_room": 2,
-                "packets_per_room": 2, "actor_banks": 5, "se_levels": 5}
+                "packets_per_room": 4, "actor_banks": 5, "se_levels": 5}
     if name == "game-peer-mail":
         # A receipt is only useful together with both independently
         # reopened notebooks after every step. Never publish card data.

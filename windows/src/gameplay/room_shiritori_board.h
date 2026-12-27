@@ -1,7 +1,6 @@
 #pragma once
 
 #include "cb2a_scene.h"
-#include "profile_adoption.h"
 #include "room_shiritori.h"
 
 namespace dokodemo::recovered { class PackageView; }
@@ -12,7 +11,8 @@ namespace dokodemo::gameplay {
 // It retains no channel and cannot trigger a further play or acknowledgement.
 class ShiritoriBoard {
 public:
-    ShiritoriBoard(const std::filesystem::path& directory,const AcceptedProfile& profile,unsigned local);
+    ShiritoriBoard(const std::filesystem::path& directory,unsigned local,
+                   const ShiritoriPlayer& own,const ShiritoriPlayer& peer);
     void Observe(const RoomShiritori& match);
     void Advance(std::vector<RoomSound>& effects);
     bool Draw(ShiritoriState result,bool cancel,const recovered::PackageView& font,
@@ -28,9 +28,10 @@ public:
     float collapse() const { return collapse_; }
 private:
     Cb2aScene scene_;
-    unsigned actor_,local_,selected_=0,remaining_=2,turns_=0,count_=0;
+    unsigned local_,selected_=0,remaining_=2,turns_=0,count_=0;
     std::optional<unsigned> out_;
-    std::string player_,nickname_,last_;
+    std::array<ShiritoriPlayer,2> players_;
+    std::string last_;
     std::array<std::string,2> words_;
     std::array<unsigned,2> word_turns_{};
     std::array<std::uint8_t,50> seats_{};

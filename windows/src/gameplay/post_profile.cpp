@@ -358,8 +358,10 @@ struct PostProfile::Data {
     RoomFriendsBanner friends_banner;
     OpenRoomMeeting open_meeting;
     std::optional<RoomRecordExchange> record_exchange;
+    std::optional<ShiritoriIntroduction> shiritori_intro;
     std::optional<RoomShiritori> shiritori;
     std::optional<ShiritoriBoard> shiritori_board;
+    bool shiritori_incompatible=false;
     ShiritoriState shiritori_result=ShiritoriState::waiting;
     std::optional<RoomInventory> prepared_gift;
     std::string received_gift_name;
@@ -840,6 +842,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
     if (!active_meeting) {
         active_meeting=request;
         shiritori_board.reset();
+        shiritori_incompatible=false;
         meeting_mode=request.mode;
         shiritori_result=ShiritoriState::waiting;
         meeting_buttons=buttons;
@@ -969,16 +972,37 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
 }
 
 void PostProfile::Data::UpdateShiritori(MeetingPlace request,std::uint32_t minute) {
+    const auto reject=[&](bool incompatible) {
+        shiritori_incompatible=incompatible;
+        if (incompatible) DepartureEvent("meeting-shiritori-incompatible",{});
+        shiritori_result=ShiritoriState::failed;
+        FinishMeeting(false);
+    };
     if (!shiritori) {
-        shiritori.emplace(open_meeting(request),talk.vocabulary(),profile->actor);
-        DepartureEvent("meeting-open",{{"mode",int(request.mode)},{"venue",int(request.venue)}});
+        if (!shiritori_intro) {
+            const auto local=ShiritoriPlayer::FromCard(talk.vocabulary().OwnFriendCard());
+            if (!local || local->actor!=profile->actor) { reject(true); return; }
+            shiritori_intro.emplace(open_meeting(request),*local);
+            DepartureEvent("meeting-open",{{"mode",int(request.mode)},{"venue",int(request.venue)}});
+        }
+        using State=ShiritoriIntroduction::State;
+        const auto state=shiritori_intro->Poll();
+        if (state==State::waiting) return;
+        if (state!=State::ready) { reject(state==State::incompatible); return; }
+        const auto seat=shiritori_intro->local_seat();
+        shiritori_board.emplace(game_directory/"assets/game/room-talk",seat,
+                                shiritori_intro->local(),shiritori_intro->peer());
+        shiritori.emplace(shiritori_intro->Release(),talk.vocabulary(),profile->actor);
+        shiritori_intro.reset();
+        return;
     }
+    const bool waiting=shiritori->state()==ShiritoriState::waiting;
     const auto previous=shiritori->turns();
     shiritori_result=shiritori->Poll(effects);
+    if (shiritori->repeated_introduction()) { reject(true); return; }
     if (shiritori_result!=ShiritoriState::waiting && shiritori_result!=ShiritoriState::failed) {
-        if (!shiritori_board)
-            shiritori_board.emplace(game_directory/"assets/game/room-talk",*profile,shiritori->local_seat());
-        else shiritori_board->Advance(effects);
+        if (shiritori_board->local()!=shiritori->local_seat()) { reject(true); return; }
+        if (!waiting) shiritori_board->Advance(effects);
         shiritori_board->Observe(*shiritori);
     }
     if (shiritori->turns()!=previous) {
@@ -1024,6 +1048,7 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
         DepartureEvent("meeting-closed",{{"cancelled",int(cancelled)}});
     }
     if (!played) shiritori_board.reset();
+    shiritori_intro.reset();
     shiritori.reset();
     record_exchange.reset();
     active_meeting.reset();
@@ -2163,8 +2188,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             : word_entry.Draw(*softkey, vram, offset, font))))
         throw std::runtime_error("Missing room word-entry SOFTKEY renderer");
     const bool gifts=meeting_mode==MeetingMode::gifts;
-    if (font && shiritori) {
-        if (shiritori->state()==ShiritoriState::waiting) {
+    if (font && (shiritori_intro || shiritori)) {
+        if (shiritori_intro || shiritori->state()==ShiritoriState::waiting) {
             DrawRoomNotice(*font,vram,offset,{"Waiting for another player","","Esc: return to room"});
         } else if (!shiritori_board || !shiritori_board->Draw(shiritori_result,shiritori->can_cancel(),*font,vram,offset))
             throw std::runtime_error("Shiritori board draw failed");
@@ -2187,6 +2212,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             if (!shiritori_board || !shiritori_board->Draw(shiritori_result,false,*font,vram,offset))
                 throw std::runtime_error("Shiritori result board draw failed");
             if (!meeting_result_ticks) shiritori_board.reset();
+        } else if (meeting_mode==MeetingMode::shiritori && shiritori_incompatible) {
+            DrawRoomNotice(*font,vram,offset,{"Incompatible Shiritori players",
+                           "Check the game versions and names.",""});
+        } else if (meeting_mode==MeetingMode::shiritori) {
+            DrawRoomNotice(*font,vram,offset,{"The word game ended",
+                           "Check the connection and game versions.","No score was recorded."});
         } else {
             DrawRoomNotice(*font,vram,offset,{meeting_received ? (gifts ? "Gift received" : "Friend card received") :
                            "The meeting ended",meeting_received ?

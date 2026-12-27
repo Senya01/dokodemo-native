@@ -1530,8 +1530,9 @@ over loopback. A remote host and the PSP network are untested.
 Two rooms draw the seat ring from the owner's SHIRITORI.CB2A, indexed
 textures and seat tables. Both roles check the local player name and
 nickname, a turn change in each direction and the final one-seat view.
-The peer packet contains no profile or character. The far seat uses
-the unknown-actor marker and the label Peer.
+Both seats display the player name, companion nickname and character
+from their own side of the match. The far seat comes from the remote
+player in the current connection.
 
 GAME76 starts the smoke clip. After 55 updates the ring contracts to
 one player and submits the removal cue once. The result remains for
@@ -1613,3 +1614,17 @@ at `3EBD6` or `3EC84`. The test checks the entire serialized word table and the
 start of the next conversation. The two paths exclude an ordinary farewell.
 This handles these two call sites only. Other selections, dates and previous
 vocabulary can reach different instructions.
+
+### Player names in Shiritori
+
+The Windows game reads the player name, companion nickname and character
+number from fields 1, 21 and 22 of the meeting card. The word game sends
+only those three values after both rooms confirm the protocol version and
+opposite seats. A previous client cannot start this version of the match.
+The channel must finish sending the local descriptor before play.
+
+The two-room board test draws player labels and portraits for all five
+companions. It also checks nine invalid introductions and twenty invalid
+name records, plus backpressure, disconnection and a fresh match.
+The loopback tests use two local processes. Separate computers and the
+original handheld network protocol are outside these tests.

@@ -41,6 +41,43 @@ Packet Play(std::string_view word) {
     return packet;
 }
 
+Packet Greeting(unsigned seat) { return {0x53,1,std::uint8_t(seat)}; }
+
+Packet Identity(const ShiritoriPlayer& player) {
+    Packet packet{0x54,std::uint8_t(player.actor),std::uint8_t(player.player.size()),
+                  std::uint8_t(player.nickname.size())};
+    packet.insert(packet.end(),player.player.begin(),player.player.end());
+    packet.insert(packet.end(),player.nickname.begin(),player.nickname.end());
+    return packet;
+}
+
+ShiritoriPlayer SavedPlayer(const RetailUtilityContents& saved) {
+    const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+    const auto& row=owners.dictionary.children.at(0).children.at(600).children.at(0).children;
+    return {row.at(22).word&0x0fffffffu,row.at(1).text,row.at(21).text};
+}
+
+// Each connected peer first sends its version, then its three display
+// fields. With this single-message link both finish on the third update.
+void Introduce(std::array<std::unique_ptr<ResumeDayRoom>,2>& rooms,const std::array<Link,2>& links,
+               const RetailUtilityContents& left,const RetailUtilityContents& right) {
+    for (unsigned i=0;i<3;++i) for (auto& room:rooms) {
+        room->Step();
+        for (const auto& event:room->room.departure_events())
+            Require(std::string_view(event.name)!="meeting-shiritori-word" &&
+                    std::string_view(event.name)!="meeting-closed","Unexpected event while introducing players");
+        for (const auto& sound:room->room.requested_effects())
+            Require(sound.scaled || !((sound.bank==5 && (sound.group==1 || (!sound.group && sound.sequence==6))) ||
+                    sound.group==4),"A Shiritori cue preceded the players");
+    }
+    for (unsigned side=0;side<2;++side) {
+        const auto& link=links[side];
+        const std::vector<Packet> expected{Greeting(side),Identity(SavedPlayer(side ? right : left))};
+        Require(link.polls==4 && !link.incoming && link.sent==expected && link.attempts==expected,
+                "Shiritori did not exchange exactly the two display messages before the first move");
+    }
+}
+
 void Learn(RoomVocabulary& words,const std::string& text) {
     const auto row=unsigned(words.ReserveWord());
     words.InitializeReserved(row,text,text);
@@ -218,6 +255,7 @@ void EnterVenue(ResumeDayRoom& run,Link& link,unsigned& opens,int day) {
 
 void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents& saved,int day,bool cancel) {
     Link link;
+    link.incoming=Greeting(1);
     ResumeDayRoom run(install,saved,saved.profile.SavedAt());
     TitleEffects player(install/"assets/audio");
     player.SetVolumeSetting(unsigned(run.room.options_snapshot().values[1]));
@@ -226,13 +264,14 @@ void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents&
     unsigned opened=0, played=0, finished=0;
     for (unsigned i=0;i<1800 && !finished;++i) {
         const bool select=!opens && run.room.conversation_snapshot().option_count==5 && i%12==0;
-        const bool leave=cancel && link.polls==37;
+        const bool leave=cancel && link.polls==2+37;
         run.Step(select ? 0x2000 : leave ? 0x4000 : 0);
-        const auto tick=link.polls;
+        if (link.polls==1) link.incoming=Identity({1,"Yuki","Robin"});
+        const auto tick=link.polls>2 ? link.polls-2 : 0u;
         for (const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
             if (name=="meeting-open") {
-                Require(++opened==1 && tick==1,"Shiritori did not open on the first update");
+                Require(++opened==1 && link.polls==1,"Shiritori did not open on the first update");
             } else if (name=="meeting-shiritori-word") {
                 const bool local=!played;
                 const auto& text=local ? first_word : reply_word;
@@ -266,10 +305,10 @@ void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents&
         CheckEffects(run.room.requested_effects(),{},&player);
     }
     Require(opens==1 && opened==1,"Shiritori did not reach GAME49");
-    std::vector<Packet> sent{Play(first_word)};
+    std::vector<Packet> sent{Greeting(0),Identity(SavedPlayer(saved)),Play(first_word)};
     if (!cancel) sent.push_back({2});
     Require(opened==1 && played==2 && finished==1 && link.attempts==sent && link.sent==sent &&
-            !link.incoming && link.polls==(cancel ? 37u : 103u),"Shiritori ended with unexpected peer traffic");
+            !link.incoming && link.polls==2+(cancel ? 37u : 103u),"Shiritori ended with unexpected peer traffic");
 }
 
 // Connect two real room controllers with only the packet transport in memory.
@@ -300,6 +339,7 @@ void CheckPair(const std::filesystem::path& install,const RetailUtilityContents&
         link.connection=MeetingConnection::connected;
     }
 
+    Introduce(rooms,links,left,right);
     // Left sends first and right consumes it on tick 36. Right sends the
     // reply on 71. Left reads it on 72 and takes the extra 30-tick wait.
     for (unsigned tick=1;tick<=170;++tick) for (unsigned side=0;side<2;++side) {
@@ -334,10 +374,11 @@ void CheckPair(const std::filesystem::path& install,const RetailUtilityContents&
     }
     for (unsigned side=0;side<2;++side) {
         const auto& link=links[side];
-        const std::vector<Packet> sent{Play(side ? reply_word : first_word),Packet{std::uint8_t(side ? 3 : 2)}};
+        const std::vector<Packet> sent{Greeting(side),Identity(SavedPlayer(side ? right : left)),
+                                       Play(side ? reply_word : first_word),Packet{std::uint8_t(side ? 3 : 2)}};
         Require(played[side]==2 && finished[side]==1 && changes[side]==2 && losses[side]==2 &&
                 !rooms[side]->saves && !link.incoming && link.attempts==sent && link.sent==sent &&
-                link.polls==(side ? 138u : 139u),"Paired Shiritori changed packet, cue or update counts");
+                link.polls==3+(side ? 138u : 139u),"Paired Shiritori changed packet, cue or update counts");
     }
     std::cout<<"Shiritori paired rooms GAME76 actor 4/10="<<losses[0]<<"+"<<losses[1]
              <<", GAME77 SYS 0/6="<<changes[0]<<"+"<<changes[1]

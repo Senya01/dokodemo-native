@@ -46,18 +46,15 @@ struct Reference {
         // marker, a stale turn arrow or a wrong cross all change this box.
         Require(Box(run,149,80,40,181)==Box(reference,0,149,80,40,181),"Wrong Shiritori roster");
     }
-    void Panel(const ResumeDayRoom& run,unsigned local,unsigned seat,float y,
-               const AcceptedProfile* profile=nullptr) const {
+    void Panel(const ResumeDayRoom& run,unsigned seat,float y,const ShiritoriPlayer& player) const {
         auto reference=base;
-        Require(scene.Draw(2,{{2,int(seat+1)},{1,local==seat ? 5 : 7},{7,int(seat+1)},{9,2}},
+        constexpr std::array<int,5> seals{5,4,1,2,3}; // BOOT 1466C
+        Require(scene.Draw(2,{{2,int(seat+1)},{1,seals.at(player.actor)},{7,int(seat+1)},{9,2}},
                            reference,0,{0,y}),"Missing participant controls");
-        // Toro and the unknown peer have distinct seals. Stay left of
-        // the name glyphs so the expected image needs no substitute names.
+        // Check the actor seal separately from either string.
         const auto top=unsigned(y)+17;
         Require(Box(run,2,top,40,35)==Box(reference,0,2,top,40,35),"Wrong Shiritori panel or scroll");
-        if (!profile) return;
         // Check the two name anchors independently of the scene callbacks.
-        // The unidentified seat must not reuse either local name.
         const auto label=[&](std::string_view text,int line) {
             const auto* rgb=inks.data()+4*seat;
             const float width=MeasureUiText(text,run.font);
@@ -66,8 +63,8 @@ struct Reference {
             DrawUiText(text,x,int(y)+line,run.font,reference,0,
                        {rgb[0]*255u/128,rgb[1]*255u/128,rgb[2]*255u/128},scale);
         };
-        label(seat==local ? profile->player.text() : "Peer",9);
-        if (seat==local) label(profile->nickname.text(),32);
+        label(player.player,9);
+        label(player.nickname,32);
         const auto line=unsigned(y)+9;
         Require(Box(run,47,line,86,39)==Box(reference,0,47,line,86,39),
                 "Shiritori swapped the player and Pokepi names or exposed a fictitious identity");
@@ -92,7 +89,8 @@ void CheckPhases(const std::filesystem::path& install,AcceptedProfile profile) {
         Session session(empty,false,actor);
         session.link.incoming=Packet{2};
         session.Tick({1,eliminate,eliminate},State::won);
-        ShiritoriBoard board(install/"assets/game/room-talk",profile,session.match.local_seat());
+        const ShiritoriPlayer own{actor,std::string(profile.player.text()),std::string(profile.nickname.text())};
+        ShiritoriBoard board(install/"assets/game/room-talk",session.match.local_seat(),own,{1,"Yuki","Robin"});
         board.Observe(session.match);
         Require(board.eliminated()==0 && board.local()==1 && board.selected()==0 &&
                 board.smoke_frame()==1 && board.remaining()==2 && !board.count(),"Wrong first elimination frame");
@@ -125,6 +123,8 @@ void Connect(ResumeDayRoom& run,Link& link,unsigned& opens,int day,const Referen
     link.connection=MeetingConnection::connected;
 }
 
+#include "room_shiritori_identity_test.inc"
+
 void CheckExit(const std::filesystem::path& install,const RetailUtilityContents& saved,int day,
                const Reference& reference,bool cancel) {
     Link link;
@@ -132,6 +132,15 @@ void CheckExit(const std::filesystem::path& install,const RetailUtilityContents&
     unsigned opens=0;
     ResumeDayRoom run(install,saved,saved.profile.SavedAt());
     Connect(run,link,opens,day,reference);
+    const ShiritoriPlayer guest{1,"Yuki","Robin"};
+    link.incoming=Greeting(0);
+    run.Step();
+    Require(!reference.Visible(run),"A version check exposed an empty name plate");
+    link.incoming=Identity(guest);
+    run.Step();
+    run.Step();
+    reference.Panel(run,0,90,guest);
+    reference.Panel(run,1,0,SavedPlayer(saved));
     link.incoming=Packet{2};
     link.pending=true;
     run.Step();
@@ -147,7 +156,8 @@ void CheckExit(const std::filesystem::path& install,const RetailUtilityContents&
         Require(!reference.Visible(run),"Abandoned board persisted");
         Completion(install,run.room.requested_effects(),0,false);
     }
-    Require(closed==1 && !run.saves && link.attempts==std::vector<Packet>{{3}},"Exit replayed the pass");
+    const std::vector<Packet> sent{Greeting(1),Identity(SavedPlayer(saved)),Packet{3}};
+    Require(closed==1 && !run.saves && link.attempts==sent && link.sent==sent,"Exit replayed the pass");
 }
 
 void CheckRooms(const std::filesystem::path& install,const RetailUtilityContents& left,
@@ -156,6 +166,9 @@ void CheckRooms(const std::filesystem::path& install,const RetailUtilityContents
     std::array<unsigned,2> opens{},finished{};
     std::array<std::unique_ptr<ResumeDayRoom>,2> rooms;
     std::array<Pixels,2> people,rally,blank;
+    const std::array<ShiritoriPlayer,2> players{SavedPlayer(left),SavedPlayer(right)};
+    Require(players[0].player!=players[1].player && players[0].nickname!=players[1].nickname,
+            "The two players need distinguishable labels");
     for (unsigned side=0;side<2;++side) {
         const auto& saved=side ? right : left;
         rooms[side]=std::make_unique<ResumeDayRoom>(install,saved,saved.profile.SavedAt());
@@ -163,6 +176,7 @@ void CheckRooms(const std::filesystem::path& install,const RetailUtilityContents
         links[side].peer=&links[1-side];
         Connect(*rooms[side],links[side],opens[side],day,reference);
     }
+    Introduce(rooms,links,left,right);
     for (unsigned tick=1;tick<=230;++tick) for (unsigned side=0;side<2;++side) {
         auto& run=*rooms[side];
         run.Step();
@@ -186,25 +200,25 @@ void CheckRooms(const std::filesystem::path& install,const RetailUtilityContents
             reference.Roster(run,side,active,tick,tick>=137);
         }
         if (tick==1) {
-            const auto profile=(side ? right : left).profile.ReadProfile();
-            reference.Panel(run,side,1,0,&profile);
-            reference.Panel(run,side,0,90,&profile);
-            reference.Panel(run,side,1,180,&profile);
+            reference.Panel(run,1,0,players[1]);
+            reference.Panel(run,0,90,players[0]);
+            reference.Panel(run,1,180,players[1]);
             blank[side]=Box(run,10,149,109,16);
         }
         if (tick==36) Require(Box(run,10,149,109,16)!=blank[side],"Accepted word missing from the speaker");
-        if (tick==68) reference.Panel(run,side,0,78.75f);
+        if (tick==68) reference.Panel(run,0,78.75f,players[0]);
         if (tick==137 && side) {
             auto image=reference.base;
             Require(reference.scene.Draw(3,{{3,1}},image,0) &&
                     Box(run,60,122,34,28)==Box(image,0,60,122,34,28),"Wrong first smoke frame");
         }
-        if (tick==192) reference.Panel(run,side,1,90);
+        if (tick==192) reference.Panel(run,1,90,players[1]);
     }
     for (unsigned side=0;side<2;++side) {
-        const std::vector<Packet> sent{Play(side ? reply_word : first_word),Packet{std::uint8_t(side ? 3 : 2)}};
+        const std::vector<Packet> sent{Greeting(side),Identity(players[side]),
+                                       Play(side ? reply_word : first_word),Packet{std::uint8_t(side ? 3 : 2)}};
         Require(finished[side]==1 && !rooms[side]->saves && !links[side].incoming &&
-                links[side].polls==(side ? 138u : 139u) && links[side].attempts==sent && links[side].sent==sent,
+                links[side].polls==3+(side ? 138u : 139u) && links[side].attempts==sent && links[side].sent==sent,
                 "Board replayed a packet, polled after completion or wrote a slot");
     }
 }
@@ -225,6 +239,7 @@ int CheckShiritoriBoard(const std::filesystem::path& install,const std::filesyst
     std::string error;
     if (!words.Load(install/"assets/game/post-profile",profile,error)) throw std::runtime_error(error);
     words.RestoreSaveTables(owners.dictionary,owners.questions);
+    CheckIntroduction(words.OwnFriendCard());
     words.SetCalendarMinute(1440u*30+660);
     for (unsigned i=0;i<words.row_count();++i) {
         const auto flags=words.FieldInt(i,0);
@@ -236,11 +251,29 @@ int CheckShiritoriBoard(const std::filesystem::path& install,const std::filesyst
         Learn(local,"\x82\xe8\x82\xb7");
         Learn(local,"\x82\xa2\x82\xca");
         owners.dictionary=local.DictionarySaveTable();
+        if (side) {
+            // Only the in-memory test copy changes. The incoming labels
+            // must differ from the local names on both sides.
+            auto& rows=owners.dictionary.children.at(0).children;
+            auto& card=rows.at(600).children.at(0).children;
+            auto& actor=rows.at(0).children.at(0).children;
+            const auto other=SavedPlayer(*left);
+            const std::string name=other.player=="SORA" ? "HANA" : "SORA";
+            const std::string nick=other.nickname=="Mimi" ? "Tama" : "Mimi";
+            auto profile2=profile;
+            Require(profile2.player.Assign(name) && profile2.nickname.Assign(nick),"Invalid partner labels");
+            right->profile.Adopt(profile2);
+            card.at(1)=card.at(2)=KscSaveValue{0x50000000u,name,{}};
+            actor.at(1)=actor.at(2)=card.at(21)=KscSaveValue{0x50000000u,nick,{}};
+        }
         (side ? right : left)->actor=owners.ToActorGraph();
     }
     CheckRooms(install,*left,*right,day,reference);
+    CheckPeerSeals(install,*left,day,reference);
     for (bool cancel:{false,true}) CheckExit(install,*right,day,reference,cancel);
     Require(ReadRetailSlot(source)==input,"Shiritori board changed the source slot");
+    std::cout<<"Shiritori identity v1, fields 1/21/22, 5 peer seals, 9 invalid greetings, 20 invalid names, "
+                "retry, repeat, cancel and isolation\n";
     std::cout<<"Shiritori board two rooms, local 0/1, GAME77 seat changes 2+2, GAME76 smoke 15, "
                 "2 to 1 after 55 updates, actor 4/5 once per room, 5 banks x 5 SE levels, "
                 "result 90, cancel and disconnect, null PCM\n";

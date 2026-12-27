@@ -10,7 +10,34 @@ namespace dokodemo::gameplay {
 class RoomVocabulary;
 class RoomExchangeSave;
 class RoomSceneModels;
+struct KscSaveValue;
 enum class ShiritoriState { waiting, playing, won, lost, failed };
+
+// GAME50 submits just three fields of the current player's card. Neither
+// the persistent card ID nor a transferable card belongs to a word match.
+struct ShiritoriPlayer {
+    unsigned actor=0;
+    std::string player,nickname;
+    static std::optional<ShiritoriPlayer> FromCard(const KscSaveValue& card);
+};
+
+class ShiritoriIntroduction {
+public:
+    enum class State { waiting, ready, incompatible, disconnected };
+    ShiritoriIntroduction(std::unique_ptr<RoomMeetingChannel> channel,ShiritoriPlayer local);
+    State Poll();
+    unsigned local_seat() const { return local_seat_.value(); }
+    const ShiritoriPlayer& local() const { return local_; }
+    const ShiritoriPlayer& peer() const { return peer_.value(); }
+    std::unique_ptr<RoomMeetingChannel> Release();
+private:
+    std::unique_ptr<RoomMeetingChannel> channel_;
+    ShiritoriPlayer local_;
+    std::optional<ShiritoriPlayer> peer_;
+    std::optional<unsigned> local_seat_;
+    bool sent_version_=false,received_version_=false,sent_player_=false;
+    State state_=State::waiting;
+};
 
 // CComCap's displayed seat is independent of permission to send a packet.
 // The native two-person session ends with the first elimination.
@@ -41,6 +68,7 @@ public:
     unsigned turns() const { return unsigned(history_.size()); }
     const Word& last_word() const { return history_.back(); }
     bool last_word_local() const { return last_local_; }
+    bool repeated_introduction() const { return repeated_introduction_; }
     // Available after connection. GAME79 is a persistent identity, whereas
     // GAME77 changes the selected seat after the word's count and wait.
     unsigned local_seat() const { return local_seat_; }
@@ -67,7 +95,7 @@ private:
     ShiritoriState state_=ShiritoriState::waiting;
     unsigned delay_=36, count_ticks_=0;
     bool turn_=false, last_local_=false, passed_=false, peer_passed_=false, acknowledged_=false;
-    bool score_committed_=false;
+    bool score_committed_=false, repeated_introduction_=false;
 };
 
 } // namespace dokodemo::gameplay
