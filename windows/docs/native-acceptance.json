@@ -932,9 +932,11 @@
             "save-slot",
             "save-graph"
           ],
-          "expect": "Check serialization, integrity, payload protection and controlled rejection of damaged data.",
+          "expect": "Check serialization, integrity, payload protection and controlled rejection of damaged data. Verify the 26 source references and both field directions for each companion.",
           "tests": [
             "ksc_save_graph",
+            "game-save-fields",
+            "game-save-field-layout",
             "retail_savedata_envelope"
           ]
         },

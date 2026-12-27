@@ -788,7 +788,7 @@
           "id": "save-graph",
           "status": "basic",
           "title": "Room state and vocabulary",
-          "detail": "Toro's graph restores vocabulary, inventory, placed items, questions and counters through their owners.",
+          "detail": "The five graphs restore vocabulary, inventory, placed items, questions and counters. All 26 field positions are checked for each companion.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/ksc_save_graph.cpp",

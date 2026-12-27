@@ -2124,8 +2124,11 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_additive_test.inc"
 #include "room_gift_motion_test.inc"
 #include "room_gift_clock_test.inc"
+#include "room_save_field_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==3 && std::string_view(argv[2])=="--room-save-fields")
+        return CheckRoomSaveFields(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--gift-motion")
         return gift_motion_checks::MovingGifts(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--gift-clock")

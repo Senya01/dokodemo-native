@@ -1983,6 +1983,22 @@ def measurements(name, output):
         return vm_branch_measurements(name, output)
     if name.endswith("-vm-situations"):
         return vm_situation_measurements(name, output)
+    if name in ("game-save-fields", "game-save-field-layout"):
+        actors = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")
+        rows = [line for line in output.splitlines() if line.startswith(("Save fields ", "Save layout "))]
+        if name == "game-save-fields":
+            require(rows == [f"Save fields {actor} exports=26 imports=26 refused=26 version=1 version-refused=1"
+                             for actor in actors], "Missing companion save owner or partial rejection")
+            return {"actors": 5, "exports": 130, "imports": 130, "refusals": 130, "versions": 5, "bad_versions": 5}
+        sites = ("8D1FD 8D382 8D39A", "6B0C2 6B247 6B25F", "66FA3 67128 67140",
+                 "6B17A 6B2FF 6B317", "6AF8B 6B110 6B128")
+        expected = []
+        for actor, addresses in zip(actors, sites):
+            builder, save, restore = addresses.split()
+            expected.append(f"Save layout {actor} builder={builder} GAME46={save} GAME47={restore} "
+                            "fields=26 version=2004-11-16")
+        require(rows == expected, "Missing save layout or unexpected field order")
+        return {"actors": 5, "source_fields": 130, "builders": 5, "save_calls": 5, "restore_calls": 5}
     if name == "game-audio-frame":
         return audio_frame_measurements(output)
     if name == "game-effect-voices":

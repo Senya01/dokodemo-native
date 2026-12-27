@@ -960,6 +960,29 @@ Music rotation banks 13 14 13 waits 600 180 600 outgoing 53 incoming 27 frames 7
             with self.subTest(who=who), self.assertRaises(ValueError):
                 measurements(f"game-{who}-vm-situations", f"VM situations {line} unsupported 0")
 
+    def test_save_owners_are_measured_in_both_directions(self):
+        actors = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")
+        states = "\n".join(f"Save fields {who} exports=26 imports=26 refused=26 version=1 version-refused=1"
+                           for who in actors)
+        layout = """Save layout Toro builder=8D1FD GAME46=8D382 GAME47=8D39A fields=26 version=2004-11-16
+Save layout Robo builder=6B0C2 GAME46=6B247 GAME47=6B25F fields=26 version=2004-11-16
+Save layout Usagi builder=66FA3 GAME46=67128 GAME47=67140 fields=26 version=2004-11-16
+Save layout Inu builder=6B17A GAME46=6B2FF GAME47=6B317 fields=26 version=2004-11-16
+Save layout Kaeru builder=6AF8B GAME46=6B110 GAME47=6B128 fields=26 version=2004-11-16"""
+        data = measurements("game-save-fields", states)
+        self.assertEqual((data["exports"], data["imports"], data["refusals"]), (130, 130, 130))
+        self.assertEqual(measurements("game-save-field-layout", layout)["source_fields"], 130)
+        for test, log, tokens in (("game-save-fields", states, ("exports=26", "imports=26", "refused=26",
+                                                             "version-refused=1", "Kaeru")),
+                                  ("game-save-field-layout", layout, ("6AF8B", "67128", "8D39A", "fields=26",
+                                                                     "2004-11-16", "Usagi"))):
+            for token in tokens:
+                with self.subTest(field=token), self.assertRaises(ValueError):
+                    measurements(test, log.replace(token, "?"))
+            for bad in (log.split("\n", 1)[1], log + "\n" + log, "\n".join(reversed(log.splitlines()))):
+                with self.assertRaises(ValueError):
+                    measurements(test, bad)
+
     def test_archive_requires_save_on_close_and_previous_owner_after_replacement(self):
         name = "game-room-memories"
         log = """Archive write menus 2 copies 3 slots 1 10 refused 1 accepted 1 unchanged 8 bytes 12392 event 9 saves 1

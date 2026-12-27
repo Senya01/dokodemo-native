@@ -147,6 +147,10 @@ if(BUILD_TESTING)
         add_executable(post-profile-tests tools/post_profile_tests.cpp src/game/verify_startup_room.cpp)
         configure_cpp(post-profile-tests)
         target_link_libraries(post-profile-tests PRIVATE dokodemo-win32)
+        add_test(NAME game-save-fields COMMAND post-profile-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --room-save-fields)
+        add_test(NAME game-save-field-layout COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/room_save_field_index.py" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
         add_test(NAME game-post-profile COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
         add_test(NAME game-destination-scenes COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --destination-resources)

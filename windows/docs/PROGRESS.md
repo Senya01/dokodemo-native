@@ -1026,3 +1026,18 @@ from the day selector bring row 38 into reach. The test drives two
 postures through actor commands. All 16 answer sequences in each posture
 must result in the corresponding command pair at GAME23. The setup does
 not count as a playthrough of the preceding days.
+
+## Room save fields for five companions
+
+The local script layout check follows GAME46 and GAME47 to the same
+field builder in each of the five scripts. Each builder places its
+version before 26 global references. The test verifies the exact order
+against the field list in the native test.
+
+For each companion, a second check assembles expected values directly
+from the owners of the dictionary, rooms, inventory, calendar, contacts,
+questions and histories. It compares all 26 fields on export. It then
+restores an independently assembled graph and compares the 26 live
+values. Each wrong-shaped field and an invalid version must be rejected
+without changing the original state. These tests run in memory. The cold
+save and restart scenarios exercise the disk path separately.
