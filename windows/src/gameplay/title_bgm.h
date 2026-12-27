@@ -28,6 +28,7 @@ public:
 
 private:
     friend struct TitleMusicTests;
+    friend struct RoomAudioFrameTests;
     enum class Envelope { steady, recover, fade };
     struct Stream {
         std::shared_ptr<const audio::PcmClip> clip;

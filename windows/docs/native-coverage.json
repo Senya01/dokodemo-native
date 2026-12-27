@@ -269,7 +269,7 @@
           "id": "audio-null",
           "status": "basic",
           "title": "Silent test output",
-          "detail": "A fresh Release build verified PCM, looping, pause, volume and completion through the null sink.",
+          "detail": "The null sink checks PCM, cursors, looping, pause, unavailable devices and six simultaneous channels.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/audio_native.cpp"

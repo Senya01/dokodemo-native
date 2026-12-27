@@ -262,10 +262,11 @@
           "tiles": [
             "audio-bgm"
           ],
-          "expect": "Start music at the title event and change tracks. Check the original PCM and queue envelopes for all 25 music banks, including the finite ending.",
+          "expect": "Start music at the title event and change tracks. Check the original PCM and queue envelopes for all 25 music banks, including the finite ending. Verify frame dispatch, voice ducking and recovery at the title.",
           "tests": [
             "game-title-transition",
-            "game-music-banks"
+            "game-music-banks",
+            "game-audio-frame"
           ]
         },
         {
@@ -280,6 +281,7 @@
           "tests": [
             "game-null-pcm",
             "game-effect-voices",
+            "game-audio-frame",
             "game-startup-power",
             "game-title-transition"
           ]
@@ -294,7 +296,7 @@
             "prx-codec"
           ],
           "expect": "Compare reference PCM across game event groups, voice completion and concurrent audio channels.",
-          "gap": "Every music bank, the packaged effects and four overlapping effect channels are checked separately. Combined music and effects, event timing and the mix delivered by the operating system still need comparison."
+          "gap": "The title dispatcher and a six-channel overlap run through the null sink. Later scene combinations, full event coverage and the mix delivered by the operating system still need comparison."
         }
       ]
     },

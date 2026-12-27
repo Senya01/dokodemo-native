@@ -25,6 +25,7 @@ private:
         std::vector<std::int16_t> samples;
     };
     friend struct TitleEffectTests;
+    friend struct RoomAudioFrameTests;
     struct Voice {
         std::shared_ptr<const audio::PcmClip> clip;
         bool character = false;

@@ -667,6 +667,23 @@ Music banks 25 loops 24 ending 1 settings 5 streams 625 frames 51610909 samples 
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(bad))
 
+    def test_frame_audio_matches_dispatch_and_null_voice_timing(self):
+        name = "game-audio-frame"
+        log = """Audio title silence 356 title 393 confirm 512 cues 4 0 fade 27 guide 585 voice 621 pose 62
+Audio title gains 105 52 105 recovery 14 voice_ends 1 music_queues 5
+Audio stress channels 6 music 1 menu 4 character 1 paused 6 ended 5 loop_wraps 2 unavailable 1"""
+        result = measurements(name, log)
+        self.assertEqual((result["music_start"], result["voice_start"], result["gain_recovery"]),
+                         (393, 621, 14))
+        self.assertEqual((result["stress_channels"], result["stress_ends"], result["stress_wraps"]),
+                         (6, 5, 2))
+        for before, after in (("silence 356", "silence 355"), ("393", "394"), ("cues 4 0", "cues 0 4"),
+                              ("voice 621", "voice 622"), ("52 105", "52 52"), ("recovery 14", "recovery 0"),
+                              ("paused 6", "paused 5"), ("ended 5", "ended 4"), ("loop_wraps 2", "loop_wraps 1"),
+                              ("unavailable 1", "unavailable 0"), (log, log+"\n"+log), (log, log.partition("\n")[2])):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+
     def test_effect_catalog_requires_all_notes_and_completed_channels(self):
         name = "game-effect-voices"
         log = """Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1

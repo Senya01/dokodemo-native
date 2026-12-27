@@ -122,6 +122,8 @@ if(BUILD_TESTING)
             target_compile_definitions(title-transition-tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
             target_link_libraries(title-transition-tests PRIVATE dokodemo-win32)
             add_test(NAME game-title-transition COMMAND title-transition-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+            add_test(NAME game-audio-frame COMMAND title-transition-tests
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --audio-frame)
             add_test(NAME game-effect-voices COMMAND title-transition-tests
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --effect-voices)
             add_test(NAME game-music-banks COMMAND title-transition-tests

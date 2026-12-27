@@ -694,3 +694,17 @@ It injects the three unavailable codes and five failures, then checks the
 cursor, loop boundaries, pause, release and reuse across five playbacks.
 The manual clock is scoped to the silent test and has no access to the
 desktop audio device. Physical playback remains a separate check.
+
+### Title audio and overlapping voices
+
+The Windows timer and game-audio-frame share SubmitRoomAudioFrame.
+The normal title sequence checks the silent lead-in, the title and guide music
+requests, the order of the two menu cues and the selected character's voice.
+Music falls from 105 to 52 while the character speaks and recovers to 105.
+The null receiver measures the queued samples and the cursor of each voice.
+
+A separate stress case holds the test clock while issuing menu and carousel
+commands. It pauses six active channels together and checks five one-shot
+completions, two music loop boundaries and simulated device unavailability.
+The stress timing is artificial. Speaker output and the Windows mixer are
+outside these measurements.

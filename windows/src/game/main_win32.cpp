@@ -5,6 +5,7 @@
 #include "gameplay/controller_input_win32.h"
 #include "gameplay/title_bgm.h"
 #include "gameplay/title_effects.h"
+#include "gameplay/room_audio_frame.h"
 #include "clock_backend_win32.h"
 #include "platform/audio_ffmpeg_win32.h"
 #include "verify_startup_room.h"
@@ -511,37 +512,14 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
                 return 0;
             }
             ReportRoomActivity(*state);
-            const int bank = state->boot->RequestedMusic();
-            const int preload = state->boot->PreloadMusic();
-            if (preload >= 0 && !state->music.Prepare(preload))
-                std::fprintf(stderr, "Room audio: %s\n", state->music.Error().c_str());
-            const auto settings = state->boot->Options().values;
-            state->effects.SetVolumeSetting(settings[1]);
-            if (!state->music.SetVolumeSetting(settings[2]))
-                std::fprintf(stderr, "Room BGM gain: %s\n", state->music.Error().c_str());
-            const auto effects = state->boot->RequestedEffects();
-            // The confirm request precedes the panel-transition request.
-            for (const int sequence : {4, 0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11}) {
-                if ((effects & (1u << sequence)) && !state->effects.Play(sequence)) {
-                    std::fprintf(stderr, "Title effect %d: %s\n", sequence, state->effects.Error().c_str());
-                    if (sequence == 3) {
-                        state->result = StartupFailed;
-                        DestroyWindow(window);
-                        return 0;
-                    }
-                }
+            const auto report_audio_error = [](const char* format, auto... args) {
+                std::fprintf(stderr, format, args...);
+            };
+            if (!gameplay::SubmitRoomAudioFrame(*state->boot, state->music, state->effects, report_audio_error)) {
+                state->result = StartupFailed;
+                DestroyWindow(window);
+                return 0;
             }
-            if ((state->boot->Title().bgm_fade_requested() || state->boot->SceneMusicFade()) && !state->music.FadeOut())
-                std::fprintf(stderr, "Title fade: %s\n", state->music.Error().c_str());
-            for (const auto& sound : state->boot->RoomEffects())
-                if (!state->effects.Play(sound))
-                    std::fprintf(stderr, "Room effect %u/%u/%u: %s\n", sound.bank, sound.group,
-                                 sound.sequence, state->effects.Error().c_str());
-            if (bank >= 0 && !state->music.Start(bank)) {
-                std::fprintf(stderr, "Title audio: %s\n", state->music.Error().c_str());
-            }
-            if (!state->music.DuckForCharacter(state->boot->Title().duck_bgm()))
-                std::fprintf(stderr, "Character voice mix: %s\n", state->music.Error().c_str());
         }
         InvalidateRect(window, nullptr, FALSE);
         return 0;

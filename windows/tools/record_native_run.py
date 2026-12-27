@@ -923,6 +923,20 @@ def solar_measurements(output):
             "periods": 6, "solar_rows": 7, "frames": 1596, "frames_without_light_track": fixed}
 
 
+def audio_frame_measurements(output):
+    expected = [
+        "Audio title silence 356 title 393 confirm 512 cues 4 0 fade 27 guide 585 voice 621 pose 62",
+        "Audio title gains 105 52 105 recovery 14 voice_ends 1 music_queues 5",
+        "Audio stress channels 6 music 1 menu 4 character 1 paused 6 ended 5 loop_wraps 2 unavailable 1",
+    ]
+    require([line for line in output.splitlines() if line.startswith(("Audio title ", "Audio stress "))] ==
+            expected, "Missing or inconsistent title audio or six-channel stress sequence")
+    return {"silent_frames": 356, "music_start": 393, "confirm": 512, "menu_effects": 2, "fade_ticks": 27,
+            "guide_start": 585, "voice_start": 621, "pose_ticks": 62, "gain": 105, "duck_gain": 52,
+            "gain_recovery": 14, "voice_ends": 1, "music_queues": 5, "stress_channels": 6,
+            "stress_paused": 6, "stress_ends": 5, "stress_wraps": 2, "stress_unavailable": 1}
+
+
 def effect_measurements(output):
     """Require one dry-note roster per bank and a complete null-queue run."""
     # Motion banks in loader order and SE_SYS. Each dry sample is checked
@@ -1474,6 +1488,8 @@ def measurements(name, output):
                 "d952a2e935e2f6e819a9d5594c54005fbc06df1c2b455b9e096b184f973e7cbe", "Missing or out-of-order music bank")
         return {"banks": 25, "loops": 24, "ending": 1, "settings": 5, "streams": 625,
                 "frames": 51610909, "samples": 1362978774}
+    if name == "game-audio-frame":
+        return audio_frame_measurements(output)
     if name == "game-effect-voices":
         return effect_measurements(output)
     if name == "game-destination-seasons":
