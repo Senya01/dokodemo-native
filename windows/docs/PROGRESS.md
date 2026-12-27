@@ -1747,3 +1747,21 @@ checks exercise each companion's farewell handling.
 ## Two questions about the adoption date
 
 Two ordinary conversations used the integer path for a calendar value. Both now use the same adoption clock as scheduled events. On a controlled room clock the two topics defer at 23:59 on day two, then show day 3 at 00:00 and 23:59. The tests also check days 5 and 12, the choices after the message and the return to play.
+
+### Card participants
+
+The Windows card exchange opens after the phone decision. Matching reads
+the owner, nickname and actor from the three fields shared with Shiritori.
+For cards, the existing installation ID locates the local participant by
+field 3. Seat order comes from the connection. The other seat supplies
+the ID checked against the received notebook entry. The four suspended
+card locals are bound before GAME53 continues. A change of seats during
+the exchange or a peer with the same ID prevents a commit.
+
+All five script layouts check the matching table, participant loop and ID
+reference. Ten two-seat permutations exercise all five actors, actor and
+ID zero, both orders and the largest 28-bit ID. Sixty missing-row reads
+clear the four identity fields and publish a numeric zero status. These
+are two-player Windows connections tested over loopback. The original
+eight-way radio service and movement in the waiting area remain open.
+Neither the gift nor the word protocol adds an installation ID.

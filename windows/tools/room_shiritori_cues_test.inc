@@ -43,7 +43,7 @@ Packet Play(std::string_view word) {
 
 Packet Greeting(unsigned seat) { return {0x53,1,std::uint8_t(seat)}; }
 
-Packet Identity(const ShiritoriPlayer& player) {
+Packet Identity(const MeetingPlayer& player) {
     Packet packet{0x54,std::uint8_t(player.actor),std::uint8_t(player.player.size()),
                   std::uint8_t(player.nickname.size())};
     packet.insert(packet.end(),player.player.begin(),player.player.end());
@@ -51,7 +51,7 @@ Packet Identity(const ShiritoriPlayer& player) {
     return packet;
 }
 
-ShiritoriPlayer SavedPlayer(const RetailUtilityContents& saved) {
+MeetingPlayer SavedPlayer(const RetailUtilityContents& saved) {
     const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
     const auto& row=owners.dictionary.children.at(0).children.at(600).children.at(0).children;
     return {row.at(22).word&0x0fffffffu,row.at(1).text,row.at(21).text};

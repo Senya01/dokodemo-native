@@ -7,7 +7,6 @@
 #include "recovered/game_primitives.h"
 #include <algorithm>
 #include <utility>
-#include <windows.h>
 
 namespace dokodemo::gameplay {
 namespace {
@@ -16,36 +15,7 @@ constexpr std::uint8_t version_packet=0x53, player_packet=0x54, version=1;
 constexpr unsigned word_ticks=36, reply_wait=30, seat_wait=30;
 using Packet=std::vector<std::uint8_t>;
 
-bool ValidName(std::string_view name) {
-    if (name.empty() || name.size()>=ProfileText{}.bytes.size()) return false;
-    // The title editor admits printable ASCII and complete two-byte
-    // CP932 glyphs. read_glyph alone substitutes several malformed pairs.
-    bool visible=false;
-    for (std::size_t p=0;p<name.size();) {
-        const auto* bytes=reinterpret_cast<const std::uint8_t*>(name.data()+p);
-        const auto lead=bytes[0];
-        if (lead<0x80) {
-            if (lead<0x20 || lead==0x7f) return false;
-            visible|=lead!=' ';
-            ++p;
-            continue;
-        }
-        if (name.size()-p<2 || !((lead>=0x81 && lead<=0x9f) || (lead>=0xe0 && lead<=0xfc)) ||
-            bytes[1]<0x40 || bytes[1]==0x7f || bytes[1]>0xfc) return false;
-        recovered::Glyph glyph;
-        if (MultiByteToWideChar(932,MB_ERR_INVALID_CHARS,name.data()+p,2,nullptr,0)!=1 ||
-            !recovered::read_glyph(bytes,2,glyph) || glyph.index<32 || glyph.index>=8224) return false;
-        visible|=lead!=0x81 || bytes[1]!=0x40;
-        p+=2;
-    }
-    return visible;
-}
-
-bool ValidPlayer(const ShiritoriPlayer& value) {
-    return value.actor<5 && ValidName(value.player) && ValidName(value.nickname);
-}
-
-Packet PlayerPacket(const ShiritoriPlayer& value) {
+Packet PlayerPacket(const MeetingPlayer& value) {
     Packet packet{player_packet,std::uint8_t(value.actor),std::uint8_t(value.player.size()),
                   std::uint8_t(value.nickname.size())};
     packet.insert(packet.end(),value.player.begin(),value.player.end());
@@ -53,13 +23,13 @@ Packet PlayerPacket(const ShiritoriPlayer& value) {
     return packet;
 }
 
-std::optional<ShiritoriPlayer> ReadPlayer(const Packet& packet) {
+std::optional<MeetingPlayer> ReadPlayer(const Packet& packet) {
     constexpr auto capacity=ProfileText{}.bytes.size();
     if (packet.size()<4 || packet[0]!=player_packet || !packet[2] || !packet[3] ||
         packet[2]>=capacity || packet[3]>=capacity || packet.size()!=4u+packet[2]+packet[3]) return {};
     const auto* text=reinterpret_cast<const char*>(packet.data()+4);
-    ShiritoriPlayer player{packet[1],std::string(text,packet[2]),std::string(text+packet[2],packet[3])};
-    if (!ValidPlayer(player)) return {};
+    MeetingPlayer player{packet[1],std::string(text,packet[2]),std::string(text+packet[2],packet[3])};
+    if (!player.valid()) return {};
     return player;
 }
 
@@ -85,24 +55,9 @@ std::optional<RoomShiritori::Word> ReadWord(const std::vector<std::uint8_t>& byt
 }
 } // namespace
 
-std::optional<ShiritoriPlayer> ShiritoriPlayer::FromCard(const KscSaveValue& card) {
-    // NEKO 8C432 reads row 600, fields 1, 21 and 22 in that order.
-    const auto& fields=card.children;
-    if (fields.size()!=30) return {};
-    for (unsigned index:{1u,21u}) {
-        const auto tag=fields[index].word>>28;
-        if ((tag!=5 && tag!=6) || !fields[index].children.empty()) return {};
-    }
-    const auto& actor=fields[22];
-    if ((actor.word>>28)!=2 || !actor.text.empty() || !actor.children.empty()) return {};
-    ShiritoriPlayer result{actor.word&0x0fffffffu,fields[1].text,fields[21].text};
-    if (!ValidPlayer(result)) return {};
-    return result;
-}
-
-ShiritoriIntroduction::ShiritoriIntroduction(std::unique_ptr<RoomMeetingChannel> channel,ShiritoriPlayer local)
+ShiritoriIntroduction::ShiritoriIntroduction(std::unique_ptr<RoomMeetingChannel> channel,MeetingPlayer local)
     : channel_(std::move(channel)),local_(std::move(local)) {
-    if (!ValidPlayer(local_)) state_=State::incompatible;
+    if (!local_.valid()) state_=State::incompatible;
     else if (!channel_) state_=State::disconnected;
 }
 

@@ -9,7 +9,7 @@ struct Wire {
     Frames inbox,sent;
     std::size_t next=0;
     unsigned blocked=0;
-    bool pending=false,hold=false;
+    bool pending=false,hold=false,first=true;
 };
 
 // A successful Send consumes the single output slot until a subsequent
@@ -24,7 +24,7 @@ public:
         }
         return local_.connection;
     }
-    bool FirstParticipant() const override { return true; }
+    bool FirstParticipant() const override { return local_.first; }
     bool HasPendingOutput() const override { return local_.pending; }
     bool Send(const Frame& frame) override {
         if(local_.pending || frame.empty() || local_.blocked==frame.front()) return false;
@@ -81,7 +81,8 @@ struct Owner {
             return;
         }
         RoomRecordExchange::Supplement stage{
-            [this](const KscSaveValue& peer) {
+            [this](const KscSaveValue& peer,bool first) {
+                Require(first,"Missing test channel seat");
                 calls+='O';
                 return Note(local,peer,length);
             },
@@ -146,7 +147,88 @@ void Pair(bool extended) {
                 peer->wire.sent==expected && !peer->wire.pending,"Wrong record order, identity or commit count");
     }
 }
+void CheckSeats() {
+    const auto member=[](unsigned actor,std::uint32_t id,const char* owner,const char* nickname) {
+        KscSaveValue card{0x9000001eu,{},std::vector<KscSaveValue>(30)};
+        auto& f=card.children;
+        f[1]={0x50000000u,owner,{}};
+        f[19].word=0x20000000u|id;
+        f[21]={0x50000000u,nickname,{}};
+        f[22].word=0x20000000u|actor;
+        f[25]={0x50000000u,"007",{}};
+        return card;
+    };
+    unsigned pairs=0,cleared=0,refused=0;
+    for (unsigned actor=0;actor!=5;++actor) for (bool first:{false,true}) {
+        const auto own=member(actor,0,"Owner","Pet");
+        const auto other=member((actor+1)%5,0x0fffffffu,"Guest","Friend");
+        RoomCardSeats table(own);
+        RoomCardSeats::Cells row;
+        table.Read(0,row);
+        Require(!row[0].word && row[4].word==0x20000000u,"Participant present before pairing");
+        table.Pair(other,first);
+        Require(table.local()==unsigned(!first) && table.other()==unsigned(first) &&
+                table.peer_id()==0x0fffffffu && table.matches(other) && !table.matches(own),
+                "A signed ID or actor zero selected the wrong participant");
+        const auto inspect=[&](unsigned pos,const KscSaveValue& expected) {
+            table.Read(pos,row);
+            const auto& f=expected.children;
+            Require(row[0].word==0x50000000u && row[0].text==f[1].text &&
+                    row[1].word==0x50000000u && row[1].text==f[21].text &&
+                    row[2].word==f[22].word && row[3].word==f[19].word && row[4].word==0x20000001u,
+                    "Wrong five-cell participant row");
+        };
+        inspect(table.local(),own);
+        for (unsigned i=2;i<8;i++) {
+            inspect(table.other(),other);
+            auto copy=row;
+            table.Read(i,row);
+            for (unsigned k=0;k<5;k++) {
+                Require(row[k].word==(k==4?0x20000000u:0u) && row[k].text.empty() && row[k].children.empty(),
+                        "A missing participant retained an earlier field");
+            }
+            Require(copy[1].text=="Friend" && copy[3].word==0x2fffffffu,"Seat writes aliased");
+            ++cleared;
+        }
+        auto changed=other;
+        changed.children[25]={};
+        Require(table.matches(changed),"Private phone choice became a matching field");
+        changed.children[21].text="New";
+        Require(!table.matches(changed),"A new nickname inherited the earlier identity");
+        ++pairs;
+    }
+    const auto own=member(0,0x0fffffffu,"Owner","Pet");
+    const auto other=member(4,0,"Guest","Friend");
+    RoomCardSeats table(own);
+    const auto reject=[&](auto check) {
+        try { check(); } catch (const std::logic_error&) { ++refused; return; }
+        throw std::runtime_error("Accepted invalid card seats");
+    };
+    reject([&] { (void)table.local(); });
+    reject([&] { table.Pair(own,true); });
+    for (auto k:{1u,19u,21u,22u}) {
+        auto bad=other;
+        bad.children[k]={};
+        reject([&] { table.Pair(bad,false); });
+    }
+    auto bad=other;
+    bad.children[22].word=0x20000005u;
+    reject([&] { table.Pair(bad,false); });
+    table.Pair(other,false);
+    Require(table.peer_id()==0 && table.local()==1,"A valid peer ID zero was rejected");
+    reject([&] { table.Pair(other,true); });
+    reject([&] { RoomCardSeats::Cells row; table.Read(8,row); });
+    Owner owner(1);
+    owner.Open(true);
+    Require(owner.exchange->Poll()==State::exchanging,"Did not enter the exchange");
+    owner.wire.first=false;
+    Require(owner.exchange->Poll()==State::failed && !owner.live && !owner.exchange->received_row(),
+            "Seat reversal committed a record");
+    std::cout<<"Meeting participants pairs "<<pairs<<" cleared "<<cleared<<" refused "<<refused
+             <<" reversed 1\n";
+}
 int Run() {
+    CheckSeats();
     Pair(false);
     Pair(true);
     const auto card=FrameFor(4,Card(2));

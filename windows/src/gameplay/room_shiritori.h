@@ -13,27 +13,19 @@ class RoomSceneModels;
 struct KscSaveValue;
 enum class ShiritoriState { waiting, playing, won, lost, failed };
 
-// GAME50 submits just three fields of the current player's card. Neither
-// the persistent card ID nor a transferable card belongs to a word match.
-struct ShiritoriPlayer {
-    unsigned actor=0;
-    std::string player,nickname;
-    static std::optional<ShiritoriPlayer> FromCard(const KscSaveValue& card);
-};
-
 class ShiritoriIntroduction {
 public:
     enum class State { waiting, ready, incompatible, disconnected };
-    ShiritoriIntroduction(std::unique_ptr<RoomMeetingChannel> channel,ShiritoriPlayer local);
+    ShiritoriIntroduction(std::unique_ptr<RoomMeetingChannel> channel,MeetingPlayer local);
     State Poll();
     unsigned local_seat() const { return local_seat_.value(); }
-    const ShiritoriPlayer& local() const { return local_; }
-    const ShiritoriPlayer& peer() const { return peer_.value(); }
+    const MeetingPlayer& local() const { return local_; }
+    const MeetingPlayer& peer() const { return peer_.value(); }
     std::unique_ptr<RoomMeetingChannel> Release();
 private:
     std::unique_ptr<RoomMeetingChannel> channel_;
-    ShiritoriPlayer local_;
-    std::optional<ShiritoriPlayer> peer_;
+    MeetingPlayer local_;
+    std::optional<MeetingPlayer> peer_;
     std::optional<unsigned> local_seat_;
     bool sent_version_=false,received_version_=false,sent_player_=false;
     State state_=State::waiting;

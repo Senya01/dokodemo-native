@@ -844,9 +844,11 @@ class JournalTests(unittest.TestCase):
 
     def test_second_record_requires_both_commits_and_all_refusals(self):
         name = "game-record-stage"
-        output = "Record exchange legacy 1 extended 1 rejected 21 cancelled 1 disconnected 1 maximum 2048"
+        output = ("Meeting participants pairs 10 cleared 60 refused 9 reversed 1\n"
+                  "Record exchange legacy 1 extended 1 rejected 21 cancelled 1 disconnected 1 maximum 2048")
+        self.assertEqual(measurements(name, output)["cleared_rows"], 60)
         self.assertEqual(measurements(name, output)["max_bytes"], 2048)
-        for key in ("legacy", "extended", "21", "cancelled", "disconnected", "2048"):
+        for key in ("pairs 10", "cleared 60", "refused 9", "reversed 1", "legacy", "extended", "21", "cancelled", "disconnected", "2048"):
             with self.assertRaises(ValueError):
                 measurements(name, output.replace(key, "-"))
         with self.assertRaises(ValueError):

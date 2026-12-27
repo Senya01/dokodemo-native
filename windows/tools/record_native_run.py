@@ -2401,9 +2401,12 @@ def measurements(name, output):
                 "visits": 3, "peers": 2, "editors": 3, "prepared": 2, "answered": 2, "reported": 2,
                 "cold_loads": 8, "queue_fields": 140, "pending": 0}
     if name == "game-record-stage":
-        require(output.strip() == "Record exchange legacy 1 extended 1 rejected 21 cancelled 1 disconnected 1 maximum 2048",
+        require(output.strip().splitlines() == [
+                    "Meeting participants pairs 10 cleared 60 refused 9 reversed 1",
+                    "Record exchange legacy 1 extended 1 rejected 21 cancelled 1 disconnected 1 maximum 2048"],
                 "Incomplete second-record validation")
-        return {"legacy": 1, "extended": 1, "refusals": 21, "cancelled": 1, "disconnected": 1, "max_bytes": 2048}
+        return {"legacy": 1, "extended": 1, "refusals": 21, "cancelled": 1, "disconnected": 1, "max_bytes": 2048,
+                "seat_pairs": 10, "cleared_rows": 60, "rejected_seats": 9, "seat_reversal": 1}
     if name == "game-peer-card-removal":
         prefix = ("Card phone ", "Friend removal ", "Interview local ", "Card registration cold ",
                   "Revisited friend ", "Returned after deletion ", "cold_card ")

@@ -1,4 +1,7 @@
 #include "room_record_exchange.h"
+#include "profile_adoption.h"
+#include "recovered/game_primitives.h"
+#include <windows.h>
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -9,6 +12,31 @@
 
 namespace dokodemo::gameplay {
 namespace {
+bool ValidName(std::string_view name) {
+    if (name.empty() || name.size()>=ProfileText{}.bytes.size()) return false;
+    // The title editor admits printable ASCII and complete two-byte
+    // CP932 glyphs. read_glyph alone substitutes several malformed pairs.
+    bool visible=false;
+    for (std::size_t p=0;p<name.size();) {
+        const auto* bytes=reinterpret_cast<const std::uint8_t*>(name.data()+p);
+        const auto lead=bytes[0];
+        if (lead<0x80) {
+            if (lead<0x20 || lead==0x7f) return false;
+            visible|=lead!=' ';
+            ++p;
+            continue;
+        }
+        if (name.size()-p<2 || !((lead>=0x81 && lead<=0x9f) || (lead>=0xe0 && lead<=0xfc)) ||
+            bytes[1]<0x40 || bytes[1]==0x7f || bytes[1]>0xfc) return false;
+        recovered::Glyph glyph;
+        if (MultiByteToWideChar(932,MB_ERR_INVALID_CHARS,name.data()+p,2,nullptr,0)!=1 ||
+            !recovered::read_glyph(bytes,2,glyph) || glyph.index<32 || glyph.index>=8224) return false;
+        visible|=lead!=0x81 || bytes[1]!=0x40;
+        p+=2;
+    }
+    return visible;
+}
+
 constexpr std::uint8_t offer=1, receipt=2, ready=3, extended_offer=4, supplement_record=5;
 
 std::vector<std::uint8_t> Packet(std::uint8_t type,const KscSaveValue& record) {
@@ -26,6 +54,86 @@ KscSaveValue ReadPacket(const std::vector<std::uint8_t>& packet,std::uint8_t typ
     if (used!=packet.size()-1) throw std::invalid_argument("Trailing record exchange data");
     return record;
 }
+}
+
+bool MeetingPlayer::valid() const {
+    return actor<5 && ValidName(player) && ValidName(nickname);
+}
+
+std::optional<MeetingPlayer> MeetingPlayer::FromCard(const KscSaveValue& card) {
+    // NEKO 8C432 reads row 600, fields 1, 21 and 22 in that order.
+    const auto& fields=card.children;
+    if (card.word!=0x9000001eu || !card.text.empty() || fields.size()!=30) return {};
+    for (unsigned index:{1u,21u}) {
+        const auto tag=fields[index].word>>28;
+        if ((tag!=5 && tag!=6) || !fields[index].children.empty()) return {};
+    }
+    const auto& actor=fields[22];
+    if ((actor.word>>28)!=2 || !actor.text.empty() || !actor.children.empty()) return {};
+    MeetingPlayer result{actor.word&0x0fffffffu,fields[1].text,fields[21].text};
+    if (!result.valid()) return {};
+    return result;
+}
+
+MeetingSeat RoomCardSeats::Member(const KscSaveValue& card) {
+    const auto player=MeetingPlayer::FromCard(card);
+    if (!player) throw std::invalid_argument("Invalid participant name or companion");
+    const auto& id=card.children[19];
+    if ((id.word>>28)!=2 || !id.text.empty() || !id.children.empty())
+        throw std::invalid_argument("Missing participant ID");
+    // All seats in this transport have an active connection on admission.
+    return {*player,id.word&0x0fffffffu,1};
+}
+
+RoomCardSeats::RoomCardSeats(const KscSaveValue& local) : self_(Member(local)) {}
+
+void RoomCardSeats::Pair(const KscSaveValue& peer,bool first) {
+    if (participants_[0].flags) throw std::logic_error("Duplicate participant list");
+    auto guest=Member(peer);
+    if (guest.id==self_.id) throw std::invalid_argument("Meeting would register the local ID");
+    participants_[first?0:1]=self_;
+    participants_[first?1:0]=std::move(guest);
+}
+
+void RoomCardSeats::Read(unsigned index,Cells& target) const {
+    // GAME51 selects the current row. GAME52 fills all five cells,
+    // including four NILs and integer zero for an absent participant.
+    if (index>=8) throw std::out_of_range("Meeting seat index");
+    target={};
+    target[4].word=0x20000000u;
+    if (index>=participants_.size() || !participants_[index].flags) return;
+    const auto& seat=participants_[index];
+    target[0]={0x50000000u,seat.player.player,{}};
+    target[1]={0x50000000u,seat.player.nickname,{}};
+    target[2].word=0x20000000u|seat.player.actor;
+    target[3].word=0x20000000u|seat.id;
+    target[4].word|=seat.flags&1u;
+}
+
+unsigned RoomCardSeats::local() const {
+    // NEKO 8C380 searches field 3 for the local GAME69 ID. 8C5D1
+    // selects the opposite position. The host can occupy either seat.
+    Cells row;
+    for (unsigned i=0;i<8;i++) {
+        Read(i,row);
+        if (!row[0].word) break;
+        if (row[3].word==(0x20000000u|self_.id)) return i;
+    }
+    throw std::logic_error("No local participant in the card meeting");
+}
+
+std::uint32_t RoomCardSeats::peer_id() const {
+    Cells row;
+    Read(other(),row);
+    if (!row[0].word || row[4].word!=0x20000001u) throw std::logic_error("Peer has left the meeting");
+    return row[3].word&0x0fffffffu;
+}
+
+bool RoomCardSeats::matches(const KscSaveValue& record) const {
+    const auto guest=Member(record);
+    const auto& expected=participants_[other()];
+    return guest.id==expected.id && guest.player.actor==expected.player.actor &&
+           guest.player.player==expected.player.player && guest.player.nickname==expected.player.nickname;
 }
 
 // The handheld derives its 28-bit DOKO-ID from the local network
@@ -90,8 +198,10 @@ RoomRecordExchange::RoomRecordExchange(std::unique_ptr<RoomMeetingChannel> chann
 RecordExchangeState RoomRecordExchange::Poll() try {
     if (state_==RecordExchangeState::complete || state_==RecordExchangeState::failed) return state_;
     const auto connection=channel_->Poll();
-    if (connection==MeetingConnection::looking) return state_;
+    if (connection==MeetingConnection::looking && !first_) return state_;
     if (connection!=MeetingConnection::connected) return state_=RecordExchangeState::failed;
+    if (!first_) first_=channel_->FirstParticipant();
+    if (*first_!=channel_->FirstParticipant()) return state_=RecordExchangeState::failed;
     state_=RecordExchangeState::exchanging;
 
     const auto next=supplement_.offer ? Phase::supplement : Phase::receipt;
@@ -102,7 +212,7 @@ RecordExchangeState RoomRecordExchange::Poll() try {
             received_=ReadPacket(*message,offer_.front());
             if (!prepare_(*received_)) return state_=RecordExchangeState::failed;
             if (supplement_.offer) {
-                extra_=Packet(supplement_record,supplement_.offer(*received_));
+                extra_=Packet(supplement_record,supplement_.offer(*received_,*first_));
                 if (extra_.empty()) return state_=RecordExchangeState::failed;
             }
             receiving_=next;

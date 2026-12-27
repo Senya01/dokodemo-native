@@ -24,6 +24,7 @@ namespace dokodemo::recovered { class PackageView; class RngNativeOwner; }
 namespace dokodemo::script { class Program; }
 namespace dokodemo::gameplay {
 class RoomInventory;
+class RoomCardSeats;
 struct RoomGiftEvent;
 
 struct RoomOutingDescriptor {
@@ -154,7 +155,7 @@ public:
     CardPhase card_phase() const { return card_phase_; }
     std::optional<unsigned> approved_card() const { return approved_card_; }
     void BeginCardPreview();
-    void ApproveCard(unsigned row);
+    void ApproveCard(unsigned row,const RoomCardSeats& seats,bool share_phone);
     void SignalCardView(unsigned event);
     void BeginGiftOffer();
     std::optional<int> gift_view_requested() const { return gift_view_; }

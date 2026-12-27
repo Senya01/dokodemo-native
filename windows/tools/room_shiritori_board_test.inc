@@ -46,7 +46,7 @@ struct Reference {
         // marker, a stale turn arrow or a wrong cross all change this box.
         Require(Box(run,149,80,40,181)==Box(reference,0,149,80,40,181),"Wrong Shiritori roster");
     }
-    void Panel(const ResumeDayRoom& run,unsigned seat,float y,const ShiritoriPlayer& player) const {
+    void Panel(const ResumeDayRoom& run,unsigned seat,float y,const MeetingPlayer& player) const {
         auto reference=base;
         constexpr std::array<int,5> seals{5,4,1,2,3}; // BOOT 1466C
         Require(scene.Draw(2,{{2,int(seat+1)},{1,seals.at(player.actor)},{7,int(seat+1)},{9,2}},
@@ -89,7 +89,7 @@ void CheckPhases(const std::filesystem::path& install,AcceptedProfile profile) {
         Session session(empty,false,actor);
         session.link.incoming=Packet{2};
         session.Tick({1,eliminate,eliminate},State::won);
-        const ShiritoriPlayer own{actor,std::string(profile.player.text()),std::string(profile.nickname.text())};
+        const MeetingPlayer own{actor,std::string(profile.player.text()),std::string(profile.nickname.text())};
         ShiritoriBoard board(install/"assets/game/room-talk",session.match.local_seat(),own,{1,"Yuki","Robin"});
         board.Observe(session.match);
         Require(board.eliminated()==0 && board.local()==1 && board.selected()==0 &&
@@ -132,7 +132,7 @@ void CheckExit(const std::filesystem::path& install,const RetailUtilityContents&
     unsigned opens=0;
     ResumeDayRoom run(install,saved,saved.profile.SavedAt());
     Connect(run,link,opens,day,reference);
-    const ShiritoriPlayer guest{1,"Yuki","Robin"};
+    const MeetingPlayer guest{1,"Yuki","Robin"};
     link.incoming=Greeting(0);
     run.Step();
     Require(!reference.Visible(run),"A version check exposed an empty name plate");
@@ -166,7 +166,7 @@ void CheckRooms(const std::filesystem::path& install,const RetailUtilityContents
     std::array<unsigned,2> opens{},finished{};
     std::array<std::unique_ptr<ResumeDayRoom>,2> rooms;
     std::array<Pixels,2> people,rally,blank;
-    const std::array<ShiritoriPlayer,2> players{SavedPlayer(left),SavedPlayer(right)};
+    const std::array<MeetingPlayer,2> players{SavedPlayer(left),SavedPlayer(right)};
     Require(players[0].player!=players[1].player && players[0].nickname!=players[1].nickname,
             "The two players need distinguishable labels");
     for (unsigned side=0;side<2;++side) {

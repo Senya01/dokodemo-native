@@ -5,9 +5,21 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace dokodemo::gameplay {
+
+struct KscSaveValue;
+
+// GAME50 passes the owner, nickname and actor to matching. A phone
+// number and a persistent card ID do not belong to this descriptor.
+struct MeetingPlayer {
+    unsigned actor=0;
+    std::string player,nickname;
+    bool valid() const;
+    static std::optional<MeetingPlayer> FromCard(const KscSaveValue& card);
+};
 
 enum class MeetingMode : std::uint8_t { cards, shiritori, gifts };
 enum class MeetingConnection { looking, connected, disconnected, unavailable };

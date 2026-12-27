@@ -24,7 +24,7 @@ bool Approach(float& value,float target) {
 }
 
 ShiritoriBoard::ShiritoriBoard(const std::filesystem::path& directory,unsigned local,
-                               const ShiritoriPlayer& own,const ShiritoriPlayer& peer) : local_(local) {
+                               const MeetingPlayer& own,const MeetingPlayer& peer) : local_(local) {
     if (local_>=2 || own.actor>=5 || peer.actor>=5) throw std::invalid_argument("Invalid Shiritori participant");
     players_[local_]=own;
     players_[1-local_]=peer;

@@ -369,6 +369,7 @@ struct PostProfile::Data {
     RoomTalkState::CardPhase last_card_phase=RoomTalkState::CardPhase::inactive;
     bool UpdateCardView();
     std::optional<RoomVocabulary> prepared_card;
+    std::optional<RoomCardSeats> card_seats;
     std::optional<unsigned> prepared_row;
     recovered::RngNativeOwner meeting_draw;
     std::optional<MeetingPlace> active_meeting;
@@ -986,7 +987,14 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
                 FinishMeeting(false);
                 return;
             }
-            record_exchange.emplace(open_meeting(request),talk.vocabulary().OfferFriendCard(share_phone,id),
+            const auto card_offer=talk.vocabulary().OfferFriendCard(share_phone,id);
+            try {
+                card_seats.emplace(card_offer);
+            } catch (const std::invalid_argument&) {
+                FinishMeeting(false);
+                return;
+            }
+            record_exchange.emplace(open_meeting(request),card_offer,
                 [this](const KscSaveValue& card) { return talk.vocabulary().FriendCardSlot(card).has_value(); },
                 [this](const KscSaveValue&) {
                     const unsigned row=prepared_row.value();
@@ -995,14 +1003,17 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
                     return row;
                 },
                 RoomRecordExchange::Supplement{
-                    [this](const KscSaveValue& peer) {
+                    [this](const KscSaveValue& peer,bool first) {
+                        card_seats->Pair(peer,first);
                         // GAME49 suspends the local script. Until both receipts,
                         // even the temporary send mark belongs to this copy.
                         prepared_card=talk.vocabulary();
                         return prepared_card->OfferCardQuestion(peer,meeting_draw);
                     },
                     [this](const KscSaveValue& peer,const KscSaveValue& note) {
+                        if (!card_seats->matches(peer)) return false;
                         prepared_row=prepared_card->ReceiveFriendCard(peer);
+                        if (!card_seats->matches(prepared_card->FriendCard(*prepared_row))) return false;
                         prepared_card->ReceiveCardQuestion(*prepared_row,note);
                         return true;
                     }});
@@ -1034,7 +1045,9 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         if(!row || !rng) throw std::logic_error("Missing completed card exchange input");
         // Only the commit callback publishes the new dictionary. Drop
         // the connection now, before the local presentation or interview.
-        talk.ApproveCard(*row);
+        talk.ApproveCard(*row,*card_seats,share_phone);
+        DepartureEvent("meeting-card-seats",{{"local",int(card_seats->local())},{"peer",int(card_seats->other())}});
+        card_seats.reset();
         record_exchange.reset();
         prepared_card.reset();
         prepared_row.reset();
@@ -1054,7 +1067,7 @@ void PostProfile::Data::UpdateShiritori(MeetingPlace request,std::uint32_t minut
     };
     if (!shiritori) {
         if (!shiritori_intro) {
-            const auto local=ShiritoriPlayer::FromCard(talk.vocabulary().OwnFriendCard());
+            const auto local=MeetingPlayer::FromCard(talk.vocabulary().OwnFriendCard());
             if (!local || local->actor!=profile->actor) { reject(true); return; }
             shiritori_intro.emplace(open_meeting(request),*local);
             DepartureEvent("meeting-open",{{"mode",int(request.mode)},{"venue",int(request.venue)}});
@@ -1124,6 +1137,7 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     shiritori.reset();
     record_exchange.reset();
     active_meeting.reset();
+    card_seats.reset();
     prepared_gift.reset();
     prepared_card.reset();
     prepared_row.reset();

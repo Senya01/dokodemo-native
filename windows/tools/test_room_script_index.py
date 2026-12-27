@@ -62,6 +62,40 @@ def verify_profile_reads(data, bindings):
         raise ValueError("Unexpected GAME20 loop, profile destination or gender call")
 
 
+def verify_card_participants(data, bindings, key):
+    # The five actors relocate the matching globals. Derive their addresses
+    # from the ID variable and inspect the operands at each decoded call.
+    def site(number):
+        (pc,) = (at for at, op in bindings.items() if op == number)
+        return HEADER_SIZE + pc
+
+    submit, select, read, identity = (site(i) for i in (50, 51, 52, 69))
+    if data[identity-5:identity-2] != bytes((0x80, 69, 0x95)):
+        raise ValueError("Missing card ID reference")
+    first = int.from_bytes(data[identity-2:identity], "little")
+    if (read != select + 8 or
+            data[select-17:select-14] != bytes((0x91, 0, 0)) or
+            data[select-14:select-11] != bytes((0x95,)) + (first+2).to_bytes(2, "little") or
+            data[select-11:read+10] != bytes.fromhex("900100f4510b80339000008bf00280349001008bf0020c90000085f4b3")):
+        raise ValueError("Missing ordered participant read into the current row")
+
+    # Three assignments into a temporary five-element table, then GAME50.
+    cards = {"NEKO": 0x3151, "ROBO": 0x3151, "USAGI": 0x3152, "INU": 0x3152, "KAERU": 0x3155}[key]
+    start = submit - 54
+    if data[start:start+5] != bytes((0x4e, 1, 0, 5, 0)):
+        raise ValueError("Unexpected participant descriptor size")
+    cursor = start+5
+    for slot, field in enumerate((1, 21, 22)):
+        index = bytes((0x80, slot)) if slot else bytes((0x85,))
+        assignment = (bytes((0x91, 1, 0)) + index + bytes((0xf5, 0x95)) +
+                      cards.to_bytes(2, "little") + bytes((0x85, 0xf4, 0x80, field, 0xf4, 0x51)))
+        if data[cursor:cursor+len(assignment)] != assignment:
+            raise ValueError("Unexpected matching profile field")
+        cursor += len(assignment)
+    if data[cursor:submit] != bytes((0x80, 50, 0x91, 1, 0)):
+        raise ValueError("Matching did not receive the temporary table")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
@@ -78,6 +112,7 @@ def main():
             bindings = game_bindings(data)
             verify_menu_setup(data, bindings)
             verify_profile_reads(data, bindings)
+            verify_card_participants(data, bindings, key)
             row = inventory(data)
             if row != pinned[actor]:
                 raise ValueError(f"{actor} script layout or service bindings differ from the index")

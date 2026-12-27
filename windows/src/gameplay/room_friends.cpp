@@ -1,5 +1,6 @@
 #include "room_friends.h"
 #include "room_inventory.h"
+#include "room_record_exchange.h"
 #include "room_talk_state.h"
 #include <stdexcept>
 #include <utility>
@@ -262,11 +263,19 @@ void RoomTalkState::BeginCardPreview() {
     EnterProcedure(route.CardTransfer(),{},false,false);
 }
 
-void RoomTalkState::ApproveCard(unsigned row) {
+void RoomTalkState::ApproveCard(unsigned row,const RoomCardSeats& seats,bool share_phone) {
     const auto& route=friends_routes[actor_number_];
     if(phase_!=Phase::meeting || card_phase_!=CardPhase::consent || approved_card_ ||
        pc_!=route.CardTransfer()+0x3a || row<=600 || row>=700 || !vocabulary_.HasField(row,1))
         throw std::logic_error("Invalid approved card");
+    if(locals_.size()!=4 || !seats.matches(vocabulary_.FriendCard(row)))
+        throw std::logic_error("Registered card belongs to a different participant");
+    // 8C5C4, 8C5D1, 8C5F6 and 8C619. The Windows meeting selects the
+    // seats after consent, so bind the four locals before GAME53 resumes.
+    locals_[0]={Kind::integer,int(seats.local())};
+    locals_[1]={Kind::integer,int(seats.other())};
+    locals_[2]={Kind::truth,int(share_phone)};
+    locals_[3]={Kind::integer,int(seats.peer_id()^0x08000000u)-0x08000000};
     // 8C567 has already registered the peer. The record channel replaces
     // the transport between the local phone decision and the GAME53 call.
     approved_card_=row;

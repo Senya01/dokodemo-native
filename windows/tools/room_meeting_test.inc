@@ -742,6 +742,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     run.Key(0x2000);
     bool choosing_gift=false, meeting=false, closed=false, received=false;
     int gift_seat=-1;
+    bool saw_seats=false;
     bool gift_stopped=false,offer_selected=false,offer_confirmed=false;
     unsigned gift_views=0,gift_events=0,receipt_updates=0;
     bool choosing_phone=false,share=false,unavailable=false;
@@ -919,8 +920,14 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                 received=closed=true;
                 std::cout<<"Shiritori finished, result "<<event.values.at(0).second<<", "<<played.size()
                          <<" accepted words"<<std::endl;
+            } else if (name=="meeting-card-seats") {
+                const int local=event.values.at(0).second;
+                Require(!saw_seats && meeting && !closed && mode==MeetingMode::cards &&
+                        (local==0 || local==1) && event.values.at(1).second==(local^1),
+                        "Card did not enumerate two distinct seats before its receipt");
+                saw_seats=true;
             } else if (name=="meeting-card-received") {
-                Require(side && event.values.at(0).second==601 && event.values.at(1).second==1,
+                Require(saw_seats && side && event.values.at(0).second==601 && event.values.at(1).second==1,
                         "Card was not mutually acknowledged in row 601");
                 received=closed=true;
                 std::cout<<"Received and acknowledged friend row 601"<<std::endl;

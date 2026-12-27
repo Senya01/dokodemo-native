@@ -12,7 +12,7 @@ namespace dokodemo::gameplay {
 class ShiritoriBoard {
 public:
     ShiritoriBoard(const std::filesystem::path& directory,unsigned local,
-                   const ShiritoriPlayer& own,const ShiritoriPlayer& peer);
+                   const MeetingPlayer& own,const MeetingPlayer& peer);
     void Observe(const RoomShiritori& match);
     void Advance(std::vector<RoomSound>& effects);
     bool Draw(ShiritoriState result,bool cancel,const recovered::PackageView& font,
@@ -30,7 +30,7 @@ private:
     Cb2aScene scene_;
     unsigned local_,selected_=0,remaining_=2,turns_=0,count_=0;
     std::optional<unsigned> out_;
-    std::array<ShiritoriPlayer,2> players_;
+    std::array<MeetingPlayer,2> players_;
     std::string last_;
     std::array<std::string,2> words_;
     std::array<unsigned,2> word_turns_{};

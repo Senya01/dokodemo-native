@@ -2,22 +2,22 @@
 void CheckIntroduction(const KscSaveValue& card) {
     using Intro=ShiritoriIntroduction;
     using Status=Intro::State;
-    const auto own=ShiritoriPlayer::FromCard(card);
+    const auto own=MeetingPlayer::FromCard(card);
     Require(own.has_value(),"The restored player has no Shiritori display fields");
     // Neither a private contact field nor bytes after the two strings may
     // enter this exchange. Vary them independently of the visible fields.
     auto private_card=card;
     private_card.children.at(19)={0x20000011u,{},{}};
     private_card.children.at(25)={0x50000000u,"555-0123",{}};
-    const auto local=ShiritoriPlayer::FromCard(private_card);
+    const auto local=MeetingPlayer::FromCard(private_card);
     Require(local && Identity(*local)==Identity(*own),"Private fields changed the player labels");
     for (unsigned field:{1u,21u,22u}) {
         auto missing=card;
         missing.children.at(field)={};
-        Require(!ShiritoriPlayer::FromCard(missing),"Missing identity field became a default");
+        Require(!MeetingPlayer::FromCard(missing),"Missing identity field became a default");
     }
 
-    const ShiritoriPlayer other{2,"AI","\x82\xa0\x82\xa2"};
+    const MeetingPlayer other{2,"AI","\x82\xa0\x82\xa2"};
     const std::vector<Packet> bad_versions{
         {},Play(first_word),{2},{3},Greeting(0),{0x53,0,1},{0x53,1},{0x53,1,1,0},Identity(other)};
     const std::vector<Packet> bad_players{
@@ -114,7 +114,7 @@ void CheckPeerSeals(const std::filesystem::path& install,const RetailUtilityCont
                 "Unconfirmed peer acquired a board or extra data");
         std::vector<Packet> expected{Greeting(local)};
         if (!cancel) {
-            const ShiritoriPlayer player{actor,"Guest"+std::to_string(actor),std::string(13,'A')+"\x82\xa2"};
+            const MeetingPlayer player{actor,"Guest"+std::to_string(actor),std::string(13,'A')+"\x82\xa2"};
             const auto packet=Identity(player);
             link.incoming=packet;
             run.Step();
