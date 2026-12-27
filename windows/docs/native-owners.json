@@ -241,6 +241,17 @@
     "metric": "offers",
     "minimum": 5
   },
+  "GAME50": {
+    "title": "Introduce card participants",
+    "scope": "The Windows card room builds two active seats from the owners, nicknames and actors. Ten seat assignments run in the test. No eight-player lobby is claimed.",
+    "source": "src/gameplay/room_record_exchange.cpp",
+    "function": "RoomCardSeats::Pair",
+    "expression": "participants_[first?1:0]=std::move(guest);",
+    "test": "game-record-stage",
+    "program": "post-profile-tests.exe",
+    "metric": "seat_pairs",
+    "minimum": 10
+  },
   "GAME53": {
     "title": "Display a received card",
     "scope": "The approved peer record opens the received card before the interview. The test verifies both local seats, the visit count, fields, cue and animation.",
