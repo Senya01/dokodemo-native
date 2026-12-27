@@ -171,15 +171,16 @@ LearnVisit DriveHomeOffer(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
 // Check first refusal, cancelling the keyboard and accepting the full lesson
 // for each of the two invitation pools.
 void CheckHomeOffers(const gameplay::RoomTalkState& room, const gameplay::ColdRoomActor& actor,
-                     const recovered::PackageView& font,unsigned species) {
+                     const recovered::PackageView& font,unsigned species,std::vector<unsigned short>& seen) {
     for(unsigned mode:{0u,1u}) for(unsigned branch=0;branch<3;++branch) {
         auto talk=room;
         recovered::RngNativeOwner rng;
-        const auto visits=talk_sweep::Track(talk);
+        const auto visits=talk_sweep::Track(talk,true);
         rng.ApplyInitializerTimeT32(0,2,"component first outing invitation");
         const auto id=talk.SelectHomeInvitation(mode,0,rng);
         auto body=actor;
         const auto [answers,editors,row,arrived,last]=DriveHomeOffer(talk,body,font,rng,id,branch,species);
+        RecordProgram(seen,*visits);
         std::cout<<"Trip dispatch actor "<<species<<" mode "<<mode<<" branch "<<branch
                  <<" services "<<talk_sweep::DispatchIds(visits->services,' ')<<'\n';
         std::cout<<"Offer actor "<<species<<" mode "<<mode<<" branch "<<branch<<" destination "<<id

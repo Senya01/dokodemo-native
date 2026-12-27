@@ -548,7 +548,7 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 #include "room_travel_period_test.inc"
 
 void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
-                      const recovered::PackageView& font,unsigned actor) {
+                      const recovered::PackageView& font,unsigned actor,std::vector<unsigned short>& seen) {
     const auto now=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0}));
     unsigned answers=0,cases=0,editors=0,errors=0;
     std::set<unsigned> messages;
@@ -565,6 +565,9 @@ void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRo
             Check(++cases<=131072,"Unbounded invitation answer sequence");
             auto talk=base;
             auto body=base_actor;
+            // The longest invitation branches many thousands of times.
+            // Merge each replay into a bounded map before starting the next one.
+            const auto trace=talk_sweep::Track(talk,true);
             auto played=Answers{};
             unsigned action=0,message=0,previous=0;
             bool offered=false,hidden=false,confirm=false,confirmed=false,answered=false,returned=false,timer=false;
@@ -625,6 +628,7 @@ void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRo
                 }
                 Check(timer && offered && confirmed && hidden && message && returned && played.size()>=prefix.size(),
                       "Invitation did not complete");
+                RecordProgram(seen,*trace);
             } catch(const std::exception& e) {
                 if(++errors<=12) {
                     std::cerr<<"Actor "<<actor<<" draw "<<policy<<" command "<<action
@@ -1022,21 +1026,57 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     gameplay::RoomTalkState base;
     gameplay::ColdRoomActor base_actor;
     initialize(base,base_actor,2,12);
-    if(mode=="invitation") return CheckInvitations(base,base_actor,font,species);
-    if(mode=="sleep") return CheckSleepResponses(base,base_actor,font,species);
-    if(mode=="categories") return CheckLessonChoices(base,base_actor,font,species);
-    if(mode=="capacity") return CheckVocabularyCapacity(base,base_actor,font,species);
-    if(mode=="readings") return CheckReadingRoutes(base,base_actor,font,species,game);
-    if(mode=="rumors") return CheckRumors(base,base_actor,font,species);
-    if(mode=="home-offers") {
-        CheckPlaceVisits(font,species,initialize);
-        return CheckHomeOffers(base,base_actor,font,species);
+    // Each copy shares its starting room's dispatch log. Fresh rooms created by
+    // the same test get their own log. Publish the union only after all checks.
+    using Route=roster_sweep::Profile;
+    std::vector<std::shared_ptr<const gameplay::RoomScriptVisits>> rooms;
+    const auto tracked=[&](auto& talk,auto& body,unsigned period,int hour) {
+        initialize(talk,body,period,hour);
+        rooms.push_back(talk_sweep::Track(talk,true));
+    };
+    std::vector<unsigned short> seen;
+    const auto verify=[&](Route route,auto exercise) {
+        rooms.push_back(talk_sweep::Track(base,true));
+        exercise();
+        for(const auto& log:rooms) RecordProgram(seen,*log);
+        roster_sweep::WriteCommands(seen,species,route);
+    };
+    if(mode=="guest-topics") return verify(Route::guests,[&]{
+        CheckGuestTopics(base,font,species);
+    });
+    if(mode=="earned-trips") return verify(Route::earned,[&]{
+        CheckEarnedTrips(base,font,species,tracked);
+    });
+    if(mode=="trip-series") return verify(Route::series,[&]{
+        CheckCumulativeTrips(base,base_actor,font,species,tracked);
+    });
+    if(mode=="familiar-trips") return verify(Route::familiar,[&]{
+        CheckKnownTrips(base,base_actor,font,species,tracked);
+    });
+    if(mode=="travel-periods") return verify(Route::periods,[&]{
+        CheckTravelPeriods(base,base_actor,font,species,tracked);
+    });
+    if(mode=="invitation") {
+        CheckInvitations(base,base_actor,font,species,seen);
+        return roster_sweep::WriteCommands(seen,species,Route::invite);
     }
-    if(mode=="earned-trips") return CheckEarnedTrips(base,font,species,initialize);
-    if(mode=="trip-series") return CheckCumulativeTrips(base,base_actor,font,species,initialize);
-    if(mode=="familiar-trips") return CheckKnownTrips(base,base_actor,font,species,initialize);
-    if(mode=="travel-periods") return CheckTravelPeriods(base,base_actor,font,species,initialize);
-    if(mode=="guest-topics") return CheckGuestTopics(base,font,species);
+    if(mode=="sleep") return verify(Route::sleep,[&]{
+        CheckSleepResponses(base,base_actor,font,species);
+    });
+    if(mode=="categories") return verify(Route::lessons,[&]{
+        CheckLessonChoices(base,base_actor,font,species);
+    });
+    if(mode=="readings") return verify(Route::reading,[&]{
+        CheckReadingRoutes(base,base_actor,font,species,game);
+    });
+    if(mode=="capacity") return verify(Route::capacity,[&]{
+        CheckVocabularyCapacity(base,base_actor,font,species);
+    });
+    if(mode=="home-offers") return verify(Route::places,[&]{
+        CheckPlaceVisits(font,species,tracked);
+        CheckHomeOffers(base,base_actor,font,species,seen);
+    });
+    if(mode=="rumors") return CheckRumors(base,base_actor,font,species);
     if(mode=="meetings") return CheckCompanionExchange(dir,font,species,base,base_actor);
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);

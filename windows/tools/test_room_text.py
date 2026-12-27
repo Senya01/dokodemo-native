@@ -88,11 +88,15 @@ def original_questions(data: Path, actor: int):
     return questions, code
 
 
-def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog=False):
+def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog=False, route=None):
     """Match the native dispatch PCs to decoded commands. Exclude switch data."""
     expected = (21,) if conditions else revisit_profiles(actor) if revisit else range(6)
     if catalog:
         expected = (22, 23, 24)
+    if route is not None:
+        if revisit or catalog or conditions or not 25 <= route < 36:
+            raise ValueError("Invalid route program trace")
+        expected = (route,)
     if len(traces) != len(expected):
         raise ValueError("Missing or repeated program trace")
     instructions = [r for r in code if r["opcode"] >= 0]
@@ -115,6 +119,8 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     total = sum(v.bit_count() for v in result)
     if not total:
         raise ValueError("Empty program trace")
+    if route is not None:
+        return f"route_commands actor={actor} profile={route} total={len(instructions)} seen={total} mask={result.hex()}"
     return f"direct_commands actor={actor} reports={len(traces)} total={len(instructions)} seen={total} mask={result.hex()}"
 
 
@@ -314,6 +320,14 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             for actor, line in zip(range(5), traces, strict=True):
                 _, code = original_questions(data, actor)
                 print(trace_masks(actor, code, [line], conditions=True))
+        # The order after catalog_resident follows roster_sweep::Profile.
+        routes = (guest_topics, earned_trips, trip_series, familiar_trips, travel_periods, invitation,
+                  sleep, categories, readings, capacity, home_offers)
+        for profile, actor in enumerate(routes, 25):
+            if actor is not None:
+                _, code = original_questions(data, actor)
+                # Some callers continue with a child writing to the same output stream.
+                print(trace_masks(actor, code, traces, route=profile), flush=True)
         revisit = roster_revisit is not None
         if revisit or (roster_sweep is not None and ":" not in roster_sweep):
             actor = roster_revisit if revisit else int(roster_sweep)

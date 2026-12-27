@@ -433,7 +433,8 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
 
 enum class Profile { initial, categories, pairs, traits, ratings, rated_traits,
                      roles, after_roles, mixed, after_mixed, pending, fifth, after_fifth, evening, after_evening, card,
-                     words, after_words, first_words, calendar, alternate, conditions, catalog_first, catalog_seeded, catalog_resident };
+                     words, after_words, first_words, calendar, alternate, conditions, catalog_first, catalog_seeded, catalog_resident,
+                     guests, earned, series, familiar, periods, invite, sleep, lessons, reading, capacity, places };
 
 // Branch only at observed decisions. If requested, also replay any label
 // that currently has a witness only on a retry or on a protected transfer.
