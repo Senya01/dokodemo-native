@@ -932,11 +932,21 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             measurements("game-room-vocabulary", log + "\n" + log)
 
+    def test_source_word_reading_needs_every_class_and_registration(self):
+        log = ("GAME39 kana 83 letters 52 digits 10 mark cases 2\n"
+               "Word reading normalization and conditional NJ arguments passed")
+        self.assertEqual(measurements("room_word_reading", log)["kana"], 83)
+        for token in ("kana 83", "letters 52", "digits 10", "cases 2", "NJ arguments"):
+            with self.assertRaises(ValueError):
+                measurements("room_word_reading", log.replace(token, "?"))
+
     def test_room_menu_permissions_are_per_owner(self):
-        log = ("GAME78 default 0 enabled 1 held 0 independent 1 retained 1 fallthrough 1 empty 1\n"
+        log = ("GAME0/3 scheduled handoffs 4 busy polls 68\n"
+               "GAME78 default 0 enabled 1 held 0 independent 1 retained 1 fallthrough 1 empty 1\n"
                "Room event (0,0), (12,5), GAME0/3 ordering, modal edges and Right priority passed")
         self.assertEqual(measurements("room_input_gate", log)["independent_rooms"], 2)
-        for field in ("held 0", "retained 1", "fallthrough 1", "empty 1", "GAME0/3"):
+        self.assertEqual(measurements("room_input_gate", log)["scheduled_handoffs"], 4)
+        for field in ("held 0", "retained 1", "fallthrough 1", "empty 1", "GAME0/3", "busy polls 68", "handoffs 4"):
             with self.assertRaises(ValueError):
                 measurements("room_input_gate", log.replace(field, ""))
 

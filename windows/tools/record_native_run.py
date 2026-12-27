@@ -2554,12 +2554,20 @@ def measurements(name, output):
         ], "Incomplete cold dictionary comparison")
         return {"dictionaries": 5, "initial_words": 810, "numeric_fields": 12960,
                 "text_fields": 2430, "vacant_rows": 2185}
+    if name == "room_word_reading":
+        require(output.strip().splitlines() == [
+            "GAME39 kana 83 letters 52 digits 10 mark cases 2",
+            "Word reading normalization and conditional NJ arguments passed",
+        ], "Incomplete word reading conversion")
+        return {"kana": 83, "letters": 52, "digits": 10, "mark_cases": 2}
     if name == "room_input_gate":
         require(output.strip().splitlines() == [
+            "GAME0/3 scheduled handoffs 4 busy polls 68",
             "GAME78 default 0 enabled 1 held 0 independent 1 retained 1 fallthrough 1 empty 1",
             "Room event (0,0), (12,5), GAME0/3 ordering, modal edges and Right priority passed",
         ], "Incomplete menu permission and room input checks")
-        return {"menu_permissions": 2, "independent_rooms": 2, "departed_menus": 1}
+        return {"scheduled_handoffs": 4, "busy_polls": 68, "menu_permissions": 2,
+                "independent_rooms": 2, "departed_menus": 1}
     if name == "game-actor-script-index":
         scripts = read_script_index(ROOT)
         records = [line for line in output.splitlines() if line.startswith("Script ")]

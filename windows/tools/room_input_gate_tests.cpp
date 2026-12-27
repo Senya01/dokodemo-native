@@ -44,6 +44,40 @@ void ColdRoute() {
     Check(gate,circle,open,E::ordinary);
 }
 
+// An ordinary conversation can finish on the same update as a scheduled scene.
+// RequestScheduledAction consumes the earlier finish notification without
+// letting it end the incoming scene or post a second action behind it.
+void AdjacentActions() {
+    unsigned transitions=0, busy_polls=0;
+    for(const unsigned delay : {0u,1u,7u,60u}) {
+        RoomInputGate gate;
+        gate.FinishAction(); // Completed notification predates the new player command.
+        Check(gate,circle,open,E::ordinary);
+        gate.RequestAction();
+        Check(gate,0,open,E::none);
+        Check(gate,0,open,E::none);
+        Check(gate,circle,open,E::during_action);
+        gate.FinishAction();
+        for(unsigned i=0;i<delay;++i) {
+            Check(gate,0,{true,true,true},E::none);
+            ++busy_polls;
+        }
+        gate.RequestScheduledAction();
+        Check(gate,0,open,E::none);
+        Check(gate,0,open,E::none);
+        Check(gate,circle,open,E::during_action);
+        gate.FinishAction();
+        Check(gate,0,open,E::none);
+        if(gate.room_controls_ready()) throw std::runtime_error("Released before the return phase");
+        Check(gate,0,open,E::none);
+        if(!gate.room_controls_ready()) throw std::runtime_error("Room did not regain control");
+        Check(gate,0,open,E::none);
+        Check(gate,circle,open,E::ordinary);
+        ++transitions;
+    }
+    std::cout<<"GAME0/3 scheduled handoffs "<<transitions<<" busy polls "<<busy_polls<<'\n';
+}
+
 void Eligibility() {
     RoomInputGate gate;
     gate.SetMenuEnabled(true);
@@ -223,6 +257,7 @@ int main() try {
     ColdRoute();
     Eligibility();
     PendingOrder();
+    AdjacentActions();
     MenuPermission();
     std::cout<<"Room event (0,0), (12,5), GAME0/3 ordering, modal edges and Right priority passed\n";
     return 0;

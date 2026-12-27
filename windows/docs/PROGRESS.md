@@ -1776,3 +1776,17 @@ covers 12,960 numeric and 2,430 string fields. The profile keeps its own
 rows at 0 and 600. Rows 163 through 599 remain free for lessons. This
 checks the data consumed by the Windows GAME48 client. It does not measure
 the PSP lifetime of the import buffer.
+
+## Action handoff and word readings
+
+The room input test follows GAME0 and GAME3 across four transitions to a
+scheduled action with 0, 1, 7 and 60 busy polls. A stale completion cannot
+release the new action. A fresh completion returns control through the
+normal return phase.
+
+The reading editor test covers the 83 katakana positions, 52 full-width
+letters and ten full-width digits from 14E44. It also checks leading marks
+and the callback arguments for a reading that needs word registration.
+The unusual signed full-width digit result at 14E9C is discarded by
+15054. Full-width lower-case letters use the same subtraction as capitals.
+These observations cover the editor client of the GAME39 converter.
