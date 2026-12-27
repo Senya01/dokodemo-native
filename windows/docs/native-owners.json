@@ -329,6 +329,17 @@
     "metric": "boards",
     "minimum": 2
   },
+  "GAME60": {
+    "title": "Match a meeting place",
+    "scope": "Two Windows peers must agree on both activity and venue. The loopback check covers four venues in three modes, then rejects mismatched places and activities.",
+    "source": "src/platform/room_meeting_win32.cpp",
+    "function": "Compatible",
+    "expression": "message[4]==static_cast<std::uint8_t>(place_.mode) && message[5]==place_.venue;",
+    "test": "game-network-channel",
+    "program": "room-meeting-channel-tests.exe",
+    "metric": "loopback_pairs",
+    "minimum": 12
+  },
   "GAME61": {
     "title": "Preview a card or gift",
     "scope": "The card preview opens before the interview. Two local peers check the card and the cue. Gift choices have separate event and slot checks.",
