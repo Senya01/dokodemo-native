@@ -1042,10 +1042,11 @@ def ending_measurements(name, output):
     cards = int(modes == 3)
     stages = ("farewell-cover-closed", "farewell-save-written",
               "farewell-save-acknowledged", "scheduled-farewell-complete")
-    rows = [s for s in output.splitlines() if s.startswith((*stages, "Staff ", "Endcard "))]
-    require(len(rows) == 5 * modes + cards, "Missing or duplicate ending event")
+    rows = [s for s in output.splitlines() if s.startswith((*stages, "Staff ", "Endcard ", "Extended actor "))]
+    require(len(rows) == 5 * modes + 2 * cards, "Missing or duplicate ending event")
     for mode in range(modes):
-        group = rows[5*mode:5*mode+5]
+        pos = 5 * mode + int(mode == 2)
+        group = rows[pos:pos+5]
         for index, stage in enumerate(stages):
             suffix = " update " if mode == 2 else " at update "
             match = re.fullmatch(stage + suffix + r"([1-9]\d*)", group[index])
@@ -1054,13 +1055,19 @@ def ending_measurements(name, output):
                 start = int(match[1])
             require(int(match[1]) == start + index, "Save and credit handoff skipped an update")
         require(group[-1] == f"Staff actor {actor} mode {mode} music 4 rows 166 ticks 6690 samples 6 "
-                f"last 165 hold 6597 wipe 36 title {int(mode != 2)}", "Incomplete GAME75 staff roll")
+                f"last 165 hold 6597 wipe 36 title {int(mode == 0)}", "Incomplete GAME75 staff roll")
     if cards:
+        answers = (4, 2, 6, 1, 2)[actor]
+        live = re.fullmatch(rf"Extended actor {actor} day 14 limit 24 restores 2 event 6 "
+                            rf"answers {answers} diary 1 bank (9|1[0-3]) "
+                            r"start ([1-9]\d*) menu 1 return ([1-9]\d*) title 0", rows[10])
+        require(live, "The live extension did not return to activity on day 14")
         require(rows[-1] == f"Endcard actor {actor} cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 "
                 "images 4 title 1", "Missing or incomplete extended illustration")
     return {"departures": modes, "credits": modes, "music_starts": modes,
             "scroll_frames": modes * 6690, "staff_screens": modes * 6, "closing_frames": modes * 36,
-            "illustrations": cards, "art_screens": cards * 4}
+            "live_extensions": cards, "live_answers": answers if cards else 0,
+             "illustrations": cards, "art_screens": cards * 4}
 
 
 def card_measurements(output):

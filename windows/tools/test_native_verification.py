@@ -545,7 +545,11 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             sep = " update " if mode == 2 else " at update "
             lines = [stage + sep + str(2130+i) for i, stage in enumerate(stages)]
             lines.append(f"Staff actor {actor} mode {mode} music 4 rows 166 ticks 6690 samples 6 "
-                         f"last 165 hold 6597 wipe 36 title {int(mode != 2)}")
+                         f"last 165 hold 6597 wipe 36 title {int(mode == 0)}")
+            if mode == 1:
+                lines.append(f"Extended actor {actor} day 14 limit 24 restores 2 event 6 "
+                             f"answers {(4, 2, 6, 1, 2)[actor]} diary 1 bank 13 "
+                             "start 372 menu 1 return 408 title 0")
             if mode == 2:
                 lines.append(f"Endcard actor {actor} cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 "
                              "images 4 title 1")
@@ -558,7 +562,8 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             self.assertEqual(measurements(name, log)["credits"], modes)
             self.assertEqual(measurements(name, log)["illustrations"], int(actor < 2))
             if modes == 3:
-                for key in ("Endcard actor", "cues 13 14", "images 4", "confirm 52", "closed 87", "title 0"):
+                for key in ("Endcard actor", "cues 13 14", "images 4", "confirm 52", "closed 87", "title 0",
+                            "day 14", "event 6", "diary 1", "answers ", "menu 1", "bank 13", "return 408"):
                     with self.subTest(key=key), self.assertRaises(ValueError):
                         measurements(name, log.replace(key, "missing"))
             for before, after in ((f"actor {actor}", "actor 9"), ("mode 0", "mode 2"), ("title 1", "title 0"),

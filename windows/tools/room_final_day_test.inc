@@ -100,7 +100,7 @@ struct EndCardPlayback {
 struct StaffPlayback {
     unsigned ticks=0, fades=0, starts=0, screen_checks=0;
     bool closed=false, saved=false, started=false, finished=false;
-    void Inspect(const ResumeDayRoom& run, bool epilogue=false) {
+    void Inspect(const ResumeDayRoom& run, unsigned mode=0) {
         const auto& room=run.room;
         for(const auto& evt:room.departure_events()) {
             const std::string_view name=evt.name;
@@ -117,8 +117,9 @@ struct StaffPlayback {
             } else if(name=="staff-complete") {
                 Require(started && !finished && ticks==6725 && evt.values.at(0).second==6726 &&
                         evt.values.at(1).second==165 && evt.values.at(2).second==6597 &&
-                        (epilogue || room.return_to_title_requested()),"Staff roll did not finish on the closing wipe");
-                if(epilogue) Require(!room.return_to_title_requested(),"Title skipped the extended ending illustration");
+                        (mode || room.return_to_title_requested()),"Staff roll did not finish on the closing wipe");
+                if(mode==2) Require(!room.return_to_title_requested(),"Title skipped the extended ending illustration");
+                if(mode==1) Require(!room.return_to_title_requested(),"Title interrupted the ongoing extended stay");
                 finished=true;
             }
         }
@@ -144,7 +145,7 @@ struct StaffPlayback {
         Require(closed && saved && started && finished && fades==1 && starts==1 && ticks==6726 && screen_checks==6,
                 "The title returned before the staff roll");
         std::cout<<"Staff actor "<<who<<" mode "<<mode<<" music 4 rows 166 ticks 6690 samples "
-                 <<screen_checks<<" last 165 hold 6597 wipe 36 title "<<int(mode!=2)<<"\n";
+                 <<screen_checks<<" last 165 hold 6597 wipe 36 title "<<int(mode==0)<<"\n";
     }
 };
 
@@ -189,9 +190,9 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
     unsigned return_day=0, extended_limit=0;
     std::vector<std::uint8_t> staged_diary;
     StaffPlayback credits;
-    for (unsigned update=0;update<(named?14000u:4800u)+6800u && !run.room.return_to_title_requested();++update) {
+    for (unsigned update=0;update<(named?14000u:4800u)+6800u && !credits.finished && !run.room.return_to_title_requested();++update) {
         run.Step(buttons);
-        credits.Inspect(run);
+        credits.Inspect(run,extended?1:0);
         buttons=0;
         if (robo || named) {
             const auto talk=run.room.conversation_snapshot();
@@ -255,7 +256,7 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
                                 choices==7 && effects==2 && effects_finished==2) &&
             (extended ? extended_limit==24 && !last_day_cleared && !return_day && staged_diary.empty() :
                         last_day_cleared && return_day && !staged_diary.empty()) &&
-            stage==sequence.size() && run.room.return_to_title_requested(),
+            stage==sequence.size() && credits.finished && run.room.return_to_title_requested()!=extended,
             "The farewell scene did not finish");
     credits.Complete(species,extended?1:0);
     const auto request=ReadRetailSlot(slot);
@@ -270,6 +271,71 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
                 owners.progression_words[1].children.at(0).word==original_owners.progression_words[1].children.at(0).word &&
                 SelectLoadedBootRoute(finished.profile,run.calendar)==LoadedBootRoute::resume_15,
                 "Extended slot did not preserve the new limit and room continuation");
+        const auto old_clears=run.clears;
+        constexpr unsigned answers[]{4,2,6,1,2};
+        int bank=-1;
+        unsigned reentered=0, starts=0, reply=0, accepted=0, scheduled=0, diaries=0, callbacks=0;
+        bool deadline=false;
+        for (unsigned tick=0;tick<(species>=2?8500u:3300u);++tick) {
+            run.Step(reply);
+            reply=0;
+            for(const auto& evt:run.room.departure_events()) {
+                const std::string_view name=evt.name;
+                Require(name!="staff-start" && name!="endcard-open" && name!="farewell-cover-closed",
+                        "The extension repeated a departure");
+                if(name=="extension-resumed") {
+                    Require(!tick && !reentered && unsigned(evt.values.at(0).second)==species,
+                            "Incorrect day 14 continuation");
+                    bank=evt.values.at(1).second;
+                    Require(bank>=9 && bank<=13 && run.room.new_scene_music()==bank,
+                            "The extended stay did not preload an afternoon bank");
+                    ++reentered;
+                } else if(name=="scheduled-room-event") {
+                    Require(evt.values.at(0).second==6 && evt.values.at(1).second==14,
+                            "Wrong live extended event");
+                    ++scheduled;
+                } else if(name=="scheduled-actor-command" && evt.values.at(0).second==85 && !deadline) {
+                    // Event 3 already advanced the clock from 14:53 to 14:59.
+                    Require(run.calendar[3]==14 && run.calendar[2]==59,"Unexpected extension start time");
+                    ++run.calendar[3];
+                    run.calendar[2]=5;
+                    deadline=true;
+                } else if(name=="scheduled-room-choice") {
+                    const auto count=evt.values.at(0).second;
+                    Require(count==2 || (species==2 && count==4),"Unexpected extension answer menu");
+                    ++accepted;
+                    reply=0x2000;
+                } else if(name=="return-diary-staged") {
+                    Require(!evt.text.at(0).empty(),"Empty return diary");
+                    ++diaries;
+                } else if(name=="scheduled-room-return") {
+                    Require(evt.values.at(0).second==6 && evt.values.at(1).second==14,
+                            "Wrong extension callback returned");
+                    ++callbacks;
+                }
+            }
+            if(run.room.music_requested()) ++starts;
+            Require(!run.room.return_to_title_requested() && !run.room.fade_scene_music(),
+                    "Extension returned to the title");
+            if(callbacks && run.room.activity_snapshot().started_command) break;
+        }
+        const auto activity=run.room.activity_snapshot();
+        std::cout<<"Live stay events "<<scheduled<<" answers "<<accepted<<" callbacks "<<callbacks
+                 <<" diaries "<<diaries<<" music "<<starts<<" activity "<<activity.started_command.value_or(0)<<'\n';
+        Require(reentered==1 && starts==1 && run.day==14 && run.previous==14 && run.clears==old_clears &&
+                run.restored==2 && run.scheduled==2 && scheduled==1 && accepted==answers[species] &&
+                callbacks==1 && diaries==1 && run.room.introduction_finished() &&
+                activity.inputs.scene==0 && activity.started_command,
+                "The extended room was not active on the same day");
+        run.OpenMenu();
+        run.Key(0x4000);
+        run.Until([&]{return !run.room.teaching_snapshot().menu_open &&
+            run.room.activity_snapshot().serial>activity.serial &&
+            run.room.activity_snapshot().started_command.has_value();},"No room activity after extension menu");
+        Require(ReadRetailSlot(slot)==request && run.saves==0,"Extension rewrote the day 14 save");
+        std::cout<<"Extended actor "<<species<<" day 14 limit 24 restores 2 event 6 answers "<<accepted
+                 <<" diary 1 bank "<<bank<<" start "<<*activity.started_command<<" menu 1 return "
+                 <<*run.room.activity_snapshot().started_command<<" title 0\n";
         std::cout<<"GAME75 mode 1 wrote day 14 with a 24-day limit and cold room continuation\n";
         return 0;
     }
@@ -727,7 +793,7 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
             continue;
         }
         run.Step(next);
-        credits.Inspect(run,true);
+        credits.Inspect(run,2);
         next=0;
         for (const auto& e : run.room.departure_events()) {
             const std::string_view name=e.name;

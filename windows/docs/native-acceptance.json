@@ -716,7 +716,7 @@
           "tiles": [
             "story-robo"
           ],
-          "expect": "Selected introduction, saving, penultimate day and farewell tests reach their expected returns. On the extended final day require the correct illustration, a fresh confirmation and the closing transition.",
+          "expect": "Selected introduction, saving, penultimate day and farewell tests reach their expected returns. On the extended final day require the correct illustration, a fresh confirmation and the closing transition. On accepting the extension, return to that day's room and open and close its menu before cold load.",
           "tests": [
             "game-robo-introduction",
             "game-robo-menu-save",
@@ -802,7 +802,7 @@
             "story-toro-final",
             "story-toro-extension"
           ],
-          "expect": "From a new slot reach the penultimate day and both ordinary and extended departures under controlled dates. Cold load and use Continue. Check that the farewell starts the credits, holds the last line and completes the closing wipe. On the extended final day require the correct illustration, a fresh confirmation and the closing transition.",
+          "expect": "From a new slot reach the penultimate day and both ordinary and extended departures under controlled dates. Cold load and use Continue. Check that the farewell starts the credits, holds the last line and completes the closing wipe. On the extended final day require the correct illustration, a fresh confirmation and the closing transition. On accepting the extension, return to that day's room and open and close its menu before cold load.",
           "tests": [
             "game-toro-ending",
             "game-staff-roll",

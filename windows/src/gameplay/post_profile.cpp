@@ -343,6 +343,8 @@ struct PostProfile::Data {
     bool loaded_save = false, awaiting_entrance = false, return_to_title = false;
     std::optional<RoomCredits> credits;
     std::optional<RoomEndCard> end_card;
+    std::vector<std::uint8_t> extension;
+    RoomTalkState::ScriptModuleReader module_reader;
     bool actor_departed = false;
     std::optional<unsigned> scheduled_room_event;
     std::filesystem::path game_directory;
@@ -404,7 +406,7 @@ struct PostProfile::Data {
         save_profile.StampForSave(clock);
     }
 
-    std::size_t WriteCurrentSlot() {
+    std::size_t WriteCurrentSlot(bool extend=false) {
         StageSaveHeader();
         topics.messages().PrepareUsedDescriptorsForSave(); // 8D360 -> A0F3
         topics.PrepareTopicHistoryForSave(); // 8D36B -> 1D62
@@ -415,14 +417,16 @@ struct PostProfile::Data {
         RecordTable("system-save-message-timer", owners.message_counter, {{"root",18}});
         RecordTable("system-save-used-diaries", owners.used_diaries, {{"root",21}});
         RecordTable("system-save-messages", owners.diary_staging, {{"root",26}});
-        const auto request = BuildRetailUtilityRequest(save_profile, owners.ToActorGraph(), word_entry.SaveHistory());
+        auto request = BuildRetailUtilityRequest(save_profile, owners.ToActorGraph(), word_entry.SaveHistory());
         DepartureEvent("system-save-utility", {{"bytes",int(request.size())}});
         // The full request contains the player profile. Capture its bytes only in the private save test.
         const char* capture = std::getenv("DOKODEMO_TEST_SAVE_SNAPSHOT");
         if (capture && std::string_view(capture) == "1")
             departure_events.back().text.emplace_back(request.begin(), request.end());
         WriteRetailSlot(game_directory/"savedata"/"UCJS10002000",game_directory,request);
-        return request.size();
+        const auto length=request.size();
+        if (extend) extension=std::move(request);
+        return length;
     }
 
     void SwitchTo(View target) {
@@ -698,7 +702,9 @@ void PostProfile::BindMeetingOpener(OpenRoomMeeting open) {
 }
 
 void PostProfile::BindScriptModuleReader(RoomTalkState::ScriptModuleReader reader) {
-    if (data_) data_->talk.BindScriptModuleReader(std::move(reader));
+    if (!data_) return;
+    data_->module_reader=std::move(reader);
+    data_->talk.BindScriptModuleReader(data_->module_reader);
 }
 
 void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons,std::uint32_t minute) {
@@ -802,6 +808,21 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
                        const std::array<std::uint32_t, 7> *calendar, const TitleRenderer *softkey) try {
     if (!data_ || offset > pixels * 4 || vram.size() < pixels * 10)
         return false;
+    // The GAME75 branch at 198E0 keeps the extended stay in scene 6.
+    // Re-enter from the same staging bytes we committed. A later disk
+    // change must not replace the live player's state during the credits.
+    const bool extend=data_->credits && data_->credits->done() && !data_->extension.empty();
+    if (extend) {
+        if (!rng || !calendar) throw std::runtime_error("Missing continuation calendar or RNG");
+        const auto saved=DecodeRetailUtilityRequest(data_->extension,data_->save_profile);
+        PostProfile next;
+        std::string error;
+        if (!next.Load(data_->game_directory,saved,*calendar,error))
+            throw std::runtime_error("Cannot resume the extended stay. "+error);
+        next.BindMeetingOpener(data_->open_meeting);
+        next.BindScriptModuleReader(data_->module_reader);
+        data_=std::move(next.data_);
+    }
     auto &room = *data_;
     room.music = false;
     if (calendar)
@@ -810,6 +831,11 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
     room.departure_events.clear();
     room.fade_music = false;
     room.scene_music.reset();
+    if (extend) {
+        room.scene_music=SelectFirstRoomBank(room.clock[3],room.clock[2],rng->NextC3234());
+        room.DepartureEvent("extension-resumed", {{"actor",int(room.profile->actor)},
+                            {"bank",*room.scene_music}});
+    }
     room.view_changed = false;
     std::fill_n(vram.begin() + offset, pixels * 4, 0);
     std::fill_n(vram.begin() + pixels * 8, pixels * 2, 0);
@@ -851,7 +877,7 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
         if (roll.done()) {
             room.DepartureEvent("staff-complete", {{"updates",int(roll.tick())},
                                 {"last",int(roll.first_row())},{"hold",int(roll.hold_frame())}});
-            room.return_to_title=!room.end_card;
+            room.return_to_title=!room.end_card && room.extension.empty();
         }
         return true;
     }
@@ -1008,7 +1034,7 @@ void PostProfile::Data::AdvanceFarewell() {
         break;
     case Action::write_slot:
         try {
-            const auto size=WriteCurrentSlot();
+            const auto size=WriteCurrentSlot(talk.farewell_mode()==1);
             DepartureEvent("farewell-save-written", {{"game",46},{"site",int(sites.game46)},{"bytes",int(size)}});
         } catch (const std::exception& ex) {
             throw std::runtime_error(std::string("Cannot save the farewell: ")+ex.what());
