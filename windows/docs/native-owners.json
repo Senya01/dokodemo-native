@@ -75,5 +75,16 @@
     "program": "post-profile-tests.exe",
     "metric": "placements",
     "minimum": 201
+  },
+  "GAME32": {
+    "title": "Release a room object",
+    "scope": "Putting a gift away clears the attachment and the handle. The catalogue test stores each item again after restoring its placement.",
+    "source": "src/gameplay/room_scene_models.cpp",
+    "function": "RoomSceneModels::ReleaseGift",
+    "expression": "inventory.SetPlacementWord(slot,6,0);",
+    "test": "game-gift-catalogue",
+    "program": "post-profile-tests.exe",
+    "metric": "stored",
+    "minimum": 201
   }
 }
