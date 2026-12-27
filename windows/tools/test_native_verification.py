@@ -305,6 +305,19 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_mesh_overlap_binds_every_clipped_area_and_layer(self):
+        sizes = (1179648, 1179648, 940032, 571392, 645120, 423936)
+        rows = [f"Mesh overlap region {i} pixels {n}" for i, n in enumerate(sizes)]
+        rows.append("Mesh overlap squares 1728 surfaces 6912 pixels 4939776")
+        name, log = "game-mesh-overlap", "\n".join(rows)
+        self.assertEqual(measurements(name, log)["clipped_quads"], 1152)
+        for bad in (rows[1:], rows[:-1], [*rows, rows[-1]], [*reversed(rows)]):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(bad))
+        for number in ("1728", "6912", "4939776", *map(str, sizes)):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(number, "0", 1))
+
     def test_chests_require_two_independent_lids_and_home_reset(self):
         log = """Chest control=8 visible=731 moving=4 open=1204 hidden=1
 Chest control=11 visible=448 moving=3 open=793 hidden=1

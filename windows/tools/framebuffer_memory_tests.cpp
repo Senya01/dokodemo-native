@@ -6,6 +6,7 @@
 
 #include <iostream>
 #include <stdexcept>
+#include <string_view>
 
 namespace {
 using namespace dokodemo::gameplay;
@@ -151,9 +152,15 @@ void CheckMeshSurfaces() {
     }
     std::cout << "Checked both mesh surfaces, depth, clipping, alpha and four sampler modes\n";
 }
+#include "mesh_overlap_test.inc"
 }
 
-int main() try {
+int main(int argc,char** argv) try {
+    if(argc==2 && std::string_view(argv[1])=="--overlap") {
+        CheckMeshOverlap();
+        return 0;
+    }
+    check(argc==1,"Unknown framebuffer check");
     CheckMeshSurfaces();
     using namespace dokodemo::gameplay;
     constexpr unsigned pitch = 512, origin = 64;

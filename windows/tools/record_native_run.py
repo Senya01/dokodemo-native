@@ -1013,6 +1013,17 @@ def measurements(name, output):
         return destination_shadow_measurements(output)
     if name == "game-destination-objects":
         return destination_object_measurements(output)
+    if name == "game-mesh-overlap":
+        rows = [line for line in output.splitlines() if line.startswith("Mesh overlap ")]
+        # Two buffers, nine opacities, two diagonals, four winding pairs and two submission orders.
+        variants = 2 * 9 * 2 * 4 * 2
+        regions = [visible * 64 * variants for visible in (64, 64, 51, 31, 35, 23)]
+        coverage = [f"Mesh overlap region {i} pixels {n}" for i, n in enumerate(regions)]
+        cases = variants * len(regions)
+        total = f"Mesh overlap squares {cases} surfaces {4*cases} pixels {sum(regions)}"
+        require(rows == [*coverage, total], "Incomplete clipped mesh or blending checks")
+        return {"quads": cases, "surface_comparisons": 4 * cases, "covered_pixels": sum(regions),
+                "clipped_quads": variants * 4}
     if name == "game-room-chests":
         rows = [line for line in output.splitlines() if line.startswith("Chest ")]
         require(len(rows) == 3 and rows[2] == "Chest entry=2 controls=6 clocks=2 reset=2",

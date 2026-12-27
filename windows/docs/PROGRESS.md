@@ -75,6 +75,12 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Shared mesh edges
+
+`game-mesh-overlap` draws a square as two independently submitted triangles. It varies the diagonal, vertex winding, submission order, texture alpha and render target. Two placements test pixel centres and half pixels. Four more clip each side of the screen. Every layer is compared against a rectangular fill, including the depth surface, the other buffer, retained alpha and row padding.
+
+A translucent edge used to blend twice. Clipping also rounded the same intersection differently when the two faces traversed an edge in opposite directions. The rasterizer now assigns exact ties to top and left edges, and computes clipped vertices starting at the inside endpoint. This check covers 1,728 squares and 6,912 full comparisons.
+
 ## Destination signs
 
 Rebuild your local media to get the SBD2 placement table, SGF1 index and single-character panel. The index covers 51 fonts in the existing DATA.BP. One directory maps 8,076 codes to slots. It records both block orders and supports 16?16 and 32?32 glyphs. The directory uses offsets relative to the installed archive.

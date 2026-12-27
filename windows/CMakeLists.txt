@@ -88,6 +88,7 @@ if(BUILD_TESTING)
     target_compile_definitions(framebuffer-memory-tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     target_link_libraries(framebuffer-memory-tests PRIVATE dokodemo-win32 gdi32)
     add_test(NAME game-native-framebuffer COMMAND framebuffer-memory-tests)
+    add_test(NAME game-mesh-overlap COMMAND framebuffer-memory-tests --overlap)
 
     add_executable(audio-null-queue-tests tools/audio_native_test.cpp)
     configure_cpp(audio-null-queue-tests)

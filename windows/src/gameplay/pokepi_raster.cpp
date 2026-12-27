@@ -17,6 +17,29 @@ struct Screen {
     std::array<float, 4> specular; // alpha stays zero
 };
 
+// The same sample can lie exactly on both triangles of a translucent quad.
+// Resolve near-edge samples with the top-left rule. Both triangles take their
+// edge vectors from the sample, so reversing the endpoints negates the cross
+// product even when projected coordinates are fractional.
+bool BoundaryWeights(const std::array<Screen,3>& p,int x,int y,bool reverse,float& a,float& b,float& c) {
+    const double px=x+.5, py=y+.5;
+    double sum=0;
+    double weights[3];
+    for(unsigned i=0;i<3;++i) {
+        const auto& from=p[(i+(reverse?2:1))%3];
+        const auto& to=p[(i+(reverse?1:2))%3];
+        const auto cross=(from.x-px)*(to.y-py)-(from.y-py)*(to.x-px);
+        if(cross<0 || (cross==0 && !(to.y<from.y || (to.y==from.y && to.x>from.x)))) return false;
+        weights[i]=cross;
+        sum+=cross;
+    }
+    if(sum<=0) return false;
+    a=float(weights[0]/sum);
+    b=float(weights[1]/sum);
+    c=float(weights[2]/sum);
+    return true;
+}
+
 // Title materials select linear filtering. Bilinear samples span adjacent
 // texels across an edge only for the axes marked repeat in the DVS sampler.
 struct FilterAxis {
@@ -187,16 +210,21 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
             for (const auto &b : work) {
                 const auto db = distance(b);
                 if ((da >= 0) != (db >= 0)) {
-                    const auto t = da / (da - db);
+                    // Adjacent faces traverse their common edge in opposite
+                    // directions. Always cut from the inside endpoint so both
+                    // faces receive the same boundary vertex after rounding.
+                    const Vertex& in  = da>=0 ? a : b;
+                    const Vertex& out = da>=0 ? b : a;
+                    const auto t = da>=0 ? da/(da-db) : db/(db-da);
                     Vertex cut{};
                     for (unsigned j = 0; j < 4; ++j) {
-                        cut.p[j] = a.p[j] + (b.p[j] - a.p[j]) * t;
-                        cut.color[j] = a.color[j] + (b.color[j] - a.color[j]) * t;
+                        cut.p[j] = in.p[j] + (out.p[j] - in.p[j]) * t;
+                        cut.color[j] = in.color[j] + (out.color[j] - in.color[j]) * t;
                     }
                     for (unsigned j = 0; j < 3; ++j)
-                        cut.specular[j] = a.specular[j] + (b.specular[j] - a.specular[j]) * t;
-                    cut.u = a.u + (b.u - a.u) * t;
-                    cut.v = a.v + (b.v - a.v) * t;
+                        cut.specular[j] = in.specular[j] + (out.specular[j] - in.specular[j]) * t;
+                    cut.u = in.u + (out.u - in.u) * t;
+                    cut.v = in.v + (out.v - in.v) * t;
                     next.push_back(cut);
                 }
                 if (db >= 0)
@@ -241,6 +269,10 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
         const auto top = (std::max)(0, int(std::floor((std::min)({p[0].y, p[1].y, p[2].y}))));
         const auto right = (std::min)(int(480), int(std::ceil((std::max)({p[0].x, p[1].x, p[2].x}))));
         const auto bottom = (std::min)(int(272), int(std::ceil((std::max)({p[0].y, p[1].y, p[2].y}))));
+        // Bound rounding in the two edge products and the third weight
+        // derived by subtraction. Only the fringe needs a precise edge test.
+        const auto fringe=16.f*std::numeric_limits<float>::epsilon()*
+                          float((right-left)*(bottom-top))/std::abs(area);
         for (int y = top; y < bottom; ++y) {
             int start = left, end = right;
             if constexpr (relight) {
@@ -250,11 +282,11 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
             for (int x = start; x < end; ++x) {
                 if constexpr (relight)
                     if (!mask->stencil[y*512+x]) continue;
-                const auto a = edge(p[1], p[2], float(x) + .5f, float(y) + .5f) / area;
-                const auto b = edge(p[2], p[0], float(x) + .5f, float(y) + .5f) / area;
-                const auto c = 1 - a - b;
-                if (a < 0 || b < 0 || c < 0)
-                    continue;
+                auto a = edge(p[1], p[2], float(x) + .5f, float(y) + .5f) / area;
+                auto b = edge(p[2], p[0], float(x) + .5f, float(y) + .5f) / area;
+                auto c = 1 - a - b;
+                const auto least=(std::min)((std::min)(a,b),c);
+                if (least < -fringe || (least <= fringe && !BoundaryWeights(p,x,y,area<0,a,b,c))) continue;
                 const auto denominator = a * p[0].invw + b * p[1].invw + c * p[2].invw;
                 if (denominator <= 0)
                     continue;

@@ -63,9 +63,10 @@
           "tiles": [
             "gfx-display"
           ],
-          "expect": "Tests check pixel format, stride, frame capture and GDI pixels in memory.",
+          "expect": "Check pixel format, stride, frame capture and GDI pixels in memory. Compare both surfaces and depth after each layer of shared triangles, including clipped edges.",
           "tests": [
-            "game-native-framebuffer"
+            "game-native-framebuffer",
+            "game-mesh-overlap"
           ]
         },
         {
