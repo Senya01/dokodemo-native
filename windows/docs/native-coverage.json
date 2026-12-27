@@ -714,7 +714,7 @@
           "id": "words-nj-wide",
           "status": "basic",
           "title": "Expanded NJ lookup and persistent history",
-          "detail": "Hiragana queries up to eight characters search 57,718 entries using NJCON grammar. History survives save and reload. Full PSP ranking, NJYOMI and multi-block entries remain open.",
+          "detail": "Up to eight kana, 57,718 stems and 1,530 prediction records. Multi-page words and prolonged vowels survive selection and history reload. Full ranking and NJYOMI remain open.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_word_conversion.cpp",

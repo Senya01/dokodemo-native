@@ -1038,6 +1038,23 @@ def measurements(name, output):
         require(rows == [*corner, done, *corner, "Command 539 stopped at 2600,2300", done],
                 "Missing obstacle detour at the corner or after the following activity")
         return {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539}
+    if name == "game-word-long-history":
+        rows = [s for s in output.splitlines() if s.startswith(("Input ", "Learn bytes ", "Prediction ", "Capacity "))]
+        expected = ["Input preview 2 expanded 7 committed 7 frames 3 ink 212 212"]
+        expected.extend(f"Input units {n} bytes {4*n} cancel 1 commit 1 restore 1" for n in (6, 7, 8))
+        expected.extend(["Input spelling 16 reading 16 user 1 duplicate 0",
+                         "Prediction records 1530 readings 1414 rows 2055 prolonged 46 continuation 1"])
+        retired = 0
+        for size in (27, 28, 58, 59, 80, 32):
+            pages = (size + 4 + 30) // 31
+            retired += pages
+            expected.append(f"Learn bytes {size} slots {pages} retired {retired}")
+        max_bytes = 4 + 961*33 + 100*86
+        expected.append(f"Capacity learned 961 user 100 bytes {max_bytes} limits 40 40")
+        require(rows == expected, "Missing extended keyboard, predictive dictionary or capacity result")
+        return {"predictions": 1530, "readings": 1414, "suggestions": 2055, "prolonged_readings": 46,
+                "keyboard_frames": 3, "committed_ink": 212, "long_inputs": 3,
+                "learning_pages": 961, "registrations": 100, "retired": retired, "max_history": max_bytes}
     if name == "game-scene-layers":
         return layer_measurements(output)
     if name == "game-destination-signs":

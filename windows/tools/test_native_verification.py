@@ -305,6 +305,25 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_long_history_requires_all_pages_and_native_confirmations(self):
+        rows = ["Input preview 2 expanded 7 committed 7 frames 3 ink 212 212"]
+        rows.extend(f"Input units {n} bytes {4*n} cancel 1 commit 1 restore 1" for n in (6, 7, 8))
+        rows.extend(["Input spelling 16 reading 16 user 1 duplicate 0",
+                     "Prediction records 1530 readings 1414 rows 2055 prolonged 46 continuation 1"])
+        for size, slots, count in ((27,1,1), (28,2,3), (58,2,5), (59,3,8), (80,3,11), (32,2,13)):
+            rows.append(f"Learn bytes {size} slots {slots} retired {count}")
+        rows.append("Capacity learned 961 user 100 bytes 40317 limits 40 40")
+        name, log = "game-word-long-history", "\n".join(rows)
+        metrics = measurements(name, log)
+        self.assertEqual((metrics["readings"], metrics["retired"], metrics["max_history"]), (1414, 13, 40317))
+        for bad in (rows[1:], rows[:-1], [*rows, rows[-1]], rows[:1]+rows[3:]):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(bad))
+        for src in ("212", "1530", "1414", "2055", "46", "retired 11", "bytes 59",
+                    "commit 1", "user 1", "duplicate 0", "restore 1", "961", "40317"):
+            with self.subTest(field=src), self.assertRaises(ValueError):
+                measurements(name, log.replace(src, "0", 1))
+
     def test_scene_layers_bind_every_period_and_each_depth_class(self):
         rows = []
         for season in range(7):

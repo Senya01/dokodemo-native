@@ -8,26 +8,44 @@ def number(data, offset, size):
     return int.from_bytes(data[offset:offset+size], "big")
 
 
-def learned_prefix(data, key, single_block_only=False):
-    index, area, count, capacity, stride = struct.unpack_from(">5I",data,0x1c)
-    # 9C440 translates sorted lookup entries to ring slots. 9C4A4
-    # compares the wrapped slot rank to return matches in recency order.
-    cursor = number(data,0x32,2)
-    eligible = []
+def learned_rows(data):
+    """Read the prediction ring in recency order, including wrapped continuations."""
+    require(len(data) >= 0x38, "Truncated NJLEARN header")
+    index, area, count, capacity, stride = struct.unpack_from(">5I", data, 0x1c)
+    cursor = number(data, 0x32, 2)
+    require(0 < capacity and count <= capacity and cursor < capacity and stride == 32 and
+            0x38 <= index and index + count*2 <= area and area + capacity*stride <= len(data)-4,
+            "Invalid NJLEARN ring")
+    occupied = set()
+    rows = []
     for i in range(count):
-        slot = number(data,index+2*i,2)
-        require(slot<capacity, "NJLEARN invalid slot")
-        p = area+slot*stride
-        a, b = number(data,p+1,2), number(data,p+3,2)
-        nr, nw = a&127, b&127
-        reading = data[p+5:p+5+nr]
-        if reading.startswith(key):
-            if single_block_only and 5+nr+nw>stride:
-                continue
-            require(5+nr+nw<=stride,"Selected NJLEARN word spans multiple blocks")
-            written = data[p+5+nr:p+5+nr+nw] or reading
-            eligible.append((slot+(capacity if slot<cursor else 0),a>>7,b>>7,reading,written))
-    return [row[1:] for row in sorted(eligible,reverse=True)]
+        slot = number(data, index+2*i, 2)
+        require(slot < capacity and slot not in occupied, "Invalid NJLEARN record")
+        p = area + slot*stride
+        require(data[p] == 1, "Missing NJLEARN stem header")
+        occupied.add(slot)
+        left, right = number(data, p+1, 2), number(data, p+3, 2)
+        nr, nw = left & 127, right & 127
+        require(0 < nr <= 40 and nw <= 40, "Invalid NJLEARN field length")
+        # 9F6A0 leaves the first byte of every continuation clear. A
+        # two-byte character can straddle the last and first data bytes.
+        payload = bytearray(data[p+5:p+stride])
+        page = slot
+        while len(payload) < nr+nw:
+            page = (page+1) % capacity
+            q = area + page*stride
+            require(page not in occupied and data[q] == 0, "Overlapping NJLEARN continuation")
+            occupied.add(page)
+            payload.extend(data[q+1:q+stride])
+        reading = bytes(payload[:nr])
+        written = bytes(payload[nr:nr+nw]) or reading
+        rows.append(((slot-cursor) % capacity, left >> 7, right >> 7, reading, written))
+    return [row[1:] for row in sorted(rows, reverse=True)]
+
+
+def learned_prefix(data, key):
+    # 9C440 translates lookup entries to slots before recency ranking.
+    return [row for row in learned_rows(data) if row[2].startswith(key)]
 
 
 def katakana(key):

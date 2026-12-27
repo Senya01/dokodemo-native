@@ -4,7 +4,7 @@ import struct
 from itertools import chain
 
 from iso_reader import Region, require
-from room_word_na_dictionary import all_stems, encode_groups, learned_prefix, project_queries
+from room_word_na_dictionary import all_stems, encode_groups, learned_rows, number, project_queries
 
 
 def project_word_keys(members):
@@ -22,17 +22,8 @@ def project_word_keys(members):
             continue
         if kind==0x20001:
             # 9C310/9CE08 compare indexed readings in the fixed-width record ring.
-            index, top = u32(0x1c), u32(0x20)
-            count, capacity, stride = u32(0x24), u32(0x28), u32(0x2c)
-            require(count<=capacity and stride==32 and index+count*2<=top and
-                    top+capacity*stride<=len(b)-4, "Invalid NJLEARN ring")
-            for i in range(count):
-                slot=u16(index+2*i)
-                require(slot<capacity, "Invalid NJLEARN entry index")
-                entry=top+slot*stride
-                if b[entry+5]:
-                    lead=b[entry+5]
-                    blocked.add(u16(entry+5) if lead>=128 else lead)
+            for _, _, reading, _ in learned_rows(b):
+                blocked.add(number(reading, 0, 2 if reading[0] >= 128 else 1))
             continue
         header = 0x1c if kind==0x10000 else 0x28
         table, count, width = u32(header),u16(header+4),u16(header+6)
@@ -63,7 +54,7 @@ def project_lexicon(members):
     # The room editor admits at most eight kana per composition.
     stems = list(chain.from_iterable(all_stems(members[name], 8)
                 for name in ("NJBASE", "NJFZK", "NJTAN", "CUSTOM")))
-    predictions = learned_prefix(members["NJLEARN"], b"", single_block_only=True)
+    predictions = learned_rows(members["NJLEARN"])
     header = struct.pack("<4s6HII", b"NJL1", left, right, start, end, raw_left, raw_right,
                          len(stems), len(predictions))
     rows = bytearray()

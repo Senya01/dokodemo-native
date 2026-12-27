@@ -75,6 +75,16 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Longer words and conversion history
+
+The learning bank uses a five-byte header in each 32-byte first page and one byte in each continuation. The registration bank has 100 independent 85-byte records. The native history extension still uses two counts and length-prefixed fields. It accepts both the earlier one-page saves and records with up to 40 bytes per field. Eviction removes whole learned records until the new selection fits. Registration remains separate.
+
+`game-word-long-history` checks six-, seven- and eight-kana inputs on the room keyboard, including cancel, select and reopening a saved query. A two-kana prefix now brings back the seven-kana prediction whose final character straddles two pages. Three software frames check preview, selection and acceptance. The test compares the 212 fully covered glyph pixels in each of the selected and committed words.
+
+The shipped prediction bank contains 1,530 records with 1,414 distinct full readings. The test checks the first nine distinct prediction spellings where available, including both grammatical classes and longer words beginning with the query. This gives 2,055 candidate comparisons. An independent local check submitted the same 1,414 readings to the original lookup routine. The first 2,055 predicted rows agreed on both strings, order and classes. Later results from other dictionary sources can still differ.
+
+A capacity test fills both banks, restores a 40,317-byte history through the native utility buffer, and checks retirement at the 27/28 and 58/59 byte boundaries. This uses a minimal actor graph in memory. The five companion tests exercise regular reading corrections through System saves independently. `game-prediction-ring` also checks an artificial three-page record that wraps from the last slot to the first, plus malformed lengths, indexes and overlaps.
+
 ## Scene layers
 
 Run `game-scene-layers` on a Release build with the game media. It draws home and all 19 travel scenes through the software renderer. Six periods and seven seasonal lighting tracks give 840 samples. The companion varies across the samples.

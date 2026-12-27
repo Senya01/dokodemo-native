@@ -313,6 +313,12 @@ if(BUILD_TESTING)
         add_test(NAME game-word-conversion-history COMMAND room-conversion-history-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}/assets/game/post-profile")
 
+        add_test(NAME game-prediction-ring COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_prediction_ring.py")
+        add_test(NAME game-word-long-history COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+            "$<TARGET_FILE:room-conversion-history-tests>" --title)
+
         add_executable(room-talk-state-tests tools/room_talk_state_tests.cpp tools/room_topic_flag_tests.cpp
             tools/room_friends_tests.cpp tools/room_friends_exchange_tests.cpp tools/room_talk_roster_tests.cpp)
         configure_cpp(room-talk-state-tests)

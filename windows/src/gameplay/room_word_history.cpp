@@ -3,16 +3,19 @@
 
 namespace dokodemo::gameplay {
 namespace {
-// NJDC 80020000 initialized by 989E8: 961 slots of 32 bytes with a
-// five-byte stem header. Every candidate in the one-key projection fits one.
-constexpr std::size_t learning_slots=961, registration_slots=100;
+// 9EFF8 writes the five-byte row header, then 9F6A0 copies the two
+// fields across page boundaries. Each continuation reserves one byte.
+std::size_t LearningPages(std::size_t bytes) {
+    return bytes<=27 ? 1 : 1 + (bytes-27+30)/31;
+}
 bool Same(const RoomNjCandidate& a,const RoomNjCandidate& b) {
     return a.written==b.written && a.reading==b.reading;
 }
 
 std::optional<RoomNjCandidate> JoinedPrefix(const RoomNjCandidate& head,std::string_view query,
                                              const RoomNjSuffix& suffix) {
-    if(head.reading!=query.substr(0,2)) return {};
+    if(query.size()<2 || head.reading!=query.substr(0,2) ||
+       head.written.size()+query.size()-2>RoomWordHistory::field_bytes) return {};
     const auto end=suffix.resulting_class.find(head.right_pos);
     if(end==suffix.resulting_class.end()) return {};
     return RoomNjCandidate{std::string(query),head.written+std::string(query.substr(2)),head.left_pos,end->second};
@@ -49,14 +52,20 @@ std::optional<RoomNjCandidate> FirstResult(std::string_view query,const RoomNjSu
 }
 bool RoomWordHistory::Learn(const RoomNjCandidate& selected) {
     if(selected.reading.empty() || selected.written.empty() ||
-       selected.reading.size()+selected.written.size()>27) return false;
+       selected.reading.size()>field_bytes || selected.written.size()>field_bytes) return false;
     auto entry=selected;
     // 9FC44..9FD54 remap NJCON's single-kanji classes (fields 4/5)
     // to the learned noun classes (fields 10/11) from this game's NJCON.
     if(entry.left_pos==186) entry.left_pos=190;
     if(entry.right_pos==32) entry.right_pos=37;
-    if(learned_.size()==learning_slots) learned_.erase(learned_.begin());
+    const auto pages=LearningPages(entry.reading.size()+entry.written.size());
+    while(pages_used_+pages>learning_slots) {
+        const auto& oldest=learned_.front();
+        pages_used_-=LearningPages(oldest.reading.size()+oldest.written.size());
+        learned_.erase(learned_.begin());
+    }
     learned_.push_back(std::move(entry));
+    pages_used_+=pages;
     return true;
 }
 
@@ -110,10 +119,10 @@ bool RoomWordHistory::Restore(const std::vector<std::uint8_t>& data) {
     };
     RoomWordHistory restored;
     std::size_t at=0;
-    auto read_bank=[&](std::vector<RoomNjCandidate>& bank,std::size_t limit) {
+    auto read_bank=[&](std::vector<RoomNjCandidate>& bank,bool learning) {
         if(data.size()-at<2) return false;
         const std::size_t count=data[at]+256u*data[at+1];
-        if(count>limit) return false;
+        if(count>(learning?learning_slots:registration_slots)) return false;
         at+=2;
         bank.reserve(count);
         for(std::size_t i=0;i<count;++i) {
@@ -122,7 +131,11 @@ bool RoomWordHistory::Restore(const std::vector<std::uint8_t>& data) {
             const std::size_t reading=data[at+4],writing=data[at+5];
             at+=6;
             if(!left || left>511 || !right || right>511 || !reading || !writing ||
-               reading+writing>27 || reading+writing>data.size()-at) return false;
+               reading>field_bytes || writing>field_bytes || reading+writing>data.size()-at) return false;
+            if(learning) {
+                restored.pages_used_+=LearningPages(reading+writing);
+                if(restored.pages_used_>learning_slots) return false;
+            }
             const auto* text=reinterpret_cast<const char*>(data.data()+at);
             const std::string_view r(text,reading), w(text+reading,writing);
             if(!text_ok(r) || !text_ok(w)) return false;
@@ -131,7 +144,7 @@ bool RoomWordHistory::Restore(const std::vector<std::uint8_t>& data) {
         }
         return true;
     };
-    if(!read_bank(restored.learned_,learning_slots) || !read_bank(restored.registered_,registration_slots) ||
+    if(!read_bank(restored.learned_,true) || !read_bank(restored.registered_,false) ||
        at!=data.size()) return false;
     *this=std::move(restored);
     return true;

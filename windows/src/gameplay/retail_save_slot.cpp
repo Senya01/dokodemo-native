@@ -1,6 +1,7 @@
 #include "retail_save_slot.h"
 #include "retail_savedata_envelope.h"
 #include "profile_date.h"
+#include "room_word_history.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -13,7 +14,7 @@ namespace dokodemo::gameplay {
 namespace {
 constexpr std::string_view history_magic="DOKONJ01";
 constexpr std::size_t history_footer_size=history_magic.size()+4;
-constexpr std::size_t max_history_size=36*1024;
+constexpr std::size_t max_history_size=RoomWordHistory::max_saved_bytes;
 
 // 13E68 and 14334, for valid RTC calendar words. 14334 subtracts the
 // individual dates in a 32-bit register, including the sub-second field.

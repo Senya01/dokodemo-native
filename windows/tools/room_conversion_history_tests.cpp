@@ -1,4 +1,11 @@
 #include "core_hash.h"
+#include "gameplay/room_word_entry.h"
+#include "gameplay/title_renderer.h"
+#include "test_font.h"
+#include "gameplay/retail_save_slot.h"
+#include <algorithm>
+#include <array>
+#include <fstream>
 #include "gameplay/room_word_conversion.h"
 
 #include <iostream>
@@ -74,7 +81,10 @@ void learn(const RoomWordConversion& cold, unsigned index, unsigned alternative,
 }
 }
 
+#include "room_long_history_test.inc"
+
 int main(int argc, char** argv) try {
+    if(argc==3) return long_history::Run(argv[1],argv[2]);
     check(argc==2,"Supply the local post-profile assets");
     RoomWordConversion cold;
     Text error;

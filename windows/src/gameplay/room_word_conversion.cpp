@@ -95,11 +95,11 @@ bool ReadSuffix(std::istream& input, const std::string& query, RoomNjSuffix& suf
     }
     return true;
 }
-bool Hiragana(std::string_view text) {
+bool IsKanaReading(std::string_view text) {
     if(text.empty() || text.size()%2) return false;
     for(std::size_t at=0;at<text.size();) {
         const auto glyph=Unit(text,at);
-        if(glyph<0x829f || glyph>0x82f1) return false;
+        if(glyph!=0x815b && (glyph<0x829f || glyph>0x82f1)) return false;
     }
     return true;
 }
@@ -109,7 +109,8 @@ std::string Katakana(std::string_view reading) {
     written.reserve(reading.size());
     for(std::size_t at=0;at<reading.size();) {
         const auto glyph=Unit(reading,at);
-        const auto mapped=glyph+(glyph<0x82de?0xa1:0xa2);
+        // 9AF04 copies the prolonged sound mark unchanged.
+        const auto mapped=glyph==0x815b ? glyph : glyph+(glyph<0x82de?0xa1:0xa2);
         written.push_back(static_cast<char>(mapped>>8));
         written.push_back(static_cast<char>(mapped&255));
     }
@@ -229,7 +230,7 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
 std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::LookupKana(
         std::string_view query) const {
     constexpr unsigned max_units=8;
-    if(lexicon_.stems.empty() || query.size()>2*max_units || !Hiragana(query)) return std::nullopt;
+    if(lexicon_.stems.empty() || query.size()>2*max_units || !IsKanaReading(query)) return std::nullopt;
 
     struct Path {
         std::string written;
@@ -273,9 +274,7 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
                                    !lexicon_.Allows(form.left_pos,lexicon_.initial_class))) continue;
                     for(const auto& path:paths) {
                         const auto length=path.written.size()+form.written.size();
-                        // The learned bank has one 27-byte payload per entry
-                        // in this implementation. Don't offer an inert choice.
-                        if(length+query.size()>27) continue;
+                        if(length>RoomWordHistory::field_bytes) continue;
                         const unsigned first=start ? path.first_class : form.left_pos;
                         keep_best(ending_at[end][form.right_pos],
                                   {path.written+form.written,first,path.parts+1,path.grade+stem.grade,
@@ -301,10 +300,8 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
             return form.written==entry.path.written;
         })) forms.push_back({std::string(query),std::move(entry.path.written),entry.path.first_class,entry.last});
     }
-    if(query.size()*2<=27) {
-        forms.push_back({std::string(query),std::string(query),lexicon_.raw_left,lexicon_.raw_right});
-        forms.push_back({std::string(query),Katakana(query),lexicon_.raw_left,lexicon_.raw_right});
-    }
+    forms.push_back({std::string(query),std::string(query),lexicon_.raw_left,lexicon_.raw_right});
+    forms.push_back({std::string(query),Katakana(query),lexicon_.raw_left,lexicon_.raw_right});
 
     std::vector<Candidate> predictions;
     for(const auto& row:lexicon_.predictions) {
@@ -317,7 +314,7 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
 
 bool RoomWordConversion::FinishWord(std::string_view written,std::string& reading) {
     return FinishWordReading(written,reading,[&](std::string_view r,std::string_view w){
-        if(r.size()+w.size()>27) return false; // Multi-slot NJ bank writes.
+        if(r.size()>RoomWordHistory::field_bytes || w.size()>RoomWordHistory::field_bytes) return false;
         history_.Register(r,w); // 20260 ignores the NJ status, including duplicates.
         return true;
     });

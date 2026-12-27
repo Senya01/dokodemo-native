@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -31,6 +32,13 @@ struct RoomNjSuffix {
 // Its destructor 1FAA4 -> 98990 releases the banks at owner+8C70.
 class RoomWordHistory {
 public:
+    // BOOT 989E8 / 99694 sets aside 62 bytes per bank and a two-byte
+    // index per slot. Learning uses 32-byte pages, registration uses 85.
+    static constexpr std::size_t field_bytes=40;
+    static constexpr std::size_t learning_slots=(0x8000-62)/(32+2);
+    static constexpr std::size_t registration_slots=(0x223a-62)/(85+2);
+    // Two counts and six bytes per row in the native save extension.
+    static constexpr std::size_t max_saved_bytes=4+learning_slots*(6+27)+registration_slots*(6+2*field_bytes);
     bool Learn(const RoomNjCandidate& selected);
     bool Register(std::string_view reading, std::string_view written);
     std::vector<std::uint8_t> Save() const;
@@ -41,5 +49,6 @@ public:
                                          const RoomNjSuffix& suffix = {}) const;
 private:
     std::vector<RoomNjCandidate> learned_, registered_;
+    std::size_t pages_used_=0;
 };
 }
