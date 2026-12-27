@@ -333,8 +333,7 @@ void RoomActivityPhase::PrepareControl(std::uint32_t now, const RoomActivityFram
         if (f.lamp==wanted_lamp_) return CheckRest(now,f,rng);
         return RequestControl(wanted_lamp_ ? 153 : 154,wanted_lamp_ ? 0x8d851 : 0x8d85d);
     case Control::long_action:
-        // In the wide home room CT2871 is already 0, so 206D(0,true)
-        // returns before GAME80. The caller waits for the real ASC.
+        // The room applies 137F9's 206D(0,true) before requesting ASC162.
         return RequestControl(162,0x13801);
     case Control::short_action:
         // G9692 has the two checked entries in this order.

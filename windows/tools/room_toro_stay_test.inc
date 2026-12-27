@@ -1,4 +1,5 @@
 #include "room_session_controls.inc"
+#include "room_sender_camera_test.inc"
 
 void SaveLinkedFirstDay(const std::filesystem::path& install, std::uint8_t day=3) {
     using namespace dokodemo::gameplay;
@@ -313,6 +314,7 @@ void CheckLinkedReplacement(const std::filesystem::path& install, unsigned actor
 int CheckToroLinkedStay(const std::filesystem::path& install) {
     namespace fs=std::filesystem;
     SaveLinkedFirstDay(install);
+    CheckSenderCamera(install,install/"savedata"/"UCJS10002000",false);
     AdvanceLinkedToroDays(install,1,12);
     const auto checkpoint=install/"savedata"/"UCJS10002000";
     CheckPenultimateSlot(install,checkpoint,false,true);
@@ -344,5 +346,7 @@ int CheckToroLinkedStay(const std::filesystem::path& install) {
     std::cout<<"Linked extended ending completed and cold Continue returned to the empty room\n";
     CheckLinkedReplacement(ordinary,0);
     CheckLinkedReplacement(last,1);
+    CheckSenderCamera(ordinary,ordinary/"savedata"/"UCJS10002000",true);
+    CheckSenderCamera(last,last/"savedata"/"UCJS10002000",true);
     return 0;
 }

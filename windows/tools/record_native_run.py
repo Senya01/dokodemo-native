@@ -1619,6 +1619,18 @@ def ending_measurements(name, output):
             "After departure sender 0 replacement 1 new name 1 retained 1 day 1 saves 1"],
             "Missing a letter-sender question or the newly saved stay")
         replacements = {"new_stays": 2, "sender_retained": 2, "intro_replies": 3 + int(second)}
+        views = [s for s in output.splitlines() if s.startswith("Sender camera ")]
+        require(len(views) == 3 and views[0] ==
+                "Sender camera actor 0 sender -1 changed 0 held 0 restored 0 menu 0 contacts 0 manual 0 saves 0",
+                "The first resident must keep the original camera")
+        for actor, view in enumerate(views[1:]):
+            marks = re.fullmatch(rf"Sender camera actor {actor} sender 0 changed (\d+) held (\d+) "
+                                 r"restored 0 menu 0 contacts 1 manual 5 saves 0", view)
+            require(marks and all(4800 < int(n) <= 480 * 272 for n in marks.groups()),
+                    "Missing a visible camera toggle, held view or clean return")
+        require(output.index(views[0]) < output.index(followups[0]) and
+                output.index(followups[-1]) < output.index(views[1]), "Camera checks crossed a replacement")
+        replacements.update(camera_profiles=len(views), follow_views=2, camera_returns=2)
     else:
         replacements = {}
     return {**replacements, "departures": modes, "credits": modes, "music_starts": modes,

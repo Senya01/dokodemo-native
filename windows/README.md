@@ -4,6 +4,13 @@ This source tree builds the standalone native Windows game, `dokodemo-game.exe`.
 
 The room KSC component tests use the local-table projection generated from your own media. Regenerate older prepared packages to add the new projection.
 
+## Room camera
+
+After a previous resident has left a letter, press **R** or the right shoulder
+button during free play at home to follow your companion. Press it again for
+the wide view. A conversation returns to the wide view. The camera button
+has no effect in the first stay or while a menu is active.
+
 ## Build
 
 Install Visual Studio 2022 with Desktop development with C++, a Windows SDK, CMake 3.21 or newer, and Python 3.10 or newer. Run these commands from this directory.

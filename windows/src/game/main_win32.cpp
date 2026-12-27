@@ -423,6 +423,7 @@ uint32_t KeyButton(WPARAM key) {
     case VK_SPACE: return 0x0008; // PSP Start
     case VK_TAB: return 0x8000; // PSP Square
     case 'T': return 0x1000; // PSP Triangle
+    case 'R': return 0x0200; // PSP right shoulder
     default: return 0;
     }
 }

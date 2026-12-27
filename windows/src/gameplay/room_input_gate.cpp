@@ -7,6 +7,9 @@ RoomInputEvent RoomInputGate::Step(std::uint32_t buttons, const RoomInputFrame& 
     constexpr std::uint32_t circle = 0x2000, right = 0x20;
     const auto pressed = buttons & ~previous_;
     previous_ = buttons;
+    // BOOT 23AAC..23AE4 posts (12,4) on a fresh right shoulder press
+    // after the other four button events. It does not own the action gate.
+    camera_requested_ = false;
 
     switch (phase_) {
     case Phase::room: // BOOT 23B24/23BD8
@@ -16,6 +19,7 @@ RoomInputEvent RoomInputGate::Step(std::uint32_t buttons, const RoomInputFrame& 
                 phase_ = Phase::menu;
                 return RoomInputEvent::menu;
             }
+            camera_requested_ = frame.actor_present && (pressed & 0x0200u) && !(pressed & 0xd100u);
             if ((pressed & circle) && frame.actor_present) {
                 // 23C6C clears both pending flags before posting event (0,0).
                 request9_ = request8_ = false;

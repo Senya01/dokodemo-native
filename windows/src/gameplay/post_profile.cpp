@@ -150,10 +150,32 @@ Matrix RoomCamera(float x, float z, float fov) {
 struct RoomCameraState {
     float x = 0, z = 980, fov = 30;
     float from_x = 0, from_z = 0, from_fov = 0, target_fov = 0, ratio = 0;
-    enum class Mode { wide, approaching, close, retreating };
+    enum class Mode { wide, approaching, close, retreating, following };
     Mode mode = Mode::wide;
     float wide_target_x = 0;
     bool paired = false;
+    // CT2871/2925/2585/246B/2501 is independent of GAME44's dialogue view.
+    bool follow = false, first_sample = false;
+    unsigned room_motion = 0;
+
+    void SetFollow(bool active) {
+        if (active == follow) return; // NEKO 206D, ROBO 206E, others 2083.
+        follow = active;
+        // GAME80 at 1D328 calls 8794 or 87C0. Both restart tracking at
+        // full weight (8110). The actor target is 600 high (94DC).
+        first_sample = true;
+        paired = false;
+        mode = active ? Mode::following : Mode::wide;
+        fov = active ? 18.f : 30.f;
+        z = active ? 600.f : 980.f;
+    }
+
+    static float HorizontalTarget(float position, bool away, float padding) {
+        // 82A8 and 8650 select DATA+D30, D38 or D40.
+        if (away) return std::clamp(position,-2500.f-padding,2500.f+padding);
+        if (position>3700.f) return std::clamp(position,3700.f-padding,4500.f+padding);
+        return std::clamp(position,-950.f-padding,950.f+padding);
+    }
 
     static float FovForY(float y) {
         // 79D8 chooses between the four entries of this actor's PH1 curve.
@@ -172,9 +194,14 @@ struct RoomCameraState {
         return 30.f;
     }
 
-    void Move(const std::array<float, 2> &point, bool request, bool return_wide = false,
-              bool pair_request = false) {
+    void Move(const std::array<float, 2> &point, bool request, bool return_wide,
+              bool pair_request, bool away) {
+        const bool snap = first_sample;
+        first_sample = false;
         if (return_wide && (mode == Mode::approaching || mode == Mode::close)) {
+            // 2989 calls 206D(0,false). Clear only the script toggle so
+            // GAME44(0) can finish its normal animated return.
+            follow = false;
             // 234F8 -> 7844 records the current pose and samples the
             // wide horizontal clamp once before reversing the interpolation.
             from_fov = fov;
@@ -184,7 +211,7 @@ struct RoomCameraState {
             ratio = 1.f;
             mode = Mode::retreating;
         }
-        if (pair_request || (request && mode == Mode::wide)) {
+        if (pair_request || (request && (mode == Mode::wide || mode == Mode::following))) {
             // GAME44(1) -> 2352C -> 7844 captures the existing wide camera.
             from_x = x;
             from_z = z;
@@ -196,8 +223,17 @@ struct RoomCameraState {
             ratio = 0;
             mode = Mode::approaching;
         }
-        if (mode == Mode::wide) {
-            x = std::nearbyint(.95f * x + .05f * std::clamp(point[0], -950.f, 950.f));
+        if (mode == Mode::following) {
+            // 86B4..8740 uses abs, sqrt and floor to expand the bounds
+            // by the difference in half-angle roots, in tenths of a unit.
+            constexpr float pi = 3.14159265358979323846f;
+            const float padding = .1f*std::floor(10.f*(4400.f*std::sqrt(pi/12.f) -
+                                                        4400.f*std::sqrt(fov*pi/180.f*.5f)));
+            const float target = HorizontalTarget(point[0],away,padding);
+            x = std::floor(snap ? target : .95f*x + .05f*target); // 8578..8624
+        } else if (mode == Mode::wide) {
+            x = snap ? std::floor(HorizontalTarget(point[0],away,0.f))
+                     : std::nearbyint(.95f * x + .05f * std::clamp(point[0], -950.f, 950.f));
         } else if (mode == Mode::approaching) {
             // 7FCC samples 4308 with zero endpoint tangents, then advances
             // by 1/(D98D0 * (60 / source tick scalar 2)).
@@ -1258,6 +1294,7 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
     light_time = clock[3]*216000 + clock[2]*3600 + clock[1]*60;
     motion_effects.Clear();
     scene = *request;
+    camera.SetFollow(false); // 126DB, 13122, 12CFA, 13762, 1326D, on both scene transfers.
     if(!scene && (talk.card_award_returning() || flow.topic_pc==outing_gift_entries.at(profile->actor))) {
         secondary_visible=false;
         secondary_actor.reset();
@@ -1336,6 +1373,11 @@ void PostProfile::Data::AdvanceRoomActivity(uint32_t minute, unsigned period, re
     }
     if (activity.interrupt_requested() && !actor.InterruptCommand()) activity.RefuseControl();
     if (const auto command=activity.control_command()) {
+        // 1346F records CT3DF7 before issuing the command. Direct posture
+        // and switch requests bypass this routine and leave it unchanged.
+        if (*command==162) camera.SetFollow(false); // 137F9
+        if ((*command>=157 && *command<=162) || *command==168 || *command==171 ||
+            (*command>=178 && *command<=185)) camera.room_motion=*command;
         if (!actor.RequestRoomControl(*command)) activity.RefuseControl();
         else DepartureEvent("room-control-request",{{"command",int(*command)}});
     }
@@ -1350,6 +1392,7 @@ void PostProfile::Data::AdvanceRoomActivity(uint32_t minute, unsigned period, re
                                        int(actor.source_field50()), int(period), talk.mood(),
                                        activity_flag};
         const auto selection = activities.Select(input, rng);
+        if (selection.command) camera.room_motion=*selection.command; // 13573
         const bool accepted = !selection.command || actor.RequestActivity(*selection.command);
         activity.FinishSelection(input, selection, accepted, rng);
     }
@@ -1453,6 +1496,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     const auto minute = CurrentMinute();
     const bool robo=profile && profile->actor==1;
     const bool alternate=profile && profile->actor>=2;
+    const bool following_before=camera.follow;
     const auto register_day=[&] {
         if (!activity.RegisterDay(minute)) return false;
         topics.ResetMessageDay(minute);
@@ -1600,6 +1644,14 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             effects.insert(effects.end(), secondary_actor->sounds().begin(), secondary_actor->sounds().end());
     }
     if (profile && !actor_departed && !switching) {
+        // (12,4) runs in main case 1 with a non-NIL G9[8]. The sender
+        // can be actor zero. The same check applies in a settled outing.
+        if (input_gate.camera_requested() && introduction_done && talk.has_letter_sender() &&
+            !scheduled_room_event && !scheduled_camera_held && !awaiting_entrance &&
+            !menu.active() && !word_open && !pending_scene && travel_cover==TravelCover::inactive &&
+            activity.state()!=RoomActivityPhase::State::ordinary &&
+            activity.state()!=RoomActivityPhase::State::other_source_path && camera.room_motion!=162)
+            camera.SetFollow(!camera.follow);
         if (last_travel_command && actor.command_ready()) {
             DepartureEvent("ready", {{"command",int(*last_travel_command)},
                                      {"posture",int(actor.source_field50())},
@@ -1733,6 +1785,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 (conversation.snapshot().argument == 3 || conversation.snapshot().argument == 4 ||
                  conversation.snapshot().topic_pc==home_invitation_entries.at(profile->actor))) {
                 last_travel_command = command;
+                camera.room_motion = *command;
                 DepartureEvent("task", {{"command",int(*command)},
                                         {"posture",int(posture)},{"mood",talk.mood()},
                                         {"television",int(activity_flag)},{"lamp",int(actor.light_on())}});
@@ -1924,7 +1977,10 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     if (!scheduled_camera_held)
         camera.Move(actor.position(), actor.zoom_requested() || conversation.close_camera() || scheduled_camera==1u,
                     return_wide || departure_wide || conversation.wide_camera() || scheduled_camera==0u,
-                    scheduled_camera==2u);
+                    scheduled_camera==2u, scene!=0);
+    if (camera.follow!=following_before)
+        DepartureEvent("room-camera", {{"follow",int(camera.follow)},{"scene",int(scene)},
+                       {"fov",int(camera.fov)},{"x",int(camera.x)},{"z",int(camera.z)}});
     departure_wide = false;
     const auto view = RoomCamera(camera.x, camera.z, camera.fov);
     const unsigned seasonal_clip = actor.light_on() ? 11 : 4 + season;

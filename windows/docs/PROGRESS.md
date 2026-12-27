@@ -1460,3 +1460,20 @@ the phone disclosure choice and an empty entry. These are controlled
 script and card tests. The four alternate companions use the shared
 partner selector directly. They do not prove all five controllers have
 taken those choices in ordinary play.
+
+## Room camera after a previous stay
+
+When an earlier companion has left a letter the right shoulder button
+(R on the keyboard) toggles the home camera between the wide view and
+the moving actor. This follows the GAME80 branch. The input gate uses a
+new press in the free room. It consumes no menu navigation. An ordinary
+contact resets the scripted mode.
+
+The linked Toro ending test loads two copies of each room in memory. An
+uninterrupted hold changes the camera once, and two copies return to the
+same visible RGB surface after the second press. Tests include a menu
+press held through close and a complete contact followed by another
+toggle. The original newly adopted Toro has no previous resident and
+keeps the same view. The two replacement rooms use Toro and Robo. Their
+System saves remain byte-identical throughout the camera checks. This
+tests the controller mask. It makes no claim about physical controllers.

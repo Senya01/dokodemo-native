@@ -1051,13 +1051,29 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                     "Answered introduction actor 1 site 5adf5 options 2",
                     "Replacement greeting actor 1 first 5adf5 answers 1 gift 1 diary 1",
                     "After departure sender 0 replacement 1 new name 1 retained 1 day 1 saves 1"]
+                views = ["Sender camera actor 0 sender -1 changed 0 held 0 restored 0 menu 0 contacts 0 manual 0 saves 0"]
+                views.extend(f"Sender camera actor {a} sender 0 changed 115000 held 115001 restored 0 menu 0 "
+                             "contacts 1 manual 5 saves 0" for a in range(2))
+                def include(parts):
+                    return "\n".join([log, views[0], *parts, *views[1:]])
+                sample = include(followups)
+                for marker in ("sender -1", "restored 0", "menu 0", "contacts 1", "manual 5", "saves 0",
+                               views[2], "Sender camera actor 1"):
+                    with self.assertRaises(ValueError):
+                        measurements(name, sample.replace(marker, "-", 1))
+                for old, new in (("115000", "4800"), ("115001", "130561"), (views[1], views[2])):
+                    with self.assertRaises(ValueError):
+                        measurements(name, sample.replace(old, new))
+                with self.assertRaises(ValueError):
+                    measurements(name, sample + "\n" + views[2])
+                self.assertEqual(measurements(name, sample)["follow_views"], 2)
                 for i in range(len(followups)):
                     with self.assertRaises(ValueError):
-                        measurements(name, "\n".join([log] + followups[:i] + followups[i+1:]))
+                        measurements(name, include(followups[:i] + followups[i+1:]))
                 extra = followups[:7] + ["Answered introduction actor 1 site 5aec2 options 2",
                                          followups[7].replace("answers 1", "answers 2"), followups[8]]
-                self.assertEqual(measurements(name, "\n".join([log] + extra))["intro_replies"], 4)
-                log += "\n" + "\n".join(followups)
+                self.assertEqual(measurements(name, include(extra))["intro_replies"], 4)
+                log = sample
                 for token in ("7be42", "7bf7a", "new name 1", "retained 1", "5adf5", "replacement 1"):
                     with self.assertRaises(ValueError):
                         measurements(name, log.replace(token, "-", 1))

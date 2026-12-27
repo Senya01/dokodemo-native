@@ -37,6 +37,7 @@ public:
         phase_ = Phase::room;
     }
     bool room_controls_ready() const { return phase_ == Phase::room; }
+    bool camera_requested() const { return camera_requested_; }
     bool owns_inventory() const { return phase_ == Phase::inventory; }
     void FinishInventory() { if (owns_inventory()) phase_ = Phase::room; }
     void SaveCompleted() { if (phase_ == Phase::save) phase_ = Phase::room; }
@@ -58,6 +59,7 @@ private:
     Phase phase_ = Phase::room;
     int menu_action_ = -1;
     std::uint32_t previous_ = 0;
+    bool camera_requested_ = false;
     bool request8_ = false;
     bool request9_ = false;
 };
