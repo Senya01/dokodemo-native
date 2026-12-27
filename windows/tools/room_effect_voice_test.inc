@@ -46,6 +46,10 @@ struct TitleEffectTests {
     static std::set<Key> CheckMotions(Effects& effects, const std::filesystem::path& directory) {
         std::map<Key,std::set<unsigned>> requests;
         unsigned commands = 0;
+        // The gift dialogue adds the 4/5 motion to the other four banks.
+        // Match each actor's own DAK tick before merging duplicate requests.
+        constexpr unsigned at45[]{2560,1920,1280,1600,1920};
+        std::array<unsigned,5> hits{}, ticks45{};
         for (unsigned bank = 0; bank < 6; ++bank) {
             RoomMesh mesh;
             std::string error;
@@ -55,11 +59,21 @@ struct TitleEffectTests {
             for (unsigned i = 0; mesh.Duration(i); ++i) {
                 for (const auto& [at,word] : mesh.SoundKeys(i)) {
                     if (at > mesh.Duration(i)) continue;
+                    if (bank < 5 && (word & 0xFFFF00FFu) == 0x06040005u) {
+                        check(word == 0x06045005u && at == at45[bank] && mesh.Duration(i) == 5760,
+                              "Wrong 4/5 motion volume, tick or duration");
+                        ticks45[bank] = at;
+                        ++hits[bank];
+                    }
                     requests[{bank,(word >> 16) & 255,word & 255}].insert((word >> 8) & 255);
                     ++commands;
                 }
             }
         }
+        check(hits == std::array<unsigned,5>{1,1,1,1,1}, "Expected one 4/5 motion per actor");
+        std::cout << "Effect motion 4/5 banks " << hits.size() << " volume 80 ticks";
+        for (auto tick : ticks45) std::cout << ' ' << tick;
+        std::cout << '\n';
         std::set<Key> dry;
         unsigned variants = 0, missing = 0, renders = 0;
         std::uint64_t frames = 0;
@@ -88,8 +102,8 @@ struct TitleEffectTests {
                 }
             }
         }
-        check(commands == 1719 && requests.size() == 194 && dry.size() == 190 &&
-              variants == 517 && missing == 4 && renders == 2585 && frames == 23639420,
+        check(commands == 1723 && requests.size() == 198 && dry.size() == 194 &&
+              variants == 521 && missing == 4 && renders == 2605 && frames == 24278940,
               "Incomplete motion sound volume matrix");
         std::cout << "Effect DAK commands " << commands << " keys " << requests.size()
                   << " dry_variants " << variants << " absent " << missing
@@ -97,27 +111,33 @@ struct TitleEffectTests {
         return dry;
     }
 
-    // These keys have no request in the selected DAKs or current system
-    // events. Submit once per key on a separate, controlled null queue.
+    // Exercise the remaining catalogue and keep queue-completion checks
+    // for the 4/5 entries now covered by the actor motion bundles.
     static void CheckAdditional(const Effects& reference, const std::set<Key>& motions) {
         audio::ScopedNullClock clock;
         Effects effects(reference.directory_);
         effects.SetVolumeSetting(3);
-        unsigned ended = 0, zero = 0;
+        unsigned ended = 0, zero = 0, motions45 = 0;
+        std::uint64_t frames45 = 0;
         std::uint64_t frames = 0, zero_frames = 0;
         for (const auto& [key,note] : reference.room_notes_) {
             const auto [bank,group,seq] = key;
             const bool system = bank == 5 && (group == 0 ||
                 (group == 1 && (seq == 5 || seq == 6 || seq == 8)));
-            if (!note || motions.count(key) || system) continue;
+            const bool motion45 = bank < 5 && group == 4 && seq == 5;
+            if (motion45) check(motions.count(key) && note && note->rate == 22050 &&
+                                note->level == 2519 && note->samples.size() == 31976,
+                                "Missing actor 4/5 sound or changed note");
+            if (!note || (motions.count(key) && !motion45) || system) continue;
             const auto start = clock.Microseconds();
-            check(effects.Play({bank,group,seq,100,true}) && effects.menu_.size() == 1 &&
+            const unsigned volume = motion45 ? 80 : 100;
+            check(effects.Play({bank,group,seq,volume,true}) && effects.menu_.size() == 1 &&
                   !effects.CharacterVoicePlaying(), "Unexpected catalogue route");
             const auto& player = *effects.menu_.front();
             const auto state = player.InspectNullQueue().value();
             check(state.playing && !state.paused && !state.loop && !state.cursor_frame &&
                   state.generation == ended + 1 && state.volume == 1.f, "Catalogue voice failed to start");
-            CheckPcm(*note,{state.clip,false},75);
+            CheckPcm(*note,{state.clip,false},motion45 ? 60 : 75);
             const auto count = state.clip->FrameCount();
             const bool silent = std::all_of(state.clip->samples.begin(),state.clip->samples.end(),
                                             [](auto v) { return !v; });
@@ -131,12 +151,20 @@ struct TitleEffectTests {
                   player.InspectNullQueue().value().cursor_frame == count - 1 &&
                   clock.SetMicroseconds(end) && !player.IsPlaying() &&
                   player.InspectNullQueue().value().cursor_frame == count, "Catalogue voice duration changed");
-            frames += count;
+            if (motion45) {
+                ++motions45;
+                frames45 += count;
+            } else {
+                frames += count;
+            }
             ++ended;
         }
-        check(ended == 75 && frames == 1042328 && zero == 27 && zero_frames == 268884,
+        check(motions45 == 5 && frames45 == 159880, "Incomplete 4/5 motion queue check");
+        check(ended - motions45 == 71 && frames == 914424 && zero == 27 && zero_frames == 268884,
               "Incomplete catalogue-only queue check");
-        std::cout << "Effect catalogue extra " << ended << " frames " << frames
+        std::cout << "Effect motion 4/5 completed "
+                  << motions45 << " frames " << frames45 << '\n';
+        std::cout << "Effect catalogue extra " << (ended - motions45) << " frames " << frames
                   << " zero_gain " << zero << " zero_frames " << zero_frames << '\n';
     }
 

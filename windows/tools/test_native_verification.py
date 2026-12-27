@@ -1494,14 +1494,16 @@ Motion absent 4 audible 1 bgm_queues 1"""
     def test_effect_catalog_requires_all_notes_and_completed_channels(self):
         name = "game-effect-voices"
         log = """Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1
-Effect DAK commands 1719 keys 194 dry_variants 517 absent 4 scaled 2585 stereo 23639420
+Effect motion 4/5 banks 5 volume 80 ticks 2560 1920 1280 1600 1920
+Effect DAK commands 1723 keys 198 dry_variants 521 absent 4 scaled 2605 stereo 24278940
 Effect bank 0 dry 57 samples 766444 absent 1
 Effect bank 1 dry 44 samples 595224 absent 1
 Effect bank 2 dry 48 samples 594524 absent 0
 Effect bank 3 dry 47 samples 638344 absent 1
 Effect bank 4 dry 51 samples 649012 absent 0
 Effect bank 5 dry 36 samples 472740 absent 1
-Effect catalogue extra 75 frames 1042328 zero_gain 27 zero_frames 268884
+Effect motion 4/5 completed 5 frames 159880
+Effect catalogue extra 71 frames 914424 zero_gain 27 zero_frames 268884
 Effect CComCap sequence 1 second 3925 stops 70075 73162 frames 76249 ended 5 muted 1
 Effect CComCap sequence 3 second 0 stops 16660 33320 frames 33320 ended 5 muted 1
 Effect standalone D1 keys 14 requests 140 parallel 9 new_frames 0
@@ -1510,9 +1512,10 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
         self.assertEqual((result["stereo_frames"], result["absent_keys"], result["se_settings"]),
                          (186970660, 4, 5))
         self.assertEqual((result["dak_keys"], result["dak_dry_variants"], result["dak_stereo_frames"]),
-                         (194, 517, 23639420))
+                         (198, 521, 24278940))
+        self.assertEqual((result["motion_45_completions"], result["motion_45_frames"]), (5, 159880))
         self.assertEqual((result["catalogue_extra"], result["zero_gain_notes"], result["zero_gain_frames"]),
-                         (75, 27, 268884))
+                         (71, 27, 268884))
         self.assertEqual((result["stop_keys"], result["stop_calls"], result["parallel_voices"],
                           result["stop_frames"]), (14, 140, 9, 0))
         self.assertEqual((result["cap_sequences"], result["cap_completed"], result["cap_muted"],
@@ -1525,9 +1528,11 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
                               ("186970660", "186970658"), ("ended 4", "ended 3"), ("reused 1", "reused 0"),
                               ("menu 75", "menu 74"), ("scaled 14150", "scaled 283"),
                               ("dry 36 samples 472740", "dry 23 samples 382916"),
-                              ("commands 1719", "commands 1718"), ("dry_variants 517", "dry_variants 516"),
-                              ("scaled 2585", "scaled 2584"), ("23639420", "23639419"),
-                              ("extra 75", "extra 74"), ("zero_gain 27", "zero_gain 26"),
+                              ("commands 1723", "commands 1719"), ("dry_variants 521", "dry_variants 517"),
+                              ("scaled 2605", "scaled 2604"), ("24278940", "24278939"),
+                              ("volume 80", "volume 100"), ("1280 1600", "1600 1280"),
+                              ("completed 5", "completed 4"), ("159880", "159879"),
+                              ("extra 71", "extra 75"), ("zero_gain 27", "zero_gain 26"),
                               ("zero_frames 268884", "zero_frames 0"),
                               ("second 3925", "second 0"), ("70075 73162", "70075 70075"),
                               ("frames 76249", "frames 73162"), ("16660 33320", "16660 16660"),

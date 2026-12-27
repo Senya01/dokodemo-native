@@ -1282,9 +1282,13 @@ separate. A note with zero gain still occupies its channel for the duration
 of the original sample.
 
 The null-output check covers 14,150 scaled clips plus 75 menu renders.
-It also reads 1,719 commands from the packaged motions. Their 517 available
+It also reads 1,723 commands from the packaged motions. Their 521 available
 key and volume pairs run at all five settings, including volumes between
-the fixed test points. These are sample and channel tests. A playable note
+the fixed test points. Group 4, sequence 5 now appears in all five actor
+banks. Each motion uses volume 80 at its own source tick.
+The test checks the five source timings and runs each note to completion
+on the silent queue, separately from the other 71 catalogue cues.
+These are sample and channel tests. A playable note
 alone says nothing about when a scene requests it.
 
 The 283 records exclude the two multi-note sequences below and fourteen

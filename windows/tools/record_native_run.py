@@ -1311,10 +1311,12 @@ def effect_measurements(output):
     absent = sum(row[2] for row in roster)
     frames = 50 * sum(row[1] for row in roster) + 5 * 231252
     expected = ["Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1",
-                "Effect DAK commands 1719 keys 194 dry_variants 517 absent 4 scaled 2585 stereo 23639420"]
+                "Effect motion 4/5 banks 5 volume 80 ticks 2560 1920 1280 1600 1920",
+                "Effect DAK commands 1723 keys 198 dry_variants 521 absent 4 scaled 2605 stereo 24278940"]
     expected.extend(f"Effect bank {i} dry {count} samples {size} absent {skipped}"
                     for i, (count, size, skipped) in enumerate(roster))
-    expected.append("Effect catalogue extra 75 frames 1042328 zero_gain 27 zero_frames 268884")
+    expected.append("Effect motion 4/5 completed 5 frames 159880")
+    expected.append("Effect catalogue extra 71 frames 914424 zero_gain 27 zero_frames 268884")
     expected.append("Effect CComCap sequence 1 second 3925 stops 70075 73162 frames 76249 ended 5 muted 1")
     expected.append("Effect CComCap sequence 3 second 0 stops 16660 33320 frames 33320 ended 5 muted 1")
     expected.append("Effect standalone D1 keys 14 requests 140 parallel 9 new_frames 0")
@@ -1324,8 +1326,9 @@ def effect_measurements(output):
              if line.startswith(("Null queue ", "Effect ", "Effects banks "))]
     require(found == expected, "Missing or inconsistent effect PCM checks")
     return {"banks": 6, "notes": notes, "absent_keys": absent, "se_settings": 5, "menu_clips": 75,
-            "dak_commands": 1719, "dak_keys": 194, "dak_dry_variants": 517, "dak_scaled_clips": 2585,
-            "dak_stereo_frames": 23639420, "catalogue_extra": 75, "catalogue_extra_frames": 1042328,
+            "dak_commands": 1723, "dak_keys": 198, "dak_dry_variants": 521, "dak_scaled_clips": 2605,
+            "dak_stereo_frames": 24278940, "catalogue_extra": 71, "catalogue_extra_frames": 914424,
+            "motion_45_completions": 5, "motion_45_frames": 159880,
             "zero_gain_notes": 27, "zero_gain_frames": 268884,
             "stop_keys": 14, "stop_calls": 140, "parallel_voices": 9, "stop_frames": 0,
             "cap_sequences": 2, "cap_ports": 4, "cap_completed": 10, "cap_muted": 2,
