@@ -219,6 +219,17 @@
     "metric": "slot_transfers",
     "minimum": 24
   },
+  "GAME48": {
+    "title": "Load the initial dictionary",
+    "scope": "The cold import initializes rows 1 through 162. All five vocabularies are compared with the mounted DIC records before a saying can mark a row.",
+    "source": "src/gameplay/room_vocabulary.cpp",
+    "function": "RoomVocabulary::Load",
+    "expression": "row.alternate=ReadString(in);",
+    "test": "game-room-vocabulary",
+    "program": "room-vocabulary-tests.exe",
+    "metric": "initial_words",
+    "minimum": 810
+  },
   "GAME49": {
     "title": "Choose a meeting activity",
     "scope": "A selected activity and venue open the Windows meeting request. The test observes the transfer, three cancellations and cold inventory checks in local processes.",
