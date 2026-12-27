@@ -887,6 +887,17 @@
           ]
         },
         {
+          "id": "meet-quizzes",
+          "status": "basic",
+          "title": "Quizzes for returning guests",
+          "detail": "On a third visit each companion can ask for a category or the word that does not fit. Tests vary the correct position, choose all three answers and check what happens when any of the three word searches comes up empty.",
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_vocabulary.cpp"
+          ]
+        },
+        {
           "id": "meet-shiritory-gate",
           "status": "basic",
           "title": "Shiritori eligibility",

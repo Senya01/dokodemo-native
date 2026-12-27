@@ -2057,3 +2057,9 @@ Run `python -B tools/room_bank_audio_reference.py path/to/game.iso` from the Win
 ## Returning after a speech change
 
 In `game-toro-invitation-answers`, Toro chooses from three presets and a custom ending supplied at the editor boundary. Every selection reaches the spoken confirmation. Each returned room is copied to check ten follow-ups, including keeping the ending, changing it again, cancelling the editor, rejecting a preview, requesting another suggestion and restoring the original. A third visit after each immediate reset verifies the initial two-choice prompt. All 48 conversations and 120 answers use the script, actor and current speech field. This is a direct procedure check within one session. It supplies no evidence of retaining the ending across a cold start.
+
+## The 17 subjects of the guest quizzes
+
+Each `game-*-guest-topics` test brings back a local guest after two completed visits. It requests all 17 subject draws for each of the two quiz formats. An independent pass over the current dictionary fields predicts which rows are eligible, applies the low-usage preference and removes rows used earlier in the question. The test checks the actual draw limits, the answers in the odd-one-out menu and the usage increase for every selected row.
+
+The five first-day dictionaries gave 111 complete questions and 59 scripted alternatives in these 170 visits. Of 364 successful word selections, the two in one Robo visit were followed by a missing third word. Across all five scripts, the observed switches reached every named category. The default case stays separate. The tests use a local guest and do not require a second computer.

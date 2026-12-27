@@ -1028,6 +1028,13 @@ def guest_topic_measurements(name, output):
             f"Missing second visit or automatic question in {name}")
     require(next(log, "") == f"Guest quizzes actor {actor} row 601 modes 2 correct 6 wrong 12 declined 2",
             f"Missing third-visit quiz results in {name}")
+    # Number of first-day visits ending after 0, 1, 2 or 3 successful word draws.
+    # Robo has a category with exactly one eligible word on the third visit.
+    lengths = (5, 5, 1, 23) if actor == 1 else (6, 6, 0, 22)
+    lookups = sum(n*size for n, size in enumerate(lengths))
+    require(next(log, "") == (f"Guest quiz categories actor {actor} groups 17 returned 34 "
+                              f"questions {lengths[3]} lookups {lookups} lengths " +
+                              " ".join(map(str, lengths))), f"Missing guest quiz categories in {name}")
     for topic, amount in enumerate((24, 32, 16, 16, 304)):
         # Two genders and two opening replies. The player trait question
         # also runs with a request for clarification before the answer.
@@ -1047,6 +1054,8 @@ def guest_topic_measurements(name, output):
             "guest_lesson_cases": 9, "guest_lesson_answers": 112, "guest_lesson_contacts": 9,
             "guest_words": 8, "guest_questions": 6, "guest_cancellations": 3, "guest_return_answers": 9,
             "guest_quiz_modes": 2, "guest_quiz_correct": 6, "guest_quiz_wrong": 12, "guest_quiz_declined": 2,
+            "quiz_categories": 17, "quiz_category_visits": sum(lengths), "quiz_category_lookups": lookups,
+            "quiz_category_questions": lengths[3], "quiz_category_skips": sum(lengths[:3]),
             "guest_blood_types": 4, "guest_privacy": 1, "guest_retained": 1, "guest_card_reads": 6,
             "guest_write_refusals": 4, "guest_attributions": 5, "guest_unnamed": 5, "guest_repeat_answers": 10}
 

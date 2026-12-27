@@ -138,7 +138,8 @@ class JournalTests(unittest.TestCase):
         quiz = "Guest quizzes actor 2 row 601 modes 2 correct 6 wrong 12 declined 2"
         card = "Guest blood actor 2 row 601 choices 6 values 4 clear 1 retain 1 restores 6 rejected 4"
         teacher = "Guest teacher actor 2 row 163 from 601 named 5 anonymous 5 answers 10 duplicates 0"
-        log = "\n".join([card, teacher, lesson, revisit, quiz, *lines])
+        groups = "Guest quiz categories actor 2 groups 17 returned 34 questions 22 lookups 72 lengths 6 6 0 22"
+        log = "\n".join([card, teacher, lesson, revisit, quiz, groups, *lines])
         actual = measurements(test, log)
         self.assertEqual((actual["guest_cases"], actual["guest_answers"], actual["guest_contacts"]), (392, 2896, 392))
         self.assertEqual((actual["player_traits"], actual["clarifications"]), (19, 152))
@@ -148,6 +149,14 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(actual["guest_return_answers"], 9)
         self.assertEqual((actual["guest_quiz_modes"], actual["guest_quiz_correct"],
                           actual["guest_quiz_wrong"], actual["guest_quiz_declined"]), (2, 6, 12, 2))
+        self.assertEqual((actual["quiz_categories"], actual["quiz_category_visits"],
+                          actual["quiz_category_lookups"], actual["quiz_category_questions"],
+                          actual["quiz_category_skips"]), (17, 34, 72, 22, 12))
+        robo = log.replace("actor 2", "actor 1")
+        with self.assertRaises(ValueError):
+            measurements("game-robo-guest-topics", robo)
+        robo = robo.replace("22 lookups 72 lengths 6 6 0 22", "23 lookups 76 lengths 5 5 1 23")
+        self.assertEqual(measurements("game-robo-guest-topics", robo)["quiz_category_lookups"], 76)
         self.assertEqual((actual["guest_blood_types"], actual["guest_privacy"], actual["guest_retained"],
                           actual["guest_card_reads"], actual["guest_write_refusals"]), (4, 1, 1, 6, 4))
         self.assertEqual((actual["guest_attributions"], actual["guest_unnamed"],
@@ -157,6 +166,9 @@ class JournalTests(unittest.TestCase):
                               (card, ""), (card, card + "\n" + card), ("values 4", "values 3"),
                               ("clear 1", "clear 0"), ("retain 1", "retain 0"), ("row 601", "row 600"),
                               ("restores 6", "restores 5"), ("rejected 4", "rejected 3"),
+                              (groups, ""), (groups, groups + "\n" + groups), ("groups 17", "groups 16"),
+                              ("returned 34", "returned 33"), ("lookups 72", "lookups 71"),
+                              ("6 6 0 22", "6 5 1 22"), ("questions 22", "questions 21"),
                               (quiz, ""), (quiz, quiz + "\n" + quiz), ("modes 2", "modes 1"),
                               ("correct 6", "correct 5"), ("wrong 12", "wrong 13"), ("declined 2", "declined 1"),
                               (revisit, ""), (revisit, revisit + "\n" + revisit), ("row 601", "row 602"),
@@ -3811,6 +3823,16 @@ class MapTests(unittest.TestCase):
                  if ending["id"] in part["tiles"] for test in part.get("tests", ())}
         self.assertIn("game-toro-invitation-answers", tests)
         self.assertIn("game-robo-roster-sweep", tests)
+
+    def test_guest_quizzes_cover_each_companion_and_both_owners(self):
+        items = {item["id"]: item for group in self.features["groups"] for item in group["items"]}
+        quiz = items["meet-quizzes"]
+        self.assertIn("src/gameplay/room_talk_state.cpp", quiz["sources"])
+        self.assertIn("src/gameplay/room_vocabulary.cpp", quiz["sources"])
+        tests = {test for module in self.plan["modules"] for part in module["parts"]
+                 if quiz["id"] in part["tiles"] for test in part.get("tests", ())}
+        for actor in ("toro", "robo", "usagi", "inu", "kaeru"):
+            self.assertIn(f"game-{actor}-guest-topics", tests)
 
     def test_missing_proof_never_preserves_passes(self):
         view = verification(ROOT, self.features, self.plan)

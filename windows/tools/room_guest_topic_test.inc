@@ -13,6 +13,36 @@ struct GuestTotals {
     unsigned words=0, questions=0, canceled=0;
 };
 
+// The same 17 category filters use different keys in each actor script.
+// Compute the possible rows directly from the resident's dictionary fields.
+struct GuestPools {
+    using RowList=std::vector<unsigned>;
+    std::array<RowList,17> groups;
+
+    explicit GuestPools(const gameplay::RoomVocabulary& words) {
+        for (unsigned row=0; row<700; ++row) {
+            const int flags=words.FieldInt(row,0),kind=words.FieldInt(row,7);
+            if (!(flags&4)) continue;
+            const auto add=[&](unsigned index) { groups[index].push_back(row); };
+            if (kind==1) add(0);
+            if (kind==2) add(1);
+            if (kind==4 && !(flags&0x300)) add(2);
+            if (kind==8) add((words.FieldInt(row,8)&4) ? 3 : 4);
+            if (kind==16 || kind==32) add(5);
+            for (unsigned i=6; i<=14; ++i)
+                if (kind==(1<<i)) add(i);
+            if (kind==65536) add(15);
+            if (words.FieldInt(row,14)&words.FieldInt(row,15)&0x20000) add(16);
+        }
+    }
+
+    unsigned Offset(unsigned group,unsigned span,unsigned start) const {
+        for (unsigned i=0; i<span; ++i)
+            if (!groups[(group+start+i)%17].empty()) return i;
+        throw std::runtime_error("No guest quiz alternative in the expected range");
+    }
+};
+
 // The return menu grows on visit three. Two entries in the automatic
 // topic list offer a quiz, and both can decline for lack of words.
 struct GuestQuiz {
@@ -23,6 +53,42 @@ struct GuestQuiz {
     Options expected;
     unsigned draws=0,lookups=0;
     bool question=false,reply=false;
+    unsigned group=5,nearby=1,farther=1;
+    std::vector<unsigned> selected,limits;
+    std::vector<int> uses;
+    bool grouped=false;
+
+    void Plan(const GuestPools& pools,const gameplay::RoomVocabulary& words,unsigned subject) {
+        grouped=true;
+        group=subject;
+        nearby=pools.Offset(group,odd?16:8,1);
+        farther=pools.Offset(group,8,9);
+        const auto first=(group+1+nearby)%17;
+        const auto second=(group+9+farther)%17;
+        const unsigned targets[]{odd?first:group,odd?group:first,odd?group:second};
+        for (auto index:targets) {
+            GuestPools::RowList ready,rare;
+            for (unsigned row:pools.groups[index]) {
+                if (std::find(selected.begin(),selected.end(),row)!=selected.end()) continue;
+                ready.push_back(row);
+                if (words.FieldInt(row,4)<5) rare.push_back(row);
+            }
+            const auto& options=rare.empty()?ready:rare;
+            if (options.empty()) break;
+            limits.push_back(unsigned(options.size()));
+            selected.push_back(options.front());
+            uses.push_back(words.FieldInt(options.front(),4));
+        }
+        empty=selected.size()!=3;
+        if (odd && !empty) {
+            for (unsigned row:selected) {
+                auto word=words.FieldText(row,13);
+                if (word.empty() || row==600) word=words.FieldText(row,1);
+                expected.emplace_back(word);
+            }
+            std::rotate(expected.begin(),expected.begin()+1,expected.begin()+order+1);
+        }
+    }
 
     unsigned Start(unsigned actor) const {
         constexpr unsigned classify[]{0xe161,0xecb3,0xe0a9,0xef26,0xeb17};
@@ -33,17 +99,19 @@ struct GuestQuiz {
         if(pause.block!=Start(actor)) return 0;
         if(pause.kind==talk_sweep::Kind::lookup) {
             Check(bound && lookups<3,"Unexpected quiz lookup");
+            if (grouped) Check(lookups<limits.size() && limits[lookups]==bound,
+                               "Live quiz word pool disagrees with its category");
             ++lookups;
             return 0;
         }
         Check(pause.kind==talk_sweep::Kind::draw,"Unexpected quiz draw");
         if(++draws==1) {
             Check(bound==17,"Wrong guest quiz category count");
-            return empty?0:5; // Group 0 has no eligible words in this room.
+            return grouped?group:empty?0:5;
         }
         if(draws<=(odd?2u:3u)) {
             Check(bound==(odd?16u:8u),"Wrong guest quiz alternatives");
-            return 1;
+            return draws==2?nearby:farther;
         }
         Check(bound==3 && !empty && lookups==3,"Missing quiz words");
         return order;
@@ -211,7 +279,8 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
           "Wrong guest or question history on return");
     if(quiz) {
         Check(quiz->draws==(quiz->odd?2u:3u)+unsigned(!quiz->empty) &&
-              quiz->lookups==(quiz->empty?0u:3u) && quiz->question==!quiz->empty &&
+              quiz->lookups==(quiz->grouped ? quiz->selected.size() : quiz->empty?0u:3u) &&
+              quiz->question==!quiz->empty &&
               quiz->reply==quiz->question,"Missing quiz resolution");
     }
 }
@@ -239,6 +308,32 @@ void CheckGuestQuizzes(const gameplay::RoomTalkState& guest,const recovered::Pac
     }
     std::cout<<"Guest quizzes actor "<<actor<<" row 601 modes 2 correct "<<yes<<" wrong "<<no
              <<" declined "<<skips<<std::endl;
+    const GuestPools pools(guest.vocabulary());
+    unsigned questions=0,lookups=0;
+    std::array<unsigned,4> lengths{};
+    for (unsigned group=0; group<17; ++group) for (bool odd:{false,true}) {
+        auto copy=guest;
+        GuestQuiz quiz{odd,group%3,(group+unsigned(odd))%3};
+        quiz.Plan(pools,copy.vocabulary(),group);
+        try {
+            CheckGuestRevisit(copy,font,actor,&quiz);
+            for (unsigned i=0; i<quiz.selected.size(); ++i)
+                Check(copy.vocabulary().FieldInt(quiz.selected[i],4)==quiz.uses[i]+1,
+                      "Guest quiz marked a different word");
+        } catch (const std::exception& e) {
+            std::cerr<<"Guest quiz actor "<<actor<<" subject "<<group<<" odd "<<odd
+                     <<" expected "<<quiz.selected.size()<<" draws "<<quiz.draws
+                     <<" lookups "<<quiz.lookups<<" problem "<<e.what()<<std::endl;
+            throw;
+        }
+        ++lengths.at(quiz.lookups);
+        lookups+=quiz.lookups;
+        questions+=quiz.question;
+    }
+    std::cout<<"Guest quiz categories actor "<<actor<<" groups 17 returned 34 questions "<<questions
+             <<" lookups "<<lookups<<" lengths";
+    for (auto length:lengths) std::cout<<' '<<length;
+    std::cout<<std::endl;
 }
 
 gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
