@@ -248,7 +248,7 @@ bool RoomTalkState::BeginFriendsExchange(unsigned argument,RoomInventory& invent
     return true;
 }
 
-void RoomTalkState::BeginGiftRoulette(unsigned slot,const RoomInventory& approved,bool first) {
+void RoomTalkState::BeginGiftOffer() {
     const auto& route=friends_routes[actor_number_];
     if(phase_!=Phase::meeting || !meeting_request_ || meeting_request_->mode!=MeetingMode::gifts ||
        !ordinary_ || !exchange_inventory_ || executing_child_ || meeting_event_depth_ || gift_roulette_ ||
@@ -256,8 +256,65 @@ void RoomTalkState::BeginGiftRoulette(unsigned slot,const RoomInventory& approve
        blocks_.back().depth!=callers_.size() || blocks_.back().base!=stack_.size() ||
        locals_.size()!=7 || locals_[0].kind!=Kind::integer || locals_[0].data!=int(MeetingMode::gifts) ||
        global_arrays_.count(route.GiftLabels()) || global_arrays_.count(route.GiftResult()) ||
-       !code_.count(route.GiftWait()) || !HasCodeAt(route.GiftShow()))
+       !code_.count(route.GiftWait()) || !HasCodeAt(route.GiftShow()) || !code_.count(route.GiftViewer()) ||
+       !code_.count(route.GiftParticipants()) || !code_.count(route.EventHandler()) ||
+       gift_view_ || exchange_inventory_->visible() || exchange_inventory_->ExchangeableGifts().empty())
         throw std::logic_error("Invalid gift meeting frame");
+
+    // Start at 8C7F9. The original L1 assignment survives both the native
+    // approval barrier and the announcements. Seat L0 is known only later.
+    phase_=Phase::running;
+    EnterProcedure(route.GiftOffer(),std::vector<Value>(9),false,false);
+}
+
+void RoomTalkState::OpenGiftView(int slot) {
+    const auto& route=friends_routes[actor_number_];
+    if(!exchange_inventory_ || !meeting_request_ || meeting_request_->mode!=MeetingMode::gifts ||
+       gift_view_ || gift_roulette_ || exchange_inventory_->visible() || callers_.empty() ||
+       friends_cells_.at(route.GiftSelection()).kind!=Kind::nil ||
+       locals_.size()!=1 || locals_[0].kind!=Kind::integer || locals_[0].data!=slot)
+        throw std::logic_error("Unexpected GAME67 request");
+    const auto& swap=callers_.back();
+    if(swap.locals.size()!=9 || (slot==-1
+            ? swap.resume!=route.GiftOffer()+10 || swap.locals[1].kind!=Kind::nil
+            : swap.resume!=route.GiftReceipt()+8 || swap.locals[8].kind!=Kind::integer ||
+              swap.locals[8].data!=slot || !exchange_inventory_->slot_item(slot)))
+        throw std::logic_error("Wrong GAME67 inventory slot");
+    gift_view_=slot;
+}
+
+RoomGiftEvent RoomTalkState::FinishGiftView() {
+    const auto& route=friends_routes[actor_number_];
+    if(!gift_view_ || !exchange_inventory_ || !exchange_inventory_->closed() ||
+       phase_!=Phase::running || executing_child_ || meeting_event_depth_ ||
+       pc_!=route.GiftViewer()+0x36 || delay_!=1 ||
+       friends_cells_.at(route.GiftSelection()).kind!=Kind::nil)
+        throw std::logic_error("No inventory event wait");
+    const auto event=exchange_inventory_->TakeGiftEvent();
+    const auto* chosen=exchange_inventory_->selected_item();
+    if(!event || event->id!=35 || (*gift_view_==-1
+            ? !exchange_inventory_->offering() || !chosen || chosen->fields[7] || chosen->slot!=event->argument
+            : !exchange_inventory_->viewing_gift() || event->argument!=-1))
+        throw std::logic_error("Invalid inventory completion event");
+    // Run the actor's event switch (NEKO 8DA28). Case 35 writes the
+    // argument to G9A74. RETCB restores the one-tick wait at 8C743.
+    BeginCallback(route.EventHandler(),{{Kind::integer,int(event->id)},{Kind::integer,event->argument}});
+    gift_view_.reset();
+    return *event;
+}
+
+std::optional<unsigned> RoomTalkState::gift_offer() const {
+    const auto& route=friends_routes[actor_number_];
+    if(phase_!=Phase::meeting || pc_!=route.GiftOffer()+0x18 || !meeting_request_ ||
+       meeting_request_->mode!=MeetingMode::gifts) return {};
+    return unsigned(locals_.at(1).data);
+}
+
+void RoomTalkState::BeginGiftRoulette(unsigned slot,const RoomInventory& approved,bool first) {
+    const auto& route=friends_routes[actor_number_];
+    if(gift_offer()!=slot || !exchange_inventory_ || gift_roulette_ || gift_view_ ||
+       global_arrays_.count(route.GiftLabels()) || global_arrays_.count(route.GiftResult()))
+        throw std::logic_error("Missing or mismatched confirmed offer");
     const auto* local=exchange_inventory_->slot_item(int(slot));
     const auto* peer=approved.slot_item(int(exchange_inventory_->GiftDestination(slot)));
     if(!local || !peer || local->name.empty() || peer->name.empty())
@@ -283,11 +340,9 @@ void RoomTalkState::BeginGiftRoulette(unsigned slot,const RoomInventory& approve
 
     // Both records have passed the channel's validation and approval.
     // Enter at 8C9C9 with the original inventory choice still in L1.
-    std::vector<Value> frame(9);
-    frame[0]={Kind::integer,int(seat)};
-    frame[1]={Kind::integer,int(slot)};
+    locals_[0]={Kind::integer,int(seat)};
+    pc_=route.GiftShow();
     phase_=Phase::running;
-    EnterProcedure(route.GiftShow(),std::move(frame),false,false);
 }
 
 void RoomTalkState::OpenGiftLabels() {
@@ -320,27 +375,61 @@ void RoomTalkState::EndGiftRoulette() {
        blocks_.back().depth+1!=callers_.size() || blocks_.back().base!=stack_.size() ||
        callers_.back().resume!=route.meeting+0x90 || locals_.size()!=9)
         throw std::logic_error("Unbalanced gift presentation");
-    auto parent=std::move(callers_.back());
-    callers_.pop_back();
-    pc_=parent.resume;
-    locals_=std::move(parent.locals);
-    indirect_topic_=parent.indirect_topic;
     global_arrays_.erase(route.GiftLabels());
     global_arrays_.erase(route.GiftResult());
     friends_cells_.erase(route.GiftSignal());
     phase_=Phase::meeting;
 }
 
+void RoomTalkState::ReceiveGift(const RoomInventory& approved,unsigned destination,std::uint32_t date) {
+    const auto& route=friends_routes[actor_number_];
+    if(!gift_roulette_returned() || pc_!=route.GiftShow()+0x2b || !exchange_inventory_ ||
+       locals_.at(1).kind!=Kind::integer || exchange_inventory_->GiftDestination(unsigned(locals_[1].data))!=destination)
+        throw std::logic_error("Invalid gift delivery");
+    // 8C9F4 releases the offered slot. 304E returns the first vacancy,
+    // which can be earlier. The channel omits the remote card and diary
+    // fields used between 8CA39 and 8CA79. Resume at the actual L8 load.
+    *exchange_inventory_=exchange_inventory_->WithGiftSwap(
+        unsigned(locals_[1].data),approved.OfferGift(destination),date);
+    locals_[8]={Kind::integer,int(destination)};
+    gift_roulette_.reset();
+    pc_=route.GiftReceipt();
+    phase_=Phase::running;
+}
+
+bool RoomTalkState::gift_view_returned() const {
+    return phase_==Phase::meeting && meeting_request_ && meeting_request_->mode==MeetingMode::gifts &&
+           pc_==friends_routes[actor_number_].GiftReceipt()+14;
+}
+
+void RoomTalkState::ReturnGiftSwap() {
+    const auto& route=friends_routes[actor_number_];
+    if(gift_view_ || gift_roulette_ || blocks_.empty() || blocks_.back().close!=route.meeting+0x176 ||
+       blocks_.back().depth+1!=callers_.size() || blocks_.back().base!=stack_.size() ||
+       callers_.back().resume!=route.meeting+0x90 || locals_.size()!=9)
+        throw std::logic_error("Unbalanced gift exchange");
+    auto parent=std::move(callers_.back());
+    callers_.pop_back();
+    pc_=parent.resume;
+    locals_=std::move(parent.locals);
+    indirect_topic_=parent.indirect_topic;
+    friends_cells_.erase(route.GiftSelection());
+    result_={};
+}
+
 void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> received_card,bool share_phone) {
     const auto entry=friends_routes[actor_number_].meeting;
-    if (phase_!=Phase::meeting || !meeting_request_ || !exchange_inventory_ || pc_!=entry+0x90 ||
+    if (phase_!=Phase::meeting || !meeting_request_ || !exchange_inventory_ ||
         blocks_.empty() || blocks_.back().close!=entry+0x176)
         throw std::logic_error("No active meeting script");
     if (received_card && (!completed || meeting_request_->mode!=MeetingMode::cards))
         throw std::logic_error("A friend interview requires a completed card exchange");
-    if(gift_roulette_ && (!completed || !gift_roulette_returned()))
-        throw std::logic_error("Gift presentation has not finished");
-    gift_roulette_.reset();
+    if(meeting_request_->mode==MeetingMode::gifts) {
+        if(completed ? !gift_view_returned() : pc_!=entry+0x90 && !gift_offer())
+            throw std::logic_error("Gift exchange has not reached its return");
+        if(pc_!=entry+0x90) ReturnGiftSwap();
+    }
+    if(pc_!=entry+0x90) throw std::logic_error("Invalid meeting continuation");
     meeting_request_.reset();
     phase_=Phase::running;
     if (completed) {

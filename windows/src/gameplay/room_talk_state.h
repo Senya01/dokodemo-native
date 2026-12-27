@@ -24,6 +24,7 @@ namespace dokodemo::recovered { class PackageView; class RngNativeOwner; }
 namespace dokodemo::script { class Program; }
 namespace dokodemo::gameplay {
 class RoomInventory;
+struct RoomGiftEvent;
 
 struct RoomOutingDescriptor {
     unsigned destination, kind, word;
@@ -145,10 +146,16 @@ public:
     bool BeginFriendsExchange(unsigned argument,RoomInventory& inventory);
     void EnablePeerMeetings() { peer_meetings_enabled_=true; }
     std::optional<MeetingPlace> meeting_request() const { return meeting_request_; }
+    void BeginGiftOffer();
+    std::optional<int> gift_view_requested() const { return gift_view_; }
+    RoomGiftEvent FinishGiftView();
+    std::optional<unsigned> gift_offer() const;
     void BeginGiftRoulette(unsigned slot,const RoomInventory& approved,bool first);
     bool AdvanceGiftRoulette(std::vector<RoomSound>& sounds);
     const RoomGiftRoulette* gift_roulette() const { return gift_roulette_?&*gift_roulette_:nullptr; }
     bool gift_roulette_returned() const { return gift_roulette_ && phase_==Phase::meeting && gift_roulette_->complete(); }
+    void ReceiveGift(const RoomInventory& approved,unsigned destination,std::uint32_t date);
+    bool gift_view_returned() const;
     void FinishPeerMeeting(bool completed,std::optional<unsigned> received_card=std::nullopt,
                            bool share_phone=false);
     std::optional<unsigned> TakeCardInterviewReturn();
@@ -214,7 +221,8 @@ public:
               bool prompt_expired=false,std::optional<bool> invitation_event={},
               recovered::RngNativeOwner* rng=nullptr,bool secondary_ready=false);
     bool busy_for_room_input() const { return visible() || answer_visible() || gift_requested() ||
-                                             word_entry_requested() || choosing_visitor() || gift_roulette_.has_value() ||
+                                             word_entry_requested() || choosing_visitor() ||
+                                             (meeting_request_ && meeting_request_->mode==MeetingMode::gifts) ||
                                              phase_==Phase::answer_pending || phase_==Phase::inventory; }
     bool gift_requested() const { return phase_==Phase::gift; }
     void SupplyGift(int slot);
@@ -326,7 +334,10 @@ private:
     unsigned meeting_event_depth_=0;
     bool peer_meetings_enabled_=false;
     std::optional<MeetingPlace> meeting_request_;
+    std::optional<int> gift_view_;
     std::optional<RoomGiftRoulette> gift_roulette_;
+    void OpenGiftView(int slot);
+    void ReturnGiftSwap();
     void OpenGiftLabels();
     void EndGiftRoulette();
     std::optional<unsigned> card_interview_row_,card_interview_return_;
@@ -432,7 +443,8 @@ private:
     void StepChildren(recovered::RngNativeOwner* rng);
     void AdvanceScript(recovered::RngNativeOwner* rng);
     std::uint64_t FrameOwner() const { return executing_child_?executing_child_->generation:0; }
-    struct OutingCallback {
+    void BeginCallback(unsigned pc,std::vector<Value> args);
+    struct ScriptCallback {
         unsigned resume;
         std::vector<Value> stack,locals;
         std::vector<Frame> calls;
@@ -442,7 +454,7 @@ private:
         std::optional<bool> run_override;
         std::vector<ControlResume> control_resumes;
     };
-    std::optional<OutingCallback> outing_callback_;
+    std::optional<ScriptCallback> script_callback_;
     std::optional<unsigned> queued_outing_callback_;
     int instruction_cost_=1;
     std::map<unsigned,std::vector<Value>> outing_tables_;

@@ -1651,3 +1651,20 @@ The fifteenth process opens the departed room and word memo before returning
 to the title. These are controlled, headless Windows runs. The test supplies
 the game date and drives input. It leaves the system clock alone.
 Each route follows one set of answers.
+
+### Choosing a gift and viewing the result
+
+GAME67 opens the gift tab before the channel starts. Switch to stored
+items, select a gift and confirm. Event 35 carries the offered slot back
+to the waiting script. The item stays in the bag until both players
+approve. After the wheel stops and the exchange commits, the same
+viewer focuses the slot that actually received the item. Players may
+browse the list. Closing it returns -1 through event 35.
+
+The component cases exercise both seats with all five companions and two
+additional receipts while the first slot is occupied. These include an
+offer from slot 3 that appears in slot 1 after the swap. Each successful
+loopback participant held the receipt for 96 updates. The other three
+cases ended without a receipt. A cold read checks all 170 slots after
+each outcome. The Windows gift route still excludes placed items. It does
+not exchange a personal card or add a partner diary entry.

@@ -19,7 +19,13 @@ struct FriendsRoute {
     constexpr int Roster() const { return labels+15; }
     constexpr int GiftLabels() const { return state+0x99; }
     constexpr int GiftResult() const { return state+0xa2; }
+    constexpr int GiftSelection() const { return state+0x1b1; }
     constexpr int GiftSignal() const { return state+0x1b2; }
+    constexpr unsigned EventHandler() const { return dispatcher-0x38d; }
+    constexpr unsigned GiftViewer() const { return meeting-0x91b; }
+    constexpr unsigned GiftParticipants() const { return close_link+0x19; }
+    constexpr unsigned GiftOffer() const { return meeting-0x82f; }
+    constexpr unsigned GiftReceipt() const { return meeting-0x5af; }
     constexpr unsigned GiftWait() const { return meeting-0x875; }
     constexpr unsigned GiftShow() const { return meeting-0x65f; }
 };

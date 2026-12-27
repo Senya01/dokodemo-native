@@ -1216,6 +1216,41 @@ def introduction_wait(data, h, root):
             and code[root-0x89:root-0x87] == b"\x86\x51", f"{species} unexpected gift opening event")
     builtin(swap+0x43, 0xf0, 2)
     builtin(position_speaker+14, 0x22, 2)
+    # GAME67 runs the same one-argument wait for the offer (-1) and the
+    # incoming storage slot (L8). Keep the real event dispatcher so case
+    # 35 assigns its second argument before the suspended loop resumes.
+    viewer = call(swap+0x33, 1)
+    selection = variable(viewer+2, 0x95)
+    participants = call(viewer+0x25)
+    handler = root-0x38d
+    require(viewer == meeting-0x91b and call(swap+0x2b1, 1) == viewer
+            and code[swap+0x2e:swap+0x33] == bytes.fromhex("91010080ff")
+            and code[swap+0x38:swap+0x3a] == b"\x89\x51"
+            and variable(swap+0x261, 0x91) == variable(swap+0x2ae, 0x90) == 8
+            and code[swap+0x26c:swap+0x26e] == b"\x89\x51"
+            and variable(swap+0x2b6, 0x95) == state and code[swap+0x2b9:swap+0x2bc] == b"\x80\x03\x51"
+            and code[viewer:viewer+2] == b"\x30\x01"
+            and code[viewer+5:viewer+12] == bytes.fromhex("84518043900000")
+            and variable(viewer+15, 0x95) == state and code[viewer+18:viewer+21] == b"\x80\x02\x51"
+            and selection == state+0x1b1
+            and all(variable(viewer+at, 0x94) == selection for at in (0x15, 0x3a, 0x46))
+            and code[viewer+0x18] == code[viewer+0x3d] == 0xb3
+            and jumps_to(viewer+0x19, viewer+0x3a)
+            and code[viewer+0x33:viewer+0x36] == b"\x80\x01\x44"
+            and jumps_to(viewer+0x36, viewer+0x15, 0x10)
+            and jumps_to(viewer+0x3e, viewer+0x46)
+            and code[viewer+0x49:viewer+0x4b] == b"\x70\x31"
+            and participants == call(swap+0x2bc)+0x19 and variable(participants+10, 0x94) == state+2
+            and code[participants+0x2d:participants+0x31] == b"\x80\xff\x70\x31",
+            f"{species} unexpected gift inventory or wait")
+    builtin(viewer+12, 0xf0, 2)
+    require(code[handler:handler+6] == bytes.fromhex("300390000013")
+            and int.from_bytes(code[root-0x50:root-0x4c], "little") == 0x20000023
+            and variable(root-0x49, 0x95) == selection and variable(root-0x46, 0x90) == 1
+            and code[root-0x43] == 0x51 and jumps_to(root-0x42, root-0x2a, 0x10)
+            and code[root-0x2a] == 0x32, f"{species} unexpected gift event 35")
+    first.update({viewer, participants, handler})
+
     # One displacement is shared by the leader and all recipients. An
     # inclusive single-element interval takes the early return before RNG.
     displacement = call(swap+0xe2, 2)

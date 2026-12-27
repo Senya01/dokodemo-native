@@ -364,13 +364,10 @@ struct PostProfile::Data {
     bool shiritori_incompatible=false;
     ShiritoriState shiritori_result=ShiritoriState::waiting;
     std::optional<RoomInventory> prepared_gift;
-    std::string received_gift_name;
     std::optional<RoomVocabulary> prepared_card;
     std::optional<unsigned> prepared_row;
     recovered::RngNativeOwner meeting_draw;
     std::optional<MeetingPlace> active_meeting;
-    std::vector<unsigned> gift_choices;
-    unsigned gift_choice=0;
     std::uint32_t meeting_buttons=0;
     unsigned meeting_result_ticks=0;
     bool share_phone=false;
@@ -533,7 +530,12 @@ struct PostProfile::Data {
                 current_view = next_view;
                 view_changed = true;
                 if (current_view == View::inventory) {
-                    inventory.Open(input_gate.owns_inventory() ? -1 : gift_slot, buttons, scene!=0);
+                    if (const auto slot=talk.gift_view_requested()) {
+                        inventory.OpenGift(*slot,buttons);
+                        const auto* item=inventory.selected_item();
+                        DepartureEvent("meeting-gift-view",{{"slot",*slot},{"filter",int(inventory.filter())},
+                            {"count",int(inventory.count())},{"id",item?item->id:-1}});
+                    } else inventory.Open(input_gate.owns_inventory() ? -1 : gift_slot, buttons, scene!=0);
                     ReceiveSystemSounds(inventory.TakeEffects());
                 } else if (current_view == View::notebook) {
                     notebook.Open(talk.vocabulary(), buttons);
@@ -589,7 +591,10 @@ struct PostProfile::Data {
                     RecordMenuDestination("notebook-return");
                 } else if (previous == View::inventory) {
                     inventory.Step(buttons, true);
-                    if (input_gate.owns_inventory())
+                    if (talk.gift_view_requested()) {
+                        const auto event=talk.FinishGiftView();
+                        DepartureEvent("meeting-gift-event",{{"event",int(event.id)},{"slot",event.argument}});
+                    } else if (input_gate.owns_inventory())
                         input_gate.FinishInventory();
                     else
                         talk.FinishInventory(!inventory.slot_item(gift_slot));
@@ -855,9 +860,8 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
             DepartureEvent("meeting-card-phone",{{"share",0}});
         }
         if (request.mode==MeetingMode::gifts) {
-            gift_choices=inventory.ExchangeableGifts();
-            gift_choice=0;
-            if (gift_choices.empty()) { FinishMeeting(false); return; }
+            const auto choices=inventory.ExchangeableGifts();
+            if (choices.empty()) { FinishMeeting(false); return; }
             if (!roulette_gui) {
                 RoomGiftRouletteRenderer renderer;
                 std::string error;
@@ -865,7 +869,8 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
                     throw std::runtime_error(error);
                 roulette_gui.emplace(std::move(renderer));
             }
-            DepartureEvent("meeting-gift-choice",{{"count",int(gift_choices.size())}});
+            talk.BeginGiftOffer();
+            DepartureEvent("meeting-gift-choice",{{"count",int(choices.size())}});
         }
     }
     if (request.mode==MeetingMode::gifts && record_exchange &&
@@ -874,24 +879,25 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         // the script reaches 8C9F4. Stamp the incoming row on that room day.
         if (talk.gift_roulette_returned()) {
             const auto destination=record_exchange->received_row().value();
-            const auto slot=gift_choices.at(gift_choice);
             const auto date=recovered::CalendarBcdDate68FE0(SignedTimeOperand(minute));
-            inventory=inventory.WithGiftSwap(slot,prepared_gift->OfferGift(destination),date);
-            FinishMeeting(false);
-        }
+            talk.ReceiveGift(*prepared_gift,destination,date);
+            actor.SetPresentationPose(std::nullopt);
+            const auto* item=inventory.slot_item(int(destination));
+            DepartureEvent("meeting-gift-received",{{"slot",int(destination)},{"id",item->id}});
+        } else if (talk.gift_view_returned()) FinishMeeting(false);
         return;
     }
     const auto edges=buttons&~std::exchange(meeting_buttons,buttons);
+    if (request.mode==MeetingMode::gifts && !talk.gift_offer()) return;
     if ((edges&0x4000) && (!shiritori || shiritori->can_cancel())) { FinishMeeting(true); return; }
 
     if (request.mode==MeetingMode::shiritori) { UpdateShiritori(request,minute); return; }
 
     if (!record_exchange) {
         if (request.mode==MeetingMode::gifts) {
-            const unsigned n=unsigned(gift_choices.size());
-            if (edges&0x50) gift_choice=(gift_choice+((edges&0x40)?1:n-1))%n;
-            if (!(edges&0x2000)) return;
-            const auto slot=gift_choices.at(gift_choice);
+            // The first GAME67 must return a real slot through event 35
+            // before a channel is opened or an offer can be serialized.
+            const auto slot=talk.gift_offer().value();
             const auto date=recovered::CalendarBcdDate68FE0(SignedTimeOperand(minute));
             record_exchange.emplace(open_meeting(request),inventory.OfferGift(slot),
                 [this,slot,date](const KscSaveValue& gift) {
@@ -957,7 +963,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         const auto first=record_exchange->first_participant();
         if(!row || !first || !prepared_gift)
             throw std::logic_error("Missing completed gift exchange input");
-        const auto offered=gift_choices.at(gift_choice);
+        const auto offered=talk.gift_offer().value();
         talk.BeginGiftRoulette(offered,*prepared_gift,*first);
         DepartureEvent("meeting-gift-approved",{{"slot",int(offered)},{"seat",*first?0:1}});
         return;
@@ -1027,10 +1033,8 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     meeting_result_ticks=cancelled ? 0 : 90;
     if (row) {
         if (meeting_mode==MeetingMode::gifts) {
-            const auto* item=inventory.slot_item(int(*row));
-            actor.SetPresentationPose(std::nullopt);
-            received_gift_name=item->name;
-            DepartureEvent("meeting-gift-received",{{"slot",int(*row)},{"id",item->id}});
+            meeting_result_ticks=0;
+            DepartureEvent("meeting-gift-return",{{"slot",int(*row)}});
         } else {
             DepartureEvent("meeting-card-received",{{"row",int(*row)},{"peer_done",1}});
             interview=*row;
@@ -1053,7 +1057,6 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     record_exchange.reset();
     active_meeting.reset();
     prepared_gift.reset();
-    gift_choices.clear();
     prepared_card.reset();
     prepared_row.reset();
     talk.FinishPeerMeeting(meeting_received,interview,share_phone);
@@ -1891,6 +1894,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             talk.SupplyGift(gift_slot);
         }
         if (talk.choosing_visitor()) SwitchTo(View::friends);
+        if (talk.gift_view_requested()) SwitchTo(View::inventory);
         if (const auto wanted = talk.inventory_requested()) {
             gift_slot = *wanted;
             SwitchTo(View::inventory);
@@ -2193,7 +2197,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             DrawRoomNotice(*font,vram,offset,{"Waiting for another player","","Esc: return to room"});
         } else if (!shiritori_board || !shiritori_board->Draw(shiritori_result,shiritori->can_cancel(),*font,vram,offset))
             throw std::runtime_error("Shiritori board draw failed");
-    } else if (font && record_exchange && !roulette) {
+    } else if (font && record_exchange && record_exchange->state()!=RecordExchangeState::complete && !roulette) {
         const bool waiting=record_exchange->state()==RecordExchangeState::waiting;
         DrawRoomNotice(*font,vram,offset,{waiting ? "Waiting for another player" :
                        gifts ? "Exchanging gifts" : "Exchanging cards",
@@ -2202,10 +2206,6 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         DrawRoomNotice(*font,vram,offset,{"Include your phone number?",
                        share_phone ? "No     [Yes]" : "[No]     Yes",
                        "Left/Right   Send [Enter]   Back [Esc]"});
-    } else if (font && active_meeting && gifts && !gift_choices.empty() && !roulette) {
-        const auto* item=inventory.slot_item(int(gift_choices.at(gift_choice)));
-        DrawRoomNotice(*font,vram,offset,{"Choose a gift to offer",item->name,
-                       "Up / Down: choose   Enter: offer   Esc: cancel"});
     } else if (font && meeting_result_ticks) {
         --meeting_result_ticks;
         if (meeting_received && meeting_mode==MeetingMode::shiritori) {
@@ -2219,10 +2219,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             DrawRoomNotice(*font,vram,offset,{"The word game ended",
                            "Check the connection and game versions.","No score was recorded."});
         } else {
-            DrawRoomNotice(*font,vram,offset,{meeting_received ? (gifts ? "Gift received" : "Friend card received") :
-                           "The meeting ended",meeting_received ?
-                           (gifts ? std::string_view(received_gift_name) : "Open the friend notebook to see the card.") :
-                           "Nothing was exchanged.",""});
+            DrawRoomNotice(*font,vram,offset,{meeting_received ? "Friend card received" : "The meeting ended",
+                           meeting_received ? "Open the friend notebook to see the card." : "Nothing was exchanged.",""});
         }
     }
     room_objects.Advance(background);
@@ -2723,6 +2721,9 @@ RoomInventorySnapshot PostProfile::inventory_snapshot() const {
     result.count = bag.count();
     result.action_cursor = bag.action_cursor();
     result.discard_choice = bag.active_discard_choice();
+    result.offering = bag.offering();
+    result.viewing_gift = bag.viewing_gift();
+    if (bag.offering()) result.offer_choice = bag.active_confirmation();
     if (const auto* item = bag.selected_item()) {
         result.slot = item->slot;
         result.id = item->id;

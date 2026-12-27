@@ -664,6 +664,7 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
         const auto& route=friends_routes[actor_number_];
         const bool dispatcher=pc==route.dispatcher && length==0x2b7 &&
             body[length-4]==0x10 && Word(body+length-3,3)==pc+2;
+        const bool callback=pc==route.EventHandler() && length==0x364 && body[length-1]==0x32;
         const bool cancel=pc==route.meeting-3 && length==3 && body[1]==0 && body[2]==0x1b;
         const auto& question=introductions[actor_number_];
         const bool editor=pc==question.editor && length==0x1e7;
@@ -676,7 +677,7 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
         const bool retry=(editor || comparison || phone || choose || identify) && body[length-4]==0x10 &&
                          Word(body+length-3,3)==pc+(choose?2:(comparison || phone)?7:11);
         Require(pc>=previous_end && pc<=0xffffff && length<=0x1000000-pc && length>=3 && body[0]==0x30 &&
-                (body[length-1]==0x31 || trait_loop || dispatcher || cancel || retry || directed || (pc==0x6b88b && body[length-1]==0x1b) ||
+                (body[length-1]==0x31 || trait_loop || dispatcher || callback || cancel || retry || directed || (pc==0x6b88b && body[length-1]==0x1b) ||
                  (alternate_greeting_ && pc+11==alternate_greeting_->schedule.farewell && body[length-1]==0x1b)),
                 "Invalid named room procedure");
         code_[pc].assign(body,body+length);
@@ -1987,6 +1988,16 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
     else if(excursion_ && ref.kind==Kind::global_ref && ref.data==gift_scripts[actor_number_].global(0x6105) &&
             value.kind==Kind::truth)
         outing_script_cells_[ref.data]=std::move(value);
+    else if(exchange_inventory_ && meeting_request_ && meeting_request_->mode==MeetingMode::gifts &&
+            ref.kind==Kind::global_ref && ref.data==friends.GiftSelection()) {
+        const bool reset=pc_==friends.GiftViewer()+7 && value.kind==Kind::nil && !gift_view_;
+        const bool event=pc_==friends.dispatcher-0x42 && script_callback_ &&
+            script_callback_->resume==friends.GiftViewer()+0x36 && locals_.size()==3 &&
+            locals_[0].kind==Kind::integer && locals_[0].data==35 && locals_[1].kind==Kind::integer &&
+            value.kind==Kind::integer && value.data==locals_[1].data;
+        Require(reset || event,"Invalid inventory event write");
+        friends_cells_[ref.data]=std::move(value);
+    }
     else if(gift_roulette_ && ref.kind==Kind::global_ref && ref.data==friends.GiftSignal()) {
         Require(pc_==friends.GiftWait()+7 && value.kind==Kind::truth && !value.data &&
                 gift_roulette_->target()>=0 && !gift_roulette_->complete(),"Invalid gift event reset");
@@ -2681,6 +2692,17 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
     EnterProcedure(target,std::move(args),indirect,preserve_result);
 }
 
+void RoomTalkState::BeginCallback(unsigned pc,std::vector<Value> args) {
+    Require(!script_callback_ && !executing_child_,"Nested KSC callback");
+    script_callback_.emplace(ScriptCallback{pc_,std::move(stack_),std::move(locals_),
+                             std::move(callers_),std::move(blocks_),std::move(result_),delay_,{},
+                             std::move(control_resumes_)});
+    pc_=pc;
+    stack_.clear(); locals_=std::move(args); callers_.clear(); blocks_.clear(); result_={};
+    control_resumes_.clear();
+    delay_=0;
+}
+
 void RoomTalkState::EnterProcedure(unsigned target,std::vector<Value> args,bool indirect,bool preserve_result) {
     callers_.push_back({pc_,std::move(locals_),indirect_topic_});
     if (indirect) indirect_topic_=target;
@@ -3280,6 +3302,15 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             EndCardInterview();
             return;
         }
+        if(!executing_child_ && exchange_inventory_ && meeting_request_ &&
+           meeting_request_->mode==MeetingMode::gifts && pc_==friends.GiftReceipt()+14) {
+            // 8CA81 sets state 3 after the second GAME67 returns.
+            Require(!gift_view_ && !gift_roulette_ && result_.kind==Kind::integer && result_.data==-1 &&
+                    friends_cells_.at(friends.GiftSelection()).data==-1 &&
+                    friends_cells_.at(friends.state).data==3,"Missing received gift dismissal");
+            phase_=Phase::meeting;
+            return;
+        }
         if(gift_roulette_ && !executing_child_ && pc_==friends.GiftShow()+0x2b) {
             // 8C9F4 hands the old and new storage records back to the bag.
             EndGiftRoulette();
@@ -3380,16 +3411,16 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 control_resumes_.back().run_override=false;
                 break;
             }
-            Require(outing_callback_ && site==0x1c59,"Invalid outing callback context");
-            outing_callback_->run_override=false; break;
+            Require(script_callback_ && site==0x1c59,"Invalid outing callback context");
+            script_callback_->run_override=false; break;
         case 0x3b:
             if(!control_resumes_.empty()) {
                 control_resumes_.back().run_override=true;
                 break;
             }
-            Require(outing_callback_.has_value(),"No active KSC callback to re-enable its caller");
+            Require(script_callback_.has_value(),"No active KSC callback to re-enable its caller");
             // 6E44C forces the effective run flag on when the caller is restored.
-            outing_callback_->run_override=true; break;
+            script_callback_->run_override=true; break;
         case 0x1c:
         case 0x32: {
             if(op==0x1c && !blocks_.empty()) {
@@ -3401,10 +3432,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             }
             // 1C joins 32 at 6D95C when there is no active exception
             // block. Its return discards the callback's procedure frames.
-            Require(outing_callback_ && blocks_.empty() && (op==0x1c || callers_.empty()),
+            Require(script_callback_ && blocks_.empty() && (op==0x1c || callers_.empty()),
                     "No supported KSC callback continuation to restore");
-            auto saved=std::move(*outing_callback_);
-            outing_callback_.reset();
+            auto saved=std::move(*script_callback_);
+            script_callback_.reset();
             pc_=saved.resume; stack_=std::move(saved.stack); callers_=std::move(saved.calls);
             locals_=std::move(saved.locals); blocks_=std::move(saved.blocks); result_=std::move(saved.result);
             control_resumes_=std::move(saved.control_resumes);
@@ -3546,6 +3577,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::integer,ScriptInteger(scheduled_progress_.contacts)});
             else if(op==0x94 && id==friends.Roster() && exchange_inventory_)
                 stack_.push_back({Kind::integer,int(global_arrays_.at(id).size())});
+            else if(op==0x94 && exchange_inventory_ && meeting_request_ && meeting_request_->mode==MeetingMode::gifts &&
+                    id==friends.GiftSelection() && (site==friends.GiftViewer()+0x15 ||
+                    site==friends.GiftViewer()+0x3a || site==friends.GiftViewer()+0x46))
+                stack_.push_back(friends_cells_.at(id));
+            else if(op==0x94 && gift_view_==-1 && id==friends.state+2 && site==friends.GiftParticipants()+10)
+                // No peer exists until a local offer is confirmed. 8BFB4
+                // scans the empty participant set and returns -1 itself.
+                stack_.push_back({Kind::integer,0});
             else if(op==0x94 && gift_roulette_ && id==friends.GiftSignal() && site==friends.GiftWait()+7)
                 stack_.push_back(friends_cells_.at(id));
             else if(op==0x94 && id==friends.state && exchange_inventory_) stack_.push_back(friends_cells_.at(id));
@@ -4326,14 +4365,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             if(!executing_child_ && queued_outing_callback_ && site==0x1c69) {
                 // 1C64 posted to this context. Deliver at its first scheduler yield,
                 // preserving the caller's next PC, operands and one-tick deadline.
-                Require(delay_==1 && !outing_callback_,"Invalid outing callback deadline");
-                outing_callback_.emplace(OutingCallback{pc_,std::move(stack_),std::move(locals_),
-                                          std::move(callers_),std::move(blocks_),std::move(result_),delay_,{},
-                                          std::move(control_resumes_)});
-                pc_=*queued_outing_callback_; queued_outing_callback_.reset();
-                stack_.clear(); locals_.clear(); callers_.clear(); blocks_.clear(); result_={};
-                control_resumes_.clear();
-                delay_=0;
+                Require(delay_==1 && !script_callback_,"Invalid outing callback deadline");
+                BeginCallback(*queued_outing_callback_,{});
+                queued_outing_callback_.reset();
                 break;
             }
             return;
@@ -4481,7 +4515,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 Require(caller.kind==Kind::context && callback.kind==Kind::code && callback.data==0x1c57 &&
                         mode.kind==Kind::integer && !mode.data && deadline.kind==Kind::integer && !deadline.data &&
                         outing_scene_request_.has_value(),"Invalid outing completion callback");
-                Require(!queued_outing_callback_ && !outing_callback_,"Outing callback already active");
+                Require(!queued_outing_callback_ && !script_callback_,"Outing callback already active");
                 queued_outing_callback_=unsigned(callback.data);
             } else if(id==0x04 && argc==1 && friends_introduction_ &&
                       (site==intro.entry+0x1bc || site==intro.entry+0x1cf)) {
@@ -4789,6 +4823,22 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     scheduled_sound_=RoomSound{5,unsigned(fields[0].data),unsigned(fields[1].data),
                                                unsigned(fields[2].data),true};
                 }
+                else if(site==friends.GiftViewer()+12 && service.data==67 && v.kind==Kind::integer) {
+                    OpenGiftView(v.data);
+                }
+                else if(exchange_inventory_ && meeting_request_ && meeting_request_->mode==MeetingMode::gifts &&
+                        site==friends.GiftOffer()+0x15 && service.data==61) {
+                    // L1 is the result of the completed GAME67 call, even for
+                    // slot zero. Wait here for the two real record owners.
+                    const auto& choice=locals_.at(1);
+                    const auto& selected=friends_cells_.at(friends.GiftSelection());
+                    const auto* item=exchange_inventory_->slot_item(choice.data);
+                    Require(v.kind==Kind::integer && v.data==2 && !gift_view_ && !gift_roulette_ &&
+                            choice.kind==Kind::integer && selected.kind==Kind::integer &&
+                            choice.data==selected.data && item && !item->fields[7],"Invalid selected gift");
+                    phase_=Phase::meeting;
+                    return;
+                }
                 else if(exchange_inventory_ && meeting_request_ && meeting_request_->mode==MeetingMode::gifts &&
                         site==friends.GiftShow()+5 && service.data==56 && v.kind==Kind::global_ref &&
                         v.data==friends.GiftLabels() && !gift_roulette_) {
@@ -4818,7 +4868,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 }
                 else if (exchange_inventory_ && peer_meetings_enabled_ &&
                          ((service.data==68 && site==friends.meeting+0x1a9 && v.kind==Kind::nil) ||
-                          (service.data==62 && site==friends.meeting+0x1b5 && v.kind==Kind::integer && v.data==0))) {
+                          (service.data==62 && site==friends.meeting+0x1b5 && v.kind==Kind::integer &&
+                           (v.data==0 || v.data==int(MeetingMode::gifts))))) {
                     Require(!meeting_request_,"Meeting socket was not closed before cancellation");
                     friends_cells_[friends.Pending()]={Kind::truth,0}; // Native socket close has completed.
                 }

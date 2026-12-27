@@ -540,7 +540,7 @@ struct RoomTalkOpcodeTests {
         interpreter.Step(0,true,true,nullptr,false);
         const auto expected=enable?RoomTalkState::Phase::running:RoomTalkState::Phase::outing_scene;
         if(!interpreter.error_.empty() || interpreter.phase_!=expected ||
-           interpreter.pc_!=0x1c6a || interpreter.outing_callback_ || !interpreter.callers_.empty())
+           interpreter.pc_!=0x1c6a || interpreter.script_callback_ || !interpreter.callers_.empty())
             throw std::runtime_error("KSC callback did not restore its caller: "+interpreter.error_);
         if(!enable) {
             interpreter.Step(0,true,true,nullptr,false);

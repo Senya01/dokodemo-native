@@ -55,7 +55,9 @@ bool RoomInventoryRenderer::Draw(const RoomInventory& inventory,const recovered:
     std::vector<Cb2aClip> pose;
     for (unsigned clip=0;clip<=10;++clip) pose.push_back({clip,0,false});
     pose.insert(pose.end(),{{0,1,true},{1,1,true},{2,int(inventory.filter()),true},
-                            {8,count?1:2,true},{10,1,true}});
+                            // 36260 and 36474 select the mode-specific prompts.
+                            {8,inventory.offering()?3:(inventory.viewing_gift() || !count?2:1),true},
+                            {10,inventory.offering()?2:1,true}});
     int anchor_x=0,anchor_y=0;
     if (!list_.Draw(0,pose,vram,offset,{},[&](unsigned node,int x,int y){
         if (node==57) { anchor_x=x; anchor_y=y; }
@@ -64,16 +66,17 @@ bool RoomInventoryRenderer::Draw(const RoomInventory& inventory,const recovered:
     // 36D1C scissors the scrolling contents to the three row viewport.
     const int top=std::clamp(anchor_y-31,0,272);
     const int bottom=std::clamp(anchor_y-31+186,0,272);
-    const unsigned first=inventory.selection()>2 ? inventory.selection()-2 : 0;
+    const float scroll=inventory.scroll_offset();
+    const unsigned first=unsigned(scroll/62.f);
     if (count) {
         Bytes rows(vram.begin()+offset,vram.begin()+offset+4*(512*271+480));
-        const float selected_y=float(anchor_y-136+62*int(inventory.selection()-first));
+        const float selected_y=float(anchor_y-136)+float(62*inventory.selection())-scroll;
         if (!list_.Draw(3,pose,rows,0,{float(anchor_x-240),selected_y})) return false;
-        for (unsigned index=first;index<std::min(first+3,count);++index) {
+        for (unsigned index=first;index<count && float(62*index)-scroll<186.f;++index) {
             const auto* item=inventory.item_at(index);
             if (!item) return false;
             const bool selected=index==inventory.selection();
-            const Cb2aPlacement at{0,float(62*(index-first))};
+            const Cb2aPlacement at{0,float(62*index)-scroll};
             auto row_pose=pose;
             row_pose.insert(row_pose.end(),{{4,selected?1:2,true},{5,item->category>0?2:1,true},
                 {6,2*item->category+(selected?1:2),true},{9,item->id+1,true}});
@@ -100,11 +103,13 @@ bool RoomInventoryRenderer::Draw(const RoomInventory& inventory,const recovered:
                              inventory.action_cursor(), 64.f, label, font, vram, offset))
             return false;
     }
-    if (inventory.discard_visible()) {
-        // 36B0C passes DA62C to TRC at (0,0); one line and the Yes/No row.
-        constexpr std::string_view prompt="\x96\x7b\x93\x96\x82\xc9\x82\xb7\x82\xc4\x82\xdc\x82\xb7\x82\xa9\x81\x48";
-        return DrawItemQuestion(question_,prompt,0,0,inventory.discard_progress(),
-                                inventory.discard_cursor(),font,vram,offset);
+    const auto& dialog=inventory.confirmation();
+    if (dialog.visible()) {
+        // 36A64 and 36B0C pass DA614 or DA62C to TRC at (0,0).
+        constexpr std::string_view offer="\x96\x7b\x93\x96\x82\xc9\x8f\x6f\x95\x69\x82\xb5\x82\xdc\x82\xb7\x82\xa9\x81\x48";
+        constexpr std::string_view discard="\x96\x7b\x93\x96\x82\xc9\x82\xb7\x82\xc4\x82\xdc\x82\xb7\x82\xa9\x81\x48";
+        return DrawItemQuestion(question_,inventory.offering()?offer:discard,0,0,dialog.progress(),
+                                dialog.cursor(),font,vram,offset);
     }
     return true;
 }

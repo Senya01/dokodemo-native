@@ -59,6 +59,58 @@ void round_trip(const RoomInventory& bag, const std::filesystem::path& assets, i
     check(category<0 ? !row : row && row->id==18 && row->category==category,
           "Lost the first gift or changed its category on restore");
 }
+void CheckGiftScreens(const RoomInventory& source, const RoomInventoryRenderer& renderer,
+                      const recovered::PackageView& font) {
+    auto bag=source;
+    const auto draw=[&] {
+        std::vector<std::uint8_t> pixels(512*272*4);
+        check(renderer.Draw(bag,font,pixels,0),"Cannot draw GAME67");
+        return pixels;
+    };
+    bag.Open(0,0);
+    bag.Step(0);
+    const auto normal=draw();
+    key(bag,cross);
+    bag.OpenGift(0,0);
+    bag.Step(0);
+    const auto received=draw();
+    check(received!=normal && bag.viewing_gift() && bag.selected_item()->slot==0,
+          "The receipt still shows the ordinary commands");
+    key(bag,cross);
+    const auto event=bag.TakeGiftEvent();
+    check(event && event->id==35 && event->argument==-1,"Wrong receipt event");
+    bag.OpenGift(-1,0);
+    bag.Step(0);
+    key(bag,right);
+    key(bag,right);
+    const auto offer=draw();
+    check(bag.filter()==1 && bag.selected_item()->slot==0 && offer!=received && offer!=normal,
+          "Missing offer title or controls on the same row");
+    key(bag,circle);
+    wait(bag,[&]{return bag.actions_ready();});
+    const auto actions=draw();
+    key(bag,circle);
+    wait(bag,[&]{return bag.active_confirmation()==0;});
+    const auto prompt=draw();
+    check(offer!=actions && offer!=prompt && actions!=prompt,"Missing offer SELECT or TRC");
+
+    // Scroll directly to a last item beyond both the initial viewport and
+    // a storage gap, then browse back without enabling mutation commands.
+    bag=source;
+    for (unsigned i=1;i<=3;++i)
+        check(bag.AwardGift(i,1,"AKI",2026,11,19)==int(i),"Missing prior gift");
+    const auto& item=*bag.slot_item(0);
+    bag.StoreOutingGift(9,unsigned(item.id),item.fields[3]&0x0fffffffu,0x261120,item.name,item.description);
+    bag.OpenGift(9,0);
+    bag.Step(0);
+    const auto scrolled=draw();
+    check(bag.selection()==4 && bag.scroll_offset()==186.f && bag.selected_item()->slot==9,
+          "Receipt did not open at the received row");
+    key(bag,0x10);
+    key(bag,0x10);
+    check(bag.selection()==2 && bag.scroll_offset()>124.f && bag.scroll_offset()<186.f &&
+          draw()!=scrolled && !bag.requested_action(),"Read-only inventory did not scroll");
+}
 #include "room_inventory_away_test.inc"
 }
 
@@ -87,6 +139,7 @@ int main(int argc, char** argv) try {
     };
 
     check(bag.AwardGift(0,0,"AKI",2026,11,18)==0, "First gift");
+    CheckGiftScreens(bag,renderer,font);
     bag.Open(-1,circle);
     bag.Step(circle,false);
     check(bag.opening(), "Opened under the room cover");

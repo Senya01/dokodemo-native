@@ -60,6 +60,8 @@ struct RoomInventorySnapshot {
     bool actions_ready = false;
     unsigned action_cursor = 0;
     int discard_choice = -1;
+    bool offering = false, viewing_gift = false;
+    int offer_choice = -1;
 };
 
 struct RoomTeachingSnapshot {

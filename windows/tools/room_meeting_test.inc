@@ -741,7 +741,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     run.Key(0x2000);
     bool choosing_gift=false, meeting=false, closed=false, received=false;
     int gift_seat=-1;
-    bool gift_stopped=false;
+    bool gift_stopped=false,offer_selected=false,offer_confirmed=false;
+    unsigned gift_views=0,gift_events=0,receipt_updates=0;
     bool choosing_phone=false,share=false,unavailable=false,preview_played=false;
     const bool willing=side==((retry || forgotten || mail_stage) ? 2u : 1u);
     unsigned phone_frame=0,questions=0,interviews=0;
@@ -756,7 +757,41 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         const auto conversation=run.room.conversation_snapshot();
         // Choose the first of the five actual venue options. Once GAME49
         // is active, the no-partner scenario sends a fresh Cross edge.
-        const bool select=!meeting && (choosing_gift || conversation.option_count==5) && i%12==0;
+        const bool select=!meeting && !choosing_gift && conversation.option_count==5 && i%12==0;
+        unsigned gift_key=0;
+        if(gifts && choosing_gift) {
+            const auto bag=run.room.inventory_snapshot();
+            if(bag.visible) {
+                Require(bag.offering!=bag.viewing_gift && bag.discard_choice<0,
+                        "A gift meeting opened ordinary inventory actions");
+                if(bag.offering && i%5==1) {
+                    Require(!meeting && !received && !gift_events,"Offer remained live after its event");
+                    if(bag.list_ready && bag.filter==4) {
+                        Require(!bag.count && bag.slot==-1,"Fixture unexpectedly had a marked gift");
+                        gift_key=0x80; // Left goes to stored gifts.
+                    } else if(bag.list_ready || bag.actions_ready || bag.offer_choice>=0) {
+                        Require(bag.filter==3 && bag.count==2 && !bag.selection &&
+                                bag.slot==0 && bag.id==local_id && !bag.action_cursor && bag.offer_choice<=0,
+                                "Wrong gift tab, selection or offer command");
+                        if(bag.actions_ready) offer_selected=true;
+                        if(bag.offer_choice==0) offer_confirmed=true;
+                        gift_key=0x2000;
+                    }
+                }
+                if(bag.viewing_gift) {
+                    Require(received && gift_stopped && bag.filter==1 && bag.count==2 && !bag.selection &&
+                            bag.slot==0 && bag.id==peer_id && bag.category==1 && !bag.actions_ready,
+                            "Received item was missing or editable");
+                    if(bag.list_ready) {
+                        // A read-only view ignores Circle. It must still be
+                        // waiting after the former 90-update notice expired.
+                        ++receipt_updates;
+                        if(receipt_updates==1) gift_key=0x2000;
+                        if(receipt_updates==96) gift_key=0x4000;
+                    }
+                }
+            }
+        }
         const bool waiting_cancel=!side && i%23==0;
         const bool ready_cancel=cancel_pair && side==1 && fs::exists(ready_gate/"1") && fs::exists(ready_gate/"2");
         const bool cancel=meeting && !closed && (waiting_cancel || ready_cancel);
@@ -776,7 +811,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                         "Unexpected card interview choice");
             ++questions;
         }
-        run.Step(right ? 0x20 : accept && abort_choice ? 0x6000 :
+        run.Step(gift_key ? gift_key : right ? 0x20 : accept && abort_choice ? 0x6000 :
                  accept || select || reply ? 0x2000 : cancel ? 0x4000 : 0);
         if(mail_stage && reply)
             Require(run.room.conversation_snapshot().chosen_option==1,"Lost the first mail interview choice");
@@ -806,6 +841,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                     choosing_phone=false;
                     std::cout<<"Card phone participant "<<side<<" default private shared "<<share<<std::endl;
                 }
+                Require(!gifts || (gift_views==1 && gift_events==1),"Channel opened before the GAME67 offer");
                 Require(!meeting && event.values.at(0).second==int(mode) && event.values.at(1).second==0,
                         "Source meeting command supplied the wrong mode or venue");
                 meeting=true;
@@ -815,6 +851,23 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                 Require(!choosing_gift && gifts && event.values.front().second==2,
                         "The two stored gifts did not reach the offer prompt");
                 choosing_gift=true;
+            } else if (name=="meeting-gift-view") {
+                Require(gifts && choosing_gift && !closed && gift_views==gift_events &&
+                        (gift_views==0 ? !meeting && event.values.at(0).second==-1 &&
+                            event.values.at(1).second==4 && !event.values.at(2).second :
+                         gift_views==1 && received && event.values.at(0).second==0 &&
+                            event.values.at(1).second==1 && event.values.at(2).second==2 &&
+                            event.values.at(3).second==peer_id),
+                        "Wrong GAME67 request or repeated screen");
+                ++gift_views;
+            } else if (name=="meeting-gift-event") {
+                Require(gifts && gift_views==gift_events+1 && event.values.at(0).second==35 &&
+                        (gift_events==0 ? !meeting && offer_selected && offer_confirmed &&
+                            event.values.at(1).second==0 :
+                         gift_events==1 && received && receipt_updates==96 && event.values.at(1).second==-1),
+                        "Wrong GAME67 event or missing user input");
+                if(!gift_events) std::cout<<"GAME67 offer slot 0 event 35"<<std::endl;
+                ++gift_events;
             } else if (name=="meeting-gift-approved") {
                 Require(exchanges && gifts && meeting && gift_seat<0 && !closed && !received &&
                         event.values.at(0).second==0,"Invalid approval for gift roulette");
@@ -832,8 +885,14 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                 Require(exchanges && gifts && gift_stopped && !received &&
                         event.values.at(0).second==0 && event.values.at(1).second==peer_id,
                         "Gift was not replaced by the peer's item");
-                received=closed=true;
+                received=true;
                 std::cout<<"Received gift "<<peer_id<<" in exchange for "<<local_id<<std::endl;
+            } else if (name=="meeting-gift-return") {
+                Require(received && !closed && gift_views==2 && gift_events==2 && event.values.at(0).second==0 &&
+                        !run.room.inventory_snapshot().visible,"Gift returned before the receipt closed");
+                activity=run.room.activity_snapshot().serial;
+                closed=true;
+                std::cout<<"GAME67 receipt slot 0 event 35 arg -1 held "<<receipt_updates<<" returned"<<std::endl;
             } else if (name=="meeting-shiritori-word") {
                 Require(side && words && event.values.at(0).second==int(played.size()+1) &&
                         event.text.size()==2 && event.text[0]==event.text[1],
@@ -921,6 +980,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         return 0;
     }
     if (gifts) {
+        Require(gift_views==1+unsigned(exchanges) && gift_events==gift_views &&
+                receipt_updates==(exchanges?96u:0u),"Missing gift confirmation or unexpected receipt");
         if (cancel_pair) {
             Require(fs::exists(ready_gate/"1") && fs::exists(ready_gate/"2"),"Cancelled before both gifts were prepared");
             std::cout<<"Prepared gift exchange closed without committing (participant "<<side<<")\n";

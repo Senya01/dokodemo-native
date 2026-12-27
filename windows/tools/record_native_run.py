@@ -2017,7 +2017,13 @@ def measurements(name, output):
             f"event36=1 offered={3*seat} slot=0 received={item} returned=1"
             for i, pair in enumerate(awards) for seat, item in enumerate(pair)),
             "Missing a gift roulette seat, stop, delivery or return")
-        return {"gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),
+        viewers = [s for s in output.splitlines() if s.startswith("GAME67 ")]
+        slots = [(i, s, 3 * s, 0) for i in range(5) for s in (0, 1)] + [(0, 0, 1, 1), (1, 1, 3, 1)]
+        require(sorted(viewers) == sorted(
+            f"GAME67 actor={i} seat={s} offer={offer} received={slot} event35={offer},-1 returned=1"
+            for i, s, offer, slot in slots), "Missing a gift selection, receipt or event 35 return")
+        return {"gift_views": len(viewers), "nonzero_receipts": 2, "view_events": 2 * len(viewers),
+                "gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),
                 "partner_topics": sum(count for count, _ in coverage),
                 "partner_refusals": sum(refused for _, refused in coverage),
                 "partner_reports": len(partners) * 4, "forgotten_cards": len(partners) * 4,
@@ -2404,6 +2410,13 @@ def measurements(name, output):
         # assigns seats. The first pair completes, the third player declines.
         # Both members of a second pair then cancel before the ceremony.
         lines = output.splitlines()
+        offer = "GAME67 offer slot 0 event 35"
+        opened = "GAME49 selected gift exchange and venue 0"
+        receipt = "GAME67 receipt slot 0 event 35 arg -1 held 96 returned"
+        screens = [s for s in lines if s.startswith(("GAME67 ", "GAME49 selected gift"))]
+        require(screens == [offer, opened, receipt] * 2 + [offer, opened] * 3 and
+                all(i and lines[i-1] == offer for i, line in enumerate(lines) if line == opened),
+                "A gift selection, delivery screen or cancellation is out of order")
         seats = [line for line in lines if line.startswith("Gift wheel ")]
         require(sorted(seats) == ["Gift wheel seat 0 target 1 ticks 232 event 36",
                                   "Gift wheel seat 1 target 0 ticks 239 event 36"],
@@ -2411,7 +2424,7 @@ def measurements(name, output):
         for i, line in enumerate(seats):
             at = lines.index(line)
             award = ("Received gift 58 in exchange for 18", "Received gift 18 in exchange for 58")[i]
-            require(at > 0 and lines[at-1:at+2] == ["GAME49 selected gift exchange and venue 0", line, award],
+            require(at >= 2 and lines[at-2:at+3] == [offer, opened, line, award, receipt],
                     "Gift ceremony is out of order")
         receipts = [line for line in lines if line.startswith(("GAME49 selected gift", "Received gift ",
                     "Prepared gift ", "Cold gift bags ", "saved_gift ", "cold_gift "))]
@@ -2427,7 +2440,8 @@ def measurements(name, output):
         require(len(receipts)==21 and len(saved)==5 and saved==cold and saved[0]!=saved[1]
                 and saved[3:]==[saved[1],saved[0]] and saved[2]==saved[0],
                 "The two inventories or a cancelled offer changed on cold load")
-        return {"stops": 2, "awards": 2, "cancelled": 3, "cold_inventories": 5, "slots_checked": 850}
+        return {"offers": 5, "receipts": 2, "receipt_ticks": 96, "stops": 2, "awards": 2,
+                "cancelled": 3, "cold_inventories": 5, "slots_checked": 850}
     if name == "game-peer-card":
         consent = [line for line in output.splitlines() if line.startswith("Card phone ")]
         require(consent == [f"Card phone participant {side} default private shared {int(side==1)}"

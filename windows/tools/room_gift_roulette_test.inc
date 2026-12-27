@@ -100,29 +100,147 @@ private:
     unsigned seat_;
 };
 
+void Press(RoomInventory& bag,unsigned key) {
+    bag.Step(key);
+    bag.Step(0);
+}
+
+template<class Predicate>
+void WaitForBag(RoomInventory& bag,Predicate ready) {
+    for(unsigned i=0;i<60 && !ready();++i) bag.Step(0);
+    Check(ready(),"No inventory control after animation");
+}
+
+void MarkOffer(RoomInventory& bag,unsigned slot) {
+    bag.Open(int(slot),0);
+    bag.Step(0);
+    Press(bag,0x2000);
+    WaitForBag(bag,[&]{return bag.actions_ready();});
+    Press(bag,0x40);
+    Press(bag,0x40);
+    Press(bag,0x2000);
+    WaitForBag(bag,[&]{return bag.requested_action()==15;});
+    Check(bag.action_item() && bag.action_item()->slot==int(slot),"Missing exchange mark target");
+    bag.CompleteAction();
+    Press(bag,0x4000);
+    Check(bag.closed() && bag.slot_item(int(slot))->category==2 && !bag.TakeGiftEvent(),
+          "Ordinary bag emitted a gift selection");
+    bag.TakeEffects();
+}
+
+void OpenView(mail_forms::Side& owner,int expected) {
+    auto& talk=owner.talk;
+    auto& bag=owner.bag;
+    owner.Tick();
+    Check(talk.meeting_request() && talk.gift_view_requested()==expected && !talk.gift_roulette() &&
+          !talk.gift_offer() && !talk.gift_view_returned() && talk.busy_for_room_input(),
+          "Wrong GAME67 argument or owner");
+    const unsigned held=expected<0?0x2000:0x4000;
+    bag.OpenGift(*talk.gift_view_requested(),held);
+    bag.Step(held,false);
+    Check(bag.opening() && bag.TakeEffects()==std::vector<unsigned>{12},"Missing GAME67 opening");
+    bag.Step(held);
+    bag.Step(held);
+    bag.Step(0);
+    Check(bag.list_ready() && !bag.TakeGiftEvent() && !bag.requested_action(),"Held input escaped GAME67");
+    Reject([&]{talk.FinishGiftView();},"Accepted an unfinished inventory event");
+    Reject([&]{talk.FinishPeerMeeting(true);},"Ended an active inventory wait");
+    // Run the script's one-tick wait again while its selection is still NIL.
+    owner.Tick();
+    Check(talk.gift_view_requested()==expected && !talk.gift_offer() && !talk.gift_view_returned(),
+          "A missing event was treated as a selection");
+}
+
+void ReturnView(mail_forms::Side& owner,int expected) {
+    auto& talk=owner.talk;
+    auto& bag=owner.bag;
+    Check(bag.closing() && !bag.requested_action(),"Inventory stayed active after gift decision");
+    bag.Step(0,false);
+    Reject([&]{talk.FinishGiftView();},"Released a covered inventory");
+    bag.Step(0);
+    const auto event=talk.FinishGiftView();
+    Check(event.id==35 && event.argument==expected && !bag.TakeGiftEvent() && !talk.gift_view_requested(),
+          "Missing, repeated or wrong inventory event");
+    Reject([&]{talk.FinishGiftView();},"Inventory callback restarted");
+    owner.Tick();
+    Check(!talk.gift_offer() && !talk.gift_view_returned(),"Inventory callback skipped its KSC return");
+    owner.Tick();
+    Check(expected<0 ? talk.gift_view_returned() : talk.gift_offer()==unsigned(expected),
+          "KSC did not consume inventory event 35");
+}
+
+void ChooseOffer(mail_forms::Side& owner,unsigned offered,bool marked) {
+    auto& talk=owner.talk;
+    auto& bag=owner.bag;
+    const auto initial=EncodeKscSaveGraph(bag.SaveTable().children.front());
+    talk.BeginGiftOffer();
+    Reject([&]{talk.BeginGiftOffer();},"Repeated GAME67 admission");
+    OpenView(owner,-1);
+    Check(bag.offering() && bag.filter()==4 && bag.count()==unsigned(marked) && bag.action_count()==2 &&
+          !bag.VisibleActionLabel(0).empty() && bag.VisibleActionLabel(1)==RoomInventory::ActionLabel(4) &&
+          bag.VisibleActionLabel(2).empty(),"Wrong offer tab or SELECT controls");
+    Press(bag,0x4000);
+    if(!marked) {
+        Press(bag,0x2000);
+        Check(bag.list_ready() && !bag.TakeGiftEvent(),"Selected an empty offer tab");
+        Press(bag,0x80);
+    }
+    Check(bag.list_ready() && bag.count()==1 && bag.selected_item()->slot==int(offered),
+          "Lost the selected gift storage index");
+    Press(bag,0x2000);
+    WaitForBag(bag,[&]{return bag.actions_ready();});
+    Press(bag,0x2000);
+    WaitForBag(bag,[&]{return bag.active_confirmation()==0;});
+    Check(bag.active_discard_choice()<0,"Gift offer used the discard action");
+    Press(bag,0x20);
+    Press(bag,0x2000);
+    WaitForBag(bag,[&]{return bag.actions_ready();});
+    Check(!bag.action_cursor() && !bag.TakeGiftEvent(),"Declined offer moved the cursor or posted event 35");
+    Press(bag,0x40);
+    Press(bag,0x2000);
+    WaitForBag(bag,[&]{return bag.list_ready();});
+    Check(!bag.TakeGiftEvent() && !talk.gift_offer(),"Back command confirmed an offer");
+    Press(bag,0x2000);
+    WaitForBag(bag,[&]{return bag.actions_ready();});
+    Press(bag,0x2000);
+    WaitForBag(bag,[&]{return bag.active_confirmation()==0;});
+    bag.TakeEffects();
+    Press(bag,0x2000);
+    WaitForBag(bag,[&]{return bag.closing();});
+    Check(bag.TakeEffects()==std::vector<unsigned>{4,11,12},"Wrong offer or close cues");
+    ReturnView(owner,int(offered));
+    Check(EncodeKscSaveGraph(bag.SaveTable().children.front())==initial,"Selection consumed a gift");
+}
+
 struct Participant {
     mail_forms::Side owner;
     std::optional<RoomInventory> accepted;
     std::optional<RoomRecordExchange> records;
-    const unsigned seat,offered;
+    const unsigned seat,offered,destination;
     unsigned receipts=0;
     RoomInventoryItem original;
 
     Participant(const std::filesystem::path& media,const recovered::PackageView& font,
-                unsigned actor,Link& link,unsigned index)
-        : owner(media,font,actor,index!=0),seat(index),offered(index?3:0) {
+                unsigned actor,Link& link,unsigned index,bool occupied=false)
+        : owner(media,font,actor,index!=0),seat(index),offered(index?3:unsigned(occupied)),
+          destination(unsigned(occupied)) {
         auto& bag=owner.bag;
         auto& talk=owner.talk;
-        if(!seat) {
+        if(!offered) {
             Check(bag.AwardGift(actor,0,"POKE",2026,11,19)==0,"No stored gift");
         } else {
             // Use an actual catalogue gift with a gap before its storage row.
             auto source=bag;
-            Check(source.AwardGift(actor,3,"POKE",2026,11,19)==0,"No stored gift with gap");
+            Check(source.AwardGift(actor,seat?3:0,"POKE",2026,11,19)==0,"No stored gift with gap");
             const auto& item=*source.slot_item(0);
             bag.StoreOutingGift(int(offered),unsigned(item.id),item.fields[3]&0x0fffffffu,0x261119,
                                 item.name,item.description);
         }
+        if(occupied) {
+            Check(bag.AwardGift(actor,2,"POKE",2026,11,18)==0,"Missing unrelated item");
+            bag.SetPlacementWord(0,7,0x20000000u);
+        }
+        if(seat) MarkOffer(bag,offered);
         original=*bag.slot_item(int(offered));
         Check(talk.BeginFriendsExchange(9,bag),"Present exchange unavailable");
         owner.Ask(5,1);
@@ -133,7 +251,10 @@ struct Participant {
         const auto place=talk.meeting_request();
         Check(place && place->mode==MeetingMode::gifts && !place->venue &&
               bag.ExchangeableGifts()==std::vector<unsigned>{offered},"Wrong gift venue or choices");
-        records.emplace(std::make_unique<End>(link,seat),bag.OfferGift(offered),
+        Reject([&]{talk.BeginGiftRoulette(offered,bag,!seat);},"Bypassed GAME67 offer selection");
+        ChooseOffer(owner,offered,seat!=0);
+        Reject([&]{talk.FinishPeerMeeting(true);},"Selection substituted for two-party consent");
+        records.emplace(std::make_unique<End>(link,seat),bag.OfferGift(*talk.gift_offer()),
             [this](const KscSaveValue& offer) {
                 if(accepted) return false;
                 accepted=owner.bag.WithGiftSwap(offered,offer,0x261119);
@@ -170,13 +291,16 @@ void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRen
     const auto seat=side.seat;
     const auto source=side.records->first_participant();
     const auto row=side.records->received_row();
-    Check(source && *source==(seat==0) && row && *row==0 && side.accepted && side.accepted->slot_item(0) &&
-          side.accepted->slot_item(0)->id==peer.original.id,"Mismatched gift approval");
+    Check(source && *source==(seat==0) && row && *row==side.destination && side.accepted &&
+          side.accepted->slot_item(int(*row)) && side.accepted->slot_item(int(*row))->id==peer.original.id,
+          "Mismatched gift approval");
+    const auto unrelated=EncodeKscSaveGraph(owner.bag.SaveRow(0).children.front());
     owner.messages.clear();
     const auto said=[&](unsigned pc) {
         const auto it=owner.messages.find(pc);
         return it!=owner.messages.end() && !it->second.empty();
     };
+    Reject([&]{talk.BeginGiftRoulette(side.offered+1,*side.accepted,*source);},"Changed the accepted gift slot");
     talk.BeginGiftRoulette(side.offered,*side.accepted,*source);
     Reject([&]{talk.BeginGiftRoulette(side.offered,*side.accepted,*source);},"Repeated gift admission");
     unsigned events=0,stopped=0,frame=0;
@@ -221,17 +345,44 @@ void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRen
     Render(renderer,owner.font,*wheel);
     Reject([&]{talk.FinishPeerMeeting(false);},"Approved gift cancelled after the ceremony");
     // Match the room's second date read at 8C9F4, including a midnight change.
-    owner.bag=owner.bag.WithGiftSwap(side.offered,side.accepted->OfferGift(*row),0x261120);
+    Reject([&]{talk.FinishPeerMeeting(true);},"Skipped the received gift view");
+    Reject([&]{talk.ReceiveGift(*side.accepted,*row+1,0x261120);},"Wrong incoming slot accepted");
+    talk.ReceiveGift(*side.accepted,*row,0x261120);
+    Reject([&]{talk.ReceiveGift(*side.accepted,*row,0x261120);},"Duplicate incoming gift");
+    OpenView(owner,int(*row));
+    auto& bag=owner.bag;
+    Check(bag.viewing_gift() && bag.filter()==1 && bag.count()==1+side.destination &&
+          !bag.action_count() && bag.selected_item() && bag.selected_item()->slot==int(*row) &&
+          bag.selected_item()->id==peer.original.id && bag.selected_item()->name==peer.original.name &&
+          bag.selected_item()->fields[4]==0x20261120u,"GAME67 did not focus the committed receipt");
+    if(*row) {
+        Check(EncodeKscSaveGraph(bag.SaveRow(0).children.front())==unrelated,"A placed gift changed");
+        Press(bag,0x10);
+        Check(bag.selected_item()->slot==0 && bag.selected_item()->category==0,"Receipt lost the bag list");
+        bag.TakeEffects();
+    }
+    Press(bag,0x2000);
+    for(unsigned tick=0;tick<120;++tick) bag.Step(0);
+    Check(bag.list_ready() && !bag.actions_visible() && !bag.TakeGiftEvent() && bag.TakeEffects().empty() &&
+          !talk.gift_view_returned(),"Receipt opened a command or closed without Cross");
+    bag.Step(0x4000);
+    Check(bag.TakeEffects()==std::vector<unsigned>{5,12},"Wrong receipt close cues");
+    ReturnView(owner,-1);
+    Reject([&]{talk.FinishPeerMeeting(false);},"Receipt dismissal reversed the exchange");
     talk.FinishPeerMeeting(true);
     for(unsigned i=0;i<8000 && !talk.finished();++i) owner.Tick();
-    const auto* item=owner.bag.slot_item(0);
+    const auto* item=owner.bag.slot_item(int(*row));
     Check(talk.finished() && talk.ordinary_source_return() && talk.counted_contact() &&
           talk.friends_reset_contact_timer() && !talk.gift_roulette() && !talk.meeting_request() &&
           !talk.TakeCardInterviewReturn() && item && item->id==peer.original.id &&
           item->name==peer.original.name && item->description==peer.original.description &&
           item->fields[3]==peer.original.fields[3] && item->fields[4]==0x20261120u &&
-          !item->fields[6] && !item->fields[7] && owner.bag.ExchangeableGifts()==std::vector<unsigned>{0},
+          !item->fields[6] && !item->fields[7] && owner.bag.ExchangeableGifts()==std::vector<unsigned>{*row} &&
+          (*row==side.offered || !bag.slot_item(int(side.offered))),
           "Gift owner or meeting cleanup mismatch");
+    std::cout<<"GAME67 actor="<<owner.actor<<" seat="<<seat<<" offer="<<side.offered
+             <<" received="<<*row<<" event35="<<side.offered<<",-1 returned=1\n";
+    if(side.destination) return;
     std::cout<<"Gift roulette actor="<<owner.actor<<" seat="<<seat<<" target="<<(1-seat)
              <<" ticks="<<(seat?239:232)<<" event36="<<events<<" offered="<<side.offered
              <<" slot="<<*row<<" received="<<item->id
@@ -254,10 +405,10 @@ void CheckGiftRoulette(const std::filesystem::path& media,const recovered::Packa
     Reject([]{RoomGiftRoulette({"ONE","TWO","EXTRA"},0,0,"","");},"Unexpected third gift accepted");
     Motion(0,renderer,font);
     Motion(1,renderer,font);
-    for(unsigned actor=0;actor<5;++actor) {
+    const auto exchange=[&](unsigned actor,bool occupied) {
         Link link;
-        auto a=std::make_unique<Participant>(media,font,actor,link,0);
-        auto b=std::make_unique<Participant>(media,font,(actor+1)%5,link,1);
+        auto a=std::make_unique<Participant>(media,font,actor,link,0,occupied);
+        auto b=std::make_unique<Participant>(media,font,(actor+1)%5,link,1,occupied);
         Check(a->original.id!=b->original.id && a->original.name!=b->original.name,
               "Gift comparison requires distinct gifts");
         for(unsigned i=0;i<12 && (!a->receipts || !b->receipts);++i) {
@@ -268,5 +419,9 @@ void CheckGiftRoulette(const std::filesystem::path& media,const recovered::Packa
               "Incomplete two-party approval");
         Present(*a,*b,renderer);
         Present(*b,*a,renderer);
-    }
+    };
+    for(unsigned actor=0;actor<5;++actor) exchange(actor,false);
+    // Keep an unrelated placed item at slot 0. Both receipts must instead
+    // open at 1, including the side that offered a marked item from slot 3.
+    exchange(0,true);
 }

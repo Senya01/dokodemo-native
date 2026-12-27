@@ -1091,12 +1091,12 @@
           "tiles": [
             "meet-gifts"
           ],
-          "expect": "Across two processes, exchanges and cancellations affect only the intended slots and remain consistent after failure or reload.",
+          "expect": "Choose an item before opening the channel. Across two processes, exchanges and cancellations affect only the intended slots and remain consistent after failure or reload. Open the received item and dismiss it with event 35.",
           "tests": [
             "game-peer-gift",
             "game-room-talk-state"
           ],
-          "evidence": "Tests covered a bilateral gift swap, cancelling without a partner, and aborting after both players prepared but before applying the swap. All 170 inventory rows and six slot files per player were checked after cold loading. The wheel sent event 36 on the other seat for each of five companions. Both local rooms checked it before delivery."
+          "evidence": "Tests covered a bilateral gift swap, cancelling without a partner, and aborting after both players prepared but before applying the swap. All 170 inventory rows and six slot files per player were checked after cold loading. The wheel sent event 36 on the other seat for each of five companions. Both local rooms checked it before delivery. The 12 two-seat item checks include two occupied first slots. Each completed loopback receipt stayed open for 96 updates."
         },
         {
           "id": "peer-shiritori",

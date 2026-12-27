@@ -2,8 +2,9 @@
 #include "recovered/calendar_native.h"
 #include <algorithm>
 #include <fstream>
-#include <tuple>
 #include <stdexcept>
+#include <tuple>
+#include <utility>
 
 namespace dokodemo::gameplay {
 namespace {
@@ -255,7 +256,10 @@ void RoomInventory::SetPlacementWord(int slot,unsigned field,std::uint32_t word)
 void RoomInventory::Rebuild() {
     visible_rows_.clear();
     for (const auto& item:slots_) {
-        if (item.id>=0 && (filter_==1 || filter_==5 || int(filter_)-2==item.category))
+        // The Windows channel can exchange stored items only. An item in
+        // the scene keeps its placement even when the offer tab changes.
+        if (item.id>=0 && (!offering() || !item.fields[7]) &&
+            (filter_==1 || filter_==5 || int(filter_)-2==item.category))
             visible_rows_.push_back(unsigned(item.slot));
     }
     if (filter_==5) {
@@ -263,6 +267,12 @@ void RoomInventory::Rebuild() {
         std::stable_sort(visible_rows_.begin(),visible_rows_.end(),[&](unsigned a,unsigned b){return date(a)>date(b);});
     }
     selection_=visible_rows_.empty()?0:std::min(selection_,count()-1);
+    gift_scroll_=gift_target_=0;
+}
+
+float RoomInventory::scroll_offset() const {
+    if (mode_!=Mode::bag) return gift_scroll_;
+    return selection_>2 ? float(62*(selection_-2)) : 0.f;
 }
 
 const RoomInventoryItem* RoomInventory::slot_item(int slot) const {
@@ -274,7 +284,27 @@ const RoomInventoryItem* RoomInventory::item_at(unsigned i) const {
 
 void RoomInventory::Open(int requested_slot,std::uint32_t held_buttons,bool away) {
     if (visible()) return;
-    filter_=1; selection_=event_=0; event_slot_=-1;
+    OpenList(Mode::bag,requested_slot,held_buttons,away);
+}
+
+void RoomInventory::OpenGift(int requested_slot,std::uint32_t held_buttons) {
+    if (visible() || requested_slot < -1 ||
+        (requested_slot==-1 ? ExchangeableGifts().empty() : !slot_item(requested_slot)))
+        throw std::logic_error("Invalid GAME67 inventory request");
+    // 1A544 passes mode 1 to 362C8. 36514 changes it to mode 2 only
+    // when the script supplied the receiver's actual storage index.
+    OpenList(requested_slot<0?Mode::offer:Mode::received,requested_slot,held_buttons,false);
+}
+
+std::optional<RoomGiftEvent> RoomInventory::TakeGiftEvent() {
+    return std::exchange(gift_event_,std::nullopt);
+}
+
+void RoomInventory::OpenList(Mode mode,int requested_slot,std::uint32_t held_buttons,bool away) {
+    if (gift_event_) throw std::logic_error("Missing delivery of inventory event 35");
+    mode_=mode;
+    filter_=offering()?4:1; // 3652C starts at marked items, with all tabs accessible.
+    selection_=event_=0; event_slot_=-1;
     // BOOT 3690C only adds the two room placement commands when 1B214 reports home.
     first_action_=away?2:0;
     action_cursor_=action_frame_=0;
@@ -283,6 +313,9 @@ void RoomInventory::Open(int requested_slot,std::uint32_t held_buttons,bool away
     Rebuild();
     const auto row=std::find(visible_rows_.begin(),visible_rows_.end(),unsigned(requested_slot));
     if (row!=visible_rows_.end()) selection_=unsigned(row-visible_rows_.begin());
+    // 36370 maps slot to row. The last row opens with its predecessor.
+    if (viewing_gift() && count()>=2)
+        gift_scroll_=gift_target_=float(62*std::min(selection_,count()-2));
     phase_=Phase::opening;
 }
 
@@ -295,6 +328,13 @@ std::string_view RoomInventory::ActionLabel(unsigned i) {
         "\x82\xb7\x82\xc4\x82\xbf\x82\xe1\x82\xa4",
         "\x82\xe2\x82\xc1\x82\xcf\x83\x84\x83\x81"};
     return i<labels.size()?labels[i]:std::string_view{};
+}
+
+std::string_view RoomInventory::VisibleActionLabel(unsigned row) const {
+    if (row>=action_count()) return {};
+    if (!offering()) return ActionLabel(first_action_+row);
+    // 368E4 selects DA5B8 (offer) and DA5C4 (back).
+    return row==0 ? "\x8f\x6f\x95\x69\x82\xb7\x82\xe9" : ActionLabel(4);
 }
 
 std::vector<unsigned> RoomInventory::TakeEffects() {
@@ -331,6 +371,8 @@ void RoomInventory::CompleteAction() {
 }
 
 void RoomInventory::Step(std::uint32_t buttons,bool fade_complete) {
+    // 3622C eases the list toward the target by 1/8 per update.
+    if (mode_!=Mode::bag) gift_scroll_+=(gift_target_-gift_scroll_)*.125f;
     const auto edges=buttons & ~previous_;
     previous_=buttons;
     constexpr unsigned dirs[]={0x40,0x10,0x20,0x80};
@@ -361,19 +403,29 @@ void RoomInventory::Step(std::uint32_t buttons,bool fade_complete) {
             else { if (filter_>1) --filter_; else if (edges&dirs[3]) filter_=5; }
             if (prev!=filter_) { selection_=0; Rebuild(); effects_.push_back(6); }
         } else if (ok) {
-            if (count()) { OpenActions(0); effects_.push_back(4); } // 368B8 then 368DC
-        } else if (back) {
+            // 36844 blocks actions in the read-only list.
+            if (count() && !viewing_gift()) { OpenActions(0); effects_.push_back(4); }
+        } else if (back && !offering()) { // 3696C ignores Cross while selecting an offer.
             effects_.push_back(5); effects_.push_back(12); // 36990 then 365BC
             phase_=Phase::closing;
+            if (viewing_gift()) gift_event_=RoomGiftEvent{35,-1}; // 369B4
+        }
+        if (mode_!=Mode::bag) {
+            // 36684/3673C keep the cursor within the first 124 pixels
+            // of the 186-pixel scissor. A wrapped selection moves to an end.
+            const float y=float(62*selection_);
+            gift_target_=std::clamp(gift_target_,y-62.f,y);
         }
     } else if (phase_==Phase::action_open || phase_==Phase::action_close) {
         if (++action_frame_<10) return;
         if (phase_==Phase::action_open) { phase_=Phase::actions; return; }
-        // 36A9C maps the visible selection back to the full DA640 command table.
-        const unsigned action=first_action_+action_cursor_;
-        if (action==4) phase_=Phase::list;
-        else if (action==3) { discard_.Open(buttons); phase_=Phase::discard; }
-        else Queue(13+action);
+        // 36A4C offers a Yes/No question for the first of two commands.
+        // 36A9C uses the full DA640 command table in the ordinary bag.
+        if (action_cursor_+1==action_count()) phase_=Phase::list;
+        else if (offering() || first_action_+action_cursor_==3) {
+            confirmation_.Open(buttons);
+            phase_=Phase::confirm;
+        } else Queue(13+first_action_+action_cursor_);
     } else if (phase_==Phase::actions) {
         const unsigned rows=action_count();
         if (move[0]) {
@@ -392,12 +444,21 @@ void RoomInventory::Step(std::uint32_t buttons,bool fade_complete) {
             action_frame_=0;
             phase_=Phase::action_close;
         }
-    } else if (phase_==Phase::discard) {
-        discard_.Step(buttons);
-        const auto mask=discard_.se_mask();
+    } else if (phase_==Phase::confirm) {
+        confirmation_.Step(buttons);
+        const auto mask=confirmation_.se_mask();
         for (unsigned i:{4u,6u,10u,11u}) if (mask&(1u<<i)) effects_.push_back(i);
-        if (discard_.result()==1) Queue(16);
-        else if (discard_.result()) OpenActions(action_count()-2); // 36BA0/36CD4: one-based 2 away, 4 at home.
+        if (!confirmation_.result()) return;
+        if (confirmation_.result()!=1) OpenActions(action_count()-2); // 36C68, 36BA0, 36CD4
+        else if (!offering()) Queue(16);
+        else {
+            // 36CF4 sends the mapped storage slot, never the filtered row.
+            const auto* item=selected_item();
+            if (!item || item->fields[7]) throw std::logic_error("Lost gift offer");
+            gift_event_=RoomGiftEvent{35,item->slot};
+            effects_.push_back(12);
+            phase_=Phase::closing;
+        }
     }
 }
 } // namespace dokodemo::gameplay
