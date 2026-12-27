@@ -1825,7 +1825,13 @@ def measurements(name, output):
         require([s for s in output.splitlines() if s.startswith("Question routing ")] ==
                 ["Question routing draws 2 empty 2 local 601 remote 602 full 20 rejected 18"],
                 "Missing recipient selection or full and malformed table checks")
-        return {"routing_refusals": 18, "routing_capacity": 20,
+        forms = [s for s in output.splitlines() if "mail forms" in s]
+        require(forms == [
+            f"Actor {i} mail forms birthday 3 previews 3 phone 4 relationship 4 reports 11 visits 23 asks 185 returns 46"
+            for i in range(5)], "Incomplete contact requests or returned replies")
+        return {"question_reports": 11 * len(forms), "question_visits": 23 * len(forms),
+                "mail_asks": 185 * len(forms), "mail_returns": 46 * len(forms),
+                "routing_refusals": 18, "routing_capacity": 20,
                 "request_picks": 7 * len(requests), "request_asks": 44 * len(requests),
                 "created_requests": 6 * len(requests), "reused_requests": 6 * len(requests),
                 "restored_requests": 6 * len(requests), "prior_reply_cases": 2 * len(requests),

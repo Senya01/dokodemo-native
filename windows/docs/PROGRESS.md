@@ -1387,3 +1387,16 @@ sound player. It also checks two 30-word draws, invalid replies, a blocked
 send and a disconnect with a controlled channel. In this Windows view the
 word appears in one update. The original delivery animation and physical
 speaker timing are outside this comparison.
+
+## Birthday, phone and relationship answers
+
+The paired script test starts with the first meeting, then uses a new
+request and a new reply on successive visits. Each of five companion
+pairs completes 23 meetings and 11 reports. The test checks the date
+previews, four combinations of phone sharing and interview answers and
+four replies about relationships. The last reply includes a highlighted
+name. The test also checks the empty rows after the reports.
+
+This component drives both script controllers with an in-memory exchange.
+The separate loopback test covers the custom and comparison questions
+with saves and cold restarts.

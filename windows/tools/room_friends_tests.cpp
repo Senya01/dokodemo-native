@@ -1,4 +1,5 @@
 #include "gameplay/room_friends.h"
+#include "gameplay/room_inventory.h"
 #include "gameplay/room_notebook_extra.h"
 #include "gameplay/room_word_entry.h"
 #include "recovered/rng_native.h"
@@ -18,6 +19,7 @@ void Check(bool value,const char* reason) {
 #include "room_friends_custom_question_test.inc"
 #include "room_directed_question_test.inc"
 #include "room_friend_request_test.inc"
+#include "room_mail_forms_test.inc"
 #include "room_question_routing_test.inc"
 
 void PreparedBirthday(gameplay::RoomTalkState& talk,const recovered::PackageView& font) {
@@ -159,5 +161,6 @@ void CheckFriendsIntroduction(const std::filesystem::path& media, const recovere
         for(unsigned actor=0;actor<5;++actor) CheckDirectedQuestions(media,font,actor);
         for(unsigned actor=0;actor<5;++actor) CheckFriendRequests(media,font,actor);
         CheckQuestionRouting(media);
+        for(unsigned actor=0;actor<5;++actor) CheckMailForms(media,font,actor);
         std::cout<<"Friends introduction, notebook predicate, ASK cancellation and room cleanup passed\n";
 }
