@@ -593,6 +593,17 @@
     "metric": "gift_views",
     "minimum": 12
   },
+  "GAME68": {
+    "title": "Close a meeting request",
+    "scope": "The room script withdraws a local ticket at each of four venues in three meeting modes. Refusal and venue cancellation close no ticket. The check runs without a remote peer.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "service.data==68 && site==friends.meeting+0x1a9",
+    "test": "game-toro-friends-menu",
+    "program": "room-talk-state-tests.exe",
+    "metric": "withdrawn_requests",
+    "minimum": 12
+  },
   "GAME69": {
     "title": "Find the local seat",
     "scope": "Card meetings compare field three with the current player's ID. The tests cover either seat, missing players, duplicate IDs and a changed seat during delivery.",
