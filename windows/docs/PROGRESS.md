@@ -592,7 +592,7 @@ Run `ctest --test-dir <build> -C Release -R '^game-.*-friends-menu$' --output-on
 
 Configure the Windows CMake build with local media and `-DDOKODEMO_GAME_MEETING_TEST_SLOT=<UCJS10002000 directory>` pointing to a Toro slot with an empty friend notebook. Build `post-profile-tests` and run `ctest --test-dir <build> -C Release -R '^game-peer-card$' --output-on-failure`.
 
-The runner copies the input into separate installations and exchanges two cards over loopback. It also cancels a separate wait without a partner. Both players save through the System menu, exit, and are relaunched as separate headless processes. Each opens the peer card from disk in the live notebook. The runner compares all 30 card fields across the two slots after applying the receive path's own-card flag change. All six files of each slot are unchanged by the cold load.
+The runner copies the input into separate installations and exchanges two cards over loopback. It also cancels a separate wait without a partner. Both players save through the System menu, exit, and are relaunched as separate headless processes. Each opens the peer card from disk in the live notebook. The runner compares the nine transferred fields in both directions. The card tests check all 30 fields against the receiving player's own state. All six files of each slot are unchanged by the cold load.
 
 ## Peer gift exchange
 
@@ -1099,3 +1099,32 @@ report and the usage counter after another save and restart on each branch.
 The test controls the calendar at noon and initializes the normal random
 generator for each contact. The two paths, including the initial adoption
 and the pending question, use eight headless processes.
+
+### Registering friend cards
+
+A visitor's name can change. A second player may also use the same name.
+The notebook looks for the 28-bit DOKO-ID in field 19 before considering an
+unused row. Renaming a player clears the old alias and restarts the visit
+count in that row. A new phone number, birthday or companion nickname keeps
+the count. The comparison includes the highest ID bit. A tagged zero is
+valid. Missing IDs are rejected.
+
+The PSP takes the ID from a participant's hardware address. Windows creates
+a random installation ID at `savedata/dokodemo-card-id.bin` when the player
+chooses to send a card. It does not expose a hardware address. Keep this
+file with that installation to retain its meeting identity. Moving just the
+six files of a slot to another installation keeps the saved contacts and
+uses the destination's meeting identity. Treat each installation as a
+different participant. Two copies of the ID file share an identity. As with
+the original 28-bit identifier, distinct installations can collide. An
+unreadable or invalid ID file stops the exchange. Older builds that omit
+the ID cannot register a new card.
+
+ROBO 690AD and 691C0 distinguish the incoming fields from the receiving
+notebook's flags, usage counters and relationship. The other four scripts
+use the same layout. The game passes 600 words to GAME10 and 100 cards to
+GAME11. BOOT 2DFE4 obtains the word count through 1B9D4. No card belongs
+on a word tab, even when its flags share a bit with a learned word. The
+card diary check compares the 30 fields, all 13 word tabs and all other
+cards after edits. The linked test reopens the two notebooks after card
+exchange, gift exchange and shiritori.

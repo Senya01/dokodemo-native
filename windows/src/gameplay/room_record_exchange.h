@@ -2,8 +2,11 @@
 
 #include "room_meeting_channel.h"
 #include "ksc_save_graph.h"
+#include <filesystem>
 
 namespace dokodemo::gameplay {
+
+std::uint32_t LocalCardId(const std::filesystem::path& directory);
 
 enum class RecordExchangeState { waiting, exchanging, complete, failed };
 

@@ -1,4 +1,5 @@
 #include "room_vocabulary.h"
+#include "profile_date.h"
 #include "room_learned_word.h"
 #include "recovered/calendar_native.h"
 #include "recovered/game_primitives.h"
@@ -8,6 +9,7 @@
 #include <ctime>
 #include <fstream>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 
 namespace dokodemo::gameplay {
@@ -204,10 +206,12 @@ KscSaveValue RoomVocabulary::OwnFriendCard() const {
     return FriendCard(600);
 }
 
-KscSaveValue RoomVocabulary::OfferFriendCard(bool share_phone) const {
+KscSaveValue RoomVocabulary::OfferFriendCard(bool share_phone,std::uint32_t id) const {
     // The handheld sends a separate reply and clears the received number
     // at 6A42C. The Windows transport removes it before encoding the offer.
+    Require(id<=0x0fffffffu,"Friend card identity exceeds 28 bits");
     auto card=OwnFriendCard();
+    card.children.at(19)={Integer(int(id)),{},{}};
     if(!share_phone) card.children.at(25)={};
     return card;
 }
@@ -217,10 +221,26 @@ KscSaveValue RoomVocabulary::FriendCard(unsigned row) const {
     return DictionarySaveRow(row).children.front();
 }
 
+namespace {
+bool ValidCardBirthday(std::uint32_t word) {
+    // AdoptProfile stores three BCD digits for the year offset from 1900.
+    if ((word>>28)!=2) return false;
+    for (unsigned shift=0;shift<28;shift+=4)
+        if (((word>>shift)&15)>9) return false;
+    const auto pair=[](unsigned n) { return int((n>>4)&15)*10+int(n&15); };
+    const int year=1900+100*int((word>>24)&15)+pair(word>>16);
+    const int month=pair(word>>8), day=pair(word);
+    return day>0 && day<=ProfileMonthDays(year,month);
+}
+}
+
 std::optional<unsigned> RoomVocabulary::FriendCardSlot(const KscSaveValue& row) const {
-    Require(started_ && rows_.size()==700 && row.word==0x9000001eu &&
+    Require(started_ && !pending_ && rows_.size()==700 && friend_tails_.size()==100 && row.word==0x9000001eu &&
             row.children.size()==30 && row.text.empty(),"Invalid friend card shape");
     const auto& fields=row.children;
+    // GAME52 supplies the peer's 28-bit DOKO-ID. Tagged integer zero is a
+    // valid ID, while the NIL on a local or legacy card has no identity.
+    Require((fields[19].word>>28)==2,"Missing or invalid peer DOKO-ID");
     for (unsigned i=0;i<fields.size();++i) {
         const auto& field=fields[i];
         const auto tag=field.word>>28;
@@ -239,17 +259,27 @@ std::optional<unsigned> RoomVocabulary::FriendCardSlot(const KscSaveValue& row) 
             Require(tag<=3 && field.text.empty(),"Invalid scalar in a friend card");
         }
     }
-    Require((Number(fields[0].word)&2) && !fields[1].text.empty() &&
-            !fields[2].text.empty() && !fields[21].text.empty(),"Incomplete peer identity");
+    const auto text=[&](unsigned i) { return (fields[i].word>>28)==5 || (fields[i].word>>28)==6; };
+    constexpr auto capacity=ProfileText{}.bytes.size();
+    Require((fields[0].word>>28)==2 && (fields[0].word&2) &&
+            !fields[1].text.empty() && fields[1].text.size()<capacity &&
+            !fields[2].text.empty() && ScriptCharacterCount(fields[2].text)<=16 &&
+            !fields[21].text.empty() && fields[21].text.size()<capacity,"Invalid peer identity");
+    const auto gender=fields[9].word&3;
+    Require((!fields[8].word || (fields[8].word>>28)==2) &&
+            (fields[9].word>>28)==2 && (gender==1 || gender==2),"Invalid peer word attributes");
+    Require(fields[22].word>=Integer(0) && fields[22].word<=Integer(4) &&
+            ValidCardBirthday(fields[23].word) &&
+            fields[24].word>=Integer(0) && fields[24].word<=Integer(4) && text(26),"Invalid peer profile");
+    Require(!fields[25].word || (text(25) && fields[25].text.size()<=13 &&
+            fields[25].text.find_first_not_of("0123456789-")==std::string::npos),"Invalid peer phone number");
+
+    // ROBO 690AD searches column 19 first. Only a miss uses 1360's
+    // first NIL flags cell. Row 600 always belongs to the local player.
     std::optional<unsigned> empty;
     for (unsigned id=601;id<rows_.size();++id) {
-        if (!HasField(id,1)) {
-            if (!empty) empty=id;
-            continue;
-        }
-        const auto& tail=friend_tails_.at(id-600);
-        if (FieldText(id,1)==fields[1].text && tail[2].text==fields[21].text &&
-            tail[4].word==fields[23].word && tail[6].text==fields[25].text) return id;
+        if (friend_tails_[id-600][19-19].word==fields[19].word) return id;
+        if (!empty && !HasField(id,0)) empty=id;
     }
     return empty;
 }
@@ -257,11 +287,46 @@ std::optional<unsigned> RoomVocabulary::FriendCardSlot(const KscSaveValue& row) 
 unsigned RoomVocabulary::ReceiveFriendCard(const KscSaveValue& row) {
     const auto target=FriendCardSlot(row);
     Require(target.has_value(),"Friend notebook has no available slot");
-    KscSaveValue saved{0xb0000000u,{},{row}};
-    auto& flags=saved.children.front().children[0].word;
-    flags=Integer(Number(flags)&~2);
-    RestoreDictionaryRow(*target,saved);
-    return *target;
+    const unsigned id=*target;
+    const auto& fields=row.children;
+    auto next=rows_[id];
+    auto tail=friend_tails_[id-600];
+
+    // NEKO 8B2FF / ROBO 691C0 update the recipient's own notebook row.
+    // A changed player name resets the visit count and the local alias.
+    const bool known=tail[19-19].word==fields[19].word;
+    const bool renamed=known && next.written!=fields[1].text;
+    const int visits=known && !renamed ? Number(tail[20-19].word) : 0;
+    if (renamed) {
+        next.alternate.clear();
+        next.fields[13]=0;
+    }
+    next.written=fields[1].text;
+    next.reading=fields[2].text;
+    const auto reading=RefreshWordReading(0,next.written,next.reading);
+    auto& f=next.fields;
+    f[0]=Integer(0x3224 | (Number(f[0])&0x100));
+    f[1]=f[2]=0x50000000u;
+    f[3]=Integer(int(reading.character_count));
+    f[4]=Integer(0);
+    f[5]=f[6]=CurrentMinute();
+    f[7]=Integer(4);
+    f[8]=Integer(Number(fields[8].word)|2);
+    // 7282 computes the same/opposite gender bits relative to this player.
+    const bool same_gender=((fields[9].word^rows_[600].fields[9])&1)==0;
+    f[9]=(fields[9].word&~12u) | (same_gender ? 4u : 8u);
+    f[18]=Integer(int(reading.reading_index.value()));
+    tail[19-19]=fields[19];
+    tail[20-19]={Integer(visits+1),{},{}};
+    // The sender's disclosure choice is already reflected in field 25.
+    // The local relationship in field 12 belongs to the later interview.
+    std::copy(fields.begin()+21,fields.begin()+27,tail.begin()+(21-19));
+
+    // Complete all validation and allocation before publishing either half.
+    static_assert(std::is_nothrow_move_assignable_v<Row> && std::is_nothrow_move_assignable_v<decltype(tail)>);
+    rows_[id]=std::move(next);
+    friend_tails_[id-600]=std::move(tail);
+    return id;
 }
 
 unsigned RoomVocabulary::IntroduceVisitor(std::string_view name,int minute) {

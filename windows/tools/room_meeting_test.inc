@@ -796,7 +796,9 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side) {
             received.children.at(1).text==peer &&
             (side==2 ? received.children.at(25).text==peer_phone :
                        !received.children.at(25).word && received.children.at(25).text.empty()) &&
-            !(received.children.at(0).word&2),"Saved friend card or own card differs");
+            received.children.at(0).word==0x20003224u && received.children.at(7).word==0x20000004u &&
+            (received.children.at(8).word&2) && (received.children.at(19).word>>28)==2 &&
+            received.children.at(20).word==0x20000001u,"Saved friend card or own card differs");
     CheckMeetingDiary(owners);
 
     const int day=int(owners.day_words[0].children.at(0).word&0x0fffffffu);
@@ -810,11 +812,20 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side) {
     Require(detail.detail && detail.written==peer && ReadRetailSlot(slot)==before,
             "Cold notebook did not open the peer's card intact");
     if(side==2) sent.children.at(25)={};
-    sent.children.at(0).word&=~2u; // The receive path removes the sender's own-card bit.
-    const auto hash=[](const auto& card) {
-        const auto bytes=EncodeKscSaveGraph(card);
+    const auto savedata=install/"savedata";
+    Require(std::filesystem::is_regular_file(savedata/"dokodemo-card-id.bin"),
+            "No installation identity on restart");
+    sent.children.at(19)={0x20000000u|LocalCardId(savedata),{},{}};
+    // The local fields, including relationship and visit count, belong
+    // to the recipient. Compare the nine values that must cross intact.
+    const auto hash=[](const KscSaveValue& card) {
+        KscSaveValue transfer{0x90000009u,{},{}};
+        for(unsigned field:{1u,2u,19u,21u,22u,23u,24u,25u,26u})
+            transfer.children.push_back(card.children.at(field));
+        const auto bytes=EncodeKscSaveGraph(transfer);
         return dokodemo::core::sha256_hex(bytes.data(),bytes.size());
     };
+    std::cout<<"Card registration cold "<<side<<" row 601 tag 2 visits 1 flag 3224 fields 9\n";
     std::cout<<"cold_meeting actor=0 row=601 owner="<<peer<<" nickname=matched"<<"\n";
     std::cout<<"cold_card own="<<own<<" peer="<<peer<<" sent="<<hash(sent)<<" received="<<hash(received)<<'\n';
     return 0;

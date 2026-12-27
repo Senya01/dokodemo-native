@@ -151,7 +151,7 @@ def vm_situation_measurements(name, output):
         prefix = "VM situation actor 1 topic 35023 state "
         for period, message in enumerate(("35160", "351bd", "3521e", "3521e", "3521e", "35105")):
             if period == 2:
-                for kind in ("received", "fixture-relation-only", "fixture-no-phone", "fixture-no-relation"):
+                for kind in ("received", "fixture-relation-only", "fixture-no-phone", "fixture-neutral"):
                     expected.append(prefix + f"{kind} period 2 answers 0 message 3a21e attempts 2 outcome retry")
             choices = (111, 112, 121, 122) if period in (0, 1, 5) else (11, 12)
             for path in (2, *choices):
@@ -1937,11 +1937,20 @@ def measurements(name, output):
         records = [line for line in output.splitlines() if line.startswith("Card diaries ")]
         require(records == ["Card diaries actors 5 pairs 25 retained 175 replaced 75"],
                 "Incomplete companion-pair diary and repeat meeting outcomes")
-        return {"actors": 5, "pairs": 25, "retained": 175, "replaced": 75}
+        enrollments = [line for line in output.splitlines() if line.startswith("Card registrations ")]
+        require(enrollments == ["Card registrations pairs 25 steps 275 first 25 collision 25 high-repeat 25 "
+                                "phone 25 hidden 25 nickname 25 birthday 25 renamed 25 reserved 25 lookup 25 "
+                                "hole 25 nil-rejected 25 reloaded 25"],
+                "Incomplete card registration, name change, privacy or identity check")
+        return {"actors": 5, "pairs": 25, "retained": 175, "replaced": 75,
+                "registration_steps": 275, "id_refusals": 25, "card_round_trips": 25}
     if name == "game-peer-card":
         consent = [line for line in output.splitlines() if line.startswith("Card phone ")]
         require(consent == [f"Card phone participant {side} default private shared {int(side==1)}"
                             for side in (1, 2, 0)], "Unverified phone permission at a card exchange")
+        rows = [line for line in output.splitlines() if line.startswith("Card registration cold ")]
+        require(rows == [f"Card registration cold {side} row 601 tag 2 visits 1 flag 3224 fields 9"
+                         for side in (1, 2)], "Missing peer registration on cold start")
         peer_rows = [line for line in output.splitlines() if line.startswith("cold_card ")]
         require(len(peer_rows) == 2, "Missing independent friend card reads")
         swaps = []
@@ -1956,7 +1965,7 @@ def measurements(name, output):
         require(output.splitlines().count("Source cancellation returned to the room with an empty notebook") == 1,
                 "Unverified meeting cancellation")
         return {"local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1,
-                "card_phone_shared": 1, "card_phone_private": 1}
+                "card_phone_shared": 1, "card_phone_private": 1, "transferred_fields": 18}
     if name == "game-actor-script-index":
         scripts = read_script_index(ROOT)
         records = [line for line in output.splitlines() if line.startswith("Script ")]

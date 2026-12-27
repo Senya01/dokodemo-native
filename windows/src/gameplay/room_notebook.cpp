@@ -44,7 +44,10 @@ void RoomNotebook::Open(const RoomVocabulary& vocabulary,std::uint32_t held) {
 
 void RoomNotebook::ReadWords(const RoomVocabulary& vocabulary) {
     words_.clear();
-    for(unsigned i=0;i<vocabulary.row_count();++i) {
+    // BOOT 2DFE4 obtains the size through GAME10 (600 entries).
+    // GAME11's 100 friend cards only join those rows for script lookups.
+    const auto count=std::min<std::size_t>(vocabulary.row_count(),600);
+    for(unsigned i=0;i<count;++i) {
         const int flags=vocabulary.FieldInt(i,0);
         if(!(flags&0x60) || (flags&0x10)) continue;
         words_.push_back({i,std::string(vocabulary.FieldText(i,1)),std::string(vocabulary.FieldText(i,2)),

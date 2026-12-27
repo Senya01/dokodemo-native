@@ -1,10 +1,53 @@
 #include "room_record_exchange.h"
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <fstream>
+#include <random>
 #include <stdexcept>
 #include <utility>
 
 namespace dokodemo::gameplay {
 namespace {
 constexpr std::uint8_t offer=1, receipt=2, ready=3;
+}
+
+// The handheld derives its 28-bit DOKO-ID from the local network
+// address. A Windows installation owns a random replacement. It outlives
+// a connection and stays outside the six files in a transferable slot.
+std::uint32_t LocalCardId(const std::filesystem::path& directory) {
+    std::filesystem::create_directories(directory);
+    const auto path=directory/"dokodemo-card-id.bin";
+    constexpr std::array<unsigned char,4> tag{'D','I','D',1};
+    const auto read=[&] {
+        std::ifstream input(path,std::ios::binary);
+        std::array<unsigned char,8> record{};
+        if (!input.read(reinterpret_cast<char*>(record.data()),record.size()) ||
+            input.peek()!=std::char_traits<char>::eof() || input.bad() ||
+            !std::equal(tag.begin(),tag.end(),record.begin()) || record[4]>15)
+            throw std::runtime_error("Invalid local friend card identity");
+        return std::uint32_t(record[4])<<24 | std::uint32_t(record[5])<<16 |
+               std::uint32_t(record[6])<<8 | record[7];
+    };
+    if (std::filesystem::exists(path)) return read();
+    std::random_device random;
+    const auto id=std::uniform_int_distribution<std::uint32_t>(0,0x0fffffffu)(random);
+    std::array<unsigned char,8> record{};
+    std::copy(tag.begin(),tag.end(),record.begin());
+    for (unsigned i=0;i<4;++i) record[4+i]=static_cast<unsigned char>(id>>(24-8*i));
+    // Exclusive create. Never overwrite another instance's ID, even when
+    // an earlier write was interrupted or the file is damaged.
+    std::FILE* out=nullptr;
+#ifdef _WIN32
+    _wfopen_s(&out,path.c_str(),L"wbx");
+#else
+    out=std::fopen(path.c_str(),"wbx");
+#endif
+    if (!out) return read();
+    const auto written=std::fwrite(record.data(),1,record.size(),out);
+    if (std::fclose(out)!=0 || written!=record.size() || read()!=id)
+        throw std::runtime_error("Could not save local friend card identity");
+    return id;
 }
 
 RoomRecordExchange::RoomRecordExchange(std::unique_ptr<RoomMeetingChannel> channel,const KscSaveValue& record,

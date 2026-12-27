@@ -1049,7 +1049,7 @@
             "meet-cards",
             "words-diary"
           ],
-          "expect": "Start with phone sharing off on both sides. Share on one side and withhold on the other. Complete a card exchange in two processes and reload both notebooks. Match the three saved diary fields to each received card. Check all 25 companion pairs and ten subsequent decisions per pair.",
+          "expect": "Start with phone sharing off on both sides. Share on one side and withhold on the other. Complete a card exchange in two processes and reload both notebooks. Match the three saved diary fields to each received card. Check all 25 companion pairs and ten subsequent decisions per pair. For each pair, verify eleven registration updates, a rejected missing ID and a fresh load. Keep the 100 card slots separate from the 600 word slots.",
           "tests": [
             "game-peer-card",
             "game-card-diary"

@@ -161,7 +161,7 @@ gameplay::KscSaveValue PeerCard(const std::filesystem::path& dir,unsigned now) {
     init.ApplyInitializerTimeT32(168,1,"ROBO situation peer");
     peer.SetCalendarMinute(now);
     peer.StartActorScript(0,&init);
-    auto card=peer.OwnFriendCard();
+    auto card=peer.OfferFriendCard(true,42);
     Check(card.children.size()==30 && card.children[0].word==0x20000002 &&
           card.children[1].text=="MINA" && card.children[25].text=="789","Unexpected source card");
     return card;
@@ -170,7 +170,7 @@ gameplay::KscSaveValue PeerCard(const std::filesystem::path& dir,unsigned now) {
 enum class Card { received, relation_only, no_phone, no_relation, linked };
 
 void RoboTrial(const Source& source,const recovered::PackageView& font,
-               const gameplay::KscSaveValue& card,int visitor_flags,Card state,
+               const gameplay::KscSaveValue& card,Card state,
                gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
                unsigned now,unsigned period,const Answers& choices) {
     talk.SetCalendarMinute(now);
@@ -180,14 +180,14 @@ void RoboTrial(const Source& source,const recovered::PackageView& font,
         Check(words.IntroduceVisitor(card.children.at(1).text,int(now))==601 &&
               !words.FriendCard(601).children.at(25).word,"Unexpected phone in a local visitor row");
     } else {
-        Check(words.ReceiveFriendCard(card)==601 && !words.FieldInt(601,0) &&
+        Check(words.ReceiveFriendCard(card)==601 && words.FieldInt(601,0)==0x3224 &&
               words.FriendCard(601).children.at(25).text==card.children.at(25).text,
               "Receiving a peer card changed its phone or flags");
     }
-    // A received card currently loses flag 2 without gaining visitor flags.
-    // Only the explicit fixtures below combine the source card with visitor
-    // flags and/or a relationship. Keep the unmodified receive path separate.
-    if(state==Card::linked || state==Card::no_relation) words.WriteNumber(601,0,visitor_flags);
+    // A received card now carries the meeting bit. Exercise the predicate
+    // without that bit and also with a neutral relationship.
+    if(state==Card::relation_only) words.WriteNumber(601,0,words.FieldInt(601,0)&~0x300);
+    if(state==Card::no_relation) words.SetRelationship(601,1);
     if(state==Card::linked || state==Card::no_phone || state==Card::relation_only) words.SetRelationship(601,2);
     words.BeginConversation();
     const bool linked=state==Card::linked;
@@ -262,10 +262,6 @@ void Robo(const std::filesystem::path& dir,const Source& source,const recovered:
         gameplay::RoomTalkState talk;
         gameplay::ColdRoomActor body;
         initialize(talk,body,period,hour);
-        auto visitor=talk.vocabulary();
-        Check(visitor.IntroduceVisitor(card.children[1].text,int(now))==601,"Wrong local visitor row");
-        const auto flags=visitor.FieldInt(601,0);
-        Check((flags&0x104)==0x104,"Missing local visitor flags");
         const auto run=[&](Card state,const char* name,const Answers& choices) {
             const bool linked=state==Card::linked;
             const auto key=[&](std::ostream& out) {
@@ -273,7 +269,7 @@ void Robo(const std::filesystem::path& dir,const Source& source,const recovered:
                    <<" answers "<<PathKey(choices);
             };
             try {
-                RoboTrial(source,font,card,flags,state,talk,body,now,period,choices);
+                RoboTrial(source,font,card,state,talk,body,now,period,choices);
                 key(std::cout);
                 if(linked) {
                     const char* reply=choices.front()==2?"3524c":period==5?"35105":period==0?"35160":
@@ -295,7 +291,7 @@ void Robo(const std::filesystem::path& dir,const Source& source,const recovered:
             run(Card::received,"received",{});
             run(Card::relation_only,"fixture-relation-only",{});
             run(Card::no_phone,"fixture-no-phone",{});
-            run(Card::no_relation,"fixture-no-relation",{});
+            run(Card::no_relation,"fixture-neutral",{});
         }
         run(Card::linked,"fixture-linked",{2});
         for(unsigned second:{1u,2u}) {

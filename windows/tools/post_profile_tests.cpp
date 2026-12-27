@@ -19,6 +19,8 @@
 #include "gameplay/room_fallback.h"
 #include "gameplay/room_talk_state.h"
 #include "gameplay/room_vocabulary.h"
+#include "gameplay/room_record_exchange.h"
+#include "gameplay/room_notebook.h"
 #include "gameplay/room_notebook_extra.h"
 #include "gameplay/room_messages.h"
 #include "gameplay/room_inventory.h"

@@ -830,7 +830,15 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
                 return;
             }
             if (!(edges&0x2000)) return;
-            record_exchange.emplace(open_meeting(request),talk.vocabulary().OfferFriendCard(share_phone),
+            std::uint32_t id;
+            try {
+                id=LocalCardId(game_directory/"savedata");
+            } catch (const std::runtime_error&) {
+                DepartureEvent("meeting-identity-unavailable",{});
+                FinishMeeting(false);
+                return;
+            }
+            record_exchange.emplace(open_meeting(request),talk.vocabulary().OfferFriendCard(share_phone,id),
                 [this](const KscSaveValue& card) { return talk.vocabulary().FriendCardSlot(card).has_value(); },
                 [this](const KscSaveValue& card) { return talk.vocabulary().ReceiveFriendCard(card); });
         }

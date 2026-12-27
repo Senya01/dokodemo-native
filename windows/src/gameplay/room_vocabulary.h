@@ -17,7 +17,7 @@ public:
     bool Load(const std::filesystem::path& post_profile, const AcceptedProfile& profile, std::string& error);
     KscSaveValue DictionarySaveTable() const; // 8D22A, G3DD2
     KscSaveValue OwnFriendCard() const;
-    KscSaveValue OfferFriendCard(bool share_phone) const;
+    KscSaveValue OfferFriendCard(bool share_phone,std::uint32_t id) const;
     KscSaveValue FriendCard(unsigned row) const;
     std::optional<unsigned> FriendCardSlot(const KscSaveValue& row) const;
     unsigned ReceiveFriendCard(const KscSaveValue& row);

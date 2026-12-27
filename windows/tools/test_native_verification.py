@@ -529,7 +529,13 @@ class JournalTests(unittest.TestCase):
 
     def test_card_diary_checks_every_pair_and_the_repeat_threshold(self):
         name = "game-card-diary"
-        good = "Card diaries actors 5 pairs 25 retained 175 replaced 75"
+        good = ("Card diaries actors 5 pairs 25 retained 175 replaced 75\n"
+                "Card registrations pairs 25 steps 275 first 25 collision 25 high-repeat 25 phone 25 hidden 25 "
+                "nickname 25 birthday 25 renamed 25 reserved 25 lookup 25 hole 25 nil-rejected 25 reloaded 25")
+        self.assertEqual(measurements(name, good)["registration_steps"], 275)
+        for part in ("collision", "phone", "hidden", "renamed", "lookup", "nil-rejected", "reloaded"):
+            with self.assertRaises(ValueError):
+                measurements(name, good.replace(part, "?"))
         self.assertEqual(measurements(name, good)["pairs"], 25)
         for bad in ("", good + "\n" + good, good.replace("25 ", "24 "), good.replace("175", "174"),
                     good.replace("replaced 75", "replaced 76")):
@@ -543,13 +549,16 @@ class JournalTests(unittest.TestCase):
                          "Card phone participant 2 default private shared 0",
                          "Card phone participant 0 default private shared 0",
                          "Source cancellation returned to the room with an empty notebook",
+                         "Card registration cold 1 row 601 tag 2 visits 1 flag 3224 fields 9",
                          "cold_meeting actor=0 row=601 owner=SORA nickname=matched",
                          f"cold_card own=HANA peer=SORA sent={one} received={two}",
+                         "Card registration cold 2 row 601 tag 2 visits 1 flag 3224 fields 9",
                          "cold_meeting actor=0 row=601 owner=HANA nickname=matched",
                          f"cold_card own=SORA peer=HANA sent={two} received={one}"))
         self.assertEqual(measurements(name, log)["diary_fields"], 6)
         self.assertEqual(measurements(name, log)["card_phone_private"], 1)
-        for option in ("default private", "shared 0", "shared 1", "participant 2", "Source cancellation"):
+        for option in ("default private", "shared 0", "shared 1", "participant 2", "Source cancellation",
+                       "tag 2", "visits 1", "flag 3224", "fields 9"):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(option, "?"))
         for bad in (log[1:], log + "\n" + log, log.replace(one, two), log.replace("owner=HANA", "owner=SORA"),
