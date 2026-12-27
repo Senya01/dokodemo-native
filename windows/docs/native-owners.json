@@ -164,6 +164,17 @@
     "metric": "slot_transfers",
     "minimum": 24
   },
+  "GAME55": {
+    "title": "Release a gift exchange",
+    "scope": "After the two-party transfer, the script supplies a false release flag. Both partners must finish the wheel, receive the item and return before the checks pass.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "site==friends.GiftShow()+26 && service.data==55",
+    "test": "game-room-talk-state",
+    "program": "room-talk-state-tests.exe",
+    "metric": "gift_returns",
+    "minimum": 10
+  },
   "GAME58": {
     "title": "Count accepted words",
     "scope": "The word board reads the accepted count. Pixel checks in two rooms follow the counter through the initial word, reply and score screen.",
