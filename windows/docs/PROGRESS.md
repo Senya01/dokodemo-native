@@ -75,6 +75,16 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Alphabet, katakana and symbols
+
+`game-word-keyboard-spans` compares the complete ordered lists from the native converter with digests recorded using the original lookup function. The test corpus has 39,937 queries and 52,393 candidates. Counts include repeated queries across groups.
+
+* 170 keys and all 28,900 ordered pairs cover 146 projected letters, numbers and katakana plus 24 symbols. Two historical katakana keys belong to the converter but are absent from the onscreen groups.
+* There are 1,020 repeated-key queries of lengths three to eight and seven mixed examples.
+* There are 9,840 additional combinations of ordinary text, the prolonged sound mark and full-width punctuation. They exercise segment breaks, alternative spellings and the first segment's grammatical classes.
+
+`game-word-long-history` presses the actual softkeys for AB. It checks the preview and selected glyphs, cancels and reopens the list, accepts the word, loads the saved history and predicts AB after typing just A. The check is local to the software keyboard and a utility buffer. Mixed hiragana analysis and arbitrary long histories require separate checks.
+
 ## Longer words and conversion history
 
 The learning bank uses a five-byte header in each 32-byte first page and one byte in each continuation. The registration bank has 100 independent 85-byte records. The native history extension still uses two counts and length-prefixed fields. It accepts both the earlier one-page saves and records with up to 40 bytes per field. Eviction removes whole learned records until the new selection fits. Registration remains separate.

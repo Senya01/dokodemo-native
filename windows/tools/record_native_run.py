@@ -1038,9 +1038,24 @@ def measurements(name, output):
         require(rows == [*corner, done, *corner, "Command 539 stopped at 2600,2300", done],
                 "Missing obstacle detour at the corner or after the following activity")
         return {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539}
+    if name == "game-word-keyboard-spans":
+        expected = (
+            ("singles", 170, 171, "aa422951b7111b994c07ccdd35855fbeafdbf49ccf1b2a9aacd62797dd4fddbf"),
+            ("pairs", 28900, 29239, "483b75441ebeb808a0303c0fe5825df36271e661930b4852869ee36cc9e21d53"),
+            ("repeats", 1020, 1026, "fb940b57380698c55dc87de0b37bebcfe6e5d91488fc5153352a17b1071b355a"),
+            ("samples", 7, 9, "b153d20635b6682df76100c06309d68e7718a613599193c788d5d9809afa5c0f"),
+            ("patterns", 9840, 21948, "0d5aa5fed4d8c03455c977e57273cee36beb324192969f9d6b560709a3d129f8"),
+        )
+        lines = [s for s in output.splitlines() if s.startswith("Key ")]
+        require(lines == [f"Key {tag} lists={lists} candidates={items} sha256={stamp}"
+                          for tag, lists, items, stamp in expected],
+                "Missing or inconsistent keyboard comparison")
+        return {"queries": sum(q for _,q,_,_ in expected), "candidates": sum(c for _,_,c,_ in expected),
+                "pairs": 170*170, "patterns": 9840}
     if name == "game-word-long-history":
         rows = [s for s in output.splitlines() if s.startswith(("Input ", "Learn bytes ", "Prediction ", "Capacity "))]
-        expected = ["Input preview 2 expanded 7 committed 7 frames 3 ink 212 212"]
+        expected = ["Input ABC 2 cancel 1 committed 1 prefix 1 restored 1 ink 98 98",
+                    "Input preview 2 expanded 7 committed 7 frames 3 ink 212 212"]
         expected.extend(f"Input units {n} bytes {4*n} cancel 1 commit 1 restore 1" for n in (6, 7, 8))
         expected.extend(["Input spelling 16 reading 16 user 1 duplicate 0",
                          "Prediction records 1530 readings 1414 rows 2055 prolonged 46 continuation 1"])
@@ -1053,7 +1068,7 @@ def measurements(name, output):
         expected.append(f"Capacity learned 961 user 100 bytes {max_bytes} limits 40 40")
         require(rows == expected, "Missing extended keyboard, predictive dictionary or capacity result")
         return {"predictions": 1530, "readings": 1414, "suggestions": 2055, "prolonged_readings": 46,
-                "keyboard_frames": 3, "committed_ink": 212, "long_inputs": 3,
+                "keyboard_frames": 5, "committed_ink": 212, "long_inputs": 3,
                 "learning_pages": 961, "registrations": 100, "retired": retired, "max_history": max_bytes}
     if name == "game-scene-layers":
         return layer_measurements(output)

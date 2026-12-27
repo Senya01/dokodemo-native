@@ -703,7 +703,7 @@
           "id": "words-nj",
           "status": "basic",
           "title": "NJ conversion and history",
-          "detail": "Cold and warm candidate lists, compound readings and reranking after a selection within the session.",
+          "detail": "Cold and warm candidate lists, compound readings, alphabet and katakana sequences, punctuation and reranking after a selection.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_word_conversion.cpp",

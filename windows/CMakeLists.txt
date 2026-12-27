@@ -315,6 +315,8 @@ if(BUILD_TESTING)
 
         add_test(NAME game-prediction-ring COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_prediction_ring.py")
+        add_test(NAME game-word-keyboard-spans COMMAND room-conversion-history-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}/assets/game/post-profile" --spans)
         add_test(NAME game-word-long-history COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
             "$<TARGET_FILE:room-conversion-history-tests>" --title)

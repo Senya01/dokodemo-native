@@ -305,8 +305,27 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_keyboard_history_compares_each_list_and_digest(self):
+        rows = [
+            "Key singles lists=170 candidates=171 sha256=aa422951b7111b994c07ccdd35855fbeafdbf49ccf1b2a9aacd62797dd4fddbf",
+            "Key pairs lists=28900 candidates=29239 sha256=483b75441ebeb808a0303c0fe5825df36271e661930b4852869ee36cc9e21d53",
+            "Key repeats lists=1020 candidates=1026 sha256=fb940b57380698c55dc87de0b37bebcfe6e5d91488fc5153352a17b1071b355a",
+            "Key samples lists=7 candidates=9 sha256=b153d20635b6682df76100c06309d68e7718a613599193c788d5d9809afa5c0f",
+            "Key patterns lists=9840 candidates=21948 sha256=0d5aa5fed4d8c03455c977e57273cee36beb324192969f9d6b560709a3d129f8",
+        ]
+        name, log = "game-word-keyboard-spans", "\n".join(rows)
+        metrics = measurements(name, log)
+        self.assertEqual((metrics["queries"], metrics["candidates"]), (39937, 52393))
+        for bad in (rows[1:], rows[:-1], [*rows, rows[-1]], reversed(rows)):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(bad))
+        for src in ("170", "28900", "21948", "sha256=fb94", "samples", "patterns"):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(src, "0", 1))
+
     def test_long_history_requires_all_pages_and_native_confirmations(self):
-        rows = ["Input preview 2 expanded 7 committed 7 frames 3 ink 212 212"]
+        rows = ["Input ABC 2 cancel 1 committed 1 prefix 1 restored 1 ink 98 98",
+                "Input preview 2 expanded 7 committed 7 frames 3 ink 212 212"]
         rows.extend(f"Input units {n} bytes {4*n} cancel 1 commit 1 restore 1" for n in (6, 7, 8))
         rows.extend(["Input spelling 16 reading 16 user 1 duplicate 0",
                      "Prediction records 1530 readings 1414 rows 2055 prolonged 46 continuation 1"])
@@ -319,7 +338,7 @@ class JournalTests(unittest.TestCase):
         for bad in (rows[1:], rows[:-1], [*rows, rows[-1]], rows[:1]+rows[3:]):
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(bad))
-        for src in ("212", "1530", "1414", "2055", "46", "retired 11", "bytes 59",
+        for src in ("98 98", "212", "1530", "1414", "2055", "46", "retired 11", "bytes 59",
                     "commit 1", "user 1", "duplicate 0", "restore 1", "961", "40317"):
             with self.subTest(field=src), self.assertRaises(ValueError):
                 measurements(name, log.replace(src, "0", 1))

@@ -49,6 +49,7 @@ private:
         bool Allows(unsigned next, unsigned previous) const;
     };
     static bool LoadLexicon(const std::filesystem::path& path, Lexicon& lexicon);
+    std::optional<std::vector<Candidate>> LookupKeyboardRun(std::string_view query) const;
     std::optional<std::vector<Candidate>> LookupKana(std::string_view query) const;
     Lexicon lexicon_;
 };

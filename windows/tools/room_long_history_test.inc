@@ -200,6 +200,60 @@ void KeyboardPrediction(const std::filesystem::path& directory,const char* path)
     std::cout<<"Input preview 2 expanded 7 committed 7 frames 3 ink "<<selected<<" "<<accepted<<"\n";
 }
 
+void Alphabet(const std::filesystem::path& directory,const char* path) {
+    const auto font=dokodemo::load_test_font(path);
+    TitleRenderer renderer;
+    Text error;
+    RoomWordEntry editor;
+    check(editor.Load(directory,error) && renderer.LoadSoftkey(directory,error),"Cannot load ABC keyboard");
+    const auto draw=[&] {
+        Bytes frame(512*272*4);
+        check(editor.Draw(renderer,frame,0,&font),"Alphabet prediction rendering failed");
+        return frame;
+    };
+    constexpr unsigned up=0x10,right=0x20,circle=0x2000,triangle=0x1000;
+    const auto start=[&] {
+        editor.Open(0);
+        Tap(editor,0);
+        for(unsigned key:{right,right,right,up,circle,circle}) Tap(editor,key);
+        check(editor.composition()=="A","Expected A on the uppercase page");
+    };
+    start();
+    for(unsigned key:{circle,right,circle}) Tap(editor,key);
+    check(editor.composition()=="AB","Missing second uppercase letter");
+    const auto preview=draw();
+    editor.Step(triangle);
+    for(unsigned n=0;n<10;++n) editor.Step(0);
+    const auto panel=draw();
+    const auto pixels=[](const Bytes& image,unsigned r,unsigned g,unsigned b) {
+        unsigned count=0;
+        for(unsigned y=12;y<28;++y)
+            for(unsigned x=60;x<92;++x) {
+                const auto p=(y*512+x)*4;
+                count+=image[p]==r && image[p+1]==g && image[p+2]==b;
+            }
+        return count;
+    };
+    check(editor.choosing_candidate() && editor.candidate_texts()==std::vector<Text>{"AB"} &&
+          editor.boundary_pc()==0 && panel!=preview,"Triangle stopped at the ABC lookup");
+    check(pixels(preview,101,77,55)==98 && pixels(panel,227,99,79)==98,"Missing prediction glyphs");
+    Tap(editor,0x4000);
+    check(editor.composition()=="AB" && !editor.choosing_candidate() && editor.SaveHistory().empty(),
+          "Cancel consumed the letters");
+    Tap(editor,triangle);
+    Tap(editor,circle);
+    check(editor.written()=="AB" && editor.reading()=="AB","Accepted alphabet selection changed");
+    Tap(editor,0x8000);
+    Tap(editor,0x8000);
+    check(editor.phase()==RoomWordEntry::Phase::closed_word,"Could not finish the ABC word");
+    check(editor.RestoreHistory(ThroughUtility(editor.SaveHistory())),"Could not reload ABC history");
+    start();
+    Tap(editor,triangle);
+    check(editor.candidate_texts()==std::vector<Text>{"AB","A"},"ABC prefix did not predict the learned entry");
+    Tap(editor,circle);
+    check(editor.written()=="AB" && editor.reading()=="AB","Lost a warm ABC selection");
+    std::cout<<"Input ABC 2 cancel 1 committed 1 prefix 1 restored 1 ink 98 98\n";
+}
 void RegisterSpelling(const std::filesystem::path& directory) {
     Text reading,written;
     for(unsigned i=0;i<8;i++) { reading+=prefix; written+="\x96\xbc"; }
@@ -271,6 +325,7 @@ void Saturate() {
 }
 
 int Run(const std::filesystem::path& directory,const char* font) {
+    Alphabet(directory,font);
     KeyboardPrediction(directory,font);
     Select(directory);
     RegisterSpelling(directory);

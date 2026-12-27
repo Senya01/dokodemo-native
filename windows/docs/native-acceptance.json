@@ -481,10 +481,11 @@
             "words-nj",
             "words-nj-wide"
           ],
-          "expect": "Compare single and compound conversions, grammatical classes, alternate analyses, the prediction ring, long input and saved history.",
+          "expect": "Compare single and compound conversions, grammatical classes, alternate analyses, the prediction ring, alphabet and katakana sequences, long input and saved history.",
           "tests": [
             "game-word-conversion-history",
             "game-word-long-history",
+            "game-word-keyboard-spans",
             "game-prediction-ring",
             "game-room-vocabulary"
           ]

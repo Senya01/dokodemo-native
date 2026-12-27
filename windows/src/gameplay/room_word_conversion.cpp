@@ -219,12 +219,80 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
     if(s.empty()) return std::vector<Candidate>{};
     if(const auto it=dictionary_.find(s);it!=dictionary_.end())
         return history_.Compose(s,it->second.predictions,it->second.forms,it->second.suffix);
-    std::size_t at=0;
-    const auto first=Unit(s,at);
-    if(auto reading=LookupKana(s)) return reading;
-    if(at!=s.size()) return std::nullopt;
-    if(!cold_keys_.count(first)) return std::nullopt;
-    return std::vector<Candidate>{{std::string(s),std::string(s),185,31}};
+    if(auto literal=LookupKeyboardRun(s)) return literal;
+    return LookupKana(s);
+}
+
+std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::LookupKeyboardRun(
+        std::string_view query) const {
+    // Letters, digits, katakana and symbols can share one composition.
+    // 98B8C requests predictions first, then the analyses from 9FF74.
+    // NJYOMI's empty-input path (9AFAC) is excluded by the 20B18 guard.
+    const auto literal_key=[&](unsigned glyph) {
+        if(cold_keys_.count(glyph)) return true;
+        constexpr std::string_view ascii=".@/:~!?\\$%&+-= ";
+        if(glyph<128) return ascii.find(char(glyph))!=std::string_view::npos;
+        switch(glyph) {
+        case 0x8160: case 0x8145: case 0x819c: case 0x819b: case 0x817e: case 0x8199:
+            return true;
+        default: return false;
+        }
+    };
+    constexpr unsigned prolong=0x815b, question=0x8148, exclamation=0x8149;
+    const unsigned raw_left=lexicon_.raw_left?lexicon_.raw_left:185;
+    const unsigned raw_right=lexicon_.raw_right?lexicon_.raw_right:31;
+    std::string expanded,first;
+    unsigned left=raw_left,right=raw_right,units=0;
+    bool initial=true,literal_run=true;
+    for(std::size_t at=0;at<query.size();) {
+        if(++units>8) return {};
+        const auto start=at;
+        const auto glyph=Unit(query,at);
+        const auto key=query.substr(start,at-start);
+        if(literal_key(glyph)) {
+            if(!literal_run) initial=false;
+            expanded+=key;
+            first+=key;
+            continue;
+        }
+        if(glyph!=prolong && glyph!=question && glyph!=exclamation) return {};
+        // NJBASE offers the wave spelling at the start of a new segment.
+        // NJFZK instead joins a repeated mark or terminal punctuation.
+        // Only a connection within the first segment sets its end class.
+        const auto forms=lexicon_.stems.find(key);
+        if(forms==lexicon_.stems.end()) return {};
+        const auto select=[&](unsigned previous) -> const Candidate* {
+            for(const auto& stem:forms->second)
+                if(lexicon_.Allows(stem.form.left_pos,previous)) return &stem.form;
+            return nullptr;
+        };
+        const Candidate* form=initial && start ? select(right) : nullptr;
+        if(!form && start) initial=false;
+        if(!form) {
+            // In subsequent segments a consecutive second mark is a suffix
+            // of the previous one. Separate runs start a new stem.
+            const bool repeated=glyph==prolong && start>=2 && query.substr(start-2,2)==key;
+            if(repeated) {
+                expanded+=key;
+                first+=key;
+                continue;
+            }
+            form=select(lexicon_.initial_class);
+        }
+        if(!form) return {};
+        literal_run=false;
+        expanded+=form->written;
+        first+=initial?std::string_view(form->written):key;
+        if(initial) {
+            if(!start && glyph==prolong) left=form->left_pos;
+            right=form->right_pos;
+        }
+    }
+    const std::string raw(query);
+    std::vector<Candidate> forms{{raw,expanded,left,right}};
+    if(first!=expanded) forms.push_back({raw,first,left,right});
+    if(raw!=first) forms.push_back({raw,raw,raw_left,raw_right});
+    return history_.Compose(query,{},forms);
 }
 
 std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::LookupKana(
