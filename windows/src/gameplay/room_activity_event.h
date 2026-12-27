@@ -72,6 +72,8 @@ class RoomActivityEvent {
     RoomEventSelection SelectCatalogTopic(unsigned key, bool mask, recovered::RngNativeOwner& rng);
     void SetStayDay(int day, int last_day, unsigned progress);
     RoomEventSelection SelectPenultimateTopic(recovered::RngNativeOwner& rng);
+    void BindPartnerTopic(std::function<std::optional<unsigned>()> select) { partner_topic_=std::move(select); }
+    RoomEventSelection SelectPartnerTopic() const;
     RoomEventSelection SelectNamedTravelEvent(std::uint32_t minute, RoomContactLocation location,
                                            recovered::RngNativeOwner& rng);
     unsigned home_offer_mode() const { return home_offer_mode_.value(); }
@@ -129,11 +131,12 @@ class RoomActivityEvent {
     // false return. A topic or a missing dictionary input remains with its owner.
     RoomEventSelection ResumeAfterEmptyWordLookup(recovered::RngNativeOwner& rng);
   private:
-    enum class Stage { unloaded, introduction, idle, greeting, queued, penultimate, word, calendar, day, day_group, fallback, terminal, direct_menu };
+    enum class Stage { unloaded, introduction, idle, greeting, queued, penultimate, partner, word, calendar, day, day_group, fallback, terminal, direct_menu };
     Stage stage_ = Stage::unloaded;
     RoomTopicTable::Actor actor_ = RoomTopicTable::Actor::toro;
     RoomTopicTable topic_table_;
     RoomPendingTopics pending_callbacks_;
+    std::function<std::optional<unsigned>()> partner_topic_;
     std::optional<unsigned> pending_topic_;
     std::uint32_t cleanup_minute_ = 0, minute_ = 0, registered_day_ = 0, hour_topic_after_ = 0;
     unsigned stay_day_ = 1, last_day_ = 14, progress_ = 0;
@@ -161,6 +164,8 @@ class RoomActivityEvent {
                                  const std::function<std::optional<bool>()>& first_contact_special);
     RoomEventSelection AfterPenultimate(recovered::RngNativeOwner& rng,
                                        const std::function<std::optional<bool>()>& first_contact_special);
+    RoomEventSelection AfterPartner(recovered::RngNativeOwner& rng,
+                                   const std::function<std::optional<bool>()>& first_contact_special);
     std::optional<RoomEventSelection> Begin(std::uint32_t minute, bool teaching,
                                             std::optional<std::uint32_t> contact_midnight);
     RoomEventSelection Dispatch(unsigned month, unsigned day, std::uint32_t minute,

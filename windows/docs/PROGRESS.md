@@ -1436,3 +1436,27 @@ The accepted conversation keeps its original day until it finishes. Its return r
 The title compares the clock when the second slot read completes. An earlier time or the same timestamp leaves both menu rows available. Choosing Continue opens a five-line notice from BOOT. A new confirmation closes it with Continue still selected. New companion still opens the replacement prompt. Both wide panels use the center of the display. Profile confirmation retains its original offset.
 
 Run `game-title-clock` with a completed local stay. The test holds the opener, tries directions and Cancel, checks 2,528 fully opaque glyph pixels, declines replacement and reaches the carousel. It also advances the calendar by a single game tick, changes the time during the second read and verifies that the accepted result holds until the next media query. A later Continue enters the empty room. The six files and timestamps are checked up to entry. Test dates are supplied directly to the game.
+
+## Ordinary topics after a card exchange
+
+A recent partner gets a chance to enter the ordinary conversation after
+earlier scheduled and penultimate-day choices. The room reads the current
+card each time. Removing it also cancels this opportunity. A deferred
+question from the card takes priority over a random partner topic.
+
+The room script test prepares two local card owners for each companion.
+It supplies each eligible rank separately, plays the source procedure
+and checks its return. The five lists contain 48, 40, 33, 31 and 30
+topics. The 20-entry history belongs to this selector. It survives a
+save round trip independently of the ordinary list. Seven additional
+cases remove the phone number, keep the pending partner on refusal
+and allow the ordinary selection to continue. Toro also checks the
+next selection and the generator state against a control.
+
+For each companion the test forgets a former contact, receives the same
+visitor again with an outstanding question and obtains a response at
+the next ordinary contact. Four later reports per companion include
+the phone disclosure choice and an empty entry. These are controlled
+script and card tests. The four alternate companions use the shared
+partner selector directly. They do not prove all five controllers have
+taken those choices in ordinary play.

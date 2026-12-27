@@ -390,9 +390,9 @@ void RoomVocabulary::SetVisitorPhone(unsigned row, std::optional<std::string_vie
 }
 
 namespace {
-// ROBO 6A37E sends one G58E7 row. Only the script's five forms and their
-// replies may reach the interview. In particular a phone request and its
-// acknowledgement carry no digits. Card field 25 has separate consent.
+// ROBO 6A37E sends one G58E7 row. The meeting's phone acknowledgment
+// has no text unless the player already answered a deferred question.
+// Card field 25 has separate consent.
 bool CheckCardQuestion(const KscSaveValue& note) {
     const auto& f=note.children;
     Require(note.word==0x90000007u && f.size()==7 && note.text.empty(),"Invalid card question shape");
@@ -412,7 +412,13 @@ bool CheckCardQuestion(const KscSaveValue& note) {
     case 0x20200213:
         Require(f[6].text==f[3].text || f[6].text==f[4].text,"Invalid comparison answer");
         texts=0b1111; break;
-    case 0x20200403: case 0x20200803: case 0x20220003: case 0x20600013: break;
+    case 0x20200403: case 0x20200803: case 0x20220003: break;
+    // A deferred phone question goes through EFCD and ECF8, with a
+    // subject and the player's explicit answer, including a refusal.
+    case 0x20200813: texts=0b0011; break;
+    // 8B9BD checks 0x800 even on an already answered row. It changes
+    // only the flags, retaining both strings for the acknowledgment.
+    case 0x20600013: texts=nil(f[3])?0:0b0011; break;
     case 0x20200413: birthday=true; [[fallthrough]];
     case 0x20220013: texts=0b0011; break;
     default: throw std::runtime_error("Invalid question flags");
@@ -424,7 +430,11 @@ bool CheckCardQuestion(const KscSaveValue& note) {
                     "Unexpected card question value");
             continue;
         }
-        Require((v.word==0x50000000u || v.word==0x60000000u) && !v.text.empty() && v.text.size()<=128,
+        // EF4B returns a typed empty string when the phone editor closes
+        // without a number. The subject is still present in this case.
+        const bool phone_reply=i==4 && (f[0].word==0x20200813u || f[0].word==0x20600013u);
+        Require((v.word==0x50000000u || v.word==0x60000000u) &&
+                (phone_reply || !v.text.empty()) && v.text.size()<=128,
                 "Invalid question text");
         // ROBO 1010E highlights the friend's name in the fourth
         // relationship answer. No other question field uses controls.

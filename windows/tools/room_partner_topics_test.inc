@@ -1,0 +1,348 @@
+// Include after room_mail_forms_test.inc in room_friends_tests.cpp.
+// Reuse the two local card controllers. The only simulated inputs here are
+// the peer transport, actor readiness, controller buttons and random ranks.
+namespace partner_topics {
+using namespace gameplay;
+using mail_forms::Side;
+
+struct Script {
+    unsigned entry, count, first, last;
+};
+constexpr Script scripts[]{
+    {0x89a8a,48,0x7ad15,0x77dd1},
+    {0x679a1,40,0x5a3c8,0x57fd0},
+    {0x638ca,33,0x5dc1f,0x5b8f6},
+    {0x67ada,31,0x635fa,0x61147},
+    {0x678d3,30,0x617d2,0x5f980}
+};
+
+void History(const RoomTalkState& talk,unsigned first=0,unsigned second=0) {
+    const auto& lists=talk.fallback_list();
+    const auto saved=lists.PartnerSaveTable();
+    const unsigned cursor=second?2:first?1:0;
+    Check(saved.word==0xb0000000u && saved.children.size()==1,"Missing field 24 reference");
+    const auto& ring=saved.children[0];
+    Check(ring.word==(0x90000014u|(cursor<<14)) && ring.children.size()==20,
+          "Wrong partner history cursor");
+    for(unsigned i=0;i<20;++i) {
+        const auto pc=i==0?first:i==1?second:0;
+        Check(ring.children[i].word==(pc?(0x70000000u|pc):0),"Wrong partner history entry");
+    }
+    const auto ordinary=lists.SaveTable();
+    const auto& other=ordinary.children.at(0);
+    Check(other.word==0x90000064u && other.children.size()==100,"Partner changed the ordinary history cursor");
+    for(const auto& item:other.children) Check(!item.word,"Partner changed the ordinary history");
+}
+
+RoomEventSelection Select(RoomActivityEvent& events,RoomTalkState& talk,unsigned actor,unsigned minute,
+                          recovered::RngNativeOwner& rng) {
+    events.FinishIntroduction(minute);
+    events.SetStayDay(1,14,0);
+    events.BindPartnerTopic([&talk] {return talk.PartnerTopic();});
+    Check(talk.PartnerTopic()==scripts[actor].entry,"No partner recorded after meeting");
+    const auto begin=[&] {talk.vocabulary().BeginConversation();};
+    RoomEventSelection choice;
+    if(actor==0) {
+        choice=events.SelectConversation(11,19,minute,rng,
+            [&] {return talk.vocabulary().FirstContactSpecial();},begin);
+    } else {
+        // The other four selectors live in PostProfile. Exercise their shared
+        // partner lookup and the remainder of the source procedure here.
+        begin();
+        choice=events.SelectPartnerTopic();
+    }
+    Check(choice.topic_pc==scripts[actor].entry && !choice.queued && !choice.greeting &&
+          !choice.boundary_pc && talk.BeginOrdinaryTopic(choice),"Wrong partner entry");
+    return choice;
+}
+
+void Complete(RoomActivityEvent& events,const RoomTalkState& talk,unsigned actor,unsigned minute,
+              recovered::RngNativeOwner& rng) {
+    Check(talk.finished() && talk.ordinary_source_return() && !talk.ordinary_rejected() &&
+          !events.SelectPartnerTopic().topic_pc && !talk.PartnerTopic(),"Partner contact did not return or clear");
+    Check(!(actor?events.FinishExternalContact(minute,true,&rng):events.FinishConversation(minute,true,&rng)),
+          "Partner cleanup ended at a frontier");
+}
+
+unsigned Draw(RoomTalkState& talk,const Side& who,RoomActivityEvent& events,recovered::RngNativeOwner& rng,
+              unsigned rank,unsigned previous=0,bool refuse=false) {
+    const auto script=scripts[who.actor];
+    const unsigned count=script.count-unsigned(previous!=0);
+    Check(talk.fallback_list().PartnerCandidateCount()==count,"Wrong partner candidate count");
+    auto expected=talk.fallback_list();
+    const unsigned target=expected.ConsumePartner(rank);
+    if(!rank) Check(target==script.first,"Wrong first procedure in partner list");
+    if(rank+1==script.count) Check(target==script.last,"Wrong final procedure in partner list");
+    // Keep an identical dispatcher without a pending partner. Rejection
+    // should rejoin that route without another roll for the partner.
+    std::optional<RoomActivityEvent> regular;
+    if(refuse && !who.actor) regular.emplace(events);
+    const auto selection=Select(events,talk,who.actor,who.minute,rng);
+    bool drew=false,visible=false,named=false;
+    for(unsigned i=0;i<16000 && !talk.finished();++i) {
+        if(auto bound=talk.random_requested()) {
+            Check(*bound>0 && (drew || *bound==count),"Partner procedure lost the first draw");
+            talk.SupplyRandom(drew?rng.NextC3234()%*bound:rank);
+            if(!drew) {
+                History(talk,previous?previous:target,previous?target:0);
+                Check(talk.PartnerTopic()==script.entry,"Partner cleared before the body returned");
+                drew=true;
+            }
+        }
+        const bool confirm=talk.answer_interactive();
+        if(confirm) {
+            const auto& options=talk.answer_options();
+            Check(talk.answer_cursor()==0 && !options.empty(),"Unexpected initial partner cursor");
+            for(const auto& option:options) Check(!option.empty(),"Missing partner choice");
+        }
+        talk.Step(confirm?0x2000:0,true,true,&who.font,false,{},&rng);
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Missing partner procedure "+std::to_string(*pc));
+        Check(!talk.meeting_request() && !talk.gift_requested() && !talk.inventory_requested() &&
+              !talk.word_entry_requested() && !talk.choosing_visitor(),"Unexpected modal in partner body");
+        if(confirm) Check(talk.answer_closing() && talk.last_answer()==1,"Wrong partner answer");
+        if(talk.visible() && talk.message_indirect_topic()==target && !talk.text().empty()) {
+            visible=true;
+            for(const auto& word:talk.message_word_operands()) {
+                if(word.row!=601 || word.field!=13) continue;
+                Check(talk.text().substr(word.offset,word.length)==talk.vocabulary().FieldText(601,13),
+                      "Partner name differs from the accepted card");
+                named=true;
+            }
+        }
+    }
+    Check(drew && talk.finished() && talk.fallback_list().PartnerCandidateCount()+1==count,
+          "Missing partner return or exclusion");
+    History(talk,previous?previous:target,previous?target:0);
+    if(refuse) {
+        Check(!visible && !named && talk.ordinary_rejected() && !talk.ordinary_source_return() &&
+              talk.PartnerTopic()==script.entry,"Unavailable topic consumed the partner");
+        if(regular) {
+            regular->FinishIntroduction(who.minute);
+            regular->SetStayDay(1,14,0);
+            const auto has_word=[&] {return talk.vocabulary().FirstContactSpecial();};
+            auto control_rng=rng;
+            const auto control=regular->SelectConversation(11,19,who.minute,control_rng,has_word);
+            const auto next=events.ResumeAfterRejectedTopic(*selection.topic_pc,rng,has_word);
+            Check(next.topic_pc && next.topic_pc!=script.entry && !next.greeting && !next.queued &&
+                  !next.boundary_pc && next.topic_pc==control.topic_pc && next.selected_row==control.selected_row &&
+                  next.eligible_rows==control.eligible_rows && rng.Snapshot().seed==control_rng.Snapshot().seed,
+                  "Rejected partner changed subsequent ordinary selection");
+        }
+    } else {
+        Check(visible && (rank || named),"Missing source body or first partner name");
+        Complete(events,talk,who.actor,who.minute,rng);
+    }
+    return target;
+}
+
+// Branch from the real phone prompt before the separate refusal run.
+// The keypad owner returns an empty string on cancellation. No number
+// may be substituted from either profile.
+void EmptyPhone(Side& host,const KscSaveValue& peer,const std::string& question) {
+    for(unsigned i=0;i<8000 && !host.talk.answer_interactive() && !host.talk.finished();++i) host.Tick();
+    Check(host.talk.answer_interactive() && host.talk.answer_options().size()==3,"Missing phone prompt");
+    auto copy=std::make_unique<RoomTalkState>(host.talk);
+    auto rng=host.rng;
+    bool opened=false;
+    for(unsigned i=0;i<12000 && !copy->finished();++i) {
+        if(auto bound=copy->random_requested()) {
+            Check(*bound>0,"Empty deferred phone draw");
+            copy->SupplyRandom(rng.NextC3234()%*bound);
+        }
+        Check(!i || !copy->answer_interactive(),"Extra question after blank phone entry");
+        copy->Step(i?0:0x2000,true,true,&host.font,false,{},&rng);
+        if(!copy->error().empty()) throw std::runtime_error(copy->error());
+        Check(!copy->ordinary_frontier(),"Missing deferred phone procedure");
+        if(copy->word_entry_requested()) {
+            Check(!opened && copy->visitor_phone_requested() && copy->last_answer()==1,
+                  "Wrong keyboard for a deferred phone question");
+            opened=true;
+            copy->FinishWordEntry({},{});
+        }
+    }
+    Check(opened && copy->finished() && copy->ordinary_source_return() && !copy->PartnerTopic(),
+          "Cancelled phone entry did not complete");
+    History(*copy);
+    const auto sent=copy->vocabulary().OfferCardQuestion(peer,rng);
+    Check(sent.children.at(0).word==0x20200813u && sent.children.at(3).text==question &&
+          sent.children.at(4).word==0x50000000u && sent.children.at(4).text.empty(),
+          "Cancelled phone entry did not preserve the empty reply");
+}
+
+// The sender still knows us after we remove their card. Their next request
+// consequently reaches the first-visit interview, which does not answer it.
+// DF94 must take this row before mode 3 on the next ordinary contact.
+void Deferred(const std::filesystem::path& media,const recovered::PackageView& font,unsigned actor,
+              const RoomActivityEvent& start,const mail_forms::Form& form) {
+    using namespace mail_forms;
+    const auto peer=std::make_unique<Side>(media,font,(actor+1)%5,false);
+    const auto host=std::make_unique<Side>(media,font,actor,true);
+    Exchange(*peer,*host,1,{},false,false);
+    peer->Finish(1);
+    host->Finish(1);
+    auto& talk=host->talk;
+    Check(talk.PartnerTopic()==scripts[actor].entry && talk.ForgetFriend(1) &&
+          !talk.PartnerTopic() && !talk.vocabulary().HasField(601,1),"Forgotten card still selected");
+    host->returns=0; // Test counter for this card's visits, now starting again.
+    RoomFriendNotebook book;
+    std::string error;
+    if(!book.Load(media.parent_path()/"notebook",error)) throw std::runtime_error(error);
+    const auto question=peer->Prepare(book,form,14140086);
+    const Note request{0x20200002u|form.Flag(),{},{},0};
+    peer->Open(14140088);
+    host->Open(14140089);
+    const auto their_card=peer->talk.vocabulary().OfferFriendCard(false,peer->id);
+    const auto our_card=talk.vocabulary().OfferFriendCard(false,host->id);
+    const auto outgoing=peer->Offer(our_card,request);
+    const auto empty=host->Offer(their_card,{});
+    peer->Receive(our_card,empty,request.Sent(),2,false,false);
+    host->Receive(their_card,outgoing,request.Received(),1,false,false);
+    peer->Finish(2);
+    host->Finish(1);
+    peer->Queue();
+    host->Queue(request.Received());
+
+    auto events=start;
+    host->messages.clear();
+    Select(events,talk,actor,host->minute,host->rng);
+    for(unsigned i=0;i<512 && !talk.random_requested() && !talk.finished();++i) host->Tick();
+    Check(talk.random_requested()==1,"Partner did not search the pending row first");
+    Note answer;
+    if(form.menu==3) {
+        // EFCD asks separately from phone disclosure on the card. Decline
+        // without entering a number and check ECF8 returns a textual answer.
+        host->Ask(2,1);
+        EmptyPhone(*host,their_card,question);
+        answer.flags=0x20200812u;
+        answer.subject=question;
+        answer.reply=host->Ask(3,2);
+    } else answer=host->Answer(form,question);
+    for(unsigned i=0;i<12000 && !talk.finished();++i) {
+        Check(!talk.answer_interactive() && !talk.meeting_request(),"Extra deferred question");
+        host->Tick();
+    }
+    Complete(events,talk,actor,host->minute,host->rng);
+    History(talk);
+    if(form.menu==3) host->Queue(answer);
+    else host->CheckAnswer(form,question,answer);
+    Check(!talk.vocabulary().HasField(601,25),"Deferred request changed the sender's phone");
+
+    // Return the reply with the next card. The two visit counts remain
+    // different. 8B9BD tests 0x800 before the general DB78 report.
+    host->Open(14140092);
+    peer->Open(14140093);
+    const auto reply_card=talk.vocabulary().OfferFriendCard(false,host->id);
+    const auto receiver=peer->talk.vocabulary().OfferFriendCard(false,peer->id);
+    const auto sent=host->Offer(receiver,answer);
+    const auto none=peer->Offer(reply_card,{});
+    host->Receive(receiver,none,answer.Sent(),2,false,false);
+    peer->Receive(reply_card,sent,answer.Received(),3,false,false);
+    host->Finish(2);
+    host->Queue();
+    peer->Ask(2,1);
+    peer->Finish(3);
+    if(form.menu==3) {
+        Note acknowledgment=answer;
+        acknowledgment.flags=0x20600012u;
+        peer->Queue(acknowledgment);
+        peer->Open(14140096);
+        host->Open(14140097);
+        const auto ack_card=peer->talk.vocabulary().OfferFriendCard(false,peer->id);
+        const auto destination=talk.vocabulary().OfferFriendCard(false,host->id);
+        const auto ack=peer->Offer(destination,acknowledgment);
+        const auto blank=host->Offer(ack_card,{});
+        peer->Receive(destination,blank,acknowledgment.Sent(),4,false,false);
+        host->Receive(ack_card,ack,acknowledgment.Received(),3,false,false);
+        peer->Finish(4);
+        host->Finish(3);
+        peer->Queue();
+        host->Queue();
+        constexpr unsigned reports[]{0xb99b,0xc4d7,0xb8df,0xc62b,0xc2e9};
+        Check(host->messages.at(reports[actor]).find(talk.vocabulary().DisplayName(601))!=std::string::npos,
+              "Missing deferred phone acknowledgment");
+    } else peer->CheckReport(form,answer);
+    Check(!peer->talk.vocabulary().HasField(601,25),"Unshared phone appeared in the recipient's card");
+    if(form.menu==2 && form.choice==2) {
+        // The report itself clears field 23. Only NEKO guards the date
+        // before calling the month/day decoders on the next contact.
+        constexpr unsigned birthday_rank[]{39,0,1,29,28};
+        RoomActivityEvent next;
+        if(!next.Load(media,0x0101,error,RoomTopicTable::Actor(peer->actor))) throw std::runtime_error(error);
+        next.StartActorScript(14140080);
+        Check(!peer->talk.vocabulary().HasField(601,23),"Declined birthday still present");
+        Draw(peer->talk,*peer,next,peer->rng,birthday_rank[peer->actor],0,peer->actor==0);
+    }
+}
+
+} // namespace partner_topics
+
+void CheckPartnerTopics(const std::filesystem::path& media,const recovered::PackageView& font,unsigned actor) {
+    using namespace partner_topics;
+    Check(actor<5,"Unknown partner topic actor");
+    const auto script=scripts[actor];
+    RoomActivityEvent start;
+    std::string error;
+    if(!start.Load(media,0x0101,error,RoomTopicTable::Actor(actor))) throw std::runtime_error(error);
+    start.StartActorScript(14140080);
+    const auto peer=std::make_unique<Side>(media,font,(actor+1)%5,false);
+    const auto host=std::make_unique<Side>(media,font,actor,true);
+    Check(!host->talk.PartnerTopic(),"Partner selected before any meeting");
+    History(host->talk);
+    mail_forms::Exchange(*peer,*host,1,{},true,false);
+    peer->Finish(1);
+    host->Finish(1);
+    Check(host->talk.vocabulary().HasField(601,25),"Missing disclosed test phone");
+    std::map<unsigned,unsigned> visited;
+    const auto run=[&](unsigned rank,bool refuse) {
+        try {
+            // Each rank starts at the same actual post-interview state.
+            auto copy=std::make_unique<RoomTalkState>(host->talk);
+            auto events=start;
+            recovered::RngNativeOwner rng;
+            rng.ApplyInitializerTimeT32(168,actor+1,"Partner conversation");
+            const auto body=Draw(*copy,*host,events,rng,rank,0,refuse);
+            if(!refuse) {
+                Check(visited.emplace(body,rank).second,"Duplicate partner body");
+            } else {
+                Check(visited.at(body)==rank,"A missing phone changed the draw order");
+                const auto ring=copy->fallback_list().PartnerSaveTable();
+                auto restored=host->talk.fallback_list();
+                restored.RestorePartnerSaveTable(ring);
+                Check(restored.PartnerCandidateCount()==script.count-1 && restored.ConsumePartner(0)==script.first,
+                      "Field 24 failed to restore partner exclusions");
+                auto again=start;
+                Draw(*copy,*host,again,rng,0,body);
+            }
+        } catch(const std::exception& e) {
+            throw std::runtime_error("Partner actor "+std::to_string(actor)+" rank "+std::to_string(rank)+
+                                     " refusal "+std::to_string(refuse)+" "+e.what());
+        }
+    };
+    for(unsigned rank=0;rank<script.count;++rank) run(rank,false);
+    Check(visited.size()==script.count,"Incomplete partner coverage");
+    mail_forms::Exchange(*peer,*host,2,{},false,false);
+    peer->Finish(2);
+    host->Finish(2);
+    Check(!host->talk.vocabulary().HasField(601,25),"Previous disclosure persisted");
+    unsigned rejected=0;
+    for(unsigned rank=0;rank<script.count;++rank) {
+        if((actor==0 && rank>=44) || (actor==2 && rank==2) ||
+           (actor==3 && rank==30) || (actor==4 && rank==29)) {
+            run(rank,true);
+            ++rejected;
+        }
+    }
+    History(host->talk);
+    constexpr mail_forms::Form forms[]{{2,1,false},{2,2,false},{3,2,false},{4,1,false}};
+    for(const auto& form:forms) {
+        try {
+            Deferred(media,font,actor,start,form);
+        } catch(const std::exception& e) {
+            throw std::runtime_error("Deferred partner actor "+std::to_string(actor)+
+                                     " form "+std::to_string(form.menu)+" reply "+std::to_string(form.choice)+" "+e.what());
+        }
+    }
+    std::cout<<"partner-topics actor="<<actor<<" accepted="<<visited.size()<<" rejected="<<rejected
+             <<" retained="<<rejected<<" deferred=4 reports=4 forgotten=4 birthday-peer="<<(actor+1)%5<<"\n";
+}

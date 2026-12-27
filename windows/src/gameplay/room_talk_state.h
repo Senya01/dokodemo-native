@@ -53,6 +53,7 @@ public:
     unsigned named_contact_entry() const;
     unsigned reading_entry() const;
     unsigned rumor_entry() const;
+    std::optional<unsigned> PartnerTopic() const;
     unsigned attention_entry() const;
     bool BeginNamedContact();
     bool TakeContactGreetingReturn();
@@ -523,7 +524,7 @@ private:
     bool attention_=false,attention_return_=false;
     unsigned columns_=9,rows_=4,message_style_=0;
     bool message_secondary_=false;
-    enum class RandomUse { rumor_pick,rumor_replace,value,word,fallback,trait,repeated_trait,phrase,procedure,array_reference,array_value };
+    enum class RandomUse { rumor_pick,rumor_replace,value,word,fallback,partner,trait,repeated_trait,phrase,procedure,array_reference,array_value };
     unsigned pending_procedure_list_=0,pending_procedure_arguments_=0;
     RandomUse random_use_=RandomUse::value;
     void StepAnswer(std::uint32_t buttons,std::uint32_t edges);

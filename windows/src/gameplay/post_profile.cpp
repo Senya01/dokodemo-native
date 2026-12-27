@@ -350,7 +350,7 @@ struct PostProfile::Data {
     std::uint32_t named_cleanup_minute = 0;
     int named_next_hour_topic = 0;
     RoomPendingTopics named_pending_topics;
-    enum class NamedTopicStage { penultimate, first_word, calendar, invitation, day_class, alternative, fallback, exhausted };
+    enum class NamedTopicStage { penultimate, partner, first_word, calendar, invitation, day_class, alternative, fallback, exhausted };
     NamedTopicStage named_topic_stage = NamedTopicStage::calendar;
     std::optional<unsigned> named_hour_topic;
     bool loaded_save = false, awaiting_entrance = false, return_to_title = false;
@@ -748,6 +748,7 @@ bool PostProfile::Load(const std::filesystem::path &game_directory, const Accept
     }
     room.talk.BindHomeInvitationReturn([owner=&room] { owner->topics.HomeInvitationReturned(); });
     room.talk.BindOutingGiftReturn([owner=&room](bool handled) { owner->topics.OutingGiftReturned(handled); });
+    room.topics.BindPartnerTopic([owner=&room] { return owner->talk.PartnerTopic(); });
     room.topics.BindDiarySelection([owner=&room](std::uint32_t minute, recovered::RngNativeOwner& rng) {
         owner->StageCalendarDiary(minute,rng);
     });
@@ -2227,8 +2228,13 @@ unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNati
     for (;;) {
         switch (named_topic_stage) {
         case NamedTopicStage::penultimate:
-            named_topic_stage=NamedTopicStage::first_word;
+            named_topic_stage=NamedTopicStage::partner;
             selection=topics.SelectPenultimateTopic(rng);
+            break;
+        case NamedTopicStage::partner:
+            named_topic_stage=NamedTopicStage::first_word;
+            selection=topics.SelectPartnerTopic();
+            if (selection.topic_pc) site=route.entry+0x3c;
             break;
         case NamedTopicStage::first_word: {
             named_topic_stage=NamedTopicStage::calendar;

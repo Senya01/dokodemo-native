@@ -1878,7 +1878,17 @@ def measurements(name, output):
             f"name_lines={3 if prior else 0} repeats=0 flags=65"
             for i in range(5) for prior in (False, True)],
             "Missing a first introduction, sender greeting or first memo")
-        return {"sender_profiles": len(greetings), "memo_lessons": 3 * len(greetings),
+        partners = [s for s in output.splitlines() if s.startswith("partner-topics ")]
+        coverage = ((48, 4), (40, 0), (33, 1), (31, 1), (30, 1))
+        require(partners == [
+            f"partner-topics actor={actor} accepted={count} rejected={refused} retained={refused} "
+            f"deferred=4 reports=4 forgotten=4 birthday-peer={(actor + 1) % 5}"
+            for actor, (count, refused) in enumerate(coverage)],
+            "Missing a post-meeting topic, retained partner, deferred question or later report")
+        return {"partner_topics": sum(count for count, _ in coverage),
+                "partner_refusals": sum(refused for _, refused in coverage),
+                "partner_reports": len(partners) * 4, "forgotten_cards": len(partners) * 4,
+                "sender_profiles": len(greetings), "memo_lessons": 3 * len(greetings),
                 "sender_mentions": 3 * len(greetings) // 2, "memo_choices": 2 * len(greetings),
                 "question_reports": 11 * len(forms), "question_visits": 23 * len(forms),
                 "mail_asks": 185 * len(forms), "mail_returns": 46 * len(forms),

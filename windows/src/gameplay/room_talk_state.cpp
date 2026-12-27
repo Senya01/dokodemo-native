@@ -125,6 +125,15 @@ constexpr ActorContactScript contact_scripts[]{
     {0x66058,0x9723,0x601c,0x2508,0x2502,0x6b170,0x6b68a,0x20bb,0x489a,0x4849,0x8715,0x18ba,0x24b5,0x59a6},
 };
 
+// Mode 3 selects directly from the partner list and records the draw in
+// the second procedure history, including callbacks that return false.
+struct PartnerScript { unsigned entry, table, history; };
+constexpr PartnerScript partner_scripts[]{
+    {0x89a8a,0xe1f3,0x607d}, {0x679a1,0xcae0,0x6085}, {0x638ca,0x9d5d,0x6086},
+    {0x67ada,0x9608,0x6096}, {0x678d3,0x9a2b,0x6081}
+};
+static_assert(std::size(partner_scripts)==std::size(contact_scripts));
+
 struct OutingGiftScript {
     unsigned transfer, vacancy, inventory;
     int records, empty, relation;
@@ -828,8 +837,18 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
 unsigned RoomTalkState::reading_entry() const { return readings[actor_number_].entry; }
 unsigned RoomTalkState::rumor_entry() const { return rumor_scripts[actor_number_].entry; }
 
+std::optional<unsigned> RoomTalkState::PartnerTopic() const {
+    const auto selected=friends_cells_.find(introductions[actor_number_].mode+13);
+    if(selected==friends_cells_.end() || selected->second.kind==Kind::nil) return {};
+    const auto& row=selected->second;
+    Require(row.kind==Kind::integer && row.data>600 && row.data<700 && vocabulary_.HasField(row.data,1),
+            "Invalid pending partner card");
+    return partner_scripts[actor_number_].entry;
+}
+
 bool RoomTalkState::supports_ordinary_topic(unsigned selected_pc) const {
-    if(selected_pc==reading_entry() || selected_pc==introductions[actor_number_].FollowUp())
+    if(selected_pc==reading_entry() || selected_pc==introductions[actor_number_].FollowUp() ||
+       selected_pc==partner_scripts[actor_number_].entry)
         return code_.count(selected_pc)!=0;
     if(selected_pc==rumor_entry()) {
         const auto it=procedure_lists_.find(rumor_scripts[actor_number_].reactions);
@@ -865,10 +884,12 @@ bool RoomTalkState::BeginOrdinaryTopic(unsigned selected_pc,bool queued) {
         indirect_topic_=selected_pc;
     }
     StartTopic(selected_pc);
-    if (!queued && selected_pc==introductions[actor_number_].FollowUp()) {
+    const bool partner=selected_pc==partner_scripts[actor_number_].entry;
+    if (!queued && (partner || selected_pc==introductions[actor_number_].FollowUp())) {
         PrepareQuestionFilters();
         guest_follow_up_=true;
-        locals_.push_back({Kind::integer,-1}); // 89A6E selects from the live guest records.
+        // 89A8A reads the absolute card row itself. 89A6E passes -1 for a general lookup.
+        if(!partner) locals_.push_back({Kind::integer,-1});
     }
     if(robo_greeting_ || alternate_greeting_) {
         columns_=9;
@@ -1965,6 +1986,14 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
         Require(value.kind==Kind::integer && value.data==int(*card_interview_row_),"Invalid meeting friend selection");
         friends_cells_[ref.data]=std::move(value);
     }
+    else if(guest_follow_up_ && callers_.empty() && ref.kind==Kind::constant_ref &&
+            ref.data==introductions[actor_number_].mode+13) {
+        // The report and the mode-3 success paths each have their own NIL write.
+        const auto entry=partner_scripts[actor_number_].entry;
+        Require((pc_==entry+0x1f || pc_==entry+0x39) && value.kind==Kind::nil,
+                "Unexpected partner selection write");
+        friends_cells_[ref.data]={};
+    }
     else if(friends_introduction_ && ref.kind==Kind::global_ref &&
             ref.data==introductions[actor_number_].Selection() && pc_==introductions[actor_number_].notebook+7) {
         Require(value.kind==Kind::nil && !visitor_notebook_open_,"Invalid visitor selection reset");
@@ -2541,7 +2570,8 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
                 (pc_==intro.subject+0x14 || pc_==intro.editor+0x15f || pc_==intro.editor+0x81d));
             const bool visitor=introduction_phase_==IntroductionPhase::identity && pc_==intro.EnterName()+0x19;
             const bool suffix=actor_number_==0 && ordinary_ && pc_==0x74784 && args[2].data==1;
-            const bool phone=friends_introduction_ && pc_==intro.PhoneEditor()+0x24 && args[2].data==3;
+            const bool phone=(friends_introduction_ || guest_follow_up_) &&
+                pc_==intro.PhoneEditor()+0x24 && args[2].data==3;
             // ROBO 49E0 option 7 edits the suffix in local pair 3.
             const bool alias=card_interview_row_ && pc_==contact.display_name+0x1c1 &&
                 !callers_.empty() && callers_.back().resume==CardInterviewPc(friends)+0xd3 &&
@@ -3476,8 +3506,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         case 0x98: {
             const auto index=Read(2);
             if(index==0) stack_.push_back({Kind::truth,event20_cleanup_}); // event 20 at 8DC38
-            else if(index==intro.mode+13 && friends_cells_.count(index))
-                stack_.push_back(friends_cells_.at(index));
+            else if(index==intro.mode+13) {
+                const auto row=friends_cells_.find(index);
+                stack_.push_back(row==friends_cells_.end()?Value{}:row->second);
+            }
             else if(friends_introduction_ && (index==intro.friend_count || index==intro.mode || index==intro.mode+14 ||
                                              index==intro.deadline))
                 stack_.push_back(friends_cells_.at(index));
@@ -3642,7 +3674,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if(excursion_ && array.kind==Kind::constant_ref && outing_tables_.count(array.data))
                 stack_.push_back(outing_tables_.at(array.data).at(index.data));
             // G9[2] is also the packed local birthday copied to card 600.
-            else if(((robo_greeting_ && ordinary_) || (card_interview_row_ && site==intro.BirthdayQuestion()+0x82)) &&
+            else if(((robo_greeting_ && ordinary_) ||
+                     ((card_interview_row_ || guest_follow_up_) && site==intro.BirthdayQuestion()+0x82)) &&
                     array.kind==Kind::global_ref && array.data==9 && index.kind==Kind::integer && index.data==2)
                 stack_.push_back(DictionaryField(600,23));
             else if(actor_number_==3 && ordinary_ && array.kind==Kind::global_ref && array.data==9 && index.data==6)
@@ -3954,11 +3987,13 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         case 0xe2: case 0xe3: {
             const auto count=Pop(),value=Pop();
-            Require(count.kind==Kind::integer && value.kind==Kind::integer,"Invalid KSC shift");
+            // DB78 can clear a declined birthday. ROBO 5A3C8 still calls
+            // 21D3 and 21ED. BOOT 73CF0..73D18 takes NIL's zero payload.
+            const bool nil=guest_follow_up_ && op==0xe2 && value.kind==Kind::nil;
+            Require(count.kind==Kind::integer && (value.kind==Kind::integer || nil),"Invalid KSC shift");
             const unsigned shift=unsigned(count.data)&31u;
-            const unsigned bits=unsigned(value.data);
-            // BOOT 73D5C uses SRAV of the signed tag-2 payload.
-            const unsigned shifted=op==0xe2 ? ArithmeticShiftRight(value.data,shift) : bits<<shift;
+            // BOOT 73D5C uses SRAV of the signed payload.
+            const unsigned shifted=op==0xe2 ? ArithmeticShiftRight(nil?0:value.data,shift) : unsigned(value.data)<<shift;
             stack_.push_back({Kind::integer,ScriptInteger(shifted)}); break;
         }
         case 0xb4: {
@@ -4018,6 +4053,15 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         case 0x24: case 0x25: {
             const unsigned arguments=op==0x24?Read(1):0;
             const unsigned table=Read(2),mode=Read(1);
+            if(op==0x25 && mode==3) {
+                const auto& partner=partner_scripts[actor_number_];
+                const unsigned history=Read(2);
+                Require(guest_follow_up_ && callers_.empty() && site==partner.entry+0x25 &&
+                        table==partner.table && history==partner.history,"Invalid partner selector");
+                random_bound_=fallback_list_.PartnerCandidateCount();
+                Require(random_bound_!=0,"Empty partner procedure list");
+                random_use_=RandomUse::partner; phase_=Phase::random; return;
+            }
             Require(mode==0 && procedure_lists_.count(table),"Unsupported KSC procedure selector");
             Require(arguments<=stack_.size(),"Insufficient KSC procedure arguments");
             pending_procedure_list_=table;
@@ -4627,7 +4671,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     auto value=Pop();
                     // The birthday editor passes its day numbers as integers.
                     if(value.kind==Kind::integer && ((friends_introduction_ && argc>=29 && argc<=31) ||
-                                                   (card_interview_row_ && intro.BirthdayDays(site,argc)))) {
+                                                   ((card_interview_row_ || guest_follow_up_) &&
+                                                    intro.BirthdayDays(site,argc)))) {
                         Require(value.data==int(i),"Out-of-order visitor date");
                         answer_options_[i-1]=ScriptText(value);
                     } else {
@@ -5086,6 +5131,12 @@ void RoomTalkState::SupplyRumor(const Value& subject,const Value& statement,unsi
 }
 void RoomTalkState::SupplyRandom(unsigned value) {
     if(phase_!=Phase::random || value>=random_bound_) return;
+    if(random_use_==RandomUse::partner) {
+        const auto target=fallback_list_.ConsumePartner(value);
+        random_use_=RandomUse::value; phase_=Phase::running;
+        Call(target,{},true);
+        return;
+    }
     if(random_use_==RandomUse::procedure) {
         const auto target=procedure_lists_.at(pending_procedure_list_).at(value);
         if (sleep_check_ && !executing_child_) {

@@ -498,9 +498,26 @@ RoomEventSelection RoomActivityEvent::AfterQueue(recovered::RngNativeOwner& rng,
     return AfterPenultimate(rng,first_contact_special);
 }
 
+RoomEventSelection RoomActivityEvent::SelectPartnerTopic() const {
+    // 89E5F calls 89A8A. A nil CT2876 immediately returns false without a draw.
+    RoomEventSelection selection;
+    if (partner_topic_) selection.topic_pc=partner_topic_();
+    return selection;
+}
+
 RoomEventSelection RoomActivityEvent::AfterPenultimate(recovered::RngNativeOwner& rng,
                                               const std::function<std::optional<bool>()>& first_contact_special) {
-    // 89E5F falls through to the word lookup when CT2876 is nil.
+    if (auto topic=SelectPartnerTopic(); topic.topic_pc) {
+        stage_=Stage::partner;
+        pending_topic_=topic.topic_pc;
+        return topic;
+    }
+    return AfterPartner(rng,first_contact_special);
+}
+
+RoomEventSelection RoomActivityEvent::AfterPartner(recovered::RngNativeOwner& rng,
+                                              const std::function<std::optional<bool>()>& first_contact_special) {
+    // 89E69 reaches 89A6E on the same contact even if a selected callback rejected.
     if (rng.NextC3234() % 100 <= 40) {
         stage_ = Stage::word;
         const auto available=first_contact_special ? first_contact_special() : std::nullopt;
@@ -532,6 +549,7 @@ RoomEventSelection RoomActivityEvent::ResumeAfterRejectedTopic(unsigned returned
     hourly_topic_ = false;
     if (stage_ == Stage::queued) return AfterQueue(rng, first_contact_special);
     if (stage_ == Stage::penultimate) return AfterPenultimate(rng, first_contact_special);
+    if (stage_ == Stage::partner) return AfterPartner(rng, first_contact_special);
     if (returned_topic == 0x7d43a) {
         RoomEventSelection out;
         awaiting_cleanup_ = true;

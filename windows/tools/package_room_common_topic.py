@@ -213,6 +213,27 @@ _SELECTORS = {
     "KAERU": (0x67c6c, 0x29fb, 0x2a0a, 0x25c1),
 }
 
+# Circle dispatcher, pending absolute card row, callback table, history and size.
+_PARTNER_TOPICS = {
+    "NEKO":  (0x89a8a, 0x2876, 0xe1f3, 0x607d, 48),
+    "ROBO":  (0x679a1, 0x292a, 0xcae0, 0x6085, 40),
+    "USAGI": (0x638ca, 0x258a, 0x9d5d, 0x6086, 33),
+    "INU":   (0x67ada, 0x2470, 0x9608, 0x6096, 31),
+    "KAERU": (0x678d3, 0x2506, 0x9a2b, 0x6081, 30),
+}
+
+
+def partner_table(data, h, species):
+    entry, cell, ct, history, size = _PARTNER_TOPICS[species]
+    head, callbacks = table(data, h.constant_start, ct)
+    require(head == 0x90000000 | size and len(set(callbacks)) == size
+            and all(v >> 28 == 7 for v in callbacks)
+            and struct.unpack_from("<I", data, h.constant_start+4*cell)[0] == 0
+            and struct.unpack_from("<BHBH", data, 28+entry+0x25) == (0x25, ct, 3, history),
+            f"{species} unexpected previous-partner selector")
+    return head, callbacks
+
+
 # Reader, question, correction dialog and the actor's type-2 keyboard.
 _READINGS = {
     "ROBO":  (0x4e20, 0x4cf9, 0x4c89, 0x492b),
@@ -295,6 +316,9 @@ def collect_named_contacts(data, species, rows):
     starts = [r["code_offset"] for r in rows if r["opcode"]==0x30] + [len(code)]
     entries = set(starts[:-1])
     _, topics = table(data,h.constant_start,roster)
+    partner_cell = _PARTNER_TOPICS[species][1]
+    _, partner_words = partner_table(data, h, species)
+    partners = {v & 0x0fffffff for v in partner_words}
     ops = {0x10,0x11,0x12,0x13,-1,0x20,0x21,0x25,0x30,0x31,0x44,0x48,0x4e,0x50,0x51,0x53,0x5d,
            0x55,0x65,0x67,0x70,0x80,0x81,0x82,0x83,0x84,0x85,0x86,0x87,0x88,0x89,0x8a,0x8b,0x8e,
            0x90,0x91,0x94,0x95,0x99,0xb2,0xb3,0xb4,0xb8,0xb9,0xbb,0xbc,0xbd,0xc0,0xc1,0xc2,0xc3,0xc4,0xc5,0xc8,0xc9,
@@ -353,6 +377,8 @@ def collect_named_contacts(data, species, rows):
         bodies={pc}
         for i,row in enumerate(commands):
             op, at = row["opcode"],row["code_offset"]
+            if op==0x98 and pc in partners and struct.unpack_from("<H",code,at+1)[0]==partner_cell:
+                continue
             if op not in ops:
                 return None
             # A confirmed travel request leaves the catalog. Keep its call
@@ -441,6 +467,11 @@ def collect_named_contacts(data, species, rows):
         require(ref>>28==7,"Invalid named contact entry")
         merge(analyze(ref&0xfffffff))
 
+    for pc in sorted(partners):
+        body = analyze(pc)
+        require(body is not None, f"Unresolved {species} partner function {pc:X}")
+        merge(body)
+
     reading_body = analyze(reader)
     require(reading_body is not None, f"Unresolved {species} reading question")
     merge(reading_body)
@@ -471,38 +502,32 @@ def collect_named_contacts(data, species, rows):
 
 def project_list(data, actor="NEKO"):
     h = parse_header(data)
-    ct, g, count, partner_ct, partner_g, partner_count = {
-        "NEKO": (0xd090, 0x6018, 1057, 0xe1f3, 0x607d, 48),
-        "ROBO": (0xbab1, 0x6020, 512, 0xcae0, 0x6085, 40),
-        "USAGI": (0x989d, 0x6021, 490, 0x9d5d, 0x6086, 33),
-        "INU": (0x92b1, 0x6031, 512, 0x9608, 0x6096, 31),
-        "KAERU": (0x9723, 0x601c, 547, 0x9a2b, 0x6081, 30),
+    ct, g, count = {
+        "NEKO": (0xd090, 0x6018, 1057),
+        "ROBO": (0xbab1, 0x6020, 512),
+        "USAGI": (0x989d, 0x6021, 490),
+        "INU": (0x92b1, 0x6031, 512),
+        "KAERU": (0x9723, 0x601c, 547),
     }[actor]
     if actor == "ROBO":
         code = data[28:h.pool_start]
         require(code[0x5bdb8:0x5bdc3] == bytes.fromhex("300099b1ba200161260031") and
-                code[0x2672:0x2681] == bytes.fromhex("992c29900000f603206051982c2923") and
-                code[0x679c6:0x679cc] == bytes.fromhex("25e0ca038560"),
-                "ROBO fallback or partner selector changed")
+                code[0x2672:0x2681] == bytes.fromhex("992c29900000f603206051982c2923"),
+                "ROBO fallback selector changed")
     elif actor != "NEKO":
-        ordinary, partner, command = {
-            "USAGI": (0x6206e, 0x638ef, 0x86),
-            "INU": (0x654e7, 0x67aff, 0x96),
-            "KAERU": (0x66058, 0x678f8, 0x81),
-        }[actor]
+        ordinary = NAMED_CONTACTS[actor][1]
         code = data[28:h.pool_start]
-        require(code[ordinary:ordinary+7] == b"\x30\x00\x99"+struct.pack("<H", ct)+b"\x20\x01" and
-                code[partner:partner+6] == b"\x25"+struct.pack("<H", partner_ct)+bytes((3,command,0x60)),
-                f"{actor} fallback or partner selector changed")
+        require(code[ordinary:ordinary+7] == b"\x30\x00\x99"+struct.pack("<H", ct)+b"\x20\x01",
+                f"{actor} fallback selector changed")
     header, procedures = table(data, h.constant_start, ct)
     require(header == 0x90000000 | count and all(v >> 28 == 7 for v in procedures), f"{actor} fallback changed")
     history, initial = table(data, h.global_start, g)
     require(history == 0x90000064 and not any(initial), f"{actor} cold F6 history changed")
-    partner, targets = table(data, h.constant_start, partner_ct)
+    partner_g = _PARTNER_TOPICS[actor][3]
+    partner_header, targets = partner_table(data, h, actor)
     second, recent = table(data, h.global_start, partner_g)
-    require(partner == 0x90000000 | partner_count and all(v >> 28 == 7 for v in targets), "Invalid partner callback table")
     require(second == 0x90000014 and not any(recent), "Invalid partner callback history")
-    words = (header, *procedures, history, *initial, partner, *targets, second, *recent)
+    words = (header, *procedures, history, *initial, partner_header, *targets, second, *recent)
     return b"RFL2" + struct.pack(f"<{len(words)}I", *words)
 
 
@@ -1176,6 +1201,20 @@ def introduction_wait(data, h, root):
     transfer = call(meeting+0xf0)
     card = call(transfer+0x15b, 3)
     locate = call(card+8, 1)
+    # A successful card interview writes the absolute local row. Circle tries
+    # the row-specific report first, then one mode-3 callback. Both successes
+    # clear this cell, whereas a false callback leaves it for a later contact.
+    recent, partner_cell = _PARTNER_TOPICS[species][:2]
+    require(call(selector+0x3c) == recent and jumps_to(selector+0x41, selector+0x46)
+            and variable(card+0x1a, 0x99) == partner_cell
+            and variable(recent+2, 0x98) == variable(recent+0xd, 0x98) == partner_cell
+            and code[recent+5] == 0xb3 and jumps_to(recent+6, recent+0xd)
+            and call(recent+0x10, 1) == report and jumps_to(recent+0x16, recent+0x22)
+            and jumps_to(recent+0x30, recent+0x3d)
+            and all(variable(recent+at, 0x99) == partner_cell and
+                    code[recent+at+3:recent+at+5] == b"\x84\x51" for at in (0x1a, 0x34)),
+            f"{species} unexpected card-to-contact handoff")
+    first.add(recent)
     key_filter = variable(locate+2, 0x99)
     require(code[root+0x214:root+0x216] == b"\x80\x07"
             and code[transfer+0x14f:transfer+0x155] == bytes.fromhex("900300900200")
@@ -1745,6 +1784,8 @@ def collect(data):
     pcs = [r["code_offset"] for r in rows]
     procedures = [p for p, row in zip(pcs, rows) if row["opcode"] == 0x30] + [len(code)]
     _, candidates = table(data, h.constant_start, 0xd090)
+    _, partner_words = partner_table(data, h, "NEKO")
+    partners = {v & 0x0fffffff for v in partner_words}
     selected, strings, filters, excludes = {}, {}, {0x28dc, 0x28e2}, set()
     filters.update(ordinary_question_filters(data))
     filters.update(outing_details(data,h)[2])
@@ -1899,7 +1940,9 @@ def collect(data):
     separate={0x846ab,0x848f9,0x84b63,0x84d7a,0x84e93,0x84f41,0x8506d,0x8528b,0x85439}
     helpers={0x11129,0x111d5,0x11222,0x112fd,0x114a8,0x114e6,0x1173e,0x11787,
              0x117f2,0x11810,0x11a79,0x11ab9,0x7476f,0x7479c,0x7d98f,0x7f71e}
-    additional=(catalog-separate-carried.keys()) | helpers
+    # 2892 reads the partner's companion species (card field 22).
+    helpers.add(0x2892)
+    additional=(catalog-separate-carried.keys()) | helpers | partners
     catalog_calls=calls | helpers | {0xf30,0x2246,0x2254,0x22f5,0x2945,0x2b74,0x4929,0x13412}
     for raw in (*candidates,*sorted(additional)):
         pc = raw & 0x0fffffff
@@ -1910,6 +1953,11 @@ def collect(data):
         local_filters, local_phrases = set(), set()
         for i, r in enumerate(commands):
             op, at = r["opcode"], r["code_offset"]
+            if pc in partners:
+                if op==0x98 and struct.unpack_from("<H",code,at+1)[0]==_PARTNER_TOPICS["NEKO"][1]:
+                    continue
+                if op==0x20 and r["references"][0]["target"] in (0x21d2,0x21ec):
+                    continue  # The date helpers are also part of the room event projection.
             if op not in flow_ops and not (is_catalog and op in (0x83,0xb3,0xb8,0xb9,0xd1)):
                 break
             if op in (0x20,0x21) and r["references"][0]["target"] not in (catalog_calls if is_catalog else calls):

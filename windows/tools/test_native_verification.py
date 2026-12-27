@@ -178,8 +178,13 @@ class JournalTests(unittest.TestCase):
                 rows.append(f"sender-greeting actor={actor} sender={sender} greeting_answers={answers} "
                             f"gifts=1 diaries=1 lessons=3 memo_lesson={memo} memo_answers=2 "
                             f"name_lines={mentions} repeats=0 flags=65")
+        for actor, count in enumerate((48, 40, 33, 31, 30)):
+            refused = (4, 0, 1, 1, 1)[actor]
+            rows.append(f"partner-topics actor={actor} accepted={count} rejected={refused} retained={refused} "
+                        f"deferred=4 reports=4 forgotten=4 birthday-peer={(actor + 1) % 5}")
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
+            "partner_topics": 182, "partner_refusals": 7, "partner_reports": 20, "forgotten_cards": 20,
             "sender_profiles": 10, "memo_lessons": 30, "sender_mentions": 15, "memo_choices": 20,
             "question_reports": 55, "question_visits": 115, "mail_asks": 925, "mail_returns": 230,
             "routing_refusals": 18, "routing_capacity": 20,
@@ -193,7 +198,8 @@ class JournalTests(unittest.TestCase):
                       "birthday 3", "previews 3", "phone 4", "relationship 4", "reports 11", "visits 23",
                       "asks 185", "returns 46", "sender=0", "sender=-1", "greeting_answers=2",
                       "gifts=1", "diaries=1", "lessons=3", "memo_lesson=2", "memo_lesson=1",
-                      "memo_answers=2", "name_lines=3", "repeats=0", "flags=65"):
+                      "memo_answers=2", "name_lines=3", "repeats=0", "flags=65", "accepted=33", "rejected=4",
+                      "retained=1", "deferred=4", "reports=4", "forgotten=4", "birthday-peer=0"):
             with self.assertRaises(ValueError):
                 measurements(test, output.replace(token, "-", 1))
         for bad in (rows[1:], rows[::-1], rows + rows[:1]):
