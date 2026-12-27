@@ -47,9 +47,13 @@ struct FilterAxis {
     float fraction;
 };
 FilterAxis Filter(float uv, unsigned size, bool repeat) {
-    uv = repeat ? uv - std::floor(uv) : std::clamp(uv, 0.f, 1.f);
+    if (uv < 0.f || uv >= 1.f)
+        uv = repeat ? uv - std::floor(uv) : std::clamp(uv, 0.f, 1.f);
     const float coord = uv * float(size) - .5f;
-    const auto base = int(std::floor(coord));
+    // The only negative coordinates after normalization are in [-.5, 0).
+    const int base = int(coord) - int(coord < 0.f);
+    if (unsigned(base) < size - 1)
+        return {base, base + 1, coord - float(base)};
     const auto index = [&](int i) {
         if (!repeat)
             return std::clamp(i, 0, int(size) - 1);
@@ -62,9 +66,7 @@ FilterAxis Filter(float uv, unsigned size, bool repeat) {
 #if defined(_M_X64)
 // The four lanes stay in RGBA order. Use the same multiply and add order
 // as the per-channel bilinear filter, including halfway cases.
-__m128 Channels(const uint8_t *pixel) {
-    int packed;
-    std::memcpy(&packed, pixel, sizeof(packed));
+__m128 Channels(int packed) {
     const auto zero = _mm_setzero_si128();
     const auto words = _mm_unpacklo_epi8(_mm_cvtsi32_si128(packed), zero);
     return _mm_cvtepi32_ps(_mm_unpacklo_epi16(words, zero));
@@ -91,8 +93,15 @@ uint32_t Sample(const PokepiTexture &texture, unsigned repeat_axes, float u, flo
     };
     const auto a = ptr(y.a, x.a), b = ptr(y.a, x.b), c = ptr(y.b, x.a), d = ptr(y.b, x.b);
 #if defined(_M_X64)
-    const auto top = Interpolate(Channels(a), Channels(b), x.fraction);
-    const auto bottom = Interpolate(Channels(c), Channels(d), x.fraction);
+    const auto load = [](const uint8_t *pixel) {
+        int packed;
+        std::memcpy(&packed, pixel, sizeof(packed));
+        return packed;
+    };
+    const int tl = load(a), tr = load(b), bl = load(c), br = load(d);
+    if (((tl ^ tr) | (tl ^ bl) | (tl ^ br)) == 0) return uint32_t(tl);
+    const auto top = Interpolate(Channels(tl), Channels(tr), x.fraction);
+    const auto bottom = Interpolate(Channels(bl), Channels(br), x.fraction);
     const auto rgba = RoundChannels(Interpolate(top, bottom, y.fraction));
     const auto words = _mm_packs_epi32(rgba, rgba);
     return uint32_t(_mm_cvtsi128_si32(_mm_packus_epi16(words, words)));
@@ -107,7 +116,8 @@ uint32_t Sample(const PokepiTexture &texture, unsigned repeat_axes, float u, flo
 #endif
 }
 
-uint32_t Shade(const std::array<Screen, 3> &p, float a, float b, float c, float denominator, uint32_t texel) {
+uint32_t Shade(const std::array<Screen, 3> &p, float a, float b, float c, float denominator,
+               uint32_t texel, bool has_gloss) {
 #if defined(_M_X64)
     const auto interpolate = [=](const auto &v0, const auto &v1, const auto &v2) {
         const auto x = _mm_mul_ps(_mm_set1_ps(a), _mm_loadu_ps(v0.data()));
@@ -117,13 +127,15 @@ uint32_t Shade(const std::array<Screen, 3> &p, float a, float b, float c, float 
         return _mm_min_ps(_mm_set1_ps(255.f), _mm_div_ps(sum, _mm_set1_ps(denominator)));
     };
     const auto base = RoundChannels(interpolate(p[0].color, p[1].color, p[2].color));
-    const auto gloss = _mm_cvttps_epi32(interpolate(p[0].specular, p[1].specular, p[2].specular));
     const auto pixel = _mm_unpacklo_epi8(_mm_cvtsi32_si128(int(texel)), _mm_setzero_si128());
     // Divide the 8-bit product by 255 with rounding. At most 255*255 + 128
     // enters the shift and add, so even the intermediate sum fits in 16 bits.
     const auto product = _mm_mullo_epi16(_mm_packs_epi32(base, base), pixel);
     const auto biased = _mm_add_epi16(product, _mm_set1_epi16(128));
     const auto tint = _mm_srli_epi16(_mm_add_epi16(biased, _mm_srli_epi16(biased, 8)), 8);
+    if (!has_gloss)
+        return uint32_t(_mm_cvtsi128_si32(_mm_packus_epi16(tint, tint)));
+    const auto gloss = _mm_cvttps_epi32(interpolate(p[0].specular, p[1].specular, p[2].specular));
     const auto lit = _mm_add_epi16(tint, _mm_packs_epi32(gloss, gloss));
     return uint32_t(_mm_cvtsi128_si32(_mm_packus_epi16(lit, lit)));
 #else
@@ -134,7 +146,7 @@ uint32_t Shade(const std::array<Screen, 3> &p, float a, float b, float c, float 
         const auto value = uint32_t(std::lround((std::clamp)(channel, 0.0f, 255.0f)));
 
         const auto specular =
-            j == 3
+            j == 3 || !has_gloss
                 ? 0u
                 : uint32_t((std::min)(255.0f, (a * p[0].specular[j] + b * p[1].specular[j] +
                                              c * p[2].specular[j]) / denominator));
@@ -166,7 +178,7 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
         float u, v;
     };
     std::array<Vertex, 3> input;
-    bool clipped = false;
+    bool clipped = false, has_gloss = false;
     for (unsigned i = 0; i < vertices.size(); ++i) {
         const auto &v = vertices[i];
         for (auto x : v.clip)
@@ -174,9 +186,11 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
                 return false;
         if (!std::isfinite(v.u) || !std::isfinite(v.v) || std::abs(v.u) > 1e8f || std::abs(v.v) > 1e8f)
             return false;
-        for (auto channel : v.specular)
+        for (auto channel : v.specular) {
             if (!std::isfinite(channel) || channel < 0.f)
                 return false;
+            has_gloss |= channel != 0.f;
+        }
         const float w = v.clip[3];
         clipped |= w < .00001f || std::abs(v.clip[0]) > w || std::abs(v.clip[1]) > w || std::abs(v.clip[2]) > w;
         auto &p = input[i];
@@ -187,6 +201,15 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
         for (unsigned j = 0; j < 4; ++j)
             p.color[j] = float((v.color >> (8 * j)) & 255);
     }
+
+    // A convex combination of transparent vertices cannot write depth. Keep
+    // this after validation, including for faces entirely outside the viewport.
+    if (((vertices[0].color | vertices[1].color | vertices[2].color) >> 24) == 0)
+        return true;
+    // Both clipping and perspective interpolation preserve a constant white
+    // tint to the nearest byte. Nonzero gloss still requires interpolation.
+    const bool untinted = !has_gloss &&
+        (vertices[0].color & vertices[1].color & vertices[2].color) == 0xffffffffu;
 
     // Wholly visible faces need neither intersections nor temporary allocations.
     // For a cut face, preserve the original plane order and reuse both buffers.
@@ -279,17 +302,9 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
                 start = (std::max)(start,mask->rows[y].left);
                 end = (std::min)(end,mask->rows[y].right);
             }
-            for (int x = start; x < end; ++x) {
-                if constexpr (relight)
-                    if (!mask->stencil[y*512+x]) continue;
-                auto a = edge(p[1], p[2], float(x) + .5f, float(y) + .5f) / area;
-                auto b = edge(p[2], p[0], float(x) + .5f, float(y) + .5f) / area;
-                auto c = 1 - a - b;
-                const auto least=(std::min)((std::min)(a,b),c);
-                if (least < -fringe || (least <= fringe && !BoundaryWeights(p,x,y,area<0,a,b,c))) continue;
-                const auto denominator = a * p[0].invw + b * p[1].invw + c * p[2].invw;
-                if (denominator <= 0)
-                    continue;
+            if (start >= end) continue;
+            const auto fragment = [&](int x, float a, float b, float c, float least) {
+                if (least <= fringe && !BoundaryWeights(p,x,y,area<0,a,b,c)) return;
                 const auto z = (std::clamp)(a * p[0].z + b * p[1].z + c * p[2].z, -1.0f, 1.0f);
                 // The depth range is non-negative. Test the fractional part
                 // directly so 0.49999997f cannot round up.
@@ -303,20 +318,26 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
                 // Rejected fragments never sample textures. A fully transparent
                 // foreground still leaves the depth surface untouched.
                 if constexpr (relight) {
-                    if (depth != previous || !previous) continue;
-                } else if (depth < previous) continue;
+                    if (depth != previous || !previous) return;
+                } else if (depth < previous) return;
+                const auto denominator = a * p[0].invw + b * p[1].invw + c * p[2].invw;
+                if (denominator <= 0) return;
                 uint32_t texel = 0xFFFFFFFF;
                 if (texture) {
                     auto u = (a * p[0].u + b * p[1].u + c * p[2].u) / denominator;
                     auto v = (a * p[0].v + b * p[1].v + c * p[2].v) / denominator;
                     texel = Sample(*texture, repeat_axes, u, v);
+                    // Modulation can only reduce alpha and gloss has no alpha.
+                    if constexpr (relight) {
+                        if ((texel >> 24) != 255) return;
+                    } else if (!(texel >> 24)) return;
                 }
-                const auto color = Shade(p, a, b, c, denominator, texel);
+                const auto color = untinted ? texel : Shade(p, a, b, c, denominator, texel, has_gloss);
                 const unsigned alpha = color >> 24;
                 // A blended fragment has already been composited with the
                 // background. Never blend that result with itself.
                 if constexpr (relight)
-                    if (alpha != 255) continue;
+                    if (alpha != 255) return;
                 if (alpha) {
                     auto *dst = vram.data() + offset + 4 * pixel;
                     // Keep the destination alpha for both opaque and blended fragments.
@@ -332,6 +353,47 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
                     }
                     if constexpr (!relight) std::memcpy(zp, &depth, sizeof(depth));
                 }
+            };
+            const float py = float(y) + .5f;
+            int x = start;
+#if defined(_M_X64)
+            // Evaluate four independent sample centers. Keep direct division and
+            // the scalar operation order so a seam never drifts along the row.
+            // A sparse shadow stencil is cheaper to test before doing any math.
+            if constexpr (!relight) {
+                const auto weights = [&](const Screen &from, const Screen &to, __m128 px) {
+                    const auto row = _mm_set1_ps((to.x - from.x) * (py - from.y));
+                    const auto dx = _mm_sub_ps(px, _mm_set1_ps(from.x));
+                    const auto cross = _mm_sub_ps(row, _mm_mul_ps(_mm_set1_ps(to.y - from.y), dx));
+                    return _mm_div_ps(cross, _mm_set1_ps(area));
+                };
+                for (; x + 4 <= end; x += 4) {
+                    const auto px = _mm_add_ps(_mm_set1_ps(float(x)), _mm_setr_ps(.5f, 1.5f, 2.5f, 3.5f));
+                    const auto a = weights(p[1], p[2], px);
+                    const auto b = weights(p[2], p[0], px);
+                    const auto c = _mm_sub_ps(_mm_sub_ps(_mm_set1_ps(1.f), a), b);
+                    const auto least = _mm_min_ps(_mm_min_ps(a, b), c);
+                    const int covered = _mm_movemask_ps(_mm_cmpge_ps(least, _mm_set1_ps(-fringe)));
+                    if (!covered) continue;
+                    alignas(16) float av[4], bv[4], cv[4], low[4];
+                    _mm_store_ps(av, a);
+                    _mm_store_ps(bv, b);
+                    _mm_store_ps(cv, c);
+                    _mm_store_ps(low, least);
+                    for (int lane = 0; lane < 4; ++lane)
+                        if (covered & (1 << lane))
+                            fragment(x + lane, av[lane], bv[lane], cv[lane], low[lane]);
+                }
+            }
+#endif
+            for (; x < end; ++x) {
+                if constexpr (relight)
+                    if (!mask->stencil[y*512+x]) continue;
+                const auto a = edge(p[1], p[2], float(x) + .5f, py) / area;
+                const auto b = edge(p[2], p[0], float(x) + .5f, py) / area;
+                const auto c = 1 - a - b;
+                const auto least = (std::min)((std::min)(a,b),c);
+                if (least >= -fringe) fragment(x,a,b,c,least);
             }
         }
     }

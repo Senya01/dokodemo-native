@@ -1,6 +1,50 @@
+// Cover all four scanline remainders with a white tint, a coloured tint
+// and highlights. Constant UVs hit texel centres inside or beyond the tile.
+// Each pair of triangles must leave exactly one layer over every sample.
+void CheckTextureRows() {
+    using Face=std::array<PokepiVertex,3>;
+    constexpr unsigned pitch=512, frame=pitch*height*4, left=53, top=94;
+    const PokepiTexture tile{2,2,{20,40,60,0, 80,120,160,1, 96,128,64,254, 250,42,110,255}};
+    std::vector<uint8_t> vram(frame*2+frame/2);
+    for(unsigned size=13;size<=16;++size) for(unsigned wrap=0;wrap<4;++wrap)
+    for(unsigned corner=0;corner<4;++corner) for(bool white:{false,true}) for(bool shine:{false,true}) {
+        const unsigned texel=4*(corner^wrap);
+        const uint32_t color=white?0xffffffffu:0xff816040u;
+        const unsigned alpha=tile.pixels[texel+3];
+        const auto vertex=[&](unsigned x,unsigned y) {
+            PokepiVertex p{{(float(x)-240.f)/240.f,(136.f-float(y))/136.f,-1.f,1.f},
+                           corner&1?1.25f:-.25f,corner&2?1.25f:-.25f,color};
+            if(shine) p.specular={14.5f,18.75f,180.25f};
+            return p;
+        };
+        std::fill_n(vram.begin(),frame,0x53);
+        std::fill(vram.begin()+2*frame,vram.end(),0);
+        const auto a=vertex(left,top),b=vertex(left+size,top);
+        const auto c=vertex(left+size,top+7),d=vertex(left,top+7);
+        for(const auto& face:{Face{a,b,c},Face{a,c,d}})
+            check(DrawPokepiTriangle(face,&tile,wrap,true,vram,0),"Textured row draw failed");
+        for(unsigned y=top-1;y<=top+7;++y) for(unsigned x=left-1;x<=left+size;++x) {
+            const bool inside=y>=top && y<top+7 && x>=left && x<left+size;
+            const unsigned pos=y*pitch+x;
+            const unsigned highlight[]{14,18,180};
+            for(unsigned channel=0;channel<3;++channel) {
+                const auto tint=(color>>(8*channel))&255;
+                const auto base=(tint*tile.pixels[texel+channel]+127)/255;
+                const auto src=(std::min)(255u,base+(shine?highlight[channel]:0u));
+                const auto target=inside?(src*alpha+0x53*(255-alpha)+127)/255:0x53;
+                check(vram[4*pos+channel]==target,"A textured row changed tint or coverage");
+            }
+            const auto z=inside && alpha ? 255u:0u;
+            check(vram[4*pos+3]==0x53 && vram[2*frame+2*pos]==z && vram[2*frame+2*pos+1]==z,
+                  "Textured row wrote destination alpha or incorrect depth");
+        }
+    }
+}
+
 // A constant-colour square has a closed-form result at every pixel. Changing
 // the diagonal, order or winding must not change its coverage or mix twice.
 void CheckMeshOverlap() {
+    CheckTextureRows();
     using Face=std::array<PokepiVertex,3>;
     constexpr unsigned pitch=512,pixels=pitch*height,frame=4*pixels;
     constexpr int side=64;
