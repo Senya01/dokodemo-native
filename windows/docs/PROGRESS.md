@@ -1687,3 +1687,15 @@ fields at frames 4 and 9 using the stored row and authored layout.
 These 36 comparisons use the Windows software renderer.
 The separate Windows approval panel remains. Original participant
 movement between seats and handheld network timing remain open.
+
+### Extended stays with all five companions
+
+The Stay column checks a 24-day route for each companion. The four
+additional runs each include 431 successful lessons and 435 contacts.
+In each run 25 processes exchange only the six files in the local slot.
+The test checks the diary on the way, the final two days, credits and a
+cold Continue into the empty room with the 431 words still present.
+
+The driver supplies dates and choices. It uses each companion's ordinary
+contact records to earn the extension. These are headless tests.
+The shorter 14-day stays remain separate checks.

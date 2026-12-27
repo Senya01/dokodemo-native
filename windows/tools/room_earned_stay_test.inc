@@ -175,7 +175,8 @@ void CheckDiary(const ResumeDayRoom& run,const RoomSaveOwners& after,const Retai
 }
 } // namespace earned_stay
 
-int CheckEarnedStayDay(const std::filesystem::path& install,unsigned day) {
+int CheckEarnedStayDay(const std::filesystem::path& install,unsigned day,
+                       std::optional<unsigned> expected_actor={}) {
     using namespace dokodemo::gameplay;
     Require(day>=2 && day<=12,"Earned stay expects an ordinary day from 2 through 12");
     const auto slot=install/"savedata"/"UCJS10002000";
@@ -183,6 +184,7 @@ int CheckEarnedStayDay(const std::filesystem::path& install,unsigned day) {
     const auto saved=DecodeTestSlot(original);
     const auto profile=saved->profile.ReadProfile();
     Require(profile.actor<5,"Unknown actor in the earned stay slot");
+    Require(!expected_actor || profile.actor==*expected_actor,"Wrong companion in the incoming lesson slot");
     const auto before=RoomSaveOwners::FromActorGraph(saved->actor);
     const unsigned previous=earned_stay::daily*(day-2);
     const unsigned lessons=earned_stay::daily+(day==12?2u:0u);

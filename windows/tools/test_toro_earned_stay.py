@@ -11,7 +11,7 @@ from test_slot_recovery import FILES, SLOT, require, snapshot
 from test_toro_ending import run_case
 
 
-def launch(test, package, root):
+def launch(test, package, root, *, actor=0, milestones=None):
     image = sha256(test.read_bytes()).digest()
     source = None
     data = {}
@@ -31,8 +31,13 @@ def launch(test, package, root):
         require(sha256(test.read_bytes()).digest() == image, "The test build changed during the stay")
         stage = "continue" if revisit else "day"
         print(f"Stay start {number} {stage} {day} files {len(data)}", flush=True)
-        args = ("--earned-stay-continue",) if revisit else ("--earned-stay-day", str(day))
-        require(run_case(test, install, *args) == 0, f"Failed during {stage} {day}")
+        if actor:
+            args = (("--companion-earned-continue", str(actor)) if revisit else
+                    ("--companion-earned-day", str(actor), str(day)))
+        else:
+            args = ("--earned-stay-continue",) if revisit else ("--earned-stay-day", str(day))
+        markers = milestones(actor, day, revisit) if milestones else ()
+        require(run_case(test, install, *args, milestones=markers) == 0, f"Failed during {stage} {day}")
         if source:
             require(snapshot(source) == data, "An isolated process wrote to an earlier installation")
         current = snapshot(slot)
@@ -40,7 +45,7 @@ def launch(test, package, root):
         require(sha256(test.read_bytes()).digest() == image, "The test build changed while running")
         source, data = slot, current
         print(f"Stay close {number} {stage} {day} files {len(current)}", flush=True)
-    print("Earned stay finished actor 0 days 24 processes 25 transfers 24 files 144", flush=True)
+    print(f"Earned stay finished actor {actor} days 24 processes 25 transfers 24 files 144", flush=True)
 
 
 def main():

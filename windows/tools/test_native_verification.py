@@ -1126,7 +1126,14 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             with self.assertRaises(ValueError):
                 measurements(other, log)
 
-    def test_earned_stay_needs_each_transfer_and_both_late_days(self):
+    @staticmethod
+    def earned_stay_log(actor=0):
+        sites = ["", "6bdfd", "67ce0", "6beb5", "6bcc8"]
+        lessons = ["", "8e05", "8e05", "8da4", "8d2d"]
+        first, leave, stay, visit, final = [
+            (4, 7, 4, 4, 8), (5, 2, 2, 2, 1), (12, 1, 6, 6, 2), (5, 1, 1, 3, 5), (2, 0, 2, 5, 1)
+        ][actor]
+
         def state(day):
             fields = ((1,432,4,14) if day == 12 else (3,433,4,14) if day == 13 else
                       (15,434,5,24) if day < 23 else (31,435,5,24) if day == 23 else (63,435,6,0))
@@ -1135,15 +1142,26 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
         lines = []
         for day in range(1, 25):
             lines.append(f"Stay start {day} day {day} files {0 if day == 1 else 6}")
-            if day == 1:
+            if day == 1 and actor:
+                lines.extend((f"verified_profile actor={actor} at_frame=1000",
+                              "verified_first_room_activity serial=1 asc=370 pause=42 at_frame=2400",
+                              f"Linked stay adopted actor {actor} introduction 1 gift 1 diary 1 saves 1",
+                              f"Companion stay actor {actor} day 1 active 1 save system gift 1 diary 1"))
+            elif day == 1:
                 lines.append("Linked stay adopted Toro, finished the introduction and saved day 1 through System")
             elif day <= 12:
                 words = 431 if day == 12 else 39*(day-1)
+                if actor:
+                    lines.extend(f"Selection {n} site {sites[actor]} topic {lessons[actor]} row -1"
+                                 for n in range(1, 42 if day == 12 else 40))
                 lines.append(f"Earned stay actor 0 day {day} lessons {41 if day==12 else 39} contacts {words+1} "
                              f"words {words} pages {min(day,4)} frames 33000 saves 1")
             else:
                 lines.append(state(day-1))
-                if day == 13:
+                if day == 13 and actor:
+                    lines.append(f"Companion visit actor {actor} day 13 event 2 callbacks 1 choices {first} "
+                                 "returns 1 cues 1 confirms 1 frames 3000")
+                elif day == 13:
                     lines.extend(["event 1, day 12->13, deadline, navigation 1/1, offers 1, choices 4, returns 1, "
                                   "event cues 1, Circle cues 0, actor switches 1 0 1 0 1 0 1 0, primary ASC 79 74, "
                                   "secondary ASC 280 39 281 282, room ASC 368, update 2831",
@@ -1155,12 +1173,15 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                                                     "farewell-save-acknowledged", "scheduled-farewell-complete")):
                         lines.append(event+link+str(3144+index))
                     if mode == 2:
-                        lines.append("Extended final choices=8 farewell motions=2")
+                        lines.append(f"Extended final choices={final} farewell motions=2")
+                    elif actor:
+                        lines.append(f"Farewell choices {leave}, effects 0/0, stages 4, "
+                                     "first/last messages 1/1, poses 1/1")
                     lines.append(f"Staff actor 0 mode {mode} music 4 rows 166 ticks 6690 samples 6 "
                                  "last 165 hold 6597 wipe 36 title 0 fade_lead 40")
                     if mode == 1:
                         lines.extend(["Extended actor 0 day 14 limit 24 restores 2 event 6 "
-                                      "answers 4 diary 1 bank 10 start 444 menu 1 return 447 title 0",
+                                      f"answers {stay} diary 1 bank 10 start 444 menu 1 return 447 title 0",
                                       "Live save actor 0 day 14 limit 24 flags 15 diary 7 manual 1 cold 1 replay 0 pending 1",
                                       "GAME75 mode 1 wrote day 14 with a 24-day limit and cold room continuation"])
                     else:
@@ -1169,16 +1190,35 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                 elif day < 23:
                     lines.append(f"Linked stay day {day} resumed, started ASC 420 and saved")
                 else:
-                    lines.extend(["Extended penultimate event_count=1 day=22->23 second_actor=1 choices=4 returned=1 activity=437",
-                                  "Extended day 23 ran event 4 with 4 answers, then saved"])
+                    lines.extend([f"Extended penultimate event_count=1 day=22->23 second_actor=1 choices={visit} "
+                                  "returned=1 activity=437",
+                                  f"Extended day 23 ran event 4 with {visit} answers, then saved"])
                 lines.extend([state(day), f"Earned story actor 0 day {day} words 431 previous {day-1} complete 1"])
             lines.append(f"Stay close {day} day {day} files 6")
         lines.extend(["Stay start 25 continue 24 files 6", state(24),
                       "Continue opened the departed room and word memo, then returned to the title", state(24),
                       "After Continue actor 0 farewell day 24 active -1 elapsed 0", "Stay close 25 continue 24 files 6",
                       "Earned stay finished actor 0 days 24 processes 25 transfers 24 files 144"])
+        return "\n".join(lines).replace("actor 0 ", f"actor {actor} ")
+
+    def test_extended_companions_keep_actor_and_daily_lesson_order(self):
+        for actor, label in enumerate(("robo", "usagi", "inu", "kaeru"), 1):
+            name = f"game-{label}-earned-stay"
+            log = self.earned_stay_log(actor)
+            counts = measurements(name, log)
+            self.assertEqual((counts["lessons"], counts["credits"], counts["retained_words"]), (431, 2, 431))
+            for token in ("Selection 1 site", "Selection 41 site", "row -1", "callbacks 1", "Farewell choices ",
+                          "event 6 answers ", "Extended final choices=", f"Staff actor {actor}", "saves 1", "active -1", "files 144"):
+                self.assertIn(token, log)
+                with self.subTest(actor=actor, token=token), self.assertRaises(ValueError):
+                    measurements(name, log.replace(token, "-", 1))
+            for other in (0, 1 if actor == 4 else actor + 1):
+                with self.assertRaises(ValueError):
+                    measurements(name, self.earned_stay_log(other))
+
+    def test_earned_stay_needs_each_transfer_and_both_late_days(self):
         name = "game-toro-earned-stay"
-        log = "\n".join(lines)
+        log = self.earned_stay_log()
         result = measurements(name, log)
         self.assertEqual((result["lessons"], result["credits"], result["diary_pages"],
                           result["lesson_day_frames"], result["slot_files"]), (431,2,6,363000,144))
@@ -1191,7 +1231,7 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             with self.subTest(before=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
         with self.assertRaises(ValueError):
-            measurements(name, log + "\n" + lines[-1])
+            measurements(name, log + "\n" + log.splitlines()[-1])
 
     def test_ending_binds_each_staff_roll_to_its_own_farewell(self):
         stages = ("farewell-cover-closed", "farewell-save-written",

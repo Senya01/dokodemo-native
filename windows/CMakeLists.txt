@@ -231,6 +231,12 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_toro_earned_stay.py"
             "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
         set_tests_properties(game-toro-earned-stay PROPERTIES LABELS "extended" TIMEOUT 14400 COST 100)
+        foreach(partner IN ITEMS robo usagi inu kaeru)
+            add_test(NAME game-${partner}-earned-stay COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_companion_earned.py"
+                "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --actor "${partner}")
+            set_tests_properties(game-${partner}-earned-stay PROPERTIES LABELS "extended" TIMEOUT 14400 COST 100)
+        endforeach()
         foreach(companion IN ITEMS robo usagi inu kaeru)
             add_test(NAME game-${companion}-linked-stay COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_companion_stay.py"

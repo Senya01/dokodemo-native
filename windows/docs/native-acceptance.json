@@ -797,12 +797,13 @@
           "tiles": [
             "story-robo"
           ],
-          "expect": "Keep the adoption, first gift and first diary through 14 consecutive days and a cold Continue. Transfer only the six saved files between each pair of processes. Verify all 13 System saves, the penultimate visit, automatic farewell save, credits, empty room and word memo. On the extended final day require the correct illustration, a fresh confirmation and the closing transition. On accepting the extension, return to that day's room and open and close its menu before cold load.",
+          "expect": "Keep the adoption, first gift and first diary through 14 consecutive days and a cold Continue. Start a second stay and earn the extension with 431 lessons, then reach the last day and use Continue again. Check the word memo and all six diary pages after 24 days. Transfer only the six saved files between each pair of processes. Verify all 13 System saves, the penultimate visit, automatic farewell save, credits, empty room and word memo. On the extended final day require the correct illustration, a fresh confirmation and the closing transition. On accepting the extension, return to that day's room and open and close its menu before cold load.",
           "tests": [
             "game-robo-introduction",
             "game-robo-menu-save",
             "game-robo-room-continuity",
             "game-robo-linked-stay",
+            "game-robo-earned-stay",
             "game-robo-ending",
             "game-end-card"
           ],
@@ -816,12 +817,13 @@
           "tiles": [
             "story-usagi"
           ],
-          "expect": "Keep the adoption, first gift and first diary through 14 consecutive days and a cold Continue. Transfer only the six saved files between each pair of processes. Verify all 13 System saves, the penultimate visit, automatic farewell save, credits, empty room and word memo. On the extended final day require the correct illustration, a fresh confirmation and the closing transition. On accepting the extension, return to that day's room and open and close its menu before cold load.",
+          "expect": "Keep the adoption, first gift and first diary through 14 consecutive days and a cold Continue. Start a second stay and earn the extension with 431 lessons, then reach the last day and use Continue again. Check the word memo and all six diary pages after 24 days. Transfer only the six saved files between each pair of processes. Verify all 13 System saves, the penultimate visit, automatic farewell save, credits, empty room and word memo. On the extended final day require the correct illustration, a fresh confirmation and the closing transition. On accepting the extension, return to that day's room and open and close its menu before cold load.",
           "tests": [
             "game-usagi-introduction",
             "game-usagi-menu-save",
             "game-usagi-room-continuity",
             "game-usagi-linked-stay",
+            "game-usagi-earned-stay",
             "game-usagi-ending",
             "game-end-card"
           ],
@@ -835,12 +837,13 @@
           "tiles": [
             "story-inu"
           ],
-          "expect": "Keep the adoption, first gift and first diary through 14 consecutive days and a cold Continue. Transfer only the six saved files between each pair of processes. Verify all 13 System saves, the penultimate visit, automatic farewell save, credits, empty room and word memo. On the extended final day require the correct illustration, a fresh confirmation and the closing transition. On accepting the extension, return to that day's room and open and close its menu before cold load.",
+          "expect": "Keep the adoption, first gift and first diary through 14 consecutive days and a cold Continue. Start a second stay and earn the extension with 431 lessons, then reach the last day and use Continue again. Check the word memo and all six diary pages after 24 days. Transfer only the six saved files between each pair of processes. Verify all 13 System saves, the penultimate visit, automatic farewell save, credits, empty room and word memo. On the extended final day require the correct illustration, a fresh confirmation and the closing transition. On accepting the extension, return to that day's room and open and close its menu before cold load.",
           "tests": [
             "game-inu-introduction",
             "game-inu-menu-save",
             "game-inu-room-continuity",
             "game-inu-linked-stay",
+            "game-inu-earned-stay",
             "game-inu-ending",
             "game-end-card"
           ],
@@ -854,12 +857,13 @@
           "tiles": [
             "story-kaeru"
           ],
-          "expect": "Keep the adoption, first gift and first diary through 14 consecutive days and a cold Continue. Transfer only the six saved files between each pair of processes. Verify all 13 System saves, the penultimate visit, automatic farewell save, credits, empty room and word memo. On the extended final day require the correct illustration, a fresh confirmation and the closing transition. On accepting the extension, return to that day's room and open and close its menu before cold load.",
+          "expect": "Keep the adoption, first gift and first diary through 14 consecutive days and a cold Continue. Start a second stay and earn the extension with 431 lessons, then reach the last day and use Continue again. Check the word memo and all six diary pages after 24 days. Transfer only the six saved files between each pair of processes. Verify all 13 System saves, the penultimate visit, automatic farewell save, credits, empty room and word memo. On the extended final day require the correct illustration, a fresh confirmation and the closing transition. On accepting the extension, return to that day's room and open and close its menu before cold load.",
           "tests": [
             "game-kaeru-introduction",
             "game-kaeru-menu-save",
             "game-kaeru-room-continuity",
             "game-kaeru-linked-stay",
+            "game-kaeru-earned-stay",
             "game-kaeru-ending",
             "game-end-card"
           ],

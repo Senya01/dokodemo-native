@@ -14,7 +14,7 @@
     "Windows"
   ],
   "approach": "C++ reconstruction from the original PSP program with source-linked verification and a native Windows backend.",
-  "notes": "Windows x64 covers five Pokepi, conversations, lessons, travel, save and resume, stay endings and local peer meetings. The map separates native features from measured Release requirements. A 24-day Toro route is exercised across independent headless processes under controlled dates. An uninterrupted whole-game playthrough, physical devices and PSP parity remain unverified. Game data is supplied locally.",
+  "notes": "Windows x64 covers five Pokepi, conversations, lessons, travel, save and resume, stay endings and local peer meetings. The map separates native features from measured Release requirements. All five companions complete a 24-day stay across separate game processes under controlled test dates. An uninterrupted whole-game playthrough, physical devices and PSP parity remain unverified. Game data is supplied locally.",
   "links": [
     {
       "label": "Native code map and Windows acceptance",

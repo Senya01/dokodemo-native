@@ -151,7 +151,6 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_title_clock_test.inc"
 #include "room_earned_stay_test.inc"
 #include "room_toro_stay_test.inc"
-#include "room_companion_stay_test.inc"
 #include "room_visitor_test.inc"
 #include "room_visitor_robo_test.inc"
 #include "room_record_stage_test.inc"
@@ -2325,6 +2324,16 @@ int main(int argc, char **argv) try {
         return companion_stay::Play(argv[1],unsigned(std::stoul(argv[3])),unsigned(std::stoul(argv[4])));
     if(argc==4 && std::string_view(argv[2])=="--companion-stay-continue")
         return companion_stay::Play(argv[1],unsigned(std::stoul(argv[3])),14,true);
+    if ((argc==5 && std::string_view(argv[2])=="--companion-earned-day") ||
+        (argc==4 && std::string_view(argv[2])=="--companion-earned-continue")) {
+        const auto actor=unsigned(std::stoul(argv[3]));
+        Require(actor>=1 && actor<=std::size(companion_stay::scenes),"Invalid companion for an earned stay");
+        if (argc==4) return CheckEarnedContinue(argv[1],actor);
+        const auto day=unsigned(std::stoul(argv[4]));
+        if (day==1) return companion_stay::Play(argv[1],actor,day);
+        if (day>=13) return CheckEarnedChapter(argv[1],day,actor);
+        return CheckEarnedStayDay(argv[1],day,actor);
+    }
     if(argc==3 && std::string_view(argv[2])=="--earned-stay-continue")
         return CheckEarnedContinue(argv[1]);
     if(argc==4 && std::string_view(argv[2])=="--earned-stay-day") {
