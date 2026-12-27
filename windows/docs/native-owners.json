@@ -1,4 +1,15 @@
 {
+  "GAME10": {
+    "title": "Read word memo rows",
+    "scope": "The memo reads only the 600 word slots. After each restored card registration the test scans all 13 tabs and rejects any friend row in the word list.",
+    "source": "src/gameplay/room_notebook.cpp",
+    "function": "RoomNotebook::ReadWords",
+    "expression": "const auto count=std::min<std::size_t>(vocabulary.row_count(),600);",
+    "test": "game-card-diary",
+    "program": "post-profile-tests.exe",
+    "metric": "card_round_trips",
+    "minimum": 25
+  },
   "GAME16": {
     "title": "Destination labels",
     "scope": "The sign renderer reads a label from the eight current cells or uses the board fallback. Tests supply the labels and compare the affected pixels on 57 resources.",
