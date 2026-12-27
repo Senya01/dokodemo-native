@@ -85,6 +85,8 @@ All 57 registrations bind the scene markers to the current eight label cells. Th
 
 In ordinary travel, each companion runs its own label procedures and chooses words from the current dictionary or from its fallback phrases. The 14 invitation visits and the Hours checks read the eight live slots before the scene takes control. The first must hold the current title. The other slots must have the expected number of expanded strings for that scene and no leftovers from earlier visits. Across 5,208 Hours trips there are 26,474 populated slots, counting the title. This count measures scene input. The separate sign test checks how text reaches the framebuffer.
 
+The clearing and filling procedures execute in the same update as the destination request. Their random draws consume values in the ordinary event stream. On Kaeru's trip to scene 3 this changes the activity before conversation 23. The 30-contact test checks all ten visits away from home, the automatic return and the reload. A separate actor check walks the two segments around the same obstacle after commands 533 and 538, then repeats the approach with command 539 between the activity and the walk. Both walks must reach the original target in 89 moving updates.
+
 ## Shadows on trips
 
 Each scene samples the current light and motions once per frame. The first draw and the shadowed draw use the same poses. Roof children keep their own material phases. Time advances after both passes.
@@ -400,7 +402,7 @@ Run `ctest -C Release -R 'additional-outings$' --output-on-failure` for the othe
 
 **Long** follows each companion through 30 conversations. The test advances the room's calendar input by one minute per call and uses the first answer or closes the editor. It checks each return to activity, opens and cancels a separate lesson, saves, and loads in another process. All five runs reset the diary timer three times. The restart checks a greeting and access to the editor. The four companions other than Toro also check the saved memo.
 
-Kaeru accepted an invitation and took ten of the calls away from home. On call 23 a straight approach crossed an obstacle. The actor now walks via visible, passable points and signals arrival after reaching the final segment. The test tracks the automatic trip home separately from the player's requests. Robo had one pause with no eligible activity. Long accepts that pause only with an empty selection and no actor command. These are controlled input sequences on the first day.
+Kaeru accepted an invitation and took ten of the calls away from home. Before sign text was active, call 23 exposed an obstacle on the direct approach. The actor now walks via visible, passable points and signals arrival after reaching the final segment. The test tracks the automatic trip home separately from the player's requests. Robo had one pause with no eligible activity. Long accepts that pause only with an empty selection and no actor command. These are controlled input sequences on the first day.
 
 ### Preparing a first question
 

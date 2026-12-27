@@ -289,7 +289,7 @@
             "room-activity",
             "room-time"
           ],
-          "expect": "All five companions start activities, respond to timed invitations and resume. Finish 30 conversations across 30 in-game minutes, cancel a lesson, check the saved counters and restart. Follow each companion through sleep and a morning lesson. Leave a sleeper alone, then start a conversation or lesson.",
+          "expect": "All five companions start activities, respond to timed invitations and resume. Finish 30 conversations across 30 in-game minutes, cancel a lesson, check the saved counters and restart. Check both walks around Kaeru's obstacle in scene 3. Follow each companion through sleep and a morning lesson. Leave a sleeper alone, then start a conversation or lesson.",
           "tests": [
             "game-room-timed-actions",
             "game-post-profile",
@@ -308,6 +308,7 @@
             "game-usagi-long-session",
             "game-inu-long-session",
             "game-kaeru-long-session",
+            "game-room-actor",
             "game-toro-room-night",
             "game-robo-room-night",
             "game-usagi-room-night",

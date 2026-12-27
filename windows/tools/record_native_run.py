@@ -1000,6 +1000,13 @@ def destination_object_measurements(output):
 
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name == "game-room-actor":
+        rows = [s for s in output.splitlines() if s.startswith(("Command ", "Kaeru approach completed"))]
+        corner = ["Command 533 stopped at 1800,1500", "Command 538 stopped at 2600,2300"]
+        done = "Kaeru approach completed in 89 moving updates"
+        require(rows == [*corner, done, *corner, "Command 539 stopped at 2600,2300", done],
+                "Missing obstacle detour at the corner or after the following activity")
+        return {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539}
     if name == "game-destination-signs":
         return destination_sign_measurements(output)
     if name == "game-destination-shadows":

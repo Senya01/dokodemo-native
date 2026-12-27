@@ -4765,6 +4765,20 @@ void RoomTalkState::StepRoom(std::uint32_t buttons,std::uint32_t edges,bool acto
     if(named_outing_stage_!=NamedOutingStage::inactive) {
         Require(rng!=nullptr,"Actor outing requires game RNG");
         AdvanceNamedOuting(*rng,actor_ready);
+        // The two sign procedures precede GAME12 without a frame wait.
+        // Resolve their draws here so the caller sees one atomic transfer.
+        // Keep the normal waits for walking, dialog and the travel wipe.
+        while(travel_caller_ && (travel_caller_->next==NamedOutingStage::build_signs ||
+                                 travel_caller_->next==NamedOutingStage::enter)) {
+            for(unsigned draws=0;;) {
+                Execute(rng);
+                if(!travel_caller_) break;
+                const auto bound=random_requested();
+                Require(bound && *bound && draws++<script_instruction_limit,"Unexpected sign preparation wait");
+                SupplyRandom(rng->NextC3234()%*bound);
+            }
+            AdvanceNamedOuting(*rng,actor_ready);
+        }
         return;
     }
     if(waiting_for_introduction() && invitation_event.value_or(false)) {

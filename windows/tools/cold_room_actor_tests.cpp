@@ -354,7 +354,7 @@ void VerifyRepeated(const std::filesystem::path &dir, const ColdRoomActor &after
               << " distinct (location, posture, flag) tuples\n";
     if (jobs.size()!=70) throw std::runtime_error("Repeated activity records seen " + std::to_string(jobs.size()));
 }
-void VerifyBlockedApproach(const std::filesystem::path& dir) {
+void VerifyBlockedApproach(const std::filesystem::path& dir, bool next_activity) {
     // At midday Kaeru's 533 and 538 activities end next to a selector-2 obstacle.
     ColdRoomActor actor;
     std::string error;
@@ -369,6 +369,12 @@ void VerifyBlockedApproach(const std::filesystem::path& dir) {
         for(unsigned i=0;i<2500 && !actor.command_ready();++i) Step(actor);
         Check(actor.command_ready() && actor.command()==command,"Corner activity never completed");
         std::cout<<"Command "<<command<<" stopped at "<<actor.position()[0]<<","<<actor.position()[1]<<std::endl;
+    }
+    if (next_activity) {
+        Check(actor.RequestActivity(539),"Kaeru corner follow-up");
+        for(unsigned i=0;i<2500 && !actor.command_ready();++i) Step(actor);
+        Check(actor.command_ready() && actor.command()==539,"Missing follow-up before the approach");
+        std::cout<<"Command 539 stopped at "<<actor.position()[0]<<","<<actor.position()[1]<<std::endl;
     }
     const auto origin=actor.position();
     const auto saved=room.QueryActorRegion(origin);
@@ -533,7 +539,8 @@ int main(int argc,char** argv) try {
     const auto path = std::filesystem::path(argv[1]) / "assets/game/post-profile/bg_room.bin";
     if (!room.Load(path,error,true)) throw std::runtime_error(error);
     Check(room.ContainsActor({600,-300}) && !room.ContainsActor({9000,9000}),"GAME19 DVS region query");
-    VerifyBlockedApproach(argv[1]);
+    VerifyBlockedApproach(argv[1],false);
+    VerifyBlockedApproach(argv[1],true);
     for (unsigned species = 0; species < 5; ++species)
         for (int period : {0,2}) Verify(argv[1], species, period);
     std::cout << "Cold-room entrance, invitation and Toro conversation motions verified\n";

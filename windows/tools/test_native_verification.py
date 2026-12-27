@@ -147,6 +147,18 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_corner_needs_both_activity_sequences(self):
+        corner = ["Command 533 stopped at 1800,1500", "Command 538 stopped at 2600,2300"]
+        done = "Kaeru approach completed in 89 moving updates"
+        followup = "Command 539 stopped at 2600,2300"
+        text = "\n".join([*corner, done, *corner, followup, done])
+        result = measurements("game-room-actor", text)
+        self.assertEqual(result, {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539})
+        for bad in (text.replace("539", "538"), text.replace("2600", "1800", 1),
+                    text.replace(done, "", 1), text + "\n" + done):
+            with self.assertRaises(ValueError):
+                measurements("game-room-actor", bad)
+
     def test_long_session_keeps_the_automatic_return_separate(self):
         events = ["Actor 4 day 1 contacts 2 hour 11 minute 37"]
         for i in range(1, 32):
@@ -155,7 +167,7 @@ class JournalTests(unittest.TestCase):
                 events.append("Automatic return 30 before input 30")
             if i <= 30:
                 scene = 3 if 20 <= i < 30 else 0
-                command = 539 if i == 23 else 345
+                command = 409 if i == 23 else 345
                 events.append(f"Play minute {697+i} scene {scene} activity {2*i} command {command} request {serial}")
             pc = "8d2d" if i == 31 else "66058"
             events += [f"Selection {serial} site 67dca topic {pc} row -1",
@@ -167,7 +179,8 @@ class JournalTests(unittest.TestCase):
         actual = measurements(name, log)
         self.assertEqual((actual["consecutive_contacts"], actual["automatic_returns"], actual["away_contacts"],
                           actual["messages"], actual["cold_resumes"]), (30, 1, 10, 90, 1))
-        for old, new in (("Automatic return 30", "Automatic return 31"), ("command 539", "command 538"),
+        for old, new in (("Automatic return 30", "Automatic return 31"), ("command 409", "command 538"),
+                         ("minute 718 scene 3", "minute 718 scene 0"),
                          ("request 31", "request 30"), ("minute 720", "minute 719"),
                          ("activity 47", "activity 46"), ("completed 1", "completed 0"),
                          ("Selection 23 site 67dca topic 66058", "Selection 23 site 67dca topic 8d2d"),

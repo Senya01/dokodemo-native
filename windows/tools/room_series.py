@@ -115,8 +115,11 @@ def long_series(output, actor):
                 raise ValueError(f"Missing fresh activity before request {serial}")
             if home and (scene or not previous_scene):
                 raise ValueError("Missing transition from a destination back home")
-            if actor == 4 and i == 23 and (scene, command) != (3, "539"):
-                raise ValueError("Missing Kaeru's conversation after activity 539 in scene 3")
+            # The transfer now consumes the scene's own two sign selections.
+            # Check the whole visit. A separate scene test covers the older
+            # corner approach after 538 and its follow-up 539.
+            if actor == 4 and (scene != (3 if 20 <= i < 30 else 0) or (i == 23 and command != "409")):
+                raise ValueError("Missing Kaeru's visit to scene 3 or the conversation after activity 409")
             last_activity = active
             previous_scene = scene
             away += int(scene != 0)
