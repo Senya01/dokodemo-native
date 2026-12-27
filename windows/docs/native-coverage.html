@@ -153,16 +153,11 @@ dialog #close {display:block}
   .tile {width:26px;height:26px}
   .code-map,.code-files {grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
 }
-@media(min-width:1421px) {
-  #matrix {table-layout:auto}
-  #matrix thead th {padding-inline:3px}
-}
-@media(max-width:1420px) {
-  #matrix:not(.transposed) th {font-size:12px}
-  #matrix:not(.transposed) th:first-child {width:53px;padding-left:4px}
-  #matrix:not(.transposed) thead th+th {writing-mode:vertical-rl;transform:rotate(180deg);height:65px;text-align:left}
-  #matrix:not(.transposed) .tile {width:min(100%,26px);height:28px}
-}
+/* The inspector and page maximum still bound the matrix on large screens. */
+#matrix:not(.transposed) th {font-size:12px}
+#matrix:not(.transposed) th:first-child {width:53px;padding-left:4px}
+#matrix:not(.transposed) thead th+th {writing-mode:vertical-rl;transform:rotate(180deg);height:65px;text-align:left}
+#matrix:not(.transposed) .tile {width:min(100%,26px);height:28px}
 @media(max-width:370px) {
   .badges {display:flex}
   .tile {width:25px;height:25px}
