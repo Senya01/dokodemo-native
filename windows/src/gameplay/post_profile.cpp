@@ -736,6 +736,7 @@ bool PostProfile::Load(const std::filesystem::path &game_directory, const Accept
             room.talk.vocabulary().InheritDictionary(owners.dictionary,owners.relation_group);
             room.save_profile=previous->profile;
             room.save_profile.AdoptReplacing(profile);
+            room.talk.SetLetterSender(room.save_profile);
             room.options.RestoreValues(room.save_profile.Options());
         } else {
             room.save_profile.Adopt(profile);
@@ -765,6 +766,7 @@ bool PostProfile::Load(const std::filesystem::path& game_directory,const RetailU
     const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
     owners.Restore(room.talk,room.scene_rows,room.activity,room.inventory,room.topics);
     room.save_profile=saved.profile;
+    room.talk.SetLetterSender(room.save_profile);
     room.save_profile.EnterFirstDayRoom(profile.actor);
     room.options.RestoreValues(room.save_profile.Options());
     // An older slot has no extension. A malformed optional history leaves
@@ -2635,9 +2637,11 @@ RoomConversationSnapshot PostProfile::conversation_snapshot() const {
     status.introduction_title=data_->friends_banner.title_visible();
     status.introduction_navigation=data_->friends_banner.navigation_visible();
     status.dialogue_motion=talk.actor_command();
-    const bool named_greeting=data_->profile && data_->profile->actor>=1;
+    // The replacement greeting can ask for input before the first contact serial.
+    const bool greeting=data_->profile && (data_->profile->actor>=1 ||
+                        (!data_->introduction_done && talk.has_letter_sender()));
     const bool scheduled=talk.scheduled_room_event_active();
-    if (status.serial || named_greeting || scheduled) {
+    if (status.serial || greeting || scheduled) {
         status.word_entry_interactive = data_->word_open && (talk.visitor_phone_requested()
             ? data_->phone_editor.editing() : data_->word_entry.phase() == RoomWordEntry::Phase::editing);
         if (talk.visible()) {
@@ -2653,7 +2657,7 @@ RoomConversationSnapshot PostProfile::conversation_snapshot() const {
             status.displayed_options = talk.answer_options();
             status.option_count = static_cast<unsigned>(status.displayed_options.size());
         }
-        if (status.topic_pc || named_greeting || scheduled) status.chosen_option = talk.last_answer();
+        if (status.topic_pc || greeting || scheduled) status.chosen_option = talk.last_answer();
     }
     return status;
 }

@@ -173,8 +173,14 @@ class JournalTests(unittest.TestCase):
         rows.append("Question routing draws 2 empty 2 local 601 remote 602 full 20 rejected 18")
         rows.extend(f"Actor {i} mail forms birthday 3 previews 3 phone 4 relationship 4 reports 11 "
                     "visits 23 asks 185 returns 46" for i in range(5))
+        for actor, counts in enumerate(((0, 2), (1, 2), (0, 1), (0, 1), (0, 1))):
+            for sender, answers, memo, mentions in ((-1, counts[0], 2, 0), ((actor-1) % 5, counts[1], 1, 3)):
+                rows.append(f"sender-greeting actor={actor} sender={sender} greeting_answers={answers} "
+                            f"gifts=1 diaries=1 lessons=3 memo_lesson={memo} memo_answers=2 "
+                            f"name_lines={mentions} repeats=0 flags=65")
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
+            "sender_profiles": 10, "memo_lessons": 30, "sender_mentions": 15, "memo_choices": 20,
             "question_reports": 55, "question_visits": 115, "mail_asks": 925, "mail_returns": 230,
             "routing_refusals": 18, "routing_capacity": 20,
             "request_picks": 35, "request_asks": 220, "created_requests": 30, "reused_requests": 30,
@@ -185,7 +191,9 @@ class JournalTests(unittest.TestCase):
                       "comparison 1", "cancellations 2", "restored 2", "picks 7", "asks 44", "created 6",
                       "reused 6", "restored 6", "cancelled 1", "declined 1", "retried 1", "rejected 18", "full 20",
                       "birthday 3", "previews 3", "phone 4", "relationship 4", "reports 11", "visits 23",
-                      "asks 185", "returns 46"):
+                      "asks 185", "returns 46", "sender=0", "sender=-1", "greeting_answers=2",
+                      "gifts=1", "diaries=1", "lessons=3", "memo_lesson=2", "memo_lesson=1",
+                      "memo_answers=2", "name_lines=3", "repeats=0", "flags=65"):
             with self.assertRaises(ValueError):
                 measurements(test, output.replace(token, "-", 1))
         for bad in (rows[1:], rows[::-1], rows + rows[:1]):
@@ -1026,6 +1034,28 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
         for actor, key in enumerate(("toro", "robo", "usagi", "inu", "kaeru")):
             name = f"game-{key}-ending"
             log = "\n".join(playback(actor, i) for i in range(3))
+            if not actor:
+                followups = [
+                    "Linked normal ending completed and cold Continue returned to the empty room",
+                    "Linked extended ending completed and cold Continue returned to the empty room",
+                    "Answered introduction actor 0 site 7be42 options 2",
+                    "Answered introduction actor 0 site 7bf7a options 2",
+                    "Replacement greeting actor 0 first 7be42 answers 2 gift 1 diary 1",
+                    "After departure sender 0 replacement 0 new name 1 retained 1 day 1 saves 1",
+                    "Answered introduction actor 1 site 5adf5 options 2",
+                    "Replacement greeting actor 1 first 5adf5 answers 1 gift 1 diary 1",
+                    "After departure sender 0 replacement 1 new name 1 retained 1 day 1 saves 1"]
+                for i in range(len(followups)):
+                    with self.assertRaises(ValueError):
+                        measurements(name, "\n".join([log] + followups[:i] + followups[i+1:]))
+                extra = followups[:7] + ["Answered introduction actor 1 site 5aec2 options 2",
+                                         followups[7].replace("answers 1", "answers 2"), followups[8]]
+                self.assertEqual(measurements(name, "\n".join([log] + extra))["intro_replies"], 4)
+                log += "\n" + "\n".join(followups)
+                for token in ("7be42", "7bf7a", "new name 1", "retained 1", "5adf5", "replacement 1"):
+                    with self.assertRaises(ValueError):
+                        measurements(name, log.replace(token, "-", 1))
+                self.assertEqual(measurements(name, log)["new_stays"], 2)
             result = measurements(name, log)
             self.assertEqual(result["credits"], 3)
             self.assertEqual(result["illustrations"], 1)

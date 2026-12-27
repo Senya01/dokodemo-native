@@ -4260,6 +4260,7 @@ void CheckOutingActorWait(gameplay::RoomTalkState& talk,const recovered::Package
 }
 
 #include "room_outing_gift_test.inc"
+#include "room_sender_greeting_test.inc"
 
 void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned gifts=0) {
     gameplay::AcceptedProfile profile{};
@@ -4580,6 +4581,7 @@ int main(int argc,char** argv) {
               "Natural invitation expiry must invoke its callback without reporting an input");
         HomeOuting(argv[1],font);
         DuplicateLesson(argv[1],font,false); DuplicateLesson(argv[1],font,true);
+        for(unsigned actor=0;actor<5;++actor) CheckSenderGreeting(argv[1],font,actor);
         MemoLesson(argv[1],font,1); MemoLesson(argv[1],font,2);
         Ordinary(argv[1],font,0x8dba,0);
         Ordinary(argv[1],font,0x8dba,0,true);

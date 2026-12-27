@@ -259,6 +259,57 @@ int CheckCalendarSeam(const std::filesystem::path& install, std::string_view pha
     return 0;
 }
 
+void CheckLinkedReplacement(const std::filesystem::path& install, unsigned actor) {
+    using namespace dokodemo::gameplay;
+    const auto slot=install/"savedata"/"UCJS10002000";
+    const auto prior=ReadRetailSlot(slot);
+    const auto completed=DecodeRetailUtilityRequest(prior,RetailSaveProfile{});
+    const auto old=completed.profile.ReadProfile();
+    const auto sender=completed.profile.ReadLetterSender();
+    Require(old.actor==0 && sender && sender->actor==old.actor && sender->nickname==old.nickname.text() &&
+            old.nickname.text()!="NEXT" && sender->player==old.player.text() && sender->player=="AKI",
+            "The completed stay did not record its letter sender");
+    auto calendar=completed.profile.SavedAt();
+    AdvanceTestDate(calendar);
+    calendar[1]=calendar[2]=0;
+    calendar[3]=12;
+    std::array<std::uint8_t,16> date{};
+    for (unsigned i=0;i<6;++i) {
+        date[2*i]=static_cast<std::uint8_t>(calendar[6-i]);
+        date[2*i+1]=static_cast<std::uint8_t>(calendar[6-i]>>8);
+    }
+    auto boot=std::make_unique<BootToDisplay>();
+    Require(boot->Initialize() && boot->InitializeClock(date,168) &&
+            boot->MountDataArchive(install/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP") && boot->PrepareTitle(),
+            "Could not reopen the completed stay for replacement");
+    VerifyStartupRoom(*boot,actor,true);
+    Require(ReadRetailSlot(slot)==prior,"The replacement modified the completed stay before System save");
+    unsigned saves=0;
+    const auto step=[&](unsigned buttons=0) {
+        if (!boot->AdvanceTitle(buttons))
+            throw std::runtime_error(boot->SaveReadBoundary()?boot->SaveReadBoundary():"Replacement room update failed");
+        for (const auto& entry:boot->DepartureEvents()) {
+            const std::string_view name=entry.name;
+            if (name=="system-save-written") ++saves;
+            if (name=="system-save-unavailable")
+                throw std::runtime_error(entry.text.empty()?"Replacement save failed":entry.text.front());
+        }
+    };
+    SaveLinkedStayRoom(*boot,step,saves);
+    boot.reset();
+    const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
+    const auto active=saved.profile.ReadProfile();
+    const auto retained=saved.profile.ReadLetterSender();
+    const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+    Require(active.actor==actor && active.nickname.text()=="NEXT" && active.player.text()=="AKI" &&
+            retained && retained->actor==sender->actor && retained->nickname==sender->nickname &&
+            retained->player==sender->player && saved.profile.MainDiaryCount()==1 &&
+            owners.day_words[0].children.at(0).word==0x20000001u &&
+            (owners.progress_flags[0].children.at(0).word&7)==1,
+            "The replacement lost its first day or previous companion");
+    std::cout<<"After departure sender 0 replacement "<<actor<<" new name 1 retained 1 day 1 saves "<<saves<<'\n';
+}
+
 int CheckToroLinkedStay(const std::filesystem::path& install) {
     namespace fs=std::filesystem;
     SaveLinkedFirstDay(install);
@@ -291,5 +342,7 @@ int CheckToroLinkedStay(const std::filesystem::path& install) {
     CheckExtendedLastDay(last,eve/"savedata"/"UCJS10002000");
     CheckDepartedRoom(last,false,true);
     std::cout<<"Linked extended ending completed and cold Continue returned to the empty room\n";
+    CheckLinkedReplacement(ordinary,0);
+    CheckLinkedReplacement(last,1);
     return 0;
 }

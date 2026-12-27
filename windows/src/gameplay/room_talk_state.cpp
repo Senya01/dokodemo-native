@@ -3650,10 +3650,13 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back(DictionaryField(600,24));
             else if(array.kind==Kind::global_ref && array.data==9 && index.data==3 && adoption_minute_)
                 stack_.push_back({Kind::calendar_time,ScriptInteger(*adoption_minute_)});
-            else if(array.kind==Kind::global_ref && array.data==9 && (index.data==8 || index.data==9)) {
-                // 204C reads previous-character profile data. New adoption has
-                // no preceding Poképi. The original first handler takes B3.
-                stack_.push_back({});
+            else if(array.kind==Kind::global_ref && array.data==9 && index.kind==Kind::integer &&
+                    (index.data==8 || index.data==9)) {
+                // GAME20 at 1D5A0 / 1D5C4 clears both results for a missing
+                // nickname. Actor zero is a valid sender for 204C/204D/2062.
+                if(!letter_sender_) stack_.push_back({});
+                else if(index.data==8) stack_.push_back({Kind::string,0,letter_sender_->nickname});
+                else stack_.push_back({Kind::integer,int(letter_sender_->actor)});
             } else if(scheduled_room_event_ && named && array.kind==Kind::global_ref && array.data==9 &&
                       index.kind==Kind::integer && (index.data==0 || index.data==1)) {
                 stack_.push_back({Kind::string,0,index.data==0?adopted_player_:nickname_});
@@ -4617,7 +4620,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     }
                     result_={Kind::truth,matched};
                 }
-            } else if(id==0x21 && argc>0 && (ordinary_ || robo_greeting_ || alternate_greeting_)) {
+            } else if(id==0x21 && argc>0 && (ordinary_ || robo_greeting_ || alternate_greeting_ ||
+                      (actor_number_==0 && letter_sender_ && argc==2 && (site==0x7be70 || site==0x7bf96)))) {
                 answer_options_.resize(argc);
                 for(unsigned i=argc;i>0;--i) {
                     auto value=Pop();

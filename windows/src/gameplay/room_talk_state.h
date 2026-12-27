@@ -1,6 +1,7 @@
 #pragma once
 #include "room_meeting_channel.h"
 #include "profile_adoption.h"
+#include "retail_save_profile.h"
 #include "room_conversation_flow.h"
 #include "room_activity_event.h"
 #include "room_vocabulary.h"
@@ -35,6 +36,8 @@ struct RoomOutingDescriptor {
 class RoomTalkState {
 public:
     bool Load(const std::filesystem::path& post_profile,const AcceptedProfile& profile,std::string& error);
+    void SetLetterSender(const RetailSaveProfile& profile) { letter_sender_=profile.ReadLetterSender(); }
+    bool has_letter_sender() const { return letter_sender_.has_value(); }
     bool BeginOrdinaryTopic(unsigned selected_pc,bool queued=false);
     bool BeginOrdinaryTopic(const RoomEventSelection& selection);
     bool BeginContactGreeting();
@@ -501,6 +504,7 @@ private:
     unsigned pc_=0,message_pc_=0,previous_=0,random_bound_=0;
     unsigned script_ticks_=0,script_timer_base_=0,script_deadline_=0,mood_set_tick_=0,intro_flags_=0;
     std::optional<uint32_t> calendar_minute_, adoption_minute_;
+    std::optional<RetailSaveProfile::LetterSender> letter_sender_;
     std::optional<int> room_day_;
     std::size_t text_cursor_=0,group_end_=0;
     unsigned message_speed_=2;

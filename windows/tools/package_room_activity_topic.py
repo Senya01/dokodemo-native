@@ -43,6 +43,17 @@ def project_topic_bodies(data, rows):
     common,common_strings = project_common_topic(data)
     blocks.update(common)
     strings.update(common_strings)
+    # RTK3 already contains the full 7BC82 greeting, but the two ASKs
+    # after a previous companion need three labels from NEKO's pool.
+    require(code[0x7bc87:0x7bc8b] == b"\x21\x4c\x20\x00" and
+            all(code[pc:pc+3] == b"\x8b\x21\x02" for pc in (0x7be70, 0x7bf96)),
+            "Unexpected Toro replacement greeting")
+    for pc in (0x7be5e, 0x7bf8e, 0x7bf92):
+        require(code[pc] == 0x88, "Missing Toro replacement greeting label")
+        offset = int.from_bytes(code[pc+1:pc+4], "little")
+        begin = h.pool_start + offset
+        require(begin < h.pool_end and data[begin], "Invalid Toro replacement greeting label")
+        strings[offset] = data[begin:data.index(0, begin, h.pool_end)]
     traits,trait_strings = project_trait_topic(data,rows)
     blocks.update(traits)
     strings.update(trait_strings)

@@ -1599,7 +1599,29 @@ def ending_measurements(name, output):
                 "saved the 24-day limit and resumed without replay", "Missing separate pending-scene restart")
         require(rows[-1] == f"Endcard actor {actor} cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 "
                 "images 4 title 1", "Missing or incomplete extended illustration")
-    return {"departures": modes, "credits": modes, "music_starts": modes,
+    if name == "game-toro-ending":
+        followups = [s for s in output.splitlines() if s.startswith((
+            "Answered introduction ", "Replacement greeting ", "After departure sender ",
+            "Linked normal ending ", "Linked extended ending "))]
+        require(followups[:2] == [
+            "Linked normal ending completed and cold Continue returned to the empty room",
+            "Linked extended ending completed and cold Continue returned to the empty room"],
+            "Both departures must lead back to the title before replacement")
+        second = len(followups) == 10
+        require(followups[2:] == [
+            "Answered introduction actor 0 site 7be42 options 2",
+            "Answered introduction actor 0 site 7bf7a options 2",
+            "Replacement greeting actor 0 first 7be42 answers 2 gift 1 diary 1",
+            "After departure sender 0 replacement 0 new name 1 retained 1 day 1 saves 1",
+            "Answered introduction actor 1 site 5adf5 options 2",
+            *(["Answered introduction actor 1 site 5aec2 options 2"] if second else []),
+            f"Replacement greeting actor 1 first 5adf5 answers {2 if second else 1} gift 1 diary 1",
+            "After departure sender 0 replacement 1 new name 1 retained 1 day 1 saves 1"],
+            "Missing a letter-sender question or the newly saved stay")
+        replacements = {"new_stays": 2, "sender_retained": 2, "intro_replies": 3 + int(second)}
+    else:
+        replacements = {}
+    return {**replacements, "departures": modes, "credits": modes, "music_starts": modes,
             "closing_fades": modes, "fade_lead": 40,
             "scroll_frames": modes * 6690, "staff_screens": modes * 6, "closing_frames": modes * 36,
             "live_extensions": cards, "live_answers": answers if cards else 0,
@@ -1831,7 +1853,17 @@ def measurements(name, output):
         require(forms == [
             f"Actor {i} mail forms birthday 3 previews 3 phone 4 relationship 4 reports 11 visits 23 asks 185 returns 46"
             for i in range(5)], "Incomplete contact requests or returned replies")
-        return {"question_reports": 11 * len(forms), "question_visits": 23 * len(forms),
+        greetings = [s for s in output.splitlines() if s.startswith("sender-greeting ")]
+        require(greetings == [
+            f"sender-greeting actor={i} sender={(i + 4) % 5 if prior else -1} "
+            f"greeting_answers={1 + int(i < 2) if prior else int(i == 1)} "
+            f"gifts=1 diaries=1 lessons=3 memo_lesson={1 if prior else 2} memo_answers=2 "
+            f"name_lines={3 if prior else 0} repeats=0 flags=65"
+            for i in range(5) for prior in (False, True)],
+            "Missing a first introduction, sender greeting or first memo")
+        return {"sender_profiles": len(greetings), "memo_lessons": 3 * len(greetings),
+                "sender_mentions": 3 * len(greetings) // 2, "memo_choices": 2 * len(greetings),
+                "question_reports": 11 * len(forms), "question_visits": 23 * len(forms),
                 "mail_asks": 185 * len(forms), "mail_returns": 46 * len(forms),
                 "routing_refusals": 18, "routing_capacity": 20,
                 "request_picks": 7 * len(requests), "request_asks": 44 * len(requests),

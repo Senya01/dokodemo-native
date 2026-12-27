@@ -1418,3 +1418,9 @@ position, completion and sample buffers under the null sink.
 
 These are catalogue checks. An entry in a bank does not demonstrate that
 a normal room event requests it.
+
+## A new companion after the last day
+
+The linked ending test follows Continue back to the title for each of Toro's two departures. It chooses the new companion row, accepts the prompt and finishes the new profile. One branch welcomes a second Toro, the other welcomes Robo. The old six-file slot remains intact until System save. The new first day has its own diary page and nickname. Reading that save also returns the original nickname and sender index 0 from GAME75.
+
+GAME20 fields 8 and 9 now read that sender on adoption and restore. The room script presents the greeting questions before the first normal contact. The script test runs all five introductions with and without a previous resident. In each of the ten cases it proceeds through the gift, diary request and three lessons. A previous name occurs three times in the first lesson's memo. A fresh stay instead gets its ordinary memo on lesson two. Neither repeats in lesson three.
