@@ -168,12 +168,17 @@ class JournalTests(unittest.TestCase):
         test = "game-room-talk-state"
         rows = [f"Actor {actor} directed questions row 601 picks 2 asks 21 editors 3"
                 " template 1 comparison 1 cancellations 2 restored 2" for actor in range(5)]
+        rows.extend(f"Actor {actor} friend requests picks 7 asks 44 created 6 reused 6 restored 6"
+                    " cancelled 1 answer fixture declined 1 retried 1" for actor in range(5))
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
+            "request_picks": 35, "request_asks": 220, "created_requests": 30, "reused_requests": 30,
+            "restored_requests": 30, "prior_reply_cases": 10,
             "actors": 5, "recipient_picks": 10, "question_asks": 105,
             "question_editors": 15, "restored_questions": 10})
         for token in ("Actor 2", "row 601", "picks 2", "asks 21", "editors 3", "template 1",
-                      "comparison 1", "cancellations 2", "restored 2"):
+                      "comparison 1", "cancellations 2", "restored 2", "picks 7", "asks 44", "created 6",
+                      "reused 6", "restored 6", "cancelled 1", "declined 1", "retried 1"):
             with self.assertRaises(ValueError):
                 measurements(test, output.replace(token, "-", 1))
         for bad in (rows[1:], rows[::-1], rows + rows[:1]):

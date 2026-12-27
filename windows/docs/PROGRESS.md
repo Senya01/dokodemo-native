@@ -1305,3 +1305,18 @@ and question tables, picks the same friend again and leaves without
 editing. It checks all 140 question fields and both contacts after the
 normal farewell. This covers preparation and in-memory restoration.
 Delivery at a subsequent card meeting is a separate step.
+
+## Birthday, phone and relationship requests
+
+Each of the five introduction menus can now address those three requests
+to either of two contacts. Repeating the same request refreshes its time
+in the existing row. The filter excludes completed replies and checks
+the recipient as well as the request flags. A phone request contains
+no number.
+
+The test covers 30 new requests and 30 repeats, with a restore between
+visits. It checks every question field and the flags on the selected
+friend. An independent fixture supplies two earlier replies so the
+script can consume one before the menu opens and show the other inside
+it. Both declining and asking again are exercised. That fixture does
+not measure delivery between processes.

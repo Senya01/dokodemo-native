@@ -3740,8 +3740,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     array.data==intro.GuestFilter() &&
                     (index.data==2 || index.data==5))
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
-            else if((friends_introduction_ || guest_follow_up_) && array.kind==Kind::constant_ref &&
-                    array.data==intro.PreferenceFilter() && (index.data==2 || index.data==5 || index.data==8))
+            else if(array.kind==Kind::constant_ref && (index.data==2 || index.data==5 || index.data==8) &&
+                    (((friends_introduction_ || guest_follow_up_) && array.data==intro.PreferenceFilter()) ||
+                     (friends_introduction_ && array.data==intro.OutgoingFilter())))
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
             else if(friends_introduction_ && array.kind==Kind::constant_ref &&
                     (array.data==intro.MatchFilter() || array.data==intro.ComparisonFilter()) &&
@@ -4481,16 +4482,23 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             } else if(id==0x60 && argc==3 &&
                       (((friends_introduction_ || guest_follow_up_) &&
                         (site==intro.active_rows+0x1d || site==intro.GuestRows()+0x27)) ||
-                       (card_interview_row_ && site==intro.GuestRows()+0x27))) {
-                const bool guest=site==intro.GuestRows()+0x27;
+                       (card_interview_row_ && site==intro.GuestRows()+0x27) ||
+                       (friends_introduction_ && site==intro.OutgoingRows()+0x31))) {
+                const bool outgoing=site==intro.OutgoingRows()+0x31;
+                const bool guest=outgoing || site==intro.GuestRows()+0x27;
+                const int expected=outgoing?intro.OutgoingFilter():guest?intro.GuestFilter():intro.active_filter;
                 const auto predicate=Pop(),dest=Dereference(Pop()),source=Pop();
                 Require(source.kind==Kind::global_ref && source.data==intro.questions &&
                         dest.kind==Kind::array && dest.cells->size()==RoomVocabulary::question_slots &&
-                        predicate.kind==Kind::constant_ref && predicate.data==(guest?intro.GuestFilter():intro.active_filter),
+                        predicate.kind==Kind::constant_ref && predicate.data==expected,
                         "Invalid prepared question search");
                 const auto& terms=*friends_cells_.at(predicate.data).cells;
                 const auto mask=terms.at(2);
                 Require(mask.kind==Kind::integer,"Invalid prepared question mask");
+                if(outgoing)
+                    Require(terms.at(8).kind==Kind::integer && terms[8].data==16 &&
+                            (mask.data==0x402 || mask.data==0x802 || mask.data==0x20002),
+                            "Invalid outgoing question filter");
                 if(guest) Require(terms.at(5).kind==Kind::integer && terms[5].data>600 && terms[5].data<700,
                                   "Invalid guest in prepared question search");
                 if(card_interview_row_) {
@@ -4502,6 +4510,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 for(unsigned i=0;i<RoomVocabulary::question_slots;++i) {
                     if(guest && vocabulary_.QuestionField(i,1)!=(0x20000000u|unsigned(terms[5].data))) continue;
                     const unsigned flags=vocabulary_.QuestionField(i,0)&0x0fffffffu;
+                    if(outgoing && (flags & unsigned(terms[8].data))) continue;
                     if((flags & unsigned(mask.data))==unsigned(mask.data))
                         dest.cells->at(count++)={Kind::integer,int(i)};
                 }

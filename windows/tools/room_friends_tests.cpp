@@ -17,6 +17,7 @@ void Check(bool value,const char* reason) {
 
 #include "room_friends_custom_question_test.inc"
 #include "room_directed_question_test.inc"
+#include "room_friend_request_test.inc"
 
 void PreparedBirthday(gameplay::RoomTalkState& talk,const recovered::PackageView& font) {
     struct Choice { unsigned rows,cursor; std::string first; };
@@ -155,5 +156,6 @@ void CheckFriendsIntroduction(const std::filesystem::path& media, const recovere
         Cancel(talk,font,true,false);
         Cancel(talk,font,true,true);
         for(unsigned actor=0;actor<5;++actor) CheckDirectedQuestions(media,font,actor);
+        for(unsigned actor=0;actor<5;++actor) CheckFriendRequests(media,font,actor);
         std::cout<<"Friends introduction, notebook predicate, ASK cancellation and room cleanup passed\n";
 }

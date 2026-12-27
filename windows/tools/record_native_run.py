@@ -1813,7 +1813,15 @@ def measurements(name, output):
             f"Actor {actor} directed questions row 601 picks 2 asks 21 editors 3"
             " template 1 comparison 1 cancellations 2 restored 2" for actor in range(5)],
             "Missing a recipient, question preview, editor result or restored queue")
-        return {"actors": len(rows), "recipient_picks": 2 * len(rows), "question_asks": 21 * len(rows),
+        requests = [s for s in output.splitlines() if "friend requests" in s]
+        require(requests == [
+            f"Actor {actor} friend requests picks 7 asks 44 created 6 reused 6 restored 6"
+            " cancelled 1 answer fixture declined 1 retried 1" for actor in range(5)],
+            "Missing a preset request, repeat, restore or previous reply")
+        return {"request_picks": 7 * len(requests), "request_asks": 44 * len(requests),
+                "created_requests": 6 * len(requests), "reused_requests": 6 * len(requests),
+                "restored_requests": 6 * len(requests), "prior_reply_cases": 2 * len(requests),
+                "actors": len(rows), "recipient_picks": 2 * len(rows), "question_asks": 21 * len(rows),
                 "question_editors": 3 * len(rows), "restored_questions": 2 * len(rows)}
     if name == "game-word-keyboard-spans":
         expected = (

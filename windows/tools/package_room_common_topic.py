@@ -1512,6 +1512,63 @@ def introduction_wait(data, h, root):
             and variable(compose+0x47, 0x81) == 0x10a and call(compose+0x55, 1) == display
             and call(compose+0x79, 1) == call(compose+0xc4, 1) == clear_row,
             f"{species} unexpected addressed question options")
+    # Items 2..4 use the same three keys for the menu, previous answer
+    # lookup and card column 29. The outgoing mask adds direction flag 2.
+    previous, reuse = call(menu+0x143, 2), call(menu+0x158, 3)
+    for item, at, branch, mask, key in ((2, 0x4c, 0xd, 0x400, 1),
+                                        (3, 0x6c, 0x27, 0x800, 2),
+                                        (4, 0x8c, 0x41, 0x20000, 0x40)):
+        base, prior = menu+at, previous+branch
+        width = 3 if mask > 0xffff else 2
+        require(code[base-7:base-3] == bytes((item, 0, 0, 0x20))
+                and code[prior-7:prior-3] == bytes((key, 0, 0, 0x20))
+                and code[base+3:base+7] == code[prior+3:prior+7] and code[base+3] == 0x88
+                and variable(base+8, 0x91) == 6 and code[base+11:base+13] == bytes((0x80, key))
+                and variable(base+14, 0x91) == 7
+                and code[base+17:base+18+width] == bytes((0x7f+width,))+(mask | 2).to_bytes(width, "little")
+                and code[prior+11:prior+12+width] == bytes((0x7f+width,))+mask.to_bytes(width, "little")
+                and jumps_to(base+19+width, menu+0x12c, 0x10) and jumps_to(prior+13+width, previous+0x59, 0x10),
+                f"{species} unexpected addressed question item {item}")
+    # ROBO 10ED2 shows the saved answer, clears it and only then asks
+    # whether to ask again. A missing answer bypasses this confirmation.
+    require(previous == menu-0x233 and code[menu+0x13d:menu+0x143] == bytes.fromhex("900000900600")
+            and code[previous+0x5c:previous+0x65] == bytes.fromhex("8014900300d5900000")
+            and call(previous+0x65, 2) == search and jumps_to(previous+0x72, previous+0x79)
+            and code[previous+0x76:previous+0x79] == b"\x87\x70\x31"
+            and variable(previous+0x7c, 0x95) == questions
+            and code[previous+0x7f:previous+0x87] == bytes.fromhex("900400f48004f451")
+            and call(previous+0x9f, 1) == clear_row
+            and code[previous+0xaf:previous+0xb3] == b"\x89\x80\x01\xc0"
+            and jumps_to(previous+0xb3, previous+0xba)
+            and code[previous+0xb7:previous+0xbd] == bytes.fromhex("867031877031")
+            and jumps_to(menu+0x149, menu+0x187) and jumps_to(menu+0x187, menu+0x19, 0x10),
+            f"{species} unexpected prior card answer prompt")
+    builtin(previous+0xac, 0x21, 2)
+
+    # B191 reuses an unanswered outgoing row for this recipient. It uses
+    # a distinct nine-word predicate and refreshes the selected timestamp.
+    reuse_filter = variable(reuse+7, 0x99)
+    require(reuse == search+0x5b and reuse_filter == variable(search+7, 0x99)+0xe
+            and table(data, h.constant_start, reuse_filter)[1] ==
+                (0x20000000, 0x20000006, 0, 0x20000001, 0x20000000, 0, 0x20000000, 0x20000007, 0)
+            and variable(reuse+0x28, 0x95) == variable(reuse+0x51, 0x95) == questions
+            and variable(reuse+0x2e, 0x99) == reuse_filter
+            and code[menu+0x150:menu+0x158] == bytes.fromhex("9007008010900000")
+            and code[menu+0x15f:menu+0x167] == bytes.fromhex("900000801d900600")
+            and call(menu+0x167, 3) == set_flag and code[menu+0x16c:menu+0x172] == bytes.fromhex("90010080ffc0")
+            and jumps_to(menu+0x172, menu+0x183) and variable(menu+0x179, 0x90) == 7
+            and call(menu+0x17c, 1) == allocate and jumps_to(menu+0x183, menu+0x18b, 0x10),
+            f"{species} unexpected outgoing question reuse")
+    for at, slot, arg in ((7, 2, 0), (0x11, 5, 2), (0x1b, 8, 1)):
+        require(variable(reuse+at, 0x99) == reuse_filter
+                and code[reuse+at+3:reuse+at+6] == bytes((0x80, slot, 0xf5))
+                and variable(reuse+at+6, 0x90) == arg and code[reuse+at+9] == 0x51,
+                f"{species} unexpected outgoing question search argument")
+    builtin(reuse+0x31, 0x60, 3)
+    builtin(reuse+0x4b, 0x11, 1)
+    builtin(reuse+0x5b, 9, 0)
+    first.update({previous, call(previous+0x8d, 2), reuse})
+
     # Items 5 and 6 pass the absolute partner and a new row to the two
     # existing editors. Cancellation and duplicate detection are scripted.
     for item, at, flags, editor_pc, operand in ((5, 0xa6, 0x102, compose, 0x5f),
@@ -1551,6 +1608,101 @@ def introduction_wait(data, h, root):
                 and code[handler+store+3:handler+store+10] == bytes.fromhex("900100f48006f5")
                 and code[handler+answered+3:handler+answered+12] == bytes.fromhex("900100f485f5801067"),
                 f"{species} unexpected card reply direction or value")
+
+    # The card dispatcher passes false to the category handlers. The
+    # shared answer routine switches an existing row back to outgoing,
+    # stores the prompt and answer in columns 3 and 4 and clears 5 and 6.
+    require(call(answer+0x165, 3) == category and variable(answer+0x15c, 0x90) == 0
+            and variable(answer+0x15f, 0x90) == 1 and variable(answer+0x162, 0x90) == 5
+            and code[answer+0x27:answer+0x2c] == b"\x91\x05\0\x86\x51"
+            and jumps_to(save_answer+0x3e, save_answer+0x5e)
+            and code[save_answer+0x67:save_answer+0x6a] == b"\x80\xfb\x65"
+            and code[save_answer+0x73:save_answer+0x76] == b"\x80\x02\x67"
+            and code[save_answer+0x7f:save_answer+0x82] == b"\x80\x10\x67"
+            and call(save_answer+0xd1, 1) == finalize,
+            f"{species} unexpected addressed profile answer")
+    for at, field in ((0x8c, 1), (0x9a, 3), (0xa8, 4), (0xb6, 5), (0xc2, 6)):
+        require(variable(save_answer+at, 0x95) == questions and variable(save_answer+at+3, 0x90) == 0
+                and code[save_answer+at+6:save_answer+at+10] == bytes((0xf4, 0x80, field, 0xf5))
+                and (variable(save_answer+at+10, 0x90) == field if field < 5
+                     else code[save_answer+at+10:save_answer+at+12] == b"\x84\x51"),
+                f"{species} unexpected addressed answer field {field}")
+
+    # A card birthday uses the local profile's packed year. Only the
+    # month and day come from the date picker. The two other replies have
+    # distinct pool strings and cause different updates during the report.
+    year = call(birthday+0x83, 1)
+    year_digits = call(year+5, 1)
+    require(variable(category+0xb, 0x81) == variable(birthday+0x147, 0x81) == 0x400
+            and jumps_to(birthday+0x6b, birthday+0x7a)
+            and code[birthday+0x7d:birthday+0x83] == bytes.fromhex("9509008002f4")
+            and code[year+0xa:year+0x11] == bytes.fromhex("89816c07e07031")
+            and code[birthday+0x14a:birthday+0x14e] == code[menu+0x4f:menu+0x53]
+            and code[birthday+0xf4:birthday+0xf8] == code[general+0x106:general+0x10a]
+            and code[birthday+0x11e:birthday+0x122] == code[general+0x129:general+0x12d]
+            and variable(birthday+0x165, 0x95) == questions
+            and code[birthday+0x168:birthday+0x173] == bytes.fromhex("900100f48005f590060051"),
+            f"{species} unexpected addressed birthday input")
+    require(variable(general+0xf4, 0x81) == 0x400 and jumps_to(general+0x10b, general+0x11f)
+            and variable(general+0x10f, 0x95) == variable(general+0x141, 0x95) == dictionary
+            and code[general+0x112:general+0x11b] == bytes.fromhex("900000f48017f58451")
+            and code[general+0x12d] == 0xc1 and jumps_to(general+0x12e, general+0x156)
+            and code[general+0x13c] == 0xb2 and jumps_to(general+0x13d, general+0x156)
+            and code[general+0x144:general+0x14b] == bytes.fromhex("900000f48017f5")
+            and variable(general+0x14b, 0x95) == questions
+            and code[general+0x14e:general+0x156] == bytes.fromhex("900100f48005f451"),
+            f"{species} unexpected addressed birthday report")
+    first.update({year, year_digits})
+
+    # The phone question receives the local sharing decision already
+    # made before the card transfer. Its own two choices are dialogue.
+    # The acknowledgment is a distinct 0x400000 topic with no phone data.
+    phone_notice = call(card_reply+0x45, 2)
+    phone_report = call(card_reply+0xa7, 1)
+    notice_choice = {"NEKO": 0x60, "ROBO": 0x60, "USAGI": 0x63, "INU": 0x5f, "KAERU": 0x65}[species]
+    builtin(transfer+0x45, 0x21, 2)
+    builtin(phone_notice+notice_choice, 0x21, 2)
+    require(code[transfer+0x4a:transfer+0x54] == bytes.fromhex("9102009002008001c051")
+            and variable(send+0xd, 0x95) == outgoing and code[send+0x10:send+0x17] == bytes.fromhex("8001f590020051")
+            and code[receive+5:receive+8] == b"\x80\x01\xf4" and jumps_to(receive+8, receive+0x14, 0x12)
+            and code[receive+0xf:receive+0x14] == bytes.fromhex("8019f58451")
+            and variable(card_reply+0x37, 0x81) == 0x800 and jumps_to(card_reply+0x3b, card_reply+0x92)
+            and code[card_reply+0x3f:card_reply+0x45] == bytes.fromhex("900400900100")
+            and variable(phone_notice+notice_choice+3, 0x90) == 1 and code[phone_notice+notice_choice+6] == 0x11,
+            f"{species} unexpected card phone permission")
+    require(code[card_reply+0x53:card_reply+0x57] == bytes.fromhex("81fff765")
+            and code[card_reply+0x60:card_reply+0x64] == code[card_reply+0x9b:card_reply+0x9f]
+            == bytes.fromhex("82000040") and code[card_reply+0x64] == 0x67
+            and code[card_reply+0x6e:card_reply+0x71] == b"\x80\xfb\x65"
+            and code[card_reply+0x7a:card_reply+0x7d] == b"\x80\x02\x67"
+            and code[card_reply+0x86:card_reply+0x89] == b"\x80\x10\x67"
+            and jumps_to(card_reply+0xa0, card_reply+0xbd) and call(card_reply+0xaf, 1) == clear_row
+            and call(answer+0xc7, 1) == call(answer+0xd4, 1) == phone_report,
+            f"{species} unexpected card phone acknowledgment")
+    first.update({phone_notice, phone_report})
+
+    # The relationship question reuses the visitor's three literal answers
+    # and a fourth using the displayed partner. The card branch skips trait
+    # writes and stores the original rendered answer.
+    relationship = call(category+0x83, 3)
+    reaction_text = call(relationship+0x131, 1)
+    require(code[category+0x71:category+0x75] == code[relationship+0x14f:relationship+0x153]
+            == bytes.fromhex("82000002") and relationship == partner and reaction_text == call(rank+0x14e, 1)
+            and call(relationship+0xf, 1) == call(relationship+0x30, 1) == display
+            and all(code[relationship+choice:relationship+choice+4] == code[relationship+reply:relationship+reply+4]
+                    and code[relationship+choice] == 0x88 for choice, reply in ((0x47, 0x77), (0x4b, 0x92), (0x4f, 0xad)))
+            and all(code[relationship+at] == 0x8e for at in (0x53, 0xc8, 0xda, 0x153))
+            and jumps_to(relationship+0xec, relationship+0xfd) and jumps_to(relationship+0x112, relationship+0x122)
+            and call(relationship+0x119, 1) == call(relationship+0x125, 1)
+            and jumps_to(relationship+0x139, relationship+0x149)
+            and call(relationship+0x144, 3) == set_flag and call(relationship+0x169, 6) == save_answer,
+            f"{species} unexpected addressed relationship question")
+    builtin(relationship+0x64, 0x21, 4)
+    if species == "ROBO":
+        # This phrase table is already present in ROBO_PHRASES.
+        require(variable(phone_report+5, 0x99) == variable(reaction_text+0x20, 0x99) == 0x24e6
+                and code[phone_report+8:phone_report+10] == code[reaction_text+0x23:reaction_text+0x25] == b"\xf6\0"
+                and len(phrase_entries(data, h, 0x24e6)) == 9, "Unexpected ROBO card answer phrases")
 
     # After the fourth visit the guest may leave another question. The
     # script chooses a trait or a preference, checks whether this combination

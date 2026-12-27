@@ -188,6 +188,9 @@ void RoomTalkState::PrepareQuestionFilters() {
         // A658 matches both the current mask and the guest row in field 1.
         auto guest=std::make_shared<std::vector<Value>>(6);
         friends_cells_[route.GuestFilter()]={Kind::array,0,{},0,std::move(guest)};
+        // B191 in Robo's script rejects a matching row if it already has a reply.
+        auto outgoing=std::make_shared<std::vector<Value>>(9);
+        friends_cells_[route.OutgoingFilter()]={Kind::array,0,{},0,std::move(outgoing)};
         // A819 searches by mask, guest and the exact question text.
         auto preference=std::make_shared<std::vector<Value>>(9);
         friends_cells_[route.PreferenceFilter()]={Kind::array,0,{},0,std::move(preference)};

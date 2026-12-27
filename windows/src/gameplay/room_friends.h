@@ -54,6 +54,8 @@ struct IntroductionRoute {
     constexpr int PreferenceFilter() const { return active_filter+0x4e; }
     constexpr unsigned PreferenceRows() const { return active_rows+0x101; }
     constexpr unsigned GuestRows() const { return active_rows-0xc0; }
+    constexpr unsigned OutgoingRows() const { return GuestRows()+0x5b; }
+    constexpr int OutgoingFilter() const { return GuestFilter()+0xe; }
     constexpr int SkipFarewell() const { return mode+10; }
     constexpr bool Local(int index) const {
         return index==mode || index==mode+14 || index==friend_count || index==friend_count+1 || index==deadline;
