@@ -1839,3 +1839,7 @@ The five companions opened the recipient list and switched the title before and 
 ## Menu mode at departure
 
 The day 14 departure and day 24 departure change the profile menu word from one to zero before the screen closes. Each of the five extended day 14 scenes skips that write. The reader checks the actual restriction count, event, saved profile field and order through the credits. A separate calendar test also exercises a day 14 departure.
+
+## Leaving home during an activity
+
+The outing driver starts the actual home activity 395 during an early period. It follows the actor lock and interruption fields, consumes a single GAME26 request and waits through 61 busy updates before release. The actor turns the lit lamp off with command 154 before departure 174. The return script requests 153 between 176 and 157 on this trip. The original daylight case still returns without 153. The controlled setup leaves the probability of spontaneous selection unmeasured.

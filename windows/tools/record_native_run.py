@@ -2099,6 +2099,11 @@ def measurements(name, output):
         return {"crossings": 2, "contacts": 4, "scheduled_returns": 1, "scheduled_choices": answers,
                 "daily_resets": 2, "cold_reads": 2, "max_release": max(releases)}
     if name == "game-room-talk-state":
+        activity = [s for s in output.splitlines() if s.startswith("Departure activity ")]
+        require(activity == [
+            "Departure activity 395 interrupt 1 release 1 waits 61 lamp 154 off 1 next 174",
+            "Departure activity home period 0 lamp 153 after 176 before 157"],
+            "Expected one interruption, actor release, lamp change and early return")
         visits = [s for s in output.splitlines() if s.startswith("Question dispatch ")]
         require(visits == [
             f"Question dispatch actor {actor} restored {restored} services 21,38,42"
@@ -2151,7 +2156,8 @@ def measurements(name, output):
         require([s for s in output.splitlines() if s.startswith("GAME20 ")] ==
                 ["GAME20 actors 5 states 3 fields 11 reads 330 previous 5 reset 5"],
                 "Missing adopted, departed or replacement profile queries")
-        return {"question_pickers": len(visits), "question_titles": len(visits),
+        return {"departure_interrupts": 1, "interrupted_waits": 61, "early_lamp_returns": 1,
+                "question_pickers": len(visits), "question_titles": len(visits),
                 "profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
                 "gift_views": len(viewers), "nonzero_receipts": 2, "view_events": 2 * len(viewers),
                 "gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),

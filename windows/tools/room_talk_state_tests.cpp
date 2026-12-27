@@ -4399,7 +4399,72 @@ void CheckOutingActorWait(gameplay::RoomTalkState& talk,const recovered::Package
 #include "room_outing_gift_test.inc"
 #include "room_sender_greeting_test.inc"
 
-void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned gifts=0) {
+// Bind the script's interruption request to an actual home activity. Until
+// ASC174 takes control, use the actor fields and readiness seen by PostProfile.
+class DepartureActivity {
+    gameplay::ColdRoomActor body_;
+    std::shared_ptr<const gameplay::RoomScriptVisits> visits_;
+    unsigned interrupts_=0, releases_=0, lamps_=0, waits_=0;
+    bool lamp_off_=false;
+public:
+    DepartureActivity(const std::filesystem::path& dir,gameplay::RoomTalkState& talk) {
+        std::string error;
+        if(!body_.Load(dir.parent_path().parent_path().parent_path(),0,0,error))
+            throw std::runtime_error(error);
+        body_.EnterWithoutInvitation();
+        for(unsigned i=0;i<2400 && !body_.entrance_finished();++i)
+            Check(body_.Advance(),"Departure entry could not advance");
+        Check(body_.entrance_finished() && body_.command_ready() && body_.light_on(),
+              "The early home entry should have lit the lamp");
+        Check(body_.RequestActivity(395),"Could not start the home activity");
+        for(unsigned i=0;i<30 && !body_.source_field5c();++i)
+            Check(body_.Advance(),"Home activity could not advance");
+        Check(body_.command()==395 && body_.source_field5c()==1 && body_.source_flag25a(),
+              "Expected the locked prefix of the home animation");
+        visits_=talk_sweep::Track(talk);
+    }
+
+    bool Step(gameplay::RoomTalkState& talk) {
+        if(!body_.Advance()) throw std::runtime_error(body_.error());
+        if(interrupts_ && !releases_) {
+            if(!body_.command_ready()) ++waits_;
+            else {
+                Check(!body_.source_field5c() && !body_.command(),"The interrupted activity did not release its actor");
+                ++releases_;
+            }
+        }
+        if(lamps_ && !body_.light_on()) lamp_off_=true;
+        talk.SetOutingEnvironment(false,body_.light_on(),0,1);
+        talk.SetOutingActorFlags(body_.source_field5c(),body_.source_flag25a());
+        talk.SetActorField50(int(body_.source_field50()));
+        return body_.command_ready();
+    }
+
+    bool Accept(gameplay::RoomTalkState& talk) {
+        if(talk.TakeOutingInterrupt()) {
+            Check(!interrupts_ && visits_->services[26] && visits_->services[27] && visits_->services[45] &&
+                  body_.command()==395 && body_.source_field5c()==1 && !body_.source_flag25a(),
+                  "Unexpected script interrupt outside the unlocked activity");
+            Check(!talk.TakeOutingInterrupt() && body_.InterruptCommand(),"Game interrupt should be single use");
+            ++interrupts_;
+        }
+        const auto cmd=talk.actor_command();
+        if(!cmd) return false;
+        if(*cmd==174) {
+            Check(interrupts_==1 && releases_==1 && lamps_==1 && lamp_off_,
+                  "Departure overtook the home activity or lamp");
+            std::cout<<"Departure activity 395 interrupt "<<interrupts_<<" release "<<releases_
+                     <<" waits "<<waits_<<" lamp 154 off 1 next "<<*cmd<<std::endl;
+            return true;
+        }
+        Check(releases_==1 && !lamps_ && *cmd==154 && body_.Request(*cmd),
+              "The lamp handler should run after the home activity");
+        ++lamps_;
+        return false;
+    }
+};
+
+void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned gifts=0,bool busy=false) {
     gameplay::AcceptedProfile profile{};
     profile.nickname.Assign("Toro");
     profile.player.Assign("Nana");
@@ -4479,6 +4544,8 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
         unsigned scene_count=0,close_at=0,leave_at=0,opens=0;
         std::vector<unsigned> actors;
         bool arrival_title=false,arrival_description=false;
+        std::optional<DepartureActivity> activity;
+        bool activity_returned=false;
         if(depart) {
             talk.SetOutingEnvironment(false,false,2,1);
             talk.SetCalendarMinute(12345678);
@@ -4508,7 +4575,13 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
                 else { next=0x2000; accepted=true; ++menus; }
             }
             buttons=next;
-            talk.Step(buttons,true,true,&font,false,{},route==1 || depart ? &outing_rng : nullptr);
+            if(busy && depart && departure_line && !activity && !activity_returned) activity.emplace(dir,talk);
+            const bool ready=!activity || activity->Step(talk);
+            talk.Step(buttons,true,ready,&font,false,{},route==1 || depart ? &outing_rng : nullptr);
+            if(activity && activity->Accept(talk)) {
+                activity.reset();
+                activity_returned=true;
+            }
             if(!talk.error().empty()) throw std::runtime_error(talk.error());
             if(auto gap=talk.ordinary_frontier()) throw std::runtime_error("Unexpected outing frontier "+std::to_string(*gap));
             if(!depart) continue;
@@ -4541,7 +4614,10 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
             Check(invitation && menus==1 && talk.last_answer()==1 && departure_line && scene_count==1 &&
                   opens==1 && arrival_title && arrival_description && talk.finished() && talk.ordinary_source_return(),
                   "Outing lost its descriptor, arrival text or owning return");
-            CheckOutingCommands(actors,{174,175,273,186,188,190,191,178,79,40,74},"Roof arrival");
+            if(busy) {
+                Check(activity_returned,"Missing home interruption and release");
+                CheckOutingCommands(actors,{154,174,175,273,186,188,190,191,178,79,40,74},"Busy roof arrival");
+            } else CheckOutingCommands(actors,{174,175,273,186,188,190,191,178,79,40,74},"Roof arrival");
             const auto place=talk.contact_location();
             Check(destination && place.scene==12 && place.descriptor_id==destination->destination &&
                   place.kind==12 && place.transfer_minute==12345678,
@@ -4585,7 +4661,12 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
             const auto home_place=talk.contact_location();
             Check(home_place.scene==0 && home_place.descriptor_id==0 && home_place.kind==0,
                   "Contact still uses the roof descriptor after return");
-            CheckOutingCommands(actors,{186,188,190,191,273,176,157,178,35,74},"Home arrival");
+            // The early period takes 12744 -> 8D7DA(true) to turn the lamp
+            // on again. The daytime trip keeps its original unlit room.
+            if(busy) {
+                CheckOutingCommands(actors,{186,188,190,191,273,176,153,157,178,35,74},"Early home arrival");
+                std::cout<<"Departure activity home period 0 lamp 153 after 176 before 157"<<std::endl;
+            } else CheckOutingCommands(actors,{186,188,190,191,273,176,157,178,35,74},"Home arrival");
             Check(home==1 && restores==1 && home_opens==1 && home_message && talk.finished() &&
                   talk.ordinary_source_return(),"Incomplete returning-home script");
             continue;
@@ -4724,6 +4805,7 @@ int main(int argc,char** argv) {
         Check(!idle.consumed() && idle.message_pc()==0x7bc93 && idle.actor_command()==42,
               "Natural invitation expiry must invoke its callback without reporting an input");
         HomeOuting(argv[1],font);
+        HomeOuting(argv[1],font,0,true);
         DuplicateLesson(argv[1],font,false); DuplicateLesson(argv[1],font,true);
         for(unsigned actor=0;actor<5;++actor) CheckSenderGreeting(argv[1],font,actor);
         MemoLesson(argv[1],font,1); MemoLesson(argv[1],font,2);
