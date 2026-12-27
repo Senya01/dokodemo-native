@@ -175,6 +175,17 @@
     "metric": "offers",
     "minimum": 5
   },
+  "GAME53": {
+    "title": "Display a received card",
+    "scope": "The approved peer record opens the received card before the interview. The test verifies both local seats, the visit count, fields, cue and animation.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "card_phase_=CardPhase::showing;",
+    "test": "game-peer-card",
+    "program": "post-profile-tests.exe",
+    "metric": "card_receipts",
+    "minimum": 2
+  },
   "GAME55": {
     "title": "Release a gift exchange",
     "scope": "After the two-party transfer, the script supplies a false release flag. Both partners must finish the wheel, receive the item and return before the checks pass.",
