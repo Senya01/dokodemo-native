@@ -175,6 +175,17 @@
     "metric": "boards",
     "minimum": 2
   },
+  "GAME70": {
+    "title": "Show the last word",
+    "scope": "A word is placed in its speaker's row. The two-room test checks the panels, the current word and the turn counter while the seats scroll.",
+    "source": "src/gameplay/room_shiritori_board.cpp",
+    "function": "ShiritoriBoard::Observe",
+    "expression": "words_[seat]=last_=match.last_word().text;",
+    "test": "game-shiritori-board",
+    "program": "post-profile-tests.exe",
+    "metric": "boards",
+    "minimum": 2
+  },
   "GAME71": {
     "title": "Write the current diary page",
     "scope": "The diary writes the selected illustration and caption to the dated row. The evening test checks the stored page and a second process under controlled dates.",
