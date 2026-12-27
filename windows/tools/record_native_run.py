@@ -1306,7 +1306,7 @@ def effect_measurements(output):
     # Motion banks in loader order and SE_SYS. Each dry sample is checked
     # at five settings and ten event volumes. Menu notes add five renders.
     roster = [(42, 543284, 1), (36, 460208, 1), (35, 415744, 0),
-              (36, 444472, 1), (36, 427336, 0), (22, 369504, 1)]
+              (36, 444472, 1), (36, 427336, 0), (23, 382916, 1)]
     notes = sum(row[0] for row in roster)
     absent = sum(row[2] for row in roster)
     frames = 50 * sum(row[1] for row in roster) + 5 * 231252

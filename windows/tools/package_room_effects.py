@@ -1,4 +1,4 @@
-"""Package the motion effects and simultaneous outing cue for the room player."""
+"""Package motion and system effects for the room player."""
 from array import array
 from pathlib import Path
 import hashlib
@@ -71,6 +71,7 @@ def room_effects(iso, files):
             selected = {(0, index) for index in range(15)}  # SE_SYS dry notes for live Options gain.
             selected.add((1, 8))  # 89942 -> 1ED8 -> GAME73 during the scheduled room event.
             selected.add((1, 5))  # 12A8E -> GAME73 while away.
+            selected.add((1, 6))  # GAME61(0) opens CComCard, BOOT 41FC0.
             # 88F8 sends actor 5's motion requests to SE_SYS as well.
             selected.update(secondary_sounds)
         else:
@@ -94,7 +95,7 @@ def room_effects(iso, files):
                 controller_level = 3520 if (group, index) == (4, 25) else 3200
             elif group == 2 and index in (0, 1, 8):
                 controller_level = 3840  # SE_SYS notes selected by KURO's DAKs.
-            elif group == 4 and index in (9, 10):
+            elif (group, index) in ((1, 6), (4, 9), (4, 10)):
                 controller_level = 3200
             else:
                 controller_level = 3520

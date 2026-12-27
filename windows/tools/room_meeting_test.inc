@@ -716,7 +716,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     if (gifts) run.Key(0x40);
     run.Key(0x2000);
     bool choosing_gift=false, meeting=false, closed=false, received=false;
-    bool choosing_phone=false,share=false,unavailable=false;
+    bool choosing_phone=false,share=false,unavailable=false,preview_played=false;
     const bool willing=side==((retry || forgotten) ? 2u : 1u);
     unsigned phone_frame=0,questions=0,interviews=0;
     std::vector<std::string> played;
@@ -749,11 +749,13 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         }
         run.Step(right ? 0x20 : accept && abort_choice ? 0x6000 :
                  accept || select || reply ? 0x2000 : cancel ? 0x4000 : 0);
+        bool preview_opened=false;
         for (const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
             if (name=="meeting-card-phone") {
-                Require(!meeting && !choosing_phone && mode==MeetingMode::cards &&
+                Require(!meeting && !choosing_phone && !preview_played && mode==MeetingMode::cards &&
                         !event.values.at(0).second,"Unexpected card decision or default");
+                preview_opened=true;
                 phone_frame=i;
                 choosing_phone=true;
                 CheckCardChoice(run,false);
@@ -824,7 +826,22 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                 closed=true;
             }
         }
+        // GAME61(0) opens the preview. Neither consent changes nor the
+        // received card (GAME53) should replay the opening sound.
+        for (const auto& cue:run.room.requested_effects()) {
+            if (cue.bank!=5 || cue.group!=1 || cue.sequence!=6) continue;
+            Require(preview_opened && !preview_played && !cue.scaled && cue.volume==128,
+                    "Mistimed, repeated or incorrectly scaled card preview");
+            Require(dokodemo::audio::Win32Player::UsesNullOutput(),"Card preview needs null output");
+            TitleEffects effects(install/"assets/audio");
+            effects.SetVolumeSetting(unsigned(run.room.options_snapshot().values[1]));
+            Require(effects.Play(cue) && effects.Error().empty() && !effects.CharacterVoicePlaying(),
+                    "Card preview was rejected or used the character voice");
+            preview_played=true;
+        }
+        Require(!preview_opened || preview_played,"Missing card preview sound");
     }
+    Require(preview_played==(mode==MeetingMode::cards),"Card preview did not match meeting mode");
     if(interviews!=expected_interviews || questions!=prompts*expected_interviews) {
         const auto status=run.room.conversation_snapshot();
         throw std::runtime_error("Missing card interview after "+std::to_string(questions)+" replies at "+

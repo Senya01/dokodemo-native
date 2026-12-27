@@ -1255,18 +1255,19 @@ Effect bank 1 dry 36 samples 460208 absent 1
 Effect bank 2 dry 35 samples 415744 absent 0
 Effect bank 3 dry 36 samples 444472 absent 1
 Effect bank 4 dry 36 samples 427336 absent 0
-Effect bank 5 dry 22 samples 369504 absent 1
-Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurrent 4 ended 4 reused 1"""
+Effect bank 5 dry 23 samples 382916 absent 1
+Effects banks 6 notes 208 absent 4 scaled 10400 menu 75 stereo 134854260 concurrent 4 ended 4 reused 1"""
         result = measurements(name, log)
         self.assertEqual((result["stereo_frames"], result["absent_keys"], result["se_settings"]),
-                         (134183660, 4, 5))
+                         (134854260, 4, 5))
         self.assertEqual((result["unavailable_devices"], result["refused_opens"],
                           result["queue_generations"], result["pause_resumes"]), (3, 5, 5, 1))
         for before, after in (("unavailable 3", "unavailable 2"), ("refused 5", "refused 4"),
                               ("generations 5", "generations 4"), ("resumed 1", "resumed 0"),
                               ("absent 1", "absent 0"), ("444472", "444471"), ("dry 35", "dry 34"),
-                              ("134183660", "134183658"), ("ended 4", "ended 3"), ("reused 1", "reused 0"),
-                              ("menu 75", "menu 74"), ("scaled 10350", "scaled 207"),
+                              ("134854260", "134854258"), ("ended 4", "ended 3"), ("reused 1", "reused 0"),
+                              ("menu 75", "menu 74"), ("scaled 10400", "scaled 208"),
+                              ("dry 23 samples 382916", "dry 22 samples 369504"),
                               (log, log + "\n" + log), (log, log.partition("\n")[2])):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))

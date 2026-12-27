@@ -119,13 +119,15 @@ bool TitleEffects::Prepare(const RoomSound& request, Voice& voice) {
         const auto gain = std::min(128u, (request.volume / 4) * volume_setting_);
         return MixNote(request, gain, voice);
     }
+    // 4ACA0 uses 14834 selector 0 (D85B8) for unscaled requests.
+    constexpr unsigned gains[]{0, 15, 45, 70, 105};
+    if (request.bank == 5 && request.group == 1 && request.sequence == 6)
+        return MixNote(request, gains[volume_setting_], voice); // CComCard, 41FC0
     if (request.bank != 5 || request.group != 0 || request.sequence >= clips_.size()) {
         error_ = "Unsupported menu SE_SYS sequence";
         return false;
     }
-    // BOOT 14834 selector 0, D85B8. The menu's sequence 3 owns the
-    // character channel. DAK requests keep their one-shot routing.
-    constexpr unsigned gains[]{0, 15, 45, 70, 105};
+    // Only the menu's sequence 3 owns the character channel.
     voice.character = request.sequence == 3;
     if (volume_setting_ != 3) return MixNote(request, gains[volume_setting_], voice);
 

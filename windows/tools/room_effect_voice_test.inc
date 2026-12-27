@@ -20,6 +20,37 @@ struct TitleEffectTests {
         }
     }
 
+    static void CheckCardPreview(Effects& effects) {
+        // The meeting test checks the actual request. Replay its unscaled
+        // 41FC0 arguments here at every SE setting, including the default.
+        constexpr unsigned gains[]{0,15,45,70,105};
+        constexpr int nonzero[]{0,13293,13333,13344,13347};
+        constexpr std::uint64_t rate = 15382, frames = 13412;
+        constexpr auto end_us = (frames * 1000000 + rate - 1) / rate;
+        const auto& note = effects.room_notes_.at({5,1,6}).value();
+        check(note.rate == rate && note.level == 2267 && note.samples.size() == frames,
+              "Unexpected card preview wave 11");
+        audio::ScopedNullClock clock;
+        for (unsigned setting = 0; setting < 5; ++setting) {
+            const auto start = clock.Microseconds();
+            effects.SetVolumeSetting(setting);
+            check(effects.Play({5,1,6,128,false}) && effects.menu_.size() == 1 &&
+                  !effects.CharacterVoicePlaying(), "Wrong card preview route");
+            const auto& channel = *effects.menu_.front();
+            const auto state = channel.InspectNullQueue().value();
+            check(state.playing && !state.paused && !state.loop && !state.cursor_frame &&
+                  state.generation == setting + 1 && state.volume == 1.f, "Card preview failed to start");
+            CheckPcm(note, {state.clip,false}, gains[setting]);
+            check(std::count_if(state.clip->samples.begin(),state.clip->samples.end(),
+                                [](auto sample) { return sample != 0; }) == 2 * nonzero[setting],
+                  "Card preview waveform or mute changed");
+            check(clock.SetMicroseconds(start + end_us - 1) && channel.IsPlaying() &&
+                  channel.InspectNullQueue().value().cursor_frame == frames - 1 &&
+                  clock.SetMicroseconds(start + end_us) && !channel.IsPlaying() &&
+                  channel.InspectNullQueue().value().cursor_frame == frames, "Card preview duration changed");
+        }
+    }
+
     static void CheckChannels(Effects& effects) {
         using namespace std::chrono_literals;
         effects.SetVolumeSetting(3);
@@ -96,7 +127,7 @@ struct TitleEffectTests {
                 }
             }
         }
-        check(banks == std::array<unsigned,6>{42,36,35,36,36,22} && missing == 4 && menu == 75,
+        check(banks == std::array<unsigned,6>{42,36,35,36,36,23} && missing == 4 && menu == 75,
               "Incomplete effect bank");
         for (size_t i = 0; i < banks.size(); ++i)
             std::cout << "Effect bank " << i << " dry " << banks[i] << " samples " << samples[i]
@@ -104,8 +135,10 @@ struct TitleEffectTests {
         bool invalid = false;
         try { effects.SetVolumeSetting(5); } catch (const std::out_of_range&) { invalid = true; }
         check(invalid && !effects.Play(-1) && !effects.Play(15) && !effects.Play({0,0,0,256,true}) &&
-              !effects.Play({4,0,0,127,false}) && !effects.Play({5,255,255,0,true}) &&
+              !effects.Play({4,0,0,127,false}) && !effects.Play({5,1,5,128,false}) &&
+              !effects.Play({5,255,255,0,true}) &&
               !effects.Error().empty() && effects.menu_.empty(), "Unknown note passed as silence");
+        CheckCardPreview(effects);
         CheckChannels(effects);
         check(audio::Win32Player::UsesNullOutput() && !audio::Win32Player::DeviceCount() &&
               effects.Error().empty(), "Effect queue left an error");

@@ -252,7 +252,7 @@ Run `game-room-shadows` with the local game media. An orthographic plate checks 
 
 With the private game directory configured, build `title-transition-tests` in Release. Run `ctest --test-dir <build> -C Release -R '^game-effect-voices$' --output-on-failure`. The process requires the null sink before it can load a voice. It does not create a window.
 
-The five character banks and the system bank contain 207 playable notes and four known missing keys in the packaged motions. The test compares both PCM channels to the dry note with independent integer gain and pan arithmetic. It checks all five SE settings, ten request volumes including rounding and clamping boundaries, and all 15 menu sounds. At the default setting, those 15 cases read the separately packaged WAVs. The menu routes sequence 3 to the character channel. A motion with the same sequence uses a one-shot channel.
+The five character banks and the system bank contain 208 dry entries and four known missing keys in the packaged motions. The test compares both PCM channels to the dry note with independent integer gain and pan arithmetic. It checks all five SE settings, ten request volumes including rounding and clamping boundaries, and all 15 menu sounds. At the default setting, those 15 cases read the separately packaged WAVs. The menu routes sequence 3 to the character channel. A motion with the same sequence uses a one-shot channel.
 
 The same run pauses a character voice and three overlapping one-shots, checks that their cursors stay still, resumes all four and reuses a completed channel. The check covers the PCM sent to the Windows queues. The original game's complete cue inventory, hardware mixing and the balance of effects against music are still open.
 
@@ -1259,3 +1259,16 @@ The checks track that change separately using the spoken word.
 The two-process checks cover repeat registration and returning to a player
 who removed one side of the friendship. They use local peers with independent
 saves. The directed question and rumor payloads are separate features.
+
+## Card preview sound
+
+GAME61(0) opens the player's card before the phone question. The native
+owner now requests SE_SYS group 1, sequence 6 on this update. The request
+is unscaled, with setting gains 0, 15, 45, 70 and 105. The received card
+and later changes to the consent choice do not repeat it.
+
+The card checks require this one event on the preview frame, including a
+cancelled decision. The effect check uses the null queue and a controlled
+audio clock. It validates the 13,412 frames of wave 11 at 15,382 Hz, the
+two PCM channels at all five settings, the final sample and the one-shot
+channel. No audio device is opened.

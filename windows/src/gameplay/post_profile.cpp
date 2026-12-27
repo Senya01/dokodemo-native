@@ -797,6 +797,9 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         meeting_result_ticks=0;
         if (request.mode==MeetingMode::cards) {
             share_phone=false;
+            // GAME61(0) opens CComCard before the phone question. BOOT
+            // 41EC0 passes 0 to 41F60, while GAME53 passes 1 and skips 41FC0.
+            effects.push_back({5,1,6,128,false});
             DepartureEvent("meeting-card-phone",{{"share",0}});
         }
         if (request.mode==MeetingMode::gifts) {
