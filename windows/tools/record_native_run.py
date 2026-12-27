@@ -1975,9 +1975,20 @@ def dialogue_measurements(name, output):
         else:
             topics, returns, zero, seeded = CALENDAR_ROSTER[actor]
             checks = (14 + 24) * 4 * 32
+            if actor == 0:
+                shown = retries = 0
+                for rank in (846, 847):
+                    for day, minute in ((2, 1439), (3, 0), (3, 1439), (5, 0), (12, 0)):
+                        visible = int(day >= 3)
+                        require(next(lines, "") == (
+                            f"Elapsed rank {rank} day {day} minute {minute} draws {2-visible} "
+                            f"shown {visible} labels {1+visible}"), f"Missing elapsed day for rank {rank}")
+                        shown += visible
+                        retries += 1 - visible
+                extra.update(elapsed_messages=shown, elapsed_retries=retries)
             require(next(lines, "") == f"Stay calendar checks {checks}, penultimate callback returns {returns}",
                     f"Missing stay calendar checks for {name}")
-            extra = {"topics": topics, "calendar_checks": checks, "penultimate_returns": returns}
+            extra.update(topics=topics, calendar_checks=checks, penultimate_returns=returns)
             for policy, sample in (("zero", zero), ("seeded", seeded)):
                 paths, declined, answers, non_first = sample
                 summary(actor, policy, topics, paths, 0, declined, answers, non_first)

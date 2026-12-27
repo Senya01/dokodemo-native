@@ -2447,8 +2447,10 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         result_={Kind::integer,*room_day_};
         return;
     }
+    // The two ordinary talks available from day three call the same 1EA6
+    // helper as the scheduled questions. G9[3] holds a calendar value.
     const bool elapsed_question=ordinary_ && ((actor_number_==0 && target==0x1ea6 &&
-                                 (pc_==0x874ec || pc_==0x8789d)) ||
+                                 (pc_==0x2c036 || pc_==0x2c238 || pc_==0x874ec || pc_==0x8789d)) ||
                                  (actor_number_==3 && !scheduled_room_event_ && target==0x1ebc));
     if(elapsed_question || (scheduled_room_event_==3 && target==(source?0x1ebcu:robo_greeting_?0x1ea7:0x1ea6) &&
        (pc_==(source?0x1f4eu:robo_greeting_?0x1f39u:0x1f38u) || (source && argc==0)))) {

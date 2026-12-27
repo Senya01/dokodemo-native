@@ -377,6 +377,68 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
         std::cerr << outcome << '\n';
     }
 }
+// These two entries compare the day counter before reading elapsed time
+// from the adoption clock. Use independent copies of the untouched room.
+void CheckElapsedQuestions(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                           const gameplay::RoomFallbackList& history,const recovered::PackageView& font) {
+    const auto midnight=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,0,0}));
+    unsigned visits=0,skips=0,shown=0;
+    for(unsigned rank:{846u,847u}) for(unsigned minute:{2879u,2880u,4319u,5760u,15840u}) {
+        auto talk=original;
+        auto body=actor;
+        auto list=history;
+        const auto day=minute/1440+1;
+        const auto text_pc=rank==846 ? 0x2c26bu : 0x2c069u;
+        Check(list.Consume(rank)==(rank==846 ? 0x2c1f8u : 0x2c00bu),"Elapsed question rank changed");
+        talk.SetRoomDay(day);
+        talk.SetCalendarMinute(midnight+minute);
+        recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(20261221+rank,1,"Elapsed question");
+        Check(talk.BeginOrdinaryTopic(talk.named_contact_entry()),"Missing ordinary elapsed dispatcher");
+        unsigned previous=0,draws=0,labels=0;
+        bool found=false;
+        for(unsigned tick=0;!talk.finished() && tick<20000;++tick) {
+            if(auto bound=talk.random_requested()) {
+                const bool roster=talk_sweep::Observe(talk).kind==talk_sweep::Kind::roster;
+                const auto pick=roster && draws++==0 ? rank : 0u;
+                Check(pick<*bound,"Elapsed question draw out of range");
+                talk.SupplyRandom(pick);
+            }
+            if(talk.word_entry_requested()) talk.FinishWordEntry({},{});
+            if(talk.message_pc()==text_pc && !found) {
+                Check(talk.text().find(std::to_string(day)+"\x93\xfa")!=std::string_view::npos,
+                      "Wrong elapsed day in the message");
+                found=true;
+            }
+            unsigned buttons=0;
+            if(talk.answer_interactive() && !previous) {
+                buttons=talk.answer_cursor() ? 0x40u : 0x2000u;
+                if(buttons==0x2000u) ++labels;
+            }
+            if(auto command=talk.actor_command()) Check(body.Request(*command),"Elapsed question actor request");
+            Check(body.Advance(),"Elapsed question actor failed");
+            talk.SetActorField50(int(body.source_field50()));
+            talk.Step(buttons,true,body.command_ready(),&font,false,{},&rng);
+            previous=buttons;
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            Check(!talk.ordinary_frontier(),"Unsupported elapsed conversation");
+        }
+        Check(talk.finished() && talk.ordinary_source_return() && !talk.ordinary_rejected() &&
+              !talk.TakeContactRecovery(),"Elapsed conversation did not return");
+        if(day<3) {
+            Check(!found && draws==2 && labels==1,"The day-two offer did not retry");
+            ++skips;
+        } else {
+            Check(found && draws==1 && labels==2,"The elapsed question did not show both choices");
+            ++shown;
+        }
+        std::cout<<"Elapsed rank "<<rank<<" day "<<day<<" minute "<<minute%1440
+                 <<" draws "<<draws<<" shown "<<found<<" labels "<<labels<<std::endl;
+        ++visits;
+    }
+    Check(visits==10 && skips==2 && shown==8,"Incomplete elapsed question checks");
+}
+
 void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageView& font,
                    const gameplay::RoomTalkState& base, const gameplay::ColdRoomActor& actor,
                    const gameplay::RoomTopicTable& topics, unsigned species) {
@@ -609,6 +671,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             live.ResetMessageDay(2160);
             Check(live.SelectTeaching(2160).greeting,"Registered day still blocked the next contact");
         }
+        if(!species) CheckElapsedQuestions(base,base_actor,roster,font);
         CheckStayDays(dir,font,base,base_actor,topics,species);
         entries=topics.Callbacks();
         constexpr unsigned totals[]{141,113,124,135,113},distinct[]{137,113,116,133,113};

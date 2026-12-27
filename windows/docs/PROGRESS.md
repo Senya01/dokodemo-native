@@ -1743,3 +1743,7 @@ The room test compares 330 reads across five profiles, their saved copies
 and replacement adoptions. It also checks the independent missing fields,
 the reset on adoption and an invalid index. The shorter stay and ending
 checks exercise each companion's farewell handling.
+
+## Two questions about the adoption date
+
+Two ordinary conversations used the integer path for a calendar value. Both now use the same adoption clock as scheduled events. On a controlled room clock the two topics defer at 23:59 on day two, then show day 3 at 00:00 and 23:59. The tests also check days 5 and 12, the choices after the message and the return to play.

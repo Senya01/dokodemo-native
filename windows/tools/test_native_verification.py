@@ -2618,7 +2618,13 @@ class DialogueTests(unittest.TestCase):
 
     def test_calendar_keeps_toros_original_refusals_and_both_suffix_routes(self):
         name = "game-toro-catalog"
-        log = ("Stay calendar checks 4864, penultimate callback returns 21\n"
+        cases = ("day 2 minute 1439 draws 2 shown 0 labels 1",
+                 "day 3 minute 0 draws 1 shown 1 labels 2",
+                 "day 3 minute 1439 draws 1 shown 1 labels 2",
+                 "day 5 minute 0 draws 1 shown 1 labels 2",
+                 "day 12 minute 0 draws 1 shown 1 labels 2")
+        prefix = "".join(f"Elapsed rank {rank} {case}\n" for rank in (846, 847) for case in cases)
+        log = prefix + ("Stay calendar checks 4864, penultimate callback returns 21\n"
                "Actor 0 zero, entries 141, trials 652, direct 646, after retry 0, "
                "refusals 6, answers 1605, non-first 1053\n"
                "Suffix outputs 3, cancelled 20, retry menus 120, split words 0\n"
@@ -2628,6 +2634,10 @@ class DialogueTests(unittest.TestCase):
         actual = measurements(name, log)
         self.assertEqual((actual["paths"], actual["direct"], actual["retries"], actual["declined"]),
                          (1372, 1361, 0, 11))
+        self.assertEqual((actual["elapsed_messages"], actual["elapsed_retries"]), (8, 2))
+        self.reject_changes(name, log, (prefix, ""), (prefix, prefix + prefix),
+                            ("rank 847", "rank 846"), (cases[2], cases[1]), ("draws 2", "draws 1"),
+                            ("shown 0", "shown 1"), ("labels 2", "labels 1"))
         self.reject_changes(name, log, ("after retry 0, refusals 6", "after retry 6, refusals 0"),
                             ("trials 720, direct 715", "trials 146, direct 141"), ("cancelled 20", "cancelled 0"),
                             ("split words 4", "split words 0"), ("answers 1943", "answers 0"))
