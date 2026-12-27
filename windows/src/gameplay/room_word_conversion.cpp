@@ -219,11 +219,12 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
     if(s.empty()) return std::vector<Candidate>{};
     if(const auto it=dictionary_.find(s);it!=dictionary_.end())
         return history_.Compose(s,it->second.predictions,it->second.forms,it->second.suffix);
-    if(auto literal=LookupKeyboardRun(s)) return literal;
+    if(auto literal=KeyboardForms(s)) return history_.Compose(s,{},*literal);
+    if(auto mixed=LookupMixed(s)) return mixed;
     return LookupKana(s);
 }
 
-std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::LookupKeyboardRun(
+std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::KeyboardForms(
         std::string_view query) const {
     // Letters, digits, katakana and symbols can share one composition.
     // 98B8C requests predictions first, then the analyses from 9FF74.
@@ -292,6 +293,131 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
     std::vector<Candidate> forms{{raw,expanded,left,right}};
     if(first!=expanded) forms.push_back({raw,first,left,right});
     if(raw!=first) forms.push_back({raw,raw,raw_left,raw_right});
+    return forms;
+}
+
+// NJL1 stores the banks in source order. The packer checks that their
+// incoming classes remain disjoint, including all 199 suffix classes.
+const RoomWordConversion::Candidate* RoomWordConversion::Lexicon::Suffix(
+        std::string_view key,unsigned previous) const {
+    const auto group=stems.find(key);
+    if(group==stems.end()) return nullptr;
+    for(const auto& item:group->second) {
+        const auto& form=item.form;
+        if(form.left_pos==190 || form.left_pos==186 || form.left_pos==198) continue;
+        if(Allows(form.left_pos,previous) && Allows(terminal_class,form.right_pos)) return &form;
+    }
+    return nullptr;
+}
+
+const RoomWordConversion::Stem* RoomWordConversion::Lexicon::FirstBase(
+        std::string_view reading,std::string_view suffix) const {
+    const auto group=stems.find(reading);
+    if(group==stems.end()) return nullptr;
+    const Stem* best=nullptr;
+    unsigned slots=0;
+    for(const auto& item:group->second) {
+        const auto& form=item.form;
+        if(form.left_pos!=190 || !Allows(form.left_pos,initial_class)) continue;
+        // The five-slot limit precedes the final connection check.
+        if(++slots>5) break;
+        if(suffix.empty() ? !Allows(terminal_class,form.right_pos) : !Suffix(suffix,form.right_pos)) continue;
+        if(!best || item.grade>best->grade) best=&item;
+    }
+    return best;
+}
+
+std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::LookupMixed(
+        std::string_view query) const {
+    if(lexicon_.stems.empty() || query.size()>16) return {};
+    constexpr std::string_view prolong="\x81\x5b",wave="\x81\x60";
+    const auto punctuation=[](std::string_view key) {
+        return key=="\x81\x48" || key=="\x81\x49";
+    };
+    struct Run { std::string_view text; bool kana; };
+    std::array<Run,8> runs{};
+    unsigned count=0,units=0;
+    for(std::size_t at=0;at<query.size();) {
+        if(++units>8) return {};
+        const auto start=at;
+        const auto code=Unit(query,at);
+        const bool kana=(code>=0x829f && code<=0x82f1) ||
+                        (code==0x815b && count && runs[count-1].kana);
+        if(!count || runs[count-1].kana!=kana) runs[count++]={query.substr(start,at-start),kana};
+        else {
+            auto& text=runs[count-1].text;
+            text=query.substr(start-text.size(),text.size()+at-start);
+        }
+    }
+    if(count<2) return {};
+    const std::string raw(query);
+    const auto left=lexicon_.raw_left,right=lexicon_.raw_right;
+    std::vector<Candidate> forms;
+    const auto put=[&](std::string written,unsigned l,unsigned r) {
+        if(written.size()<=RoomWordHistory::field_bytes) forms.push_back({raw,std::move(written),l,r});
+    };
+    // A phrase-ending punctuation mark attaches to every eligible stem.
+    // The full list follows dictionary order after the first ranked choice.
+    if(count==2 && runs[0].kana && punctuation(runs[1].text)) {
+        const auto reading=runs[0].text,mark=runs[1].text;
+        const auto literal=lexicon_.Suffix(mark,right);
+        if(!literal) return {};
+        const auto attach=[&](const Candidate& form) {
+            if(const auto* ending=lexicon_.Suffix(mark,form.right_pos))
+                put(form.written+ending->written,form.left_pos,ending->right_pos);
+        };
+        if(const auto* best=lexicon_.FirstBase(reading,mark)) attach(best->form);
+        else put(raw,left,literal->right_pos);
+        const auto group=lexicon_.stems.find(reading);
+        if(group!=lexicon_.stems.end())
+            for(const auto& item:group->second)
+                if(item.form.left_pos==190 && lexicon_.Allows(190,lexicon_.initial_class)) attach(item.form);
+        put(Katakana(reading)+literal->written,left,literal->right_pos);
+        put(raw,left,right);
+        return history_.Compose(query,{},forms);
+    }
+
+    // Only the first segment supplies the classes reported to the editor.
+    // Later segments can still change the spelling of the complete result.
+    std::string expanded,first,katakana;
+    unsigned l=left,r=right;
+    bool convertible=true;
+    for(unsigned i=0;i<count;++i) {
+        const auto [key,kana]=runs[i];
+        if(!kana) {
+            const auto group=KeyboardForms(key);
+            if(!group || group->empty()) return {};
+            const auto& item=group->front();
+            if(!i) { l=item.left_pos; r=item.right_pos; }
+            expanded+=item.written;
+            first+=i ? key : std::string_view(item.written);
+            katakana+=key;
+            if(key!=wave && key!=prolong && !punctuation(key)) convertible=false;
+            continue;
+        }
+        katakana+=Katakana(key);
+        const auto* suffix=lexicon_.Suffix(key,right);
+        if(i==1 && r==right && suffix) {
+            r=suffix->right_pos;
+            expanded+=suffix->written;
+            first+=suffix->written;
+            continue;
+        }
+        if(const auto* best=lexicon_.FirstBase(key)) {
+            const auto& item=best->form;
+            if(!i) { l=item.left_pos; r=item.right_pos; }
+            expanded+=item.written;
+            first+=i ? key : std::string_view(item.written);
+        } else {
+            if(!i && suffix) r=suffix->right_pos;
+            expanded+=key;
+            first+=key;
+        }
+    }
+    put(expanded,l,r);
+    if(first!=expanded && (l!=left || r!=right)) put(first,l,r);
+    put(raw,left,right);
+    if(convertible) put(katakana,left,right);
     return history_.Compose(query,{},forms);
 }
 

@@ -47,9 +47,12 @@ private:
         unsigned left_count=0, right_count=0;
         unsigned initial_class=0, terminal_class=0, raw_left=0, raw_right=0;
         bool Allows(unsigned next, unsigned previous) const;
+        const Candidate* Suffix(std::string_view key,unsigned previous) const;
+        const Stem* FirstBase(std::string_view reading,std::string_view suffix={}) const;
     };
     static bool LoadLexicon(const std::filesystem::path& path, Lexicon& lexicon);
-    std::optional<std::vector<Candidate>> LookupKeyboardRun(std::string_view query) const;
+    std::optional<std::vector<Candidate>> KeyboardForms(std::string_view query) const;
+    std::optional<std::vector<Candidate>> LookupMixed(std::string_view query) const;
     std::optional<std::vector<Candidate>> LookupKana(std::string_view query) const;
     Lexicon lexicon_;
 };

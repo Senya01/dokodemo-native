@@ -486,6 +486,7 @@
             "game-word-conversion-history",
             "game-word-long-history",
             "game-word-keyboard-spans",
+            "game-word-mixed-input",
             "game-prediction-ring",
             "game-room-vocabulary"
           ]

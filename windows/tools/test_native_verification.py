@@ -323,8 +323,18 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(src, "0", 1))
 
+    def test_mixed_input_checks_both_orders(self):
+        before = "Other then kana lists=13608 candidates=19572 sha256=7f2b8b56a28aa49f91df08b30274129c515084eb60157aa13cb56e88c5054d42"
+        after = "Kana then other lists=13527 candidates=20482 sha256=db3e5b79c9e7834938d9c22528052707c2f183a6539f8695c00737f14fa860f4"
+        name, log = "game-word-mixed-input", before + "\n" + after
+        self.assertEqual(measurements(name, log), {"queries": 27135, "candidates": 40054})
+        for bad in (before, after, after+"\n"+before, before+"\n"+log, log[:-1], log.replace("19572", "19571")):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_long_history_requires_all_pages_and_native_confirmations(self):
         rows = ["Input ABC 2 cancel 1 committed 1 prefix 1 restored 1 ink 98 98",
+                "Input mixed 2 options 2 cancel 1 committed 1 prefix 1 restored 1 ink 107 103",
                 "Input preview 2 expanded 7 committed 7 frames 3 ink 212 212"]
         rows.extend(f"Input units {n} bytes {4*n} cancel 1 commit 1 restore 1" for n in (6, 7, 8))
         rows.extend(["Input spelling 16 reading 16 user 1 duplicate 0",
@@ -338,7 +348,7 @@ class JournalTests(unittest.TestCase):
         for bad in (rows[1:], rows[:-1], [*rows, rows[-1]], rows[:1]+rows[3:]):
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(bad))
-        for src in ("98 98", "212", "1530", "1414", "2055", "46", "retired 11", "bytes 59",
+        for src in ("98 98", "107 103", "212", "1530", "1414", "2055", "46", "retired 11", "bytes 59",
                     "commit 1", "user 1", "duplicate 0", "restore 1", "961", "40317"):
             with self.subTest(field=src), self.assertRaises(ValueError):
                 measurements(name, log.replace(src, "0", 1))

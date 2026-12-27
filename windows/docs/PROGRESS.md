@@ -75,6 +75,12 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Mixed input
+
+`game-word-mixed-input` compares 27,135 ordered lists and 40,054 candidates with the original conversion routine, including written form, reading, both grammatical classes and order. The 81 hiragana keys follow each of the 168 other keys and precede 167. A trailing prolonged sound mark stays in the phonetic reading and is outside this count.
+
+`game-word-long-history` enters a kana and a Latin letter on two keyboard pages, draws both results, cancels and then selects the first. After a save round trip the kana prefix retrieves the same spelling and reading. Longer mixed readings can still differ in segmentation and ranking.
+
 ## Alphabet, katakana and symbols
 
 `game-word-keyboard-spans` compares the complete ordered lists from the native converter with digests recorded using the original lookup function. The test corpus has 39,937 queries and 52,393 candidates. Counts include repeated queries across groups.

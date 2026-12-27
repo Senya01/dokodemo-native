@@ -48,4 +48,36 @@ int Run(const std::filesystem::path& directory) {
     check(!cold.Lookup("A\x01"),"Accepted a control unit");
     return 0;
 }
+
+std::vector<Text> Hiragana() {
+    std::vector<Text> letters;
+    for(unsigned key=0x829f;key<=0x82f1;++key)
+        if(key!=0x82ee && key!=0x82ef) letters.push_back(Encoded(key));
+    check(letters.size()==81,"Unexpected hiragana key count");
+    return letters;
+}
+
+int Mixed(const std::filesystem::path& directory) {
+    RoomWordConversion cold;
+    Text error;
+    if(!cold.Load(directory,error)) throw std::runtime_error(error);
+    const auto kana=Hiragana();
+    std::vector<Text> keys;
+    for(const char c:std::string_view{" !$%&+-./0123456789:=?@ABCDEFGHIJKLMNOPQRSTUVWXYZ\\abcdefghijklmnopqrstuvwxyz~"})
+        keys.push_back(Encoded(c));
+    for(unsigned key:{0x817e,0x819b,0x819c,0x8199}) keys.push_back(Encoded(key));
+    for(unsigned key=0x8340;key<=0x8394;++key)
+        if(key!=0x837f && key!=0x8390 && key!=0x8391) keys.push_back(Encoded(key));
+    for(unsigned key:{0x8145,0x815b,0x8149,0x8148,0x8160}) keys.push_back(Encoded(key));
+    check(keys.size()==168,"Unexpected number of other keyboard keys");
+    Lists leading,trailing;
+    for(const auto& a:keys) for(const auto& b:kana) leading.read(cold,a+b);
+    leading.verify("Other then kana","7f2b8b56a28aa49f91df08b30274129c515084eb60157aa13cb56e88c5054d42");
+    // A final prolonged sound mark is part of the phonetic reading.
+    for(const auto& a:kana) for(const auto& b:keys)
+        if(b!=Encoded(0x815b)) trailing.read(cold,a+b);
+    trailing.verify("Kana then other","db3e5b79c9e7834938d9c22528052707c2f183a6539f8695c00737f14fa860f4");
+    check(!cold.Lookup("ABCDEFGH"+kana[0]) && !cold.Lookup("\x01"+kana[1]),"Invalid mixed reading");
+    return 0;
+}
 } // namespace keyboard_spans

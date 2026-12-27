@@ -1,7 +1,6 @@
 """Project qualified room keyboard query groups from the shipped NJDC banks."""
 from pathlib import Path
 import struct
-from itertools import chain
 
 from iso_reader import Region, require
 from room_word_na_dictionary import all_stems, encode_groups, learned_rows, number, project_queries
@@ -52,8 +51,14 @@ def project_lexicon(members):
     matrix_size = (left+7)//8*right
     require(matrix+matrix_size <= len(con)-4, "Invalid NJ grammar matrix")
     # The room editor admits at most eight kana per composition.
-    stems = list(chain.from_iterable(all_stems(members[name], 8)
-                for name in ("NJBASE", "NJFZK", "NJTAN", "CUSTOM")))
+    stems = []
+    head_classes = {"NJBASE": 190, "NJTAN": 186, "CUSTOM": 198}
+    for name in ("NJBASE", "NJFZK", "NJTAN", "CUSTOM"):
+        for item in all_stems(members[name], 8):
+            incoming = item[0]
+            require(incoming == head_classes[name] if name in head_classes
+                    else incoming not in head_classes.values(), "Ambiguous NJ lexicon bank")
+            stems.append(item)
     predictions = learned_rows(members["NJLEARN"])
     header = struct.pack("<4s6HII", b"NJL1", left, right, start, end, raw_left, raw_right,
                          len(stems), len(predictions))

@@ -1052,9 +1052,18 @@ def measurements(name, output):
                 "Missing or inconsistent keyboard comparison")
         return {"queries": sum(q for _,q,_,_ in expected), "candidates": sum(c for _,_,c,_ in expected),
                 "pairs": 170*170, "patterns": 9840}
+    if name == "game-word-mixed-input":
+        rows = [s for s in output.splitlines() if s.startswith(("Other then ", "Kana then "))]
+        expected = [
+            "Other then kana lists=13608 candidates=19572 sha256=7f2b8b56a28aa49f91df08b30274129c515084eb60157aa13cb56e88c5054d42",
+            "Kana then other lists=13527 candidates=20482 sha256=db3e5b79c9e7834938d9c22528052707c2f183a6539f8695c00737f14fa860f4",
+        ]
+        require(rows == expected, "Missing or inconsistent mixed keyboard lists")
+        return {"queries": 13608 + 13527, "candidates": 19572 + 20482}
     if name == "game-word-long-history":
         rows = [s for s in output.splitlines() if s.startswith(("Input ", "Learn bytes ", "Prediction ", "Capacity "))]
         expected = ["Input ABC 2 cancel 1 committed 1 prefix 1 restored 1 ink 98 98",
+                    "Input mixed 2 options 2 cancel 1 committed 1 prefix 1 restored 1 ink 107 103",
                     "Input preview 2 expanded 7 committed 7 frames 3 ink 212 212"]
         expected.extend(f"Input units {n} bytes {4*n} cancel 1 commit 1 restore 1" for n in (6, 7, 8))
         expected.extend(["Input spelling 16 reading 16 user 1 duplicate 0",
@@ -1068,7 +1077,7 @@ def measurements(name, output):
         expected.append(f"Capacity learned 961 user 100 bytes {max_bytes} limits 40 40")
         require(rows == expected, "Missing extended keyboard, predictive dictionary or capacity result")
         return {"predictions": 1530, "readings": 1414, "suggestions": 2055, "prolonged_readings": 46,
-                "keyboard_frames": 5, "committed_ink": 212, "long_inputs": 3,
+                "keyboard_frames": 7, "committed_ink": 212, "long_inputs": 3,
                 "learning_pages": 961, "registrations": 100, "retired": retired, "max_history": max_bytes}
     if name == "game-scene-layers":
         return layer_measurements(output)
