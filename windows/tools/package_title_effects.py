@@ -9,17 +9,27 @@ from audio_prepare import inspect_sgd
 from iso_reader import Region, require
 
 
-def decode_one_shot(data):
-    """Decode mono PS ADPCM, including the last sounding block, before padding."""
+def decode_adpcm(data, loop=None):
+    """Decode a mono PS ADPCM waveform, including its final sounding block."""
     filters = ((0, 0), (60, 0), (115, -52), (98, -55), (122, -60))
     previous = older = 0
     pcm = array("h")
     require(len(data) % 16 == 0, "Truncated SE ADPCM")
+    if loop is not None:
+        start, end = loop
+        require(0 < start < end and start % 28 == 0 and end + 28 == len(data) // 16 * 28,
+                "Invalid loop marker offsets")
     for offset in range(0, len(data), 16):
         header, flag = data[offset:offset + 2]
         shift, predictor = header & 15, header >> 4
-        require(shift <= 12 and predictor < len(filters) and flag in (0, 1, 4),
-                "Unsupported ADPCM block in one-shot SE")
+        require(shift <= 12 and predictor < len(filters), "Unsupported SE ADPCM predictor")
+        if loop is None:
+            require(flag in (0, 1, 4), "Unsupported ADPCM block in one-shot SE")
+        else:
+            # The SGXD offsets identify the blocks carrying start/end flags.
+            # Flag 3 on SYS wave 37 still carries all 28 samples.
+            expected = 0 if not offset else 6 if len(pcm) == start else 3 if len(pcm) == end else 2
+            require(flag == expected, "ADPCM loop flags disagree with the wave markers")
         a, b = filters[predictor]
         for byte in data[offset + 2:offset + 16]:
             for nibble in (byte & 15, byte >> 4):
@@ -27,9 +37,13 @@ def decode_one_shot(data):
                 sample = (signed << (12 - shift)) + ((a * previous + b * older + 32) >> 6)
                 older, previous = previous, max(-32768, min(32767, sample))
                 pcm.append(previous)
-        if flag == 1:
+        if flag in (1, 3):
             return pcm
     raise ValueError("SE ADPCM lacks an end block")
+
+
+def decode_one_shot(data):
+    return decode_adpcm(data)
 
 
 def one_note(data, info, sequence, controller_level):
@@ -40,7 +54,7 @@ def one_note(data, info, sequence, controller_level):
     return decode_note(data, info, commands[:3], controller_level, index)
 
 
-def decode_note(data, info, commands, controller_level, index):
+def decode_note(data, info, commands, controller_level, index, *, looped=False):
     require([c["operation"] for c in commands] == ["play_region_note", "control", "control"],
             f"Unsupported note in sequence {index}")
     port, program, note, velocity = [op["value"] for op in commands[0]["operands"]]
@@ -49,9 +63,12 @@ def decode_note(data, info, commands, controller_level, index):
             f"Unsupported one-note controls in sequence {index}")
     region, = [r for r in info["regions"] if r["group"] == program and r["note_min"] <= note <= r["note_max"]]
     voice = info["waves"][region["wave_index"]]
-    require(voice["codec"] == 3 and voice["channels"] == 1 and voice["loop_start"] == -1 and
+    require(voice["codec"] == 3 and voice["channels"] == 1 and
+            (voice["loop_start"] >= 0 if looped else voice["loop_start"] == -1) and
             region["pitch"] == 4096 and velocity == 4096, f"Unsupported one-note voice {index}")
-    pcm = decode_one_shot(data[voice["data_offset"]:][:voice["data_size"]])
+    encoded = data[voice["data_offset"]:][:voice["data_size"]]
+    pcm = (decode_adpcm(encoded, (voice["loop_start"], voice["loop_end"]))
+           if looped else decode_one_shot(encoded))
     rate = round(voice["sample_rate"] * 2 ** ((note - region["base_note"] - region["fine_tuning"] / 128) / 12))
     return pcm, rate, region["volume_l"] * controller_level // 4096
 

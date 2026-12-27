@@ -1,4 +1,4 @@
-"""Package the dry single-note SE catalogue and the two-note outing cue."""
+"""Package the dry SE catalogue and the timed or overlapping system cues."""
 from array import array
 from pathlib import Path
 import hashlib
@@ -33,6 +33,59 @@ def outing_cue(data, info, sequence):
     return array("h", (sample // (rate*level) for sample in mixed)), rate, level
 
 
+def cap_ports(data, info, seq):
+    """CComCap uses one shared source wave at two pitches for each sequence."""
+    index = seq["index"]
+    timed = index == 1
+    cmds = seq["disassembly"]["commands"]
+    note = ["play_region_note", "control", "control"]
+    ops = (note + ["wait"] + note + ["wait", "stop", "wait", "stop", "wait", "end"]
+           if timed else note + note + ["end"])
+    require([c["operation"] for c in cmds] == ops, "Unexpected CComCap sequence")
+    offsets = (0, 4) if timed else (0, 3)
+    ports = (72, 71) if timed else (63, 51)
+    wave = info["waves"][37 if timed else 19]
+    notes = []
+    for offset, port in zip(offsets, ports):
+        require([v.get("value") for v in cmds[offset]["operands"]] == [port, 0, port, 4096],
+                "Unexpected CComCap note")
+        region, = (r for r in info["regions"] if r["group"] == 0 and r["note_min"] <= port <= r["note_max"])
+        require(region["wave_index"] == wave["index"] and region["dry"] == 4096 and not region["wet"],
+                "Unexpected CComCap wave routing")
+        notes.append(decode_note(data, info, cmds[offset:offset+3], 3232 if timed else 3200,
+                                 index, looped=timed))
+    samples = notes[0][0]
+    require(samples == notes[1][0] and 0 < len(samples) <= 44100, "Invalid CComCap shared sample")
+    if timed:
+        # 5814C/583DC set microseconds per tick. 5928C adds cumulative
+        # waits, and D1 at 593B4 stops only the specified port.
+        ticks = 0
+        changes = []
+        for i in (3, 7, 9, 11):
+            wait = cmds[i]["operands"][0]["value"]
+            require(0 < wait <= 2000, "Invalid CComCap wait")
+            ticks += wait
+            changes.append((ticks * 44100 + seq["resolution"] - 1) // seq["resolution"])
+        for i, port in zip((8, 10), ports):
+            require([v.get("value") for v in cmds[i]["operands"]] == [port, None],
+                    "Unexpected CComCap stop")
+        starts, stops = (0, changes[0]), changes[1:3]
+        extent, loop = changes[3], wave["loop_start"]
+    else:
+        starts = (0, 0)
+        stops = [(len(samples)*44100 + hz - 1)//hz for _, hz, _ in notes]
+        extent, loop = max(stops), len(samples)  # No loop.
+    require(0 < extent <= 2 * 44100, "Invalid CComCap duration")
+    header = struct.pack("<4I", index, extent, loop, len(samples))
+    for port, (_, rate, level), first, last in zip(ports, notes, starts, stops):
+        require(0 < rate <= 192000 and 0 < level <= 4096 and 0 <= first < last <= extent,
+                "Invalid CComCap port")
+        header += struct.pack("<5I", port, rate, level, first, last)
+    if sys.byteorder == "big":
+        samples.byteswap()
+    return header + samples.tobytes()
+
+
 def motion_sounds(mesh):
     # RSM1 carries the original DVS followed by the selected original DAKs.
     magic, count, model_size = struct.unpack("<4sII", mesh.read(0, 12))
@@ -65,10 +118,6 @@ def room_sequence(data, info, bank, seq):
         return None  # A port command has no dry sample.
     if key == (5, 1, 5):
         return outing_cue(data, info, seq)
-    if key in ((5, 1, 1), (5, 1, 3)):
-        # A timed pair of loops and a simultaneous pair exceeding the dry level limit.
-        require(ops.count("play_region_note") == 2, f"Unexpected multi-note sequence {key}")
-        return None
     require(ops == ["play_region_note", "control", "control", "end"],
             f"Unexpected room sound timeline {key}")
     port, program, note, velocity = [op.get("value") for op in commands[0]["operands"]]
@@ -83,6 +132,7 @@ def room_sequence(data, info, bank, seq):
 def room_effects(iso, files):
     entries = []
     absent = []
+    pairs = []
     secondary = files.get(Path("assets/game/post-profile/actor-5.bin"))
     secondary_sounds = motion_sounds(secondary[0]) if secondary else set()
     # Slot order is the BOOT loader's NEKO, ROBO, USAGI, INU, KAERU, SYS.
@@ -110,6 +160,11 @@ def room_effects(iso, files):
         for seq in info["sequences"]:
             group, index = seq["group"], seq["index"]
             source.add((group, index))
+            if bank == 5 and group == 1 and index in (1, 3):
+                require(seq["disassembly"]["status"] == "parsed" and seq["resolution"] == 1000 and
+                        seq["volume_l"] == seq["volume_r"] == 4096, "Invalid CComCap clock or level")
+                pairs.append(cap_ports(data, info, seq))
+                continue
             entry = room_sequence(data, info, bank, seq)
             if entry is None:
                 continue
@@ -131,4 +186,8 @@ def room_effects(iso, files):
     body = (struct.pack("<4sI", b"RSE2", len(entries)) + b"".join(entries)
             + struct.pack("<I", len(absent)) + b"".join(absent))
     payload = Region(body + hashlib.sha256(body).digest())
-    return {Path("assets/audio/room-effects.bin"): (payload, payload.sha256())}
+    require(len(pairs) == 2, "Incomplete CComCap sequences")
+    ports = struct.pack("<4sI", b"RSP1", len(pairs)) + b"".join(pairs)
+    cues = Region(ports + hashlib.sha256(ports).digest())
+    return {Path("assets/audio/room-effects.bin"): (payload, payload.sha256()),
+            Path("assets/audio/room-ports.bin"): (cues, cues.sha256())}

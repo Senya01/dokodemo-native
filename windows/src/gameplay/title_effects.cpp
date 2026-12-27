@@ -126,6 +126,13 @@ bool TitleEffects::Prepare(const RoomSound& request, Voice& voice) {
     }
     // 4ACA0 uses 14834 selector 0 (D85B8) for unscaled requests.
     constexpr unsigned gains[]{0, 15, 45, 70, 105};
+    // CComCap 4644C and 46128. Both use a one-shot player, including the
+    // finite timeline whose source wave loops between its port commands.
+    if (request.bank == 5 && request.group == 1 && (request.sequence == 1 || request.sequence == 3) &&
+        request.volume == 128) {
+        MixPortCue(request.sequence, gains[volume_setting_], voice);
+        return true;
+    }
     if (request.bank == 5 && request.group == 1 && request.sequence == 6)
         return MixNote(request, gains[volume_setting_], voice); // CComCard, 41FC0
     if (request.bank != 5 || request.group != 0 || request.sequence >= clips_.size()) {
@@ -147,6 +154,99 @@ bool TitleEffects::Prepare(const RoomSound& request, Voice& voice) {
     }
     voice.clip = clip;
     return true;
+}
+
+void TitleEffects::LoadPortCues() {
+    std::ifstream in(directory_ / "room-ports.bin", std::ios::binary | std::ios::ate);
+    // RSP1 has two 14-word records and two independent mono waves.
+    constexpr std::size_t body_size = 8 + 2 * 14 * 4 + (3584 + 16660) * 2;
+    core::Sha256Digest digest;
+    if (!in || in.tellg() != std::streamoff(body_size + digest.size()))
+        throw std::runtime_error("Missing or invalid room-ports.bin");
+    in.exceptions(std::ios::failbit | std::ios::badbit);
+    in.seekg(0);
+    std::vector<std::uint8_t> body(body_size);
+    in.read(reinterpret_cast<char*>(body.data()),body.size());
+    in.read(reinterpret_cast<char*>(digest.data()),digest.size());
+    if (core::sha256(body.data(),body.size()) != digest || std::memcmp(body.data(),"RSP1",4))
+        throw std::runtime_error("Invalid port cue bank");
+    std::size_t offset = 4;
+    const auto word = [&]() {
+        if (body.size() - offset < 4) throw std::runtime_error("Truncated port cue header");
+        std::uint32_t value;
+        std::memcpy(&value,body.data() + offset,4);
+        offset += 4;
+        return value;
+    };
+    std::array<PortCue,2> cues{};
+    if (word() != cues.size()) throw std::runtime_error("Unexpected port cue count");
+    for (unsigned i = 0; i < cues.size(); ++i) {
+        auto& cue = cues[i];
+        const auto seq = word();
+        cue.frames = word();
+        cue.loop_begin = word();
+        const auto count = word();
+        const bool timed = i == 0;
+        if (seq != (timed ? 1u : 3u) || !cue.frames || cue.frames > 2 * 44100 ||
+            count != (timed ? 3584u : 16660u) || cue.loop_begin != (timed ? 1288u : count))
+            throw std::runtime_error("Invalid port cue extent or loop");
+        for (auto& port : cue.ports) {
+            port = {word(),word(),word(),word(),word()};
+            if (!port.rate || port.rate > 192000 || !port.level || port.level > 4096 ||
+                port.first >= port.last || port.last > cue.frames ||
+                (!timed && (port.first || port.last != (44100ULL * count + port.rate - 1) / port.rate)))
+                throw std::runtime_error("Invalid port note");
+        }
+        const auto& a = cue.ports[0];
+        const auto& b = cue.ports[1];
+        if (a.number != (timed ? 72u : 63u) || b.number != (timed ? 71u : 51u) ||
+            a.first || b.first >= a.last || a.last >= b.last ||
+            (timed ? (!b.first || b.last >= cue.frames) : b.last != cue.frames) ||
+            count > (body.size() - offset) / 2)
+            throw std::runtime_error("Invalid port sequence");
+        cue.wave.resize(count);
+        std::memcpy(cue.wave.data(),body.data() + offset,count * 2);
+        offset += count * 2;
+    }
+    if (offset != body.size()) throw std::runtime_error("Trailing port cue bytes");
+    port_cues_ = std::move(cues);
+}
+
+void TitleEffects::MixPortCue(unsigned sequence, unsigned gain, Voice& voice) {
+    if (!port_cues_) LoadPortCues();
+    const auto& cue = (*port_cues_)[sequence == 1 ? 0 : 1];
+    constexpr std::int64_t rate = 44100;
+    // Keep interpolation and both ports in a wide accumulator. Each port
+    // receives the live SE gain and centre pan before a single PCM rounding.
+    std::vector<std::int64_t> mix(cue.frames);
+    const auto count = cue.wave.size();
+    for (const auto& port : cue.ports) {
+        const auto scale = (port.level * gain / 128) * 2896 / 4096;
+        for (auto frame = port.first; frame < port.last; ++frame) {
+            const auto time = std::int64_t(frame - port.first) * port.rate;
+            auto source = static_cast<std::size_t>(time / rate);
+            const auto fraction = time % rate;
+            if (source >= count) {
+                if (cue.loop_begin == count) throw std::runtime_error("Port outlasted the waveform");
+                source = cue.loop_begin + (source - cue.loop_begin) % (count - cue.loop_begin);
+            }
+            const auto next = source + 1 == count ? cue.loop_begin : source + 1;
+            const int following = next == count ? 0 : cue.wave[next];
+            mix[frame] += ((rate - fraction) * cue.wave[source] + fraction * following) * scale;
+        }
+    }
+    auto clip = std::make_shared<audio::PcmClip>();
+    clip->channels = 2;
+    clip->sample_rate = rate;
+    clip->samples.reserve(cue.frames * 2);
+    constexpr auto divisor = rate * 4096;
+    for (const auto total : mix) {
+        const auto value = total / divisor - (total % divisor < 0);
+        const auto sample = static_cast<std::int16_t>(std::clamp<std::int64_t>(value,-32768,32767));
+        clip->samples.push_back(sample);
+        clip->samples.push_back(sample);
+    }
+    voice.clip = std::move(clip);
 }
 
 bool TitleEffects::MixNote(const RoomSound& request, unsigned gain, Voice& voice) {

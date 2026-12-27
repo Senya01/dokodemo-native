@@ -1,5 +1,6 @@
 // Compare the PCM supplied to the voice queue, before host mixing.
 // All voice operations in this test require the null sink.
+#include "core_hash.h"
 #include "gameplay/post_profile_mesh.h"
 #include <set>
 
@@ -138,6 +139,88 @@ struct TitleEffectTests {
                   << " zero_gain " << zero << " zero_frames " << zero_frames << '\n';
     }
 
+    // Controlled requests from BOOT 4644C and 46128. The independent
+    // room_cap_audio_reference.py projects the original ISO at each SE level.
+    static void CheckPortCues(const std::filesystem::path& directory) {
+        struct Expected {
+            unsigned seq, second_start, first_end, second_end, frames;
+            const char* stereo[5];
+        };
+        constexpr Expected cues[] = {
+            {1,3925,70075,73162,76249,{
+                "78da1e5582f2533831a0de56b1b85928c471260ea0d93eb9b7f9658e5e32e2f8",
+                "f329208ca3be20acf6457c51af1a9c1c1014527c2bc8016a2fac04e5f27c619f",
+                "94a298eb0cef5c90d03f78ed9a53967b242384978094a9339b273e8b9198c5c0",
+                "f0c351c8c08ef2ac294691aa0f5d174845a58acba82f39a782eb24da1d8fed18",
+                "3fd871cdcb6a2b660f2840376fab2a5248c96d1d3e306d3c1af2dd6051d675b5"}},
+            {3,0,16660,33320,33320,{
+                "f3818df9fee756f412035f6667f55b2089f20853a1922e0a0d756b5dd71aec45",
+                "46ed20f16fccfbe70704151c4d5e3fc80cc9ca637eebd299715ae1ad1861978a",
+                "ca26154fda5c7650d28fa10db5eefde73e7eaff404cc13d3fdeaa07bea686e6f",
+                "63852fccdf505d47382d5aff13dcc8ed634ea74cca33a0576c94cb1e2eda927d",
+                "100ae0b8104991d543251f42df4f8f05745a4faaa959501ed9e7c24409e7dd40"}}
+        };
+        audio::ScopedNullClock clock;
+        Effects missing(directory / "room-ports.bin");
+        check(!missing.Play({5,1,1,128,false}) && !missing.Error().empty() &&
+              !missing.port_cues_ && missing.menu_.empty(), "Missing port bank started a voice");
+        Effects effects(directory);
+        check(!effects.Play({5,1,3,100,false}) && !effects.Play({5,1,1,128,true}) &&
+              effects.menu_.empty() && !effects.port_cues_, "Unexpected port sequence mode");
+        unsigned generation = 0;
+        for (const auto& cue : cues) {
+            unsigned ended = 0, muted = 0;
+            for (unsigned setting = 0; setting < 5; ++setting) {
+                effects.SetVolumeSetting(setting);
+                const auto start = clock.Microseconds();
+                if (!effects.Play({5,1,cue.seq,128,false})) throw std::runtime_error(effects.Error());
+                check(effects.menu_.size() == 1 && !effects.CharacterVoicePlaying(),
+                      "CComCap used the wrong channel");
+                const auto& player = *effects.menu_.front();
+                const auto state = player.InspectNullQueue().value();
+                const auto& clip = state.clip;
+                ++generation;
+                check(state.playing && !state.paused && !state.loop && !state.cursor_frame &&
+                      state.generation == generation && state.volume == 1.f && clip &&
+                      clip->FrameCount() == cue.frames && clip->channels == 2 && clip->sample_rate == 44100,
+                      "Unexpected CComCap buffer");
+                const auto& samples = clip->samples;
+                check(core::sha256_hex(reinterpret_cast<const std::uint8_t*>(samples.data()),
+                                       samples.size() * 2) == cue.stereo[setting],
+                      "CComCap stereo differs from the original ports");
+                const auto silent = [&](unsigned first, unsigned end) {
+                    return std::all_of(samples.begin() + 2 * first,samples.begin() + 2 * end,
+                                       [](auto v) { return !v; });
+                };
+                const bool mute = !setting;
+                check((!cue.second_start || silent(0,cue.second_start) == mute) &&
+                      silent(cue.second_start,cue.first_end) == mute &&
+                      silent(cue.first_end,cue.second_end) == mute && silent(cue.second_end,cue.frames),
+                      "CComCap lost a port, a stop or the trailing wait");
+                muted += silent(0,cue.frames);
+                const auto boundary = [&](unsigned frame) {
+                    const auto us = start + (frame * 1000000ULL + 44099) / 44100;
+                    check(clock.SetMicroseconds(us - 1) && player.IsPlaying() &&
+                          player.InspectNullQueue().value().cursor_frame == frame - 1 &&
+                          clock.SetMicroseconds(us), "CComCap crossed a boundary early");
+                    const auto after = player.InspectNullQueue().value();
+                    check(after.cursor_frame == frame && after.playing == (frame < cue.frames) &&
+                          after.clip == clip && after.generation == generation && !after.loop,
+                          "CComCap interrupted, repeated or overran its sequence");
+                };
+                if (cue.second_start) boundary(cue.second_start);
+                boundary(cue.first_end);
+                boundary(cue.second_end);
+                if (cue.frames > cue.second_end) boundary(cue.frames);
+                ++ended;
+            }
+            check(ended == 5 && muted == 1, "Incomplete CComCap SE sweep");
+            std::cout << "Effect CComCap sequence " << cue.seq << " second " << cue.second_start
+                      << " stops " << cue.first_end << ' ' << cue.second_end << " frames " << cue.frames
+                      << " ended " << ended << " muted " << muted << '\n';
+        }
+    }
+
     static void CheckCardPreview(Effects& effects) {
         // The meeting test checks the actual request. Replay its unscaled
         // 41FC0 arguments here at every SE setting, including the default.
@@ -263,6 +346,7 @@ struct TitleEffectTests {
               !effects.Play({5,255,255,0,true}) &&
               !effects.Error().empty() && effects.menu_.empty(), "Unknown note passed as silence");
         CheckAdditional(effects,motions);
+        CheckPortCues(directory);
         CheckCardPreview(effects);
         CheckChannels(effects);
         check(audio::Win32Player::UsesNullOutput() && !audio::Win32Player::DeviceCount() &&

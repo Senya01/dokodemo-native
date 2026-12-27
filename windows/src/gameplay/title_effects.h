@@ -24,6 +24,14 @@ private:
         unsigned rate, level;
         std::vector<std::int16_t> samples;
     };
+    struct Port {
+        unsigned number, rate, level, first, last;
+    };
+    struct PortCue {
+        unsigned frames, loop_begin;
+        std::array<Port,2> ports;
+        std::vector<std::int16_t> wave;
+    };
     friend struct TitleEffectTests;
     friend struct RoomAudioFrameTests;
     struct Voice {
@@ -32,6 +40,9 @@ private:
     };
     bool Prepare(const RoomSound& request, Voice& voice);
     bool MixNote(const RoomSound& request, unsigned gain, Voice& voice);
+    void LoadPortCues();
+    void MixPortCue(unsigned sequence, unsigned gain, Voice& voice);
+    std::optional<std::array<PortCue,2>> port_cues_;
     unsigned volume_setting_ = 3;
     bool PlayOneShot(std::shared_ptr<const audio::PcmClip> clip);
     void LoadRoomNotes();

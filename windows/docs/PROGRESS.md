@@ -1287,8 +1287,8 @@ key and volume pairs run at all five settings, including volumes between
 the fixed test points. These are sample and channel tests. A playable note
 alone says nothing about when a scene requests it.
 
-Two multi-note sequences and fourteen stop-only commands remain outside
-the dry catalogue. Their timing and port ownership need separate checks.
+The 283 records exclude the two multi-note sequences below and fourteen
+stop-only commands. The stand-alone stops need separate checks.
 
 ## Questions for a specific friend
 
@@ -1320,3 +1320,21 @@ friend. An independent fixture supplies two earlier replies so the
 script can consume one before the menu opens and show the other inside
 it. Both declining and asking again are exercised. That fixture does
 not measure delivery between processes.
+
+## Two-port effects in the word game
+
+The two remaining multi-note SYS sequences use the CComCap player's
+unscaled argument of 128. For sequence 1, the second port starts at
+frame 3,925. Both ports repeat the marked portion of a single source
+wave. Their separate stop commands fall on frames 70,075 and 73,162.
+The timeline ends on frame 76,249. In sequence 3 the ports start
+together at two pitches and end at frames 16,660 and 33,320.
+
+Run `python -B tools/room_cap_audio_reference.py path/to/game.iso`
+to derive the ten reference buffers from the source bank. The C++
+voice test compares stereo samples at all five settings and checks the
+queue at the end of each cue. The new data belongs to a separate file.
+The 283 earlier note records are unchanged.
+
+These timings describe the digital player. The test does not exercise
+the on-screen word exchange or verify a physical audio device.
