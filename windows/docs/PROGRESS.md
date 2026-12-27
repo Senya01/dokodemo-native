@@ -1997,3 +1997,7 @@ The Room life section tracks the local word game separately from the two-player 
 The optional test observer records whether each conditional jump took its target or continued to the next instruction. It reads the result where the game evaluated it. This also handles a jump whose target is the following instruction.
 
 Each test keeps outcomes from the same completed runs used for the procedure map. The reader matches every observation to its script and command, rejects missing or misplaced outcomes, then combines duplicate visits. The public record gives procedure order and outcome digits only. Zero means unseen, one means continued, two means jumped and three means both outcomes occurred. A pair may come from different sessions. This count excludes unconditional jumps, switch tables and the separate registered modules.
+
+## One square per two-way decision
+
+The Branches section follows the same script order as Companion programs. A green square has run both ways and amber has run one way. The other colors distinguish unseen decisions in a loaded procedure and decisions outside the conversation runner. Use the arrow keys to select a square. Show procedure moves to the owning routine, and Show conditions returns to its first conditional. Filtered procedures restore the full view when needed. This section stays hidden when the evidence is stale.

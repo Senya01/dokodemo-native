@@ -203,7 +203,13 @@ dialog #close {display:block}
 }
 #procedures {--part:#4a8fbc;--waiting:#d6a652;--other:#414f60}
 #procedures .description {margin:9px 0}
-#procedure-grid {display:grid;grid-template-columns:1.32fr 1fr 1.03fr 1fr 1fr;gap:6px}
+#procedure-grid,#decision-grid {display:grid;grid-template-columns:1.32fr 1fr 1.03fr 1fr 1fr;gap:6px}
+#decisions .description {margin:9px 0}
+#decision-grid {margin-top:12px}
+#decisions [data-edge=both] {--shade:var(--green)}
+#decisions [data-edge=single] {--shade:#efbe60}
+#decisions [data-edge=open] {--shade:#8090a1}
+#decisions [data-edge=outside] {--shade:#344152}
 .program-group {min-width:0;background:var(--panel);padding:8px}
 .program-group h3 {display:flex;flex-wrap:wrap;justify-content:space-between;font-size:13px;gap:1px 5px}
 .program-group p {font:12px/1.5 var(--mono);color:var(--muted);margin:2px 0 7px}
@@ -218,14 +224,14 @@ dialog #close {display:block}
 #scope-buttons {display:flex;flex-wrap:wrap;gap:3px;margin:12px 0}
 #scope-buttons button {font-size:13px;line-height:1.5;padding:4px 10px;background:var(--panel);color:var(--muted)}
 #scope-buttons [aria-pressed=true] {background:var(--ink);color:var(--bg);font-weight:600}
-#procedure-current {font-weight:600}
+#procedure-current,#decision-current {font-weight:600}
 #procedure-source {font-size:13px;color:var(--muted);line-height:1.55;margin-top:3px}
 @media (max-width:1070px) {
-  #procedure-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #procedure-grid,#decision-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
   .program-group:first-child {grid-column:span 4}
 }
 @media (max-width:685px) {
-  #procedure-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #procedure-grid,#decision-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .program-group:first-child {grid-column:span 2}
   #scope-buttons button,.question-actions .link {min-height:32px}
 }
@@ -241,7 +247,8 @@ dialog #close {display:block}
 <nav aria-label="Map controls">
   <div class="links">
     <a href="#features">Features</a><a href="#checks">Windows checks</a><a href="#cases">Tests</a>
-    <a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a><a href="#code">Code</a><a href="#run">Run details</a>
+    <a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a>
+    <a id="decision-link" href="#decisions" hidden>Branches</a><a href="#code">Code</a><a href="#run">Run details</a>
   </div>
   <div class="tools">
     <input type="search" id="find" aria-label="Find a tile, test or source file" placeholder="Find a tile, test or file" autocomplete="off">
@@ -314,10 +321,30 @@ dialog #close {display:block}
     <button class="link" id="procedure-next">Next</button>
     <button class="link" id="procedure-gap">Find loaded only</button>
     <button class="link" id="procedure-trained" hidden>Find a later return</button>
+    <button class="link" id="procedure-edges" hidden>Show conditions</button>
   </div>
   <p id="procedure-source"></p>
   <p class="description" id="procedure-notes"></p>
   <p class="description">Each instruction counts once across all tests. Calendar uses the starting dictionary, then three lessons and a local card interview. Several events can call the same procedure. A full tile can combine visits. A command reached in a controlled lesson or a cancelled visit counts as executed. This does not establish a complete playthrough. Separate Windows controllers can implement behavior outside this runner.</p>
+</section>
+<section id="decisions" aria-labelledby="dh" hidden>
+  <div class="header-line"><h2 id="dh">Conditional jumps</h2><span id="decision-total" class="muted"></span></div>
+  <p class="description" id="decision-help">Each square is one two-way decision in script order. A jump takes the target. Otherwise execution continues to the next command. Use the arrow keys to inspect a square and find its procedure.</p>
+  <div class="legend" aria-label="Observed outcomes">
+    <span><i class="swatch" data-edge="both"></i>Both paths</span>
+    <span><i class="swatch" data-edge="single"></i>One path</span>
+    <span><i class="swatch" data-edge="open"></i>Unseen</span>
+    <span><i class="swatch" data-edge="outside"></i>Outside the conversation runner</span>
+  </div>
+  <div id="decision-grid"></div>
+  <div class="question-actions">
+    <span id="decision-current"></span>
+    <button class="link" id="decision-one">Find one path</button>
+    <button class="link" id="decision-empty">Find unseen</button>
+    <button class="link" id="decision-owner">Show procedure</button>
+  </div>
+  <p class="description" id="decision-notes"></p>
+  <p class="description">Two visits can supply different outcomes. A missing outcome may be unreachable. Switch tables and unconditional jumps are excluded.</p>
 </section>
 <section id="code" aria-labelledby="sh">
   <div class="header-line"><h2 id="sh">Code links</h2><div class="legend code-legend"></div></div>
@@ -522,6 +549,92 @@ dialog #close {display:block}
     first();
   }
   questionMap();
+  function decisionMap(sections) {
+    if(!sections.every(s=>s.list.some(p=>p.decisions))) return;
+    const number=n=>n.toLocaleString("en-US");
+    const count=(a,b)=>ratio(number(a),number(b));
+    const grid=$("#decision-grid"), visits=[], totals={both:0,single:0,open:0,outside:0};
+    const labels=["Unseen","Continued only","Jumped only","Both paths"];
+    let selected=-1;
+    const reveal=(field,i)=>{
+      field.focus({preventScroll:true});
+      field.children[i].scrollIntoView({block:"nearest"});
+    };
+    for(const {actor,list} of sections) {
+      const group=el("div",undefined,"program-group");
+      const field=el("div",undefined,"program-field");
+      const cells=[];
+      for(const row of list) {
+        const first=cells.length;
+        if(row.decisions) row.openDecisions=()=>{
+          choose(first);
+          reveal(field,first);
+        };
+        for(let i=0;i<row.decisions.length;i++) {
+          const value=Number(row.decisions[i]);
+          const state=value===3?"both":value?"single":row.loaded?"open":"outside";
+          const node=el("span");
+          node.dataset.edge=state;
+          node.dataset.index=cells.length;
+          node.setAttribute("aria-hidden","true");
+          totals[state]++;
+          const cell={row,value,state,node,position:i+1,index:visits.length,local:cells.length,field,choose};
+          cells.push(cell);
+          visits.push(cell);
+          field.append(node);
+        }
+      }
+      const both=cells.filter(c=>c.value===3).length;
+      const single=cells.filter(c=>c.state==="single").length;
+      const title=el("h3",actor);
+      title.append(el("span",count(both,cells.length),"count"));
+      group.append(title,el("p",number(single)+" with one path"),field);
+      grid.append(group);
+      field.tabIndex=0;
+      field.setAttribute("role","slider");
+      field.setAttribute("aria-label",actor+" conditional jump");
+      field.setAttribute("aria-valuemin",1);
+      field.setAttribute("aria-valuemax",cells.length);
+      field.setAttribute("aria-describedby","decision-help");
+      function choose(i,mark=true) {
+        const c=cells[i];
+        const outcome=c.state==="outside"?"Outside the conversation runner":labels[c.value];
+        const text=actor+" · Procedure "+number(c.row.ordinal)+" · Condition "
+                  +count(c.position,c.row.decisions.length)+" · "+outcome;
+        field.setAttribute("aria-valuenow",i+1);
+        field.setAttribute("aria-valuetext",text);
+        if(!mark) return;
+        if(selected!==-1) visits[selected].node.classList.remove("chosen");
+        selected=c.index;
+        c.node.classList.add("chosen");
+        $("#decision-current").textContent=text;
+        $("#decision-owner").onclick=()=>c.row.showProcedure();
+      }
+      choose(0,false);
+      linkGrid(field,cells,choose);
+    }
+    function finder(id,state) {
+      const button=$(id);
+      button.hidden=!totals[state];
+      button.onclick=()=>{
+        for(let i=1;i<=visits.length;i++) {
+          const c=visits[(selected+i)%visits.length];
+          if(c.state!==state) continue;
+          c.choose(c.local);
+          reveal(c.field,c.local);
+          return;
+        }
+      };
+    }
+    finder("#decision-one","single");
+    finder("#decision-empty","open");
+    $("#decision-total").textContent=count(totals.both,visits.length)+" tested both ways";
+    $("#decision-notes").textContent=count(2*totals.both+totals.single,2*visits.length)+" outcomes reached · "
+      +number(totals.single)+" with one path · "+number(totals.open)+" unseen in loaded procedures · "
+      +number(totals.outside)+" outside.";
+    $("#decisions").hidden=$("#decision-link").hidden=false;
+    visits[0].choose(0);
+  }
   function programMap() {
     if (!fresh || !run || !v.programs) return;
     const number=n=>n.toLocaleString("en-US");
@@ -540,6 +653,7 @@ dialog #close {display:block}
         const word=parseInt(packed.slice(pos,pos+digits),16);
         const size=word&1023, hit=(word>>12)&1023, loaded=!!(word&1024);
         list.push({size,hit,loaded,topic:!!(word&2048),ordinal:list.length+1,source:((word>>>22)&15)|((word>>>28)<<4),
+          decisions:data.decisions?.[list.length]||"",
           calendar:(word>>>26)&3,
           reach:hit===size?"all":hit?"some":loaded?"loaded":"outside"});
       }
@@ -587,7 +701,10 @@ dialog #close {display:block}
           selected=c.index;
           c.node.classList.add("chosen");
           $("#procedure-current").textContent=text;
-          $("#procedure-source").textContent=source;
+          $("#procedure-source").textContent=source+(c.decisions?" · "
+              +count([...c.decisions].filter(x=>x==="3").length,c.decisions.length)+" conditions tested both ways":"");
+          $("#procedure-edges").hidden=!c.openDecisions;
+          $("#procedure-edges").onclick=c.openDecisions||null;
           $("#procedure-back").disabled=selected===0;
           $("#procedure-next").disabled=selected===jumps.length-1;
         };
@@ -598,6 +715,16 @@ dialog #close {display:block}
           node.setAttribute("aria-hidden","true");
           c.node=node;
           if(c.calendar) node.dataset.calendar=c.calendar;
+          c.showProcedure=()=>{
+            if(!c.node.isConnected) {
+              display("all");
+              c.showProcedure();
+              return;
+            }
+            choose(i);
+            field.focus({preventScroll:true});
+            node.scrollIntoView({block:"nearest"});
+          };
           if(c.calendar===2) later.push(jumps.length);
           c.index=jumps.length;
           jumps.push({node,select:()=>choose(i)});
@@ -631,6 +758,7 @@ dialog #close {display:block}
       if(activity[scope]) button.hidden=!sections.every(s=>s.list.some(row=>row.source & activity[scope]));
       button.onclick=()=>display(scope);
     }
+    decisionMap(sections);
     display("all");
   }
   programMap();
@@ -944,7 +1072,8 @@ dialog #close {display:block}
     $("#cases .description").hidden=noActors;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
     $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#questions):not(#procedures)"))
+    $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#questions):not(#procedures):not(#decisions)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
