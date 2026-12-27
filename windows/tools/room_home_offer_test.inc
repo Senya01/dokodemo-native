@@ -71,6 +71,28 @@ struct CheckArrival {
     }
 };
 
+// CT2DF7 and each companion's corresponding table have one entry per scene.
+// The current title precedes this scene's variable strings in the shared slots.
+unsigned CheckTravelLabels(const gameplay::RoomTalkState& talk,unsigned scene) {
+    constexpr unsigned counts[]={0,6,8,3,5,4,8,6,5,6,6,3,4,5,3,4,4,6,5,3};
+    const auto& d=talk.outing_descriptor();
+    const auto labels=talk.outing_labels();
+    Check(scene && scene<std::size(counts) && d && d->kind==scene &&
+          labels[0] && *labels[0]==d->title,"Missing or stale destination title");
+    unsigned used=0;
+    for(unsigned i=0;i<labels.size();++i) {
+        if(i>=counts[scene]) {
+            Check(!labels[i],"Destination retained an old sign");
+            continue;
+        }
+        Check(labels[i] && !labels[i]->empty() &&
+              labels[i]->find("$_TITLE")==std::string::npos && labels[i]->find("$_WORD")==std::string::npos,
+              "Incomplete destination sign");
+        ++used;
+    }
+    return used;
+}
+
 struct LearnVisit {
     unsigned answers,editors,row;
     bool arrived;
@@ -115,6 +137,7 @@ LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
         if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported invitation actor motion");
         body.SetMood(talk.mood());
         if(auto scene=talk.outing_scene_request()) {
+            CheckTravelLabels(talk,*scene);
             Check(*scene && !arrived && talk.outing_descriptor() && talk.outing_descriptor()->destination==id &&
                   talk.FinishOutingScene(*scene),"Invalid invitation transfer");
             arrived=true;
@@ -174,7 +197,7 @@ struct TravelWindow {
     // Descriptor 36 (pool) shares the bathhouse scene, but the menu
     // prints a different name from invitation descriptors 32 and 33.
     static constexpr auto pool="\x83\x76\x81\x5b\x83\x8b";
-    unsigned offered=0;
+    unsigned offered=0,labels=0;
     void CheckMenu(const std::vector<std::string>& options) {
         Check(options.size()==1+std::min<std::size_t>(3,eligible.size()),"Wrong destination menu size");
         selection.clear();
@@ -252,6 +275,10 @@ unsigned DriveTravelMenu(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& 
         if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported return visit motion");
         body.SetMood(talk.mood());
         if(auto request=talk.outing_scene_request()) {
+            if(*request) {
+                const auto used=CheckTravelLabels(talk,*request);
+                if(window) window->labels+=used;
+            }
             Check(!arrived && (home || (confirmed && scene)) && *request==scene &&
                   talk.FinishOutingScene(*request),"Wrong scene on return or revisit");
             arrived=true;

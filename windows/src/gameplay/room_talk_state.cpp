@@ -136,6 +136,8 @@ constexpr OutingGiftScript gift_scripts[]{
     {0x131e0,0x2eec,0x13312,0x44f1,0x259b,0x2436},
 };
 static_assert(std::size(gift_scripts)==outing_gift_entries.size());
+constexpr int sign_tables[]{0x2df7,0x2ec9,0x2b91,0x2af2,0x2d09};
+static_assert(std::size(sign_tables)==std::size(gift_scripts));
 
 // The selector owns the word draw. Only the correction dialog can resume
 // a type-2 keyboard with an existing reading.
@@ -1138,7 +1140,23 @@ void RoomTalkState::LoadOutings(const std::filesystem::path& dir) {
         Require(!kind || fields->at(4).kind==Kind::string,"Missing outing label");
         destinations.push_back({Kind::array,0,{},0,std::move(fields)});
     }
-    if (version==0x34544f52) outing_details_[11]=read(2);
+    LoadOutingDetails(file,version==0x34544f52);
+    if(version>=0x36544f52) LoadOutingGifts(file);
+    if(version==0x37544f52) {
+        nil_inline_text_.resize(4);
+        Require(bool(file.read(nil_inline_text_.data(),4)) && nil_inline_text_.find('\0')==std::string::npos &&
+                ScriptCharacterCount(nil_inline_text_)==2,"Invalid outing text fallback");
+    }
+    Require(file.peek()==std::char_traits<char>::eof(),"Trailing outing data");
+}
+
+void RoomTalkState::LoadOutingDetails(std::istream& file,bool roof_only) {
+    const auto read=[&](unsigned size) {
+        unsigned char bytes[4]{};
+        Require(size<=4 && bool(file.read(reinterpret_cast<char*>(bytes),size)),"Truncated sign table");
+        return Word(bytes,size);
+    };
+    if (roof_only) outing_details_[11]=read(2);
     else for (auto& details:outing_details_) details=read(2);
     const unsigned table_count=read(2);
     for(unsigned i=0;i<table_count;++i) {
@@ -1167,13 +1185,6 @@ void RoomTalkState::LoadOutings(const std::filesystem::path& dir) {
         if (details) Require(outing_tables_.count(details)!=0,"Missing destination detail list");
     Require(outing_details_[11]!=0,"Missing roof detail registration");
     global_arrays_[0].resize(8); // The eight mutable destination strings read by the scene.
-    if(version>=0x36544f52) LoadOutingGifts(file);
-    if(version==0x37544f52) {
-        nil_inline_text_.resize(4);
-        Require(bool(file.read(nil_inline_text_.data(),4)) && nil_inline_text_.find('\0')==std::string::npos &&
-                ScriptCharacterCount(nil_inline_text_)==2,"Invalid outing text fallback");
-    }
-    Require(file.peek()==std::char_traits<char>::eof(),"Trailing outing data");
 }
 
 void RoomTalkState::LoadOutingGifts(std::istream& file) {
@@ -1262,7 +1273,8 @@ void RoomTalkState::LoadNamedOutings(const std::filesystem::path& dir) {
         return result;
     };
     const auto version=read(4);
-    const bool gifts=version==0x33554f4e;
+    const bool signs=version==0x34554f4e;
+    const bool gifts=signs || version==0x33554f4e;
     const bool invitations=gifts || version==0x32554f4e;
     Require(version==0x31554f4e || invitations,"Invalid actor outing header");
     if(invitations) Require(code_.count(home_invitation_entries.at(actor_number_)),"Missing actor invitation");
@@ -1311,6 +1323,7 @@ void RoomTalkState::LoadNamedOutings(const std::filesystem::path& dir) {
         named_outing_destinations_.push_back(std::move(destination));
     }
     if(gifts) LoadOutingGifts(file);
+    if(signs) LoadOutingDetails(file,false);
     Require(file.peek()==std::char_traits<char>::eof(),"Trailing actor outing data");
     std::iota(named_outing_order_.begin(),named_outing_order_.end(),1u);
 }
@@ -1461,8 +1474,30 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
         const auto bits=vocabulary_.FieldInt(d.word,11);
         vocabulary_.WriteNumber(d.word,11,outing_returning_ ? bits&~4 : bits|4);
         if(!outing_returning_) outing_enabled_|=1u<<d.kind;
-        outing_scene_request_=outing_returning_?0:d.kind;
+        if(!outing_returning_ && !outing_tables_.empty()) {
+            const auto location=actor_number_==1 ? 0x2498u : alternate_greeting_->schedule.location_cell;
+            auto& current=global_arrays_.at(location);
+            // The invitation already copied the six fields. The manual
+            // choice needs the same title before the scene requests it.
+            if(!excursion_) current.at(3)={Kind::string,0,d.title};
+            const auto clear=gift_scripts[actor_number_].transfer-0x217;
+            RunTravelScript(clear,clear+0x22,{},NamedOutingStage::build_signs);
+            return;
+        }
+        [[fallthrough]];
+    }
+    case NamedOutingStage::enter:
+        outing_scene_request_=outing_returning_?0:outing_snapshot_->kind;
         phase_=Phase::outing_scene;
+        return;
+    case NamedOutingStage::build_signs: {
+        const auto location=actor_number_==1 ? 0x2498u : alternate_greeting_->schedule.location_cell;
+        const auto fill=gift_scripts[actor_number_].transfer-0xd7;
+        const auto& title=global_arrays_.at(location).at(3);
+        Require(title.kind==Kind::string && title.text==outing_snapshot_->title,
+                "Missing live destination title");
+        RunTravelScript(fill,fill+0x13,{title,{Kind::integer,int(outing_snapshot_->kind)}},
+                        NamedOutingStage::enter);
         return;
     }
     case NamedOutingStage::arrived: {
@@ -3427,7 +3462,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if(robo_greeting_ && array.kind==Kind::constant_ref && array.data==0x2498 &&
                     index.kind==Kind::integer)
                 stack_.push_back(global_arrays_.at(0x2498).at(index.data));
-            else if(excursion_ && array.kind==Kind::constant_ref && array.data==0x2df7 && index.kind==Kind::integer) {
+            else if(excursion_ && array.kind==Kind::constant_ref && index.kind==Kind::integer &&
+                    array.data==sign_tables[actor_number_]) {
                 const auto details=outing_details_.at(index.data);
                 Require(details!=0,"Missing text for current destination");
                 stack_.push_back({Kind::constant_ref,int(details)});

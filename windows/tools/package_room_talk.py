@@ -193,6 +193,16 @@ def arrival_entries(species, code):
         require(code[start:at] == prefix, "Missing arrival speech call for " + species)
         entries.add(int.from_bytes(code[at:at+3], "little"))
     require(len(entries)==6, "Unexpected arrival speech count for " + species)
+    # Transfer first clears all eight label slots. It then supplies the
+    # location title and expands the per-scene word and phrase alternatives.
+    clear, substitute, details, store, fill = (move - offset for offset in (0x217,0x1f4,0x1df,0xf6,0xd7))
+    require(code[move+0x1e:move+0x22] == b"\x21"+clear.to_bytes(3, "little")
+            and code[move+0x2b:move+0x30] == b"\x20\x02"+fill.to_bytes(3, "little")
+            and code[fill+6:fill+11] == b"\x20\x02"+store.to_bytes(3, "little")
+            and code[fill+14:fill+19] == b"\x20\x01"+details.to_bytes(3, "little")
+            and code[details+0x50:details+0x55] == b"\x20\x01"+substitute.to_bytes(3, "little")
+            and code[clear+0x22] == code[fill+0x13] == 0x31, "Unexpected sign calls for " + species)
+    entries.update((clear,substitute,details,store,fill))
     return entries
 
 
@@ -552,6 +562,13 @@ def project_named_intro(bits, boot, species):
             continue
         if current["code_offset"]==0x292b:  # 2926 loads its incoming phrase array.
             require(previous["opcode"]==0x90,"Changed dynamic phrase operand")
+            continue
+        if current["code_offset"] == GIFT_SOURCES[species].transfer - 0x110:
+            # The first subarray of the current sign group is the fallback
+            # phrase list. The outing package supplies this indirect table.
+            at = current["offset"]
+            require(bits[at-9:at+2] == bytes.fromhex("900300900500f485f4f600"),
+                    "Changed destination phrase operand")
             continue
         require(previous["opcode"] == 0x99, "Missing named actor phrase selector operand")
         key, = struct.unpack_from("<H", bits, previous["offset"]+1)

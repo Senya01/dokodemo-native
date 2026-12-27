@@ -25,7 +25,7 @@ from package_room_activity_event import room_activity_event_media
 from package_room_vocabulary import room_vocabulary_media
 from package_room_scene_rows import scene_rows_media
 from package_room_calendar_items import room_calendar_item_media
-from package_roof_signs import roof_sign_media
+from package_roof_signs import destination_sign_media
 from package_outing_scene import outing_scene_media, other_outing_media
 from package_room_common_topic import room_fallback_list_media, room_outing_media
 from package_room_trait_topic import room_word_traits_media
@@ -131,7 +131,7 @@ def game_media(iso: Iso9660, modules: list[dict]) -> dict[Path, tuple[Region, st
     files.update(room_outing_media(root, boot))
     files.update(outing_scene_media(root, boot))
     files.update(other_outing_media(root, boot))
-    files.update(roof_sign_media(root, boot))
+    files.update(destination_sign_media(root, boot))
     files.update(room_word_traits_media(root))
     files.update(room_menu_media(root))
     files.update(room_options_media(root))

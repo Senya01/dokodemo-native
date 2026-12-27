@@ -229,6 +229,22 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_destination_signs_require_text_changes_and_all_layouts(self):
+        name = "game-destination-signs"
+        layouts = ((6,0), (8,4), (3,0), (4,8), (4,0), (8,0), (7,0), (5,0), (5,7), (7,0),
+                   (3,0), (3,0), (5,0), (6,0), (4,0), (8,0), (6,0), (5,0), (3,0))
+        rows = [f"Travel signs resource={33+3*i+j} boards={n} letters={k} visible=30 changed=31"
+                for i, (n, k) in enumerate(layouts) for j in range(3)]
+        log = "\n".join(rows)
+        report = measurements(name, log)
+        self.assertEqual((report["boards"], report["letter_attachments"], report["views"]), (300, 57, 171))
+        for before, after in (("resource=88", "resource=89"), ("boards=7", "boards=6"),
+                              ("letters=8", "letters=7"), ("visible=30", "visible=0"),
+                              ("changed=31", "changed=0"), ("changed=31", "changed=391681"),
+                              (rows[0], ""), (rows[-1], rows[-1]+"\n"+rows[-1])):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+
     def test_travel_shadows_require_a_visible_change_for_every_pose(self):
         name = "game-destination-shadows"
         rows = [f"Travel shadow resource={i} actor={actor} edges=51 marked=34 shaded=20"
@@ -467,19 +483,23 @@ Effects banks 6 notes 202 absent 4 scaled 10100 menu 75 stereo 131988460 concurr
             for i, phase in enumerate((5,0,1,2,3,4)):
                 closed = {1,5,10,13,18} if phase>=4 else {2,3,7,18} if phase==3 else {7}
                 route = [k for k in labels if k not in closed]
+                counts = (0,6,8,3,5,4,8,6,5,6,6,3,4,5,3,4,4,6,5,3)
+                printed = sum(counts[k] for k in route)
                 mask = sum(1 << k for k in route)
                 n = len(route)
                 for minute in (limits[i], limits[i+1]-1):
                     lines.append(f"Travel period actor 0 season {s} phase {phase} minute {minute} "
-                                 f"visits {n} scenes {mask} menus {n+1} cancelled 1 offered {3*n+3} route "
+                                 f"visits {n} scenes {mask} menus {n+1} cancelled 1 offered {3*n+3} labels {printed} route "
                                  + " ".join(str(labels[k]) for k in route))
         name, log = "game-toro-travel-periods", "\n".join(lines)
         actual = measurements(name, log)
         self.assertEqual((actual["period_edges"], actual["round_trips"], actual["pool_visits"]), (84, 1022, 84))
+        self.assertEqual(actual["destination_labels"], 5432)
         for before, after in (("actor 0", "actor 1"), ("season 6", "season 5"), ("phase 0", "phase 5"),
                               ("minute 239", "minute 240"), ("minute 180 ", "minute 179 "),
                               ("visits 10", "visits 11"), ("scenes 409470", "scenes 409598"),
                               ("menus 11", "menus 12"), ("cancelled 1", "cancelled 0"), ("offered 33", "offered 32"),
+                              ("labels 54", "labels 53"), ("labels 54 ", ""),
                               ("36 38", "36 36"), ("36 38", "36 75"), ("120 100", "123 100"),
                               ("route 7", "route 7 13"), ("word 164", "word 163")):
             self.assertIn(before, log)
@@ -701,6 +721,22 @@ Effects banks 6 notes 202 absent 4 scaled 10100 menu 75 stereo 131988460 concurr
         name = "game-usagi-outing-gifts"
         result = measurements(name, log)
         self.assertEqual((result["script_cases"], result["linked_paths"], result["cold_visits"]), (6, 0, 2))
+        def school_draw(a, b):
+            trial = log
+            for old, new in ((60, a), (61, b)):
+                for label in ("gift", "reward"):
+                    trial = trial.replace(f"{label} {old} ", f"{label} {new} ")
+            return measurements(name, trial)
+        for a in (50, 52, 53, 57, 58, 60):
+            for b in (49, 51, 54, 55, 59, 61):
+                drawn = school_draw(a, b)
+                self.assertEqual((drawn["first_gift"], drawn["second_gift"]), (a, b))
+        for a, b in ((49, 61), (60, 58), (56, 61), (53, 56), (107, 61)):
+            with self.assertRaises(ValueError):
+                school_draw(a, b)
+        for changed in ("Opened slot 1 gift", "After reward", "row 1 gift", "Restored gift"):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(changed + " 60 ", changed + " 53 "))
         for before, after in (("Actor 2", "Actor 3"), ("draw 35", "draw 34"), ("63cfb", "67dd2"),
                               ("item 49", "item 61"), ("gift 60", "gift 50"), ("reward 61", "reward 49"),
                               ("gift 97", "gift 107"), ("scene 3", "scene 12"), ("Usagi", "Toro")):

@@ -85,10 +85,12 @@ class RoomMesh {
                         const std::array<float,16>& view, std::vector<uint8_t>& vram, size_t offset,
                         const RoomLighting& lights, std::shared_ptr<BackgroundCache>& cache) const;
     bool DrawSign(const std::array<float,16>& root, const std::array<float,16>& camera,
-                  const std::vector<PokepiTexture>& glyphs, uint32_t diffuse_rgb,
+                  const std::vector<PokepiTexture>& glyphs, uint32_t diffuse, uint32_t emission,
+                  const RoomLighting& lighting,
                   std::vector<uint8_t>& vram, size_t offset) const;
-    bool SignWorld(unsigned marker, const std::vector<std::pair<unsigned,uint32_t>>& clips,
-                   std::array<float,16>& out) const;
+    bool SignWorlds(const std::vector<unsigned>& markers,
+                    const std::vector<std::pair<unsigned,uint32_t>>& clips,
+                    std::vector<std::array<float,16>>& out) const;
 
   private:
     struct Data;

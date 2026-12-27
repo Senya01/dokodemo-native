@@ -427,6 +427,7 @@ private:
     std::optional<bool> outing_wipe_;
     std::vector<unsigned> outing_sites_;
     std::array<unsigned,19> outing_details_{};
+    void LoadOutingDetails(std::istream& file, bool roof_only);
     unsigned outing_interrupt_=0,outing_camera_=0,outing_current_scene_=0;
     bool outing_game28_=false,outing_lamp_=false,outing_locked_=false,outing_interrupt_requested_=false;
     bool outing_wide_=false,outing_returning_=false;
@@ -437,7 +438,8 @@ private:
         std::string title, label, description;
     };
     struct NamedOutingMessage { unsigned site; std::string pattern; };
-    enum class NamedOutingStage { inactive, menu, answer, depart, walk, prepared, prepare_return, scene_request, arrived, finish };
+    enum class NamedOutingStage { inactive, menu, answer, depart, walk, prepared, prepare_return,
+                                  scene_request, build_signs, enter, arrived, finish };
     NamedOutingStage named_outing_stage_=NamedOutingStage::inactive;
     struct TravelCaller {
         std::size_t depth, stack_size;

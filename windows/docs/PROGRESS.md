@@ -75,6 +75,16 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Destination signs
+
+Rebuild your local media to get the SBD2 placement table, SGF1 index and single-character panel. The index covers 51 fonts in the existing DATA.BP. One directory maps 8,076 codes to slots. It records both block orders and supports 16?16 and 32?32 glyphs. The directory uses offsets relative to the installed archive.
+
+All 57 registrations bind the scene markers to the current eight label cells. The renderer composes parent scale, marker orientation and the moving background. Modes 1 and 2 lay out up to eight glyphs on a horizontal or vertical panel. Modes 3 through 10 display one character each. Letter boards beyond the end of the string stay hidden.
+
+`game-destination-signs` checks the number of placements at lengths zero through eight, a ninth-character cutoff, a reversed-block glyph, NIL, and rejection of an incomplete character. Across three camera positions per registration the two test strings must produce different RGB values. This component test uses controlled text. Counts describe authored attachments and aggregate visible differences, without claiming that every marker is visible from every camera.
+
+In ordinary travel, each companion runs its own label procedures and chooses words from the current dictionary or from its fallback phrases. The 14 invitation visits and the Hours checks read the eight live slots before the scene takes control. The first must hold the current title. The other slots must have the expected number of expanded strings for that scene and no leftovers from earlier visits. Across 5,208 Hours trips there are 26,474 populated slots, counting the title. This count measures scene input. The separate sign test checks how text reaches the framebuffer.
+
 ## Shadows on trips
 
 Each scene samples the current light and motions once per frame. The first draw and the shadowed draw use the same poses. Roof children keep their own material phases. Time advances after both passes.

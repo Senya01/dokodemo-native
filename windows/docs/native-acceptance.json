@@ -551,10 +551,11 @@
             "gfx-destinations",
             "room-outing"
           ],
-          "expect": "Load 54 scene registrations in both buffers. Check 42 object tracks across 15 of these resources and 56 control events during companion activities. Include the roof in the seasonal checks for 19 scenes, six periods and seven light tracks.",
+          "expect": "Load 54 scene registrations in both buffers. Check 300 whole signs and 57 individual letter markers in the 19 locations including the roof. Check 42 object tracks across 15 of these resources and 56 control events during companion activities. Include the roof in the seasonal checks for 19 scenes, six periods and seven light tracks.",
           "tests": [
             "game-destination-scenes",
             "game-destination-objects",
+            "game-destination-signs",
             "game-destination-shadows",
             "game-destination-seasons"
           ]
@@ -579,6 +580,7 @@
           "tests": [
             "game-destination-scenes",
             "game-destination-objects",
+            "game-destination-signs",
             "game-destination-shadows",
             "game-destination-seasons",
             "game-toro-location-lesson",
@@ -1020,7 +1022,7 @@
             "room-outing",
             "room-activity"
           ],
-          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Check home activities, automatic return and rejection of unsuitable vocabulary. Exercise both lesson offers for all 14 additional places. After a restart, revisit each earned place and complete a conversation there before going home. Revisit scene 2 across closing time and check the new outing list.",
+          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Verify the current title, every occupied sign slot and removal of old labels at handoff. Check home activities, automatic return and rejection of unsuitable vocabulary. Exercise both lesson offers for all 14 additional places. After a restart, revisit each earned place and complete a conversation there before going home. Revisit scene 2 across closing time and check the new outing list.",
           "requires": [
             "roof-flow",
             "destination-media",

@@ -273,7 +273,7 @@ struct TitleLighting {
         Need(lights.size() == 2, "GuiTitle light rig extent");
     }
     void Shade(PokepiVertex &v, const GameVector4 &pos, const GameVector4 &normal,
-               const Actor::Material &gloss) const {
+               const Actor::Material &gloss, uint32_t emission = 0) const {
         const auto n = Unit({normal[0], normal[1], normal[2]});
         Vec3 brightness = ambient;
         for (const auto &light : lights) {
@@ -295,7 +295,8 @@ struct TitleLighting {
         const auto base = Channels(v.color);
         v.color &= 0xff000000u;
         for (unsigned c = 0; c < 3; ++c)
-            v.color |= uint32_t((std::min)(255.f, base[c] * brightness[c] / 255.f)) << (8 * c);
+            v.color |= uint32_t((std::min)(255.f, base[c] * brightness[c] / 255.f +
+                                          float((emission >> (8*c)) & 255))) << (8 * c);
     }
 };
 
@@ -311,6 +312,15 @@ std::vector<GameMatrix> WorldMatrices(const Actor &actor, const std::vector<Pose
         const auto &node = actor.model.nodes[i];
         const int parent = node.hasCommon ? node.commonShorts[1] : -1;
         auto local = ModelTRS(pose[i].position, {{0, 0, 0, 1}}, pose[i].rotation, {{1, 1, 1, 1}});
+        if (node.type == 13 && (node.commonFlags & 2)) {
+            // 8C684 applies R * O * scale * inverse(O) locally. Some sign
+            // markers are themselves attached to a scaled parent marker.
+            const auto orientation = ModelQuaternion(node.commonVectors[2]);
+            auto scale = ModelIdentity();
+            for (unsigned axis=0;axis<3;++axis) scale[axis*5]=node.commonVectors[3][axis];
+            local = ModelMultiply(local,ModelMultiply(orientation,
+                                  ModelMultiply(scale,ModelInverseRigid(orientation))));
+        }
         if (parent < 0)
             matrices[i] = ModelMultiply(root, local);
         else {
@@ -633,7 +643,8 @@ void ReadTextures(Reader& reader,std::map<std::string,PokepiTexture>& textures) 
 bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix& root,
               const GameMatrix& camera,const std::map<std::string,PokepiTexture>& textures,
               const TitleLighting* lights, std::vector<uint8_t>& vram,size_t offset,
-              const std::vector<PokepiTexture>* glyphs = nullptr, uint32_t diffuse_rgb = 0) {
+              const std::vector<PokepiTexture>* glyphs = nullptr, uint32_t diffuse_rgb = 0,
+              uint32_t emission = 0) {
     std::vector<float> opacity(pose.size());
     auto world = WorldMatrices(actor, pose, root, &opacity);
     auto* shadows = lights ? lights->shadows : nullptr;
@@ -645,7 +656,7 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
         if (opacity[i] <= 0 || actor.faces[i].empty())
             continue;
         if (mask && (g.normals.empty() || pose[i].material < 0)) continue;
-        const bool casting = shadows && !mask && !g.secondaryTriangleRecords.empty();
+        const bool casting = shadows && !mask && !glyphs && !g.secondaryTriangleRecords.empty();
         if (casting) points.resize(g.vertexCount);
         const PokepiTexture *texture = nullptr;
         bool two_sided = false;
@@ -703,7 +714,7 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
                 const auto &normal = g.normals.at(j);
                 lights->Shade(
                     v, pos, transform({float(normal[0]), float(normal[1]), float(normal[2]), 0}),
-                    actor.materials.at(pose[i].material));
+                    actor.materials.at(pose[i].material), emission);
             }
         }
         if (casting && !shadows->Cast(g,points,camera)) return false;
@@ -1239,24 +1250,30 @@ bool RoomMesh::DrawBackground(const std::vector<std::pair<unsigned,uint32_t>>& a
     return true;
 } catch (const std::exception&) { return false; }
 
-bool RoomMesh::SignWorld(unsigned marker, const std::vector<std::pair<unsigned,uint32_t>>& clips,
-                         GameMatrix& out) const {
-    if (!NodeWorld(marker, clips, out)) return false;
-    const auto& node = data_->mesh.model.nodes[marker];
-    if (node.type != 13 || node.commonFlags != 3) return false;
-    // 8C684 uses R * O * scale * inverse(O). The Windows model uses canonical axes.
-    const auto& q = node.commonVectors[2];
-    const auto orientation = ModelQuaternion({q[0], q[1], q[2], q[3]});
-    auto scale = ModelIdentity();
-    for (unsigned axis = 0; axis != 3; ++axis) scale[axis*5] = node.commonVectors[3][axis];
-    out = ModelMultiply(out, ModelMultiply(orientation, ModelMultiply(scale, ModelInverseRigid(orientation))));
+bool RoomMesh::SignWorlds(const std::vector<unsigned>& markers,
+                          const std::vector<std::pair<unsigned,uint32_t>>& clips,
+                          std::vector<GameMatrix>& out) const try {
+    if (!data_) return false;
+    const auto& mesh = data_->mesh;
+    auto pose = mesh.bind;
+    for (const auto& clip : clips) Animate(pose,mesh.clips.at(clip.first),clip.second);
+    const auto world = WorldMatrices(mesh,pose,ModelIdentity());
+    out.clear();
+    out.reserve(markers.size());
+    for (const auto index : markers) {
+        const auto& node = mesh.model.nodes.at(index);
+        if (node.type!=13 || (node.commonFlags!=1 && node.commonFlags!=3)) return false;
+        out.push_back(world.at(index));
+    }
     return true;
-}
+} catch (const std::exception&) { return false; }
+
 bool RoomMesh::DrawSign(const GameMatrix& root, const GameMatrix& camera,
-                        const std::vector<PokepiTexture>& glyphs, uint32_t rgb,
-                        std::vector<uint8_t>& vram, size_t offset) const try {
+                        const std::vector<PokepiTexture>& glyphs, uint32_t diffuse, uint32_t emission,
+                        const RoomLighting& lighting, std::vector<uint8_t>& vram, size_t offset) const try {
     if (!data_ || glyphs.size() != data_->mesh.model.nodes.size()) return false;
-    return DrawMesh(data_->mesh, data_->mesh.bind, root, camera, data_->textures,
-                    nullptr, vram, offset, &glyphs, rgb & 0xffffffu);
+    const TitleLighting rig(lighting);
+    return DrawMesh(data_->mesh,data_->mesh.bind,root,camera,data_->textures,
+                    &rig,vram,offset,&glyphs,diffuse & 0xffffffu,emission);
 } catch (const std::exception&) { return false; }
 } // namespace dokodemo::gameplay

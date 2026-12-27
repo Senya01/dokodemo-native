@@ -51,6 +51,7 @@ public:
               bool* changed_pixels = nullptr) const;
     const RoomMesh& Background() const { return background_; }
     const std::array<float,3>& Placement() const { return placement_; }
+    const std::vector<std::pair<unsigned,std::uint32_t>>& main_clips() const { return main_clips_; }
     unsigned resource() const { return resource_; }
 private:
     RoomMesh background_;

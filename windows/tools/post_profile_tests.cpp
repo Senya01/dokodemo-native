@@ -5,6 +5,7 @@
 #include "room_greeting_check.h"
 #include "gameplay/post_profile.h"
 #include "gameplay/room_shadows.h"
+#include "gameplay/roof_signs.h"
 #include "gameplay/pokepi_raster.h"
 #include "model_formats.hpp"
 #include "gameplay/title_effects.h"
@@ -2076,8 +2077,11 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_chest_test.inc"
 #include "room_destination_objects_test.inc"
 #include "room_travel_shadow_test.inc"
+#include "room_destination_sign_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==3 && std::string_view(argv[2])=="--destination-signs")
+        return travel_signs::Verify(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--destination-shadows")
         return travel_shadows::Verify(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--destination-objects")

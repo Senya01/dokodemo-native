@@ -206,9 +206,16 @@ void CheckNamedDelivery(const std::filesystem::path& dir,const recovered::Packag
                 next=0x2000;
                 accepted=true;
             }
+            if(const auto n=talk.random_requested()) {
+                Check(*n>0,"Empty choice in destination labels");
+                talk.SupplyRandom(rng.NextC3234()%*n);
+            }
             talk.Step(next,true,true,&font,false,{},&rng);
             if(!talk.error().empty()) throw std::runtime_error(talk.error());
             if(auto selector=talk.outing_scene_request()) {
+                const auto& d=talk.outing_descriptor();
+                Check(d && d->kind==*selector && talk.outing_labels()[0]==d->title,
+                      "Gift trip lost its destination title");
                 Check(!arrived && *selector==expected.scene && talk.FinishOutingScene(*selector),"Wrong first trip");
                 arrived=true;
             }

@@ -30,7 +30,7 @@ void CheckTravelPeriods(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& 
                     recovered::CalendarRecord689B8({2026,month,19,hour,part})));
                 talk.SetOutingEnvironment(false,false,actual,0);
                 menu.eligible.clear();
-                menu.offered=0;
+                menu.offered=menu.labels=0;
                 VisitList remaining;
                 unsigned mask=0;
                 for(const auto& place:menu.places) {
@@ -68,7 +68,8 @@ void CheckTravelPeriods(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& 
                           !(vocab.FieldInt(163+i,11)&4),"Trip changed a word or left its away flag set");
                 std::cout<<"Travel period actor "<<actor<<" season "<<season<<" phase "<<period
                          <<" minute "<<minute<<" visits "<<menu.eligible.size()<<" scenes "<<visited
-                         <<" menus "<<menus<<" cancelled "<<cancels<<" offered "<<menu.offered<<" route";
+                         <<" menus "<<menus<<" cancelled "<<cancels<<" offered "<<menu.offered
+                         <<" labels "<<menu.labels<<" route";
                 for(const auto id:entries) std::cout<<' '<<id;
                 std::cout<<std::endl;
             }

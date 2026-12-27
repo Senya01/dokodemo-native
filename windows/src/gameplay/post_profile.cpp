@@ -240,7 +240,7 @@ struct PostProfile::Data {
     std::uint32_t light_time = 0, lamp_time = 0;
     bool music = false;
     RoofScene roof;
-    RoofSigns signs;
+    DestinationSigns signs;
     OutingScene destination;
     unsigned scene = 0;
     unsigned SceneResource() const { return scene==12 ? roof.resource() : scene ? destination.resource() : 0; }
@@ -1027,13 +1027,16 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
     if (*request != 0) {
         scene_models.Clear();
         if (*request==12) {
-            if (!roof.Load(media,period,rng,error) || !signs.Load(media,roof.resource(),talk.outing_labels(),error))
+            if (!roof.Load(media,period,rng,error))
                 throw std::runtime_error(error);
         } else if (!destination.Load(media,*request,period,error)) {
             throw std::runtime_error(error);
         }
+        const auto resource=*request==12 ? roof.resource() : destination.resource();
+        if (!signs.Load(media,resource,talk.outing_labels(),error)) throw std::runtime_error(error);
     } else {
         destination={};
+        signs={};
         // Restore the room's own scene controls. Its mesh stays resident during the outing.
         room_objects={};
         lamp_time = 0;
@@ -1677,8 +1680,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     const bool measuring = report_view && travel_cover == TravelCover::inactive && !switching &&
                            radius == std::hypot(240.5f,136.5f);
     const auto draw_scene = [&](bool* changed = nullptr) {
-        if (scene == 12) return roof.Draw(view,vram,offset,lighting,changed);
-        if (scene) return destination.Draw(view,vram,offset,lighting,changed);
+        const auto draw_destination = [&](const auto& model) {
+            return model.Draw(view,vram,offset,lighting,changed) &&
+                   signs.Draw(model.Background(),model.main_clips(),view,lighting,vram,offset);
+        };
+        if (scene == 12) return draw_destination(roof);
+        if (scene) return draw_destination(destination);
         if (scene_models.bound()) {
             if (!scene_models.Draw(background, clips, view, vram, offset, &lighting)) return false;
         } else {
@@ -1697,7 +1704,6 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (!destination.PrepareFrame(season,light_time,lighting)) return false;
     } else lighting = background.Lighting(clips);
     if (!draw_scene(measuring ? &drawn : nullptr)) return false;
-    if (scene == 12 && !signs.Draw(roof.Background(),roof.main_clips(),view,vram,offset)) return false;
     if (!scene && measuring) {
         for (std::size_t i=offset; i<offset+pixels*4 && !drawn; i+=4)
             drawn = vram[i] || vram[i+1] || vram[i+2];

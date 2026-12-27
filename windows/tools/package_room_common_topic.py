@@ -526,7 +526,7 @@ def outing_rows(data, h, roster=0x59da):
         yield row
 
 
-def outing_details(data, h):
+def outing_details(data, h, species="NEKO"):
     # 1246F indexes CT2DF7 by the selected scene kind minus one. Its seven
     # slots each hold a fallback phrase list followed by optional word rules.
     def values(ct):
@@ -534,7 +534,11 @@ def outing_details(data, h):
     def reference(tag):
         require(tag >> 16 == 0xb003, "Invalid outing group reference")
         return tag & 0xffff
-    roots = tuple(reference(tag) for tag in values(0x2df7))
+    move = GIFT_SOURCES[species].transfer
+    pc = 28 + move - 0x1df
+    require(data[pc:pc+6] == bytes.fromhex("300691030099"), "Missing destination detail reference")
+    root_index = struct.unpack_from("<H", data, pc+6)[0]
+    roots = tuple(reference(tag) for tag in values(root_index))
     require(len(roots) == 19, "Unexpected destination detail roster")
     tables, filters = {}, set()
     for root in roots:
@@ -760,6 +764,21 @@ def script_text_fallback(boot):
     return fallback[:-1]
 
 
+def append_outing_details(result, data, h, species):
+    details, tables, _ = outing_details(data, h, species)
+    result.extend(struct.pack("<20H", *details, len(tables)))
+    for ct, entries in sorted(tables.items()):
+        result.extend(struct.pack("<HH", ct, len(entries)))
+        for tag in entries:
+            result.extend(struct.pack("<I", tag))
+            if tag >> 28 == 5:
+                begin = h.pool_start + (tag & 0x0fffffff)
+                text = data[begin:data.index(0, begin, h.pool_end)]
+                result.extend(struct.pack("<H", len(text)) + text)
+            else:
+                require(not tag or tag >> 16 == 0xb003, "Invalid destination display rule")
+
+
 def room_outing_media(root, boot):
     data, h, mask, periods, indices, rows = actor_outing_source(root, OUTING_ACTORS[0])
     result = bytearray(b"ROT7" + struct.pack("<I20B132B", mask, *(v&255 for v in periods+indices)))
@@ -781,18 +800,7 @@ def room_outing_media(root, boot):
             at = h.pool_start + (ref & 0x0fffffff)
             text = data[at:data.index(0, at, h.pool_end)]
             result.extend(struct.pack("<H", len(text)) + text)
-    details, tables, _ = outing_details(data, h)
-    result.extend(struct.pack("<20H", *details, len(tables)))
-    for ct, entries in sorted(tables.items()):
-        result.extend(struct.pack("<HH", ct, len(entries)))
-        for tag in entries:
-            result.extend(struct.pack("<I", tag))
-            if tag >> 28 == 5:
-                begin = h.pool_start + (tag & 0x0fffffff)
-                text = data[begin:data.index(0, begin, h.pool_end)]
-                result.extend(struct.pack("<H", len(text)) + text)
-            else:
-                require(not tag or tag >> 16 == 0xb003, "Invalid destination display rule")
+    append_outing_details(result, data, h, "NEKO")
     append_outing_gifts(result, data, h)
     result.extend(script_text_fallback(boot))
     resource = Region(bytes(result))
@@ -836,7 +844,7 @@ def named_outing_media(root, spec):
         require(ref["kind"] == "pool", "Invalid outing menu string")
         return pool(0x50000000 | ref["target"])
 
-    out = bytearray(struct.pack("<4sIIB20B", b"NOU3", depart, back, spec[2], *(v & 255 for v in periods)))
+    out = bytearray(struct.pack("<4sIIB20B", b"NOU4", depart, back, spec[2], *(v & 255 for v in periods)))
 
     def text(value):
         require(len(value) <= 512, "Oversized outing display string")
@@ -861,6 +869,7 @@ def named_outing_media(root, spec):
         text(pool(row[7]))
         text(pool(row[8]))
     append_outing_gifts(out, data, h, spec[0])
+    append_outing_details(out, data, h, spec[0])
     return bytes(out)
 
 

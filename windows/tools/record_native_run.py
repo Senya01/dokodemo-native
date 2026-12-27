@@ -270,7 +270,8 @@ def travel_period_measurements(name, output):
     opening = (63,15,55,55,63,15,63,48,63,63,15,63,63,15,15,15,63,63,7,63)
     scene_by_id = {i: k for k in places for i in range(SCENE_START[k], SCENE_START[k+1])}
     scene_by_id.update({118 + 3*actor + n: start for n in range(3)})
-    menus = options = cancelled = trips = pools = 0
+    label_counts = (0,6,8,3,5,4,8,6,5,6,6,3,4,5,3,4,4,6,5,3)
+    menus = options = cancelled = trips = pools = labels = 0
     for season in range(7):
         delta = season * 10
         limits = (0, 240-delta, 360-delta, 600, 930+delta, 1080+delta, 1440)
@@ -278,10 +279,11 @@ def travel_period_measurements(name, output):
             eligible = {k for k in places if opening[k] & (1 << phase)}
             mask = sum(1 << k for k in eligible)
             size = len(eligible)
+            printed = sum(label_counts[k] for k in eligible)
             for minute in (limits[i], limits[i+1]-1):
                 row = re.fullmatch(
                     rf"Travel period actor {actor} season {season} phase {phase} minute {minute} "
-                    rf"visits {size} scenes {mask} menus (\d+) cancelled (\d+) offered (\d+) route((?: \d+)+)",
+                    rf"visits {size} scenes {mask} menus (\d+) cancelled (\d+) offered (\d+) labels {printed} route((?: \d+)+)",
                     next(lines, ""))
                 require(row, f"Missing or incorrect travel boundary for season {season} minute {minute} in {name}")
                 draws, skipped, shown = map(int, row.groups()[:3])
@@ -294,10 +296,12 @@ def travel_period_measurements(name, output):
                 cancelled += skipped
                 options += shown
                 trips += size
+                labels += printed
                 pools += route.count(36)
     require(not next(lines, None), f"Extra travel records in {name}")
     return {"lessons": 14, "period_edges": 84, "round_trips": trips, "menu_draws": menus,
-            "cancelled_menus": cancelled, "offered_places": options, "pool_visits": pools}
+            "cancelled_menus": cancelled, "offered_places": options, "pool_visits": pools,
+            "destination_labels": labels}
 
 
 def tour_visits(name, lines, actor, returning=False):
@@ -551,12 +555,12 @@ def gift_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-outing-gifts" for a in actors}, f"Unexpected gift test {name}")
     actor = actors.index(name.split("-")[1])
-    scene, caller, entry, categories, initial, unit, room = (
-        (12, "89b85", "12c61", (7, 11), 107, (112, 117), (112, 117)),
-        (19, "67dd2", "136a7", (3, 5), 120, (160, 157), (160, 157)),
-        (3, "63cfb", "13281", (1, 2), 97, (50, 49), (60, 61)),
-        (16, "67f0b", "13ced", (6, 5), 92, (133, 132), (133, 132)),
-        (11, "67d04", "137f4", (7, 11), 102, (109, 108), (109, 108)),
+    scene, caller, entry, categories, initial, unit = (
+        (12, "89b85", "12c61", (7, 11), 107, (112, 117)),
+        (19, "67dd2", "136a7", (3, 5), 120, (160, 157)),
+        (3, "63cfb", "13281", (1, 2), 97, (50, 49)),
+        (16, "67f0b", "13ced", (6, 5), 92, (133, 132)),
+        (11, "67d04", "137f4", (7, 11), 102, (109, 108)),
     )[actor]
     who = actors[actor].title()
     prefixes = ("Room effects ", "Gift draw ", "Input outing count ", "Away scene ",
@@ -585,7 +589,11 @@ def gift_measurements(name, output):
             take(f"Actor {actor} scene {scene} draw {draw} answer {answer}")
         take(f"Gift draw {draw} answer {answer} editors {editors} choices {options} "
              f"linked {linked} returns 1 item {item}")
-    for choice, item in enumerate((None, *room)):
+    # The script test requests the first eligible item. In the actual room,
+    # selecting sign text consumes draws before the school gift is selected.
+    eligible = ((50, 52, 53, 57, 58, 60), (49, 51, 54, 55, 59, 61)) if actor == 2 else ((unit[0],), (unit[1],))
+    deliveries = []
+    for choice in range(3):
         take(rf"Input outing count 19 clock \d+ interval 5 places {1 << scene}")
         if choice:
             for i, category in enumerate(categories):
@@ -596,7 +604,9 @@ def gift_measurements(name, output):
             take(r"After answer 0 saved meter 18 interval 5 home ASC [1-9]\d*")
             continue
         take("DOKODEMO_NULL_PCM_V1")
-        take(f"Opened slot 1 gift {item} rows 2")
+        item = int(take(r"Opened slot 1 gift ([1-9]\d*) rows 2")[1])
+        require(item in eligible[choice-1], f"Ineligible gift for answer {choice} in {name}")
+        deliveries.append(item)
         place = "Trip" if actor else "Roof"
         take(f"{place} {caller} to {entry} answer {choice} switches 6 panels 6 "
              "visitor commands 9 host reaction 87 cue 1 home 1")
@@ -610,7 +620,8 @@ def gift_measurements(name, output):
     require(next(lines, None) is None, "Duplicate outing observations")
     return {"script_cases": len(cases), "linked_paths": sum(bool(c[4]) for c in cases),
             "cancelled_lessons": 1, "deliveries": 2, "visitor_commands": 18, "speaker_panels": 12,
-            "two_note_frames": 50416, "cold_visits": 2}
+            "two_note_frames": 50416, "cold_visits": 2,
+            "first_gift": deliveries[0], "second_gift": deliveries[1]}
 
 
 def meeting_measurements(name, output):
@@ -914,6 +925,25 @@ def shadow_measurements(output):
             "invalid_records": 3, "depth_patterns": 16, "repeat_casts": 257, "background_frames": 18}
 
 
+def destination_sign_measurements(output):
+    rows = [line for line in output.splitlines() if line.startswith("Travel signs ")]
+    panels = (6, 8, 3, 4, 4, 8, 7, 5, 5, 7, 3, 3, 5, 6, 4, 8, 6, 5, 3)
+    letters = {2: 4, 4: 8, 9: 7}
+    require(len(rows) == 57, "Missing destination sign observations")
+    visible = changed = 0
+    for i, line in enumerate(rows):
+        match = re.fullmatch(r"Travel signs resource=(\d+) boards=(\d+) letters=(\d+) visible=(\d+) changed=(\d+)", line)
+        require(match, "Missing travel sign fields")
+        model, whole, singles, drawn, diff = map(int, match.groups())
+        require(model == i+33 and whole == panels[i//3] and singles == letters.get(i//3+1, 0)
+                and 0 < drawn <= 3*480*272 and 0 < diff <= 3*480*272, "Incorrect sign coverage")
+        visible += drawn
+        changed += diff
+    return {"scenes": 19, "resources": len(rows), "boards": 3*sum(panels),
+            "letter_attachments": 3*sum(letters.values()), "views": 3*len(rows),
+            "drawn_pixels": visible, "changed_pixels": changed}
+
+
 def destination_shadow_measurements(output):
     rows = [line for line in output.splitlines() if line.startswith("Travel shadow ")]
     require(len(rows) == 285, "Missing traveller frames")
@@ -970,6 +1000,8 @@ def destination_object_measurements(output):
 
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name == "game-destination-signs":
+        return destination_sign_measurements(output)
     if name == "game-destination-shadows":
         return destination_shadow_measurements(output)
     if name == "game-destination-objects":

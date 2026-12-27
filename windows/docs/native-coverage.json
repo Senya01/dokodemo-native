@@ -206,10 +206,11 @@
           "id": "gfx-destinations",
           "status": "basic",
           "title": "Other game scenes",
-          "detail": "19 destinations use 57 scene registrations. The lighting check draws both ends of each period across seven seasonal tracks. Visit checks learning a new place, travelling there, saving and returning after a restart for each companion.",
+          "detail": "19 destinations use 57 scene registrations. Their 357 sign markers support whole strings and individual letters. The lighting check draws both ends of each period across seven seasonal tracks. Visit checks learning a new place, travelling there, saving and returning after a restart for each companion.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_scene_models.cpp",
+            "src/gameplay/roof_signs.cpp",
             "src/gameplay/roof_scene.cpp",
             "src/gameplay/post_profile.cpp"
           ]
