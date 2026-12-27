@@ -87,6 +87,15 @@ struct RoomTalkOpcodeTests {
             throw std::runtime_error("Missing retry word local");
         return unsigned(talk.locals_[0].data);
     }
+    static std::string Literal(const RoomTalkState& talk,unsigned root,unsigned pc) {
+        const auto& code=talk.code_.at(root);
+        if(pc<root || code.at(pc-root)!=0x8e) throw std::runtime_error("Expected script literal");
+        const auto first=code.begin()+(pc-root)+1;
+        const auto end=std::find(first,code.end(),0);
+        if(end==first || end==code.end() || std::find(first,end,0x14)!=end ||
+           std::find(first,end,0x17)!=end) throw std::runtime_error("Expected plain script text");
+        return std::string(first,end);
+    }
     static talk_sweep::Speech ReadSpeech(const RoomTalkState& talk) {
         return {talk.suffix_,talk.suffix_nil_,talk.pool_,talk.phrase_lists_};
     }
@@ -1463,6 +1472,9 @@ talk_sweep::Pause talk_sweep::Observe(const gameplay::RoomTalkState& talk) {
 }
 unsigned talk_sweep::RetryRow(const gameplay::RoomTalkState& talk) {
     return gameplay::RoomTalkOpcodeTests::RetryRow(talk);
+}
+std::string talk_sweep::Literal(const gameplay::RoomTalkState& talk,unsigned root,unsigned pc) {
+    return gameplay::RoomTalkOpcodeTests::Literal(talk,root,pc);
 }
 talk_sweep::Speech talk_sweep::ReadSpeech(const gameplay::RoomTalkState& talk) {
     return gameplay::RoomTalkOpcodeTests::ReadSpeech(talk);

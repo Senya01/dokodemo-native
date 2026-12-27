@@ -2539,6 +2539,12 @@ def dialogue_measurements(name, output):
                         f"Incomplete monthly ranking for profile {gender} in {name}")
                 extra = {"ranking_profiles": 2, "ranking_lessons": 80, "ranking_runs": 204,
                          "ranking_appearances": 120, "ranking_answers": 324}
+                for month in range(1, 13):
+                    count = 4 if 6 <= month <= 8 else 5
+                    require(next(lines, "") == (
+                        f"Season month {month} phrases {count} answers {2*count} returned {2*count}"),
+                        f"Missing or incomplete seasonal visit for month {month} in {name}")
+                extra.update(season_months=12, season_phrases=14, season_answers=114, season_returns=114)
             elif actor == 4:
                 # The second invitation uses the first match's new move before
                 # the repeated name is rejected. Each pair owns one vocabulary.

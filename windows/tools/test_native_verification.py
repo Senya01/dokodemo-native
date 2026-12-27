@@ -3716,7 +3716,13 @@ class DialogueTests(unittest.TestCase):
             elif actor == 2:
                 rankings = [f"Monthly ranking profile {gender} lessons 40 runs 102 player 60 answers 162 "
                             "places 32767 returned 102" for gender in (0, 1)]
-                log = "\n".join([*rankings, log])
+                months = [f"Season month {m} phrases {n} answers {2*n} returned {2*n}"
+                          for m, n in enumerate((5, 5, 5, 5, 5, 4, 4, 4, 5, 5, 5, 5), 1)]
+                log = "\n".join([*rankings, *months, log])
+                expected.update(season_months=12, season_phrases=14, season_answers=114, season_returns=114)
+                self.reject_changes(name, log, (months[11], months[0]), (months[3], ""),
+                                    ("month 7 phrases 4", "month 7 phrases 5"),
+                                    ("answers 8 returned 8", "answers 8 returned 7"))
                 expected.update(ranking_profiles=2, ranking_lessons=80, ranking_runs=204, ranking_appearances=120,
                                 ranking_answers=324)
                 self.reject_changes(name, log, (rankings[0], rankings[1]), ("player 60", "player 59"),

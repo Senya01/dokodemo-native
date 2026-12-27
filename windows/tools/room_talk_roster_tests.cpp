@@ -219,6 +219,31 @@ struct SuffixProbe {
     }
 };
 
+// Select only explicitly named random requests. Word lookups, actor
+// requests, follow-up questions and the return still go through RunPath.
+struct TopicProbe {
+    struct Draw { unsigned bound,value,used{}; };
+    std::map<unsigned,Draw> draws;
+    std::map<unsigned,std::string> messages;
+
+    void Pick(const gameplay::RoomTalkState& talk,unsigned bound,unsigned& value) {
+        const auto pause=talk_sweep::Observe(talk);
+        const auto target=draws.find(pause.resume);
+        if(target==draws.end()) return;
+        auto& draw=target->second;
+        Check(pause.kind==talk_sweep::Kind::draw && draw.bound==bound &&
+              draw.value<bound && !draw.used,"Unexpected profile question draw");
+        ++draw.used;
+        value=draw.value;
+    }
+
+    void Expect(unsigned pc,const std::string& phrase) const {
+        const auto line=messages.find(pc);
+        Check(line!=messages.end() && !phrase.empty() &&
+              line->second.find(phrase)!=std::string::npos,"Wrong profile question substitution");
+    }
+};
+
 struct ReturnedVisit {
     gameplay::RoomTalkState talk;
     gameplay::ColdRoomActor body;
@@ -226,7 +251,8 @@ struct ReturnedVisit {
 void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
              const recovered::PackageView& font,unsigned species,unsigned count,
              unsigned rank,unsigned selected,Paths& paths,Answers prefix,Counts& counts,
-             const gameplay::RoomEventSelection* visit=nullptr,ReturnedVisit* next=nullptr) {
+             const gameplay::RoomEventSelection* visit=nullptr,ReturnedVisit* next=nullptr,
+             TopicProbe* probe=nullptr) {
     ++counts.runs;
     const auto visit_log=counts.catalog_outcomes.empty() ? nullptr : talk_sweep::Track(talk,true);
     unsigned message=0,lines=0,editors=0,action=0,previous_buttons=0;
@@ -259,9 +285,10 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
         for (unsigned tick=0;tick<12000 && !talk.finished();++tick) {
             if (const auto request=talk.random_requested()) {
                 Check(!first_draw || *request==count,"Fallback selected from unexpected roster");
-                const auto pick=first_draw ? rank :
+                auto pick=first_draw ? rank :
                     (paths.draws==Draws::seeded && *request ? sample.NextC3234()%*request : 0u);
                 first_draw=false;
+                if(probe) probe->Pick(talk,*request,pick);
                 suffix.Draw(talk,pick);
                 talk.SupplyRandom(pick);
             }
@@ -307,6 +334,7 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             if (talk.message_pc()!=message) {
                 message=talk.message_pc();
                 ++lines;
+                if(probe && message) probe->messages[message]=talk.text();
                 suffix.Message(talk,message);
                 if (paths.catalog && species==3 && selected==0x5705c && message==0x5726d)
                     Check(talk.text().find("Na\x82\xe8\x82\xf1")!=std::string::npos,"Wrong INU address shown");
@@ -454,6 +482,8 @@ void CheckToroEndings(const gameplay::RoomTalkState& base,const gameplay::ColdRo
              <<" cancel "<<counts.suffix_cancels<<" retry "<<counts.suffix_retries
              <<" returned "<<counts.direct<<'\n';
 }
+
+#include "room_profile_question_test.inc"
 
 // These two entries compare the day counter before reading elapsed time
 // from the adoption clock. Use independent copies of the untouched room.
@@ -1115,6 +1145,13 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             initialize(other,body,2,12);
             CheckMonthlyRanking(other,body,font,1,seen);
             profile.gender=0;
+            for(unsigned month=1;month<=12;++month) {
+                profile.adopted_at[5]=month;
+                auto state=std::make_unique<ReturnedVisit>();
+                initialize(state->talk,state->body,2,12);
+                CheckSeasonQuestion(state->talk,state->body,font,month,seen);
+            }
+            profile.adopted_at[5]=11;
         }
         if(species==1) CheckBulletins(base,base_actor,font,dir,seen);
         CheckInvitations(base,base_actor,font,species,seen);

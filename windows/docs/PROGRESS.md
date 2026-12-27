@@ -2069,3 +2069,7 @@ The five first-day dictionaries gave 111 complete questions and 59 scripted alte
 For each companion, a local visitor leaves after two interviews. The player supplies one new name through the free lesson, then a second. Each successful lesson returns to the room before the next test. In a copy of that state the category question works with a single name. The odd-one-out question initially has too few names and follows its alternate route. With the second name it offers the two learned names and an unrelated word.
 
 Each actor supplies 16 lesson responses and 27 quiz responses across the snapshots. The test checks the menu text in all three orders, each right and wrong answer, the usage counts in rows 163 and 164 and the return to the guest menu. The one incomplete quiz also counts the first name it used. It is separate from the 27 questions.
+
+## Usagi across the twelve months
+
+The ordinary room dispatcher selects entry 384 for a resident adopted on the nineteenth of each month. The fixture supplies a calendar minute to the room and observes the actual bounded request. It checks five lines from September through February, five from March through May and four from June through August. The selected literal must occur in the displayed question. Both controller answers reach the last line and return in all 114 visits. Each switch has a final default outside its random range. Those defaults get no credit.
