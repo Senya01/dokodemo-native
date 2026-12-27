@@ -229,5 +229,16 @@
     "program": "post-profile-tests.exe",
     "metric": "seat_changes",
     "minimum": 4
+  },
+  "GAME79": {
+    "title": "Mark the local player",
+    "scope": "Both sides draw their own marker from the local seat plus one. The test compares the board against the expected roster for both seat orders.",
+    "source": "src/gameplay/room_shiritori_board.cpp",
+    "function": "ShiritoriBoard::Draw",
+    "expression": "!scene_.Draw(5,{{5,int(local_+1)}},vram,offset)",
+    "test": "game-shiritori-board",
+    "program": "post-profile-tests.exe",
+    "metric": "boards",
+    "minimum": 2
   }
 }
