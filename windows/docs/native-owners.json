@@ -472,6 +472,17 @@
     "metric": "seat_changes",
     "minimum": 4
   },
+  "GAME78": {
+    "title": "Enable the room menu",
+    "scope": "The input gate checks the active room's permission on a fresh press. The test checks two independent rooms, a held button and permission changes during a menu.",
+    "source": "src/gameplay/room_input_gate.cpp",
+    "function": "RoomInputGate::Step",
+    "expression": "if ((pressed & right) && menu_enabled_)",
+    "test": "room_input_gate",
+    "program": "room_input_gate-tests.exe",
+    "metric": "independent_rooms",
+    "minimum": 2
+  },
   "GAME79": {
     "title": "Mark the local player",
     "scope": "Both sides draw their own marker from the local seat plus one. The test compares the board against the expected roster for both seat orders.",
