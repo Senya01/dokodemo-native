@@ -15,7 +15,8 @@ class RoomItemPlacement {
 public:
     bool Load(const std::filesystem::path& directory, unsigned item_id,
               recovered::RngNativeOwner& rng, std::string& error);
-    bool LoadSaved(const std::filesystem::path& directory,unsigned item,unsigned selector,int x,std::string& error);
+    bool LoadSaved(const std::filesystem::path& directory,unsigned item,unsigned selector,int x,
+                   std::string& error,unsigned property=0,bool occupied=true);
     void Move(int x) { x_ = x; }
     void Clear() { *this = {}; }
     bool Draw(const RoomMesh& room, const std::vector<std::pair<unsigned,uint32_t>>& clips,
@@ -33,6 +34,6 @@ private:
     unsigned selector_ = 0;
     unsigned layout_index_ = 0;
     int x_ = 0;
-    uint32_t clip_time_ = 0;
+    std::vector<std::pair<unsigned,std::uint32_t>> motions_;
 };
 } // namespace dokodemo::gameplay

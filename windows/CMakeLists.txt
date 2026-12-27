@@ -170,6 +170,8 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --room-curves)
         add_test(NAME game-diary-pages COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --diary-pages)
+        add_test(NAME game-gift-motion COMMAND post-profile-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --gift-motion)
         add_test(NAME game-gift-catalogue COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --gift-catalogue)
         add_test(NAME game-room-menu-matrix COMMAND post-profile-tests

@@ -861,3 +861,17 @@ from ASC 309, 445, 444 and 39 have no bank entry. They reach the mixer at the
 expected step and gain, leave the effect queue empty and keep the music
 queue alive. This checks how a missing sample behaves in the game. It does
 not measure a physical playback device.
+
+## Placed items with two motions
+
+The inventory loader now binds both motions of items 113, 114, 165 and 169.
+The first track lasts 90 updates. The second runs for 19,000, 180,000,
+175,000 or 165,000 updates respectively. The last sample belongs to the
+current cycle. Each clock advances once after the scene has been drawn,
+including the shadow redraw.
+
+`game-gift-motion` checks twelve samples per item against direct draws
+from the game data, including each endpoint and its neighbour. Removing
+either track changes the picture. The same test closes the active stay,
+checks the static item in the empty room and binds both tracks afresh.
+The catalogue test covers the remaining items and their available clips.

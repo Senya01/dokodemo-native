@@ -616,6 +616,7 @@
           "tests": [
             "game-inventory-actions",
             "game-gift-catalogue",
+            "game-gift-motion",
             "game-toro-outing-gifts",
             "game-robo-outing-gifts",
             "game-usagi-outing-gifts",

@@ -10,7 +10,7 @@ class RoomCalendarItems;
 class RoomSceneModels {
 public:
     bool Bind(const std::filesystem::path& directory, RoomCalendarItems& calendar,
-              RoomSceneRows& scene, RoomInventory& inventory, std::string& error);
+              RoomSceneRows& scene, RoomInventory& inventory, std::string& error, bool occupied=true);
     bool PlaceGift(const std::filesystem::path& media, RoomCalendarItems& calendar, RoomInventory& inventory,
                    int slot, recovered::RngNativeOwner& rng, std::string& error);
     bool StoreGift(RoomCalendarItems& calendar, RoomInventory& inventory, int slot, std::string& error);
@@ -33,6 +33,7 @@ private:
     std::array<Model,100> slots_{};
     std::filesystem::path directory_;
     bool bound_ = false;
+    bool occupied_ = true;
 
     int Free() const;
     int LoadModel(const std::array<uint32_t,10>& row);

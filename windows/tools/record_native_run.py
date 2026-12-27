@@ -1755,6 +1755,16 @@ def measurements(name, output):
         return ending_measurements(name, output)
     if name == "game-room-shadows":
         return shadow_measurements(output)
+    if name == "game-gift-motion":
+        periods = ((113, 19000), (114, 180000), (165, 175000), (169, 165000))
+        rows = [line for line in output.splitlines() if line.startswith("Gift motion ")]
+        require(len(rows) == len(periods), "Missing two-track item")
+        for (item, period), row in zip(periods, rows):
+            sample = re.fullmatch(rf"Gift motion item {item} period {period} samples 12 independent "
+                                  r"([1-9]\d*) ([1-9]\d*)", row)
+            require(sample and max(map(int, sample.groups())) <= 12 * 480 * 272,
+                    "Incorrect period or missing independent motion")
+        return {"moving_items": len(rows), "tracks": 2 * len(rows), "samples": 12 * len(rows)}
     if name == "game-gift-catalogue":
         rows = [line for line in output.splitlines() if line.startswith("Gift catalogue ")]
         require(rows == ["Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "

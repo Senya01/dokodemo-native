@@ -1362,6 +1362,18 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_motion_needs_both_clips_on_each_item(self):
+        name = "game-gift-motion"
+        rows = [f"Gift motion item {i} period {duration} samples 12 independent 400 21"
+                for i, duration in [(113, 19000), (114, 180000), (165, 175000), (169, 165000)]]
+        text = "\n".join(rows)
+        self.assertEqual(measurements(name, text), {"moving_items": 4, "tracks": 8, "samples": 48})
+        for bad in [text.replace(old, new, 1) for old, new in (("400", "0"), ("21", "0"), ("400", "8000000"),
+                    ("175000", "165000"), ("samples 12", "samples 11"), ("item 114", "item 113"))] + [
+                        "\n".join(rows[:-1]), "\n".join(reversed(rows)), text + "\n" + rows[-1]]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_catalogue_requires_every_position_and_rebind(self):
         name = "game-gift-catalogue"
         log = ("Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "

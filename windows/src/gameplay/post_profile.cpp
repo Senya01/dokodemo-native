@@ -384,7 +384,7 @@ struct PostProfile::Data {
 
     void BindHomeModels() {
         if (!profile) return;
-        if (!scene_models.Bind(media, calendar_items, scene_rows, inventory, error))
+        if (!scene_models.Bind(media, calendar_items, scene_rows, inventory, error, !actor_departed))
             throw std::runtime_error(error);
         RecordTable("home-model-rows", scene_rows.SaveTable(), {});
     }

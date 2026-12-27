@@ -64,7 +64,7 @@ bool RoomItemPlacement::Load(const std::filesystem::path& directory, unsigned it
 }
 
 bool RoomItemPlacement::LoadSaved(const std::filesystem::path& directory,unsigned item,unsigned selector,int x,
-                                  std::string& error) {
+                                  std::string& error,unsigned property,bool occupied) {
     if (selector>9) { error="Unsupported gift model attachment"; return false; }
     RoomMesh next;
     if (!next.Load(directory / ("gift-"+std::to_string(item)+".bin"),error)) return false;
@@ -72,7 +72,14 @@ bool RoomItemPlacement::LoadSaved(const std::filesystem::path& directory,unsigne
     selector_=selector;
     x_=x;
     item_id_=int(item);
-    clip_time_=0;
+    // 495FC registers up to three controllers. 49050 starts each ordinary
+    // motion independently when the companion still lives in this room.
+    motions_.clear();
+    if (occupied || property) {
+        const unsigned count=property ? 1u : 3u;
+        for (unsigned clip=0;clip<count;++clip)
+            if (mesh_.Duration(clip)) motions_.emplace_back(clip,0);
+    }
     return true;
 }
 
@@ -89,14 +96,11 @@ bool RoomItemPlacement::Draw(const RoomMesh& room, const std::vector<std::pair<u
         return false;
     for (unsigned row = 0; row < 4; ++row)
         basis[12+row] += basis[row] * float(x_);
-    const uint32_t duration = mesh_.Duration(0);
-    if (!duration)
-        return mesh_.Draw({}, basis, camera, vram, offset, lights);
-    return mesh_.Draw({{0,clip_time_}}, basis, camera, vram, offset, lights);
+    return mesh_.Draw(motions_, basis, camera, vram, offset, lights);
 }
 void RoomItemPlacement::Advance() {
-    if (item_id_ < 0) return;
-    if (const auto duration = mesh_.Duration(0))
-        clip_time_ = (clip_time_ + 160) % duration;
+    // 89BA8 compares before stepping. Keep the last pose for one draw.
+    for (auto& [clip,time] : motions_)
+        time = time >= mesh_.Duration(clip) ? 160u : time + 160u;
 }
 } // namespace dokodemo::gameplay

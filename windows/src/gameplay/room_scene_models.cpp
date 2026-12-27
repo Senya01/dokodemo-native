@@ -72,7 +72,7 @@ void RoomSceneModels::RegisterGift(RoomInventory& inventory,int slot) {
         model.inventory_slot=slot;
         std::string error;
         if (!model.gift.LoadSaved(directory_,item->id,Value(inventory.PlacementWord(slot,8)),
-                                  Value(inventory.PlacementWord(slot,9)),error))
+                                  Value(inventory.PlacementWord(slot,9)),error,Value(item->fields[3]),occupied_))
             throw std::runtime_error(error);
         slots_[index]=std::move(model);
     }
@@ -90,8 +90,9 @@ void RoomSceneModels::HideCalendar(RoomCalendarItems& calendar,int spot,bool mou
 }
 
 bool RoomSceneModels::Bind(const std::filesystem::path& directory, RoomCalendarItems& calendar,
-                            RoomSceneRows& scene, RoomInventory& inventory, std::string& error) try {
+                            RoomSceneRows& scene, RoomInventory& inventory, std::string& error, bool occupied) try {
     Clear();
+    occupied_=occupied;
     directory_=directory;
     for (auto& row:calendar.rows()) if (row[0]) row[7]=row[5];
     for (int slot=0;slot<RoomInventory::slot_count;++slot) {
