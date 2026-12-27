@@ -1282,6 +1282,19 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_catalogue_requires_every_position_and_rebind(self):
+        name = "game-gift-catalogue"
+        log = ("Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "
+               "calendar=19 visible=201")
+        result = measurements(name, log)
+        self.assertEqual((result["items"], result["placements"], result["clips"], result["restored"],
+                          result["stored"], result["calendar_overrides"], result["visible"]),
+                         (170, 201, 32, 201, 201, 19, 201))
+        for line in ["", log+"\n"+log] + [log.replace(token, token.split("=")[0]+"=0")
+                                          for token in log.split() if "=" in token]:
+            with self.subTest(line=line), self.assertRaises(ValueError):
+                measurements(name, line)
+
     def test_school_gifts_preserve_the_room_draw_across_processes(self):
         lines = ["Room effects 4 present, dual note 50416 frames matched before SE gain"]
         for draw in (0, 35, 70):
@@ -1305,14 +1318,31 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
                           f"After reward {item} meter 1 gift date 20261118 text lengths 12/48",
                           "Bag 2 row 0 gift 97 category 1", f"Bag 2 row 1 gift {item} category 1",
                           f"Restored gift {item} in slot 1 home ASC 373"])
+            for action, old, new in ((13, "a", "b"), (14, "b", "a")):
+                if item == 61:
+                    lines.append(f"Curtain actor 2 action {action} live 0 view {'c'*64} right 0 left 330")
+                lines.append(f"Souvenir actor 2 answer {answer} item {item} action {action} slot 1 "
+                             f"spot {10 if answer == 1 else 8} changed 330 saves 1 before {old*64} after {new*64}")
         lines.append("Usagi outing gift completed both answers, two cold inventory visits and one declined lesson")
         log = "\n".join(lines)
         name = "game-usagi-outing-gifts"
         result = measurements(name, log)
         self.assertEqual((result["script_cases"], result["linked_paths"], result["cold_visits"]), (6, 0, 2))
+        self.assertEqual((result["live_changes"], result["paired_side_views"]), (2, 2))
+        for twist in ("right 1 left 330", "right 0 left 331", "right 0 left 0"):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace("right 0 left 330", twist, 1))
+        with self.assertRaises(ValueError):
+            measurements(name, log.replace("c" * 64, "d" * 64, 1))
+
         def school_draw(a, b):
-            trial = log
+            trial = log if b == 61 else "\n".join(line for line in lines if not line.startswith("Curtain actor "))
+            spots = {49: 18, 50: 10, 51: 12, 52: 15, 53: 15, 54: 10, 55: 11,
+                     57: 16, 58: 16, 59: 17, 60: 10, 61: 8}
             for old, new in ((60, a), (61, b)):
+                for action in (13, 14):
+                    trial = trial.replace(f"item {old} action {action} slot 1 spot {spots[old]} ",
+                                          f"item {new} action {action} slot 1 spot {spots.get(new, 6)} ")
                 for label in ("gift", "reward"):
                     trial = trial.replace(f"{label} {old} ", f"{label} {new} ")
             return measurements(name, trial)
@@ -1361,6 +1391,9 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
                           f"After reward {item} meter 1 gift date 20261020 text lengths 8/48",
                           "Bag 2 row 0 gift 107 category 1", f"Bag 2 row 1 gift {item} category 1",
                           f"Restored gift {item} in slot 1 home ASC 371"])
+            for action, old, new in ((13, "a", "b"), (14, "b", "a")):
+                lines.append(f"Souvenir actor 0 answer {choice} item {item} action {action} slot 1 "
+                             f"spot {17 if choice == 1 else 6} changed 330 saves 1 before {old*64} after {new*64}")
         lines.append("Toro outing gift completed both answers, two cold inventory visits and one declined lesson")
         log = "\n".join(lines)
         name = "game-toro-outing-gifts"
@@ -1368,7 +1401,12 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
         seen = measurements(name, log)
         self.assertEqual((seen["delivery_events"], seen["delivery_renders"], seen["muted_renders"],
                           seen["second_note_tail"], seen["channel_reuses"]), (2, 10, 2, 1192, 8))
+        self.assertEqual((seen["souvenir_placements"], seen["souvenir_releases"], seen["model_saves"],
+                          seen["decorated_pixels"]), (2, 2, 4, 660))
         for before, after in (("ports 59 57", "ports 57 59"), ("settings 5", "settings 4"), ("bgm 0", "bgm 1"),
+                              ("spot 17", "spot 6"), ("action 13", "action 14"), ("slot 1 spot", "slot 0 spot"),
+                              ("item 117 action", "item 112 action"), ("330 saves", "331 saves"),
+                              ("a"*64, "b"*64), ("b"*64, "1"*64), ("330 saves", "130561 saves"),
                               ("ended 5", "ended 4"), ("muted 1", "muted 0"), ("reused 4", "reused 3"),
                               ("delivery event", "delivery controlled_overlap")):
             with self.assertRaises(ValueError):

@@ -10,7 +10,7 @@ struct ResumeDayRoom {
     int previous=-1, day=-1;
     using TripEvent = dokodemo::gameplay::RoomDepartureEvent;
     std::optional<TripEvent> destination;
-    std::vector<TripEvent> notebook_events;
+    std::vector<TripEvent> notebook_events, inventory_actions;
     std::vector<std::vector<std::uint8_t>> calendar_diaries;
 
     ResumeDayRoom(const std::filesystem::path& install, const dokodemo::gameplay::RetailUtilityContents& saved,
@@ -29,6 +29,7 @@ struct ResumeDayRoom {
                 const auto& row=event.text.at(0);
                 calendar_diaries.emplace_back(row.begin(),row.end());
             }
+            if(name=="inventory-action-applied") inventory_actions.push_back(event);
             if(name=="selected") destination=event;
             if(name=="notebook-open" || name=="notebook-return") notebook_events.push_back(event);
             if (name=="named-contact-rejected") {

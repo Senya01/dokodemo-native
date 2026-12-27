@@ -1,0 +1,281 @@
+// Isolate 3569 and the model manager. Delivery and the outing dialogue have
+// their own routes. No game session uses the candidate RNG seeds below.
+namespace gift_catalogue_checks {
+using namespace dokodemo::gameplay;
+using dokodemo::recovered::RngNativeOwner;
+using Bytes = std::vector<std::uint8_t>;
+using Path = std::filesystem::path;
+constexpr unsigned date = 0x261119;
+constexpr unsigned integer = 0x20000000u;
+
+Bytes ReadAsset(const Path& file) {
+    std::ifstream input(file,std::ios::binary);
+    if (!input) throw std::runtime_error("Missing gift asset " + file.filename().string());
+    return Bytes(std::istreambuf_iterator<char>(input),{});
+}
+
+unsigned Number(const Bytes& data,std::size_t offset,unsigned size) {
+    unsigned n=0;
+    for (unsigned i=0;i<size;++i) n |= unsigned(data.at(offset+i)) << (8*i);
+    return n;
+}
+
+void FillCatalogue(RoomInventory& inventory,const Path& media) {
+    // The verified ROT7 tail has 170 records, followed by the four-byte
+    // inline text fallback. Keep the two original template strings intact
+    // so the save comparison also covers variable-length CP932 storage.
+    const auto source=ReadAsset(media/"toro-outings.bin");
+    constexpr unsigned records_size=17226;
+    Require(source.size()>=records_size+8 && Number(source,0,4)==0x37544f52,"Expected ROT7 outing data");
+    auto at=source.size()-4-records_size;
+    Require(dokodemo::core::sha256_hex(source.data()+at,records_size)==
+            "f7638c1b55b1c0be1ef2ddd1f1a02b368df1b000b25f3480f7f7429fe0ecceb2",
+            "The original outing gift catalogue changed");
+    const auto text=[&](bool optional) {
+        const auto n=Number(source,at,2);
+        at+=2;
+        if (optional && n==0xffff) return std::string{};
+        Require(n<=512 && at+n<=source.size()-4,"Invalid outing gift string");
+        std::string value(reinterpret_cast<const char*>(source.data()+at),n);
+        at+=n;
+        return value;
+    };
+    for (int id=0;id<RoomInventory::slot_count;++id) {
+        const auto property=source.at(at+9);
+        at+=10;
+        auto name=text(false);
+        auto description=text(false);
+        text(true);
+        // Keep catalogue IDs distinct from the inventory slot on every route.
+        inventory.StoreOutingGift(RoomInventory::slot_count-1-id,unsigned(id),property,date,
+                                  std::move(name),std::move(description));
+    }
+    Require(at==source.size()-4 && inventory.count()==170,"Incomplete outing gift inventory");
+}
+
+struct Home {
+    RoomCalendarItems calendar;
+    RoomSceneRows scene;
+    RoomInventory inventory;
+    RoomSceneModels models;
+
+    void Load(const Path& assets) {
+        std::string error;
+        if (!calendar.Load(assets/"post-profile",error) || !inventory.Load(assets,error))
+            throw std::runtime_error(error);
+        Require(calendar.Update(date,date,0x800101)==4,"Unexpected November room decorations");
+        scene.Load(assets/"post-profile");
+    }
+
+    void Bind(const Path& media) {
+        std::string error;
+        if (!models.Bind(media,calendar,scene,inventory,error)) throw std::runtime_error(error);
+        Require(models.bound(),"Gift model manager failed to bind");
+    }
+
+    Bytes Save() const {
+        return EncodeKscSaveGraph({0x90000002u,{},{inventory.SaveTable(),scene.SaveTable()}});
+    }
+
+    void Restore(const Bytes& bytes) {
+        std::size_t used=0;
+        const auto root=DecodeKscSaveGraph(bytes.data(),bytes.size(),used);
+        Require(used==bytes.size() && root.children.size()==2,"Invalid gift save graph extent");
+        inventory.RestoreSaveTable(root.children.at(0));
+        scene.RestoreSaveTable(root.children.at(1));
+        Require(Save()==bytes,"Gift or scene rows changed during the save round trip");
+    }
+};
+
+struct Trial {
+    unsigned seed;
+    std::uint64_t next_state;
+    unsigned x;
+};
+
+Trial Select(unsigned item,unsigned index,unsigned count,unsigned width,unsigned half_span) {
+    // The room starts with no placed inventory. With one or two eligible
+    // spots, the first draw is consumed and only the second breaks a tie.
+    // The second draw is even at 65536 and odd at zero. Consecutive
+    // initializer values can yield the same tie decision for many rows.
+    const unsigned seed=count==1?item:(index==0?65536u:0u);
+    RngNativeOwner reference;
+    reference.ApplyInitializerTimeT32(seed,1,"Catalogue reference");
+    reference.NextC3234();
+    if (count==2) Require(reference.NextC3234()%2==index,"Wrong tie selection");
+    const int left=1+int(reference.NextC3234()%20);
+    const int right=1+int(reference.NextC3234()%20);
+    const int slack=2*int(half_span)-int(width);
+    const int x=-int(half_span)+int(width)/2+slack*left/(left+right);
+    return {seed,reference.Snapshot().seed,integer|(unsigned(x)&0x0fffffffu)};
+}
+
+void CheckOwners(const Home& home,const Home& source,int slot,unsigned handle,unsigned spot,
+                 unsigned selector,unsigned x) {
+    std::set<unsigned> live;
+    const auto claim=[&](unsigned word) {
+        Require(word>=integer && word<integer+100 && live.insert(word).second,
+                "Invalid or shared room model handle");
+    };
+    if (handle) claim(handle);
+    Require(home.inventory.count()==170,"Gift inventory lost an item");
+    for (int i=0;i<RoomInventory::slot_count;++i) {
+        const auto* before=source.inventory.slot_item(i);
+        const auto* after=home.inventory.slot_item(i);
+        Require(before && after && before->id==after->id && after->slot==i &&
+                before->name==after->name && before->description==after->description,
+                "Placement changed a gift identity or string");
+        auto expected=before->fields;
+        if (i==slot) {
+            expected[6]=handle;
+            expected[7]=handle ? integer|spot : 0;
+            expected[8]=selector ? integer|selector : 0;
+            expected[9]=handle ? x : integer;
+        }
+        Require(after->fields==expected && after->category==(i==slot && handle ? 0 : 1),
+                "Incorrect inventory position, category or neighbouring row");
+    }
+    const auto rows=[&](const auto& current,const auto& original,bool calendar) {
+        for (std::size_t i=0;i<current.size();++i) {
+            auto expected=original[i];
+            if (calendar && handle && spot>=6 && spot<=8 && expected[5]==(integer|spot)) expected[7]=0;
+            if (expected[7]) {
+                claim(current[i][6]);
+                expected[6]=current[i][6];
+            }
+            Require(current[i]==expected,"Gift displaced an unrelated model or lost a calendar item");
+        }
+    };
+    rows(home.calendar.rows(),source.calendar.rows(),true);
+    rows(home.scene.rows(),source.scene.rows(),false);
+}
+} // namespace gift_catalogue_checks
+
+int CheckGiftCatalogue(const std::filesystem::path& game) {
+    using namespace gift_catalogue_checks;
+    const auto assets=game/"assets/game", media=assets/"post-profile";
+    auto source=std::make_unique<Home>();
+    source->Load(assets);
+    FillCatalogue(source->inventory,media);
+    RngNativeOwner scene_rng;
+    scene_rng.ApplyInitializerTimeT32(0,1,"Catalogue room decorations");
+    const auto minute=dokodemo::recovered::CalendarScalar7C660(
+        dokodemo::recovered::CalendarRecord689B8({2026,11,19,11,32}));
+    source->scene.Update(int((minute/1440+5)%7),date,scene_rng);
+    Require(std::any_of(source->scene.rows().begin(),source->scene.rows().end(),
+            [](const auto& row){return row[7]==(integer|19);}),"Missing independent room decoration");
+
+    RoomMesh room;
+    std::string error;
+    if (!room.Load(media/"bg_room.bin",error)) throw std::runtime_error(error);
+    constexpr float y=3.7320508f, x=y*272/480, z=10500.f/10300.f;
+    constexpr std::array<float,16> camera{x,0,0,0, 0,0,z,1, 0,y,0,0,
+                                         0,-980*y,4400*z-2080000.f/10300.f,4400};
+    const std::vector<std::pair<unsigned,std::uint32_t>> clips{{5,11*216000+32*3600},{21,0},{19,0}};
+    const auto lighting=room.Lighting(clips);
+    const Bytes empty(2*1024*1024);
+    Bytes initial,frame;
+    const auto draw=[&](const Home& home,Bytes& pixels) {
+        pixels=empty;
+        Require(home.models.DrawGifts(room,clips,camera,pixels,0,&lighting),"Gift draw failed");
+    };
+
+    // The mask table includes 38 non-inventory definitions. Pin both the
+    // layout data and the RSM1 sequence in numeric ID order to catch swaps.
+    const auto masks=ReadAsset(media/"gift-placement-masks.bin");
+    Require(masks.size()==208*4 && std::all_of(masks.begin()+170*4,masks.end(),
+            [](std::uint8_t b){return b==0;}),"Invalid gift placement mask extent");
+    dokodemo::core::Sha256 layouts,models;
+    layouts.update(masks.data(),masks.size());
+    unsigned items=0,placements=0,motions=0,restored=0,stored=0,hidden=0,visible=0;
+    for (unsigned id=0;id<170;++id) {
+        const auto prefix="gift-"+std::to_string(id);
+        const auto raw=ReadAsset(media/(prefix+".layout"));
+        const auto mesh=ReadAsset(media/(prefix+".bin"));
+        layouts.update(raw.data(),raw.size());
+        models.update(mesh.data(),mesh.size());
+        Require(Number(mesh,0,4)==0x314d5352 && Number(mesh,4,4)<=3,"Invalid gift model header");
+        const auto motion_count=Number(mesh,4,4);
+        motions+=motion_count;
+        const auto width=Number(raw,2,2), count=Number(raw,4,2);
+        Require(Number(raw,0,2)==id && width && (count==1 || count==2) && raw.size()==6+4*count,
+                "Invalid gift placement record");
+        const auto mask=Number(masks,4*id,4);
+        unsigned index=0;
+        for (unsigned spot=0;spot<20;++spot) {
+            if (!(mask&(1u<<spot))) continue;
+            try {
+                // Derive expectations directly from the packed bytes. PlaceGift
+                // independently runs the game's ReadGiftPlacementLayout path.
+                Require(index<count,"More room spots than authored positions");
+                const auto selector=Number(raw,6+4*index,2), half=Number(raw,8+4*index,2);
+                Require(selector<=9 && width<=2*half,"Invalid room gift attachment or interval");
+                const auto trial=Select(id,index,count,width,half);
+                const int slot=RoomInventory::slot_count-1-int(id);
+                auto live=std::make_unique<Home>(*source);
+                live->Bind(media);
+                unsigned next=integer;
+                for (const auto& row:live->calendar.rows()) if (row[7]) ++next;
+                for (const auto& row:live->scene.rows()) if (row[7]) ++next;
+                for (const auto& row:live->calendar.rows()) {
+                    if (row[7]==(integer|spot) && spot>=6 && spot<=8) {
+                        next=row[6]; // HideCalendar frees this slot before registration.
+                        ++hidden;
+                        break;
+                    }
+                }
+                const auto place=[&](Home& home,unsigned handle) {
+                    RngNativeOwner rng;
+                    rng.ApplyInitializerTimeT32(trial.seed,1,"Catalogue empty spot");
+                    if (!home.models.PlaceGift(media,home.calendar,home.inventory,slot,rng,error))
+                        throw std::runtime_error(error);
+                    Require(rng.Snapshot().seed==trial.next_state,"Wrong placement RNG draw count");
+                    CheckOwners(home,*source,slot,handle,spot,selector,trial.x);
+                };
+                place(*live,next);
+                draw(*live,initial);
+                if (initial!=empty) ++visible;
+                if (motion_count) {
+                    live->models.AdvanceGifts();
+                    draw(*live,frame);
+                }
+                ++placements;
+
+                auto again=std::make_unique<Home>();
+                again->Load(assets);
+                again->Restore(live->Save());
+                again->Bind(media);
+                // 39BD binds inventory before the calendar and scene models.
+                // Integer zero is the first model handle. NIL means no model.
+                CheckOwners(*again,*source,slot,integer,spot,selector,trial.x);
+                draw(*again,frame);
+                Require(frame==initial,"Rebinding changed the gift's initial draw");
+                ++restored;
+                if (!again->models.StoreGift(again->calendar,again->inventory,slot,error))
+                    throw std::runtime_error(error);
+                // 3405 clears the spot and displacement but keeps the selector.
+                CheckOwners(*again,*source,slot,0,spot,selector,trial.x);
+                draw(*again,frame);
+                Require(frame==empty,"A stored gift was still drawn");
+                place(*again,integer); // Registration must reclaim the released slot.
+                ++stored;
+                ++index;
+            } catch (const std::exception& ex) {
+                throw std::runtime_error(prefix+" spot "+std::to_string(spot)+" failed. "+ex.what());
+            }
+        }
+        Require(index==count && mask<(1u<<20),"Gift mask disagrees with the stored positions");
+        ++items;
+    }
+    Require(dokodemo::core::hex_digest(layouts.digest())==
+            "6d9ac46a4bbaa515645775582e73be587bdb9fff405eb0408441053e4febc912",
+            "Gift masks or placement records changed");
+    Require(dokodemo::core::hex_digest(models.digest())==
+            "6bc70797e858d7ee5d8c46c3c7b0dd5fdc33a6c9643e6ff47c29b8972e74fb6f",
+            "Gift models or BOOT motion order changed");
+    Require(items==170 && placements==201 && motions==32 && restored==201 && stored==201 &&
+            hidden==19 && visible==201,"Incomplete room gift placement coverage");
+    std::cout << "Gift catalogue items=" << items << " placements=" << placements << " clips=" << motions
+              << " restored=" << restored << " stored=" << stored << " calendar=" << hidden << " visible=" << visible << '\n';
+    return 0;
+}

@@ -5,6 +5,9 @@
 #include "room_greeting_check.h"
 #include "gameplay/post_profile.h"
 #include "gameplay/room_shadows.h"
+#include "gameplay/room_calendar_items.h"
+#include "gameplay/room_scene_rows.h"
+#include "gameplay/room_scene_models.h"
 #include "gameplay/room_credits.h"
 #include "gameplay/roof_signs.h"
 #include "gameplay/pokepi_raster.h"
@@ -46,6 +49,8 @@
 #include <sstream>
 #include <stdexcept>
 #include <utility>
+#include <iterator>
+#include <string>
 #include <vector>
 
 using dokodemo::gameplay::PostProfile;
@@ -2110,8 +2115,11 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_card_diary_test.inc"
 #include "room_menu_matrix_test.inc"
 #include "room_diary_pages_test.inc"
+#include "room_catalogue_placement_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==3 && std::string_view(argv[2])=="--gift-catalogue")
+        return CheckGiftCatalogue(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--diary-pages")
         return diary_pages::Test(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--room-menu-matrix")
@@ -2186,6 +2194,10 @@ int main(int argc, char **argv) try {
         return CheckAwayTimer(argv[1],argv[3],std::stoul(argv[4]),true);
     if(argc==5 && std::string_view(argv[2])=="--session-away-delivery")
         return CheckAwayTimer(argv[1],argv[3],std::stoul(argv[4]),false);
+    if(argc==5 && std::string_view(argv[2])=="--session-away-place")
+        return CheckSouvenir(argv[1],argv[3],std::stoul(argv[4]),false);
+    if(argc==5 && std::string_view(argv[2])=="--session-away-store")
+        return CheckSouvenir(argv[1],argv[3],std::stoul(argv[4]),true);
     if(argc==5 && std::string_view(argv[2])=="--session-away-cold")
         return CheckAwayLoad(argv[1],argv[3],std::stoul(argv[4]));
     if (argc==3 && std::string_view(argv[2])=="--timed-actions") {

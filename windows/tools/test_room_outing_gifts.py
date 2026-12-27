@@ -80,6 +80,16 @@ def main():
                 cold = install(f"cold-{choice}")
                 run(room, cold, "--session-away-cold", copy, choice)
                 require(not (cold / "savedata").exists(), "Viewing the inventory wrote a new slot")
+                placed = install(f"placed-{choice}")
+                run(room, placed, "--session-away-place", copy, choice)
+                active, donor2, attached = copy_slot(placed, root / f"model-{choice}" / SLOT)
+                require(attached != receipt, "Placing the souvenir did not save its model")
+                stored = install(f"stored-{choice}")
+                run(room, stored, "--session-away-store", donor2, choice)
+                require(attached == snapshot(active) == snapshot(donor2), "Storing changed the mounted source")
+                restored = snapshot(stored / "savedata" / SLOT)
+                require(restored.keys() == receipt.keys() and restored != attached,
+                        "Storing the souvenir did not update a complete slot")
             require(receipt == snapshot(saved) == snapshot(copy), "An outing save changed on reload")
     who = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")[args.actor]
     print(f"{who} outing gift completed both answers, two cold inventory visits and one declined lesson")

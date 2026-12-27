@@ -789,3 +789,24 @@ The last room transition used to replace a live music fade four updates after it
 The audio frame check replays the handoff at all five music settings, both before and after the room loop wraps. Four ramps finish before the score and the zero setting is silent. The check compares both channels of every one of the 9,416,482 frames of the final song at each level, including the last sample, then checks that the track stops.
 
 A second path uses System to save, then return to the title. The room hands off its final audio request before releasing the scene. The test checks the normal save leaves the room bank playing, compares its closing 39,730 frames with the source at the current cursor and checks nine quiet updates before bank 0 starts on update 37. The existing replacement test still checks inheritance of the muted setting. These observations use the null output only.
+
+## Decorating the room with outing rewards
+
+The Windows package used to carry 25 gift layouts. A reward could already be
+in the bag when placing it hit a missing layout. The packer now reads all 170
+gift records, their meshes and the permitted room positions from the local disc.
+The catalogue test exercises 201 item and position combinations. Each must draw
+with an isolated camera, survive a graph round trip and release the model when
+stored. The test also checks 19 overlaps with calendar decorations.
+
+The five outing gift checks follow two reward decisions per companion. Ten
+placements and ten removals go through the bag and System save. The checks
+read the six files in another process and compare the room images before and
+after removing each item. One school reward can be curtain 61. In that case
+Usagi stands to the right, with the entire curtain outside the camera view.
+The live image must stay identical. A separate pair of wide views renders
+the same two restored inventories over a shared depth-tested background.
+Only the view to the left may change, inside the projected curtain bounds.
+
+These checks cover room placement and storage. The full range of interactions,
+alternate animation clips and reflective materials remains open.

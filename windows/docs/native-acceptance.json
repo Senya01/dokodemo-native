@@ -612,9 +612,10 @@
             "room-trade-mark",
             "room-outing"
           ],
-          "expect": "Check placement, storage, both discard answers, marking and filtering. At each companion's first destination, decline a lesson or choose a gift. Check the visitor, trip home and both items after restarting.",
+          "expect": "Check placement and storage for the full gift catalogue, both discard answers, marking and filtering. At each companion's first destination, decline a lesson or choose a gift. Check the visitor, trip home, bag and room after placing and storing each reward across restarts.",
           "tests": [
             "game-inventory-actions",
+            "game-gift-catalogue",
             "game-toro-outing-gifts",
             "game-robo-outing-gifts",
             "game-usagi-outing-gifts",

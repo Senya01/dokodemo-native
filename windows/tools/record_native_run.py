@@ -594,7 +594,7 @@ def gift_measurements(name, output):
     prefixes = ("Room effects ", "Gift draw ", "Input outing count ", "Away scene ",
                 "Learned ", "Contact 3 topic ", "After answer ", "Opened slot ",
                 "DOKODEMO_NULL_PCM", "Audio delivery ", "Roof ", "Trip ", "After reward ", "Bag ",
-                "Restored gift ") + tuple(a.title()+" outing gift " for a in actors)
+                "Restored gift ", "Souvenir actor ", "Curtain actor ") + tuple(a.title()+" outing gift " for a in actors)
     lines = iter(line for line in output.splitlines() if line.startswith(prefixes)
                  or re.match(r"^Actor \d+ scene \d+ draw ", line))
 
@@ -621,6 +621,11 @@ def gift_measurements(name, output):
     # selecting sign text consumes draws before the school gift is selected.
     eligible = ((50, 52, 53, 57, 58, 60), (49, 51, 54, 55, 59, 61)) if actor == 2 else ((unit[0],), (unit[1],))
     deliveries = []
+    positions = {49: (18,), 50: (10,), 51: (10, 12), 52: (15,), 53: (15,), 54: (10, 12),
+                 55: (11,), 57: (16,), 58: (16,), 59: (17,), 60: (10,), 61: (8,), 108: (10,),
+                 109: (10,), 112: (17,), 117: (6,), 132: (14,), 133: (13,), 157: (11,), 160: (9, 12)}
+    visible = 0
+    panned = 0
     for choice in range(3):
         take(rf"Input outing count 19 clock \d+ interval 5 places {1 << scene}")
         if choice:
@@ -645,12 +650,34 @@ def gift_measurements(name, output):
         take(f"Bag 2 row 0 gift {initial} category 1")
         take(f"Bag 2 row 1 gift {item} category 1")
         take(rf"Restored gift {item} in slot 1 home ASC [1-9]\d*")
+        pair = []
+        wide = None
+        for action in (13, 14):
+            if item == 61:
+                pan = take(rf"Curtain actor 2 action {action} live 0 view ([0-9a-f]{{64}}) right 0 left ([1-9]\d*)")
+                require(actor == 2 and (wide is None or wide == pan[1]), "Unpaired right-side curtain frames")
+                wide = pan[1]
+            row = take(rf"Souvenir actor {actor} answer {choice} item {item} action {action} slot 1 "
+                       r"spot (\d+) changed ([1-9]\d*) saves 1 before ([0-9a-f]{64}) after ([0-9a-f]{64})")
+            spot, pixels = int(row[1]), int(row[2])
+            require(spot in positions[item] and pixels <= 480*272 and row[3] != row[4],
+                    f"Invalid placement or unchanged frame for gift {item}")
+            if item == 61:
+                require(pixels == int(pan[2]) and pixels <= 23 * 127 and wide not in (row[3], row[4]),
+                        "The fixed left view must reveal the curtain")
+                panned += 1
+            pair.append((spot, pixels, row[3], row[4]))
+        spot, pixels, before, placed = pair[0]
+        require(pair[1] == (spot, pixels, placed, before), f"Storing gift {item} did not restore the room")
+        visible += pixels
     take(f"{who} outing gift completed both answers, two cold inventory visits and one declined lesson")
     require(next(lines, None) is None, "Duplicate outing observations")
     return {"script_cases": len(cases), "linked_paths": sum(bool(c[4]) for c in cases),
             "cancelled_lessons": 1, "deliveries": 2, "visitor_commands": 18, "speaker_panels": 12,
             "two_note_frames": 50416, "second_note_tail": 1192, "delivery_events": 2,
             "delivery_renders": 10, "muted_renders": 2, "channel_reuses": 8, "cold_visits": 2,
+            "live_changes": 4 - panned, "paired_side_views": panned,
+            "souvenir_placements": 2, "souvenir_releases": 2, "model_saves": 4, "decorated_pixels": visible,
             "first_gift": deliveries[0], "second_gift": deliveries[1]}
 
 
@@ -1620,6 +1647,12 @@ def measurements(name, output):
         return ending_measurements(name, output)
     if name == "game-room-shadows":
         return shadow_measurements(output)
+    if name == "game-gift-catalogue":
+        rows = [line for line in output.splitlines() if line.startswith("Gift catalogue ")]
+        require(rows == ["Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "
+                         "calendar=19 visible=201"], "Missing gift, attachment, frame or placement round trip")
+        return {"items": 170, "placements": 201, "clips": 32, "restored": 201, "stored": 201,
+                "calendar_overrides": 19, "visible": 201}
     if name == "game-room-menu-matrix":
         rows = [line for line in output.splitlines() if line.startswith("Room menu ")]
         require(rows == ["Room menu contexts 16 selections 172 results 16",

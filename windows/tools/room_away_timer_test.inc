@@ -222,6 +222,192 @@ int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path
     return 0;
 }
 
+// Start from the six files produced by the outing story. The first
+// installation places the actual second item. A fresh copy of the result
+// starts with the model attached and returns the item to storage.
+// Item 61 sits beyond the left edge of the wide shot while Usagi is
+// standing at the right. Keep that real frame as a negative control.
+// Reload the same two inventories into a second pair of model managers
+// and pan an identical camera across a fixed, depth-tested room.
+unsigned CompareCurtain(const std::filesystem::path& game,
+                        const dokodemo::gameplay::RoomSaveOwners& before,
+                        const dokodemo::gameplay::RoomSaveOwners& after,
+                        const ResumeDayRoom::Calendar& when,unsigned birthday,
+                        std::vector<std::uint8_t> (&rgb)[2]) {
+    using namespace dokodemo::gameplay;
+    const auto assets=game/"assets/game",media=assets/"post-profile";
+    const auto minute=dokodemo::recovered::CalendarScalar7C660(
+        dokodemo::recovered::CalendarRecord689B8({int(when[6]),int(when[5]),int(when[4]),int(when[3]),int(when[2])}));
+    const auto date=dokodemo::recovered::CalendarBcdDate68FE0(int(minute));
+    struct Setup {
+        RoomCalendarItems calendar;
+        RoomSceneRows scene;
+        RoomInventory inventory;
+        RoomSceneModels models;
+    };
+    auto rooms=std::make_unique<Setup[]>(2);
+    std::string error;
+    for(unsigned i=0;i<2;++i) {
+        const auto& owners=i?after:before;
+        auto& state=rooms[i];
+        if(!state.calendar.Load(media,error) || !state.inventory.Load(assets,error))
+            throw std::runtime_error(error);
+        state.calendar.Update(date,date,birthday);
+        state.scene.Load(media);
+        state.scene.RestoreSaveTable(owners.scene_rows);
+        state.scene.exchange().Restore(owners.rank_item,owners.exchange_points);
+        state.inventory.RestoreSaveTable(owners.inventory);
+        if(!state.models.Bind(media,state.calendar,state.scene,state.inventory,error))
+            throw std::runtime_error(error);
+    }
+    RoomMesh mesh;
+    if(!mesh.Load(media/"bg_room.bin",error)) throw std::runtime_error(error);
+    constexpr float y=3.7320508f,x=y*272/480,z=10500.f/10300.f;
+    constexpr std::array<float,16> world{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+    const std::vector<std::pair<unsigned,std::uint32_t>> clips{{5,11*216000+32*3600},{21,0},{19,0}};
+    const auto light=mesh.Lighting(clips);
+    unsigned visible=0;
+    for(int position:{600,-950}) {
+        const std::array<float,16> view{x,0,0,0,0,0,z,1,0,y,0,0,
+                                       -position*x,-980*y,4400*z-2080000.f/10300.f,4400};
+        std::vector<std::uint8_t> backing(2*1024*1024);
+        Require(rooms[0].models.Draw(mesh,clips,view,backing,0,&light) &&
+                mesh.Draw(clips,world,view,backing,0,&light),"Cannot draw room for curtain check");
+        for(unsigned i=0;i<2;++i) {
+            auto frame=backing;
+            Require(rooms[i].models.DrawGifts(mesh,clips,view,frame,0,&light),"Cannot draw curtain");
+            rgb[i].clear();
+            for(unsigned row=0;row<272;++row) for(unsigned col=0;col<480;++col) {
+                const auto p=(row*512+col)*4;
+                rgb[i].insert(rgb[i].end(),frame.data()+p,frame.data()+p+3);
+            }
+        }
+        for(unsigned row=0;row<272;++row) for(unsigned col=0;col<480;++col) {
+            const auto p=(row*480+col)*3;
+            if(!std::memcmp(rgb[0].data()+p,rgb[1].data()+p,3)) continue;
+            Require(position==-950 && col>=108 && col<=130 && row>=50 && row<=176,
+                    "Unexpected changes outside the window curtain");
+            ++visible;
+        }
+    }
+    Require(visible>0,"Panning to the left never revealed the curtain");
+    return visible;
+}
+
+int CheckSouvenir(const std::filesystem::path& game,const std::filesystem::path& input,
+                  unsigned choice,bool put_away) {
+    using namespace dokodemo::gameplay;
+    const auto original=ReadRetailSlot(input);
+    const auto saved=DecodeTestSlot(original);
+    const auto before=RoomSaveOwners::FromActorGraph(saved->actor);
+    const auto& item=before.inventory.children.at(0).children.at(1).children.at(0).children;
+    const auto actor=saved->profile.ReadProfile().actor;
+    const unsigned id=item.at(0).word&0x0fffffffu;
+    Require(choice>=1 && choice<=2 && EligibleDelivery(actor,choice,id) &&
+            (item.at(6).word!=0)==put_away && (item.at(7).word!=0)==put_away,
+            "Expected the original delivered item in the requested state");
+    const auto initial=saved->profile.SavedAt();
+    auto run=std::make_unique<ResumeDayRoom>(game,*saved,initial);
+    run->Start(1,1);
+    const auto baseline=run->room.activity_snapshot();
+    Require(!baseline.inputs.scene && baseline.started_command,"No home activity before placement");
+    run->OpenMenu();run->Key(0x10);run->Key(0x10);
+    Require(run->room.teaching_snapshot().menu_cursor==5,"Wrong home bag row");
+    run->Key(0x2000);
+    run->Until([&]{return run->room.inventory_snapshot().list_ready;},"No bag before placement");
+    run->Key(0x40);
+    auto bag=run->room.inventory_snapshot();
+    Require(bag.count==2 && bag.slot==1 && bag.id==int(id) && bag.category==int(!put_away),
+            "Wrong item before the menu command");
+    run->Key(0x2000);
+    run->Until([&]{return run->room.inventory_snapshot().actions_ready;},"Missing item action panel");
+    if (put_away) run->Key(0x40);
+    Require(run->room.inventory_snapshot().action_cursor==unsigned(put_away),"Wrong souvenir command");
+    run->Key(0x2000);
+    run->Until([&]{return run->room.inventory_snapshot().list_ready && !run->inventory_actions.empty();},
+               "No item action receipt");
+    bag=run->room.inventory_snapshot();
+    Require(bag.slot==1 && bag.id==int(id) && bag.category==int(put_away) && run->inventory_actions.size()==1,
+            "Souvenir command did not update one row");
+    const auto& event=run->inventory_actions.front();
+    const auto command=put_away?14:13;
+    Require(event.values.size()==3 && event.values[0].second==1 && event.values[1].second==int(id) &&
+            event.values[2].second==command && event.text.size()==1,"Wrong applied inventory event");
+    const auto& receipt=event.text.front();
+    run->Key(0x4000);
+    run->Until([&]{
+        const auto activity=run->room.activity_snapshot();
+        return !run->room.inventory_snapshot().visible && activity.serial>baseline.serial &&
+                activity.started_command && !activity.inputs.scene;
+    },"No new home activity after changing the item",6400);
+    Require(!run->saves && run->inventory_actions.size()==1,"Premature save or repeated item action");
+    run->Save();
+    const auto mounted=ReadRetailSlot(game/"savedata"/"UCJS10002000");
+    auto restored=DecodeTestSlot(mounted);
+    const auto updated=RoomSaveOwners::FromActorGraph(restored->actor);
+    auto& table=updated.inventory.children.at(0).children;
+    const auto& row=table.at(1).children.at(0);
+    const auto& fields=row.children;
+    const auto bytes=EncodeKscSaveGraph(row);
+    Require(ReadRetailSlot(input)==original && mounted!=original && restored->profile.SavedAt()==initial &&
+            bytes.size()==receipt.size() && !std::memcmp(bytes.data(),receipt.data(),bytes.size()),
+            "System save changed the item action or its input");
+    Require(fields.size()==10 && fields[0].word==item[0].word && fields[1].text==item[1].text &&
+            fields[2].text==item[2].text && fields[3].word==item[3].word && fields[4].word==item[4].word &&
+            fields[5].word==0x10000000,"Item identity, name, date or status changed");
+    const auto& placed=put_away?item:fields;
+    Require(placed[6].word>=0x20000000 && placed[6].word<0x20000064 && placed[7].word>=0x20000000 &&
+            placed[7].word<0x20000014 && placed[9].word>>28==2,"Missing home item state");
+    if(put_away)
+        Require(!fields[6].word && !fields[7].word && fields[8].word==item[8].word &&
+                fields[9].word==0x20000000,"Storing the souvenir did not release its model");
+    const auto spot=placed[7].word&0xffff;
+    if(id==112 || id==117) {
+        const auto x=int((placed[9].word&0x0fffffffu)^0x08000000u)-0x08000000;
+        Require(id==112?(spot==17 && placed[8].word==0x20000005 && x>=-310 && x<=310):
+                        (spot==6 && !placed[8].word && x>=-5 && x<=5),
+                "UFO or wallpaper did not use its source location");
+    }
+
+    // Render both authenticated states at the same clock, activity and
+    // display update. Only the RGB channels in the visible area count.
+    const auto run_saves=run->saves;
+    run.reset();
+    auto first=std::make_unique<ResumeDayRoom>(game,*saved,initial);
+    auto second=std::make_unique<ResumeDayRoom>(game,*restored,initial);
+    first->Start(1,1); second->Start(1,1);
+    first->Rest(12); second->Rest(12);
+    Require(first->frames==second->frames && first->room.activity_snapshot().started_command==
+            second->room.activity_snapshot().started_command,"Unpaired souvenir frames");
+    const auto base=((first->frames-1)%2)*surface;
+    std::vector<std::uint8_t> rgb[2];
+    for(auto& image:rgb) image.reserve(480*272*3);
+    unsigned different=0;
+    for(unsigned y=0;y<272;++y) for(unsigned x=0;x<480;++x) {
+        const auto p=base+(y*512+x)*4;
+        different+=std::memcmp(first->frame.data()+p,second->frame.data()+p,3)!=0;
+        rgb[0].insert(rgb[0].end(),first->frame.data()+p,first->frame.data()+p+3);
+        rgb[1].insert(rgb[1].end(),second->frame.data()+p,second->frame.data()+p+3);
+    }
+    const auto digest=[](const auto& pixels) {
+        return dokodemo::core::sha256_hex(pixels.data(),pixels.size());
+    };
+    if(id==61) {
+        Require(actor==2 && !different && rgb[0]==rgb[1],"Unexpected right-side curtain view");
+        const auto wide=digest(rgb[0]);
+        different=CompareCurtain(game,before,updated,initial,saved->profile.ReadProfile().packed_birthday,rgb);
+        std::cout<<"Curtain actor 2 action "<<command<<" live 0 view "<<wide
+                 <<" right 0 left "<<different<<std::endl;
+    }
+    Require(run_saves==1,"Expected a single souvenir save");
+    std::cout<<"Souvenir actor "<<actor<<" answer "<<choice<<" item "<<id<<" action "<<command
+             <<" slot 1 spot "<<spot<<" changed "<<different<<" saves "<<run_saves
+             <<" before "<<digest(rgb[0])<<" after "<<digest(rgb[1])<<std::endl;
+    Require(different && ReadRetailSlot(input)==original &&
+            ReadRetailSlot(game/"savedata"/"UCJS10002000")==mounted,"No visible decoration or unexpected disk write");
+    return 0;
+}
+
 int CheckAwayLoad(const std::filesystem::path& game,const std::filesystem::path& input,unsigned choice) {
     using namespace dokodemo::gameplay;
     const auto original=ReadRetailSlot(input);
