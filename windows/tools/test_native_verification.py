@@ -370,6 +370,20 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_connections_require_boundaries_and_original_list_order(self):
+        name = "game-word-connections"
+        first = "Grammar boundaries 6326 admitted 506 complete 11725 partial 11662 negative 410"
+        second = "Connections lists=13399 candidates=80244 sha256=cb84fe6dfee9e2de54bfb0ba7a9226d7fd831b2f2dc1b3c0cf0b061c3776c23f"
+        log = first + "\n" + second
+        self.assertEqual(measurements(name, log), {"queries": 13399, "candidates": 80244,
+                                                  "joins": 6326, "pairs": 506, "negative": 410})
+        for bad in (first, second, log + "\n" + second, second + "\n" + first):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+        for token in ("6326", "506", "11725", "11662", "410", "13399", "80244", "cb84fe6d"):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(token, "0"))
+
     def test_long_history_requires_all_pages_and_native_confirmations(self):
         rows = ["Input ABC 2 cancel 1 committed 1 prefix 1 restored 1 ink 98 98",
                 "Input mixed 2 options 2 cancel 1 committed 1 prefix 1 restored 1 ink 107 103",

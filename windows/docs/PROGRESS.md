@@ -81,6 +81,12 @@ The Full column exercises 439 accepted lessons and one cancellation for each com
 
 When the table is full, the script reserves a row before opening the keyboard. Cancelling clears that reservation. The next lesson reuses the vacancy. These tests use private in-memory tables and leave player saves untouched.
 
+## Grammar connections
+
+`game-word-connections` builds shortest readings for each reachable class in the player's dictionary, then appends each phonetic ending and a shortest legal completion where possible. It also tries the endings in isolation and after an incompatible stem. A rejected connection can leave other valid readings. Several analyses can share the same spelling.
+
+The test covers 627 suffix entries, 523 distinct suffix class pairs and 6,326 compatible boundaries. Of these 523 pairs, 506 have a complete attached reading within the eight-key limit. Twelve start at the initial class only, four have no incoming connection, and one needs more than eight keys. The 11,725 complete inputs, 11,662 prefixes and 410 negative examples overlap. With the isolated endings the test checks 13,399 distinct inputs and 80,244 results against the original converter. It describes the grammar of an empty session. It cannot cover every possible sequence of player choices.
+
 ## Multi-kana conversion
 
 `game-word-long-stems` derives 29,177 distinct readings of three to eight characters from the three word banks. It compares all 108,357 candidates in order with the original 98B8C lookup in an empty session. The digest includes the input key, list length, reading, spelling and both grammatical classes. Only the digest and a reader for the player's own dictionary ship with the test.

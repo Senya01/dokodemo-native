@@ -373,6 +373,11 @@ struct RoomWordConversion::Lexicon::KanaSearch {
     // A2C64 keeps the best analysis per end position and outgoing class.
     // On a tied score a longer final phrase can take over the same slot.
     void Put(std::size_t end,Path entry) {
+        // A2EF0 drops two-phrase analyses covering less than half of
+        // the longest input span already reached by the current search.
+        if(entry.head)
+            for(auto j=length;j>2*end;--j)
+                if(!paths[j].empty()) return;
         const auto bytes=entry.last.form.written.size()+(entry.head ? entry.head->form.written.size() : 0);
         if(bytes>RoomWordHistory::field_bytes) return;
         auto& list=paths[end];
@@ -419,6 +424,15 @@ struct RoomWordConversion::Lexicon::KanaSearch {
             }
         }
     }
+    // At the end of each stem or unknown-word pass A3298 discards shorter
+    // phrase histories when the leading analysis has filled both slots.
+    void Trim() {
+        if(const auto* leading=Leading(); leading && leading->head) {
+            for(auto& list:paths)
+                list.erase(std::remove_if(list.begin(),list.end(),
+                    [](const Path& entry){ return !entry.head; }),list.end());
+        }
+    }
     // A2360 starts one search per boundary. A3A18 extends an unknown
     // reading by one glyph at a time when no complete path is available.
     void Extend() {
@@ -432,6 +446,7 @@ struct RoomWordConversion::Lexicon::KanaSearch {
                     break;
                 }
             }
+            Trim();
             Suffixes();
             if(width>length || !paths[length].empty()) return;
             if(const auto* leading=Leading(); leading && leading->head) return;
@@ -439,7 +454,8 @@ struct RoomWordConversion::Lexicon::KanaSearch {
                 for(const auto& path:paths[i])
                     if(!path.head && path.last.grade>=0 && Terminal(path))
                         Put(i+width,{path.last,Literal(i,i+width)});
-            if(paths[length].empty()) Put(width,{{},Literal(0,width)});
+            Put(width,{{},Literal(0,width)});
+            Trim();
             Suffixes();
         }
     }
@@ -477,8 +493,7 @@ struct RoomWordConversion::Lexicon::KanaSearch {
         bool same=true;
         for(auto j=length;j>0 && same;--j) {
             for(const auto& path:paths[j]) {
-                if(!path.head) continue;
-                if(path.head->Size()!=split) { same=false; break; }
+                if(!path.head || path.head->Size()!=split) { same=false; break; }
                 tail.Put(path.last.Size(),{{},path.last});
             }
         }

@@ -1065,6 +1065,12 @@ def measurements(name, output):
         require(records == ["Long stems lists=29177 candidates=108357 sha256=22c4c06be661ad29f720eb1c56b2d5d1d407817559d304b3f2961ff35bf88a9a"],
                 "Missing or inconsistent long-stem output")
         return {"queries": 29177, "candidates": 108357}
+    if name == "game-word-connections":
+        lines = [s for s in output.splitlines() if s.startswith(("Connections ", "Grammar boundaries "))]
+        require(lines == ["Grammar boundaries 6326 admitted 506 complete 11725 partial 11662 negative 410",
+                          "Connections lists=13399 candidates=80244 sha256=cb84fe6dfee9e2de54bfb0ba7a9226d7fd831b2f2dc1b3c0cf0b061c3776c23f"],
+                "Missing or inconsistent grammar boundaries")
+        return {"queries": 13399, "candidates": 80244, "joins": 6326, "pairs": 506, "negative": 410}
     if name == "game-word-phonetic-input":
         rows = [s for s in output.splitlines() if s.startswith("Kana ")]
         expected = [
