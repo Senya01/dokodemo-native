@@ -1302,6 +1302,148 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
             self.assertEqual(before, source_stamp(root))
 
 
+class DialogueTests(unittest.TestCase):
+    def reject_changes(self, name, log, *changes):
+        for before, after in changes:
+            self.assertIn(before, log)
+            with self.subTest(test=name, field=before, replacement=after), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+        for invalid in ("", log + "\n" + log):
+            with self.subTest(test=name, size=len(invalid)), self.assertRaises(ValueError):
+                measurements(name, invalid)
+
+    def test_first_roster_reconciles_every_rank_and_scripted_retry(self):
+        name = "game-room-talk-roster"
+        lines, summaries = [], []
+        for actor, (count, direct, answers, start, end) in enumerate((
+                (1057, 1052, 1157, 0x77c33, 0x138d5), (512, 503, 540, 0x57e58, 0x1433e),
+                (490, 490, 542, 0x4e8c1, 0x13eb1), (512, 511, 428, 0x5934b, 0x1493c),
+                (547, 538, 509, 0x599b2, 0x1445c))):
+            for rank in range(count):
+                topic = end if rank == count - 1 else start - rank
+                replies = answers // count + int(rank < answers % count)
+                lines.append(f"{rank}\t{topic:x}\t7d5fa\t4\t{replies}\t0\t{1 + int(rank >= direct)}\treturned")
+            summaries.append(f"Actor {actor} first, entries {count}, trials {count}, direct {direct}, "
+                             f"after retry {count - direct}, refusals 0, answers {answers}, non-first 0")
+            lines.append(summaries[-1])
+        log = "\n".join(lines)
+        actual = measurements(name, log)
+        self.assertEqual(actual, {"paths": 3118, "direct": 3094, "retries": 24, "declined": 0,
+                                  "answers": 3176, "non_first": 0})
+        with self.assertRaises(ValueError):
+            measurements(name, "\n".join(summaries))
+        self.reject_changes(name, log, (lines[1], lines[0]), (lines[0] + "\n", ""), ("77c32", "77c33"),
+                            ("returned", "unfinished"), ("\t2\treturned", "\t1\treturned"),
+                            ("\t4\t2\t0\t", "\t4\t1\t0\t"), ("Actor 1 first", "Actor 3 first"),
+                            ("direct 1052, after retry 5", "direct 1057, after retry 0"),
+                            ("answers 1157", "answers 0"), ("non-first 0", "non-first 1"))
+
+    def test_alternate_answers_bind_both_policies_to_their_own_actor(self):
+        name = "game-robo-answers"
+        zero = ("Actor 1 zero, entries 512, trials 1803, direct 1767, after retry 36, "
+                "refusals 0, answers 2934, non-first 1776")
+        seeded = ("Actor 1 seeded, entries 512, trials 1794, direct 1763, after retry 31, "
+                  "refusals 0, answers 2899, non-first 1762")
+        log = zero + "\n" + seeded
+        self.assertEqual(measurements(name, log), {"paths": 3597, "direct": 3530, "retries": 67, "declined": 0,
+                                                   "answers": 5833, "non_first": 3538})
+        for other in ("game-inu-answers", "game-robo-catalog", "game-robo-invitation-answers"):
+            with self.assertRaises(ValueError):
+                measurements(other, log)
+        self.reject_changes(name, log, ("Actor 1 seeded", "Actor 3 seeded"), ("entries 512", "entries 511"),
+                            ("trials 1803, direct 1767", "trials 549, direct 513"),
+                            ("after retry 36, refusals 0", "after retry 35, refusals 1"),
+                            ("answers 2934", "answers 0"), ("non-first 1762", "non-first 1"),
+                            (zero, seeded), (zero, seeded.replace("seeded", "zero")), (seeded, ""),
+                            (zero, "Actor 1 zero, entries 512, trials 0, direct 0, after retry 0, "
+                                   "refusals 0, answers 0, non-first 0"))
+
+    def test_quizzes_require_each_product_and_all_answers_in_both_runs(self):
+        first = "Quiz 1ccab, complete paths 294913"
+        second = "Quiz 1c62b, complete paths 6145"
+        for policy in ("zero", "seeded"):
+            name = f"game-usagi-quiz-{policy}"
+            row = (f"Actor 2 {policy}, entries 2, trials 301058, direct 301058, after retry 0, "
+                   "refusals 0, answers 5093378, non-first 2569218")
+            log = "\n".join((first, second, row))
+            self.assertEqual(measurements(name, log), {"paths": 301058, "direct": 301058, "retries": 0,
+                                                       "declined": 0, "answers": 5093378, "non_first": 2569218})
+            self.reject_changes(name, log, (first, ""), (second, first), ("294913", "294912"),
+                                ("Actor 2", "Actor 1"), (policy, "seeded" if policy == "zero" else "zero"),
+                                ("trials 301058, direct 301058", "trials 0, direct 0"),
+                                ("direct 301058, after retry 0", "direct 301057, after retry 1"),
+                                ("answers 5093378", "answers 5093377"), ("2569218", "0"))
+            with self.assertRaises(ValueError):
+                measurements(f"game-inu-quiz-{policy}", log.replace("Actor 2", "Actor 3"))
+
+    def test_calendar_keeps_toros_original_refusals_and_both_suffix_routes(self):
+        name = "game-toro-catalog"
+        log = ("Stay calendar checks 4864, penultimate callback returns 21\n"
+               "Actor 0 zero, entries 141, trials 657, direct 651, after retry 0, "
+               "refusals 6, answers 1610, non-first 1058\n"
+               "Suffix outputs 3, cancelled 20, retry menus 120, split words 0\n"
+               "Actor 0 seeded, entries 141, trials 725, direct 720, after retry 0, "
+               "refusals 5, answers 1948, non-first 1337\n"
+               "Suffix outputs 4, cancelled 0, retry menus 180, split words 4")
+        actual = measurements(name, log)
+        self.assertEqual((actual["paths"], actual["direct"], actual["retries"], actual["declined"]),
+                         (1382, 1371, 0, 11))
+        self.reject_changes(name, log, ("after retry 0, refusals 6", "after retry 6, refusals 0"),
+                            ("trials 725, direct 720", "trials 146, direct 141"), ("cancelled 20", "cancelled 0"),
+                            ("split words 4", "split words 0"), ("answers 1948", "answers 0"))
+
+    def test_invitation_paths_require_all_eight_draws_and_actor_specific_totals(self):
+        actors = ("toro", "robo", "usagi", "inu", "kaeru")
+        for actor, (paths, answers, messages, editors) in enumerate((
+                (16, 16, 10, 0), (24, 40, 27, 0), (22, 34, 18, 0), (50, 100, 104, 0), (63200, 692104, 62, 24300))):
+            name = f"game-{actors[actor]}-invitation-answers"
+            log = (f"Actor {actor} invitation paths {paths} errors 0 accepted answers {answers} "
+                   f"messages {messages} editors {editors}")
+            self.assertEqual(measurements(name, log), {"paths": paths, "answers": answers,
+                                                       "messages": messages, "editors": editors})
+            self.reject_changes(name, log, (f"Actor {actor}", f"Actor {(actor + 1) % 5}"),
+                                (f"paths {paths}", "paths 9"), ("errors 0", "errors 1"),
+                                (f"answers {answers}", "answers 0"), (f"messages {messages}", "messages 0"),
+                                (f"editors {editors}", "editors 1"))
+
+    def test_room_invitations_require_three_distinct_continuations_and_saved_counts(self):
+        for actor, species, first, count, answers, topic in ((0, "toro", "88ab7", 6, 1, "8dba"),
+                                                            (3, "inu", "659c9", 17, 2, "8da4")):
+            name = f"game-{species}-room-invitations"
+            lines = [f"Actor {actor} separate lesson film, 3 follow-up questions, activity and memo verified"] if actor else []
+            for route in ("ignore", "first", "second"):
+                reply = int(route != "ignore")
+                offset = 2 if route == "second" else 0
+                lines.extend((f"Actor {actor} route {route}", f"Actor {actor} invited after activity 1 at 300"))
+                for i in range(reply * count):
+                    pc = f"{i:x}" if i else first
+                    lines.append(f"Message {pc} at {400 + 20*i + (offset if i else 0)}")
+                lines.append(f"scheduled-room-return 0 at {800 + offset}")
+                if actor:
+                    lines.append("room-control-request 162 at 900")
+                lines.extend(("room-control-request 168 at 1100",
+                              f"Reply {reply} messages {reply * count} answers {reply * answers} next activity 368"))
+                if actor:
+                    lines.append(f"Selection 2 site 6beb5 topic {topic} row -1")
+                lines.extend((f"Contact 2 topic {topic} last 3f76 messages 2 answers 0 editors 1 completed 1 frame 2000",
+                              "After contact 2 activity 3 command 346",
+                              "Invitation, lesson cancellation and saved contact count verified"))
+            log = "\n".join(lines)
+            actual = measurements(name, log)
+            self.assertEqual((actual["invitations"], actual["ignored"], actual["answers"], actual["saved_checks"]),
+                             (3, 1, 2 * answers, 3))
+            self.assertEqual(measurements(name, log.replace("368", "341").replace("168 at 1100", "171 at 1150")), actual)
+            duplicate = log.split(f"Actor {actor} route second")[0].split(f"Actor {actor} route first")[1]
+            with self.assertRaises(ValueError):
+                measurements(name, log.split(f"Actor {actor} route second")[0] + f"Actor {actor} route second" + duplicate)
+            self.reject_changes(name, log, (f"Actor {actor} invited", "Actor 4 invited"), ("route first", "route ignore"),
+                                ("Message 1 at 420", ""), (f"Message {first}", "Message 0"),
+                                ("Reply 0 messages 0", "Reply 1 messages 0"), ("Reply 1 messages", "Reply 0 messages"),
+                                ("at 800", "at 350"), ("editors 1", "editors 0"), (f"topic {topic}", "topic aaa"),
+                                ("completed 1", "completed 0"), ("activity 3 command", "activity 1 command"),
+                                ("saved contact count verified", "missing"))
+
+
 class MapTests(unittest.TestCase):
     def setUp(self):
         self.features = load_json(ROOT / "docs/native-coverage.json")

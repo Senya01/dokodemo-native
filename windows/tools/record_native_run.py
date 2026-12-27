@@ -1126,6 +1126,178 @@ def staff_measurements(output):
             "closing_frames": 36, "staff_screens": 7}
 
 
+TALK_ACTORS = ("toro", "robo", "usagi", "inu", "kaeru")
+
+
+def room_invitation_measurements(name, output):
+    """Follow all three independent continuations of the same first-day save."""
+    actor = TALK_ACTORS.index(name.split("-")[1])
+    require(name == f"game-{TALK_ACTORS[actor]}-room-invitations", f"Unknown invitation test {name}")
+    site = ("", "6bdfd", "67ce0", "6beb5", "6bcc8")[actor]
+    lesson = ("8dba", "8e05", "8e05", "8da4", "8d2d")[actor]
+    # ResumeDayRoom starts each route at seed 168. Count the resulting dialogue,
+    # without pinning the frame clock or the ambient commands after each return.
+    opening, messages, answers = (("88ab7", 6, 1), ("666c6", 13, 1), ("62638", 8, 1),
+                                  ("659c9", 17, 2), ("6653f", 7, 2))[actor]
+    prefixes = ("Actor ", "Message ", "scheduled-room-return ", "room-control-request ",
+                "Reply ", "Selection ", "Rejected ", "Contact ", "After contact ", "Invitation, ")
+    lines = iter(s for s in output.splitlines() if s.startswith(prefixes))
+
+    def take(pattern):
+        match = re.fullmatch(pattern, next(lines, ""))
+        require(match, f"Missing or displaced room invitation event in {name}")
+        return match
+
+    if actor:
+        take(f"Actor {actor} separate lesson film, 3 follow-up questions, activity and memo verified")
+    responses = set()
+    for route in ("ignore", "first", "second"):
+        take(f"Actor {actor} route {route}")
+        offered = int(take(rf"Actor {actor} invited after activity 1 at ([1-9]\d*)")[1])
+        reply = int(route != "ignore")
+        # CheckRoomInvitation waits 80 updates before answering or expiring.
+        frames = [offered + 80]
+        previous = ""
+        for i in range(reply * messages):
+            message = take(r"Message ([1-9a-f][0-9a-f]*) at ([1-9]\d*)")
+            require(message[1] != previous and (i or message[1] == opening), f"Wrong invitation message for {name}")
+            previous = message[1]
+            frames.append(int(message[2]))
+        frames.append(int(take(r"scheduled-room-return 0 at ([1-9]\d*)")[1]))
+        if reply:
+            # Choosing the second option moves the cursor before confirming.
+            responses.add(tuple(frame - offered for frame in frames[1:]))
+        if actor:
+            frames.append(int(take(r"room-control-request 162 at ([1-9]\d*)")[1]))
+        frames.append(int(take(r"room-control-request (?:168|171) at ([1-9]\d*)")[1]))
+        take(rf"Reply {reply} messages {reply * messages} answers {reply * answers} next activity [1-9]\d*")
+        if actor:
+            take(f"Selection 2 site {site} topic {lesson} row -1")
+        contact = take(rf"Contact 2 topic {lesson} last [1-9a-f][0-9a-f]* messages [1-9]\d* "
+                       r"answers 0 editors 1 completed 1 frame ([1-9]\d*)")
+        frames.append(int(contact[1]))
+        require(frames == sorted(set(frames)), f"Overlapping invitation, return or lesson in {name}")
+        take(r"After contact 2 activity 3 command [1-9]\d*")
+        take("Invitation, lesson cancellation and saved contact count verified")
+    require(len(responses) == 2 and next(lines, None) is None, f"Repeated invitation route in {name}")
+    return {"invitations": 3, "ignored": 1, "accepted": 2, "messages": 2 * messages,
+            "answers": 2 * answers, "returns": 3, "cancelled_lessons": 3, "saved_checks": 3}
+
+
+# The direct script tests fix the date, starting vocabulary and every draw.
+# Keep separate counts for zero and seeded, in CheckFallbackRoster order.
+# First answers: entries, retries, answers and the two ends of the descending roster.
+FIRST_ROSTER = (
+    (1057, 5, 1157, 0x77C33, 0x138D5), (512, 9, 540, 0x57E58, 0x1433E),
+    (490, 0, 542, 0x4E8C1, 0x13EB1), (512, 1, 428, 0x5934B, 0x1493C),
+    (547, 9, 509, 0x599B2, 0x1445C),
+)
+
+# Trials, retries, answers and non-first answers per policy.
+ALTERNATE_ROSTER = (
+    ((3717, 20, 5598, 3487), (3655, 14, 5502, 3396)),
+    ((1803, 36, 2934, 1776), (1794, 31, 2899, 1762)),
+    ((3323, 0, 29143, 6251), (3321, 0, 29139, 6248)),
+    ((1345, 2, 1916, 1100), (1347, 4, 1920, 1103)),
+    ((1480, 36, 2187, 1238), (1468, 24, 2149, 1222)),
+)
+
+# Calendar callbacks and penultimate returns, then trials, original refusals,
+# answers and non-first answers. Calendar refusals never retry the ordinary list.
+CALENDAR_ROSTER = (
+    (141, 21, (657, 6, 1610, 1058), (725, 5, 1948, 1337)),
+    (113, 20, (404, 0, 801, 441), (404, 0, 801, 441)),
+    (124, 24, (499, 1, 1119, 613), (499, 1, 1119, 613)),
+    (135, 33, (366, 0, 578, 323), (366, 0, 578, 323)),
+    (113, 25, (330, 0, 602, 327), (330, 0, 602, 327)),
+)
+
+
+def first_roster(lines, actor):
+    """Cross-check every rank against its own actor's summary."""
+    count, retries, answers, first, last = FIRST_ROSTER[actor]
+    seen_retries = seen_answers = 0
+    previous = first + 1
+    for rank in range(count):
+        row = re.fullmatch(r"(\d+)\t([1-9a-f][0-9a-f]*)\t[1-9a-f][0-9a-f]*\t[1-9]\d*\t(\d+)\t[01]\t([12])\treturned",
+                           next(lines, ""))
+        require(row and row[1] == str(rank), f"Missing first-answer return for actor {actor}, rank {rank}")
+        topic = int(row[2], 16)
+        require(topic < previous and (rank or topic == first), f"Unexpected topic for actor {actor}, rank {rank}")
+        previous = topic
+        seen_answers += int(row[3])
+        seen_retries += row[4] == "2"
+    require((previous, seen_retries, seen_answers) == (last, retries, answers),
+            f"Incomplete first-answer coverage for actor {actor}")
+    return count, seen_retries, seen_answers
+
+
+def dialogue_measurements(name, output):
+    """Require the full ordered transcript of each room-talk-state test."""
+    lines = iter(s for s in output.splitlines() if s)
+    rows = []
+    extra = {}
+
+    def summary(actor, policy, entries, paths, retries, declined, answers, non_first):
+        result = re.fullmatch(rf"Actor {actor} {policy}, entries {entries}, trials (\d+), direct (\d+), "
+                              r"after retry (\d+), refusals (\d+), answers (\d+), non-first (\d+)", next(lines, ""))
+        expected = (paths, paths - retries - declined, retries, declined, answers, non_first)
+        require(result and tuple(map(int, result.groups())) == expected,
+                f"Incomplete dialogue coverage in {name} for actor {actor}, policy {policy}")
+        rows.append(expected)
+
+    if name == "game-room-talk-roster":
+        for actor in range(len(TALK_ACTORS)):
+            count, retries, answers = first_roster(lines, actor)
+            summary(actor, "first", count, count, retries, 0, answers, 0)
+    else:
+        test = re.fullmatch(r"game-([a-z]+)-(invitation-answers|answers|catalog|quiz-zero|quiz-seeded)", name)
+        require(test and test[1] in TALK_ACTORS, f"Unknown dialogue test {name}")
+        actor, mode = TALK_ACTORS.index(test[1]), test[2]
+        if mode == "invitation-answers":
+            # CheckInvitations exhausts every answer prefix at eight fixed draws.
+            expected = ((16, 16, 10, 0), (24, 40, 27, 0), (22, 34, 18, 0),
+                        (50, 100, 104, 0), (63200, 692104, 62, 24300))[actor]
+            result = re.fullmatch(rf"Actor {actor} invitation paths (\d+) errors 0 accepted answers (\d+) "
+                                  r"messages (\d+) editors (\d+)", next(lines, ""))
+            require(result and tuple(map(int, result.groups())) == expected and next(lines, None) is None,
+                    f"Missing or inconsistent invitation paths for {name}")
+            return dict(zip(("paths", "answers", "messages", "editors"), expected))
+        if mode.startswith("quiz-"):
+            require(actor == 2, f"Unexpected quiz actor in {name}")
+            # Each quiz has one decline. Every accepted sequence also answers
+            # the invitation, then plays the product of the remaining BI 21 menus.
+            paths = answers = non_first = 0
+            for pc, choices in (("1ccab", (2,) * 13 + (3, 3, 4)), ("1c62b", (2,) * 11 + (3,))):
+                accepted = math.prod(choices)
+                require(next(lines, "") == f"Quiz {pc}, complete paths {accepted + 1}",
+                        f"Missing complete quiz {pc} for {name}")
+                paths += accepted + 1
+                answers += accepted * (1 + len(choices)) + 1
+                non_first += sum(accepted - accepted // n for n in choices) + 1
+            summary(actor, mode.split("-")[1], 2, paths, 0, 0, answers, non_first)
+        elif mode == "answers":
+            for policy, sample in zip(("zero", "seeded"), ALTERNATE_ROSTER[actor]):
+                paths, retries, answers, non_first = sample
+                summary(actor, policy, FIRST_ROSTER[actor][0], paths, retries, 0, answers, non_first)
+        else:
+            topics, returns, zero, seeded = CALENDAR_ROSTER[actor]
+            checks = (14 + 24) * 4 * 32
+            require(next(lines, "") == f"Stay calendar checks {checks}, penultimate callback returns {returns}",
+                    f"Missing stay calendar checks for {name}")
+            extra = {"topics": topics, "calendar_checks": checks, "penultimate_returns": returns}
+            for policy, sample in (("zero", zero), ("seeded", seeded)):
+                paths, declined, answers, non_first = sample
+                summary(actor, policy, topics, paths, 0, declined, answers, non_first)
+                if actor == 0:
+                    suffix = ("Suffix outputs 3, cancelled 20, retry menus 120, split words 0" if policy == "zero" else
+                              "Suffix outputs 4, cancelled 0, retry menus 180, split words 4")
+                    require(next(lines, "") == suffix, f"Missing Toro suffix checks for {policy}")
+    require(next(lines, None) is None, f"Unexpected or repeated dialogue result for {name}")
+    keys = ("paths", "direct", "retries", "declined", "answers", "non_first")
+    return {**dict(zip(keys, map(sum, zip(*rows)))), **extra}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-room-actor":
@@ -1416,40 +1588,10 @@ def measurements(name, output):
         wake = 150 if samples[3][1] == "5" else 146
         require(samples[4][4].split()[:1] == [str(wake)], f"Wrong wake-up action in {name}")
         return {"activities": len(samples), "wake_action": wake, "saved_day": 2}
-    if name.endswith("-invitation-answers"):
-        match = re.search(r"^Actor [0-4] invitation paths (\d+) errors 0 accepted answers (\d+) messages (\d+) editors (\d+)$",
-                          output, re.MULTILINE)
-        require(match and int(match.group(1)) > 0, f"Missing invitation paths for {name}")
-        return dict(zip(("paths", "answers", "messages", "editors"), map(int, match.groups())))
+    if name.endswith("-room-invitations"):
+        return room_invitation_measurements(name, output)
     if name == "game-room-talk-roster" or name.endswith(("-answers", "-catalog")) or "-quiz-" in name:
-        samples = re.findall(r"^Actor ([0-4]) (first|zero|seeded), entries (\d+), trials (\d+), direct (\d+), "
-                             r"after retry (\d+), refusals (\d+), answers (\d+), non-first (\d+)$", output, re.MULTILINE)
-        require(samples and len({r[:2] for r in samples}) == len(samples), f"Invalid dialogue results for {name}")
-        for row in samples:
-            require(int(row[3]) == sum(map(int, row[4:7])), "Dialogue totals disagree")
-        if name == "game-room-talk-roster":
-            require({(int(r[0]), r[1]) for r in samples} == {(i, "first") for i in range(5)}
-                    and sum(int(r[2]) for r in samples) == 3118 and all(int(r[2]) == int(r[3]) and
-                    int(r[6]) == 0 for r in samples), "Incomplete ordinary roster")
-        elif "-quiz-" in name:
-            require(len(samples) == 1 and samples[0][1] == name.split("-")[-1] and
-                    int(samples[0][2]) == 2, f"Missing full quizzes for {name}")
-        else:
-            require(len(samples) == 2 and {r[1] for r in samples} == {"zero", "seeded"},
-                    f"Missing dialogue policy for {name}")
-        totals = {key: sum(int(row[i]) for row in samples) for i, key in enumerate(
-            ("paths", "direct", "retries", "declined", "answers", "non_first"), 3)}
-        if name.endswith("-catalog"):
-            actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
-            topics = (141, 113, 124, 135, 113)[actor]
-            returns = (21, 20, 24, 33, 25)[actor]
-            days = re.findall(r"^Stay calendar checks (\d+), penultimate callback returns (\d+)$",
-                              output, re.MULTILINE)
-            require(days == [("4864", str(returns))] and all(
-                int(r[0]) == actor and int(r[2]) == topics and int(r[4]) >= topics and
-                0 < int(r[8]) <= int(r[7]) for r in samples), f"Invalid calendar exercise for {name}")
-            totals.update(topics=topics, calendar_checks=int(days[0][0]), penultimate_returns=returns)
-        return totals
+        return dialogue_measurements(name, output)
     return {}
 
 
