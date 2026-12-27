@@ -119,5 +119,16 @@
     "program": "post-profile-tests.exe",
     "metric": "slot_transfers",
     "minimum": 24
+  },
+  "GAME71": {
+    "title": "Write the current diary page",
+    "scope": "The diary writes the selected illustration and caption to the dated row. The evening test checks the stored page and a second process under controlled dates.",
+    "source": "src/gameplay/room_notebook_diary.cpp",
+    "function": "RoomNotebookDiary::RecordToday",
+    "expression": "rows_[row]={int(descriptor),std::string(text),date,false};",
+    "test": "game-toro-diary-evening",
+    "program": "post-profile-tests.exe",
+    "metric": "pages",
+    "minimum": 2
   }
 }
