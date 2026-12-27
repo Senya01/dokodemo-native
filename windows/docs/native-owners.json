@@ -207,5 +207,16 @@
     "program": "post-profile-tests.exe",
     "metric": "credits",
     "minimum": 1
+  },
+  "GAME76": {
+    "title": "Remove an eliminated seat",
+    "scope": "A lost turn starts the removal effect. The board test follows the smoke, the collapse and the change from two players to one after 55 updates.",
+    "source": "src/gameplay/room_shiritori_board.cpp",
+    "function": "ShiritoriBoard::Observe",
+    "expression": "out_=match.eliminated_seat();",
+    "test": "game-shiritori-board",
+    "program": "post-profile-tests.exe",
+    "metric": "removal_tick",
+    "minimum": 55
   }
 }
