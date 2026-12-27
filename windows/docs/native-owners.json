@@ -340,6 +340,17 @@
     "metric": "gift_game_41",
     "minimum": 8
   },
+  "GAME42": {
+    "title": "Show or hide the visitor heading",
+    "scope": "A directed question hides the title when the picker takes control, restores it after selection and releases it on return. Both fresh and restored menus run for five companions.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "Require(v.kind==Kind::integer && v.data==int(site==intro.Choose()+0x1b),",
+    "test": "game-room-talk-state",
+    "program": "room-talk-state-tests.exe",
+    "metric": "question_titles",
+    "minimum": 10
+  },
   "GAME43": {
     "title": "Control the navigation prompt",
     "scope": "Every scheduled Toro invitation in the answer test shows the prompt, consumes a confirmation and hides the prompt before returning.",
