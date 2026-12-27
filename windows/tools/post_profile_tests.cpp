@@ -2422,6 +2422,17 @@ int main(int argc, char **argv) try {
                 operation=="--gift-exchange-slot"?MeetingMode::gifts:
                 operation=="--shiritori-slot"?MeetingMode::shiritori:MeetingMode::cards);
     }
+    if (argc==6 && (std::string_view(argv[2])=="--repeat-cards" ||
+                    std::string_view(argv[2])=="--invalid-card-id" ||
+                    std::string_view(argv[2])=="--cancel-card-id")) {
+        const std::string_view arg=argv[2];
+        const auto visit=arg=="--repeat-cards" ? CardVisit::repeat :
+                         arg=="--invalid-card-id" ? CardVisit::invalid : CardVisit::cancel;
+        return CheckRecordExchange(argv[1],argv[3],unsigned(std::stoul(argv[4])),unsigned(std::stoul(argv[5])),
+                                   dokodemo::gameplay::MeetingMode::cards,{},BadShiritoriMove::none,false,visit);
+    }
+    if (argc==4 && std::string_view(argv[2])=="--cold-repeat-cards")
+        return CheckColdMeetingCard(argv[1],unsigned(std::stoul(argv[3])),true);
     if (argc==4 && std::string_view(argv[2])=="--cold-meeting-card")
         return CheckColdMeetingCard(argv[1],unsigned(std::stoul(argv[3])));
     if (argc==7 && std::string_view(argv[2])=="--gift-exchange-slot")

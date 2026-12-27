@@ -152,6 +152,66 @@ def check_saved_gifts(binary, output, sides):
     return True
 
 
+def test_repeat_cards(binary, output, package, source):
+    installs = [output / "players" / str(side) for side in (1, 2)]
+    donors = [output / "inputs" / install.name / source.name for install in installs]
+    for install, donor in zip(installs, donors):
+        prepare_room_install(install, package, source, donor)
+
+    def identities():
+        values = [(install / "savedata" / "dokodemo-card-id.bin").read_bytes() for install in installs]
+        if (values[0] == values[1] or
+                any(len(value) != 8 or value[:4] != b"DID\x01" or value[4] > 15 for value in values)):
+            raise ValueError("Invalid or colliding test installation IDs")
+        return values
+
+    before = None
+    for phase, option, cold in (("first", "--card-exchange-slot", "--cold-meeting-card"),
+                                ("repeat", "--repeat-cards", "--cold-repeat-cards")):
+        port = private_port()
+        cases = [(output / phase / install.name, (install, option, donor, port, install.name))
+                 for install, donor in zip(installs, donors)]
+        if not run_group(binary, cases, 350):
+            return False
+        if before is None:
+            before = identities()
+        snapshots = [slot_files(install) for install in installs]
+        cases = [(output / (phase + "-cold") / install.name, (install, cold, install.name))
+                 for install in installs]
+        if not run_group(binary, cases, 120):
+            return False
+        if (not verify_reciprocal_cards(folder for folder, _ in cases) or
+                snapshots != [slot_files(install) for install in installs] or identities() != before):
+            raise ValueError("Peer, disclosure, identity or slot mismatch on restart")
+        print(f"Reciprocal {phase} identical ids 2 cold peers 2 slots 2")
+
+    # Use isolated copies. A damaged ID must not be replaced and must not
+    # reach the channel. The cancel case starts with no identity at all.
+    cases = []
+    failures = (("bad-tag", b"?" + before[0][1:]), ("high-bit", before[0][:4] + b"\x10" + before[0][5:]),
+                ("short", before[0][:-1]), ("trailing", before[0] + b"\0"), ("cancel", None))
+    for label, identity in failures:
+        install = output / "refused" / label
+        donor = output / "inputs" / label / source.name
+        prepare_room_install(install, package, source, donor)
+        if identity is not None:
+            shutil.copytree(installs[0] / "savedata" / "UCJS10002000", install / "savedata" / "UCJS10002000")
+            (install / "savedata" / "dokodemo-card-id.bin").write_bytes(identity)
+        arg = "--cancel-card-id" if identity is None else "--invalid-card-id"
+        cases.append((install, (install, arg, donor, private_port(), 1)))
+    if not run_group(binary, cases, 250):
+        return False
+    for (install, _), (label, identity) in zip(cases, failures):
+        path = install / "savedata" / "dokodemo-card-id.bin"
+        if identity is None:
+            if path.exists():
+                raise ValueError("Cancellation allocated an identity")
+        elif path.read_bytes() != identity or slot_files(install) != snapshots[0]:
+            raise ValueError("A refused visit modified its local identity or saved game")
+        print(f"Refused {label} identity preserved")
+    return True
+
+
 def test_linked_visits(binary, output, package, source):
     installs = [output / "players" / str(side) for side in (1, 2)]
     donors = [output / "inputs" / install.name / source.name for install in installs]
@@ -193,7 +253,7 @@ def test_linked_visits(binary, output, package, source):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("channel", "cards", "gifts", "shiritori", "linked"))
+    parser.add_argument("mode", choices=("channel", "cards", "gifts", "shiritori", "linked", "repeat"))
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path, nargs="?", help="keep the logs in a fresh directory")
     parser.add_argument("--package", type=Path)
@@ -210,6 +270,8 @@ def main():
         if args.mode == "channel":
             return int(not test_channel(binary, output))
         source = args.source.resolve(strict=True)
+        if args.mode == "repeat":
+            return int(not test_repeat_cards(binary, output, package, source))
         if args.mode == "linked":
             return int(not test_linked_visits(binary, output, package, source))
         operation = {"cards": "--card-exchange-slot", "gifts": "--gift-exchange-slot",

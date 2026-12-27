@@ -542,6 +542,35 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_returning_card_uses_current_consent_and_same_id(self):
+        name = "game-peer-card-repeat"
+        log = []
+        for visit, phase in enumerate(("first", "repeat"), 1):
+            for side in (1, 2):
+                log.append(f"Card phone participant {side} default private shared {int(side==visit)}")
+                if visit == 2:
+                    log.append(f"Revisited friend {side} row 601 same id visits 2 entries 1")
+            for side, (own, peer) in enumerate((("HANA", "SORA"), ("SORA", "HANA")), 1):
+                sent, received = (str(visit * 2 + i) * 64 for i in (side, 3 - side))
+                log.extend((f"Card registration cold {side} row 601 tag 2 visits {visit} flag 3224 fields 9",
+                            f"cold_meeting actor=0 row=601 owner={peer} nickname=matched",
+                            f"cold_card own={own} peer={peer} sent={sent} received={received}"))
+            log.append(f"Reciprocal {phase} identical ids 2 cold peers 2 slots 2")
+        log.extend(["Card preflight invalid opens 0 notebook 1 activity resumed"] * 4)
+        log.append("Card preflight cancel opens 0 notebook 0 activity resumed")
+        log.extend(f"Refused {label} identity preserved" for label in ("bad-tag", "high-bit", "short", "trailing", "cancel"))
+        receipt = "\n".join(log)
+        self.assertEqual(measurements(name, receipt)["privacy_changes"], 2)
+        for missing in range(len(log)):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(log[:missing] + log[missing+1:]))
+        for old, new in (("visits 2", "visits 1"), ("shared 1", "shared 0"), ("same id", "new id"),
+                         ("opens 0", "opens 1"), ("6"*64, "4"*64), ("601", "602")):
+            with self.assertRaises(ValueError):
+                measurements(name, receipt.replace(old, new))
+        with self.assertRaises(ValueError):
+            measurements(name, receipt.replace("6"*64, "a"*64, 1))
+
     def test_cold_peer_diaries_belong_to_the_received_cards(self):
         name = "game-peer-card"
         one, two = "1" * 64, "2" * 64

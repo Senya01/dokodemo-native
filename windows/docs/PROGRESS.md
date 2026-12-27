@@ -1128,3 +1128,18 @@ on a word tab, even when its flags share a bit with a learned word. The
 card diary check compares the 30 fields, all 13 word tabs and all other
 cards after edits. The linked test reopens the two notebooks after card
 exchange, gift exchange and shiritori.
+
+## Returning card partners
+
+Use `game-peer-card-repeat` with the same private input as `game-peer-card`.
+Two disposable installations exchange cards, reopen the peer from both slots
+and meet again. The second invitation starts with sharing off. The sender who
+previously opted in now withholds the number. The other sender chooses to
+share it. Both readers must see row 601 once, with its previous installation
+ID, two meetings, and the current phone field. The reader also compares the
+transferred fields in both directions after each restart.
+
+A separate run cancels at the sharing prompt before an ID exists. Four more
+try a wrong header, an out-of-range value, an incomplete ID or a trailing
+byte on a copy of the slot. Neither the channel nor a replacement ID is
+allowed in these five cases. No public server or physical device is involved.

@@ -486,11 +486,13 @@ void CheckCardChoice(const ResumeDayRoom& run,bool share) {
     }
 }
 
+enum class CardVisit { first, repeat, invalid, cancel };
+
 int CheckRecordExchange(const std::filesystem::path& install,const std::filesystem::path& source,
                         unsigned port,unsigned side,dokodemo::gameplay::MeetingMode mode,
                         const std::filesystem::path& ready_gate={},
                         BadShiritoriMove bad_move=BadShiritoriMove::none,
-                        bool linked=false) {
+                        bool linked=false,CardVisit visit=CardVisit::first) {
     using namespace dokodemo::gameplay;
     const bool gifts=mode==MeetingMode::gifts, words=mode==MeetingMode::shiritori;
     namespace fs=std::filesystem;
@@ -499,9 +501,13 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     Require(!cancel_pair || (gifts && side && fs::is_directory(ready_gate)),"Invalid paired gift cancellation");
     const bool bad_reply=bad_move!=BadShiritoriMove::none;
     Require(!bad_reply || (words && side==1),"Invalid rejected reply case");
-    const bool exchanges=side && !cancel_pair && !bad_reply;
+    const bool retry=visit==CardVisit::repeat, damaged=visit==CardVisit::invalid;
+    const bool abort_choice=visit==CardVisit::cancel, refuse=damaged || abort_choice;
+    Require(visit==CardVisit::first || (!linked && mode==MeetingMode::cards && side),
+            "Only a card meeting supports another consent decision");
+    const bool exchanges=side && !cancel_pair && !bad_reply && !refuse;
     Require(!linked || (side && !bad_reply),"A linked visit requires both fixture participants");
-    const bool reuse=linked && mode!=MeetingMode::cards;
+    const bool reuse=(linked && mode!=MeetingMode::cards) || retry || damaged;
     const bool seed_link=linked && !reuse;
     const auto slot=install/"savedata"/"UCJS10002000";
     const auto input=ReadRetailSlot(source);
@@ -589,7 +595,13 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     bool reply_delivered=false;
     ResumeDayRoom run(install,saved,calendar);
     auto opener=dokodemo::platform::MakeLanMeetingOpener(std::uint16_t(port),true);
-    if (bad_reply) {
+    unsigned opens=0;
+    if (refuse) {
+        run.room.BindMeetingOpener([&opens](MeetingPlace) -> std::unique_ptr<RoomMeetingChannel> {
+            ++opens;
+            return {};
+        });
+    } else if (bad_reply) {
         run.room.BindMeetingOpener([&reply_delivered,bad_move](MeetingPlace) {
             return std::make_unique<ShiritoriTestPeer>(bad_move,reply_delivered);
         });
@@ -611,7 +623,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     if (gifts) run.Key(0x40);
     run.Key(0x2000);
     bool choosing_gift=false, meeting=false, closed=false, received=false;
-    bool choosing_phone=false,share=false;
+    bool choosing_phone=false,share=false,unavailable=false;
+    const bool willing=side==(retry ? 2u : 1u);
     unsigned phone_frame=0;
     std::vector<std::string> played;
     unsigned own_rows=0;
@@ -625,11 +638,10 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         const bool ready_cancel=cancel_pair && side==1 && fs::exists(ready_gate/"1") && fs::exists(ready_gate/"2");
         const bool cancel=meeting && !closed && (waiting_cancel || ready_cancel);
         const auto prompt_time=i-phone_frame;
-        // Hold Right across two updates to check the edge guard. Player
-        // two never opts in. Player one explicitly shares the test value.
-        const bool right=choosing_phone && side==1 && (prompt_time==2 || prompt_time==3);
+        // Hold Right across two updates. The return visit reverses consent.
+        const bool right=choosing_phone && willing && (prompt_time==2 || prompt_time==3);
         const bool accept=choosing_phone && prompt_time==5;
-        run.Step(right ? 0x20 : accept || select ? 0x2000 : cancel ? 0x4000 : 0);
+        run.Step(right ? 0x20 : accept && abort_choice ? 0x6000 : accept || select ? 0x2000 : cancel ? 0x4000 : 0);
         for (const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
             if (name=="meeting-card-phone") {
@@ -643,9 +655,14 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                         "Card consent changed without a fresh press");
                 share=true;
                 CheckCardChoice(run,true);
+            } else if (name=="meeting-identity-unavailable") {
+                Require(damaged && !unavailable && !meeting && choosing_phone && accept,
+                        "Card identity failed outside the expected decision");
+                unavailable=true;
             } else if (name=="meeting-open") {
+                Require(!refuse,"Card session opened without a usable identity or consent");
                 if(mode==MeetingMode::cards) {
-                    Require(choosing_phone && accept && share==(side==1),"Card opened before a phone decision");
+                    Require(choosing_phone && accept && share==willing,"Card opened before a phone decision");
                     choosing_phone=false;
                     std::cout<<"Card phone participant "<<side<<" default private shared "<<share<<std::endl;
                 }
@@ -690,13 +707,14 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                 received=closed=true;
                 std::cout<<"Received and acknowledged friend row 601"<<std::endl;
             } else if (name=="meeting-closed") {
-                Require(!exchanges && event.values.at(0).second==int(!side || (cancel_pair && side==1)),
+                Require(!closed && (!refuse || (choosing_phone && accept && !meeting)) &&
+                        !exchanges && event.values.at(0).second==int(!side || (cancel_pair && side==1) || abort_choice),
                         "Unexpected connection failure or close");
                 closed=true;
             }
         }
     }
-    Require(meeting && closed && received==exchanges && run.room.activity_snapshot().serial>activity &&
+    Require(meeting!=refuse && closed && received==exchanges && run.room.activity_snapshot().serial>activity &&
             ReadRetailSlot(slot)==baseline,"Exchange did not return to activity or saved without a request");
     if (words) {
         if (bad_reply)
@@ -747,6 +765,17 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     }
     run.OpenSection(0,9);
     auto page=run.room.notebook_snapshot();
+    if (refuse) {
+        Require(!opens && damaged==unavailable && share &&
+                page.count==unsigned(damaged) && page.row==(damaged ? 601 : -1) &&
+                (!damaged || page.written==peer) && ReadRetailSlot(slot)==baseline && ReadRetailSlot(source)==input,
+                "Refused card changed the notebook, saved without permission or used the channel");
+        if (abort_choice)
+            Require(!fs::exists(install/"savedata"/"dokodemo-card-id.bin"),"A declined visit created an identity");
+        std::cout<<"Card preflight "<<(damaged ? "invalid" : "cancel")
+                 <<" opens "<<opens<<" notebook "<<page.count<<" activity resumed\n";
+        return 0;
+    }
     if (!side) {
         Require(page.count==0 && page.row==-1,"Waiting/cancel created a friend");
         Require(ReadRetailSlot(source)==input,"The source fixture changed");
@@ -767,6 +796,14 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     const auto& taken=state.dictionary.children.at(0).children.at(601).children.at(0).children;
     Require(taken.size()==30 && taken.at(1).text==peer && !(taken.at(0).word&2) &&
             replacement.profile.ReadProfile().player.text()==player,"Own identity or peer receipt did not persist");
+    if (retry) {
+        const auto& original=rows.at(601).children.at(0).children;
+        Require(original.at(20).word==0x20000001 && taken.at(20).word==0x20000002 &&
+                original.at(19).word==taken.at(19).word &&
+                original.at(25).text==(side==1 ? "" : "111") && taken.at(25).text==(side==1 ? "222" : ""),
+                "A repeat did not retain the same ID, increment visits and apply current consent");
+        std::cout<<"Revisited friend "<<side<<" row 601 same id visits 2 entries 1\n";
+    }
     ResumeDayRoom reboot(install,replacement,calendar);
     reboot.Start(previous_day,previous_day);
     reboot.OpenSection(0,9);
@@ -776,7 +813,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     return 0;
 }
 
-int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side) {
+int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool retry=false) {
     using namespace dokodemo::gameplay;
     Require(side==1 || side==2,"Invalid cold meeting participant");
     const auto slot=install/"savedata"/"UCJS10002000";
@@ -794,11 +831,11 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side) {
     Require(sent.children.size()==30 && received.children.size()==30 &&
             sent.children.at(1).text==own && sent.children.at(25).text==phone &&
             received.children.at(1).text==peer &&
-            (side==2 ? received.children.at(25).text==peer_phone :
+            ((side==2)!=retry ? received.children.at(25).text==peer_phone :
                        !received.children.at(25).word && received.children.at(25).text.empty()) &&
             received.children.at(0).word==0x20003224u && received.children.at(7).word==0x20000004u &&
             (received.children.at(8).word&2) && (received.children.at(19).word>>28)==2 &&
-            received.children.at(20).word==0x20000001u,"Saved friend card or own card differs");
+            received.children.at(20).word==(retry ? 0x20000002u : 0x20000001u),"Saved friend card or own card differs");
     CheckMeetingDiary(owners);
 
     const int day=int(owners.day_words[0].children.at(0).word&0x0fffffffu);
@@ -811,7 +848,7 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side) {
     const auto detail=room.room.notebook_snapshot();
     Require(detail.detail && detail.written==peer && ReadRetailSlot(slot)==before,
             "Cold notebook did not open the peer's card intact");
-    if(side==2) sent.children.at(25)={};
+    if((side==2)!=retry) sent.children.at(25)={};
     const auto savedata=install/"savedata";
     Require(std::filesystem::is_regular_file(savedata/"dokodemo-card-id.bin"),
             "No installation identity on restart");
@@ -825,7 +862,7 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side) {
         const auto bytes=EncodeKscSaveGraph(transfer);
         return dokodemo::core::sha256_hex(bytes.data(),bytes.size());
     };
-    std::cout<<"Card registration cold "<<side<<" row 601 tag 2 visits 1 flag 3224 fields 9\n";
+    std::cout<<"Card registration cold "<<side<<" row 601 tag 2 visits "<<(retry?2:1)<<" flag 3224 fields 9\n";
     std::cout<<"cold_meeting actor=0 row=601 owner="<<peer<<" nickname=matched"<<"\n";
     std::cout<<"cold_card own="<<own<<" peer="<<peer<<" sent="<<hash(sent)<<" received="<<hash(received)<<'\n';
     return 0;

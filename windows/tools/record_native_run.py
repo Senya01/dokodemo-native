@@ -1944,6 +1944,39 @@ def measurements(name, output):
                 "Incomplete card registration, name change, privacy or identity check")
         return {"actors": 5, "pairs": 25, "retained": 175, "replaced": 75,
                 "registration_steps": 275, "id_refusals": 25, "card_round_trips": 25}
+    if name == "game-peer-card-repeat":
+        markers = ("Card phone ", "Card registration cold ", "Revisited friend ", "Reciprocal ",
+                   "Card preflight ", "Refused ", "cold_meeting ", "cold_card ")
+        records = [line for line in output.splitlines() if line.startswith(markers)]
+        expected = []
+        previous = None
+        for visits, phase in enumerate(("first", "repeat"), 1):
+            for side in (1, 2):
+                expected.append(f"Card phone participant {side} default private shared {int(side==visits)}")
+                if visits == 2:
+                    expected.append(f"Revisited friend {side} row 601 same id visits 2 entries 1")
+            cards = []
+            for side, (own, peer) in enumerate((("HANA", "SORA"), ("SORA", "HANA")), 1):
+                expected.extend([f"Card registration cold {side} row 601 tag 2 visits {visits} flag 3224 fields 9",
+                                 f"cold_meeting actor=0 row=601 owner={peer} nickname=matched"])
+                require(len(records) > len(expected), "Missing independent read on another visit")
+                peer_hash = records[len(expected)]
+                values = re.fullmatch(rf"cold_card own={own} peer={peer} sent=([0-9a-f]{{64}}) received=([0-9a-f]{{64}})",
+                                      peer_hash)
+                require(values and values[1] != values[2], "Invalid friend card receipts")
+                cards.append(values.groups())
+                expected.append(peer_hash)
+            require(cards[0] == cards[1][::-1] and (previous is None or all(
+                left != right for left, right in zip(previous, cards[0]))), "Missing reciprocal privacy update")
+            previous = cards[0]
+            expected.append(f"Reciprocal {phase} identical ids 2 cold peers 2 slots 2")
+        expected.extend(["Card preflight invalid opens 0 notebook 1 activity resumed"] * 4)
+        expected.append("Card preflight cancel opens 0 notebook 0 activity resumed")
+        expected.extend(f"Refused {label} identity preserved"
+                        for label in ("bad-tag", "high-bit", "short", "trailing", "cancel"))
+        require(records == expected, "Missing repeated exchange, identity check, refusal or restart")
+        return {"partners": 2, "repeat_exchanges": 1, "cold_cards": 4, "privacy_changes": 2,
+                "refused_identities": 4, "consent_cancellations": 1}
     if name == "game-peer-card":
         consent = [line for line in output.splitlines() if line.startswith("Card phone ")]
         require(consent == [f"Card phone participant {side} default private shared {int(side==1)}"
