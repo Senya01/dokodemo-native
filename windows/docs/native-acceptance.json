@@ -376,9 +376,10 @@
             "room-ksc",
             "room-ksc-all"
           ],
-          "expect": "Exercise all 3,118 ordinary entries with first answers. Replay the observed prompts with every label and timeout, both keyboard outcomes and every value of each observed selector. Distinguish both protected Usagi transfers from direct returns and check three repeated Robo suffix choices. Count returns after a scripted retry separately. Check 67 direct returns across six random switches. Test six time periods for Robo and both postures for Kaeru. Explore alternate answers under two draw policies, the five calendar catalogs, both long Usagi quizzes and scheduled invitations. Check all three sleep response tables and the nested wake-up question. Exercise six local rumor reactions per companion, save and confirm the next load skips the consumed pair.",
+          "expect": "Exercise all 3,118 ordinary entries with first answers. Replay the observed prompts with every label and timeout, both keyboard outcomes and every value of each observed selector. Keep each resident through two complete draws of the list. Verify history at wraparound, restore the selector and test all three word sources after three failed selections. Distinguish both protected Usagi transfers from direct returns and check three repeated Robo suffix choices. Count returns after a scripted retry separately. Check 67 direct returns across six random switches. Test six time periods for Robo and both postures for Kaeru. Explore alternate answers under two draw policies, the five calendar catalogs, both long Usagi quizzes and scheduled invitations. Check all three sleep response tables and the nested wake-up question. Exercise six local rumor reactions per companion, save and confirm the next load skips the consumed pair.",
           "tests": [
             "game-room-talk-roster",
+            "game-roster-history",
             "game-toro-roster-sweep",
             "game-robo-roster-sweep",
             "game-usagi-roster-sweep",

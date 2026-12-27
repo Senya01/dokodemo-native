@@ -1847,3 +1847,9 @@ The outing driver starts the actual home activity 395 during an early period. It
 ## Full ranges at observed conversation choices
 
 The test holds a single prefix for each newly reached choice and advances through all its results in order. The 2,611 selectors with more than 16 results supplied 215,610 distinct site and value pairs. The largest exposed 20,001 results. Across 3,118 starting entries, 360,840 contacts exercised all 407,031 observed choices. Each recorded result needs a return through the dispatcher. The direct instruction totals are unchanged. Replaying a witness per choice still leaves alternative states and combinations open.
+
+## Question after three unavailable topics
+
+After three unavailable topics the dispatcher asks about a word. The packer now checks all four missing 58-byte handlers and eight filters in the owner's game data. Two ordered passes through the five lists consumed 6,236 entries in 6,164 contacts. Each companion kept its state across both passes. Five contacts reached the retry question. The test checked 5,736 expired topics and restored the 404-byte selection history 185 times around wraparound.
+
+Fifteen additional controlled questions used a built-in word, a lesson and an empty filter that selects the player. Selected prior-contact flags are fixtures in those cases. A normal desktop session and loading an entire slot after so many contacts are separate checks.

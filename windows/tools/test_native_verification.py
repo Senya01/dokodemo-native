@@ -2647,6 +2647,35 @@ class DialogueTests(unittest.TestCase):
                             ("direct 1052, after retry 5", "direct 1057, after retry 0"),
                             ("answers 1157", "answers 0"), ("non-first 0", "non-first 1"))
 
+    def test_roster_history_requires_real_returns_and_both_dictionary_paths(self):
+        name = "game-roster-history"
+        samples = (
+            (1057, 2101, 13, 15031, 2960, 644, 64, 0, 16407),
+            (512, 1003, 21, 8458, 1285, 257, 31, 2, 16425),
+            (490, 960, 20, 8027, 1204, 213, 28, 1, 16467),
+            (512, 1022, 2, 12745, 971, 167, 31, 0, 16463),
+            (547, 1078, 16, 11579, 1093, 170, 31, 2, 16194),
+        )
+        lines = []
+        for actor, (n, returns, retries, messages, answers, edits, restores, limit, pc) in enumerate(samples):
+            for source, result in enumerate(("1", "163", "600")):
+                lines.append(f"retry_question actor={actor} source={source} draws=3 row={result} answers=1 "
+                             f"delay=60 reply={pc} selected={int(source < 2)} flags=1")
+            lines.append(f"room_history actor={actor} entries={n} draws={2*n} returns={returns} retries={retries} "
+                         f"messages={messages} answers={answers} editors={edits} expired={2*n-100} "
+                         f"restores={restores} cursor={2*n%100} limit={limit} delayed={60*limit} replies={limit}")
+        log = "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["draws"], result["returns"], result["retries"], result["expired"]),
+                         (6236, 6164, 72, 5736))
+        self.assertEqual((result["restores"], result["usagi_cursor"], result["controlled_questions"],
+                          result["limit"], result["replies"]), (185, 80, 15, 5, 5))
+        self.reject_changes(name, log, ("row=163", "row=600"), ("reply=16425", "reply=16467"),
+                            ("flags=1", "flags=0"), ("selected=0", "selected=1"), ("delay=60", "delay=59"),
+                            ("cursor=14", "cursor=0"), ("expired=880", "expired=879"),
+                            ("returns=1022", "returns=1024"), ("restores=28", "restores=27"),
+                            (lines[5], ""), (lines[7], lines[7]+"\n"+lines[7]), (log, log+"\nhistory_failure"))
+
     def test_sweep_distinguishes_direct_returns_from_protected_recovery(self):
         name = "game-usagi-roster-sweep"
         log = ("roster_sweep actor=2 first=0 roots=490 paths=43809 direct=43807 retry=0 retry_steps=0 "

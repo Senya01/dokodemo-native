@@ -603,6 +603,7 @@ void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRo
 #include "room_talk_branches_test.inc"
 #include "room_talk_situations_test.inc"
 #include "room_talk_sweep_test.inc"
+#include "room_talk_history_test.inc"
 } // namespace
 
 void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::PackageView& font,
@@ -651,6 +652,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");
+    if(mode=="history") return roster_history::Verify(dir,font,species,base,base_actor,roster);
     if(mode.substr(0,5)=="sweep") return roster_sweep::Verify(font,species,base,base_actor,roster,mode.substr(5));
     if(mode=="branches") return vm_branches::Verify(dir,font,species,base,base_actor,roster);
     if(mode=="situations") return vm_situations::Verify(dir,font,species,base,base_actor,roster,initialize);

@@ -1950,6 +1950,34 @@ def dispatch_measurements(actor, direct, output):
     return counts
 
 
+def history_measurements(output):
+    """Match the isolated three-attempt cases separately from two continuous passes."""
+    # Additional draws, messages, answers, cancelled editors, final retries, reply PC.
+    expected = ((13, 15031, 2960, 644, 0, 16407), (21, 8458, 1285, 257, 2, 16425),
+                (20, 8027, 1204, 213, 1, 16467), (2, 12745, 971, 167, 0, 16463),
+                (16, 11579, 1093, 170, 2, 16194))
+    lines = []
+    counts = {}
+    for actor, (retries, messages, answers, editors, limit, reply) in enumerate(expected):
+        for source, row in enumerate((1, 163, 600)):
+            lines.append(f"retry_question actor={actor} source={source} draws=3 row={row} answers=1 "
+                         f"delay=60 reply={reply} selected={int(row != 600)} flags=1")
+        entries = FIRST_ROSTER[actor][0]
+        draws = 2 * entries
+        restores = sum(i % 100 in (99, 0, 1) for i in range(1, draws + 1))
+        metrics = dict(entries=entries, draws=draws, returns=draws - retries, retries=retries,
+                       messages=messages, answers=answers, editors=editors, expired=draws - 100,
+                       restores=restores, cursor=draws % 100, limit=limit, delayed=60 * limit, replies=limit)
+        lines.append(f"room_history actor={actor} " + " ".join(f"{k}={v}" for k, v in metrics.items()))
+        for key, value in metrics.items():
+            if key != "cursor":
+                counts[key] = counts.get(key, 0) + value
+        counts[f"{TALK_ACTORS[actor]}_cursor"] = metrics["cursor"]
+    observed = [s for s in output.splitlines() if s.startswith(("retry_question", "room_history", "history_failure"))]
+    require(observed == lines, "Incomplete conversation history, retry or word evidence")
+    return dict(counts, companions=len(expected), controlled_questions=3 * len(expected))
+
+
 def sweep_measurements(name, output):
     match = re.fullmatch(r"game-([a-z]+)-roster-sweep", name)
     require(match and match[1] in TALK_ACTORS, f"Unknown sweep {name}")
@@ -2731,6 +2759,8 @@ def measurements(name, output):
         return {"music_groups": 4, "music_choices": 84, "room_bank": int(banks[1]), "next_bank": int(banks[2]),
                 "rearmed_bank": int(banks[3]), "deadline_seconds": 600, "retry_seconds": 180,
                 "fade_out_ticks": 53, "fade_in_ticks": 27, "tail_frames": 77988, "music_queues": 11}
+    if name == "game-roster-history":
+        return history_measurements(output)
     if name.endswith("-roster-sweep"):
         return sweep_measurements(name, output)
     if name.endswith("-vm-branches"):

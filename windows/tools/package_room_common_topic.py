@@ -308,6 +308,33 @@ def selector_filters(data, species):
     return {primary, secondary, reading}
 
 
+# After three unsuccessful draws each dispatcher calls the procedure
+# immediately before it. This asks about a word using the existing lesson
+# routine. If the filters are empty, that routine accepts the sentinel 600.
+def retry_question(data, h, code, species, dispatcher, greeting):
+    trait, reply = {"ROBO": (0xb80c,0x4001), "USAGI": (0xac5d,0x403d),
+                    "INU": (0xb956,0x4047), "KAERU": (0xb632,0x3f2c)}[species]
+    retry = dispatcher+0x39
+    require(code[dispatcher+10:dispatcher+14]==bytes((0x80,3,0xc2,0x11)) and
+            int.from_bytes(code[dispatcher+14:dispatcher+17],"little")==retry and code[retry]==0x21,
+            f"{species} ordinary retry limit changed")
+    entry = int.from_bytes(code[retry+1:retry+4],"little")
+    body = code[entry:dispatcher]
+    require(len(body)==58 and body[:2]==bytes((0x30,1)) and body[5]==body[8]==0x99 and
+            body[11:14]==bytes((0x87,0x20,3)) and int.from_bytes(body[14:17],"little")==0x11b0 and
+            body[22:26]==bytes((0x80,0xff,0xc0,0x11)) and
+            int.from_bytes(body[26:29],"little")==entry+36 and body[32]==0x81 and
+            int.from_bytes(body[33:35],"little")==600 and body[36]==0x21 and
+            int.from_bytes(body[37:40],"little")==greeting and body[43:45]==bytes((0x20,1)) and
+            int.from_bytes(body[45:48],"little")==trait and body[48:52]==bytes((0x80,60,0x44,0x21)) and
+            int.from_bytes(body[52:55],"little")==reply and body[57]==0x31,
+            f"{species} unknown question after three failed draws")
+    filters = struct.unpack_from("<HxH",body,6)
+    require(filters[1]==filters[0]+6 and all(contact_word_filter(data,h,index) for index in filters),
+            f"{species} invalid retry question filters")
+    return entry, filters
+
+
 def collect_named_contacts(data, species, rows):
     h = parse_header(data)
     code = data[28:h.pool_start]
@@ -343,8 +370,10 @@ def collect_named_contacts(data, species, rows):
         i=bisect_left(starts,pc)
         require(starts[i]==pc,"Missing named actor procedure")
         return rows[bisect_left(pcs,pc):bisect_left(pcs,starts[i+1])]
-    admitted = {entry,dispatcher,attention,*helpers}
+    retry, retry_filters = retry_question(data, h, code, species, dispatcher, greeting)
+    admitted = {entry,dispatcher,attention,retry,*helpers}
     filters, phrases = selector_filters(data,species), {}
+    filters.update(retry_filters)
     analyses = {}
     analyzing = set()
     supported_calls = helpers | native

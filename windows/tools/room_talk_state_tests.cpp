@@ -48,6 +48,11 @@ struct RoomTalkOpcodeTests {
     static unsigned Procedure(const RoomTalkState& talk,unsigned selection) {
         return talk.procedure_lists_.at(talk.pending_procedure_list_).at(selection);
     }
+    static unsigned RetryRow(const RoomTalkState& talk) {
+        if (talk.locals_.size()!=1 || talk.locals_[0].kind!=RoomTalkState::Kind::integer)
+            throw std::runtime_error("Missing retry word local");
+        return unsigned(talk.locals_[0].data);
+    }
     static talk_sweep::Speech ReadSpeech(const RoomTalkState& talk) {
         return {talk.suffix_,talk.suffix_nil_,talk.pool_,talk.phrase_lists_};
     }
@@ -1421,6 +1426,9 @@ std::shared_ptr<const gameplay::RoomScriptVisits> talk_sweep::Track(gameplay::Ro
 }
 talk_sweep::Pause talk_sweep::Observe(const gameplay::RoomTalkState& talk) {
     return gameplay::RoomTalkOpcodeTests::Observe(talk);
+}
+unsigned talk_sweep::RetryRow(const gameplay::RoomTalkState& talk) {
+    return gameplay::RoomTalkOpcodeTests::RetryRow(talk);
 }
 talk_sweep::Speech talk_sweep::ReadSpeech(const gameplay::RoomTalkState& talk) {
     return gameplay::RoomTalkOpcodeTests::ReadSpeech(talk);
@@ -4788,8 +4796,10 @@ int main(int argc,char** argv) {
             return 0;
         }
         if (argc==4) {
-            Check(std::string_view(argv[3])=="--fallback-all","Unknown room text test");
-            for(unsigned species=0;species<5;++species) CheckFallbackRoster(argv[1],font,species);
+            const std::string_view option=argv[3];
+            Check(option=="--fallback-all" || option=="--roster-history","Unknown room text test");
+            for (unsigned species=0;species<5;++species)
+                CheckFallbackRoster(argv[1],font,species,option=="--roster-history" ? "history" : "first");
             return 0;
         }
         CheckFriendsIntroduction(argv[1],font);
