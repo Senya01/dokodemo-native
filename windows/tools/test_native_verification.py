@@ -1013,12 +1013,19 @@ Effects banks 6 notes 202 absent 4 scaled 10100 menu 75 stereo 131988460 concurr
             "Actor 2 converted word saved with pending reading at 163",
             "Selection 1 site 63d9c topic 4e74 row -1",
             "Actor 2 reading topic 4e74 echo c165 answers 3 editor 1 memo row 163 activity 422 uses 0 to 1",
+            "Selection 1 site 67ce0 topic 8e05 row -1",
+            "Actor 2 cold predictions 24 to 23 index 9 to 0 cancel 1 retained memo 163",
             "Actor 2 cold memo row 163 confirmed",
             "Actor 2 lesson, edit and cold memo in separate processes with two six-file transfers",
         ]
         log = "\n".join(rows)
         self.assertEqual(measurements(name, log)["cold_memos"], 1)
+        self.assertEqual(measurements(name, log)["cold_history"], 1)
         for bad in (log.replace("Actor 2", "Actor 1", 1), log.replace("farewell 1", "farewell 0"),
+                    log.replace("24 to 23", "24 to 24"), log.replace("9 to 0", "9 to 1"),
+                    log.replace("67ce0", "6bdfd"), log.replace("8e05", "8d2d"),
+                    log.replace("cancel 1", "cancel 0"), log.replace("retained memo 163", "retained memo 164"),
+                    "\n".join(rows[:-3] + rows[-2:]), "\n".join(rows[:-3] + rows[-3:-1][::-1] + rows[-1:]),
                     log.replace("63d9c", "67fac"), log.replace("activity 422", "activity 0"),
                     log.replace("echo c165", "echo cb98"), log.replace("uses 0", "uses 1"),
                     log.replace("editor 1", "editor 2"), "\n".join(rows[:-2] + rows[-2:][::-1]),

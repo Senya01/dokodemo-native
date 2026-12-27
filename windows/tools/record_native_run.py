@@ -166,8 +166,14 @@ def reading_measurements(name, output):
     if actor:
         site = ("", "67e73", "63d9c", "67fac", "67da5")[actor]
         expected.append(f"Selection 1 site {site} topic {entry} row -1")
+    expected.append(
+        f"Actor {actor} reading topic {entry} echo {echo} answers 3 editor 1 memo row 163 activity ASC uses 0 to 1")
+    if actor:
+        caller = ("", "6bdfd", "67ce0", "6beb5", "6bcc8")[actor]
+        lesson = ("", "8e05", "8e05", "8da4", "8d2d")[actor]
+        expected.append(f"Selection 1 site {caller} topic {lesson} row -1")
     expected += [
-        f"Actor {actor} reading topic {entry} echo {echo} answers 3 editor 1 memo row 163 activity ASC uses 0 to 1",
+        f"Actor {actor} cold predictions 24 to 23 index 9 to 0 cancel 1 retained memo 163",
         f"Actor {actor} cold memo row 163 confirmed",
         f"Actor {actor} lesson, edit and cold memo in separate processes with two six-file transfers",
     ]
@@ -175,7 +181,7 @@ def reading_measurements(name, output):
               for line in output.splitlines() if line.startswith(("Actor ", "Selection "))]
     require(actual == expected, f"Missing or out-of-order reading, return or cold transfer for {name}")
     return {"lessons": 1, "followups": 4, "answers": 3, "editors": 1, "resumes": 1,
-            "uses": 1, "saved_slots": 2, "cold_memos": 1}
+            "uses": 1, "saved_slots": 2, "cold_memos": 1, "cold_history": 1}
 
 
 def rumor_measurements(name, output):

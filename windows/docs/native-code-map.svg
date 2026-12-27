@@ -155,7 +155,7 @@
 <g data-layer="acceptance" data-status="unverified"><title>Keyboards and reading edits</title><rect x="643" y="311" width="13" height="13" fill="#efbe60"/></g>
 <g data-layer="acceptance" data-status="unverified"><title>Conversion and query history</title><rect x="658" y="311" width="13" height="13" fill="#efbe60"/></g>
 <g data-layer="acceptance" data-status="unverified"><title>Notebook and diary</title><rect x="673" y="311" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="acceptance" data-status="blocked"><title>Vocabulary categories and limits</title><rect x="688" y="311" width="13" height="13" fill="#738292"/></g>
+<g data-layer="acceptance" data-status="unverified"><title>Vocabulary categories and limits</title><rect x="688" y="311" width="13" height="13" fill="#efbe60"/></g>
 <rect x="14" y="345" width="294" height="49" fill="#1b242c"/>
 <text x="22" y="362" font-size="12" fill="#edf3f8">Inventory, menus and travel</text>
 <text x="300" y="362" font-size="11" fill="#a9bdce" text-anchor="end">0/5</text>

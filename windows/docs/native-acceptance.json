@@ -523,7 +523,26 @@
             "words-notebook"
           ],
           "expect": "Cover all word and morpheme classes, refusals, empty and full vocabularies, history and saving for all five characters.",
-          "gap": "All five companions reach vocabulary capacity. Longer readings, morpheme combinations and learning histories still have partial coverage."
+          "tests": [
+            "game-toro-reading-resume",
+            "game-robo-reading-resume",
+            "game-usagi-reading-resume",
+            "game-inu-reading-resume",
+            "game-kaeru-reading-resume",
+            "game-word-long-stems",
+            "game-word-connections",
+            "game-word-punctuation",
+            "game-word-long-history",
+            "game-prediction-ring"
+          ],
+          "requires": [
+            "lesson",
+            "kana-edit",
+            "kana-nj",
+            "notebook-diary",
+            "contact-to-save",
+            "save-format"
+          ]
         }
       ]
     },

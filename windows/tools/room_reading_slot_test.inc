@@ -31,6 +31,35 @@ int CheckReadingSlot(const std::filesystem::path& game,const std::filesystem::pa
     };
     if(cold) {
         memo();
+        const auto activity=run->room.activity_snapshot().serial;
+        run->OpenMenu();
+        run->Key(0x2000);
+        run->Until([&]{return run->room.conversation_snapshot().word_entry_interactive;},
+                   "Free lesson after reading reload did not reach the editor");
+        run->Key(0x2000);
+        Require(run->room.teaching_snapshot().picking,"Fresh lesson did not open the kana group");
+        run->Key(0x2000);
+        const auto draft=run->room.teaching_snapshot();
+        Require(draft.candidates_known && draft.composition==reading && draft.written.empty() &&
+                draft.candidates.size()==23 && draft.candidate_count==23 && draft.candidate_index==-1 &&
+                draft.candidates.front()==spelling,"Saved selection did not become the first prediction");
+        CheckLessonPredictions(draft.candidates,true);
+        run->Key(0x1000);
+        const auto picked=run->room.teaching_snapshot();
+        Require(picked.choosing_candidate && picked.candidate_index==0 &&
+                picked.candidates==draft.candidates,"The first restored alternative could not be selected");
+        run->Key(0x4000);
+        run->Key(0x8000);
+        run->Key(0x80);
+        run->Key(0x80);
+        run->Key(0x2000);
+        run->Until([&]{
+            const auto state=run->room.activity_snapshot();
+            return run->room.conversation_snapshot().completed && state.serial>activity && state.started_command;
+        },"Cancelling the restored menu did not return to activity");
+        Require(!run->room.teaching_snapshot().learned_serial,"Cancellation created a new word");
+        memo();
+        std::cout<<"Actor "<<actor<<" cold predictions 24 to 23 index 9 to 0 cancel 1 retained memo 163\n";
         Require(ReadRetailSlot(input)==original && !std::filesystem::exists(game/"savedata"),"Read-only room changed the slot");
         std::cout<<"Actor "<<actor<<" cold memo row 163 confirmed\n";
         return 0;

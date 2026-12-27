@@ -81,6 +81,12 @@ The Full column exercises 439 accepted lessons and one cancellation for each com
 
 When the table is full, the script reserves a row before opening the keyboard. Cancelling clears that reservation. The next lesson reuses the vacancy. These tests use private in-memory tables and leave player saves untouched.
 
+## Prediction history after a restart
+
+The five reading tests use the same keyboard route. A free lesson selects the tenth of 24 spellings. A second process edits the notebook reading during a conversation and saves again. A third process gets only the six files from the second save. It reopens the lesson keyboard, enters the original syllable, selects the first of 23 predictions, cancels and verifies the corrected notebook entry again.
+
+The test compares every spelling in both lists against the original lookup in order. The selected spelling moves from tenth to first. This checks a persisted conversion independently of the edited reading. The long-history tests cover bank limits separately. The grammar matrix exercises the source classes and endings. It does not enumerate every possible sentence or sequence of lessons.
+
 ## Punctuation and grammatical endings
 
 `game-word-punctuation` adds the six punctuation keys represented by nine entries in the suffix bank. It checks each mark alone, ordered pairs of marks, marks before every hiragana key, and marks following 165 distinct readings. The 1,518 lists match all 6,092 ordered results of the original lookup, including reading and both grammatical classes. Some marks are dictionary inputs only. The test does not assume that the onscreen keyboard offers every one of them.

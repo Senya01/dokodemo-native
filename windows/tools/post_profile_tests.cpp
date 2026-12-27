@@ -1265,6 +1265,22 @@ void CheckRoboDatedContact(PostProfile& room,const dokodemo::recovered::PackageV
              <<", "<<prompts<<" prompts, activity and word memo verified\n";
 }
 
+// The original 98B8C lookup returns 24 spellings before learning the
+// tenth choice and 23 afterwards. Hash each CP932 spelling including
+// the terminator so swapped items and merged fields cannot pass.
+void CheckLessonPredictions(const std::vector<std::string>& choices,bool learned) {
+    std::string packed;
+    for(const auto& item:choices) {
+        packed+=item;
+        packed.push_back('\0');
+    }
+    const auto hash=dokodemo::core::sha256_hex(
+        reinterpret_cast<const std::uint8_t*>(packed.data()),packed.size());
+    const auto expected=learned ? "5e82eb85dc76e7b1ec18cbe1f78db610cffd2258c31633d78829df711a1b913d"
+                                : "4d14e5ae9ca23585abccfd7047964dc6001dcbfe0c3e558528e19bc907bb478e";
+    Require(choices.size()==(learned ? 23u : 24u) && hash==expected,"Unexpected candidate order");
+}
+
 enum class RoomMenuLesson : unsigned { cancel=0, occupation=3, robot=5, food=8, film=11, converted=14 };
 
 
@@ -1348,6 +1364,7 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
                     const auto choices=room.teaching_snapshot();
                     Require(choices.candidate_count==24 && choices.candidates.at(9)=="\x96\xbc" &&
                             choices.composition=="\x82\xc8","Missing candidate from the initial kana");
+                    CheckLessonPredictions(choices.candidates,false);
                     tap(0x1000); tap(down); tap(down); tap(right);
                     Require(room.teaching_snapshot().candidate_index==9,"Wrong conversion candidate");
                     tap(circle); tap(square);
