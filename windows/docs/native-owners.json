@@ -9,5 +9,16 @@
     "program": "cold-room-actor-tests.exe",
     "metric": "corner_approaches",
     "minimum": 2
+  },
+  "GAME18": {
+    "title": "Wait for the destination",
+    "scope": "The movement loop keeps the actor in motion at the bend. The corner test polls for completion before and after the second leg.",
+    "source": "src/gameplay/cold_room_actor.cpp",
+    "function": "ColdRoomActor::AdvanceMovement",
+    "expression": "approach_waypoints_.pop_back();",
+    "test": "game-room-actor",
+    "program": "cold-room-actor-tests.exe",
+    "metric": "corner_steps",
+    "minimum": 178
   }
 }
