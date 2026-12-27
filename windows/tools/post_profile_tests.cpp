@@ -19,6 +19,7 @@
 #include "gameplay/retail_slot_files.h"
 #include "gameplay/room_save_owners.h"
 #include "gameplay/room_fallback.h"
+#include "gameplay/room_activity_event.h"
 #include "gameplay/room_talk_state.h"
 #include "gameplay/room_vocabulary.h"
 #include "gameplay/room_record_exchange.h"
@@ -2119,6 +2120,7 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_rumor_slot_test.inc"
 #include "room_location_lesson_test.inc"
 #include "room_home_visit_test.inc"
+#include "room_school_visit_test.inc"
 #include "room_shadow_test.inc"
 #include "room_credits_test.inc"
 #include "room_chest_test.inc"
@@ -2245,6 +2247,8 @@ int main(int argc, char **argv) try {
         return CheckNewVisitor(argv[1],argv[3],argv[4]);
     if(argc==4 && std::string_view(argv[2])=="--session-meetings")
         return CheckLocalFriendsMenus(argv[1],argv[3]);
+    if(argc==5 && std::string_view(argv[2])=="--session-day-lesson")
+        return CheckSchoolVisit(argv[1],argv[3],std::stoul(argv[4]));
     if(argc==5 && std::string_view(argv[2])=="--session-home-visit")
         return CheckHomeVisit(argv[1],argv[3],std::stoul(argv[4]));
     if(argc==6 && std::string_view(argv[2])=="--session-home-cold")

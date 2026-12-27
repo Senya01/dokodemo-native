@@ -63,13 +63,34 @@ def revisit_places(room, package, before, actor):
     print(f"Actor {actor} returned from {len(places)} earned places after a restart", flush=True)
 
 
+def visit_lesson(room, package, parent, before, job):
+    with TemporaryDirectory(prefix="lesson-", dir=parent) as folder:
+        root = Path(folder)
+        visit = root / ("school" if not job else "workplace")
+        shutil.copytree(package / "assets", visit / "assets", copy_function=os.link)
+        output = run(room, visit, "--session-day-lesson", before[1], job)
+        offered = re.findall(rb"^Descriptor \d+ scene (\d+) row 163 label ([0-9a-f]+)\r?$", output, re.M)
+        require(len(offered) == 1, "Missing first-day trip")
+        scene, label = (item.decode("ascii") for item in offered[0])
+        require(scene == ("4" if job else "9"), "Incorrect first-day trip")
+        saved = copy_slot(visit, root / f"after-{job}" / SLOT)
+        cold = root / f"revisit-{job}"
+        shutil.copytree(package / "assets", cold / "assets", copy_function=os.link)
+        run(room, cold, "--session-place-cold", saved[1], scene, label)
+        check_install(*saved)
+        require(not (cold / "savedata").exists(), "A second save followed the lesson")
+        check_install(*before)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("room", type=Path)
     parser.add_argument("talk", type=Path)
     parser.add_argument("package", type=Path)
     parser.add_argument("actor", type=int, choices=range(5))
-    parser.add_argument("--revisit", action="store_true", help="earn and reload every additional destination")
+    routes = parser.add_mutually_exclusive_group()
+    routes.add_argument("--revisit", action="store_true", help="earn and reload every additional destination")
+    routes.add_argument("--day-places", action="store_true", help="learn a school and employer on day one")
     parser.add_argument("--toro", type=Path)
     args = parser.parse_args()
     if os.name != "nt" or os.environ.get("DOKODEMO_TEST_AUDIO") != "null":
@@ -77,7 +98,7 @@ def main():
     if (args.actor == 0) != bool(args.toro):
         parser.error("--toro applies exactly to actor 0")
     room, talk, package = (p.resolve(strict=True) for p in (args.room, args.talk, args.package))
-    if not args.revisit:
+    if not args.revisit and not args.day_places:
         check(package, talk, False, home_offers=args.actor)
     with TemporaryDirectory(prefix="home-offers-", dir=package.parent) as directory:
         root = Path(directory)
@@ -92,6 +113,10 @@ def main():
         if args.revisit:
             revisit_places(room, package, before, args.actor)
             check_install(*before)
+            return
+        if args.day_places:
+            for job in (0, 1):
+                visit_lesson(room, package, root, before, job)
             return
         cancel = root / "cancel"
         shutil.copytree(package / "assets", cancel / "assets", copy_function=os.link)

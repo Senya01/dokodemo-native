@@ -93,7 +93,7 @@ def case_layout(tests):
         ("Series", "room-continuity"), ("Diary", "diary-evening"), ("Dates", "catalog"), ("Rumor", "rumors"),
         ("Night", "room-night"), ("Wake", "room-wake"), ("Invites", "room-invitations"),
         ("Letters", "room-letters"), ("Ending", "ending"), ("Answers", "answers"), ("Sweep", "roster-sweep"),
-        ("Revisit", "roster-revisit"), ("Replies", "invitation-answers"), ("Dreams", "sleep-replies"), ("Trip", "home-offers"),
+        ("Revisit", "roster-revisit"), ("Replies", "invitation-answers"), ("Dreams", "sleep-replies"), ("Trip", "home-offers"), ("Places", "day-places"),
         ("Gift", "outing-gifts"), ("Unlock", "earned-trips"), ("Visit", "place-revisits"),
         ("Tour", "trip-series"), ("Known", "familiar-trips"), ("Hours", "travel-periods"),
         ("Jobs", "scene-jobs"),

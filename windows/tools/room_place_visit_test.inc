@@ -1,16 +1,17 @@
 // Start the two catalog entries with the normal first-day dictionary.
 // A school or employer can trigger an immediate outing, even when it was
 // not available from the menu at the start of the day.
-void CheckPlaceVisits(const gameplay::RoomTalkState& room,const gameplay::ColdRoomActor& actor,
-                      const recovered::PackageView& font,unsigned species) {
+template<typename Initialize>
+void CheckPlaceVisits(const recovered::PackageView& font,unsigned species,const Initialize& initialize) {
     constexpr unsigned roots[]{0x11b96,0x1258d,0x12169,0x12ba0,0x126dc};
     for(unsigned branch=0;branch<5;++branch) {
         const auto root=roots[species]+(branch?0xa3:0);
         const bool trip=branch<2;
         const unsigned descriptor=branch?19:50, destination=branch?4:9;
         const std::string spelling="\x82\xc9\x82\xcc";
-        auto talk=room;
-        auto body=actor;
+        gameplay::RoomTalkState talk;
+        gameplay::ColdRoomActor body;
+        initialize(talk,body,2,12);
         recovered::RngNativeOwner rng;
         rng.ApplyInitializerTimeT32(168,1,"Visit after a calendar lesson");
         talk.SetOutingEnvironment(false,false,2,0);
@@ -70,7 +71,24 @@ void CheckPlaceVisits(const gameplay::RoomTalkState& room,const gameplay::ColdRo
             speech.Complete(false);
             Check(talk.contact_location().descriptor_id==descriptor && talk.outing_return_deadline(),
                   "Missing active place or deadline");
+            const auto label=talk.outing_descriptor()->label;
             DriveTravelMenu(talk,body,font,rng,2,species,{});
+            const auto option="\x16Nana\x16\x82\xcc"+label;
+            unsigned repeat=0;
+            // Each unchosen mix of descriptors ends with the normal cancel row.
+            // Only a player-specific option can lead to this exact record.
+            for(unsigned attempt=0;!repeat && attempt<64;++attempt)
+                repeat=DriveTravelMenu(talk,body,font,rng,2,species,{{option,destination}});
+            Check(repeat==destination,"Player-specific destination never appeared");
+            const auto& d=talk.outing_descriptor().value();
+            Check(d.destination==descriptor && d.word==163 && d.title==spelling &&
+                  d.label==label && d.description.find("Nana")!=std::string::npos &&
+                  d.description.find("$_YOU")==std::string::npos,
+                  "Personal place lost its name or player on the second visit");
+            const auto row=d.word;
+            DriveTravelMenu(talk,body,font,rng,2,species,{});
+            std::cout<<"Personal trip actor "<<species<<" descriptor "<<descriptor<<" scene "<<destination
+                     <<" row "<<row<<" home "<<(talk.contact_location().scene==0)<<std::endl;
         }
         std::cout<<"Place visit actor "<<species<<" branch "<<branch<<" answers "<<answers<<" editors "<<editors
                  <<" descriptor "<<(arrived?descriptor:0)<<" scene "<<(arrived?destination:0)

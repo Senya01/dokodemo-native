@@ -1461,10 +1461,17 @@ void RoomTalkState::RunTravelScript(unsigned entry,unsigned end,std::vector<Valu
 }
 
 void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor_ready) {
+    // The departure menu and the spoken choice name the player for these
+    // two descriptors. The place record keeps its unqualified label.
+    const auto option=[&](unsigned id) {
+        const auto& label=named_outing_destinations_[id].label;
+        if(id==19 || id==50) return "\x16"+player_+"\x16\x82\xcc"+label;
+        return label;
+    };
     switch(named_outing_stage_) {
     case NamedOutingStage::menu:
         answer_options_.clear();
-        for(const auto id:named_outing_options_) answer_options_.push_back(named_outing_destinations_[id].label);
+        for(const auto id:named_outing_options_) answer_options_.push_back(option(id));
         answer_options_.push_back(named_outing_choices_[0]);
         answer_frame_=answer_cursor_=answer_ticks_=0;
         answer_close_=false; answer_held_={};
@@ -1485,15 +1492,17 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
         const int row=preferred>=0?preferred:eligible;
         Require(row>=0,"Actor outing lost the selected dictionary word");
         const auto written=vocabulary_.DisplayName(unsigned(row));
-        const auto expand=[&](std::string value) {
-            for(std::size_t at=0;(at=value.find("$_WORD",at))!=std::string::npos;at+=written.size())
-                value.replace(at,6,written);
+        const auto replace=[](std::string value,std::string_view key,std::string_view text) {
+            for(std::size_t at=0;(at=value.find(key,at))!=std::string::npos;at+=text.size())
+                value.replace(at,key.size(),text);
             return value;
         };
-        const auto description=item.description.empty() ? nil_inline_text_ : expand(item.description);
+        // The script substitutes the word before the player in the description.
+        auto description=item.description.empty() ? nil_inline_text_ : replace(item.description,"$_WORD",written);
+        description=replace(std::move(description),"$_YOU",player_);
         outing_snapshot_=RoomOutingDescriptor{id,item.kind,unsigned(row),eligible,item.primary,item.secondary,
-                                             written,item.label,expand(item.title),description};
-        NamedOutingSpeech(2,item.label,item.kind==8?2:1);
+                                             written,item.label,replace(item.title,"$_WORD",written),description};
+        NamedOutingSpeech(2,option(id),item.kind==8?2:1);
         named_outing_stage_=NamedOutingStage::depart;
         return;
     }

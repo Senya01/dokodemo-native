@@ -27,10 +27,10 @@ struct OfferResponse {
     bool saw_offer=false,arrived=false;
     std::string spelling;
     DepartureCover cover;
+    ArrivalPanels panels;
 };
 
 OfferResponse PlayHomeOffer(ContinuousRoom& game,unsigned actor,unsigned script,bool accept) {
-    ArrivalPanels panels;
     auto& room=game.room;
     const auto old=room.activity_snapshot().serial;
     const auto serial=room.conversation_snapshot().serial+1;
@@ -45,7 +45,7 @@ OfferResponse PlayHomeOffer(ContinuousRoom& game,unsigned actor,unsigned script,
         if(state.serial!=serial) continue;
         if(state.topic_pc==script) result.saw_offer=true;
         if(result.saw_offer && accept) result.cover.Observe(game);
-        if(result.arrived) panels.Observe(game,actor,result.id,false);
+        if(result.arrived) result.panels.Observe(game,actor,result.id,false);
         if(state.message_revealed && !state.message.empty() && state.message_pc!=result.last) {
             result.last=state.message_pc;
             std::cout<<"Visible "<<std::hex<<result.last<<std::dec<<std::endl;
@@ -95,7 +95,7 @@ OfferResponse PlayHomeOffer(ContinuousRoom& game,unsigned actor,unsigned script,
                     "Invitation missing its editor, response or return");
             Require(accept==result.arrived,"Invitation travel did not match the answer");
             if(accept) result.cover.Complete(actor);
-            if(accept) Require(moves==std::vector<unsigned>({174,175}) && result.row==163 && panels.seen==2,
+            if(accept) Require(moves==std::vector<unsigned>({174,175}) && result.row==163 && result.panels.seen==2,
                                "Missing invitation motions, new word or visible arrival lines");
         }
         game.Until([&]{
@@ -303,8 +303,14 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
     if(earned) Require(saved->profile.SavedAt()[3]==(scene==7?20:13),"Lost the time of the trip");
     Require(options.size()==(actor==2 && !earned?2u:3u) && options[0]!=options[1],
             "The cold destination list disagrees with the period");
-    const unsigned index=InvitationLabel(options[0])==expected?0u:1u;
-    Require(index+1<options.size() && InvitationLabel(options[index])==expected,
+    const std::string player(saved->profile.ReadProfile().player.text());
+    const auto personal=InvitationLabel("\x16"+player+"\x16\x82\xcc")+std::string(expected);
+    const auto matches=[&](const std::string& option) {
+        const auto text=InvitationLabel(option);
+        return text==expected || ((scene==4 || scene==9) && text==personal);
+    };
+    const unsigned index=matches(options[0])?0u:1u;
+    Require(index+1<options.size() && matches(options[index]),
             "New place missing from the manual list");
     if(index) run->Key(0x40);
     unsigned id=0,consumed=0;
@@ -327,9 +333,17 @@ int CheckColdHomeVisit(const std::filesystem::path& game,const std::filesystem::
                 throw std::runtime_error("Missing return visit field");
             };
             if(std::string_view(e.name)=="selected") {
-                Require(!id && field("kind")==scene && e.text.at(1)==options[index],
+                Require(!id && field("kind")==scene && InvitationLabel(e.text.at(1))==expected,
                         "Return visit selected the wrong destination");
                 id=field("index");
+                const bool owned=id==19 || id==50;
+                Require(InvitationLabel(options[index])==(owned?personal:std::string(expected)),
+                        "Displayed choice did not match the selected destination");
+                if(owned) Require((id==19?scene==4:scene==9) && field("row")==163 &&
+                                  e.text.at(0)==row.at(1).text && e.text.at(2)==row.at(1).text &&
+                                  !player.empty() && e.text.at(3).find(player)!=std::string::npos &&
+                                  e.text.at(3).find("$_YOU")==std::string::npos,
+                                  "The personal destination lost its player or taught word");
             } else if(std::string_view(e.name)=="consumed") {
                 Require(id && field("scene")==scene,"Return visit went to the wrong scene");
                 if(changing) Require(field("period")==2,"Wrong afternoon at entry");

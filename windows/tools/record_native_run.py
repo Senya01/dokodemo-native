@@ -507,6 +507,56 @@ def earned_measurements(name, output):
             "trip_lines": 168, "first_visit_phrases": 3}
 
 
+def day_place_measurements(name, output):
+    """Match both first-day lessons, their System saves and independent return visits."""
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-day-places" for a in actors}, f"Wrong day group test {name}")
+    actor = actors.index(name.split("-")[1])
+    start = (12, 19, 3, 16, 11)[actor]
+    school = (0x11b96, 0x1258d, 0x12169, 0x12ba0, 0x126dc)[actor]
+    first = (110, 69, 99, 107, 87)[actor]
+    skipped = (8, 10, 10, 9, 7)[actor]
+    prefixes = ("Contact ", "After contact ", "Descriptor ", "After offer ", "Visit ", "First-day visit ",
+                "Restored invite actor ", "Invitation list actor ", "Starting conversation actor ",
+                "Resumed destination ", "Trip memo ", "Visible repeat panels actor ", "Return visit actor ")
+    events = iter(line for line in output.splitlines() if line.startswith(prefixes))
+
+    def take(expression):
+        match = re.fullmatch(expression, next(events, ""))
+        require(match, f"Missing or unexpected day group event for {name} ({expression})")
+        return match
+
+    contacts = answers = messages = 0
+    for job, (scene, entry) in enumerate(((9, 50), (4, 19))):
+        topic = school + 0xa3*job
+        count = skipped + job
+        before = count + int(actor < 3)
+        seen = set()
+        last_frame = last_activity = 0
+        for serial in range(1, before+1):
+            warm = take(rf"Contact {serial} topic ([1-9a-f][0-9a-f]*) last [1-9a-f][0-9a-f]* "
+                        r"messages [1-9]\d* answers \d+ editors \d+ completed 1 frame ([1-9]\d*)")
+            after = take(rf"After contact {serial} activity ([1-9]\d*) command [1-9]\d*")
+            require(int(warm[2]) > last_frame and int(after[1]) > last_activity and warm[1] not in seen
+                    and int(warm[1], 16) != topic, f"Invalid day group progression for {name}")
+            last_frame, last_activity = int(warm[2]), int(after[1])
+            seen.add(warm[1])
+        contacts += before
+        take(rf"Descriptor {entry} scene {scene} row 163 label (?:[0-9a-f]{{2}})+")
+        taught = take(rf"After offer 1 answers {5+int(actor == 4 and job)} editors 1 entered {scene} ASC ([1-9]\d*)")
+        trip = take(rf"Visit {actor} topic {topic:x} job {job} scene {scene} draws (\d+)")
+        take(rf"First-day visit actor {actor} job {job} before {before} group {count} topic {topic:x} "
+             rf"index {first+job} descriptor {entry} scene {scene} editors 1 row 163 arrival 2 home 1 "
+             rf"away ASC {taught[1]} home ASC [1-9]\d* steps {trip[1]} saves 1")
+        _, _, _, reply = return_visit(take, name, actor, start, scene, True, personal=True)
+        messages += reply[0]
+        answers += reply[1]
+    require(next(events, None) is None, f"Repeated day group event for {name}")
+    return {"lessons": 2, "earlier_contacts": contacts, "direct_visits": 2, "home_returns": 4,
+            "saves": 2, "cold_revisits": 2, "memo_reopens": 2, "away_conversations": 2,
+            "messages": messages, "answers": answers, "visible_lines": 12}
+
+
 def offer_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-{suffix}" for a in actors for suffix in ("home-offers", "place-revisits")},
@@ -515,7 +565,7 @@ def offer_measurements(name, output):
     start, scene, entry = ((12, 17, 100), (19, 4, 21), (3, 9, 51), (16, 4, 20), (11, 19, 112))[actor]
     # The fixture has a fixed save, clock and draw stream. No text from either
     # the invitation or the displayed choices goes into the public proof.
-    prefixes = ("Place visit actor ", "Trip dispatch ", "Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
+    prefixes = ("Place visit actor ", "Personal trip actor ", "Trip dispatch ", "Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
                 "Offer save actor ", "Restored invite actor ", "Invitation list actor ",
                 "Visible trip panels actor ", "Visible repeat panels actor ",
                 "Return visit actor ", "Evening actor ", "Planned visit actor ", "Verified actor ",
@@ -567,6 +617,8 @@ def offer_measurements(name, output):
         (5, 50, 9, 6), (5, 19, 4, 5), (6, 0, 0, 0), (2, 0, 0, 0), (6, 0, 0, 0)
     )):
         answers += int(actor == 4 and branch != 0)
+        if descriptor:
+            take(f"Personal trip actor {actor} descriptor {descriptor} scene {destination} row 163 home 1")
         take(f"Place visit actor {actor} branch {branch} answers {answers} editors {int(branch != 3)} "
              f"descriptor {descriptor} scene {destination} signs {signs} home 1")
     first = []
@@ -598,7 +650,7 @@ def offer_measurements(name, output):
     answers, manual, count, frames, _ = accepted_visit(take, name, actor, start, scene, entry)
     take(f"Actor {actor} home offers verified with cancellation, acceptance and a cold return visit")
     require(not lines, f"Repeated home invitation event for {name}")
-    return {**calls, "day_group_paths": 5, "immediate_visits": 2, "immediate_signs": 11,
+    return {**calls, "day_group_paths": 5, "immediate_visits": 2, "immediate_signs": 11, "personal_visits": 2,
             "dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
             "new_scene": scene, "invitation_descriptor": entry, "answers": answers,
             "manual_descriptor": manual, "cold_revisits": 1, "menu_places": count, "visible_lines": 6,
@@ -625,7 +677,7 @@ def accepted_visit(take, name, actor, start, scene, entry, delay=None):
     return int(answers[1]), manual, count, (int(first[1]), covered), interaction
 
 
-def return_visit(take, name, actor, start, scene, contact, changing=False):
+def return_visit(take, name, actor, start, scene, contact, changing=False, personal=False):
     cover, flags = trip_fields(actor, start, scene)
     take(f"Restored invite actor {actor} scene {scene} flags {flags} away 0")
     count = 1 if actor == 2 and not contact else 2
@@ -653,7 +705,8 @@ def return_visit(take, name, actor, start, scene, contact, changing=False):
     manual = int(follow[2])
     if interaction is not None:
         require(follow[2] == before[1] and follow[3] == before[2], f"Conversation changed the visit in {name}")
-    require(int(follow[1]) <= count and SCENE_START[scene] <= manual < SCENE_START[scene+1]
+    personal_id = {4: 19, 9: 50}.get(scene) if personal else None
+    require(int(follow[1]) <= count and (manual == personal_id or SCENE_START[scene] <= manual < SCENE_START[scene+1])
             and follow[2] == repeat[1],
             f"Bad return trip for {name}")
     return manual, count, int(repeat[2]), interaction
@@ -3198,6 +3251,8 @@ def measurements(name, output):
         return question_measurements(name, output)
     if name.endswith("-friends-menu"):
         return meeting_measurements(name, output)
+    if name.endswith("-day-places"):
+        return day_place_measurements(name, output)
     if name.endswith(("-home-offers", "-place-revisits")):
         return offer_measurements(name, output)
     if name.endswith("-earned-trips"):

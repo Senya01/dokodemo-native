@@ -1935,3 +1935,9 @@ These are local visits under controlled dates. The tests check ownership, names,
 ## School and workplace visits in the first-day conversations
 
 The first-day school and employer entries can send the companion to the place they just learned. The script owns the name, description, departure and handoff. The dialogue checks exercise both trips, the shop and other workplace lessons, and working at home for all five companions. Ten arrivals cover 55 occupied sign slots, both spoken lines and a manual return. These checks start at the corresponding catalog entries. They do not measure how often the entries occur.
+
+## A return to the player's own school and workplace
+
+The **Places** column covers a school and an employer for each companion. Each case starts with a new slot, follows the normal first-day conversations and selects the lesson through the room topic list. The tests control the draws before the contact. The player supplies the word, answers the questions, travels there and returns home. System Save writes the six files that the next process uses. After the restart the player chooses the destination from the travel menu, has a conversation there, checks both notebook tabs for the same word and goes home.
+
+A previously opened location can have several descriptors. On the entries for the player's own school and company the menu and the departure phrase use the player's name. The underlying place label is still the short form. The **Trip** checks exercise both personal entries for each companion and check the title and description independently of the randomly offered alternative in **Places**. Each temporary installation is discarded after its lesson and cold visit.

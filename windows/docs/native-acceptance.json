@@ -1235,7 +1235,7 @@
             "room-outing",
             "room-activity"
           ],
-          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Verify the current title, every occupied sign slot and removal of old labels at handoff. Check home activities, automatic return and rejection of unsuitable vocabulary. Exercise both lesson offers for all 14 additional places. Follow the first-day school and workplace lessons through two immediate visits and three local outcomes per companion. After a restart, revisit each earned place and complete a conversation there before going home. Revisit scene 2 across closing time and check the new outing list.",
+          "expect": "Drive 15 destination kinds per character through the menu, scene handoff and return. Verify the current title, every occupied sign slot and removal of old labels at handoff. Check home activities, automatic return and rejection of unsuitable vocabulary. Exercise both lesson offers for all 14 additional places. Follow the first-day school and workplace lessons through two immediate visits and three local outcomes per companion. Reach each visit from ordinary play, then save, restart, return with the menu and reopen the new word on location. After a restart, revisit each earned place and complete a conversation there before going home. Revisit scene 2 across closing time and check the new outing list.",
           "requires": [
             "roof-flow",
             "destination-media",
@@ -1255,6 +1255,11 @@
             "game-usagi-home-offers",
             "game-inu-home-offers",
             "game-kaeru-home-offers",
+            "game-toro-day-places",
+            "game-robo-day-places",
+            "game-usagi-day-places",
+            "game-inu-day-places",
+            "game-kaeru-day-places",
             "game-toro-earned-trips",
             "game-robo-earned-trips",
             "game-usagi-earned-trips",

@@ -2319,6 +2319,55 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_visit_requires_the_completed_lesson_and_its_own_cold_room(self):
+        lines = []
+        for job, (scene, topic, row, id_, alt) in enumerate(((9, "11b96", 110, 50, 51), (4, "11c39", 111, 19, 20))):
+            for serial in range(1, 10+job):
+                lines.extend((
+                    f"Contact {serial} topic {serial:x} last a6df messages 3 answers 1 editors 0 "
+                    f"completed 1 frame {300*serial}",
+                    f"After contact {serial} activity {serial+1} command 402"))
+            lines.extend((
+                f"Descriptor {id_} scene {scene} row 163 label 4142",
+                f"After offer 1 answers 5 editors 1 entered {scene} ASC 344",
+                f"Visit 0 topic {topic} job {job} scene {scene} draws 80",
+                f"First-day visit actor 0 job {job} before {9+job} group {8+job} topic {topic} index {row} "
+                f"descriptor {id_} scene {scene} editors 1 row 163 arrival 2 home 1 away ASC 344 home ASC 341 "
+                "steps 80 saves 1",
+                f"Restored invite actor 0 scene {scene} flags {(1<<12)|(1<<scene)} away 0",
+                "Invitation list actor 0 places 2",
+                f"Starting conversation actor 0 place {scene} variant {alt} command 352",
+                "Contact 2 topic 7d43a last 7d617 messages 7 answers 2 editors 0 completed 1 frame 2000",
+                "After contact 2 activity 4 command 456",
+                f"Resumed destination {scene} actor 0 variant {alt} activity 4 command 456",
+                f"Trip memo actor 0 scene {scene} descriptor {alt} resource {31+3*scene} "
+                "tabs 5 13 row 163 activity 4 to 5 command 352",
+                f"Visible repeat panels actor 0 descriptor {alt} arrival 2 home 1 walk 75 wipe 40 covered 47",
+                f"Return visit actor 0 place {scene} option 2 destination {alt} away ASC 352 home ASC 344"))
+        name, log = "game-toro-day-places", "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["earlier_contacts"], result["direct_visits"], result["cold_revisits"]),
+                         (19, 2, 2))
+        self.assertEqual((result["memo_reopens"], result["messages"], result["answers"]), (2, 14, 4))
+        # The selector may return the new word or another point in the same scene.
+        def choose(report, old, new):
+            for field in ("destination", "variant", "descriptor"):
+                report = report.replace(f"{field} {old} ", f"{field} {new} ")
+            return report
+        personal = choose(choose(log, 51, 50), 20, 19)
+        self.assertEqual(measurements(name, personal), result)
+        with self.assertRaises(ValueError):
+            measurements(name, choose(log, 20, 50))
+        for before, after in (("completed 1", "completed 0"), ("topic 2 ", "topic 1 "), ("frame 600", "frame 300"),
+                              ("group 8", "group 9"), ("saves 1", "saves 0"), ("index 110", "index 111"),
+                              ("steps 80", "steps 81"), ("topic 11c39", "topic 11b96"), ("row 163", "row 164"),
+                              ("entered 9", "entered 4"), ("scene 9 flags", "scene 4 flags"),
+                              ("tabs 5 13", "tabs 13 5"), ("variant 20", "variant 51"), ("home 1", "home 0"),
+                              ("arrival 2", "arrival 1"), (lines[-1], ""), (lines[1], lines[1] + "\n" + lines[1])):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+        self.assertNotIn("4142", str(result))
+
     def test_invitations_bind_both_pools_cancellation_and_the_return_visit(self):
         lines = [
             f"Trip dispatch actor 2 mode {mode} branch {b} services {'6 7 21 22 28 36 40' if b==2 else '22'}\n"
@@ -2326,7 +2375,9 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
             f"answers {6 if b==2 else 1} editors {int(b>0)} visited {int(b==2)} word {163 if b==2 else 0}"
             for mode in range(2) for b in range(3)]
         visits = [
+            "Personal trip actor 2 descriptor 50 scene 9 row 163 home 1",
             "Place visit actor 2 branch 0 answers 5 editors 1 descriptor 50 scene 9 signs 6 home 1",
+            "Personal trip actor 2 descriptor 19 scene 4 row 163 home 1",
             "Place visit actor 2 branch 1 answers 5 editors 1 descriptor 19 scene 4 signs 5 home 1",
             "Place visit actor 2 branch 2 answers 6 editors 1 descriptor 0 scene 0 signs 0 home 1",
             "Place visit actor 2 branch 3 answers 2 editors 0 descriptor 0 scene 0 signs 0 home 1",
@@ -2355,12 +2406,14 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
         self.assertEqual(result["invitation_game_6"], 2)
         self.assertEqual(result["invitation_game_22"], 6)
         self.assertNotIn("invitation_game_12", result)
+        self.assertEqual(result["personal_visits"], 2)
         self.assertEqual((result["day_group_paths"], result["immediate_visits"], result["immediate_signs"]),
                          (5, 2, 11))
         for before, after in (("actor 2 branch 0 answers 5", "actor 3 branch 0 answers 5"),
                               ("50 scene 9", "19 scene 4"), ("scene 9 signs 6", "scene 9 signs 5"),
                               ("scene 4 signs 5", "scene 0 signs 0"), ("home 1", "home 0"),
                               ("branch 3 answers 2 editors 0", "branch 3 answers 2 editors 1"),
+                              (visits[0], ""), (visits[2], visits[2].replace("163", "164")),
                               (visits[1], ""), (visits[3], visits[3] + "\n" + visits[3])):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))

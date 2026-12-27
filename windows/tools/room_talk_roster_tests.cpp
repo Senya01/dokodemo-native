@@ -1029,7 +1029,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="readings") return CheckReadingRoutes(base,base_actor,font,species,game);
     if(mode=="rumors") return CheckRumors(base,base_actor,font,species);
     if(mode=="home-offers") {
-        CheckPlaceVisits(base,base_actor,font,species);
+        CheckPlaceVisits(font,species,initialize);
         return CheckHomeOffers(base,base_actor,font,species);
     }
     if(mode=="earned-trips") return CheckEarnedTrips(base,font,species,initialize);

@@ -701,6 +701,20 @@ def actor_outing_source(root, spec):
             and code[shuffle+0x28:shuffle+0x3f] == bytes.fromhex("9000009001008b110189f5")*2 + b"\x78",
             f"{name} outing menu shuffle changed")
     rows = tuple(outing_rows(data, h, roster))
+    # Menu choices borrow the player from global 22 through local 12.
+    # Both suffixes end with the ordinary name of the same place.
+    for offset, index in ((0x4e, 19), (0x7d, 50)):
+        pc = depart + offset
+        ref = rows[index][4]
+        label = h.pool_start + (ref & 0x0fffffff)
+        require(ref >> 28 == 5 and label < h.pool_end, f"{name} missing personal destination")
+        end = data.index(0, label, h.pool_end)
+        require(code[pc:pc+11] == bytes.fromhex("910000900b00f480") + bytes((index, 0xc0, 0x11))
+                and int.from_bytes(code[pc+11:pc+14], "little") == pc+0x2f
+                and code[pc+14:pc+29] == bytes.fromhex("910500900b00f5910c00941600f051")
+                and code[pc+29:pc+37] == bytes.fromhex("8e16140c0016") + "\u306e".encode("cp932")
+                and code[pc+37:pc+42] == data[label:end+1],
+                f"{name} unexpected personal place option {index}")
     require(len({row[0] & 0x0fffffff for row in rows if row[0] & 0x0fffffff}) == 15,
             f"{name} expected 15 destination kinds")
     require(any(row[0] == (0x20000000 | kind) for row in rows)
