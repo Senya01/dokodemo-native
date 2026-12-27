@@ -140,14 +140,49 @@ def valid_stamp(stamp):
         SHA256.fullmatch(stamp["sha256"])
 
 
+# Profile numbers follow roster_sweep::Profile after the three calendar runs.
+# Each group occupies one bit in the per-procedure command map.
+ROUTE_PROFILES = (
+    (("guest-topics", 25),),
+    (("earned-trips", 26), ("trip-series", 27), ("familiar-trips", 28),
+     ("travel-periods", 29), ("home-offers", 35)),
+    (("lesson-categories", 32), ("reading-confirmation", 33), ("vocabulary-capacity", 34)),
+    (("invitation-answers", 30), ("sleep-replies", 31)),
+)
+
+
+def route_tests(actor):
+    for group, routes in enumerate(ROUTE_PROFILES):
+        for suffix, profile in routes:
+            programs = ["room-talk-state-tests.exe"]
+            script = "test_room_text.py"
+            if suffix == "home-offers":
+                programs.insert(0, "post-profile-tests.exe")
+                if actor == "toro":
+                    programs.append("room-contact-tests.exe")
+                script = "test_room_home_offers.py"
+            yield group, f"game-{actor}-{suffix}", profile, programs, script
+
+
+def route_observations(tests, actor):
+    for group, name, profile, programs, script in route_tests(actor):
+        t = tests.get(name, {})
+        require(t.get("state") == "passed" and t.get("programs") == programs and t.get("scripts") == [script],
+                f"Unexpected or missing route test {name}")
+        yield group, name, profile, t["observations"]
+
+
 def program_summary(tests, maps):
-    """Check all seventeen observations before showing the compact per-procedure map."""
+    """Check the contributing runs and their union before drawing the procedure map."""
     if not maps:
         return {}
     from native_code_inventory import ACTORS, read_script_index
 
     require(isinstance(maps, dict) and set(maps) == set(ACTORS), "Expected all companion programs")
     scripts = read_script_index(ROOT)
+    # Earlier records have seven digits per procedure. Eight digits reserve
+    # the high four bits for traced visits, trips, lessons and other replies.
+    digits = 8 if any("route_profile" in t.get("observations", {}) for t in tests.values()) else 7
 
     def counters(name, script):
         record = tests.get(name, {})
@@ -163,25 +198,32 @@ def program_summary(tests, maps):
         info = scripts[actor]
         entries = info["opcodes"]["0x30"]
         packed = maps[actor]
-        require(isinstance(packed, str) and len(packed) == 7*entries and re.fullmatch("[0-9a-f]+", packed),
+        require(isinstance(packed, str) and len(packed) == digits*entries and re.fullmatch("[0-9a-f]+", packed),
                 f"Incomplete procedures for {actor}")
         original = counters(f"game-{name}-roster-sweep", "test_room_text.py")
         later = counters(f"game-{name}-roster-revisit", "test_room_text.py")
         calendar = counters(f"game-{name}-catalog", "test_room_text.py")
         callbacks = trained = mixed = 0
         total = loaded = live = ordinary = seen = reached = full = roots = 0
-        for start in range(0, len(packed), 7):
+        route_sizes = [0] * len(ROUTE_PROFILES)
+        route_rows = [0] * len(ROUTE_PROFILES)
+        for start in range(0, len(packed), digits):
             # Ordered, switch-free command count, membership flags,
             # unique dispatch count and the contributing groups and cold calendar outcome.
-            word = int(packed[start:start+7], 16)
+            word = int(packed[start:start+digits], 16)
             size, count = word & 1023, (word >> 12) & 1023
             present, topic = bool(word & 1024), bool(word & 2048)
-            origin, event = (word >> 22) & 15, word >> 26
+            origin, event = (word >> 22) & 15, (word >> 26) & 3
+            routes = word >> 28
+            for n in range(len(ROUTE_PROFILES)):
+                if routes & (1 << n):
+                    route_sizes[n] += count
+                    route_rows[n] += 1
             require(not event or (not topic and origin & 8), f"Invalid calendar callback for {actor}")
             callbacks += bool(event)
             trained += event == 2
             mixed += event == 3
-            require(size and count <= size and bool(count) == bool(origin)
+            require(size and count <= size and bool(count) == bool(origin or routes)
                     and (present or not (count or topic)), f"Invalid procedure for {actor}")
             total += size
             loaded += size * present
@@ -198,6 +240,19 @@ def program_summary(tests, maps):
         extra = scenarios.get(name+"_additional_commands")
         fourth = calendar.get("direct_commands")
         new_commands = calendar.get("additional_commands")
+        route_gain = 0
+        if digits == 8:
+            combined = [0] * len(ROUTE_PROFILES)
+            added = [0] * len(ROUTE_PROFILES)
+            for n, label, profile, obs in route_observations(tests, name):
+                hits, gain = obs.get("route_commands"), obs.get("additional_commands")
+                require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
+                        and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
+                combined[n] += hits
+                added[n] += gain
+            for n, union in enumerate(route_sizes):
+                require(route_rows[n] <= combined[n] and added[n] <= union, f"Bad route union for {actor}")
+            route_gain = sum(added)
         require(callbacks == calendar.get("callbacks") and trained == calendar.get("trained_only")
                 and mixed == calendar.get("mixed"), f"Wrong calendar totals for {actor}")
         require(total == info["instructions"] and live == index.get(name+"_loaded_procedures")
@@ -205,10 +260,11 @@ def program_summary(tests, maps):
                 and all(type(n) is int for n in (initial, repeat, second, third, extra, fourth, new_commands))
                 and 0 <= second <= repeat <= initial+second and 0 <= extra <= third <= initial+second+extra
                 and 0 <= new_commands <= fourth <= seen and initial >= 0
-                and initial+second+extra+new_commands == seen, f"Different totals for {actor}")
+                and initial+second+extra+new_commands+route_gain == seen, f"Different totals for {actor}")
         summary[actor] = dict(total=total, loaded=loaded, seen=seen, entries=entries, live=live, topics=ordinary,
                               reached=reached, full=full, reached_topics=roots, initial=initial,
-                              gain=second+extra+new_commands, conditions=extra, calendar=callbacks,
+                              digits=digits, gain=second+extra+new_commands+route_gain, route_gain=route_gain,
+                              conditions=extra, calendar=callbacks,
                               trained=trained, mixed=mixed, calendar_gain=new_commands)
     return summary
 

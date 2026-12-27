@@ -1941,3 +1941,11 @@ The first-day school and employer entries can send the companion to the place th
 The **Places** column covers a school and an employer for each companion. Each case starts with a new slot, follows the normal first-day conversations and selects the lesson through the room topic list. The tests control the draws before the contact. The player supplies the word, answers the questions, travels there and returns home. System Save writes the six files that the next process uses. After the restart the player chooses the destination from the travel menu, has a conversation there, checks both notebook tabs for the same word and goes home.
 
 A previously opened location can have several descriptors. On the entries for the player's own school and company the menu and the departure phrase use the player's name. The underlying place label is still the short form. The **Trip** checks exercise both personal entries for each companion and check the title and description independently of the randomly offered alternative in **Places**. Each temporary installation is discarded after its lesson and cold visit.
+
+## Which tests used a procedure
+
+In **Companion programs**, choose Guests, Trips, Lessons or Invitations and sleep. Each view filters the procedures by the checks that reached them. The colors count commands across all groups that reached the selected procedure. The detail line lists those groups. Each position counts once per companion even if a loop, replay or another group executes it again.
+
+These four groups cover 55 tests, eleven for each companion. The runner includes guest interviews and a guest teaching a word, earned destinations and manual trips, period changes, lessons and corrected readings, vocabulary capacity, invitations and sleep. It records the actual command position before dispatch. A guest who declines or cancels an action can still execute commands. Only the resident program contributes to this map. The registered child scripts have their own address spaces.
+
+The local wrapper checks each recorded position and operation against the original script. The report checks which program and scenario produced it, rejects repeated or foreign traces and joins it to the procedure boundaries. A complete tile can combine different answers. It does not show that every sequence of answers or every game mode was tested.

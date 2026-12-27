@@ -125,10 +125,12 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     return top+height+gap
 
 
-def procedure_states(packed):
+def procedure_states(packed, digits=7):
+    if digits not in (7, 8) or len(packed) % digits:
+        raise ValueError("Invalid procedure map width")
     stages = []
-    for pos in range(0, len(packed), 7):
-        value = int(packed[pos:pos+7], 16)
+    for pos in range(0, len(packed), digits):
+        value = int(packed[pos:pos+digits], 16)
         size, hits = value & 1023, value >> 12 & 1023
         stages.append("A" if hits == size else "B" if hits else "C" if value & 1024 else "-")
     return "".join(stages)
@@ -300,9 +302,9 @@ def map_svg(data: dict) -> str:
         label = f'Companion procedures    {total("reached"):,}/{total("entries"):,} reached    ·    {total("seen"):,}/{total("total"):,} commands'
         top = section(bottom+18, label, palette.values())
         packed = verification["run"]["script_coverage"]
-        grid = {actor: procedure_states(packed[actor]) for actor in programs}
+        grid = {actor: procedure_states(packed[actor], row["digits"]) for actor, row in programs.items()}
         bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 4, "procedure")
-        svg.append(text(margin, bottom+10, "A square can combine multiple direct returns. Visit counts do not measure branch combinations.", 12, "#aec6db"))
+        svg.append(text(margin, bottom+10, "Each square combines commands from verified visits. A single visit may take only one branch.", 12, "#aec6db"))
         bottom += 19
     height = bottom + margin - gap
     return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "

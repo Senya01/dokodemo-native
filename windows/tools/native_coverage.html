@@ -290,7 +290,7 @@ dialog #close {display:block}
 </section>
 <section id="procedures" aria-labelledby="ph" hidden>
   <div class="header-line"><h2 id="ph">Companion programs</h2><span id="procedure-total" class="muted"></span></div>
-  <p class="description" id="procedure-help">Each square is a procedure in script order. Color shows how many commands ran in conversations and calendar events with a direct return. Select a square or use the arrow keys to inspect it.</p>
+  <p class="description" id="procedure-help">Each square is a procedure in script order. Color shows how many commands ran across all verified visits. The activity filters show procedures reached by those tests. Select a square or use the arrow keys to inspect it.</p>
   <div class="legend" aria-label="Commands reached in each procedure">
     <span><i class="swatch" data-reach="all"></i>All commands</span>
     <span><i class="swatch" data-reach="some"></i>Some commands</span>
@@ -302,6 +302,10 @@ dialog #close {display:block}
     <button data-scope="topics" aria-pressed="false">Ordinary topics</button>
     <button data-scope="calendar" aria-pressed="false">Calendar events</button>
     <button data-scope="other" aria-pressed="false">Other procedures</button>
+    <button data-scope="guests" aria-pressed="false" hidden>Guests</button>
+    <button data-scope="trips" aria-pressed="false" hidden>Trips</button>
+    <button data-scope="lessons" aria-pressed="false" hidden>Lessons</button>
+    <button data-scope="replies" aria-pressed="false" hidden>Invitations and sleep</button>
   </div>
   <div id="procedure-grid"></div>
   <div class="question-actions">
@@ -313,7 +317,7 @@ dialog #close {display:block}
   </div>
   <p id="procedure-source"></p>
   <p class="description" id="procedure-notes"></p>
-  <p class="description">Each instruction counts once across all tests. Calendar uses the starting dictionary, then three lessons and a local card interview. Several events can call the same procedure. A full tile can combine visits. Other combinations of branches and other game modes remain open. Separate Windows controllers can implement behavior outside this runner.</p>
+  <p class="description">Each instruction counts once across all tests. Calendar uses the starting dictionary, then three lessons and a local card interview. Several events can call the same procedure. A full tile can combine visits. A command reached in a controlled lesson or a cancelled visit counts as executed. This does not establish a complete playthrough. Separate Windows controllers can implement behavior outside this runner.</p>
 </section>
 <section id="code" aria-labelledby="sh">
   <div class="header-line"><h2 id="sh">Code links</h2><div class="legend code-legend"></div></div>
@@ -524,17 +528,19 @@ dialog #close {display:block}
     const count=(a,b)=>ratio(number(a),number(b));
     const grid=$("#procedure-grid"), gap=$("#procedure-gap");
     const controls=document.querySelectorAll("#scope-buttons button");
-    const reports=["Sweep","Revisit","Conditions","Calendar"];
+    const reports=["Sweep","Revisit","Conditions","Calendar","Guests","Trips","Lessons","Invitations and sleep"];
+    const activity={guests:16,trips:32,lessons:64,replies:128};
     const situations=["","Returned on first visits","Returned only after lessons and a card",
       "Returned or declined on first visits"];
     const trained=$("#procedure-trained");
     const sections=[];
     for(const actor of Object.keys(v.programs)) {
-      const packed=run.script_coverage[actor], list=[];
-      for(let pos=0;pos<packed.length;pos+=7) {
-        const word=parseInt(packed.slice(pos,pos+7),16);
+      const packed=run.script_coverage[actor], list=[], digits=v.programs[actor].digits;
+      for(let pos=0;pos<packed.length;pos+=digits) {
+        const word=parseInt(packed.slice(pos,pos+digits),16);
         const size=word&1023, hit=(word>>12)&1023, loaded=!!(word&1024);
-        list.push({size,hit,loaded,topic:!!(word&2048),ordinal:list.length+1,source:(word>>22)&15,calendar:word>>26,
+        list.push({size,hit,loaded,topic:!!(word&2048),ordinal:list.length+1,source:((word>>>22)&15)|((word>>>28)<<4),
+          calendar:(word>>>26)&3,
           reach:hit===size?"all":hit?"some":loaded?"loaded":"outside"});
       }
       sections.push({actor,list});
@@ -547,7 +553,8 @@ dialog #close {display:block}
       let selected=-1, nextGap=0, shown=0, loaded=0, commands=0, points=0, visits=0;
       for(const {actor,list} of sections) {
         const cells=list.filter(row=>scope==="all" || (scope==="topics" && row.topic)
-          || (scope==="calendar" && row.calendar) || (scope==="other" && !row.topic && !row.calendar));
+          || (scope==="calendar" && row.calendar) || (scope==="other" && !row.topic && !row.calendar)
+          || (row.source & activity[scope]));
         const group=el("div",undefined,"program-group");
         const field=el("div",undefined,"program-field");
         const title=el("h3",actor);
@@ -609,6 +616,7 @@ dialog #close {display:block}
       trained.onclick=()=>{ if(later.length) jumps[later[nextTrained++%later.length]].select(); };
       if(scope==="calendar") $("#procedure-notes").textContent+=" "+number(later.length)
         +" returned only after lessons and a card interview.";
+      if(activity[scope]) $("#procedure-notes").textContent+=" This filter selects procedures. Command counts include every group that reached them.";
       gap.hidden=!waiting.length;
       gap.onclick=()=>{
         const jump=jumps[waiting[nextGap++%waiting.length]];
@@ -618,7 +626,11 @@ dialog #close {display:block}
       jumps[0].select();
     };
     $("#procedures").hidden=$("#program-link").hidden=false;
-    for(const button of controls) button.onclick=()=>display(button.dataset.scope);
+    for(const button of controls) {
+      const {scope}=button.dataset;
+      if(activity[scope]) button.hidden=!sections.every(s=>s.list.some(row=>row.source & activity[scope]));
+      button.onclick=()=>display(scope);
+    }
     display("all");
   }
   programMap();
@@ -674,7 +686,9 @@ dialog #close {display:block}
     id:testId(t),kind:"Test",title,state:v.tests[t],name:t,
     related:allChecks.filter(q=>q.tests?.includes(t)).map(q=>checkId(q.id))
   });
-  const narrowMatrix=matchMedia("(max-width:650px), (min-width:930.01px) and (max-width:1020px)");
+  // Reserve the actor label and enough room for each vertical heading.
+  const matrixMinWidth=53+18*columns.length;
+  let transposed;
   const companionNames=actors.map(actor=>actor.title);
   const cells=actors.map(actor=>actor.tests.map((test,index)=>{
     const cell=el("td");
@@ -683,8 +697,11 @@ dialog #close {display:block}
   }));
   function layoutMatrix() {
     // Keep the original buttons and their selection when rotating a phone.
+    const width=$("#cases").clientWidth;
+    const narrow=width<matrixMinWidth;
+    if (transposed===narrow || (!width && transposed!==undefined)) return;
+    transposed=narrow;
     const focused=$("#matrix button:focus");
-    const narrow=narrowMatrix.matches;
     $("#matrix").classList.toggle("transposed",narrow);
     const across=narrow?companionNames:columns, down=narrow?columns:companionNames;
     const header=el("tr");
@@ -699,12 +716,13 @@ dialog #close {display:block}
       const row=el("tr"), name=el("th",title);
       name.scope="row";
       row.append(name,...across.map((_,j)=>narrow?cells[j][i]:cells[i][j]));
+      row.hidden=!row.querySelector("button:enabled");
       return row;
     }));
     focused?.focus({preventScroll:true});
   }
   layoutMatrix();
-  narrowMatrix.addEventListener("change",layoutMatrix);
+  new ResizeObserver(layoutMatrix).observe($("#cases"));
   for (const group of v.layout.other) panel(".test-map",group.title,group.tests.map(t=>testRow(t)));
   const features = groups.flatMap(group=>group.items);
   for (const group of code.groups) {

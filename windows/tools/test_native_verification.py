@@ -1179,6 +1179,93 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_visit_profiles_match_each_branch_and_preserve_distinct_pcs(self):
+        from native_verification import route_tests
+        from record_native_run import join_procedures, route_map, trace_members
+        from test_room_text import trace_masks
+        from render_native_status_images import procedure_states
+
+        code = [dict(code_offset=pc, opcode=op) for pc, op in
+                ((0, 0x30), (2, -1), (6, 0x31), (7, 0x30), (12, 0x31))]
+        logs, results = {}, {}
+        cases = list(route_tests("toro"))
+        self.assertEqual(sorted(case[2] for case in cases), list(range(25, 36)))
+        for group, name, profile, programs, script in cases:
+            # One shared instruction, plus different replies on two visits.
+            tail = {25: "00000631", 27: "00000730", 31: "00000c31"}.get(profile, "")
+            row = f"room_trace 0 {profile} 00000030{tail}".encode()
+            line = trace_masks(0, code, [row], route=profile)
+            logs[name] = [line]
+            results[name] = {"observations": {}, "state": "passed", "programs": programs, "scripts": [script]}
+            with self.assertRaises(ValueError):
+                trace_masks(0, code, [row], route=profile + 1)
+            with self.assertRaises(ValueError):
+                trace_masks(0, code, [row], route=profile, conditions=True)
+            with self.assertRaises(ValueError):
+                trace_members([line], "Toro", 1, profile, 4, route=True)
+            with self.assertRaises(ValueError):
+                trace_members([line], "Toro", 0, profile, 4)
+        masks = route_map(results, logs, "Toro", 0, 4, 3)
+        self.assertEqual(masks, [3, 5, 1, 9])
+        self.assertEqual(sum(run["observations"]["additional_commands"] for run in results.values()), 2)
+        self.assertEqual(results["game-toro-trip-series"]["observations"]["additional_commands"], 1)
+        self.assertEqual(results["game-toro-guest-topics"]["observations"]["additional_commands"], 0)
+        packed = join_procedures([3074, 1026], 4, 3, 0, 0, 4, [0, 2], masks)
+        self.assertEqual(int(packed[:8], 16) >> 28, 15)
+        self.assertEqual(int(packed[8:], 16) >> 28, 10)
+        self.assertEqual((int(packed[8:], 16) >> 26) & 3, 2)
+        self.assertEqual(procedure_states(packed, 8), "AA")
+        for broken in (masks[:-1], [3, 21, 1, 9], [3, 5, 1, -1]):
+            with self.assertRaises(ValueError):
+                join_procedures([3074, 1026], 4, 3, 0, 0, 4, [0, 2], broken)
+        with self.assertRaises(ValueError):
+            join_procedures([3074, 2], 4, 3, 0, 0, 0, [0, 0], masks)
+        with self.assertRaises(ValueError):
+            procedure_states(packed[:-1], 8)
+        bad = "game-toro-home-offers"
+        for fields in ({"programs": ["room-talk-state-tests.exe"]}, {"state": "failed"},
+                       {"scripts": ["test_room_text.py"]}):
+            census = {**results, bad: {**results[bad], **fields}}
+            with self.assertRaises(ValueError):
+                route_map(census, logs, "Toro", 0, 4, 3)
+        for lines in ([], 2*logs[bad], logs["game-toro-sleep-replies"]):
+            with self.assertRaises(ValueError):
+                route_map(results, {**logs, bad: lines}, "Toro", 0, 4, 3)
+
+    def test_route_log_requires_the_matched_profile_and_separate_transcript(self):
+        from native_code_inventory import read_script_index
+        from record_native_run import DEFAULT_SLOT_CHECKS, ROOT, checked_trace
+        prefix = "".join(f"KSC default slot {op} next byte, frame and child dispatch verified\n"
+                         for op in DEFAULT_SLOT_CHECKS)
+        name = "game-toro-invitation-answers"
+        command = {"programs": ["room-talk-state-tests.exe"], "scripts": ["test_room_text.py"]}
+        size = read_script_index(ROOT)["Toro"]["instructions"]
+        line = f"route_commands actor=0 profile=30 total={size} seen=1 mask=01" + "00"*((size+7)//8-1)
+        self.assertEqual(checked_trace(name, prefix + line + "\naccepted", command), "accepted")
+        for raw in (line + "accepted", line.replace("30 total=", "31 total="), "", line + "\n" + line,
+                    line.replace("seen=1", "seen=2")):
+            with self.assertRaises(ValueError):
+                checked_trace(name, prefix + raw, command)
+        with self.assertRaises(ValueError):
+            checked_trace("game-room-talk-roster", prefix + line, command)
+        with self.assertRaises(ValueError):
+            checked_trace(name, prefix + line, {**command, "programs": ["another.exe"]})
+
+    def test_layout_reader_has_its_own_transcript(self):
+        from native_code_inventory import ACTORS
+        from record_native_run import checked_trace
+        name = "game-actor-script-index"
+        command = {"programs": ["room-talk-state-tests.exe"], "scripts": ["test_room_script_index.py"]}
+        lines = [f"program_layout actor={i} ranges=1\nScript {actor} rows 1" for i, actor in enumerate(ACTORS)]
+        valid = "\n".join(lines)
+        self.assertEqual(checked_trace(name, valid, command), valid)
+        for payload in ("\n".join(lines[1:]), "\n".join(reversed(lines)), valid + "\n" + lines[-1],
+                        "KSC default slot 8\n"+valid, valid.replace("actor=1", "actor=3", 1)):
+            with self.assertRaises(ValueError):
+                checked_trace(name, payload, command)
+        with self.assertRaises(ValueError):
+            checked_trace(name, valid, {**command, "scripts": ["test_room_text.py"]})
+
     def test_calendar_programs_match_the_same_source_entries(self):
         from test_room_text import catalog_outcomes
         from record_native_run import join_procedures, resident_calendar

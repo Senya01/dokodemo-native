@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
-    ROOT, REVISION, check_plan, digest, file_hash, load_json,
+    ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS
@@ -3378,11 +3378,12 @@ def measurements(name, output):
     return {}
 
 
-def trace_members(records, actor, number, expected, size):
+def trace_members(records, actor, number, expected, size, *, route=False):
     """Read one mask in the original, switch-free command order."""
-    rows = [s for s in records if s.startswith("direct_commands")]
-    require(len(rows) == 1, f"Expected exactly one direct command mask for {actor}")
-    match = re.fullmatch(rf"direct_commands actor={number} reports={expected} total={size} "
+    rows = [s for s in records if s.startswith(("direct_commands", "route_commands"))]
+    require(len(rows) == 1, f"Expected exactly one command mask for {actor}")
+    header = f"route_commands actor={number} profile" if route else f"direct_commands actor={number} reports"
+    match = re.fullmatch(rf"{header}={expected} total={size} "
                          rf"seen=([1-9]\d*) mask=([0-9a-f]{{{2*((size+7)//8)}}})", rows[0])
     require(match, f"Wrong command record for {actor}")
     seen = int.from_bytes(bytes.fromhex(match[2]), "little")
@@ -3391,8 +3392,11 @@ def trace_members(records, actor, number, expected, size):
     return seen
 
 
-def join_procedures(layout, size, primary, later, conditions, calendar, callbacks):
-    """Combine the four visit flags and count each visited instruction once."""
+def join_procedures(layout, size, primary, later, conditions, calendar, callbacks, routes=()):
+    """Combine visit flags in source order. Count each dispatched instruction once."""
+    require(not routes or len(routes) == len(ROUTE_PROFILES), "Incomplete route groups")
+    routes = list(routes)
+    digits = 8 if routes else 7
     cells = []
     for group, callback in zip(layout, callbacks, strict=True):
         width = group & 1023
@@ -3403,29 +3407,50 @@ def join_procedures(layout, size, primary, later, conditions, calendar, callback
         d = calendar & mask
         require(callback in (0, 1, 2, 3) and (not callback or (not ordinary and d & 1)),
                 "Missing callback dispatch or overlapping roster entry")
-        count = (a | b | c | d).bit_count()
+        visited = a | b | c | d
+        flags = 0
+        for n, trace in enumerate(routes):
+            reached = trace & mask
+            visited |= reached
+            flags |= bool(reached) << n
+            routes[n] >>= width
+        count = visited.bit_count()
         require(0 < group < 4096 and width and (loaded or not (count or ordinary)),
                 "Procedure outside the loaded conversation image")
         cells.append(group | (count << 12) | (bool(a) << 22)
-                     | (bool(b) << 23) | (bool(c) << 24) | (bool(d) << 25) | (callback << 26))
+                     | (bool(b) << 23) | (bool(c) << 24) | (bool(d) << 25) | (callback << 26)
+                     | (flags << 28))
         primary >>= width
         later >>= width
         conditions >>= width
         calendar >>= width
         size -= width
-    require(not size and not primary and not later and not conditions and not calendar,
+    require(not size and not primary and not later and not conditions and not calendar and not any(routes),
             "Different script and trace lengths")
-    return "".join(f"{cell:07x}" for cell in cells)
+    return "".join(f"{cell:0{digits}x}" for cell in cells)
+
+
+def route_map(results, lines, actor, number, size, seen):
+    """Measure further dispatches from standalone scenarios on the same actor program."""
+    masks = [0] * len(ROUTE_PROFILES)
+    for n, name, profile, counters in route_observations(results, actor.lower()):
+        bits = trace_members(lines[name], actor, number, profile, size, route=True)
+        counters.update(route_profile=profile, route_commands=bits.bit_count(),
+                        additional_commands=(bits & ~seen).bit_count())
+        seen |= bits
+        masks[n] |= bits
+    return masks
 
 
 def program_map(results, lines):
-    """Join the script index and four direct-return masks from the same CTest run."""
+    """Join script layout, ordinary and calendar visits, and individually checked routes."""
     index = "game-actor-script-index"
     names = [f"game-{a.lower()}-roster-{m}" for a in ACTORS for m in ("sweep", "revisit")]
     guided = "game-topic-conditions"
     calendars = [f"game-{a.lower()}-catalog" for a in ACTORS]
     needed = [index, guided, *names, *calendars]
-    if any(results.get(name, {}).get("state") != "passed" for name in needed):
+    routes = [name for actor in ACTORS for _, name, *_ in route_tests(actor.lower())]
+    if any(results.get(name, {}).get("state") != "passed" for name in (*needed, *routes)):
         return {}
     for name in needed:
         record = results[name]
@@ -3472,7 +3497,8 @@ def program_map(results, lines):
         measured.update(direct_commands=calendar.bit_count(), callbacks=sum(classes),
                         additional_commands=(calendar & ~(initial | repeat | extra)).bit_count(),
                         trained_only=classes[1], mixed=classes[2])
-        cells[actor] = join_procedures(layout, size, initial, repeat, extra, calendar, outcomes)
+        masks = route_map(results, lines, actor, i, size, initial | repeat | extra | calendar)
+        cells[actor] = join_procedures(layout, size, initial, repeat, extra, calendar, outcomes, masks)
         controls[actor.lower()+"_direct_commands"] = extra.bit_count()
         controls[actor.lower()+"_additional_commands"] = (extra & ~(initial | repeat)).bit_count()
         for tag, count in (("loaded_commands", compiled), ("loaded_procedures", groups),
@@ -3485,6 +3511,9 @@ def program_map(results, lines):
 
 
 DEFAULT_SLOT_CHECKS = (8, 3, 0)
+ROUTE_COMMANDS = {name: (number, actor, profile, programs, script)
+                  for number, actor in enumerate(ACTORS)
+                  for _, name, profile, programs, script in route_tests(actor.lower())}
 
 
 def checked_trace(name, output, command):
@@ -3493,17 +3522,39 @@ def checked_trace(name, output, command):
     prefix = "KSC default slot "
     positions = [pos for pos, row in enumerate(rows) if row.startswith(prefix)]
     runner = "room-talk-state-tests.exe" in command.get("programs", ())
+    if name in ROUTE_COMMANDS:
+        number, actor, profile, programs, script = ROUTE_COMMANDS[name]
+        require(command.get("programs") == programs and command.get("scripts") == [script],
+                f"Wrong runner for {name}")
+        trace_members(rows, actor, number, profile, read_script_index(ROOT)[actor]["instructions"], route=True)
+    else:
+        require(not any(row.startswith("route_commands") for row in rows), f"Unexpected route trace in {name}")
     if name.endswith(("-place-revisits", "-visitors", "-guest-lessons", "-day-places")):
         require(not runner, f"Unexpected component runner in profile-only test {name}")
     if not runner:
         require(not positions, f"Unexpected slot checks in {name}")
+        return output
+    # --loaded-code compares the actor program and returns before the general
+    # opcode checks. Each actor emits its layout before its service inventory.
+    if name == "game-actor-script-index":
+        require(command["programs"] == ["room-talk-state-tests.exe"] and
+                command.get("scripts") == ["test_room_script_index.py"] and not positions,
+                "Unexpected actor layout runner")
+        rows = [row for row in rows if row]
+        require(len(rows) == 2*len(ACTORS) and all(
+            rows[2*i].startswith(f"program_layout actor={i} ") and
+            rows[2*i+1].startswith(f"Script {actor} ") for i, actor in enumerate(ACTORS)),
+            "Incomplete or out-of-order actor layout transcript")
         return output
     first = int(name.endswith("-outing-gifts"))
     expected = [f"{prefix}{op} next byte, frame and child dispatch verified" for op in DEFAULT_SLOT_CHECKS]
     require(positions == list(range(first, first + len(expected))) and
             rows[first:first + len(expected)] == expected,
             f"Missing or misplaced default dispatch checks in {name}")
-    return "\n".join(rows[:first] + rows[first + len(expected):])
+    # Keep the original trace for the cross-test union. The per-case parser
+    # consumes just the gameplay transcript, after both records were checked.
+    return "\n".join(row for row in rows[:first] + rows[first + len(expected):]
+                     if not row.startswith("route_commands "))
 
 
 def read_logs(xml_bytes, verbose_bytes, commands, coverage=None):
