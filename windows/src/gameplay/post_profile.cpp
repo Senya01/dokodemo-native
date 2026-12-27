@@ -454,6 +454,7 @@ struct PostProfile::Data {
                            {{"result",last_menu_result},{"bytes",int(size)}});
             input_gate.SaveCompleted();
             return_to_title = to_title;
+            if (to_title) fade_music = true;
         } catch (const std::exception& ex) {
             if (archive)
                 DepartureEvent("archive-save-unavailable",{{"result",16},{"event",9}});
@@ -1093,7 +1094,6 @@ void PostProfile::Data::AdvanceFarewell() {
         // Check the projected staff table before the last-day slot is replaced.
         credits.emplace(media);
         if (talk.farewell_mode()==2) end_card.emplace(media,profile->actor);
-        fade_music=true;
         save_profile.RememberLetterSender();
         DepartureEvent("farewell-cover-closed", {{"game",75},{"site",int(sites.game75)},{"mode",int(talk.farewell_mode())}});
         break;
@@ -1583,8 +1583,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                                                           {"return_day",int(stay[1].word&0x0fffffffu)}});
             }
             if (talk.TakeScheduledMenuRestriction()) save_profile.RestrictRoomMenus();
-            if (const auto open=talk.TakeOutingWipe())
+            if (const auto open=talk.TakeOutingWipe()) {
                 travel_cover=*open ? TravelCover::opening : TravelCover::closing;
+                // Start the Windows music envelope with the final GAME7.
+                // Even at maximum volume its 32 steps fit inside the wipe.
+                if (!*open) fade_music=true;
+            }
             AdvanceFarewell();
             if (talk.TakeFarewellComplete()) {
                 DepartureEvent("scheduled-farewell-complete", {{"event",int(*scheduled_room_event)},

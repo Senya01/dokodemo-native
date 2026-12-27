@@ -291,7 +291,7 @@ bool BootToDisplay::PrepareTitle() {
 
 bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_playing) {
     if (!title_ready_) return false;
-    room_request_ = room_preload_ = false;
+    room_request_ = room_preload_ = room_fade_ = false;
     const unsigned old_panel = title_.panel();
     title_.Advance(buttons, character_voice_playing);
     if (old_panel != 0 && title_.panel() == 0) {
@@ -371,6 +371,8 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
             room_preload_ = true;
         }
         room_request_ = next_scene_.music_requested();
+        // Keep the System exit fade for this audio update even after the room is released.
+        room_fade_ = next_scene_.fade_scene_music();
         if (next_scene_.return_to_title_requested()) {
             // Both System and the credits drop the room before this frame's audio update.
             title_options_.values = next_scene_.options_snapshot().values;

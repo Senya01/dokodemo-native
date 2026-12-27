@@ -23,18 +23,21 @@ def main():
     if not (slot / "PARAM.SFO").is_file() or not (slot / "DATA.BIN").is_file():
         parser.error("The input must be a protected slot directory")
 
-    with TemporaryDirectory(prefix="readoption-", dir=package.parent) as directory:
-        install = Path(directory)
-        shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
-        result = subprocess.run(
-            [test, install, slot],
-            creationflags=subprocess.CREATE_NO_WINDOW, timeout=480,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        )
-    sys.stdout.buffer.write(result.stdout)
-    if result.returncode:
-        print(f"room-readoption-tests exited with 0x{result.returncode:08X}")
-    return int(result.returncode != 0)
+    for extra in (("--return-fade", package / "decoder"), ()):
+        with TemporaryDirectory(prefix="readoption-", dir=package.parent) as directory:
+            install = Path(directory)
+            shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
+            result = subprocess.run(
+                [test, install, slot, *extra],
+                creationflags=subprocess.CREATE_NO_WINDOW, timeout=480,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            )
+        sys.stdout.buffer.write(result.stdout)
+        sys.stdout.buffer.flush()
+        if result.returncode:
+            print(f"room-readoption-tests exited with 0x{result.returncode:08X}")
+            return 1
+    return 0
 
 
 if __name__ == "__main__":

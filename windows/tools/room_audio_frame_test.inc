@@ -272,6 +272,64 @@ struct RoomAudioFrameTests {
         Away(overlap, {5, 1, 5, 96, true}, &music.player_, &clock);
     }
 
+    static void ClosingMusic(StartupCoordinator& session, const std::filesystem::path& directory) {
+        audio::ScopedNullClock clock;
+        TitleBgm music(session, directory);
+        // The last room normally plays a period bank. Exercise both sides
+        // of a loop boundary and all five settings before the staff roll.
+        check(music.Prepare(9) && music.Prepare(4), "Missing late-room or ending music");
+        const auto room = music.PreparedClip(9);
+        const auto staff = music.PreparedClip(4);
+        check(room && staff && room->FrameCount() == 1372984 && staff->FrameCount() == 9416482,
+              "Wrong final-room or ending bank");
+        unsigned ramps = 0, muted = 0, completed = 0;
+        constexpr int levels[]{0, 35, 70, 105, 128};
+        for (unsigned setting = 0; setting < std::size(levels); ++setting) {
+            const int gain = levels[setting];
+            music.Stop();
+            const auto begin = clock.Microseconds();
+            check(music.SetVolumeSetting(setting) && music.Start(9), "Cannot start final-room music");
+            const auto at = room->FrameCount() + 2 * setting - 5;
+            const auto fade = begin + Due(at, 44100);
+            check(clock.SetMicroseconds(fade) && music.Playing() && music.FadeOut(),
+                  "Cannot fade final-room music");
+            if (gain) {
+                const auto attack = at < room->FrameCount() ? at : 778 + at - room->FrameCount();
+                Music(music, 9, attack, gain, 0, {778, room->FrameCount()});
+                const auto state = Inspect(music.player_);
+                const auto due = Due(state.clip->FrameCount(), 44100);
+                check(clock.SetMicroseconds(fade + due - 1) && music.Playing(), "Room fade ended early");
+                Cursor(music.player_, state.generation, due - 1);
+                check(clock.SetMicroseconds(fade + due) && !music.Playing(), "Room fade overran");
+                Cursor(music.player_, state.generation, due);
+                ++ramps;
+            } else {
+                check(!music.Playing(), "Muted room queued a fade");
+                ++muted;
+            }
+            const auto handoff = fade + Time(37 + 40);
+            check(clock.SetMicroseconds(handoff) && !music.Playing() && music.Start(4),
+                  "The score cut off the room music");
+            const auto state = Inspect(music.player_);
+            check(!state.loop && state.clip && state.clip->channels == 2 &&
+                  state.clip->FrameCount() == staff->FrameCount() && state.clip->sample_rate == 44100,
+                  "The score repeated or lost its tail");
+            for (std::size_t n = 0; n < staff->samples.size(); ++n) {
+                const int reference = int(staff->samples[n]) * gain / 128;
+                check(state.clip->samples[n] == reference, "Incorrect closing song level");
+            }
+            const auto end = Due(staff->FrameCount(), 44100);
+            for (auto us : {end - 1, end, Time(37 + 6725)}) {
+                check(clock.SetMicroseconds(handoff + us), "Closing song clock reversed");
+                Cursor(music.player_, state.generation, us);
+            }
+            ++completed;
+        }
+        std::cout << "Audio ending levels 5 ramps " << ramps << " muted " << muted
+                  << " fade_lead 40 staff " << completed << " frames " << staff->FrameCount()
+                  << " loops 0\n";
+    }
+
     static void Run(StartupCoordinator& session, BootToDisplay& boot, const std::filesystem::path& game) {
         check(Player::UsesNullOutput() && !Player::DeviceCount(), "Audio frame checks require null output");
         const auto directory = game / "assets/audio";
@@ -279,6 +337,7 @@ struct RoomAudioFrameTests {
         reference.LoadRoomNotes();
         Natural(session, boot, directory, reference);
         Stress(session, game, reference);
+        ClosingMusic(session, directory);
     }
 };
 #include "room_audio_arrival_test.inc"

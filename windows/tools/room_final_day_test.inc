@@ -99,6 +99,7 @@ struct EndCardPlayback {
 
 struct StaffPlayback {
     unsigned ticks=0, fades=0, starts=0, screen_checks=0;
+    unsigned fade_frame=0, fade_lead=0;
     bool closed=false, saved=false, started=false, finished=false;
     void Inspect(const ResumeDayRoom& run, unsigned mode=0) {
         const auto& room=run.room;
@@ -123,10 +124,17 @@ struct StaffPlayback {
                 finished=true;
             }
         }
+        if(room.fade_scene_music()) {
+            Require(!fades && !started,"Repeated or late music fade");
+            ++fades;
+            fade_frame=run.frames;
+        }
         if(!closed) return;
-        fades+=room.fade_scene_music();
         if(room.new_scene_music()==4) {
             Require(started && room.music_requested() && fades==1 && !starts,"Ending music did not follow one fade");
+            fade_lead=run.frames-fade_frame;
+            if(fade_lead<32) throw std::runtime_error("Closing song replaced a live fade after "+
+                                                     std::to_string(fade_lead)+" updates");
             ++starts;
         } else Require(!room.music_requested(),"Unexpected music during the credits");
         if(!starts) return;
@@ -145,7 +153,8 @@ struct StaffPlayback {
         Require(closed && saved && started && finished && fades==1 && starts==1 && ticks==6726 && screen_checks==6,
                 "The title returned before the staff roll");
         std::cout<<"Staff actor "<<who<<" mode "<<mode<<" music 4 rows 166 ticks 6690 samples "
-                 <<screen_checks<<" last 165 hold 6597 wipe 36 title "<<int(mode==0)<<"\n";
+                 <<screen_checks<<" last 165 hold 6597 wipe 36 title "<<int(mode==0)
+                 <<" fade_lead "<<fade_lead<<"\n";
     }
 };
 

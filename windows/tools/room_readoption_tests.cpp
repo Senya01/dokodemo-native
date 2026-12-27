@@ -362,12 +362,16 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
 }
 }
 
+#include "room_readoption_fade_test.inc"
+
 int main(int argc, char** argv) try {
     char audio[5]{};
     std::size_t length=0;
     Require(!getenv_s(&length,audio,sizeof(audio),"DOKODEMO_TEST_AUDIO") &&
             length==sizeof(audio) && std::string_view(audio)=="null","Tests require null audio");
-    Require(argc==3,"Usage: room-readoption-tests install completed-slot");
+    if (argc==5 && std::string_view(argv[3])=="--return-fade")
+        return CheckReturnFade(argv[1],argv[2],argv[4]);
+    Require(argc==3,"Usage: room-readoption-tests install completed-slot [--return-fade decoder-directory]");
     if (std::string_view(argv[2])=="--archive-write") return CheckMemorySlot(argv[1],true);
     if (std::string_view(argv[2])=="--archive-cold") return CheckMemorySlot(argv[1],false);
     return CheckReplacementSlot(argv[1],argv[2]);

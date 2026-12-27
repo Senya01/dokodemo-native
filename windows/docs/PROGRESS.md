@@ -781,3 +781,11 @@ Run `python -B tools/room_away_audio_reference.py <path-to-iso>` from the Window
 The third visit can now offer the fourth question. A visitor enters two subjects in separate editors, chooses a prompt and leaves the question with the companion. Separate copies of the saved question let the player choose either subject. A new process then delivers the chosen answer to the same visitor on the fourth visit. The checks inspect the question's owner, timestamp, both subjects and prompt before delivery, and all seven cleared fields afterwards.
 
 The sixth prompt choice returns to the preceding menu. The fifth choice and the prompt timeout return to visitor identification. An unfinished draft holds the first row until the introduction closes. The completed retry uses the second row, while both the visit and contact counters advance only once. The test checks the 19 other rows after each save. These are local guest visits. No network connection is required.
+
+## Music on the way out of the room
+
+The last room transition used to replace a live music fade four updates after it began. The scheduled farewell now starts that fade with the closing wipe. The five characters each exercise three departures. All fifteen paths issue one request 40 updates before the ending score. The calendar transition test repeats the ordinary departure for Toro.
+
+The audio frame check replays the handoff at all five music settings, both before and after the room loop wraps. Four ramps finish before the score and the zero setting is silent. The check compares both channels of every one of the 9,416,482 frames of the final song at each level, including the last sample, then checks that the track stops.
+
+A second path uses System to save, then return to the title. The room hands off its final audio request before releasing the scene. The test checks the normal save leaves the room bank playing, compares its closing 39,730 frames with the source at the current cursor and checks nine quiet updates before bank 0 starts on update 37. The existing replacement test still checks inheritance of the muted setting. These observations use the null output only.

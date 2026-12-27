@@ -723,7 +723,7 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             sep = " update " if mode == 2 else " at update "
             lines = [stage + sep + str(2130+i) for i, stage in enumerate(stages)]
             lines.append(f"Staff actor {actor} mode {mode} music 4 rows 166 ticks 6690 samples 6 "
-                         f"last 165 hold 6597 wipe 36 title {int(mode == 0)}")
+                         f"last 165 hold 6597 wipe 36 title {int(mode == 0)} fade_lead 40")
             if mode == 1:
                 lines.append(f"Extended actor {actor} day 14 limit 24 restores 2 event 6 "
                              f"answers {(4, 2, 6, 1, 2)[actor]} diary 1 bank 13 "
@@ -744,6 +744,7 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             self.assertEqual(result["credits"], 3)
             self.assertEqual(result["illustrations"], 1)
             self.assertEqual(result["live_extensions"], 1)
+            self.assertEqual((result["closing_fades"], result["fade_lead"]), (3, 40))
             self.assertEqual(result["saved_restarts"], 2)
             self.assertEqual(result["pending_restarts"], 1)
             self.assertEqual(result["live_answers"], (4, 2, 6, 1, 2)[actor])
@@ -757,13 +758,15 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             for before, after in ((f"actor {actor}", "actor 9"), ("mode 0", "mode 2"), ("title 1", "title 0"),
                                   ("music 4", "music 3"), ("6690", "0"), ("last 165", "last 164"),
                                   ("2132", "2133"), (stages[2], stages[1]), ("Staff actor", "Partial actor"),
+                                  ("fade_lead 40", "fade_lead 4"), (" fade_lead 40", ""),
                                   (log, log+"\n"+playback(actor, 0))):
                 with self.subTest(actor=key, field=before), self.assertRaises(ValueError):
                     measurements(name, log.replace(before, after, 1))
 
     def test_title_options_require_mute_at_handoff_and_music_request(self):
         name = "game-readoption"
-        logs = """Title options empty text 2 effects 3 music 3
+        logs = """System music room 9 save_fades 0 return_fades 1 fade_frames 39730 silent_updates 9 title_bank 0 title_update 37
+Title options empty text 2 effects 3 music 3
 Title options mounted text 3 effects 2 music 1
 Title options cold text 3 effects 2 music 1
 Title options replacement text 3 effects 2 music 1
@@ -771,11 +774,19 @@ Title options cancel text 3 effects 2 music 1
 Title options apply text 3 effects 0 music 0
 Title options handoff text 3 effects 0 music 0
 Title options bank0 text 3 effects 0 music 0"""
-        self.assertEqual(measurements(name, logs)["muted_stages"], 3)
+        for bank in range(9, 14):
+            m = measurements(name, logs.replace("room 9", f"room {bank}"))
+            self.assertEqual((m["muted_stages"], m["room_bank"], m["save_fades"], m["return_fades"],
+                              m["return_frames"], m["silent_updates"], m["title_update"]), (3, bank, 0, 1, 39730, 9, 37))
+        for before, after in (("room 9", "room 8"), ("room 9", "room 14"), ("39730", "39729"),
+                              ("return_fades 1", "return_fades 2"), ("title_update 37", "title_update 28"),
+                              ("silent_updates 9", "silent_updates 8"), ("title_bank 0", "title_bank 1")):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, logs.replace(before, after))
         rows = logs.splitlines()
         for i, stage in enumerate(rows):
             for invalid in ("", stage.replace("effects 0", "effects 1").replace("effects 2", "effects 0")
-                             .replace("effects 3", "effects 0"), stage + "\n" + stage):
+                             .replace("effects 3", "effects 0").replace("save_fades 0", "save_fades 1"), stage + "\n" + stage):
                 with self.subTest(stage=i, invalid=invalid), self.assertRaises(ValueError):
                     measurements(name, logs.replace(stage, invalid))
 
@@ -844,7 +855,8 @@ Audio title gains 105 52 105 recovery 14 voice_ends 1 music_queues 5
 Audio arrival banks 9 2 9 starts 3 music_queues 9 editor_voices 35 room_voices 46 silent_keys 0
 Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
 Audio stress channels 6 music 1 menu 4 character 1 paused 6 ended 5 loop_wraps 2 unavailable 1
-Audio delivery controlled_overlap ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 1"""
+Audio delivery controlled_overlap ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 1
+Audio ending levels 5 ramps 4 muted 1 fade_lead 40 staff 5 frames 9416482 loops 0"""
         result = measurements(name, log)
         self.assertEqual((result["music_start"], result["voice_start"], result["gain_recovery"]),
                          (393, 621, 14))
@@ -853,7 +865,12 @@ Audio delivery controlled_overlap ports 59 57 frames 50416 tail 1192 settings 5 
         self.assertEqual((result["arrival_starts"], result["arrival_queues"], result["gift_cues"]), (3, 9, 8))
         self.assertEqual((result["delivery_music_overlaps"], result["delivery_frames"], result["delivery_tail"]),
                          (5, 50416, 1192))
-        for bad in (log.rsplit("\n", 1)[0], log.replace("bgm 1", "bgm 0"), log.replace("tail 1192", "tail 0"),
+        self.assertEqual((result["closing_levels"], result["closing_ramps"], result["closing_muted"],
+                          result["fade_lead"], result["staff_tracks"], result["staff_frames"],
+                          result["staff_loops"]), (5, 4, 1, 40, 5, 9416482, 0))
+        for bad in (log.replace("fade_lead 40", "fade_lead 4"), log.replace("9416482", "9416481"),
+                    log.replace("loops 0", "loops 1"), log.replace("ramps 4", "ramps 3"),
+                    log.rsplit("\n", 1)[0], log.replace("bgm 1", "bgm 0"), log.replace("tail 1192", "tail 0"),
                     log.replace("controlled_overlap", "event"), log + "\n" + log.splitlines()[-1]):
             with self.assertRaises(ValueError):
                 measurements(name, bad)

@@ -1065,10 +1065,11 @@ def audio_frame_measurements(output):
         "Audio title gains 105 52 105 recovery 14 voice_ends 1 music_queues 5",
         "Audio stress channels 6 music 1 menu 4 character 1 paused 6 ended 5 loop_wraps 2 unavailable 1",
         "Audio delivery controlled_overlap ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 1",
+        "Audio ending levels 5 ramps 4 muted 1 fade_lead 40 staff 5 frames 9416482 loops 0",
     ]
     rows = [line for line in output.splitlines() if line.startswith("Audio ")]
-    require(len(rows) == 6 and rows[:2] + rows[-2:] == expected,
-            "Missing or inconsistent title audio or six-channel stress sequence")
+    require(len(rows) == 7 and rows[:2] + rows[-3:] == expected,
+            "Missing or inconsistent music, effect or closing sequence")
     bank = re.fullmatch(r"Audio arrival banks (9|1[0-3]) 2 \1 starts 3 music_queues 9 editor_voices (\d+) "
                         r"room_voices (\d+) silent_keys (\d+)", rows[2])
     require(bank and int(bank[2]) > 0 and int(bank[3]) >= 9, "Missing room or profile audio")
@@ -1079,6 +1080,8 @@ def audio_frame_measurements(output):
             "gain_recovery": 14, "voice_ends": 1, "music_queues": 5, "stress_channels": 6,
             "stress_paused": 6, "stress_ends": 5, "stress_wraps": 2, "stress_unavailable": 1,
             "room_bank": int(bank[1]), "arrival_starts": 3, "arrival_queues": 9, "gift_cues": 8,
+            "closing_levels": 5, "closing_ramps": 4, "closing_muted": 1, "fade_lead": 40,
+            "staff_tracks": 5, "staff_frames": 9416482, "staff_loops": 0,
             "delivery_music_overlaps": 5, "delivery_frames": 50416, "delivery_tail": 1192,
             "editor_voices": int(bank[2]), "room_voices": int(bank[3]), "silent_keys": int(bank[4])}
 
@@ -1256,7 +1259,7 @@ def ending_measurements(name, output):
                 start = int(match[1])
             require(int(match[1]) == start + index, "Save and credit handoff skipped an update")
         require(group[-1] == f"Staff actor {actor} mode {mode} music 4 rows 166 ticks 6690 samples 6 "
-                f"last 165 hold 6597 wipe 36 title {int(mode == 0)}", "Incomplete GAME75 staff roll")
+                f"last 165 hold 6597 wipe 36 title {int(mode == 0)} fade_lead 40", "Incomplete GAME75 staff roll")
     if cards:
         answers = (4, 2, 6, 1, 2)[actor]
         live = re.fullmatch(rf"Extended actor {actor} day 14 limit 24 restores 2 event 6 "
@@ -1270,6 +1273,7 @@ def ending_measurements(name, output):
         require(rows[-1] == f"Endcard actor {actor} cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 "
                 "images 4 title 1", "Missing or incomplete extended illustration")
     return {"departures": modes, "credits": modes, "music_starts": modes,
+            "closing_fades": modes, "fade_lead": 40,
             "scroll_frames": modes * 6690, "staff_screens": modes * 6, "closing_frames": modes * 36,
             "live_extensions": cards, "live_answers": answers if cards else 0,
             "extension_saves": cards * 2, "pending_restarts": cards, "saved_restarts": cards * 2,
@@ -1672,10 +1676,17 @@ def measurements(name, output):
         stages = (("empty", 2, 3, 3), ("mounted", 3, 2, 1), ("cold", 3, 2, 1),
                   ("replacement", 3, 2, 1), ("cancel", 3, 2, 1), ("apply", 3, 0, 0),
                   ("handoff", 3, 0, 0), ("bank0", 3, 0, 0))
-        settings = [line for line in output.splitlines() if line.startswith("Title options ")]
+        rows = [line for line in output.splitlines() if line.startswith(("System music ", "Title options "))]
+        require(len(rows) == len(stages)+1, "Missing a System music or title options event")
+        room = re.fullmatch(r"System music room (9|1[0-3]) save_fades 0 return_fades 1 fade_frames 39730 "
+                            r"silent_updates 9 title_bank 0 title_update 37", rows[0])
+        require(room, "Expected one complete fade on the successful System return")
+        settings = rows[1:]
         require(settings == [f"Title options {kind} text {text} effects {se} music {bgm}"
                              for kind, text, se, bgm in stages], "Missing option state at the title transition")
-        return {"option_stages": len(settings), "muted_stages": 3, "title_music_requests": 1}
+        return {"option_stages": len(settings), "muted_stages": 3, "title_music_requests": 1,
+                "room_bank": int(room[1]), "save_fades": 0, "return_fades": 1, "return_frames": 39730,
+                "silent_updates": 9, "title_update": 37}
     if name == "game-music-banks":
         lines = [line for line in output.splitlines() if line.startswith(("Bank ", "Music banks "))]
         require(len(lines) == 26 and lines[-1] == (

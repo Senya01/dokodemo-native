@@ -44,7 +44,7 @@ public:
     RoomActivitySnapshot RoomActivity() const { return next_scene_.activity_snapshot(); }
     RoomConversationSnapshot RoomConversation() const { return next_scene_.conversation_snapshot(); }
     const std::vector<RoomDepartureEvent>& DepartureEvents() const { return next_scene_.departure_events(); }
-    bool SceneMusicFade() const { return next_scene_.fade_scene_music(); }
+    bool SceneMusicFade() const { return room_fade_; }
     RoomTeachingSnapshot RoomTeaching() const { return next_scene_.teaching_snapshot(); }
     RoomOptionsSnapshot Options() const {
         return next_scene_ready_ ? next_scene_.options_snapshot() : title_options_;
@@ -120,7 +120,7 @@ private:
     bool next_scene_ready_ = false;
     int room_bank_ = -1;
     int view_bank_ = -1;
-    bool room_request_ = false, room_preload_ = false;
+    bool room_request_ = false, room_preload_ = false, room_fade_ = false;
     bool title_ready_ = false;
     unsigned title_frame_ = 0;
 };
