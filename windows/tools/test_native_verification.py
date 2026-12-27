@@ -539,12 +539,19 @@ class JournalTests(unittest.TestCase):
     def test_cold_peer_diaries_belong_to_the_received_cards(self):
         name = "game-peer-card"
         one, two = "1" * 64, "2" * 64
-        log = "\n".join(("Source cancellation returned to the room with an empty notebook",
+        log = "\n".join(("Card phone participant 1 default private shared 1",
+                         "Card phone participant 2 default private shared 0",
+                         "Card phone participant 0 default private shared 0",
+                         "Source cancellation returned to the room with an empty notebook",
                          "cold_meeting actor=0 row=601 owner=SORA nickname=matched",
                          f"cold_card own=HANA peer=SORA sent={one} received={two}",
                          "cold_meeting actor=0 row=601 owner=HANA nickname=matched",
                          f"cold_card own=SORA peer=HANA sent={two} received={one}"))
         self.assertEqual(measurements(name, log)["diary_fields"], 6)
+        self.assertEqual(measurements(name, log)["card_phone_private"], 1)
+        for option in ("default private", "shared 0", "shared 1", "participant 2", "Source cancellation"):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(option, "?"))
         for bad in (log[1:], log + "\n" + log, log.replace(one, two), log.replace("owner=HANA", "owner=SORA"),
                     log.replace("601", "602"), log.replace("actor=0", "actor=1", 1), log.replace(one, "3" * 64, 1)):
             with self.assertRaises(ValueError):

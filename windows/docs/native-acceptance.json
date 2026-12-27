@@ -1048,12 +1048,12 @@
             "meet-cards",
             "words-diary"
           ],
-          "expect": "Complete a card exchange in two processes and reload both notebooks. Match the three saved diary fields to each received card. Check all 25 companion pairs and ten subsequent decisions per pair.",
+          "expect": "Start with phone sharing off on both sides. Share on one side and withhold on the other. Complete a card exchange in two processes and reload both notebooks. Match the three saved diary fields to each received card. Check all 25 companion pairs and ten subsequent decisions per pair.",
           "tests": [
             "game-peer-card",
             "game-card-diary"
           ],
-          "evidence": "Both local peers saved and reopened the 30 card fields and the three meeting fields. A separate check supplies all five sender cards to each recipient and validates diary selection after each exchange."
+          "evidence": "Both local peers chose whether to include a phone number and reopened the cards and three meeting fields. Only the accepting side sent a phone number. A separate check supplies all five sender cards to each recipient and validates diary selection after each exchange."
         },
         {
           "id": "peer-gift",

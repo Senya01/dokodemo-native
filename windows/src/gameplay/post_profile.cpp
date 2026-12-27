@@ -327,6 +327,7 @@ struct PostProfile::Data {
     unsigned gift_choice=0;
     std::uint32_t meeting_buttons=0;
     unsigned meeting_result_ticks=0;
+    bool share_phone=false;
     bool meeting_received=false;
     MeetingMode meeting_mode=MeetingMode::cards;
     void UpdateMeeting(MeetingPlace request,std::uint32_t buttons,std::uint32_t minute,
@@ -787,6 +788,10 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         shiritori_result=ShiritoriState::waiting;
         meeting_buttons=buttons;
         meeting_result_ticks=0;
+        if (request.mode==MeetingMode::cards) {
+            share_phone=false;
+            DepartureEvent("meeting-card-phone",{{"share",0}});
+        }
         if (request.mode==MeetingMode::gifts) {
             gift_choices=inventory.ExchangeableGifts();
             gift_choice=0;
@@ -816,7 +821,16 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
                     return slot;
                 });
         } else {
-            record_exchange.emplace(open_meeting(request),talk.vocabulary().OwnFriendCard(),
+            // The card decision belongs to this meeting (ROBO 6A4AB).
+            // A held confirmation from the venue must not send a card.
+            if (const auto direction=edges&0xa0) {
+                if (direction==0xa0) return;
+                share_phone=!share_phone;
+                DepartureEvent("meeting-card-selection",{{"share",int(share_phone)}});
+                return;
+            }
+            if (!(edges&0x2000)) return;
+            record_exchange.emplace(open_meeting(request),talk.vocabulary().OfferFriendCard(share_phone),
                 [this](const KscSaveValue& card) { return talk.vocabulary().FriendCardSlot(card).has_value(); },
                 [this](const KscSaveValue& card) { return talk.vocabulary().ReceiveFriendCard(card); });
         }
@@ -1959,6 +1973,10 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         DrawRoomNotice(*font,vram,offset,{waiting ? "Waiting for another player" :
                        gifts ? "Exchanging gifts" : "Exchanging cards",
                        "Choose the same meeting place on the local network.","Esc: return to room"});
+    } else if (font && active_meeting && meeting_mode==MeetingMode::cards) {
+        DrawRoomNotice(*font,vram,offset,{"Include your phone number?",
+                       share_phone ? "No     [Yes]" : "[No]     Yes",
+                       "Left/Right   Send [Enter]   Back [Esc]"});
     } else if (font && active_meeting && gifts && !gift_choices.empty()) {
         const auto* item=inventory.slot_item(int(gift_choices.at(gift_choice)));
         DrawRoomNotice(*font,vram,offset,{"Choose a gift to offer",item->name,

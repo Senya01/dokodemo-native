@@ -1070,3 +1070,17 @@ the card and question. Declining the question before opening the keyboard
 leaves NIL in the card. The visitor-phone-revise checks replay all three
 editor paths from the same pending question for each companion and check the
 stored type again after reopening the slot.
+
+### Phone privacy in friend cards
+
+Card exchange asks whether to include the profile phone number before
+opening the Windows meeting channel. Left or Right changes the choice and
+a fresh Enter sends the offer. Esc cancels. Each meeting starts with No.
+The decision follows the two replies at ROBO 6A4AB. The Windows overlay is
+a local rendering. For privacy, Windows omits the number from the outgoing
+record when declined, instead of sending it for the receiver to remove.
+
+The headless card check reads the default and selected options back from
+the framebuffer. Two separate installations on loopback use different
+choices, reload their notebooks and check that the original profiles still
+have their own numbers. A third installation cancels while waiting.

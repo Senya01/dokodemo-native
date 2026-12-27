@@ -1939,6 +1939,9 @@ def measurements(name, output):
                 "Incomplete companion-pair diary and repeat meeting outcomes")
         return {"actors": 5, "pairs": 25, "retained": 175, "replaced": 75}
     if name == "game-peer-card":
+        consent = [line for line in output.splitlines() if line.startswith("Card phone ")]
+        require(consent == [f"Card phone participant {side} default private shared {int(side==1)}"
+                            for side in (1, 2, 0)], "Unverified phone permission at a card exchange")
         peer_rows = [line for line in output.splitlines() if line.startswith("cold_card ")]
         require(len(peer_rows) == 2, "Missing independent friend card reads")
         swaps = []
@@ -1952,7 +1955,8 @@ def measurements(name, output):
                 "The saved diary fields do not match both cold cards")
         require(output.splitlines().count("Source cancellation returned to the room with an empty notebook") == 1,
                 "Unverified meeting cancellation")
-        return {"local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1}
+        return {"local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1,
+                "card_phone_shared": 1, "card_phone_private": 1}
     if name == "game-actor-script-index":
         scripts = read_script_index(ROOT)
         records = [line for line in output.splitlines() if line.startswith("Script ")]

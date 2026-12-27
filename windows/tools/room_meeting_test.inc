@@ -460,6 +460,32 @@ void CheckMeetingCarry(const dokodemo::gameplay::RoomSaveOwners& before,
         for (unsigned row=163;row<166;++row) check_row(row);
 }
 
+void CheckCardChoice(const ResumeDayRoom& run,bool share) {
+    using namespace dokodemo::gameplay;
+    const auto offset=((run.frames-1)%2)*surface;
+    std::vector<std::uint8_t> expected(surface);
+    for(std::size_t p=0;p<expected.size();p+=4) {
+        expected[p]=28; expected[p+1]=34; expected[p+2]=44; expected[p+3]=255;
+    }
+    const std::string_view lines[]{"Include your phone number?",share ? "No     [Yes]" : "[No]     Yes",
+                                   "Left/Right   Send [Enter]   Back [Esc]"};
+    int y=106;
+    for(const auto line:lines) {
+        const auto left=240-int(MeasureUiText(line,run.font)/2.f);
+        Require(left>=8,"Clipped card question");
+        DrawUiText(line,left,y,run.font,expected,0,{255,255,255});
+        unsigned ink=0;
+        for(int row=y;row<y+20;++row) for(int col=left;col<480-left;++col) {
+            const auto index=(row*512+col)*4;
+            if(expected[index]!=28) ++ink;
+            Require(std::equal(expected.begin()+index,expected.begin()+index+4,
+                               run.frame.begin()+offset+index),"Unexpected phone decision panel");
+        }
+        Require(ink>36,"Blank card choice");
+        y+=21;
+    }
+}
+
 int CheckRecordExchange(const std::filesystem::path& install,const std::filesystem::path& source,
                         unsigned port,unsigned side,dokodemo::gameplay::MeetingMode mode,
                         const std::filesystem::path& ready_gate={},
@@ -585,6 +611,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     if (gifts) run.Key(0x40);
     run.Key(0x2000);
     bool choosing_gift=false, meeting=false, closed=false, received=false;
+    bool choosing_phone=false,share=false;
+    unsigned phone_frame=0;
     std::vector<std::string> played;
     unsigned own_rows=0;
     for (unsigned i=0;i<5500 && !(closed && run.room.activity_snapshot().serial>activity &&
@@ -596,10 +624,31 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         const bool waiting_cancel=!side && i%23==0;
         const bool ready_cancel=cancel_pair && side==1 && fs::exists(ready_gate/"1") && fs::exists(ready_gate/"2");
         const bool cancel=meeting && !closed && (waiting_cancel || ready_cancel);
-        run.Step(select ? 0x2000 : cancel ? 0x4000 : 0);
+        const auto prompt_time=i-phone_frame;
+        // Hold Right across two updates to check the edge guard. Player
+        // two never opts in. Player one explicitly shares the test value.
+        const bool right=choosing_phone && side==1 && (prompt_time==2 || prompt_time==3);
+        const bool accept=choosing_phone && prompt_time==5;
+        run.Step(right ? 0x20 : accept || select ? 0x2000 : cancel ? 0x4000 : 0);
         for (const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
-            if (name=="meeting-open") {
+            if (name=="meeting-card-phone") {
+                Require(!meeting && !choosing_phone && mode==MeetingMode::cards &&
+                        !event.values.at(0).second,"Unexpected card decision or default");
+                phone_frame=i;
+                choosing_phone=true;
+                CheckCardChoice(run,false);
+            } else if (name=="meeting-card-selection") {
+                Require(choosing_phone && !meeting && right && !share && event.values.at(0).second,
+                        "Card consent changed without a fresh press");
+                share=true;
+                CheckCardChoice(run,true);
+            } else if (name=="meeting-open") {
+                if(mode==MeetingMode::cards) {
+                    Require(choosing_phone && accept && share==(side==1),"Card opened before a phone decision");
+                    choosing_phone=false;
+                    std::cout<<"Card phone participant "<<side<<" default private shared "<<share<<std::endl;
+                }
                 Require(!meeting && event.values.at(0).second==int(mode) && event.values.at(1).second==0,
                         "Source meeting command supplied the wrong mode or venue");
                 meeting=true;
@@ -744,7 +793,9 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side) {
     const auto& received=rows.at(601).children.at(0);
     Require(sent.children.size()==30 && received.children.size()==30 &&
             sent.children.at(1).text==own && sent.children.at(25).text==phone &&
-            received.children.at(1).text==peer && received.children.at(25).text==peer_phone &&
+            received.children.at(1).text==peer &&
+            (side==2 ? received.children.at(25).text==peer_phone :
+                       !received.children.at(25).word && received.children.at(25).text.empty()) &&
             !(received.children.at(0).word&2),"Saved friend card or own card differs");
     CheckMeetingDiary(owners);
 
@@ -758,6 +809,7 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side) {
     const auto detail=room.room.notebook_snapshot();
     Require(detail.detail && detail.written==peer && ReadRetailSlot(slot)==before,
             "Cold notebook did not open the peer's card intact");
+    if(side==2) sent.children.at(25)={};
     sent.children.at(0).word&=~2u; // The receive path removes the sender's own-card bit.
     const auto hash=[](const auto& card) {
         const auto bytes=EncodeKscSaveGraph(card);

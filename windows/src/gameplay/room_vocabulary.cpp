@@ -204,6 +204,14 @@ KscSaveValue RoomVocabulary::OwnFriendCard() const {
     return FriendCard(600);
 }
 
+KscSaveValue RoomVocabulary::OfferFriendCard(bool share_phone) const {
+    // The handheld sends a separate reply and clears the received number
+    // at 6A42C. The Windows transport removes it before encoding the offer.
+    auto card=OwnFriendCard();
+    if(!share_phone) card.children.at(25)={};
+    return card;
+}
+
 KscSaveValue RoomVocabulary::FriendCard(unsigned row) const {
     Require(started_ && rows_.size()==700 && row>=600 && row<700,"Friend card unavailable");
     return DictionarySaveRow(row).children.front();
