@@ -247,6 +247,7 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_slot_recovery.py" "$<TARGET_FILE:retail-slot-recovery-tests>"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${DOKODEMO_GAME_RECOVERY_TEST_SLOT}")
         endif()
+        add_test(NAME game-record-stage COMMAND "$<TARGET_FILE:post-profile-tests>" --record-stages)
         add_test(NAME game-contact-to-save COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_contact_save.py"
             "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")

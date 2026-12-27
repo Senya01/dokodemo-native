@@ -630,6 +630,16 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, receipt.replace(old, new, 1))
 
+    def test_second_record_requires_both_commits_and_all_refusals(self):
+        name = "game-record-stage"
+        output = "Record exchange legacy 1 extended 1 rejected 21 cancelled 1 disconnected 1 maximum 2048"
+        self.assertEqual(measurements(name, output)["max_bytes"], 2048)
+        for key in ("legacy", "extended", "21", "cancelled", "disconnected", "2048"):
+            with self.assertRaises(ValueError):
+                measurements(name, output.replace(key, "-"))
+        with self.assertRaises(ValueError):
+            measurements(name, output + "\n" + output)
+
     def test_returning_card_uses_current_consent_and_same_id(self):
         name = "game-peer-card-repeat"
         log = []

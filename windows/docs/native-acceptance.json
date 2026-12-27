@@ -995,9 +995,10 @@
             "prx-adhoc",
             "prx-adhocctl"
           ],
-          "expect": "Windows processes on loopback check session matching, transfer, location and mode isolation, and tampering rejection.",
+          "expect": "Windows processes on loopback check session matching, transfer, location and mode isolation, and tampering rejection. Check the optional second record, consent order, cancellation and a disconnected peer before publishing a card.",
           "tests": [
-            "game-network-channel"
+            "game-network-channel",
+            "game-record-stage"
           ]
         },
         {

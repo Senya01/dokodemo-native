@@ -1338,3 +1338,19 @@ The 283 earlier note records are unchanged.
 
 These timings describe the digital player. The test does not exercise
 the on-screen word exchange or verify a physical audio device.
+
+## A second record for card meetings
+
+The local Windows channel can exchange an additional record after the
+receiver validates the first card. This lets a sender choose a question
+for the actual peer. Extended offers have their own message type. A
+peer using the older protocol cannot be mistaken for a recipient of
+the second record. Both records have to pass validation before either
+side sends its receipt. A local change waits for both ready messages and
+for the channel to flush the outgoing one.
+
+The record-stage test uses two in-memory endpoints. It checks ordinary
+and extended completion, rejects malformed or reordered records and
+exercises interrupted transfers. Separate loopback checks cover discovery
+and the existing card, gift and word games. These checks do not guarantee
+simultaneous disk writes or connectivity across physical machines.

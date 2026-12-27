@@ -461,7 +461,7 @@
 <g data-layer="test" data-status="unverified"><title>game-usagi-vm-branches · unverified</title><rect x="231" y="779" width="9" height="9" fill="#efbe60"/></g>
 <rect x="317" y="745" width="294" height="63" fill="#1b242c"/>
 <text x="325" y="761" font-size="12" fill="#edf3f8">Game and platform</text>
-<text x="603" y="761" font-size="11" fill="#aec6db" text-anchor="end">0/74</text>
+<text x="603" y="761" font-size="11" fill="#aec6db" text-anchor="end">0/75</text>
 <g data-layer="test" data-status="unverified"><title>game-actor-script-index · unverified</title><rect x="325" y="768" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-audio-frame · unverified</title><rect x="336" y="768" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-calendar-diary · unverified</title><rect x="347" y="768" width="9" height="9" fill="#efbe60"/></g>
@@ -499,43 +499,44 @@
 <g data-layer="test" data-status="unverified"><title>game-prediction-ring · unverified</title><rect x="424" y="779" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-reading-editor · unverified</title><rect x="435" y="779" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-readoption · unverified</title><rect x="446" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-relocated-startup · unverified</title><rect x="457" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-actor · unverified</title><rect x="468" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-additive · unverified</title><rect x="479" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-chests · unverified</title><rect x="490" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-culling · unverified</title><rect x="501" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-curves · unverified</title><rect x="512" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-emission · unverified</title><rect x="523" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-memories · unverified</title><rect x="534" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-menu-matrix · unverified</title><rect x="545" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-menus · unverified</title><rect x="556" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-reflections · unverified</title><rect x="567" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-shadows · unverified</title><rect x="578" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-talk-roster · unverified</title><rect x="589" y="779" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-talk-state · unverified</title><rect x="325" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-television · unverified</title><rect x="336" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-timed-actions · unverified</title><rect x="347" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-room-vocabulary · unverified</title><rect x="358" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-save-field-layout · unverified</title><rect x="369" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-save-fields · unverified</title><rect x="380" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-save-recovery · unverified</title><rect x="391" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-scene-layers · unverified</title><rect x="402" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-seam-calendar · unverified</title><rect x="413" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-seam-links · unverified</title><rect x="424" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-staff-roll · unverified</title><rect x="435" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-starting-outings · unverified</title><rect x="446" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-startup-audio · unverified</title><rect x="457" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-startup-power · unverified</title><rect x="468" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-startup-to-room · unverified</title><rect x="479" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-title-transition · unverified</title><rect x="490" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-connections · unverified</title><rect x="501" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-conversion-history · unverified</title><rect x="512" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-keyboard-spans · unverified</title><rect x="523" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-long-history · unverified</title><rect x="534" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-long-stems · unverified</title><rect x="545" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-mixed-input · unverified</title><rect x="556" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-phonetic-input · unverified</title><rect x="567" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-punctuation · unverified</title><rect x="578" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-record-stage · unverified</title><rect x="457" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-relocated-startup · unverified</title><rect x="468" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-actor · unverified</title><rect x="479" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-additive · unverified</title><rect x="490" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-chests · unverified</title><rect x="501" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-culling · unverified</title><rect x="512" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-curves · unverified</title><rect x="523" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-emission · unverified</title><rect x="534" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-memories · unverified</title><rect x="545" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-menu-matrix · unverified</title><rect x="556" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-menus · unverified</title><rect x="567" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-reflections · unverified</title><rect x="578" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-shadows · unverified</title><rect x="589" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-talk-roster · unverified</title><rect x="325" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-talk-state · unverified</title><rect x="336" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-television · unverified</title><rect x="347" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-timed-actions · unverified</title><rect x="358" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-room-vocabulary · unverified</title><rect x="369" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-save-field-layout · unverified</title><rect x="380" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-save-fields · unverified</title><rect x="391" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-save-recovery · unverified</title><rect x="402" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-scene-layers · unverified</title><rect x="413" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-seam-calendar · unverified</title><rect x="424" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-seam-links · unverified</title><rect x="435" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-staff-roll · unverified</title><rect x="446" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-starting-outings · unverified</title><rect x="457" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-startup-audio · unverified</title><rect x="468" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-startup-power · unverified</title><rect x="479" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-startup-to-room · unverified</title><rect x="490" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-title-transition · unverified</title><rect x="501" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-connections · unverified</title><rect x="512" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-conversion-history · unverified</title><rect x="523" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-keyboard-spans · unverified</title><rect x="534" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-long-history · unverified</title><rect x="545" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-long-stems · unverified</title><rect x="556" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-mixed-input · unverified</title><rect x="567" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-phonetic-input · unverified</title><rect x="578" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-punctuation · unverified</title><rect x="589" y="790" width="9" height="9" fill="#efbe60"/></g>
 <rect x="620" y="745" width="296" height="63" fill="#1b242c"/>
 <text x="628" y="761" font-size="12" fill="#edf3f8">Build and components</text>
 <text x="908" y="761" font-size="11" fill="#aec6db" text-anchor="end">0/8</text>

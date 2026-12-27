@@ -15,19 +15,31 @@ public:
     using Prepare = std::function<bool(const KscSaveValue&)>;
     using Commit = std::function<unsigned(const KscSaveValue&)>;
 
+    // Both callbacks run once per validated input. Prepare and accept
+    // may stage private data. Only Commit publishes changes to the room.
+    struct Supplement {
+        std::function<KscSaveValue(const KscSaveValue& peer)> offer;
+        std::function<bool(const KscSaveValue& peer,const KscSaveValue& supplement)> accept;
+    };
+
     RoomRecordExchange(std::unique_ptr<RoomMeetingChannel> channel,const KscSaveValue& record,
                        Prepare prepare,Commit commit);
+    RoomRecordExchange(std::unique_ptr<RoomMeetingChannel> channel,const KscSaveValue& record,
+                       Prepare prepare,Commit commit,Supplement supplement);
     RecordExchangeState Poll();
     RecordExchangeState state() const { return state_; }
     std::optional<unsigned> received_row() const { return row_; }
 private:
+    // Each direction advances independently when the channel is busy.
+    enum class Phase { primary, supplement, receipt, ready, complete };
+    Phase sending_=Phase::primary, receiving_=Phase::primary;
     std::unique_ptr<RoomMeetingChannel> channel_;
     Prepare prepare_;
     Commit commit_;
+    Supplement supplement_;
     RecordExchangeState state_=RecordExchangeState::waiting;
-    std::vector<std::uint8_t> offer_;
+    std::vector<std::uint8_t> offer_,extra_;
     std::optional<KscSaveValue> received_;
-    bool sent_receipt_=false, received_receipt_=false, sent_ready_=false, received_ready_=false;
     std::optional<unsigned> row_;
 };
 

@@ -9,7 +9,23 @@
 
 namespace dokodemo::gameplay {
 namespace {
-constexpr std::uint8_t offer=1, receipt=2, ready=3;
+constexpr std::uint8_t offer=1, receipt=2, ready=3, extended_offer=4, supplement_record=5;
+
+std::vector<std::uint8_t> Packet(std::uint8_t type,const KscSaveValue& record) {
+    auto packet=EncodeKscSaveGraph(record);
+    if (packet.size()>=RoomMeetingChannel::max_message) return {};
+    packet.insert(packet.begin(),type);
+    return packet;
+}
+
+KscSaveValue ReadPacket(const std::vector<std::uint8_t>& packet,std::uint8_t type) {
+    if (packet.size()<=1 || packet.size()>RoomMeetingChannel::max_message || packet.front()!=type)
+        throw std::invalid_argument("Invalid record exchange packet");
+    std::size_t used=0;
+    auto record=DecodeKscSaveGraph(packet.data()+1,packet.size()-1,used);
+    if (used!=packet.size()-1) throw std::invalid_argument("Trailing record exchange data");
+    return record;
+}
 }
 
 // The handheld derives its 28-bit DOKO-ID from the local network
@@ -53,11 +69,22 @@ std::uint32_t LocalCardId(const std::filesystem::path& directory) {
 RoomRecordExchange::RoomRecordExchange(std::unique_ptr<RoomMeetingChannel> channel,const KscSaveValue& record,
                                        Prepare prepare,Commit commit)
     : channel_(std::move(channel)), prepare_(std::move(prepare)), commit_(std::move(commit)),
-      offer_(EncodeKscSaveGraph(record)) {
-    if (!channel_ || offer_.size()>=RoomMeetingChannel::max_message)
+      offer_(Packet(offer,record)) {
+    if (!channel_ || !prepare_ || !commit_ || offer_.empty())
         state_=RecordExchangeState::failed;
-    else
-        offer_.insert(offer_.begin(),offer);
+}
+
+RoomRecordExchange::RoomRecordExchange(std::unique_ptr<RoomMeetingChannel> channel,const KscSaveValue& record,
+                                       Prepare prepare,Commit commit,Supplement supplement)
+    : RoomRecordExchange(std::move(channel),record,std::move(prepare),std::move(commit)) {
+    if (state_==RecordExchangeState::failed || !supplement.offer || !supplement.accept) {
+        state_=RecordExchangeState::failed;
+        return;
+    }
+    // An older participant must reject this offer before either participant
+    // sends a record selected from the other participant's identity.
+    offer_.front()=extended_offer;
+    supplement_=std::move(supplement);
 }
 
 RecordExchangeState RoomRecordExchange::Poll() try {
@@ -67,31 +94,54 @@ RecordExchangeState RoomRecordExchange::Poll() try {
     if (connection!=MeetingConnection::connected) return state_=RecordExchangeState::failed;
     state_=RecordExchangeState::exchanging;
 
-    if (!offer_.empty() && channel_->Send(offer_)) offer_.clear();
+    const auto next=supplement_.offer ? Phase::supplement : Phase::receipt;
+    if (sending_==Phase::primary && channel_->Send(offer_)) sending_=next;
     if (const auto message=channel_->Receive()) {
-        if (message->size()>1 && message->front()==offer && !received_) {
-            std::size_t used=0;
-            auto peer=DecodeKscSaveGraph(message->data()+1,message->size()-1,used);
-            if (used!=message->size()-1 || !prepare_(peer)) return state_=RecordExchangeState::failed;
-            received_=std::move(peer);
-        } else if (message->size()==1 && message->front()==receipt && received_ && !received_receipt_) {
-            received_receipt_=true;
-        } else if (message->size()==1 && message->front()==ready && received_receipt_ && !received_ready_) {
-            received_ready_=true;
-        } else {
+        switch (receiving_) {
+        case Phase::primary:
+            received_=ReadPacket(*message,offer_.front());
+            if (!prepare_(*received_)) return state_=RecordExchangeState::failed;
+            if (supplement_.offer) {
+                extra_=Packet(supplement_record,supplement_.offer(*received_));
+                if (extra_.empty()) return state_=RecordExchangeState::failed;
+            }
+            receiving_=next;
+            break;
+        case Phase::supplement:
+            if (sending_==Phase::primary ||
+                !supplement_.accept(*received_,ReadPacket(*message,supplement_record)))
+                return state_=RecordExchangeState::failed;
+            receiving_=Phase::receipt;
+            break;
+        case Phase::receipt:
+            if (sending_<Phase::receipt || message->size()!=1 || message->front()!=receipt)
+                return state_=RecordExchangeState::failed;
+            receiving_=Phase::ready;
+            break;
+        case Phase::ready:
+            if (sending_<Phase::ready || message->size()!=1 || message->front()!=ready)
+                return state_=RecordExchangeState::failed;
+            receiving_=Phase::complete;
+            break;
+        case Phase::complete:
             return state_=RecordExchangeState::failed;
         }
     }
-    if (offer_.empty() && received_ && !sent_receipt_) sent_receipt_=channel_->Send({receipt});
-    if (received_receipt_ && sent_receipt_ && !sent_ready_) sent_ready_=channel_->Send({ready});
+    if (sending_==Phase::supplement && received_ && channel_->Send(extra_))
+        sending_=Phase::receipt;
+    if (sending_==Phase::receipt && receiving_>=Phase::receipt && channel_->Send({receipt}))
+        sending_=Phase::ready;
+    if (sending_==Phase::ready && receiving_>=Phase::ready && channel_->Send({ready}))
+        sending_=Phase::complete;
     // Exchange approval follows validation in both directions. The live
     // owner changes only once, after both readiness messages have crossed.
-    if (received_ready_ && sent_ready_ && !channel_->HasPendingOutput()) {
+    if (receiving_==Phase::complete && sending_==Phase::complete && !channel_->HasPendingOutput()) {
+        if (channel_->Receive()) return state_=RecordExchangeState::failed;
         row_=commit_(*received_);
         return state_=RecordExchangeState::complete;
     }
     return state_;
-} catch (const std::invalid_argument&) {
+} catch (const std::logic_error&) {
     return state_=RecordExchangeState::failed;
 } catch (const std::runtime_error&) {
     return state_=RecordExchangeState::failed;

@@ -149,6 +149,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_toro_stay_test.inc"
 #include "room_visitor_test.inc"
 #include "room_visitor_robo_test.inc"
+#include "room_record_stage_test.inc"
 #include "room_meeting_test.inc"
 void FirstActivityPhase() {
     using namespace dokodemo::gameplay;
@@ -2133,6 +2134,7 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_save_field_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==2 && std::string_view(argv[1])=="--record-stages") return CheckRecordStages();
     if(argc==3 && std::string_view(argv[2])=="--room-save-fields")
         return CheckRoomSaveFields(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--gift-motion")
