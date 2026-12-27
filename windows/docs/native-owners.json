@@ -1,0 +1,13 @@
+{
+  "GAME17": {
+    "title": "Start an approach",
+    "scope": "The actor starts at its current position and follows the saved route around a corner. The test observes two approaches with Kaeru.",
+    "source": "src/gameplay/cold_room_actor.cpp",
+    "function": "ColdRoomActor::BeginConversationApproach",
+    "expression": "approach_waypoints_.assign(route.rbegin(),route.rend()-1);",
+    "test": "game-room-actor",
+    "program": "cold-room-actor-tests.exe",
+    "metric": "corner_approaches",
+    "minimum": 2
+  }
+}

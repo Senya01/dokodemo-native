@@ -1,15 +1,15 @@
 # dokodemo-native
 
 <!-- native-progress:start -->
-[![Native map progress](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-map-progress.svg?v=7c8ffcb7c90e)](windows/docs/native-coverage.html)
+[![Native map progress](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-map-progress.svg?v=74fc4313f8d3)](windows/docs/native-coverage.html)
 
-**69/69 tracked features have a native implementation.** Byte-exact within the recorded scope **1/69**. **57/63 Windows requirements passed (90.5%).**
+**213/253 code links** across KSC opcodes, built-ins and GAME calls. **69/69 tracked features** have a native implementation. Byte-exact within the recorded scope **1/69**. **57/63 Windows requirements passed (90.5%).**
 
 [Source 38c650eeb6](https://github.com/Senya01/dokodemo-native/commit/38c650eeb6bb6021e4e2d5a4842564e3b8625546) · [Release test log](windows/docs/native-run.json) · 286/286 tests passed with local inputs, no audio output and no windows.
 
-[Five companion scripts](windows/docs/PROGRESS.md#full-actor-script-index) contain **743 GAME calls** to **66 IDs**. The room dispatcher compares **25/66** IDs directly. The map links additional controllers and separates static counts from tested behavior.
+[Five companion scripts](windows/docs/PROGRESS.md#full-actor-script-index) contain **743 GAME calls** to **66 IDs**. The room dispatcher compares **25** IDs directly. Tests cover the Windows behavior of **1** of those IDs, including **1** outside those comparisons. Each ID counts once. A code link alone cannot prove every path works.
 
-[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=f0b89b31c128)](windows/docs/native-coverage.html)
+[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=7ef4e665dcdf)](windows/docs/native-coverage.html)
 <!-- native-progress:end -->
 
 [Download the interactive map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-coverage.html) and open it locally to explore source files, test conditions and results. [How to verify the report](windows/docs/PROGRESS.md#acceptance-and-code-map).

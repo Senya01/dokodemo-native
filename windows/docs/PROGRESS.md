@@ -22,7 +22,26 @@ The three measures answer different questions.
 | --- | --- |
 | Native implementation | The [feature list](native-coverage.json) records a reviewed native path. Basic includes partial implementations. Exact applies only to the named comparison. |
 | Windows requirements | The [plan](native-acceptance.json) defines the expected behavior, direct CTest names and prerequisites. A requirement passes only when its own tests and the entire chain of prerequisites pass on one build. The map links in both directions. An open requirement needs more coverage even when every executable test passes. |
-| Source inventory | CMake supplies the translation units. KSC cells show the original active slots plus observed default slots. GAME cells cover 66 distinct selectors from 743 call sites across all five complete companion scripts. A direct branch is a source comparison. Runtime paths have separate test results. |
+| Source inventory | CMake supplies the translation units. KSC cells show the original active slots plus observed default slots. GAME cells cover 66 distinct selectors from 743 call sites across all five complete companion scripts. Each command counts once. A direct branch supplies a static link. A tested controller can establish a link when the room dispatcher delegates that work. |
+
+The **Code links** badge counts 145 KSC opcode slots, 42 built-ins and
+66 GAME IDs. The source-file panels show which translation units CMake
+includes. They do not add to the command total.
+
+- Green marks a reviewed [GAME controller](native-owners.json) with a
+  source expression in one compiled function and a positive observation
+  from its specified test program. It also requires a current run, a
+  passing build-target check and a complete five-script index.
+- Amber identifies a direct comparison or dispatch case found in code.
+  This includes the explicit default handlers. Some alignment bytes are
+  decoded as slots even though ordinary play need not dispatch them.
+- Gray means that neither kind of link is established. The controller
+  record describes the measured client, which can run outside the script
+  dispatcher. Select its tile to inspect the scope, source line and test.
+
+An ID with both kinds of link counts once. A green controller covers the
+specified behavior and inputs. It does not certify every call site,
+outcome, hardware device or timing sequence.
 
 The score is scoped to the listed requirements. It cannot establish complete playability. The desktop, physical XInput, rendering, sound, script branches, vocabulary, two-host networking and completeness of the route model still have gaps. Complete enrollment of the current code and full behavioral coverage are separate properties.
 

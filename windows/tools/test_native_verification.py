@@ -12,7 +12,7 @@ from native_verification import (
     requirement_states, source_stamp, validate_record, verification,
 )
 from record_native_run import command_links, folder_stamp, measurements, read_logs
-from render_native_coverage import build
+from render_native_coverage import build, link_controllers, owner_line
 from render_native_status_images import map_svg
 
 SUMMARY = ROOT / "docs/native-run.json"
@@ -2209,6 +2209,90 @@ class MapTests(unittest.TestCase):
         svg = ET.fromstring(map_svg(data))
         for layer, key in (("implementation", "features"), ("acceptance", "checks"), ("test", "tests")):
             self.assertEqual(len(svg.findall(f".//*[@data-layer='{layer}']")), data["progress"][key])
+
+
+class ControllerMapTests(unittest.TestCase):
+    def setUp(self):
+        from native_code_inventory import collect_code
+        self.code = collect_code(ROOT)
+        self.owners = load_json(ROOT / "docs/native-owners.json")
+        self.proof = self.owners["GAME17"]
+        self.row = next(item for g in self.code["groups"] for item in g["items"] if item["label"] == "GAME17")
+        metrics = {"actors": 5, "service_sites": 743, "service_ids": 66, "unresolved": 0}
+        self.runner = {"observations": {"corner_approaches": 2}, "programs": ["cold-room-actor-tests.exe"]}
+        runs = {"game-actor-script-index": {"observations": metrics}, "game-room-actor": self.runner}
+        self.status = {"tests": dict.fromkeys(runs, "passed"), "stale": [],
+                       "run": {"tests": runs}, "verified_targets": True}
+
+    def link(self, proof=None, status=None):
+        return link_controllers(ROOT, self.code, status or self.status,
+                                {"GAME17": self.proof if proof is None else proof})
+
+    def test_controller_credit_requires_one_scope_and_a_current_measurement(self):
+        links = self.link()
+        self.assertEqual((links["commands"], links["controllers"], links["indirect"]), (253, 1, 1))
+        self.assertEqual(self.row["state"], "tested")
+        self.assertNotIn("lines", self.row["measurement"])
+        self.assertEqual(self.row["measurement"]["value"], 2)
+        self.assertIn(self.proof["expression"], (ROOT / self.row["owner"]).read_text(
+            encoding="utf-8").splitlines()[self.row["owner_line"] - 1])
+        for path, replacement in (
+                (("stale",), ["different build"]), (("verified_targets",), False),
+                (("tests", "game-actor-script-index"), "failed"), (("tests", "game-room-actor"), "failed"),
+                (("run", "tests", "game-actor-script-index", "observations", "service_sites"), 742),
+                (("run", "tests", "game-actor-script-index", "observations", "unresolved"), 1),
+                (("run", "tests", "game-room-actor", "programs"), ["other-tests.exe"]),
+                (("run", "tests", "game-room-actor", "observations"), {}),
+                (("run", "tests", "game-room-actor", "observations", "corner_approaches"), 1)):
+            with self.subTest(path=path):
+                status = deepcopy(self.status)
+                target = status
+                for field in path[:-1]:
+                    target = target[field]
+                target[path[-1]] = replacement
+                self.assertEqual(self.link(status=status)["controllers"], 0)
+                self.assertEqual(self.row["state"], "absent")
+
+    def test_static_and_tested_link_count_once(self):
+        links = self.link()
+        self.row["lines"] = [5]
+        paired = self.link()
+        self.assertEqual((paired["linked"], paired["indirect"]), (links["linked"], 0))
+        self.assertEqual(self.row["lines"], [5])
+        self.runner["observations"].clear()
+        self.assertEqual(self.link()["linked"], links["linked"])
+        self.assertEqual(self.row["state"], "present")
+
+    def test_controller_requires_a_real_compiled_symbol(self):
+        for changes in ({"source": "tools/cold_room_actor_tests.cpp"}, {"function": "Missing"},
+                        {"test": "game-actor-script-index"}, {"test": "missing"}, {"minimum": 0},
+                        {"minimum": True}, {"extra": "result"}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.link(self.proof | changes)
+        with self.assertRaises(ValueError):
+            link_controllers(ROOT, self.code, self.status, {"GAME999": self.proof})
+
+    def test_anchor_rejects_comments_literals_other_functions_and_duplicates(self):
+        for code in ("// do_work();\n", "/* do_work(); */", '"do_work();";', "do_work(); do_work();"):
+            with self.subTest(code=code), self.assertRaises(ValueError):
+                owner_line("void f() {" + code + "}\nvoid other(){do_work();}", "f", "do_work();")
+        self.assertEqual(owner_line("void f() { if (x) {\n do_work(); }}", "f", "do_work();"), 2)
+        self.assertEqual(owner_line("void f() try {do_work();} catch (...) {}", "f", "do_work();"), 1)
+
+    def test_controller_call_in_a_condition_is_not_a_definition(self):
+        caller = "void open() { if (!fits(peer) || absent()) {reject();} }\n"
+        with self.assertRaises(ValueError):
+            owner_line(caller, "fits", "reject();")
+        source = caller + "bool fits(const Row& msg) const {return msg.active;}"
+        self.assertEqual(owner_line(source, "fits", "return msg.active;"), 2)
+
+    def test_source_links_agree_in_svg_and_html(self):
+        _, _, data = build()
+        doc = ET.fromstring(map_svg(data))
+        dispatch = doc.findall(".//*[@data-layer='dispatch']")
+        self.assertEqual(len(dispatch), data["progress"]["commands"])
+        self.assertEqual(sum(r.get("data-status") == "tested" for r in dispatch), data["progress"]["controllers"])
+        self.assertEqual(sum(r.get("data-status") != "absent" for r in dispatch), data["progress"]["linked"])
 
 
 @unittest.skipUnless(SUMMARY.is_file(), "No local Release summary")

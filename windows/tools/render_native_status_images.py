@@ -60,14 +60,18 @@ def map_badge_svg(progress: dict) -> str:
     exact_percent = format_progress_percent(exact, features)
     stale = progress["stale"]
     acceptance_percent = "Recheck" if stale else format_progress_percent(passed, checks)
-    label = (f"Native map: basic or better {basic_percent} ({implemented}/{features}), "
+    linked, commands = progress["linked"], progress["commands"]
+    code_percent = format_progress_percent(linked, commands)
+    label = (f"Native code links {code_percent} ({linked}/{commands}), "
+             f"basic or better {basic_percent} ({implemented}/{features}), "
              f"byte-exact {exact_percent} ({exact}/{features}), "
              f"Windows build verification {acceptance_percent} ({passed}/{checks})")
     green = ("#197440", "#fff")
     amber = ("#efbe60", "#10161d")
     tests = "pending" if stale else f"{progress['test_passes']}/{progress['tests']}"
     segments = (
-        ("Native map", 90, "#333f4d", "#fff"),
+        ("Code links", 83, "#333f4d", "#fff"),
+        (f"{code_percent}  {linked}/{commands}", 121, *(green if linked == commands else amber)),
         (f"Basic+ {basic_percent}", 102, *(green if implemented == features else amber)),
         (f"Byte-exact {exact_percent}", 112, "#245486", "#fff"),
         (f"Windows checks {acceptance_percent}", 160, *(green if passed == checks else amber)),
@@ -93,7 +97,7 @@ def map_svg(data: dict) -> str:
     feature_colors = {"basic": "#39b873", "exact": "#7abfff", "missing": "#738292"}
     check_colors = {"passed": "#39b873", "blocked": "#738292",
                     "failed": "#fa7687", "unverified": "#efbe60"}
-    code_colors = {"present": "#39b873", "absent": "#738292", "file": "#629bce"}
+    code_colors = {"tested": "#39b873", "present": "#efbe60", "absent": "#738292", "file": "#629bce"}
     width, gap, margin = 930, 9, 14
     progress = data["progress"]
     source = "Needs recheck" if progress["stale"] else (
@@ -212,9 +216,10 @@ def map_svg(data: dict) -> str:
                        top + 23 + (offset // columns) * 11, 11, 9)
     top += height + gap
 
-    top = section(top + 11, "Source inventory · static coverage", (
-        (code_colors["present"], "Direct branch"),
-        (code_colors["absent"], "No direct branch"), (code_colors["file"], "Windows source file"),
+    top = section(top + 11, f'Code links · {progress["linked"]}/{progress["commands"]} IDs · '
+                  f'{progress["controllers"]}/{progress["selectors"]} GAME controllers tested', (
+        (code_colors["tested"], "Tested controller"), (code_colors["present"], "Direct branch"),
+        (code_colors["absent"], "No verified link"), (code_colors["file"], "Windows source file"),
     ))
     commands, files = [], []
     for group in code["groups"]:
@@ -223,8 +228,9 @@ def map_svg(data: dict) -> str:
             items = [(item["source"], "file") for item in group["items"]]
             files.append((name, str(len(items)), items))
         else:
-            items = [(item["label"], "present" if item["lines"] else "absent") for item in group["items"]]
-            count = sum(state == "present" for _, state in items)
+            items = [(item["label"] + (" · " + item["title"] if "title" in item else ""), item["state"])
+                     for item in group["items"]]
+            count = sum(state != "absent" for _, state in items)
             label = f"{count}/{len(items)}"
             commands.append((name, label, items))
     top = panels(commands, code_colors, 3, top, 8, "dispatch")

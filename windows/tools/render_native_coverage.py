@@ -4,8 +4,9 @@ from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 
-from native_code_inventory import collect_code
+from native_code_inventory import ACTORS, CPP_TEXT, collect_code
 from native_verification import ROOT, load_json, verification
 from render_native_status_images import (
     acceptance_counts, badge_svg, code_badge_svg, format_progress_percent, map_badge_svg, map_svg,
@@ -50,6 +51,79 @@ def case_layout(tests):
     return {"columns": [c[0] for c in columns], "actors": matrix, "other": others}
 
 
+def owner_line(source, function, expression):
+    """Locate a reviewed expression inside one function, excluding comments and literals."""
+    code = CPP_TEXT.sub(lambda match: re.sub(r"[^\n]", " ", match[0]), source)
+    definition = re.compile(r"(?<![\w:])" + re.escape(function) +
+                            r"\s*\((?:[^;{}()]|\([^;{}()]*\))*\)\s*(?:const\s*)?(?:noexcept\s*)?(?:try\s*)?\{")
+    matches = list(definition.finditer(code))
+    if len(matches) != 1:
+        raise ValueError(f"{function} needs a single definition")
+    start = matches[0].end()
+    depth = 1
+    for brace in re.finditer(r"[{}]", code[start:]):
+        depth += 1 if brace[0] == "{" else -1
+        if not depth:
+            break
+    if depth or "\n" in expression or expression != expression.strip() or len(expression) < 8:
+        raise ValueError(f"Invalid expression in {function}")
+    body = code[start:start + brace.start()]
+    if body.count(expression) != 1:
+        raise ValueError(f"Expected one occurrence of {expression!r} in {function}")
+    return 1 + code.count("\n", 0, start + body.index(expression))
+
+
+def link_controllers(root, code, status, owners):
+    """Count only declared GAME clients with a current measurement. Keep direct dispatch separate."""
+    selectors = next(group["items"] for group in code["groups"] if group["kind"] == "selectors")
+    by_id = {row["label"]: row for row in selectors}
+    units = {row["source"] for g in code["groups"] if g["kind"] == "files" for row in g["items"]}
+    for group in code["groups"]:
+        if group["kind"] != "files":
+            for item in group["items"]:
+                item["state"] = "present" if item["lines"] else "absent"
+    results = status["tests"]
+    run = status["run"]
+    index = "game-actor-script-index"
+    sites = sum(sum(row["sites"].values()) for row in selectors)
+    indexed = [row for row in selectors if sum(row["sites"].values())]
+    current = not status["stale"] and status["verified_targets"] and results.get(index) == "passed"
+    if current:
+        metrics = run["tests"][index]["observations"]
+        expected = {"actors": len(ACTORS), "service_sites": sites, "service_ids": len(indexed), "unresolved": 0}
+        current = all(metrics.get(k) == v for k, v in expected.items())
+    cache = {}
+    for label, proof in owners.items():
+        fields = {"title", "scope", "source", "function", "expression", "test", "program", "metric", "minimum"}
+        if (label not in by_id or not sum(by_id[label]["sites"].values()) or set(proof) != fields
+                or type(proof["minimum"]) is not int or proof["minimum"] <= 0
+                or any(not isinstance(proof[k], str) or not proof[k].strip() for k in fields - {"minimum"})):
+            raise ValueError(f"Invalid GAME controller record for {label}")
+        row = by_id[label]
+        path, name, key = proof["source"], proof["test"], proof["metric"]
+        if path not in units or name not in results or name == index:
+            raise ValueError(f"{label} needs a compiled source file and a registered behavior test")
+        if path not in cache:
+            cache[path] = (root / path).read_text(encoding="utf-8")
+        line = owner_line(cache[path], proof["function"], proof["expression"])
+        # A link documents the Windows equivalent. It does not imply execution of the BOOT call.
+        record = run["tests"][name] if current and results[name] == "passed" else None
+        value = record["observations"].get(key) if record and proof["program"] in record["programs"] else None
+        measured = type(value) is int and value >= proof["minimum"]
+        row.update(owner=path, owner_line=line, function=proof["function"], title=proof["title"],
+                   scope=proof["scope"], checks=list(dict.fromkeys([name, *row.get("checks", [])])),
+                   measurement={"test": name, "metric": key, "minimum": proof["minimum"], "value": value})
+        if measured:
+            row["state"] = "tested"
+    entries = [item for group in code["groups"] if group["kind"] != "files" for item in group["items"]]
+    return {
+        "script_calls": sites, "selectors": len(indexed), "direct": sum(bool(r["lines"]) for r in indexed),
+        "controllers": sum(r["state"] == "tested" for r in indexed),
+        "indirect": sum(r["state"] == "tested" and not r["lines"] for r in indexed),
+        "linked": sum(r["state"] != "absent" for r in entries), "commands": len(entries),
+    }
+
+
 def build(boot=None, record=RUN, local=None):
     data = load_json(ROOT / "docs/native-coverage.json")
     counts = Counter()
@@ -71,11 +145,9 @@ def build(boot=None, record=RUN, local=None):
     status["layout"] = case_layout(status["tests"])
     data["verification"] = status
     passed, checks_total = acceptance_counts(status)
-    selectors = next(group["items"] for group in data["code"]["groups"] if group["kind"] == "selectors")
-    observed = [row for row in selectors if sum(row["sites"].values())]
+    owners = load_json(ROOT / "docs/native-owners.json")
     data["progress"] = {
-        "script_calls": sum(sum(row["sites"].values()) for row in observed),
-        "selectors": len(observed), "direct": sum(bool(row["lines"]) for row in observed),
+        **link_controllers(ROOT, data["code"], status, owners),
         "implemented": counts["basic"] + counts["exact"], "exact": counts["exact"],
         "features": sum(counts.values()), "passed": passed, "checks": checks_total,
         "tests": len(status["tests"]), "test_passes": list(status["tests"].values()).count("passed"),
@@ -114,12 +186,14 @@ def readme_text(path: Path, progress: dict, badge: str, overview: str) -> str:
         )
     generated = (
         f"\n[![Native map progress]({images}/native-map-progress.svg?v={badge_version})]({interactive})\n\n"
-        f"**{implemented}/{features} tracked features have a native implementation.** "
+        f"**{progress['linked']}/{progress['commands']} code links** across KSC opcodes, built-ins and GAME calls. "
+        f"**{implemented}/{features} tracked features** have a native implementation. "
         f"Byte-exact within the recorded scope **{exact}/{features}**. {verification_text}\n\n"
         f"[Five companion scripts](windows/docs/PROGRESS.md#full-actor-script-index) contain "
         f"**{progress['script_calls']} GAME calls** to **{progress['selectors']} IDs**. "
-        f"The room dispatcher compares **{progress['direct']}/{progress['selectors']}** IDs directly. "
-        f"The map links additional controllers and separates static counts from tested behavior.\n\n"
+        f"The room dispatcher compares **{progress['direct']}** IDs directly. "
+        f"Tests cover the Windows behavior of **{progress['controllers']}** of those IDs, including **{progress['indirect']}** "
+        f"outside those comparisons. Each ID counts once. A code link alone cannot prove every path works.\n\n"
         f"[![Native port tile map]({images}/native-code-map.svg?v={map_version})]({interactive})\n"
     )
     return original[:original.index(start) + len(start)] + generated + original[original.index(end):]

@@ -56,11 +56,11 @@ main>section+section,.journal {margin-top:24px;border-top:1px solid var(--line);
 .header-line {gap:6px 15px;align-items:baseline;margin-bottom:12px}
 .legend {color:var(--muted);font-size:13px;gap:5px 12px}
 .legend span,.status {display:inline-flex;align-items:center;gap:6px}
-[data-status=basic],[data-result=passed],[data-code=present] {--shade:var(--green)}
+[data-status=basic],[data-result=passed],[data-code=tested] {--shade:var(--green)}
 [data-status=exact],[data-code=file] {--shade:var(--blue)}
 [data-status=missing],[data-code=absent],[data-result=blocked] {--shade:var(--open)}
 [data-result=failed] {--shade:var(--red)}
-[data-result=unverified] {--shade:var(--amber)}
+[data-result=unverified],[data-code=present] {--shade:var(--amber)}
 .swatch {width:11px;height:11px;display:inline-block;background:var(--shade);flex:none}
 .map {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:7px}
 .group {background:var(--panel);min-width:0;padding:9px 10px 11px}
@@ -142,6 +142,7 @@ dialog #close {display:block}
   header h1 span {display:block;margin:6px 0 2px;font-size:18px}
   .badges {display:grid;grid-template-columns:1fr 1fr}
   .badge span,.badge strong {padding:6px;font-size:12px}
+  .badge:first-child {grid-column:1/-1}
   .badge span {flex:1}
   .tools {width:100%;gap:10px}
   .tools input[type=search] {flex:1 0 100%}
@@ -214,8 +215,8 @@ dialog #close {display:block}
   <div class="map test-map"></div>
 </section>
 <section id="code" aria-labelledby="sh">
-  <div class="header-line"><h2 id="sh">Source inventory</h2><div class="legend code-legend"></div></div>
-  <p class="description">The five companion scripts contain <span id="site-count"></span>. Select a tile to see the count for each companion. The colors track direct branches in the room dispatcher. A separate controller can handle a call. Counts include unused code and do not establish which paths ran.</p>
+  <div class="header-line"><h2 id="sh">Code links</h2><div class="legend code-legend"></div></div>
+  <p class="description">The five companion scripts contain <span id="site-count"></span>. <span id="owner-count"></span> Green links a controller to a passing measurement. Amber marks a direct branch found in source. Each ID counts once. Select a tile for the code, script counts and test scope.</p>
   <div class="map code-map"></div>
   <div class="map code-files"></div>
 </section>
@@ -248,7 +249,7 @@ dialog #close {display:block}
   const repo = "https://github.com/Senya01/dokodemo-native";
   const source = repo + "/blob/" + (fresh ? v.source_revision : "main") + "/windows/";
   const labels = {basic:"Basic",exact:"Byte-exact",missing:"Missing",passed:"Passed",blocked:"Open",
-    unverified:"Recheck",failed:"Failed",file:"Compiled source",present:"Direct branch",absent:"No direct branch"};
+    unverified:"Recheck",failed:"Failed",file:"Compiled source",tested:"Tested controller",present:"Direct branch",absent:"No verified link"};
   const color = {passed:"--green",exact:"--blue",failed:"--red",blocked:"--amber",unverified:"--amber"};
   const el = (tag, text, cls) => {
     const node = document.createElement(tag);
@@ -274,6 +275,7 @@ dialog #close {display:block}
     $(".badges").append(node);
   };
   const badgeValue = (x,total) => percent(x,total) + " · " + ratio(x,total);
+  badge("Code links",badgeValue(p.linked,p.commands),p.linked===p.commands?"passed":"blocked");
   badge("Basic+",badgeValue(p.implemented,p.features),p.implemented===p.features?"passed":"blocked");
   badge("Byte-exact",badgeValue(p.exact,p.features),"exact");
   badge("Windows",fresh?badgeValue(p.passed,p.checks):"Recheck",v.ready?"passed":"blocked");
@@ -286,11 +288,13 @@ dialog #close {display:block}
     $("#revision").textContent = (fresh?"Source ":"Previous source ") + short(run.source_revision);
     $("#revision").href = repo + "/commit/" + run.source_revision;
   }
-  $("#site-count").textContent = p.script_calls+" GAME calls to "+p.selectors+" selectors";
+  $("#site-count").textContent = p.script_calls+" GAME calls to "+p.selectors+" IDs";
+  $("#owner-count").textContent = "Tests cover Windows behavior for "+p.controllers+" of those IDs, including "+p.indirect+
+    " outside the "+p.direct+" direct ID comparisons.";
   $("#case-count").textContent = fresh
     ? ratio(p.test_passes,p.tests) + " passed · silent, headless" : "Needs recheck";
   const attr = state => ["basic","exact","missing"].includes(state) ? "status"
-    : ["file","present","absent"].includes(state) ? "code" : "result";
+    : ["file","present","tested","absent"].includes(state) ? "code" : "result";
   const swatch = state => {
     const node = el("i",undefined,"swatch");
     node.dataset[attr(state)] = state;
@@ -306,7 +310,7 @@ dialog #close {display:block}
   };
   legend(".implementation-legend",["basic","exact","missing"]);
   legend(".check-legend",["passed","blocked","failed","unverified"]);
-  legend(".code-legend",["present","absent","file"]);
+  legend(".code-legend",["tested","present","absent","file"]);
   const entries = new Map(), tiles = new Map(), panels = [];
   const allChecks = v.modules.flatMap(m => m.parts);
   const id = (kind,key) => kind + "-" + key;
@@ -329,7 +333,7 @@ dialog #close {display:block}
     tiles.set(item.id,button);
     return button;
   }
-  const good = row => ["passed","present","basic","exact","file"].includes(row.state);
+  const good = row => ["passed","present","tested","basic","exact","file"].includes(row.state);
   function panel(selector, title, rows, plainCount=false) {
     const node = el("div",undefined,"group");
     const count = plainCount ? String(rows.length) : ratio(rows.filter(good).length,rows.length);
@@ -398,8 +402,8 @@ dialog #close {display:block}
     const file=group.kind==="files", ids=group.kind==="selectors";
     const rows=group.items.map(item => ({
       id:file?fileId(item.source):id(group.title.startsWith("KSC op")?"opcode":ids?"game":"builtin",item.label),
-      title:file?item.label:group.title+" · "+item.label, kind:file?"File":"Handler",
-      state:file?"file":item.lines?.length?"present":"absent", data:item,
+      title:file?item.label:group.title+" · "+item.label+(item.title?" · "+item.title:""), kind:file?"File":"Handler",
+      state:file?"file":item.state, data:item,
       related:file ? features.filter(f=>f.sources.includes(item.source)).map(f=>featureId(f.id))
                    : [fileId(item.source),...(item.owner && item.owner!==item.source?[fileId(item.owner)]:[])]
     }));
@@ -506,7 +510,21 @@ dialog #close {display:block}
       testDetail(item);
     } else {
       detail.append(el("p",item.group,"muted"));
-      linkToFile(data.source,data.lines);
+      if (data.owner_line) {
+        detail.append(el("p",data.function,"stamp"));
+        linkToFile(data.owner,[data.owner_line]);
+        detail.append(el("p",data.scope,"readout"));
+        const m=data.measurement;
+        if (item.state==="tested") {
+          detail.append(el("h3","Observed in this test"),
+            definitionList([[m.metric.replaceAll("_"," "),m.value.toLocaleString("en-US")]]));
+        } else {
+          detail.append(el("p","No current passing measurement for this link.","muted"));
+        }
+        rows("Controller test",[testId(m.test)]);
+        if (data.lines?.length) detail.append(el("h3","Direct comparison"));
+      }
+      if (!data.owner_line || data.lines?.length) linkToFile(data.source,data.lines);
       if (data.target) detail.append(el("p","BOOT target "+data.target,"stamp"));
       if (item.kind==="File") {
         rows("Related features",item.related);
@@ -519,10 +537,10 @@ dialog #close {display:block}
           :!total?"This slot does not occur in the five indexed scripts."
           :data.lines.length?"The room dispatcher names this ID. Each branch has its own conditions."
           :"No direct ID comparison in the room dispatcher. Other controllers may handle this route.");
-        detail.append(el("p",note,"readout"));
-        if (data.owner) linkToFile(data.owner,[]);
+        if (!data.owner_line) detail.append(el("p",note,"readout"));
+        if (data.owner && !data.owner_line) linkToFile(data.owner,[]);
         rows("Script index",[testId("game-actor-script-index")]);
-        if (data.checks) rows("Related test cases",data.checks.map(testId));
+        if (data.checks) rows("Related test cases",data.checks.filter(name=>name!==data.measurement?.test).map(testId));
         rows("Source files",item.related);
         rows("Runtime coverage",[checkId("vm-ordinary"),checkId("vm-branches")]);
       }
@@ -573,7 +591,7 @@ dialog #close {display:block}
   const searchable=new Map();
   for (const item of entries.values()) {
     searchable.set(item.id,[item.id,item.title,item.name,item.group,item.data?.source,item.data?.expect,item.data?.gap,
-      item.data?.detail,...(item.data?.sources||[])].filter(Boolean).join(" ").toLowerCase());
+      item.data?.detail,item.data?.function,item.data?.owner,item.data?.scope,...(item.data?.sources||[])].filter(Boolean).join(" ").toLowerCase());
   }
   function filter() {
     const query=search.value.toLowerCase().trim();
