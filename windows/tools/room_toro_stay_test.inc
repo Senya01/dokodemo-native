@@ -189,8 +189,8 @@ int CheckToroLinkedStay(const std::filesystem::path& install) {
     std::cout<<"Linked normal ending completed and cold Continue returned to the empty room\n";
 
     const auto extension=prepare_branch("extension",checkpoint);
-    CheckFinalDaySlot(extension,checkpoint,true);
-    CheckExtendedReturn(extension);
+    CheckFinalDaySlot(extension,checkpoint,StayBranch::extend_and_save);
+    CheckExtendedReturn(extension/"cold-extension");
     AdvanceLinkedToroDays(extension,14,22);
     const auto eve=prepare_branch("day-23");
     CheckExtendedPenultimate(eve,extension/"savedata"/"UCJS10002000",true);

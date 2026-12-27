@@ -1042,10 +1042,11 @@ def ending_measurements(name, output):
     cards = int(modes == 3)
     stages = ("farewell-cover-closed", "farewell-save-written",
               "farewell-save-acknowledged", "scheduled-farewell-complete")
-    rows = [s for s in output.splitlines() if s.startswith((*stages, "Staff ", "Endcard ", "Extended actor "))]
-    require(len(rows) == 5 * modes + 2 * cards, "Missing or duplicate ending event")
+    rows = [s for s in output.splitlines() if s.startswith((*stages, "Staff ", "Endcard ", "Extended actor ",
+                                                        "Live save actor ", "Cold extended stay "))]
+    require(len(rows) == 5 * modes + 4 * cards, "Missing or duplicate ending event")
     for mode in range(modes):
-        pos = 5 * mode + int(mode == 2)
+        pos = 5 * mode + 3 * int(mode == 2)
         group = rows[pos:pos+5]
         for index, stage in enumerate(stages):
             suffix = " update " if mode == 2 else " at update "
@@ -1062,12 +1063,17 @@ def ending_measurements(name, output):
                             rf"answers {answers} diary 1 bank (9|1[0-3]) "
                             r"start ([1-9]\d*) menu 1 return ([1-9]\d*) title 0", rows[10])
         require(live, "The live extension did not return to activity on day 14")
+        require(rows[11] == f"Live save actor {actor} day 14 limit 24 flags 15 diary 7 "
+                "manual 1 cold 1 replay 0 pending 1", "Incomplete live extension save")
+        require(rows[12] == f"Cold extended stay ran event 6 and {answers} answers, "
+                "saved the 24-day limit and resumed without replay", "Missing separate pending-scene restart")
         require(rows[-1] == f"Endcard actor {actor} cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 "
                 "images 4 title 1", "Missing or incomplete extended illustration")
     return {"departures": modes, "credits": modes, "music_starts": modes,
             "scroll_frames": modes * 6690, "staff_screens": modes * 6, "closing_frames": modes * 36,
             "live_extensions": cards, "live_answers": answers if cards else 0,
-             "illustrations": cards, "art_screens": cards * 4}
+            "extension_saves": cards * 2, "pending_restarts": cards, "saved_restarts": cards * 2,
+            "illustrations": cards, "art_screens": cards * 4}
 
 
 def card_measurements(output):

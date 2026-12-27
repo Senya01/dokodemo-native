@@ -79,7 +79,7 @@ Keep the preflight receipt, JUnit XML and verbose log private. Only the summary,
 
 In GAME75 mode 1 the day 14 roll now leads back to the same companion on the same day. The last successful write supplies the in-memory restart. The player does not have to open the title menu or cold boot to rejoin the room. The scene keeps the current clock, the RNG and the external services. It restores the day and diary state, selects room music again, and waits for real control. Mode 0 goes to the title. Mode 2 opens the illustrated ending.
 
-The ending checks for all five companions exercise an ordinary and an extended branch from the same penultimate save. The extension sets its prerequisite flags in a private fixture. Checks require a music restart, control of the home menu, a second autonomous activity, no repeated daily reset and unchanged slot bytes on live return. The separate cold continuation and final day check still run.
+The ending checks for all five companions exercise an ordinary and an extended branch from the same penultimate save. The extension sets its prerequisite flags in a private fixture. Checks require a music restart, control of the home menu, a second autonomous activity, no repeated daily reset and unchanged slot bytes on live return. After the live event the player saves through System. The new slot must preserve the staged diary and resume without repeating the event. An independent copy made before the conversation must still run it, save and resume without replay. The live branch supplies the slot used to continue toward day 24.
 
 ## Extended ending illustration
 

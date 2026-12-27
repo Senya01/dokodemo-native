@@ -149,8 +149,11 @@ struct StaffPlayback {
     }
 };
 
+enum class StayBranch { ordinary, extend, extend_and_save };
+
 int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesystem::path& source,
-                      bool extended=false) {
+                      StayBranch branch=StayBranch::ordinary) {
+    const bool extended=branch!=StayBranch::ordinary;
     using namespace dokodemo::gameplay;
     const auto slot=install/"savedata"/"UCJS10002000";
     Require(!std::filesystem::equivalent(slot,source),
@@ -276,6 +279,7 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
         int bank=-1;
         unsigned reentered=0, starts=0, reply=0, accepted=0, scheduled=0, diaries=0, callbacks=0;
         bool deadline=false;
+        std::vector<std::uint8_t> live_diary;
         for (unsigned tick=0;tick<(species>=2?8500u:3300u);++tick) {
             run.Step(reply);
             reply=0;
@@ -307,6 +311,7 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
                     reply=0x2000;
                 } else if(name=="return-diary-staged") {
                     Require(!evt.text.at(0).empty(),"Empty return diary");
+                    live_diary.assign(evt.text.at(0).begin(),evt.text.at(0).end());
                     ++diaries;
                 } else if(name=="scheduled-room-return") {
                     Require(evt.values.at(0).second==6 && evt.values.at(1).second==14,
@@ -336,6 +341,37 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
         std::cout<<"Extended actor "<<species<<" day 14 limit 24 restores 2 event 6 answers "<<accepted
                  <<" diary 1 bank "<<bank<<" start "<<*activity.started_command<<" menu 1 return "
                  <<*run.room.activity_snapshot().started_command<<" title 0\n";
+        if (branch==StayBranch::extend_and_save) {
+            // Keep the unplayed copy for a separate, cold entry to event 6.
+            namespace fs=std::filesystem;
+            const auto cold=install/"cold-extension";
+            Require(fs::create_directory(cold) && fs::create_directory(cold/"savedata"),
+                    "Expected a new cold extension directory");
+            fs::copy(install/"assets",cold/"assets",
+                     fs::copy_options::recursive | fs::copy_options::create_hard_links);
+            const auto prior=cold/"savedata"/"UCJS10002000";
+            fs::copy(slot,prior,fs::copy_options::recursive);
+            Require(ReadRetailSlot(prior)==request,"Cold extension did not copy the pending scene");
+
+            run.Save();
+            const auto manual=ReadRetailSlot(slot);
+            const auto resumed=DecodeRetailUtilityRequest(manual,RetailSaveProfile{});
+            const auto result=RoomSaveOwners::FromActorGraph(resumed.actor);
+            const auto& diary=result.diary_staging.children.at(0);
+            Require(run.saves==1 && manual!=request && resumed.profile.SavedAt()==run.calendar &&
+                    (result.progress_flags[0].children.at(0).word&15)==15 &&
+                    result.progression_words[0].children.at(0).word==0x20000018 &&
+                    diary.children.at(1).word==0x20000007 && diary.children.at(3).word==0x20900000 &&
+                    EncodeKscSaveGraph(diary)==live_diary && ReadRetailSlot(prior)==request,
+                    "Live event 6 did not persist its diary or overwrote the pending copy");
+
+            ResumeDayRoom restart(install,resumed,run.calendar);
+            restart.Start(14,14);
+            Require(!restart.scheduled && restart.restored==1 && !restart.clears &&
+                    ReadRetailSlot(slot)==manual,"Live event 6 repeated on cold load");
+            std::cout<<"Live save actor "<<species<<" day 14 limit 24 flags 15 diary 7"
+                     <<" manual 1 cold 1 replay 0 pending 1\n";
+        }
         std::cout<<"GAME75 mode 1 wrote day 14 with a 24-day limit and cold room continuation\n";
         return 0;
     }
@@ -854,8 +890,8 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
 }
 
 int CheckExtendedDays(const std::filesystem::path& game, const std::filesystem::path& baseline) {
-    CheckFinalDaySlot(game,baseline,true);
-    CheckExtendedReturn(game);
+    CheckFinalDaySlot(game,baseline,StayBranch::extend_and_save);
+    CheckExtendedReturn(game/"cold-extension");
     const auto later_install=[&](const char* name) {
         const auto path=game/name;
         std::filesystem::create_directory(path);

@@ -550,6 +550,10 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                 lines.append(f"Extended actor {actor} day 14 limit 24 restores 2 event 6 "
                              f"answers {(4, 2, 6, 1, 2)[actor]} diary 1 bank 13 "
                              "start 372 menu 1 return 408 title 0")
+                lines.append(f"Live save actor {actor} day 14 limit 24 flags 15 diary 7 "
+                             "manual 1 cold 1 replay 0 pending 1")
+                lines.append(f"Cold extended stay ran event 6 and {(4, 2, 6, 1, 2)[actor]} answers, "
+                             "saved the 24-day limit and resumed without replay")
             if mode == 2:
                 lines.append(f"Endcard actor {actor} cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 "
                              "images 4 title 1")
@@ -562,11 +566,14 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             self.assertEqual(result["credits"], 3)
             self.assertEqual(result["illustrations"], 1)
             self.assertEqual(result["live_extensions"], 1)
+            self.assertEqual(result["saved_restarts"], 2)
+            self.assertEqual(result["pending_restarts"], 1)
             self.assertEqual(result["live_answers"], (4, 2, 6, 1, 2)[actor])
             with self.subTest(actor=key), self.assertRaises(ValueError):
                 measurements(name, playback(actor, 0))
             for fragment in ("Endcard actor", "cues 13 14", "images 4", "confirm 52", "closed 87", "title 0",
-                        "day 14", "event 6", "diary 1", "answers ", "menu 1", "bank 13", "return 408"):
+                             "day 14", "event 6", "diary 1", "answers ", "menu 1", "bank 13", "return 408",
+                             "manual 1", "flags 15", "cold 1", "replay 0", "pending 1", "Cold extended stay"):
                 with self.subTest(actor=key, field=fragment), self.assertRaises(ValueError):
                     measurements(name, log.replace(fragment, "missing"))
             for before, after in ((f"actor {actor}", "actor 9"), ("mode 0", "mode 2"), ("title 1", "title 0"),

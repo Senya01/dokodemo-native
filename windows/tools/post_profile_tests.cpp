@@ -2314,7 +2314,7 @@ int main(int argc, char **argv) try {
     if (argc==4 && std::string_view(argv[2])=="--extended-penultimate-slot")
         return CheckExtendedPenultimate(argv[1],argv[3]);
     if (argc==4 && std::string_view(argv[2])=="--extended-stay-slot")
-        return CheckFinalDaySlot(argv[1],argv[3],true);
+        return CheckFinalDaySlot(argv[1],argv[3],StayBranch::extend);
     if (argc==4 && std::string_view(argv[2])=="--final-day-slot")
         return CheckFinalDaySlot(argv[1],argv[3]);
     if (argc==4 && std::string_view(argv[2])=="--calendar-seam")
