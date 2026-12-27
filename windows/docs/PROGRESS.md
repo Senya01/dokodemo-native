@@ -1291,6 +1291,10 @@ on the silent queue, separately from the other 71 catalogue cues.
 These are sample and channel tests. A playable note
 alone says nothing about when a scene requests it.
 
+The gift wheel also adds 52 motion tracks with 687 key components across
+four actors. The curve test checks five intermediate samples in each of
+the 531 new intervals, bringing its total to 521,105.
+
 The 283 records exclude the two multi-note sequences below and fourteen
 stop-only commands. The stand-alone stops need separate checks.
 
