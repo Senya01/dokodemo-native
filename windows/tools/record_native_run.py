@@ -1038,7 +1038,7 @@ def layer_measurements(output):
 def ending_measurements(name, output):
     actor = 0 if name == "game-seam-calendar" else (
         "toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
-    modes = 3 if actor < 2 and name != "game-seam-calendar" else 1
+    modes = 1 if name == "game-seam-calendar" else 3
     cards = int(modes == 3)
     stages = ("farewell-cover-closed", "farewell-save-written",
               "farewell-save-acknowledged", "scheduled-farewell-complete")

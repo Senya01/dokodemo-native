@@ -5,7 +5,7 @@ The current inventory has **67 basic entries and one exact entry**. The exact en
 | Area | Verified scope |
 | --- | --- |
 | Core play | Native startup, character selection, room activities, ordinary contacts, language lessons, inventory, notebooks, options and diary |
-| Character stories | First-day entry for all five, Toro's linked ordinary and extended endings, and focused endings for the other Pokepi, and re-adoption with preserved vocabulary |
+| Character stories | All five introductions, ordinary and extended endings from controlled branches, and re-adoption with preserved vocabulary |
 | Persistence | Protected Windows save and resume, natural day-one to day-two transition and another cold load. The original game also loaded a Windows-created first-day slot in an isolated test |
 | Travel | All 15 destinations in Toro's ordinary menu reached the destination and returned. The component renderer covers 54 destination variants and three rooftop variants |
 | Alternate outings | Robo, Usagi, Inu and Kaeru use their own destination lists, learned-word conditions and period masks |
@@ -79,19 +79,19 @@ Keep the preflight receipt, JUnit XML and verbose log private. Only the summary,
 
 In GAME75 mode 1 the day 14 roll now leads back to the same companion on the same day. The last successful write supplies the in-memory restart. The player does not have to open the title menu or cold boot to rejoin the room. The scene keeps the current clock, the RNG and the external services. It restores the day and diary state, selects room music again, and waits for real control. Mode 0 goes to the title. Mode 2 opens the illustrated ending.
 
-The ending checks for Toro and Robo exercise an ordinary and an extended branch from the same penultimate save. The extension sets its prerequisite flags in a private fixture. Checks require a music restart, control of the home menu, a second autonomous activity, no repeated daily reset and unchanged slot bytes on live return. The separate cold continuation and final day check still run.
+The ending checks for all five companions exercise an ordinary and an extended branch from the same penultimate save. The extension sets its prerequisite flags in a private fixture. Checks require a music restart, control of the home menu, a second autonomous activity, no repeated daily reset and unchanged slot bytes on live return. The separate cold continuation and final day check still run.
 
 ## Extended ending illustration
 
 Only GAME75 mode 2 opens ENDCG after the staff roll. The media builder reads both name tables from BOOT and indexes the five existing GIM files in DATA.BP. The 184-byte index includes the original member digests. The game checks the active member before replacing the farewell slot. The opening and closing radial transitions request the two menu cues in sequence. Circle must have a fresh edge after the opening completes.
 
-Run `ctest -C Release -R 'game-(end-card|toro-ending|robo-ending)$' --output-on-failure`. The independent screen test checks three complete 480 x 272 views per companion, the hold on the final opening tick, the closing frame and the buffer boundaries. The room tests cover the extended day 24 endings for Toro and Robo. They hold Circle through the reveal, release, try Cross, compare the live picture to the corresponding original and press Circle again before returning to the title. The other three illustrations have component coverage only.
+Run `ctest -C Release -R 'game-(end-card|.*-ending)$' --output-on-failure`. The independent screen test checks three complete 480 x 272 views per companion, the hold on the final opening tick, the closing frame and the buffer boundaries. The room tests cover extended day 24 endings for all five companions. They hold Circle through the reveal, release, try Cross, compare the live picture to the corresponding original and press Circle again before returning to the title.
 
 ## Staff roll after GAME75
 
 The room now checks the packaged staff data before writing the farewell slot. After the script acknowledges the save, the scroll requests bank 4 once, advances for 6,690 updates, holds its last line from update 6,597 and closes over 36 more updates. The media builder reads all 166 rows from the supplied image. The 133 strings and 33 spacing records stay local. The Windows renderer fits long role labels to the left column. The original lighting layer and per-pixel equivalence have not been verified.
 
-Run `ctest -C Release -R 'game-(staff-roll|music-banks|.*-ending|seam-calendar)$' --output-on-failure` in the headless test build. The independent roll checks both edges throughout the scroll, seven sampled screens, the visible row index, the closing frame and the untouched depth buffer. Each story path checks its own save, music request and six visible text frames before the handoff. The ordinary ending is covered for all five companions. The extended routes use controlled slots for Toro and Robo. Playback tests decode the finite ending track into the null device. The extended epilogue and the immediate room return have separate checks.
+Run `ctest -C Release -R 'game-(staff-roll|music-banks|.*-ending|seam-calendar)$' --output-on-failure` in the headless test build. The independent roll checks both edges throughout the scroll, seven sampled screens, the visible row index, the closing frame and the untouched depth buffer. Each story path checks its own save, music request and six visible text frames before the handoff. The ordinary ending is covered for all five companions. The extended routes use controlled slots for all five companions. Playback tests decode the finite ending track into the null device. The extended epilogue and the immediate room return have separate checks.
 
 ## A full vocabulary
 

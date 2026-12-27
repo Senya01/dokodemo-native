@@ -2202,7 +2202,8 @@ int main(int argc, char **argv) try {
                 std::filesystem::copy(slot,baseline,std::filesystem::copy_options::recursive);
                 CheckFinalDaySlot(game,baseline);
                 CheckDepartedRoom(game);
-                return 0;
+                WriteRetailSlot(slot,game,ReadRetailSlot(baseline));
+                return CheckExtendedDays(game,baseline);
             }
         }
     }

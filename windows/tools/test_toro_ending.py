@@ -72,9 +72,8 @@ def main():
             day13 = b"Robo penultimate cold Circle" if args.actor == "robo" else b" day 13 updates="
             milestones = [day13, b"Verified day 13 -> 14,",
                           b"Continue opened the departed room and word memo, then returned to the title"]
-            if args.actor == "robo":
-                milestones.extend([b"GAME75 mode 1 wrote day 14", b"Extended day 23 ran event 4",
-                                   b"Event 5 ended the extended stay", b"Continue opened the departed room"])
+            milestones.extend([b"GAME75 mode 1 wrote day 14", b"Extended day 23 ran event 4",
+                               b"Event 5 ended the extended stay", b"Continue opened the departed room"])
             status = run_case(test, root, f"--{args.actor}-final-day", milestones=milestones)
             if not status:
                 require(snapshot(root / "savedata" / SLOT).keys() == set(FILES),

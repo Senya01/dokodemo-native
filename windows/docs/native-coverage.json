@@ -470,7 +470,7 @@
           "id": "story-usagi",
           "status": "basic",
           "title": "Usagi's story",
-          "detail": "Tests covered the introduction, day 13 with Kuro, ordinary departure, extension to day 24 and cold loading after departure. Broad conversation coverage is tracked separately.",
+          "detail": "The controlled day 13 slot branches into an ordinary farewell and an extended stay. Tests include live room control after the staff roll, a cold return, Kuro's next visit, the illustration on day 24 and the empty room.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/post_profile.cpp",
@@ -483,7 +483,7 @@
           "id": "story-inu",
           "status": "basic",
           "title": "Inu's story",
-          "detail": "Tests covered the introduction, day 13 with Kuro, ordinary departure, extension to day 24 and cold loading after departure. Broad conversation coverage is tracked separately.",
+          "detail": "The controlled day 13 slot branches into an ordinary farewell and an extended stay. Tests include live room control after the staff roll, a cold return, Kuro's next visit, the illustration on day 24 and the empty room.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/post_profile.cpp",
@@ -496,7 +496,7 @@
           "id": "story-kaeru",
           "status": "basic",
           "title": "Kaeru's story",
-          "detail": "Tests covered the introduction, day 13 with Kuro, ordinary departure, extension to day 24 and cold loading after departure. Broad conversation coverage is tracked separately.",
+          "detail": "The controlled day 13 slot branches into an ordinary farewell and an extended stay. Tests include live room control after the staff roll, a cold return, Kuro's next visit, the illustration on day 24 and the empty room.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/post_profile.cpp",
