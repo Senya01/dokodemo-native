@@ -1,6 +1,7 @@
 // Include after room_effect_voice_test.inc. All cue submissions go through
 // the same dispatcher as the window. Measurements stop at the PCM queues.
 #include "gameplay/room_audio_frame.h"
+#include "gameplay/cold_room_actor.h"
 #include "core_hash.h"
 #include <cstdio>
 #include <windows.h>
@@ -110,6 +111,7 @@ struct RoomAudioFrameTests {
                         audio::ScopedNullClock& clock, unsigned display, unsigned release);
 
 #include "room_away_audio_test.inc"
+#include "room_absent_notes_test.inc"
 
     static void Natural(StartupCoordinator& session, BootToDisplay& boot, const std::filesystem::path& directory,
                         const TitleEffects& reference) {
@@ -338,6 +340,7 @@ struct RoomAudioFrameTests {
         Natural(session, boot, directory, reference);
         Stress(session, game, reference);
         ClosingMusic(session, directory);
+        AbsentNotes(session, game);
     }
 };
 #include "room_audio_arrival_test.inc"

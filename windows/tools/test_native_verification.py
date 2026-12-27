@@ -923,8 +923,21 @@ Audio arrival banks 9 2 9 starts 3 music_queues 9 editor_voices 35 room_voices 4
 Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
 Audio stress channels 6 music 1 menu 4 character 1 paused 6 ended 5 loop_wraps 2 unavailable 1
 Audio delivery controlled_overlap ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 1
-Audio ending levels 5 ramps 4 muted 1 fade_lead 40 staff 5 frames 9416482 loops 0"""
+Audio ending levels 5 ramps 4 muted 1 fade_lead 40 staff 5 frames 9416482 loops 0
+Motion ASC 309 step 8 key 0/3/0 volume 70 queued 1
+Motion ASC 309 step 30 key 0/1/11 volume 80 queued 0
+Motion ASC 445 step 18 key 1/0/228 volume 3 queued 0
+Motion ASC 444 step 1 key 3/0/1 volume 255 queued 0
+Motion ASC 39 step 12 key 5/3/23 volume 50 queued 0
+Motion absent 4 audible 1 bgm_queues 1"""
         result = measurements(name, log)
+        self.assertEqual((result["motion_cues"], result["motion_silent"], result["motion_voices"],
+                          result["motion_bgm_queues"]), (5, 4, 1, 1))
+        for before, after in (("volume 70 queued 1", "volume 70 queued 0"), ("volume 255 queued 0", "volume 255 queued 1"),
+                              ("volume 3 queued", "volume 100 queued"), ("1/0/228", "1/0/229"),
+                              ("step 30 key", "step 29 key"), ("bgm_queues 1", "bgm_queues 2")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
         self.assertEqual((result["music_start"], result["voice_start"], result["gain_recovery"]),
                          (393, 621, 14))
         self.assertEqual((result["stress_channels"], result["stress_ends"], result["stress_wraps"]),

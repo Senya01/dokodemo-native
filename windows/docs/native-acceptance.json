@@ -296,7 +296,7 @@
             "prx-codec"
           ],
           "expect": "Compare reference PCM across game event groups, voice completion and concurrent audio channels.",
-          "gap": "The title, first room, gift menu, two-note deliveries for all five characters and a six-channel overlap run through the null sink. Later scene combinations, full event coverage and the mix delivered by the operating system still need comparison."
+          "gap": "The title, first room, gift menu, two-note deliveries for all five characters, a six-channel overlap and four motion cues without samples run through the null sink. Later scene combinations, full event coverage and the mix delivered by the operating system still need comparison."
         }
       ]
     },

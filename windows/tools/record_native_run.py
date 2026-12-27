@@ -1105,7 +1105,17 @@ def audio_frame_measurements(output):
         "Audio delivery controlled_overlap ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 1",
         "Audio ending levels 5 ramps 4 muted 1 fade_lead 40 staff 5 frames 9416482 loops 0",
     ]
-    rows = [line for line in output.splitlines() if line.startswith("Audio ")]
+    motion = [
+        "Motion ASC 309 step 8 key 0/3/0 volume 70 queued 1",
+        "Motion ASC 309 step 30 key 0/1/11 volume 80 queued 0",
+        "Motion ASC 445 step 18 key 1/0/228 volume 3 queued 0",
+        "Motion ASC 444 step 1 key 3/0/1 volume 255 queued 0",
+        "Motion ASC 39 step 12 key 5/3/23 volume 50 queued 0",
+        "Motion absent 4 audible 1 bgm_queues 1",
+    ]
+    rows = [line for line in output.splitlines() if line.startswith(("Audio ", "Motion "))]
+    require(rows[7:] == motion, "Incomplete actor cue timing or unexpected voice for an absent sample")
+    rows = rows[:7]
     require(len(rows) == 7 and rows[:2] + rows[-3:] == expected,
             "Missing or inconsistent music, effect or closing sequence")
     bank = re.fullmatch(r"Audio arrival banks (9|1[0-3]) 2 \1 starts 3 music_queues 9 editor_voices (\d+) "
@@ -1121,6 +1131,7 @@ def audio_frame_measurements(output):
             "closing_levels": 5, "closing_ramps": 4, "closing_muted": 1, "fade_lead": 40,
             "staff_tracks": 5, "staff_frames": 9416482, "staff_loops": 0,
             "delivery_music_overlaps": 5, "delivery_frames": 50416, "delivery_tail": 1192,
+            "motion_cues": 5, "motion_silent": 4, "motion_voices": 1, "motion_bgm_queues": 1,
             "editor_voices": int(bank[2]), "room_voices": int(bank[3]), "silent_keys": int(bank[4])}
 
 

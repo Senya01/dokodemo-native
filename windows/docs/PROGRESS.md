@@ -852,3 +852,12 @@ ending fixtures still cover both choices with controlled prerequisites.
 This covers a scripted path through the native game components with controlled
 dates. It does not measure continuous desktop play, elapsed wall time between
 dates or unrestricted choices across every conversation.
+
+## Motion cues with no sample
+
+`game-audio-frame` follows the actor to five sound commands on the private
+game data. ASC 309 produces one sampled effect on step 8. Four other commands
+from ASC 309, 445, 444 and 39 have no bank entry. They reach the mixer at the
+expected step and gain, leave the effect queue empty and keep the music
+queue alive. This checks how a missing sample behaves in the game. It does
+not measure a physical playback device.
