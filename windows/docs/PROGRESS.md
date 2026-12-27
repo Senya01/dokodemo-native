@@ -1991,3 +1991,9 @@ After an ordinary lesson, Toro can offer a local word game. The scheduled contac
 ## Home word game on the coverage map
 
 The Room life section tracks the local word game separately from the two-player board in Meetings and minigames. Its evidence comes from Toro's home invitation test. The two-player board keeps its own tests. The opening paragraph links to the generated counts so later additions stay visible.
+
+## The two outcomes of a conditional jump
+
+The optional test observer records whether each conditional jump took its target or continued to the next instruction. It reads the result where the game evaluated it. This also handles a jump whose target is the following instruction.
+
+Each test keeps outcomes from the same completed runs used for the procedure map. The reader matches every observation to its script and command, rejects missing or misplaced outcomes, then combines duplicate visits. The public record gives procedure order and outcome digits only. Zero means unseen, one means continued, two means jumped and three means both outcomes occurred. A pair may come from different sessions. This count excludes unconditional jumps, switch tables and the separate registered modules.

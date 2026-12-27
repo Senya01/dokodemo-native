@@ -314,7 +314,7 @@ struct SeenBeforeQuestion {
               "Flag 83 was not set before the second branch");
         Check(path && !path->program.empty(),"Missing instructions before the guarded prompt");
         std::cout<<"guard_path "<<answers;
-        for(auto point:path->program) std::cout<<' '<<point;
+        for(const auto& point:path->program) std::cout<<' '<<((point.site<<8)|point.opcode);
         std::cout<<std::endl;
         path.reset();
         talk_sweep::Track(talk);

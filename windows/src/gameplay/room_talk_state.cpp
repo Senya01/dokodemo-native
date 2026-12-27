@@ -3477,10 +3477,16 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         const auto site=pc_, op=Read(1);
         if(executing_child_) Require(IsChildOpcode(op),"Unsupported child KSC operation");
-        if(visits_) {
-            visits_->opcodes[op]=true;
-            if(visits_->trace_program && !ActiveModule()) visits_->program.push_back((site<<8)|op);
-        }
+        const bool trace=visits_ && visits_->trace_program && !ActiveModule();
+        if(visits_) visits_->opcodes[op]=true;
+        if(trace) visits_->program.push_back({site,static_cast<unsigned char>(op)});
+        // A destination can also be the following instruction. Record the
+        // evaluated edge here instead of guessing it from the next dispatch.
+        const auto conditional=[&](bool jump,unsigned target) {
+            if(trace) visits_->program.back().outcome=jump ? RoomScriptVisits::Outcome::jump :
+                                                           RoomScriptVisits::Outcome::fallthrough;
+            if(jump) pc_=target;
+        };
         if(excursion_ && !executing_child_) {
             switch(site) {
             case 0x13090: case 0x130e0: case 0x130c9: case 0x130d6: case 0x130e9:
@@ -4124,7 +4130,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         case 0x12: {
             const auto target=Read(3);
-            if(Pop().data) pc_=target;
+            conditional(Pop().data!=0,target);
             break;
         }
         case 0x65: case 0x67: {
@@ -4286,7 +4292,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             const auto target=Read(3);
             const auto value=Pop();
             const bool set=value.kind==Kind::string ? !value.text.empty() : value.data!=0;
-            if(!set) pc_=target;
+            conditional(!set,target);
             break;
         }
         case 0x13: {

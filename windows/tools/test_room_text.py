@@ -102,6 +102,11 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     instructions = [r for r in code if r["opcode"] >= 0]
     by_pc = {r["code_offset"]: (i, r["opcode"]) for i, r in enumerate(instructions)}
     result = bytearray((len(instructions)+7)//8)
+    # Keep one pair of bits per conditional in decoded command order. A bit
+    # records an evaluated edge, even when both successors have the same PC.
+    conditionals = [i for i, r in enumerate(instructions) if r["opcode"] in (0x11, 0x12)]
+    branches = {site: n for n, site in enumerate(conditionals)}
+    edges = bytearray((len(branches)+3)//4)
     for row, profile in zip(traces, expected, strict=True):
         prefix = f"room_trace {actor} {profile} ".encode()
         if not row.startswith(prefix) or len(row[len(prefix):]) % 8:
@@ -110,18 +115,24 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
         for offset in range(len(prefix), len(row), 8):
             item = row[offset:offset+8]
             value = int(item, 16)
-            pc, op = value >> 8, value & 255
+            outcome, pc, op = value >> 30, (value >> 8) & 0x3fffff, value & 255
             if pc <= previous or item != f"{value:08x}".encode() or pc not in by_pc or by_pc[pc][1] != op:
                 raise ValueError(f"Unknown, repeated or mismatched command {pc} for actor {actor}")
             index, _ = by_pc[pc]
+            if bool(outcome) != (index in branches):
+                raise ValueError(f"Missing or misplaced branch outcome at {pc} for actor {actor}")
+            if outcome:
+                n = branches[index]
+                edges[n // 4] |= outcome << (2 * (n % 4))
             result[index // 8] |= 1 << (index % 8)
             previous = pc
     total = sum(v.bit_count() for v in result)
     if not total:
         raise ValueError("Empty program trace")
-    if route is not None:
-        return f"route_commands actor={actor} profile={route} total={len(instructions)} seen={total} mask={result.hex()}"
-    return f"direct_commands actor={actor} reports={len(traces)} total={len(instructions)} seen={total} mask={result.hex()}"
+    label = f"route_commands actor={actor} profile={route}" if route is not None else (
+        f"direct_commands actor={actor} reports={len(traces)}")
+    outcomes = f" edges={edges.hex()}" if edges else ""
+    return f"{label} total={len(instructions)} seen={total} mask={result.hex()}{outcomes}"
 
 
 def revisit_profiles(actor):

@@ -3440,21 +3440,67 @@ def measurements(name, output):
     return {}
 
 
-def trace_members(records, actor, number, expected, size, *, route=False):
+class ConditionalCoverage:
+    """Fold private per-run outcomes into anonymous counts for each procedure."""
+
+    def __init__(self, mask, size, expected):
+        require(len(mask) == 2*((size+7)//8) and re.fullmatch("[0-9a-f]+", mask),
+                "Malformed conditional layout")
+        self.positions = int.from_bytes(bytes.fromhex(mask), "little")
+        require(self.positions.bit_length() <= size and self.positions.bit_count() == expected,
+                "Invalid conditional count or nonzero padding")
+        self.size = size
+        self.sites = [byte*8+i for byte, value in enumerate(bytes.fromhex(mask))
+                      for i in range(8) if value & (1 << i)]
+        self.edges = bytearray(expected)
+
+    def add(self, seen, raw):
+        require(raw and len(raw) == 2*((len(self.edges)+3)//4) and re.fullmatch("[0-9a-f]+", raw),
+                "Missing or malformed conditional outcomes")
+        bits = bytes.fromhex(raw)
+        if len(self.edges) % 4:
+            require(not bits[-1] >> (2*(len(self.edges)%4)), "Nonzero conditional padding")
+        locations = seen.to_bytes((self.size+7)//8, "little")
+        for i, site in enumerate(self.sites):
+            outcome = (bits[i//4] >> (2*(i%4))) & 3
+            require(bool(outcome) == bool(locations[site//8] & (1 << (site%8))),
+                    "Conditional outcome disagrees with command coverage")
+            self.edges[i] |= outcome
+
+    def procedures(self, layout):
+        # Publish one outcome digit per conditional, grouped by the
+        # owning procedure. No bytecode, offsets or operands leave the run.
+        result = []
+        mask, used, width = self.positions, 0, 0
+        for group in layout:
+            length = group & 1023
+            count = (mask & ((1 << length)-1)).bit_count()
+            require(length and not (mask & 1), "Invalid conditional layout in procedure")
+            result.append("".join(str(v) for v in self.edges[used:used+count]))
+            mask >>= length
+            used += count
+            width += length
+        require(not mask and used == len(self.edges) and width == self.size, "Unbound conditional sites")
+        return result
+
+
+def trace_members(records, actor, number, expected, size, *, route=False, decisions=None):
     """Read one mask in the original, switch-free command order."""
     rows = [s for s in records if s.startswith(("direct_commands", "route_commands"))]
     require(len(rows) == 1, f"Expected exactly one command mask for {actor}")
     header = f"route_commands actor={number} profile" if route else f"direct_commands actor={number} reports"
     match = re.fullmatch(rf"{header}={expected} total={size} "
-                         rf"seen=([1-9]\d*) mask=([0-9a-f]{{{2*((size+7)//8)}}})", rows[0])
+                         rf"seen=([1-9]\d*) mask=([0-9a-f]{{{2*((size+7)//8)}}})(?: edges=([0-9a-f]+))?", rows[0])
     require(match, f"Wrong command record for {actor}")
     seen = int.from_bytes(bytes.fromhex(match[2]), "little")
     require(seen.bit_length() <= size and seen.bit_count() == int(match[1]),
             f"Wrong command padding or count for {actor}")
+    if decisions is not None:
+        decisions.add(seen, match[3])
     return seen
 
 
-def join_procedures(layout, size, primary, later, conditions, calendar, callbacks, routes=()):
+def join_procedures(layout, size, primary, later, conditions, calendar, callbacks, routes=(), decisions=None):
     """Combine visit flags in source order. Count each dispatched instruction once."""
     require(not routes or len(routes) == len(ROUTE_PROFILES), "Incomplete route groups")
     routes = list(routes)
@@ -3489,14 +3535,18 @@ def join_procedures(layout, size, primary, later, conditions, calendar, callback
         size -= width
     require(not size and not primary and not later and not conditions and not calendar and not any(routes),
             "Different script and trace lengths")
+    if decisions is not None:
+        require(digits == 8, "Missing routes in decision map")
+        return {"procedures": "".join(f"{cell:08x}" for cell in cells),
+                "decisions": decisions.procedures(layout)}
     return "".join(f"{cell:0{digits}x}" for cell in cells)
 
 
-def route_map(results, lines, actor, number, size, seen):
+def route_map(results, lines, actor, number, size, seen, decisions=None):
     """Measure further dispatches from standalone scenarios on the same actor program."""
     masks = [0] * len(ROUTE_PROFILES)
     for n, name, profile, counters in route_observations(results, actor.lower()):
-        bits = trace_members(lines[name], actor, number, profile, size, route=True)
+        bits = trace_members(lines[name], actor, number, profile, size, route=True, decisions=decisions)
         counters.update(route_profile=profile, route_commands=bits.bit_count(),
                         additional_commands=(bits & ~seen).bit_count())
         seen |= bits
@@ -3532,7 +3582,7 @@ def program_map(results, lines):
         size = index_row["instructions"]
         entries = index_row["opcodes"]["0x30"]
         match = re.fullmatch(rf"program_layout actor={i} ranges=([1-9]\d*) bytes=([1-9]\d*) "
-                             rf"groups={entries} cells=([0-9a-f]{{{3*entries}}})", row)
+                             rf"groups={entries} cells=([0-9a-f]{{{3*entries}}}) conditions=([0-9a-f]+)", row)
         require(match and int(match[2]) <= index_row["code_size"], f"Wrong layout for {actor}")
         layout = [int(match[3][j:j+3], 16) for j in range(0, 3*entries, 3)]
         groups = sum(bool(v & 1024) for v in layout)
@@ -3540,12 +3590,14 @@ def program_map(results, lines):
         compiled = sum(v & 1023 for v in layout if v & 1024)
         require(groups == int(match[1]) + (2 if i == 0 else 0) and ordinary == FIRST_ROSTER[i][0],
                 f"Unexpected grouped ranges or missing topics for {actor}")
+        binary_count = sum(index_row["opcodes"][op] for op in ("0x11", "0x12"))
+        decisions = ConditionalCoverage(match[4], size, binary_count)
         a, b = names[2*i:2*i+2]
-        initial = trace_members(lines[a], actor, i, 6, size)
-        repeat = trace_members(lines[b], actor, i, (11, 13, 9, 9, 7)[i], size)
-        extra = trace_members([scenarios[i]], actor, i, 1, size)
+        initial = trace_members(lines[a], actor, i, 6, size, decisions=decisions)
+        repeat = trace_members(lines[b], actor, i, (11, 13, 9, 9, 7)[i], size, decisions=decisions)
+        extra = trace_members([scenarios[i]], actor, i, 1, size, decisions=decisions)
         catalog = calendars[i]
-        calendar = trace_members(lines[catalog], actor, i, 3, size)
+        calendar = trace_members(lines[catalog], actor, i, 3, size, decisions=decisions)
         events = [s for s in lines[catalog] if s.startswith("callback_outcomes")]
         require(len(events) == 1, f"Missing callback list for {actor}")
         measured = results[catalog]["observations"]
@@ -3559,8 +3611,12 @@ def program_map(results, lines):
         measured.update(direct_commands=calendar.bit_count(), callbacks=sum(classes),
                         additional_commands=(calendar & ~(initial | repeat | extra)).bit_count(),
                         trained_only=classes[1], mixed=classes[2])
-        masks = route_map(results, lines, actor, i, size, initial | repeat | extra | calendar)
-        cells[actor] = join_procedures(layout, size, initial, repeat, extra, calendar, outcomes, masks)
+        masks = route_map(results, lines, actor, i, size, initial | repeat | extra | calendar, decisions)
+        cells[actor] = join_procedures(layout, size, initial, repeat, extra, calendar, outcomes, masks, decisions)
+        totals[actor.lower()+"_conditionals"] = binary_count
+        totals[actor.lower()+"_fall_only"] = decisions.edges.count(1)
+        totals[actor.lower()+"_jump_only"] = decisions.edges.count(2)
+        totals[actor.lower()+"_both"] = decisions.edges.count(3)
         controls[actor.lower()+"_direct_commands"] = extra.bit_count()
         controls[actor.lower()+"_additional_commands"] = (extra & ~(initial | repeat)).bit_count()
         for tag, count in (("loaded_commands", compiled), ("loaded_procedures", groups),

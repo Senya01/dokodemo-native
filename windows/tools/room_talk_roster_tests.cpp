@@ -46,12 +46,15 @@ using Answers=std::vector<unsigned>;
 enum class Draws { first, zero, seeded };
 
 void RecordProgram(std::vector<unsigned short>& sites,const gameplay::RoomScriptVisits& visits) {
-    for(const auto item:visits.program) {
-        const auto pc=item>>8, value=(item&255)+1;
+    for(const auto& item:visits.program) {
+        const auto pc=item.site, value=unsigned(item.opcode)+1;
+        const auto outcome=static_cast<unsigned>(item.outcome);
+        Check((item.opcode==0x11 || item.opcode==0x12)==bool(outcome) && outcome<=2,
+              "Conditional edge missing or recorded on the wrong instruction");
         if(sites.size()<=pc) sites.resize(pc+1);
         auto& slot=sites[pc];
-        Check(!slot || slot==value,"Different bytecodes at the same program position");
-        slot=static_cast<unsigned short>(value);
+        Check(!slot || (slot&511)==value,"Different bytecodes at the same program position");
+        slot|=static_cast<unsigned short>(value|(outcome<<9));
     }
 }
 
@@ -396,8 +399,9 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
     if (outcome=="returned" && attempts==1) {
         if(visit_log) {
             Check(paths.catalog && !visit && !next,"Expected an isolated calendar call");
-            Check(std::find(visit_log->program.begin(),visit_log->program.end(),(selected<<8)|0x30u)
-                  !=visit_log->program.end(),"Calendar did not enter the selected procedure");
+            Check(std::any_of(visit_log->program.begin(),visit_log->program.end(),[&](const auto& entry) {
+                return entry.site==selected && entry.opcode==0x30;
+            }),"Calendar did not enter the selected procedure");
             counts.catalog_outcomes.at(rank)|=1u;
             RecordProgram(counts.commands_seen,*visit_log);
         }

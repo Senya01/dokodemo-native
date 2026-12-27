@@ -180,8 +180,8 @@ def program_summary(tests, maps):
 
     require(isinstance(maps, dict) and set(maps) == set(ACTORS), "Expected all companion programs")
     scripts = read_script_index(ROOT)
-    # Earlier records have seven digits per procedure. Eight digits reserve
-    # the high four bits for traced visits, trips, lessons and other replies.
+    # Seven digits for the original map, eight with visits and trips.
+    # New records also carry one string of conditional outcomes per procedure.
     digits = 8 if any("route_profile" in t.get("observations", {}) for t in tests.values()) else 7
 
     def counters(name, script):
@@ -192,18 +192,26 @@ def program_summary(tests, maps):
 
     index = counters("game-actor-script-index", "test_room_script_index.py")
     scenarios = counters("game-topic-conditions", "test_room_text.py")
+    has_decisions = any(key.endswith("_conditionals") for key in index)
+    require(not has_decisions or digits == 8, "Missing route profiles in conditional map")
     summary = {}
     for actor in ACTORS:
         name = actor.lower()
         info = scripts[actor]
         entries = info["opcodes"]["0x30"]
         packed = maps[actor]
+        if has_decisions:
+            require(isinstance(packed, dict) and set(packed) == {"procedures", "decisions"} and
+                    isinstance(packed["decisions"], list) and len(packed["decisions"]) == entries,
+                    f"Incomplete conditional map for {actor}")
+            patterns, packed = packed["decisions"], packed["procedures"]
         require(isinstance(packed, str) and len(packed) == digits*entries and re.fullmatch("[0-9a-f]+", packed),
                 f"Incomplete procedures for {actor}")
         original = counters(f"game-{name}-roster-sweep", "test_room_text.py")
         later = counters(f"game-{name}-roster-revisit", "test_room_text.py")
         calendar = counters(f"game-{name}-catalog", "test_room_text.py")
         callbacks = trained = mixed = 0
+        conditions = loaded_conditions = fall_only = jump_only = both = rows_with_both = 0
         total = loaded = live = ordinary = seen = reached = full = roots = 0
         route_sizes = [0] * len(ROUTE_PROFILES)
         route_rows = [0] * len(ROUTE_PROFILES)
@@ -214,7 +222,21 @@ def program_summary(tests, maps):
             size, count = word & 1023, (word >> 12) & 1023
             present, topic = bool(word & 1024), bool(word & 2048)
             origin, event = (word >> 22) & 15, (word >> 26) & 3
-            routes = word >> 28
+            routes = (word >> 28) & 15
+            if has_decisions:
+                pattern = patterns[start//digits]
+                require(isinstance(pattern, str) and re.fullmatch("[0-3]*", pattern),
+                        f"Invalid conditional outcome for {actor}")
+                sites, fall, jump, pair = len(pattern), pattern.count("1"), pattern.count("2"), pattern.count("3")
+                tested = fall + jump + pair
+                require(sites < size and tested <= min(sites, count) and
+                        sites-tested <= size-count, f"Bad conditional counts for {actor}")
+                conditions += sites
+                loaded_conditions += sites * present
+                fall_only += fall
+                jump_only += jump
+                both += pair
+                rows_with_both += bool(sites) and pair == sites
             for n in range(len(ROUTE_PROFILES)):
                 if routes & (1 << n):
                     route_sizes[n] += count
@@ -241,7 +263,7 @@ def program_summary(tests, maps):
         fourth = calendar.get("direct_commands")
         new_commands = calendar.get("additional_commands")
         route_gain = 0
-        if digits == 8:
+        if digits >= 8:
             combined = [0] * len(ROUTE_PROFILES)
             added = [0] * len(ROUTE_PROFILES)
             for n, label, profile, obs in route_observations(tests, name):
@@ -266,6 +288,14 @@ def program_summary(tests, maps):
                               digits=digits, gain=second+extra+new_commands+route_gain, route_gain=route_gain,
                               conditions=extra, calendar=callbacks,
                               trained=trained, mixed=mixed, calendar_gain=new_commands)
+        if has_decisions:
+            expected = info["opcodes"]["0x11"] + info["opcodes"]["0x12"]
+            observed = dict(conditionals=conditions, fall_only=fall_only, jump_only=jump_only, both=both)
+            require(conditions == expected and all(type(index.get(name+"_"+key)) is int
+                    and index[name+"_"+key] == value for key, value in observed.items()),
+                    f"Conditional totals disagree for {actor}")
+            summary[actor].update(observed, loaded_conditions=loaded_conditions,
+                                  rows_with_both=rows_with_both)
     return summary
 
 

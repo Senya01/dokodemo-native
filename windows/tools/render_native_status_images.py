@@ -302,7 +302,8 @@ def map_svg(data: dict) -> str:
         label = f'Companion procedures    {total("reached"):,}/{total("entries"):,} reached    ·    {total("seen"):,}/{total("total"):,} commands'
         top = section(bottom+18, label, palette.values())
         packed = verification["run"]["script_coverage"]
-        grid = {actor: procedure_states(packed[actor], row["digits"]) for actor, row in programs.items()}
+        grid = {actor: procedure_states(packed[actor]["procedures"] if "conditionals" in row else packed[actor],
+                                        row["digits"]) for actor, row in programs.items()}
         bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 4, "procedure")
         svg.append(text(margin, bottom+10, "Each square combines commands from verified visits. A single visit may take only one branch.", 12, "#aec6db"))
         bottom += 19

@@ -535,7 +535,7 @@ dialog #close {display:block}
     const trained=$("#procedure-trained");
     const sections=[];
     for(const actor of Object.keys(v.programs)) {
-      const packed=run.script_coverage[actor], list=[], digits=v.programs[actor].digits;
+      const data=run.script_coverage[actor], packed=data.procedures||data, list=[], digits=v.programs[actor].digits;
       for(let pos=0;pos<packed.length;pos+=digits) {
         const word=parseInt(packed.slice(pos,pos+digits),16);
         const size=word&1023, hit=(word>>12)&1023, loaded=!!(word&1024);

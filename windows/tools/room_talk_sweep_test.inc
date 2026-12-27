@@ -470,7 +470,11 @@ void WriteCommands(const std::vector<unsigned short>& sites,unsigned actor,Profi
     constexpr char hex[]="0123456789abcdef";
     for(unsigned pc=0;pc<sites.size();++pc) {
         if(!sites[pc]) continue;
-        const auto item=(pc<<8)|(sites[pc]-1);
+        // The private trace uses 22 bits for the byte position, two for
+        // the observed conditional edges and eight for the opcode.
+        Check(pc<(1u<<22) && sites[pc]<2048,"Invalid dispatch trace position");
+        const auto edges=unsigned(sites[pc])>>9;
+        const auto item=(edges<<30)|(pc<<8)|((sites[pc]&511)-1);
         for(int shift=28;shift>=0;shift-=4) packed+=hex[(item>>shift)&15];
     }
     std::cout<<"room_trace "<<actor<<' '<<static_cast<unsigned>(profile)<<' '<<packed<<'\n';

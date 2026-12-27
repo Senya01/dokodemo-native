@@ -1167,6 +1167,46 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 program_layout(script, 8, bad, topics)
 
+    def test_program_conditionals_use_evaluated_edges_and_match_dispatch(self):
+        from test_room_text import trace_masks
+        from record_native_run import ConditionalCoverage, join_procedures, trace_members
+        from render_native_status_images import procedure_states
+
+        code = [dict(code_offset=pc, opcode=op) for pc, op in
+                ((0, 0x30), (1, -1), (2, 0x11), (6, 0x12), (10, 0x31))]
+
+        def mask(tail):
+            return trace_masks(0, code, [b"room_trace 0 21 00000030"+tail], conditions=True)
+
+        first = mask(b"400002118000061200000a31")
+        self.assertTrue(first.endswith("mask=0f edges=09"))
+        other = mask(b"8000021100000a31")
+        self.assertTrue(other.endswith("mask=0b edges=02"))
+        both = mask(b"c000021100000a31")
+        self.assertTrue(both.endswith("mask=0b edges=03"))
+        for bad in (b"00000211", b"40000631", b"80000a31", b"80000111", b"8000021180000211"):
+            with self.assertRaises(ValueError):
+                mask(bad)
+        for layout in ("02", "86", "", "0600", "gg"):
+            with self.assertRaises(ValueError):
+                ConditionalCoverage(layout, 4, 2)
+        for raw in ("", " edges=04", " edges=00", " edges=02", " edges=49", " edges=0900"):
+            with self.assertRaises(ValueError):
+                trace_members([first.replace(" edges=09", raw)], "Toro", 0, 1, 4,
+                              decisions=ConditionalCoverage("06", 4, 2))
+        decisions = ConditionalCoverage("06", 4, 2)
+        for observed in (first, other, other):
+            trace_members([observed], "Toro", 0, 1, 4, decisions=decisions)
+        self.assertEqual(list(decisions.edges), [3, 2])
+        result = join_procedures([3076], 4, 15, 11, 0, 0, [0], [0]*4, decisions)
+        self.assertEqual(result["decisions"], ["32"])
+        self.assertEqual(len(result["procedures"]), 8)
+        self.assertEqual(procedure_states(result["procedures"], 8), "A")
+        with self.assertRaises(ValueError):
+            decisions.procedures([3074, 1026])  # Second jump reported at the procedure header.
+        with self.assertRaises(ValueError):
+            decisions.procedures([3075])
+
     def test_map_dispatch_to_instruction_ordinals(self):
         from test_room_text import trace_masks
         from record_native_run import join_procedures, trace_members

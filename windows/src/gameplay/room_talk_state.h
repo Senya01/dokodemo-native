@@ -42,7 +42,13 @@ struct RoomScriptVisits {
     std::bitset<256> opcodes, builtins, services;
     // The main program has a separate address space from registered modules.
     bool trace_program{};
-    std::vector<unsigned> program;
+    enum class Outcome : unsigned char { other=0, fallthrough=1, jump=2 };
+    struct Dispatch {
+        unsigned site;
+        unsigned char opcode;
+        Outcome outcome{Outcome::other};
+    };
+    std::vector<Dispatch> program;
 };
 
 // Toro's introductory and ordinary KSC conversation frames share the room's
