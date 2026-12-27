@@ -136,7 +136,7 @@
           "id": "gfx-world",
           "status": "basic",
           "title": "Room geometry, materials and lighting",
-          "detail": "Room geometry, placed gifts and seasonal lights render together. The first active shadow light projects moving silhouettes from all five characters onto visible opaque surfaces at home. Other scenes and translucent receivers remain open.",
+          "detail": "Room geometry, animated gifts, lights and shadows render together. Tests check depth masks, additive materials, reflections, late overlays and all five companions in 57 outing models. Full GE parity and all queue offsets remain open.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_scene_models.cpp",

@@ -27,6 +27,22 @@ struct RoomBlendHistory {
     };
     std::vector<Fragment> fragments;
 };
+// The nonzero DVS queues follow the immediate room meshes. Vertex data
+// belongs to this draw. Textures are borrowed from meshes and signs that
+// remain mounted until the end of the frame.
+struct RoomDrawQueue {
+    struct Batch {
+        int layer;
+        bool two_sided, blend, additive;
+        unsigned repeat_axes, reflection_axes, gain;
+        const PokepiTexture *texture, *environment;
+        std::vector<std::array<std::uint16_t,3>> faces;
+        std::vector<PokepiVertex> vertices, reflections;
+    };
+    std::vector<Batch> batches;
+    bool Draw(std::vector<uint8_t>& vram, size_t offset, RoomBlendHistory* history, int through = 256,
+              const RoomShadowMask* mask = nullptr);
+};
 bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const PokepiTexture *texture,
                         unsigned repeat_axes, bool two_sided, std::vector<uint8_t> &vram, size_t offset,
                         const RoomShadowMask* mask = nullptr,RoomBlendHistory* history = nullptr);

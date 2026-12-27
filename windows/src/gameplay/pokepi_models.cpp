@@ -255,8 +255,11 @@ struct TitleLighting {
     Vec3 viewer{0,0,1};
     RoomShadows* shadows = nullptr;
     RoomBlendHistory* history = nullptr;
+    RoomDrawQueue* queue = nullptr;
+    bool room_mesh = false;
     explicit TitleLighting(const RoomLighting& room)
-        : ambient(room.ambient), lights(room.points), viewer{0,-1,0}, shadows(room.shadows), history(room.history) {}
+        : ambient(room.ambient), lights(room.points), viewer{0,-1,0}, shadows(room.shadows), history(room.history),
+          queue(room.queue), room_mesh(true) {}
     void Reflection(PokepiVertex& vertex,const GameVector4& pos,const Vec3& normal,
                     const Actor::Material& material) const {
         if (material.rgb==Vec3{}) return;
@@ -699,14 +702,27 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
     auto* history = lights ? lights->history : nullptr;
     const auto* mask = shadows ? shadows->mask() : nullptr;
     std::vector<GameVector4> points;
+    // Standalone meshes finish their own lists. The game passes a shared
+    // list so that opaque geometry on other meshes also occludes them.
+    RoomDrawQueue local;
+    auto* queue = lights && lights->queue ? lights->queue : &local;
+    const bool room_mesh = !lights || lights->room_mesh;
     std::vector<PokepiVertex> reflections;
     for (size_t i = 0; i < pose.size(); ++i) {
         const auto &n = actor.model.nodes[i];
         const auto &g = n.geometry;
         if (opacity[i] <= 0 || actor.faces[i].empty())
             continue;
-        if (mask && (g.normals.empty() || pose[i].material < 0)) continue;
-        const bool casting = shadows && !mask && !glyphs && !g.secondaryTriangleRecords.empty();
+        // 83618 divides the visible geometry into caster and receiver
+        // lists. Only the receiver list is replayed with the stencil.
+        if (mask && !(g.flags&2)) continue;
+        const auto flags = pose[i].material<0 ? 0u : unsigned(actor.model.materials.at(pose[i].material).flags);
+        const bool blend = room_mesh && pose[i].material>=0 && ((flags&0x100u) || opacity[i]<1.f);
+        // 8E2C4 and 8DE38 move translucent faces and priority bit
+        // 0x800 one list later. Only the former masks writes at 8D380.
+        const int layer = room_mesh ? int(g.smallSigned) + (glyphs ? 1 : 0) +
+                          (opacity[i]<1.f || (flags&0x900u)) : 0;
+        const bool casting = shadows && !mask && (g.flags&1) && !g.secondaryTriangleRecords.empty();
         if (casting) points.resize(g.vertexCount);
         const PokepiTexture *texture = nullptr;
         const PokepiTexture *environment = nullptr;
@@ -785,6 +801,14 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
             }
         }
         if (casting && !shadows->Cast(g,points,camera)) return false;
+        if (layer || blend) {
+            if (environment && g.normals.empty()) return false;
+            const auto* env = environment ? &actor.materials.at(pose[i].material) : nullptr;
+            queue->batches.push_back({layer,two_sided,blend,(flags&0x20u)!=0,repeat_axes,
+                 env ? env->reflection_axes : 0,env ? env->reflection_gain : 0,texture,environment,
+                 actor.faces[i],std::move(vertices),environment ? std::move(reflections) : std::vector<PokepiVertex>{}});
+            continue;
+        }
         for (const auto &face : actor.faces[i]) {
             if (!DrawPokepiTriangle({{vertices.at(face[0]), vertices.at(face[1]), vertices.at(face[2])}},
                                     texture, repeat_axes, two_sided, vram, offset, mask,history))
@@ -799,7 +823,7 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
                                           two_sided,vram,offset,mask,history)) return false;
         }
     }
-    return true;
+    return queue!=&local || local.Draw(vram,offset,history,256,mask);
 }
 } // namespace
 
@@ -1250,6 +1274,9 @@ struct RoomMesh::BackgroundCache {
         }
     };
     Surface before, after;
+    // The shared source below owns the cached texture pointers.
+    RoomDrawQueue queued;
+    bool separate_queue = false;
     bool ready = false;
     std::shared_ptr<const Data> source;
     GameMatrix view;
@@ -1295,7 +1322,8 @@ bool RoomMesh::DrawBackground(const std::vector<std::pair<unsigned,uint32_t>>& a
     auto pose = mesh.bind;
     for (const auto& clip : active) Animate(pose,mesh.clips.at(clip.first),clip.second);
     auto& frame = *cache;
-    const bool same = frame.source==data_ && BackgroundCache::SameBits(frame.view,camera) &&
+    const bool same = frame.source==data_ && frame.separate_queue==(lights.queue!=nullptr) &&
+        BackgroundCache::SameBits(frame.view,camera) &&
         BackgroundCache::SameBits(frame.ambient,lights.ambient) &&
         std::equal(frame.points.begin(),frame.points.end(),lights.points.begin(),lights.points.end(),BackgroundCache::SameLight) &&
         std::equal(frame.pose.begin(),frame.pose.end(),pose.begin(),pose.end(),BackgroundCache::SamePose);
@@ -1305,17 +1333,24 @@ bool RoomMesh::DrawBackground(const std::vector<std::pair<unsigned,uint32_t>>& a
     // on their exact output, including alpha and equal-depth fragments.
     if (same && frame.ready && frame.before.Matches(color,depth)) {
         frame.after.Restore(color,depth);
+        if (auto* q=lights.queue)
+            q->batches.insert(q->batches.end(),frame.queued.batches.begin(),frame.queued.batches.end());
         return true;
     }
     // Avoid copying surfaces while the camera, lighting or animation is moving.
     frame.ready = false;
+    const size_t first=lights.queue ? lights.queue->batches.size() : 0;
     if (same) frame.before.Save(color,depth);
     TitleLighting rig(lights);
     if (!DrawMesh(mesh,pose,root,camera,data_->textures,&rig,vram,offset)) return false;
     if (same) {
+        if (auto* q=lights.queue)
+            frame.queued.batches.assign(q->batches.begin()+first,q->batches.end());
         frame.after.Save(color,depth);
         frame.ready = true;
     } else {
+        frame.queued.batches.clear();
+        frame.separate_queue = lights.queue!=nullptr;
         frame.source = data_;
         frame.view = camera;
         frame.ambient = rig.ambient;

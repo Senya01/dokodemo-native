@@ -22,16 +22,22 @@ void Check(Scene& scene,const Rig& actors,unsigned place,unsigned variant,
         std::vector<std::uint8_t> vram(2*1024*1024);
         Require(scene.PrepareFrame(season,time,light),"Missing destination light");
         const auto active=light.points.size();
+        RoomDrawQueue queue;
+        light.queue=&queue;
         Require(scene.Draw(camera,vram,page,light),"Missing destination receiver");
         Require(shadows.Begin(light),"Missing destination shadow light");
         light.shadows=&shadows;
         Require(actor.Draw(camera,vram,page,&light),"Missing traveller mesh");
+        Require(queue.Draw(vram,page,nullptr,4),"Priority layers failed");
         const auto before=vram;
+        RoomDrawQueue receivers;
+        light.queue=&receivers;
         Require(shadows.edges() && shadows.Resolve(vram,light),"Missing traveller stencil");
         Require(vram==before && active==light.points.size()+1,
                 "Unexpected frame or light change before relighting");
         unsigned changed=0, marked=0;
-        Require(scene.Draw(camera,vram,page,light) && actor.Draw(camera,vram,page,&light),
+        Require(scene.Draw(camera,vram,page,light) && actor.Draw(camera,vram,page,&light) &&
+                receivers.Draw(vram,page,nullptr,4,shadows.mask()) && receivers.batches.empty(),
                 "Failed to draw destination receivers");
         const auto& mask=shadows.mask()->stencil;
         for (std::size_t i=0;i<512*272;++i) {
@@ -47,12 +53,34 @@ void Check(Scene& scene,const Rig& actors,unsigned place,unsigned variant,
         for (std::size_t i=0;i<vram.size();++i)
             if (i<page || i>=page+surface || (i&3)==3)
                 Require(vram[i]==before[i],"Changed destination depth, alpha or a different surface");
+        // A +12 effect belongs after the stencil has been cleared. Keep
+        // all opaque depth and alpha guards active for the late pass too.
+        const auto late=queue.batches.size();
+        for (const auto& layer:queue.batches)
+            Require(layer.layer==12 && layer.blend,"Unexpected list crossed the stencil");
+        const auto relit=vram;
+        Require(queue.Draw(vram,page,nullptr) && queue.batches.empty(),"Late effects not drained");
+        if(63<=scene.resource() && scene.resource()<=65)
+            std::cout << "Late overlay resource=" << scene.resource() << " actor=" << species
+                      << " batches=" << late << " visible=" << (relit!=vram) << '\n';
+        const bool has_late=63<=scene.resource() && scene.resource()<=65;
+        Require(late==(has_late ? 4u : 0u) && (!late || relit!=vram),"Lost a visible +12 layer");
+        if(late) {
+            for(std::size_t i=0;i<vram.size();++i)
+                if(i<page || i>=page+surface || (i&3)==3)
+                    Require(vram[i]==relit[i],"Late effects changed alpha, depth or a different surface");
+            Require(63<=scene.resource() && scene.resource()<=65,"Unexpected +12 resource");
+        }
         // Repeat the colour pass with the same sampled frame. Moving objects and
         // rooftop children must occupy the same pixels on any number of draws.
         RoomLighting fresh;
+        RoomDrawQueue repeat;
         std::fill(vram.begin(),vram.end(),0);
-        Require(scene.PrepareFrame(season,time,fresh) && scene.Draw(camera,vram,page,fresh) &&
-                actor.Draw(camera,vram,page,&fresh) && before==vram,
+        Require(scene.PrepareFrame(season,time,fresh),"Missing light");
+        fresh.queue=&repeat;
+        Require(scene.Draw(camera,vram,page,fresh) &&
+                actor.Draw(camera,vram,page,&fresh) && repeat.Draw(vram,page,nullptr,4) && before==vram &&
+                repeat.batches.size()==late,
                 "Travel animation advanced between passes");
         std::cout << "Travel shadow resource=" << scene.resource() << " actor=" << species
                   << " edges=" << shadows.edges() << " marked=" << marked

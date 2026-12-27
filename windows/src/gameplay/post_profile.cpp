@@ -9,6 +9,7 @@
 #include "room_save_owners.h"
 #include "room_scene_models.h"
 #include "room_shadows.h"
+#include "pokepi_raster.h"
 #include "room_credits.h"
 #include "room_scene_rows.h"
 #include "room_calendar_items.h"
@@ -1844,6 +1845,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     room_objects.Append(clips);
     if (!scene && scene_models.bound()) scene_models.UpdateClocks(clock);
     RoomLighting lighting;
+    RoomDrawQueue layers;
+    lighting.queue=&layers;
     const bool measuring = report_view && travel_cover == TravelCover::inactive && !switching &&
                            radius == std::hypot(240.5f,136.5f);
     const auto draw_scene = [&](bool* changed = nullptr) {
@@ -1888,10 +1891,19 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     if ((!actor_departed || secondary_visible) && shadows.Begin(lighting))
         lighting.shadows = &shadows;
     draw_actors();
+    // The usual lists, including +4, precede the stencil build at 8E75C.
+    // The +12 backdrop effects run after the shadow state has been reset.
+    if (!layers.Draw(vram,offset,nullptr,4)) return false;
+    lighting.queue=nullptr;
     if (lighting.shadows && shadows.Resolve(vram,lighting)) {
+        RoomDrawQueue receivers;
+        lighting.queue=&receivers;
         if (!draw_scene()) return false;
         draw_actors();
+        if (!receivers.Draw(vram,offset,nullptr,4,shadows.mask())) return false;
+        lighting.queue=nullptr;
     }
+    if (!layers.Draw(vram,offset,nullptr)) return false;
     if (scene == 12) roof.Advance();
     else if (scene) destination.Advance();
     else if (scene_models.bound()) scene_models.AdvanceGifts();

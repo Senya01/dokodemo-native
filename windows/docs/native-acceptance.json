@@ -183,6 +183,7 @@
             "game-room-emission",
             "game-room-culling",
             "game-room-reflections",
+            "game-room-additive",
             "game-room-curves",
             "game-mesh-overlap",
             "game-destination-shadows",

@@ -935,3 +935,23 @@ action from a lesson.
 The title-to-room audio check holds Circle through the invitation and counts
 one confirmation with gain 96 at the selected setting. The existing music
 queue count stays at nine. It consumes PCM through the silent test sink.
+
+## Ordering translucent geometry
+
+The room collects deferred geometry across models. Within the same priority
+it keeps submission order. A transparent surface still tests depth and does
+not write it. Flag 0x20 in the blended pass adds source RGB scaled by alpha
+to the existing colour. The other sampled surfaces use source over. The
+environment pass follows its own base geometry. The home background cache
+retains these layers alongside the previously drawn surfaces.
+
+The stencil is built after the first four offsets. Only receiver geometry
+runs through the second lighting pass. The four late surfaces in each of
+models 63 to 65 then draw over the result. Across the 15 poses on these
+models the late pass visibly changes RGB and preserves both depth and alpha.
+
+The six material probes use normal and saturated backgrounds, occlusion,
+and two successive depths. They cover 192 additive and 128 source-over
+fragments, 32 control depth writes and 416 rejected fragments. Every
+additive material in the sample has the depth mask set. Reverse subtraction,
+all object registration offsets and exact GE rounding remain unverified.

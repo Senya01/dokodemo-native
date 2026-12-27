@@ -322,10 +322,15 @@ class JournalTests(unittest.TestCase):
         name = "game-destination-shadows"
         rows = [f"Travel shadow resource={i} actor={actor} edges=51 marked=34 shaded=20"
                 for variant in range(3) for i in range(33+variant, 90, 3) for actor in range(5)]
-        log = "\n".join(rows)
+        late = [f"Late overlay resource={resource} actor={actor} batches=4 visible=1"
+                for resource in range(63, 66) for actor in range(5)]
+        log = "\n".join(rows + late)
         result = measurements(name, log)
         self.assertEqual((result["poses"], result["marked"], result["shaded"]), (285, 9690, 5700))
-        for before, after in (("actor=4", "actor=3"), ("resource=67", "resource=66"),
+        self.assertEqual((result["late_passes"], result["late_batches"]), (15, 60))
+        for before, after in ((late[0], late[1]), (late[0], ""), (late[-1], late[-1]+"\n"+late[-1]),
+                              ("batches=4", "batches=3"), ("visible=1", "visible=0"),
+                              ("actor=4", "actor=3"), ("resource=67", "resource=66"),
                               ("edges=51", "edges=0"), ("marked=34", "marked=130560"),
                               ("shaded=20", "shaded=0"), ("shaded=20", "shaded=35"),
                               (rows[0], ""), (rows[-1], rows[-1]+"\n"+rows[-1])):
@@ -600,21 +605,26 @@ class JournalTests(unittest.TestCase):
                 for place in range(20):
                     resource = (30 + place*3 + variant) if place else 0
                     holes = int(place in (0, 7, 19))
-                    partial = int(place not in (0, 5))
+                    overlay = int(place not in (0, 5))
+                    masked = int(place in (1, 2, 4, 6, 7, 9, 10, 13, 15, 18))
+                    partial = int(place in (4, 7, 13, 18))
                     far = int(place in (1, 15) and variant == 1)
                     rows.append(f"Layer scene {place} season {season} period {period} resource {resource}"
                                 f" solid {130560-holes-partial} partial {partial} empty {holes}"
-                                f" blocked {130560-holes} far {far}")
+                                f" blocked {130560-holes} far {far} masked {masked} overlay {overlay}")
         name, log = "game-scene-layers", "\n".join(rows)
         metrics = measurements(name, log)
         self.assertEqual((metrics["frames"], metrics["mixed_frames"], metrics["partial_pixels"],
-                          metrics["empty_pixels"], metrics["far_pixels"]), (840, 756, 756, 126, 28))
+                          metrics["empty_pixels"], metrics["far_pixels"]), (840, 168, 168, 126, 28))
+        self.assertEqual((metrics["masked_pixels"], metrics["overlay_pixels"]), (420, 756))
         for bad in (rows[1:], rows[:-1], [*rows, rows[-1]], [*rows[1:3], rows[0], *rows[3:]]):
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(bad))
         for src, dst in (("season 6", "season 5"), ("period 1", "period 0"),
                          ("resource 88", "resource 87"), ("blocked 130559", "blocked 130560"),
                          ("far 1", "far 0"), ("far 0", "far 1"),
+                         ("masked 1", "masked 0"), ("overlay 1", "overlay 0"),
+                         ("masked 0", "masked 1"), ("overlay 1", "overlay 130561"),
                          ("solid 130559 partial 1", "solid 130560 partial 0"),
                          ("solid 130559 partial 0 empty 1 blocked 130559",
                           "solid 130560 partial 0 empty 0 blocked 130560")):
@@ -1416,6 +1426,15 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
         name = "game-room-reflections"
         text = "DVS reflections models=3 views=6 pixels=384"
         self.assertEqual(measurements(name, text), {"models": 3, "views": 6, "pixels": 384})
+        for bad in ["", text + "\n" + text] + [text.replace(t, t.split("=")[0] + "=0")
+                                            for t in text.split() if "=" in t]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                measurements(name, bad)
+
+    def test_room_additive_needs_all_probes(self):
+        name = "game-room-additive"
+        text = "DVS blending additive=192 over=128 depth-writes=32 rejected=416"
+        self.assertEqual(measurements(name, text), {"additive": 192, "over": 128, "depth_writes": 32, "rejected": 416})
         for bad in ["", text + "\n" + text] + [text.replace(t, t.split("=")[0] + "=0")
                                             for t in text.split() if "=" in t]:
             with self.subTest(bad=bad), self.assertRaises(ValueError):

@@ -183,6 +183,20 @@ void CheckHomeBackground(RoomMesh& room, const std::vector<std::pair<unsigned,ui
     probe(surface);
     probe(0);
     Require(frames==18,"Missing background comparison");
+    // A cached opaque page alone would lose the deferred materials. Reuse
+    // the same cache first with an external list and then without one.
+    for (unsigned sample=0;sample<7;++sample) {
+        const auto page=sample%2 ? surface : 0;
+        auto expected=input;
+        auto actual=input;
+        RoomDrawQueue deferred;
+        Require(room.Draw(active,shadow_identity,camera,expected,page,&rig),"Home reference draw");
+        rig.queue=sample<4 ? &deferred : nullptr;
+        Require(room.DrawBackground(active,camera,actual,page,rig,cache),"Home queued background");
+        Require(deferred.batches.empty()==(sample>=4),"Lost a cached room layer");
+        Require(deferred.Draw(actual,page,nullptr) && actual==expected,"Cached late geometry changed");
+        rig.queue=nullptr;
+    }
     std::cout<<"Background frames="<<frames<<" pages=2 bytes="<<input.size()<<"\n";
 }
 int RoomShadowTests(const std::filesystem::path& game) {

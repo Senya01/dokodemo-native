@@ -13,6 +13,7 @@ std::array<float,3> SampleRoomCurve(const model::DakSection& track,std::uint32_t
 
 struct PokepiTexture;
 struct RoomBlendHistory;
+struct RoomDrawQueue;
 class RoomShadows;
 struct RoomLight {
     std::array<float, 3> position{}, color{};
@@ -27,6 +28,7 @@ struct RoomLighting {
     std::vector<RoomLight> points;
     RoomShadows* shadows = nullptr;
     RoomBlendHistory* history = nullptr;
+    RoomDrawQueue* queue = nullptr;
 };
 
 struct RoomPoseBlend {

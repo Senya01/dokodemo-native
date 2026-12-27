@@ -16,7 +16,7 @@ uint8_t Tint(unsigned p,unsigned c) {
 }
 
 struct Stats {
-    unsigned geometry=0,solid=0,partial=0,empty=0,far_plane=0;
+    unsigned geometry=0,solid=0,partial=0,empty=0,far_plane=0,masked=0,overlay=0;
 };
 
 // A fixed-weight reflection can saturate a colour channel. A linear
@@ -54,9 +54,12 @@ void Inspect(const ColdRoomActor& actor,const RoomLighting& light,unsigned place
     RoomBlendHistory history;
     auto draw=[&](Memory& v, RoomBlendHistory* trace=nullptr) {
         auto rig=light;
+        RoomDrawQueue queue;
         rig.history=trace;
+        rig.queue=&queue;
         Require(background(camera,v,page,rig),"Background draw failed");
         Require(actor.Draw(camera,v,page,&rig),"Companion draw failed");
+        Require(queue.Draw(v,page,trace) && queue.batches.empty(),"Room layers did not finish");
         const auto start=v.begin()+(surface-page);
         Require(std::all_of(start,start+surface,[](uint8_t b){return b==0xa7;}),
                 "Scene touched the other colour buffer");
@@ -99,22 +102,30 @@ void Inspect(const ColdRoomActor& actor,const RoomLighting& light,unsigned place
     Replay(history,tint_ref,page);
     Require(black_ref==dark && white_ref==white && tint_ref==pattern,
             "The same fragments did not reproduce all three backgrounds");
-    std::vector<bool> additive(pitch*height);
-    for(const auto& hit:history.fragments) if(hit.addition) additive[hit.pixel]=true;
+    std::vector<bool> additive(pitch*height),covered(pitch*height),wrote(pitch*height);
+    for(const auto& hit:history.fragments) {
+        covered[hit.pixel]=true;
+        if(hit.addition) additive[hit.pixel]=true;
+        if(hit.write_depth) wrote[hit.pixel]=true;
+    }
     Stats stats;
     for(unsigned p=0;p<pitch*height;++p) {
         if(p%pitch>=480) continue;
         const auto depth=Depth(scene,p);
         Require(Depth(dark,p)==depth && Depth(white,p)==depth && Depth(pattern,p)==depth,
                 "Layer changed depth on a repeated draw");
-        // Z=0 is both the clear value and a valid far-plane hit. A visible
-        // fragment always reduces the channel range by at least one unit.
-        const auto first=page+4*p;
-        const bool empty=!depth && dark[first]==0 && white[first]==255;
+        // Additive layers can leave individual channels unchanged. Distinguish
+        // a clear pixel from a masked write and a far-plane hit by replay.
+        const bool empty=!covered[p];
+        Require(wrote[p] || !depth,"Depth without a writer");
         if(empty) ++stats.empty;
         else {
             ++stats.geometry;
-            if(!depth) ++stats.far_plane;
+            // The nearest admitted sample can be on the far plane even
+            // when it is translucent and therefore left Z untouched.
+            if(!front[p]) ++stats.far_plane;
+            if(!wrote[p]) ++stats.masked;
+            if(front[p]>depth) ++stats.overlay;
         }
         bool partial=false;
         for(unsigned c=0;c<3;++c) {
@@ -127,7 +138,7 @@ void Inspect(const ColdRoomActor& actor,const RoomLighting& light,unsigned place
             }
             // Source-over blending is monotone. An opaque fragment has
             // identical endpoints. A partial blend contracts the interval.
-            Require(lo<=value && value<=hi && lo<=scene[offset] && scene[offset]<=hi && hi-lo<255,
+            Require(lo<=value && value<=hi && lo<=scene[offset] && scene[offset]<=hi && (additive[p] || hi-lo<255),
                     "Unexpected transmission through a material");
             const auto expected=lo+(int(tint)*(hi-lo)+127)/255;
             if(!additive[p]) Require(std::abs(int(value)-expected)<=2,"Nonlinear surface blend");
@@ -141,7 +152,8 @@ void Inspect(const ColdRoomActor& actor,const RoomLighting& light,unsigned place
             stats.geometry+stats.empty==480*272,"Incomplete material coverage");
     std::cout<<"Layer scene "<<place<<" season "<<season<<" period "<<period<<" resource "<<resource
              <<" solid "<<stats.solid<<" partial "<<stats.partial<<" empty "<<stats.empty
-             <<" blocked "<<stats.geometry<<" far "<<stats.far_plane<<std::endl;
+             <<" blocked "<<stats.geometry<<" far "<<stats.far_plane
+             <<" masked "<<stats.masked<<" overlay "<<stats.overlay<<std::endl;
 }
 
 template<class Scene>

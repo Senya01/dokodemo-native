@@ -1209,6 +1209,10 @@ def destination_sign_measurements(output):
 def destination_shadow_measurements(output):
     rows = [line for line in output.splitlines() if line.startswith("Travel shadow ")]
     require(len(rows) == 285, "Missing traveller frames")
+    late = [line for line in output.splitlines() if line.startswith("Late overlay ")]
+    require(late == [f"Late overlay resource={resource} actor={actor} batches=4 visible=1"
+                     for resource in range(63, 66) for actor in range(5)],
+            "The four late surfaces must appear after the stencil for all five travellers")
     models = [30 + 3*scene + variant for variant in range(3) for scene in range(1, 20)]
     edges = marked = shaded = 0
     for i, line in enumerate(rows):
@@ -1221,6 +1225,7 @@ def destination_shadow_measurements(output):
         marked += pixels
         shaded += changed
     return {"characters": 5, "scenes": 19, "resources": 57, "poses": len(rows),
+            "late_passes": len(late), "late_batches": 4 * len(late),
             "edges": edges, "marked": marked, "shaded": shaded}
 
 
@@ -1262,22 +1267,33 @@ def destination_object_measurements(output):
 
 def layer_measurements(output):
     rows = iter(s for s in output.splitlines() if s.startswith("Layer scene "))
-    frames = solid = blended = empty = clipped = blocked = mixed = 0
+    frames = solid = blended = empty = clipped = blocked = mixed = masked_pixels = overlay_pixels = 0
     variants = (0, 0, 1, 1, 2, 0)
     for season in range(7):
         for period, variant in zip((5, 0, 1, 2, 3, 4), variants):
             for place in range(20):
                 resource = 30 + 3*place + variant if place else 0
                 label = f"Layer scene {place} season {season} period {period} resource {resource}"
-                match = re.fullmatch(label + r" solid (\d+) partial (\d+) empty (\d+) blocked (\d+) far (\d+)",
+                match = re.fullmatch(label + r" solid (\d+) partial (\d+) empty (\d+) blocked (\d+) far (\d+)"
+                                     r" masked (\d+) overlay (\d+)",
                                      next(rows, ""))
                 require(match, f"Missing or reordered frame at {label}")
-                opaque, partial, holes, guard, far = map(int, match.groups())
+                opaque, partial, holes, guard, far, masked, overlay = map(int, match.groups())
                 require(opaque > 0 and opaque + partial == guard and guard + holes == 480*272 and
                         far <= guard, f"Inconsistent depth or coverage at {label}")
                 require(bool(far) == (place in (1, 15) and variant == 1), f"Wrong far-plane coverage at {label}")
                 require(bool(holes) == (place in (0, 7, 19)), f"Wrong empty surface at {label}")
-                require(partial or place in (0, 5), f"Missing translucent surfaces at {label}")
+                # A transparent foreground over an opaque wall does not
+                # transmit the clear colour, even when it leaves Z alone.
+                require(overlay <= guard and masked <= overlay + far and partial <= masked,
+                        f"Incorrect colour or depth masks at {label}")
+                if place:
+                    require(bool(overlay) == (place != 5), f"Missing or unexpected foreground at {label}")
+                    require(bool(masked) == (place in (1, 2, 4, 6, 7, 9, 10, 13, 15, 18)),
+                            f"Missing or unexpected depth masks at {label}")
+                require(partial or place not in (4, 7, 13, 18), f"Lost a transmitted colour at {label}")
+                masked_pixels += masked
+                overlay_pixels += overlay
                 frames += 1
                 solid += opaque
                 blended += partial
@@ -1288,7 +1304,8 @@ def layer_measurements(output):
     require(not next(rows, None), "Unexpected extra render frame")
     return {"scenes": 20, "frames": frames, "periods": 6, "season_tracks": 7, "mixed_frames": mixed,
             "opaque_pixels": solid, "partial_pixels": blended, "empty_pixels": empty,
-            "occluded_pixels": blocked, "far_pixels": clipped}
+            "occluded_pixels": blocked, "far_pixels": clipped,
+            "masked_pixels": masked_pixels, "overlay_pixels": overlay_pixels}
 
 
 def earned_stay_measurements(output):
@@ -1791,6 +1808,10 @@ def measurements(name, output):
         rows = [line for line in output.splitlines() if line.startswith("DVS reflections ")]
         require(rows == ["DVS reflections models=3 views=6 pixels=384"], "Incomplete environment-map samples")
         return {"models": 3, "views": 6, "pixels": 384}
+    if name == "game-room-additive":
+        rows = [line for line in output.splitlines() if line.startswith("DVS blending ")]
+        require(rows == ["DVS blending additive=192 over=128 depth-writes=32 rejected=416"], "Missing source, additive or depth control fragments")
+        return {"additive": 192, "over": 128, "depth_writes": 32, "rejected": 416}
     if name == "game-gift-catalogue":
         rows = [line for line in output.splitlines() if line.startswith("Gift catalogue ")]
         require(rows == ["Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "
