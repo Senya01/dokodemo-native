@@ -1,4 +1,4 @@
-"""Prepare one real guest question, then share or withhold the phone number."""
+"""Prepare one guest question and check its saved replies after a restart."""
 
 import argparse
 import os
@@ -16,6 +16,7 @@ def main():
     parser.add_argument("package", type=Path)
     parser.add_argument("actor", type=int, choices=range(5))
     parser.add_argument("--toro", type=Path)
+    parser.add_argument("--revise", action="store_true", help="Correct an entry or cancel before or during confirmation")
     args = parser.parse_args()
     if os.name != "nt" or os.environ.get("DOKODEMO_TEST_AUDIO") != "null":
         parser.error("Windows and DOKODEMO_TEST_AUDIO=null are required")
@@ -46,12 +47,20 @@ def main():
         pending, log = session("pending", initial, "phone-question")
         request = f"Phone request actor {actor} choices 4 fields 140 unchanged cards 100"
         require(log.count(request.encode()) == 1, "Missing prepared phone question")
-        for reply, shared in (("phone", 1), ("phone-private", 0)):
+        # Each branch starts from the same real pending question. The review
+        # menu is skipped entirely when the guest cancels on the keypad.
+        cases = (("phone", 1, 1, 0), ("phone-private", 0, 0, 1))
+        if args.revise:
+            cases = (("phone-revise", 2, 2, 0), ("phone-cancel", 1, 0, 0), ("phone-withdraw", 1, 1, 0))
+        for reply, editors, reviews, refusals in cases:
             visit, log = session(reply, pending, "first-visitor", reply)
-            marker = (f"Phone visit actor {actor} reply {reply} row 601 mask 2 editors {shared} "
-                      f"reviews {shared} refusals {1 - shared} fields 140")
+            marker = (f"Phone visit actor {actor} reply {reply} row 601 mask 2 editors {editors} "
+                      f"reviews {reviews} refusals {refusals} fields 140")
+            if args.revise:
+                status = "corrected" if reply == "phone-revise" else "empty-string"
+                marker += f" acknowledgements 1 saved {status}"
             require(log.count(marker.encode()) == 1, f"Missing card or phone response for {reply}")
-            first = f"First visitor actor {actor} reply {reply} choices {7 + shared} ".encode()
+            first = f"First visitor actor {actor} reply {reply} choices {7 + reviews} ".encode()
             require(sum(line.startswith(first) for line in log) == 1, f"Missing first visit for {reply}")
             _, restored = session("restore-" + reply, visit, "visitor-return", reply)
             receipt = f"Restored guest actor {actor} unchanged cards 100"

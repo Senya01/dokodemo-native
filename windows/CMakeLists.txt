@@ -408,6 +408,11 @@ if(BUILD_TESTING)
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
                 "${actor_id}" ${contact_options})
             set_tests_properties(game-${actor}-visitor-phone PROPERTIES LABELS "extended" TIMEOUT 1800)
+            add_test(NAME game-${actor}-visitor-phone-revise COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_visitor_phone.py"
+                "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+                "${actor_id}" --revise ${contact_options})
+            set_tests_properties(game-${actor}-visitor-phone-revise PROPERTIES LABELS "extended" TIMEOUT 1800)
             foreach(route IN ITEMS invitations letters night wake)
                 add_test(NAME game-${actor}-room-${route} COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"

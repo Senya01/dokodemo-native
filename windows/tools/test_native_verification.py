@@ -983,6 +983,30 @@ Save layout Kaeru builder=6AF8B GAME46=6B110 GAME47=6B128 fields=26 version=2004
                 with self.assertRaises(ValueError):
                     measurements(test, bad)
 
+    def test_guest_phone_preserves_empty_text_on_both_cancellations(self):
+        name = "game-toro-visitor-phone-revise"
+        lines = ["Phone request actor 0 choices 4 fields 140 unchanged cards 100"]
+        for reply, editors, reviews, status in (("phone-revise", 2, 2, "corrected"),
+                                                ("phone-cancel", 1, 0, "empty-string"),
+                                                ("phone-withdraw", 1, 1, "empty-string")):
+            lines += [
+                f"Phone visit actor 0 reply {reply} row 601 mask 2 editors {editors} reviews {reviews} "
+                f"refusals 0 fields 140 acknowledgements 1 saved {status}",
+                f"First visitor actor 0 reply {reply} choices {7+reviews} lines 22 mentions 5 "
+                "updates 1 resumed 3674 contacts 1 ASC 373",
+                f"Guest confirm actor 0 reply {reply} delay 1 count 1 volume 128",
+                "Name conflict actor 0 row 601 editor 410 messages 2 referrals 1 reopened 518",
+                "Visitor retry actor 0 choices 2 owner mentions 2 ASC 373",
+                "Restored guest actor 0 unchanged cards 100",
+                f"Verified actor 0 visitor reply {reply} across three six-file saves"]
+        log = "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["phone_empty"], result["phone_corrections"], result["phone_reloads"]), (2, 1, 3))
+        for bad in ("editors 2", "reviews 0", "reviews 1", "empty-string", "corrected", "phone-withdraw",
+                    "acknowledgements 1", "choices 9"):
+            with self.subTest(field=bad), self.assertRaises(ValueError):
+                measurements(name, log.replace(bad, "?"))
+
     def test_guest_phone_requires_both_replies_and_restored_cards(self):
         for actor, key in enumerate(("toro", "robo", "usagi", "inu", "kaeru")):
             name = f"game-{key}-visitor-phone"

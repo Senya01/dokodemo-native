@@ -1,6 +1,9 @@
 // The component clock supplies 12:04. The player can prepare a birthday or phone
 // question or let the companion ask a first-time guest about the player.
-enum class VisitorAnswer { already, date, private_answer, no_request, phone, phone_private };
+enum class VisitorAnswer {
+    already, date, private_answer, no_request,
+    phone, phone_private, phone_revise, phone_cancel, phone_withdraw
+};
 
 VisitorAnswer VisitorReply(std::string_view value) {
     if(value=="already") return VisitorAnswer::already;
@@ -9,11 +12,16 @@ VisitorAnswer VisitorReply(std::string_view value) {
     if(value=="automatic") return VisitorAnswer::no_request;
     if(value=="phone") return VisitorAnswer::phone;
     if(value=="phone-private") return VisitorAnswer::phone_private;
+    if(value=="phone-revise") return VisitorAnswer::phone_revise;
+    if(value=="phone-cancel") return VisitorAnswer::phone_cancel;
+    if(value=="phone-withdraw") return VisitorAnswer::phone_withdraw;
     throw std::invalid_argument("Unknown visitor reply");
 }
 
 bool IsPhoneQuestion(VisitorAnswer reply) {
-    return reply==VisitorAnswer::phone || reply==VisitorAnswer::phone_private;
+    return reply==VisitorAnswer::phone || reply==VisitorAnswer::phone_private ||
+           reply==VisitorAnswer::phone_revise || reply==VisitorAnswer::phone_cancel ||
+           reply==VisitorAnswer::phone_withdraw;
 }
 
 #include "room_visitor_phone_test.inc"
@@ -33,10 +41,13 @@ void CheckVisitorCard(const dokodemo::gameplay::RoomSaveOwners& state,VisitorAns
             guest[23].word==(dated?0x29990229u:0u) && guest[29].word==(phone?0x20000002u:0x20000001u),
             "Missing saved identity, visit count or question flags");
     if(phone) {
-        const bool shared=reply==VisitorAnswer::phone;
-        Require(guest[25].word==(shared?0x60000000u:0u) && guest[25].text==(shared?visitor_phone::number:""),
-                "Visitor phone number was lost or saved after refusal");
-        visitor_phone::CheckRows(state,shared?visitor_phone::Phase::shared:visitor_phone::Phase::refused);
+        const auto answer=visitor_phone::ExpectedAnswer(reply);
+        // ROBO FBC5 stores NIL only when the guest chooses privacy up front.
+        // Both cancellations pass a tagged empty string through FB91.
+        const bool privacy=reply==VisitorAnswer::phone_private;
+        Require(guest[25].word==(privacy?0u:0x60000000u) && guest[25].children.empty() &&
+                guest[25].text==(privacy?std::string_view{}:answer),"Wrong visitor phone value or tag");
+        visitor_phone::CheckRows(state,visitor_phone::Phase::answered,answer);
         return;
     }
     const auto& questions=state.questions.children.at(0).children;
@@ -125,9 +136,16 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
         if(actor==0) menu.push_back({6,2,"\x83\x67\x83\x82\x83\x5f\x83\x60"});
         else if(actor==4) menu.push_back({4,0,"\x83\x47\x83\x89\x83\x43\x90\x6c"});
         else menu.push_back({8,1,"\x91\xe5\x8d\x44\x82\xab"});
-    } else if(reply==VisitorAnswer::phone) {
+    } else if(phone && reply!=VisitorAnswer::phone_private) {
         menu.push_back({3,0,"\x82\xa2\x82\xa2\x82\xe6"});
-        menu.push_back({3,0,"\x82\xbb\x82\xa4"});
+        // ROBO FAF5. The second choice repeats the editor from FAA4.
+        // The third returns an empty string. A keypad cancellation skips ASK.
+        if(reply==VisitorAnswer::phone_revise)
+            menu.push_back({3,1,"\x82\xe2\x82\xe8\x82\xc8\x82\xa8\x82\xb5"});
+        if(reply==VisitorAnswer::phone_withdraw)
+            menu.push_back({3,2,"\x82\xe2\x82\xc1\x82\xcf\x83\x84\x83\x81"});
+        else if(reply!=VisitorAnswer::phone_cancel)
+            menu.push_back({3,0,"\x82\xbb\x82\xa4"});
     } else if(reply==VisitorAnswer::date) {
         menu.push_back({3,0,"\x82\xa2\x82\xa2\x82\xe6"});
         menu.push_back({12,1,"2\x8c\x8e"});
@@ -143,7 +161,7 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
     unsigned waiting=0,press=0,editor=0,last=0;
     unsigned press_frame=0,confirm_delay=0,confirms=0,confirm_volume=0;
     unsigned asked=0,lines=0,mentions=0,updates=0,resumed=0;
-    visitor_phone::Dialogue phone_dialogue;
+    visitor_phone::Dialogue phone_dialogue{reply};
     bool complete=false,visible=false;
     for(unsigned tick=1;tick<=12000;++tick) {
         const auto view=run.room.conversation_snapshot();
@@ -176,9 +194,10 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
             }
         if(view.word_entry_interactive) {
             if(phone && editor) {
-                Require(reply==VisitorAnswer::phone && asked==5 && !view.introduction_navigation && view.introduction_title,
+                Require(!view.introduction_navigation && view.introduction_title,
                         "Unexpected phone editor in the introduction");
-                phone_dialogue.EnterNumber(run);
+                phone_dialogue.EnterNumber(run,asked);
+                last=0; // A corrected number is read back at the same message PC.
                 continue;
             }
             Require(asked==2 && !editor && !view.introduction_navigation && view.introduction_title,
@@ -251,7 +270,7 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
         Require(actual.profile.ReadProfile().actor==actor &&
                 actual.profile.ReadProfile().phone.text()==saved.profile.ReadProfile().phone.text(),
                 "The introduction changed the player's profile");
-        phone_dialogue.Check(actor,reply);
+        phone_dialogue.Check(actor,mode);
     }
     Require(after.contact_count.children.at(0).word==owners.contact_count.children.at(0).word+1,
             "First visitor was not one counted contact");

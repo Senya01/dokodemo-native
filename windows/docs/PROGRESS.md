@@ -1060,3 +1060,13 @@ string with a leading zero and a hyphen through the editor. Each run compares
 the other 99 cards and all 140 question fields, then reloads the six saved
 files in a fresh process. The journal includes the card number and the
 outcome. It omits the entered text.
+
+### Correcting or cancelling the phone entry
+
+The second answer on the review screen reopens an empty editor. Only
+the replacement is stored. Cancelling the numeric keyboard and withdrawing
+at the review screen take different paths. Both store an empty string in
+the card and question. Declining the question before opening the keyboard
+leaves NIL in the card. The visitor-phone-revise checks replay all three
+editor paths from the same pending question for each companion and check the
+stored type again after reopening the slot.
