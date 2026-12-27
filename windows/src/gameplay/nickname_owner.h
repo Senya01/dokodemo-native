@@ -14,6 +14,10 @@ float MeasureUiText(std::string_view text,const recovered::PackageView& font,flo
 void DrawUiText(std::string_view text,int left,int y,const recovered::PackageView& font,
                 std::vector<std::uint8_t>& vram,std::size_t offset,std::array<unsigned,3> ink,
                 float scale=1.f,std::array<int,4> clip={0,0,480,272},float spacing=2.f);
+// A clipped XFT surface can also be one line high for a rotated text mask.
+void DrawUiTextRegion(std::string_view text,int left,int y,const recovered::PackageView& font,
+                      std::vector<std::uint8_t>& vram,std::size_t offset,std::array<unsigned,3> ink,
+                      float scale_x,float scale_y,std::array<int,4> clip,float spacing);
 void DrawStaffText(std::string_view text, unsigned kind, unsigned size, float y,
                    const recovered::PackageView& font,
                    std::vector<std::uint8_t>& vram, std::size_t offset);

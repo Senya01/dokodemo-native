@@ -331,6 +331,7 @@ bool Cb2aScene::Draw(unsigned root,const std::vector<Cb2aClip>& clips,Bytes& vra
         if (override.y) p.y=*override.y;
         if (override.sx) p.sx=*override.sx;
         if (override.sy) p.sy=*override.sy;
+        if (override.angle) p.angle=*override.angle;
     }
     const Matrix matrix{transform.sx,0,0,transform.sy,transform.x,transform.y};
     scene_->Draw(root,0,1,matrix,{128,128,128,128},true,vram,offset,&poses,&callback);

@@ -139,6 +139,17 @@ void DrawUiText(std::string_view text,int left,int y,const recovered::PackageVie
              {std::max(clip[0],0),std::max(clip[1],0),std::min(clip[2],480),std::min(clip[3],272)},scale,spacing);
 }
 
+void DrawUiTextRegion(std::string_view text,int left,int y,const recovered::PackageView& font,
+                      std::vector<std::uint8_t>& vram,std::size_t offset,std::array<unsigned,3> ink,
+                      float scale_x,float scale_y,std::array<int,4> clip,float spacing) {
+    const TextClip bounds{std::max(clip[0],0),std::max(clip[1],0),std::min(clip[2],480),std::min(clip[3],272)};
+    if (bounds.left>=bounds.right || bounds.top>=bounds.bottom ||
+        !(scale_x>0 && scale_x<=1.f && scale_y>0 && scale_y<=1.f)) return;
+    const auto size=std::size_t(4*(512*(bounds.bottom-1)+bounds.right));
+    if(offset>vram.size() || size>vram.size()-offset) return;
+    DrawText(text,float(left),y,font,vram,offset,false,ink,true,scale_x,bounds,scale_y,spacing);
+}
+
 void DrawConfirmationText(std::string_view text,int left,int y,float scale,
                           const recovered::PackageView& font,std::vector<std::uint8_t>& vram,
                           std::size_t offset) {

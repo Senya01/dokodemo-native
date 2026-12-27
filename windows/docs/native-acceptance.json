@@ -1084,9 +1084,10 @@
           ],
           "expect": "Across two processes, exchanges and cancellations affect only the intended slots and remain consistent after failure or reload.",
           "tests": [
-            "game-peer-gift"
+            "game-peer-gift",
+            "game-room-talk-state"
           ],
-          "evidence": "Tests covered a bilateral gift swap, cancelling without a partner, and aborting after both players prepared but before applying the swap. All 170 inventory rows and six slot files per player were checked after cold loading."
+          "evidence": "Tests covered a bilateral gift swap, cancelling without a partner, and aborting after both players prepared but before applying the swap. All 170 inventory rows and six slot files per player were checked after cold loading. The wheel sent event 36 on the other seat for each of five companions. Both local rooms checked it before delivery."
         },
         {
           "id": "peer-shiritori",

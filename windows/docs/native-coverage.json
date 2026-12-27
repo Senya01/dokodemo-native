@@ -873,11 +873,12 @@
           "id": "meet-gifts",
           "status": "basic",
           "title": "Gift exchange",
-          "detail": "Two processes chose gifts, received their peer's item and checked both items after System Save and cold load. Cancellation preserved the previous item.",
+          "detail": "Both rooms stop the gift wheel on their partner's sector before delivery. Cancellation keeps the item. System Save and a clean reload check each bag.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_record_exchange.cpp",
             "src/gameplay/room_inventory.cpp",
+            "src/gameplay/room_gift_roulette.cpp",
             "src/gameplay/room_exchange_save.cpp"
           ]
         },

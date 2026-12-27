@@ -29,6 +29,10 @@ public:
     RecordExchangeState Poll();
     RecordExchangeState state() const { return state_; }
     std::optional<unsigned> received_row() const { return row_; }
+    std::optional<bool> first_participant() const {
+        if(state_!=RecordExchangeState::complete) return {};
+        return channel_->FirstParticipant();
+    }
 private:
     // Each direction advances independently when the channel is busy.
     enum class Phase { primary, supplement, receipt, ready, complete };

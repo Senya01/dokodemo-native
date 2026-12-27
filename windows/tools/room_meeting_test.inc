@@ -724,6 +724,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     if (gifts) run.Key(0x40);
     run.Key(0x2000);
     bool choosing_gift=false, meeting=false, closed=false, received=false;
+    int gift_seat=-1;
+    bool gift_stopped=false;
     bool choosing_phone=false,share=false,unavailable=false,preview_played=false;
     const bool willing=side==((retry || forgotten || mail_stage) ? 2u : 1u);
     unsigned phone_frame=0,questions=0,interviews=0;
@@ -797,8 +799,22 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                 Require(!choosing_gift && gifts && event.values.front().second==2,
                         "The two stored gifts did not reach the offer prompt");
                 choosing_gift=true;
+            } else if (name=="meeting-gift-approved") {
+                Require(exchanges && gifts && meeting && gift_seat<0 && !closed && !received &&
+                        event.values.at(0).second==0,"Invalid approval for gift roulette");
+                gift_seat=event.values.at(1).second;
+                Require(gift_seat==0 || gift_seat==1,"Unknown gift roulette seat");
+            } else if (name=="meeting-gift-stopped") {
+                Require(gift_seat>=0 && !gift_stopped && !received && !closed &&
+                        event.values.at(0).second==36 && event.values.at(1).second==1-gift_seat &&
+                        event.values.at(2).second==(gift_seat ? 239 : 232),
+                        "The gift roulette did not stop on the peer's sector");
+                gift_stopped=true;
+                std::cout<<"Gift wheel seat "<<gift_seat<<" target "<<1-gift_seat
+                         <<" ticks "<<event.values.at(2).second<<" event 36"<<std::endl;
             } else if (name=="meeting-gift-received") {
-                Require(exchanges && gifts && event.values.at(0).second==0 && event.values.at(1).second==peer_id,
+                Require(exchanges && gifts && gift_stopped && !received &&
+                        event.values.at(0).second==0 && event.values.at(1).second==peer_id,
                         "Gift was not replaced by the peer's item");
                 received=closed=true;
                 std::cout<<"Received gift "<<peer_id<<" in exchange for "<<local_id<<std::endl;

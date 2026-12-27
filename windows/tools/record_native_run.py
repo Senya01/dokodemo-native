@@ -1897,7 +1897,15 @@ def measurements(name, output):
             f"deferred=4 reports=4 forgotten=4 birthday-peer={(actor + 1) % 5}"
             for actor, (count, refused) in enumerate(coverage)],
             "Missing a post-meeting topic, retained partner, deferred question or later report")
-        return {"partner_topics": sum(count for count, _ in coverage),
+        wheel = [s for s in output.splitlines() if s.startswith("Gift roulette ")]
+        awards = ((113, 16), (100, 18), (114, 14), (111, 17), (98, 19))
+        require(sorted(wheel) == sorted(
+            f"Gift roulette actor={i} seat={seat} target={1-seat} ticks={239 if seat else 232} "
+            f"event36=1 offered={3*seat} slot=0 received={item} returned=1"
+            for i, pair in enumerate(awards) for seat, item in enumerate(pair)),
+            "Missing a gift roulette seat, stop, delivery or return")
+        return {"gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),
+                "partner_topics": sum(count for count, _ in coverage),
                 "partner_refusals": sum(refused for _, refused in coverage),
                 "partner_reports": len(partners) * 4, "forgotten_cards": len(partners) * 4,
                 "sender_profiles": len(greetings), "memo_lessons": 3 * len(greetings),
@@ -2272,6 +2280,35 @@ def measurements(name, output):
         require(records == expected, "Missing repeated exchange, identity check, refusal or restart")
         return {"partners": 2, "repeat_exchanges": 1, "cold_cards": 4, "privacy_changes": 2,
                 "refused_identities": 4, "consent_cancellations": 1, **card_interviews(output, True)}
+    if name == "game-peer-gift":
+        # The host order is independent of the order in which the channel
+        # assigns seats. The first pair completes, the third player declines.
+        # Both members of a second pair then cancel before the ceremony.
+        lines = output.splitlines()
+        seats = [line for line in lines if line.startswith("Gift wheel ")]
+        require(sorted(seats) == ["Gift wheel seat 0 target 1 ticks 232 event 36",
+                                  "Gift wheel seat 1 target 0 ticks 239 event 36"],
+                "Missing the two opposite stops of the gift wheel")
+        for i, line in enumerate(seats):
+            at = lines.index(line)
+            award = ("Received gift 58 in exchange for 18", "Received gift 18 in exchange for 58")[i]
+            require(at > 0 and lines[at-1:at+2] == ["GAME49 selected gift exchange and venue 0", line, award],
+                    "Gift ceremony is out of order")
+        receipts = [line for line in lines if line.startswith(("GAME49 selected gift", "Received gift ",
+                    "Prepared gift ", "Cold gift bags ", "saved_gift ", "cold_gift "))]
+        require(receipts.count("GAME49 selected gift exchange and venue 0")==5 and
+                [s for s in receipts if s.startswith("Prepared gift ")] ==
+                [f"Prepared gift exchange closed without committing (participant {n})" for n in (1, 2)] and
+                [s for s in receipts if s.startswith("Cold gift bags ")] ==
+                [f"Cold gift bags matched all 170 inventory rows and six files for {n} slots" for n in (3, 2)]
+                and sum(s.startswith("Received gift ") for s in receipts)==2,
+                "Missing gift delivery, cancellation or inventory comparison")
+        saved = re.findall(r"^saved_gift inventory=([0-9a-f]{64})$", output, re.M)
+        cold = re.findall(r"^cold_gift inventory=([0-9a-f]{64})$", output, re.M)
+        require(len(receipts)==21 and len(saved)==5 and saved==cold and saved[0]!=saved[1]
+                and saved[3:]==[saved[1],saved[0]] and saved[2]==saved[0],
+                "The two inventories or a cancelled offer changed on cold load")
+        return {"stops": 2, "awards": 2, "cancelled": 3, "cold_inventories": 5, "slots_checked": 850}
     if name == "game-peer-card":
         consent = [line for line in output.splitlines() if line.startswith("Card phone ")]
         require(consent == [f"Card phone participant {side} default private shared {int(side==1)}"

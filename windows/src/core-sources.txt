@@ -59,6 +59,7 @@ src/gameplay/roof_signs.cpp
 src/gameplay/cold_room_actor.cpp
 src/gameplay/room_friends_banner.cpp
 src/gameplay/room_friends.cpp
+src/gameplay/room_gift_roulette.cpp
 src/gameplay/room_record_exchange.cpp
 src/gameplay/room_shiritori.cpp
 src/gameplay/room_shiritori_board.cpp

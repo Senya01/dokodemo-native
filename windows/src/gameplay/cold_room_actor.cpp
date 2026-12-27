@@ -607,8 +607,10 @@ bool ColdRoomActor::Advance(std::optional<uint32_t> calendar_minute) {
     }
 }
 std::array<float,16> ColdRoomActor::World() const {
-    const float angle = Wrap(heading_ + pi), c = std::cos(angle), s = std::sin(angle);
-    return {{c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, x_, y_, z_, 1}};
+    const auto xy=draw_position();
+    const float heading=presentation_pose_ ? Wrap(((*presentation_pose_)[2]+180)*pi/180) : heading_;
+    const float angle = Wrap(heading + pi), c = std::cos(angle), s = std::sin(angle);
+    return {{c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, xy[0], xy[1], z_, 1}};
 }
 bool ColdRoomActor::SpeechAnchor(std::array<float,3>& position) const {
     std::array<float,16> node;

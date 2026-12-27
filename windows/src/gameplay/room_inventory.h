@@ -26,6 +26,7 @@ public:
     KscSaveValue SaveRow(unsigned slot) const;
     std::vector<unsigned> ExchangeableGifts() const;
     KscSaveValue OfferGift(unsigned slot) const;
+    unsigned GiftDestination(unsigned offered) const;
     RoomInventory WithGiftSwap(unsigned slot,const KscSaveValue& gift,std::uint32_t date) const;
     KscSaveValue SaveTable() const;
     void RestoreSaveTable(const KscSaveValue& table);

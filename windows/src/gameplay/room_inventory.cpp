@@ -155,9 +155,18 @@ KscSaveValue RoomInventory::OfferGift(unsigned slot) const {
     return gift;
 }
 
+unsigned RoomInventory::GiftDestination(unsigned offered) const {
+    const auto* item=slot_item(int(offered));
+    if (!item || item->fields[7]) throw std::invalid_argument("Gift is absent or placed in the room");
+    // NEKO 8C9F4 releases the outgoing item before 304E takes the first
+    // vacancy found by 2FFD. An earlier gap wins over the offered slot.
+    for (unsigned i=0;i<offered;++i) if (!slot_item(int(i))) return i;
+    return offered;
+}
+
 RoomInventory RoomInventory::WithGiftSwap(unsigned slot,const KscSaveValue& gift,std::uint32_t date) const {
-    const auto* item=slot_item(int(slot));
-    if (!item || item->fields[7] || gift.word!=0x9000000au || gift.children.size()!=10 ||
+    const auto destination=GiftDestination(slot);
+    if (gift.word!=0x9000000au || gift.children.size()!=10 ||
         !gift.text.empty() || !gift.children[0].word || gift.children[1].text.empty())
         throw std::invalid_argument("Invalid gift exchange record");
     const auto& fields=gift.children;
@@ -174,7 +183,9 @@ RoomInventory RoomInventory::WithGiftSwap(unsigned slot,const KscSaveValue& gift
     received.children[4].word=integer|(date&0x0fffffffu);
     received.children[5].word=integer;
     received.children[9].word=integer;
-    table.children.front().children.at(slot)=Reference(std::move(received));
+    auto& rows=table.children.front().children;
+    if (destination!=slot) rows.at(slot)=std::move(rows.at(destination));
+    rows.at(destination)=Reference(std::move(received));
     next.RestoreSaveTable(table);
     return next;
 }

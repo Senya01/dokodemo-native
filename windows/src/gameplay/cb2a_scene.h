@@ -19,6 +19,7 @@ struct Cb2aNode {
     unsigned node;
     std::optional<int> sprite;
     std::optional<float> x,y,sx,sy;
+    std::optional<float> angle{};
 };
 using Cb2aCallback=std::function<void(unsigned,int,int)>;
 struct Cb2aSceneData;

@@ -1548,3 +1548,20 @@ turn cues, a delayed 31st transmission and a delayed final acknowledgement.
 Two more tests repeat the first spelling or reading after 30 moves.
 Both reject the replay and leave the score alone. The room tests cover
 the shorter user-visible exchanges separately.
+
+## Gift exchange in two rooms
+
+Both rooms use the sector order agreed for this exchange. With two
+players the source shift is one. An offer from seat zero lands on one
+after 232 updates. From one it lands on zero after 239. The room waits
+for event 36 and the KSC presentation before delivering the item.
+Cancellation before approval does not start the wheel.
+
+The local packer reads PRESENT, the wheel tables and the camera and
+pose for the foreground companion. Each companion has a test on both
+sides of a completed exchange. One side offers slot three and receives
+the gift in an empty slot zero. Two separate room processes then check
+the order of approval, the stop and delivery. A clean process reads
+each saved bag after success or cancellation. The two-player gift
+channel does not include participant names or a portrait. The separate
+GAME67 item viewer is outside this check.

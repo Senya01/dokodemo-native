@@ -44,6 +44,12 @@ class ColdRoomActor {
     std::optional<bool> lamp_write() const { return lamp_write_; }
     bool light_on() const { return light_; }
     std::array<float, 2> position() const { return {x_, y_}; }
+    // A modal camera can stage the current animation at a separate X, Y
+    // and heading in degrees. Navigation retains the actual room position.
+    void SetPresentationPose(std::optional<std::array<float,3>> pose) { presentation_pose_=pose; }
+    std::array<float,2> draw_position() const {
+        return presentation_pose_ ? std::array<float,2>{(*presentation_pose_)[0],(*presentation_pose_)[1]} : position();
+    }
     unsigned command() const { return command_; }
 
   private:
@@ -59,6 +65,7 @@ class ColdRoomActor {
     std::array<float,16> World() const;
     bool Parameter(uint32_t key, uint32_t value);
     RoomMesh mesh_;
+    std::optional<std::array<float,3>> presentation_pose_;
     std::vector<unsigned> secondary_nodes_;
     int secondary_clip_ = -1;
     unsigned secondary_time_ = 0;

@@ -151,6 +151,11 @@ bool TitleEffects::Prepare(const RoomSound& request, Voice& voice) {
     if (request.bank < 5 && request.group == 4 && (request.sequence == 10 || request.sequence == 5) &&
         request.volume == 128)
         return MixNote(request, gains[volume_setting_], voice);
+    // CGuiPresent 43A54 and 44178 both select 4ACA0's unscaled gain.
+    if (request.volume == 128 &&
+        ((request.bank == 5 && request.group == 1 && request.sequence == 4) ||
+         (request.bank < 5 && request.group == 4 && request.sequence == 12)))
+        return MixNote(request, gains[volume_setting_], voice);
     if (request.bank != 5 || request.group != 0 || request.sequence >= clips_.size()) {
         error_ = "Unsupported menu SE_SYS sequence";
         return false;

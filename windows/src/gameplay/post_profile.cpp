@@ -20,6 +20,7 @@
 #include "room_menu.h"
 #include "room_friends.h"
 #include "room_friends_banner.h"
+#include "room_gift_roulette.h"
 #include "room_record_exchange.h"
 #include "room_shiritori.h"
 #include "room_shiritori_board.h"
@@ -138,7 +139,7 @@ std::string DecorationName(unsigned id) {
     return "season" + (season.size() < 2 ? std::string("0") : std::string()) + season;
 }
 
-Matrix RoomCamera(float x, float z, float fov) {
+Matrix RoomCamera(float x, float z, float fov, float distance=4400.f) {
     // BOOT 7E28 / 80E4 / 8140. Source world uses Z up and the camera
     // looks toward positive Y. These are projection * view in column order.
     const float fy = 1.f / std::tan(fov * 3.14159265358979323846f / 360.f);
@@ -146,7 +147,7 @@ Matrix RoomCamera(float x, float z, float fov) {
     const float near_z = 100.f, far_z = 10400.f;
     const float z_scale = (far_z + near_z) / (far_z - near_z);
     const float z_shift = -2.f * far_z * near_z / (far_z - near_z);
-    return {fx, 0, 0, 0, 0, 0, z_scale, 1, 0, fy, 0, 0, -x * fx, -z * fy, 4400.f * z_scale + z_shift, 4400.f};
+    return {fx, 0, 0, 0, 0, 0, z_scale, 1, 0, fy, 0, 0, -x * fx, -z * fy, distance * z_scale + z_shift, distance};
 }
 struct RoomCameraState {
     float x = 0, z = 980, fov = 30;
@@ -361,6 +362,7 @@ struct PostProfile::Data {
     std::optional<ShiritoriBoard> shiritori_board;
     ShiritoriState shiritori_result=ShiritoriState::waiting;
     std::optional<RoomInventory> prepared_gift;
+    std::string received_gift_name;
     std::optional<RoomVocabulary> prepared_card;
     std::optional<unsigned> prepared_row;
     recovered::RngNativeOwner meeting_draw;
@@ -405,6 +407,7 @@ struct PostProfile::Data {
     RoomTalkRenderer talk_gui;
     RoomInventory inventory;
     RoomInventoryRenderer inventory_gui;
+    std::optional<RoomGiftRouletteRenderer> roulette_gui;
     RoomNotebook notebook;
     RoomNotebookRenderer notebook_gui;
     RoomFriendNotebook friends;
@@ -852,8 +855,28 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
             gift_choices=inventory.ExchangeableGifts();
             gift_choice=0;
             if (gift_choices.empty()) { FinishMeeting(false); return; }
+            if (!roulette_gui) {
+                RoomGiftRouletteRenderer renderer;
+                std::string error;
+                if (!renderer.Load(game_directory/"assets/game/inventory",error))
+                    throw std::runtime_error(error);
+                roulette_gui.emplace(std::move(renderer));
+            }
             DepartureEvent("meeting-gift-choice",{{"count",int(gift_choices.size())}});
         }
+    }
+    if (request.mode==MeetingMode::gifts && record_exchange &&
+        record_exchange->state()==RecordExchangeState::complete) {
+        // Both approvals are final. GAME57 and its event wait own input until
+        // the script reaches 8C9F4. Stamp the incoming row on that room day.
+        if (talk.gift_roulette_returned()) {
+            const auto destination=record_exchange->received_row().value();
+            const auto slot=gift_choices.at(gift_choice);
+            const auto date=recovered::CalendarBcdDate68FE0(SignedTimeOperand(minute));
+            inventory=inventory.WithGiftSwap(slot,prepared_gift->OfferGift(destination),date);
+            FinishMeeting(false);
+        }
+        return;
     }
     const auto edges=buttons&~std::exchange(meeting_buttons,buttons);
     if ((edges&0x4000) && (!shiritori || shiritori->can_cancel())) { FinishMeeting(true); return; }
@@ -872,10 +895,9 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
                     prepared_gift=inventory.WithGiftSwap(slot,gift,date);
                     return true;
                 },
-                [this,slot](const KscSaveValue&) {
-                    inventory=std::move(*prepared_gift);
-                    return slot;
-                });
+                // Commit the destination. The presentation still needs both
+                // the offered and accepted rows in their original order.
+                [destination=inventory.GiftDestination(slot)](const KscSaveValue&) { return destination; });
         } else {
             // The card decision belongs to this meeting (ROBO 6A4AB).
             // A held confirmation from the venue must not send a card.
@@ -927,6 +949,16 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
     // The draw occurs when the validated identity arrives, exactly once.
     // Never hold a borrowed pointer to an earlier room update.
     if (cards) *rng=std::move(meeting_draw);
+    if(state==RecordExchangeState::complete && request.mode==MeetingMode::gifts) {
+        const auto row=record_exchange->received_row();
+        const auto first=record_exchange->first_participant();
+        if(!row || !first || !prepared_gift)
+            throw std::logic_error("Missing completed gift exchange input");
+        const auto offered=gift_choices.at(gift_choice);
+        talk.BeginGiftRoulette(offered,*prepared_gift,*first);
+        DepartureEvent("meeting-gift-approved",{{"slot",int(offered)},{"seat",*first?0:1}});
+        return;
+    }
     if(state==RecordExchangeState::complete && request.mode==MeetingMode::cards) {
         const auto row=record_exchange->received_row();
         if(!row || !rng) throw std::logic_error("Missing completed card exchange input");
@@ -972,6 +1004,8 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     if (row) {
         if (meeting_mode==MeetingMode::gifts) {
             const auto* item=inventory.slot_item(int(*row));
+            actor.SetPresentationPose(std::nullopt);
+            received_gift_name=item->name;
             DepartureEvent("meeting-gift-received",{{"slot",int(*row)},{"id",item->id}});
         } else {
             DepartureEvent("meeting-card-received",{{"row",int(*row)},{"peer_done",1}});
@@ -1682,6 +1716,10 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         talk.SetActorField50(int(actor.source_field50()));
         const bool answer_was_ready = talk.answer_interactive();
         const unsigned previous_answer = talk.answer_cursor();
+        if (talk.AdvanceGiftRoulette(effects)) {
+            const auto& wheel=*talk.gift_roulette();
+            DepartureEvent("meeting-gift-stopped",{{"event",36},{"seat",wheel.target()},{"ticks",int(wheel.ticks())}});
+        }
         talk.Step(buttons, actor.talk_ready(), actor.command_ready(), font, actor.invitation_expired(),
                   profile->actor>=1 && !talk.scheduled_room_event_active() && !talk.waiting_for_introduction()
                       ? std::nullopt : std::optional<bool>(pending_input == RoomInputEvent::during_action), rng,
@@ -2001,7 +2039,19 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         DepartureEvent("room-camera", {{"follow",int(camera.follow)},{"scene",int(scene)},
                        {"fov",int(camera.fov)},{"x",int(camera.x)},{"z",int(camera.z)}});
     departure_wide = false;
-    const auto view = RoomCamera(camera.x, camera.z, camera.fov);
+    const auto* roulette=talk.gift_roulette();
+    auto fov=camera.fov;
+    auto view=RoomCamera(camera.x,camera.z,fov);
+    if (roulette) {
+        if (!roulette_gui || !font || actor_departed || secondary_visible)
+            throw std::runtime_error("Missing gift presentation owner");
+        // 43DF0 and 43E18 select the participant's view. ASC 272 places
+        // the live speaker in front of PRESENT without moving the room.
+        const auto& eye=roulette_gui->camera(roulette->actor());
+        fov=roulette_gui->fov();
+        view=RoomCamera(eye[0],eye[2],fov,-eye[1]);
+        actor.SetPresentationPose(roulette_gui->speaker_pose());
+    }
     const unsigned seasonal_clip = actor.light_on() ? 11 : 4 + season;
     const auto time = actor.light_on() ? lamp_time : light_time;
     std::vector<std::pair<unsigned, std::uint32_t>> clips{{seasonal_clip, time}};
@@ -2013,6 +2063,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     const bool measuring = report_view && travel_cover == TravelCover::inactive && !switching &&
                            radius == std::hypot(240.5f,136.5f);
     const auto draw_scene = [&](bool* changed = nullptr) {
+        if (roulette) return roulette_gui->Draw(*roulette,*font,vram,offset);
         const auto draw_destination = [&](const auto& model) {
             return model.Draw(view,vram,offset,lighting,changed) &&
                    signs.Draw(model.Background(),model.main_clips(),view,lighting,vram,offset);
@@ -2051,7 +2102,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (secondary_visible && !secondary_actor->Draw(view,vram,offset,&lighting))
             throw std::runtime_error("Secondary room actor draw failed");
     };
-    if ((!actor_departed || secondary_visible) && shadows.Begin(lighting))
+    if (!roulette && (!actor_departed || secondary_visible) && shadows.Begin(lighting))
         lighting.shadows = &shadows;
     draw_actors();
     // The usual lists, including +4, precede the stencil build at 8E75C.
@@ -2071,7 +2122,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     else if (scene) destination.Advance();
     else if (scene_models.bound()) scene_models.AdvanceGifts();
     DrawMotionEffects(view,vram,offset);
-    if (!friends_banner.Draw(vram, offset)) throw std::runtime_error("Room navigation banner draw failed");
+    if (!roulette && !friends_banner.Draw(vram, offset)) throw std::runtime_error("Room navigation banner draw failed");
     if (profile && talk.prompt_visible()) {
         prompt_frame = std::min(8u, prompt_frame + 1);
         if (!talk_gui.DrawPrompt(vram, offset, prompt_frame))
@@ -2084,13 +2135,13 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if(talk.secondary_speaker() && (!secondary_visible || !secondary_actor))
             throw std::runtime_error("Missing secondary room speaker");
         const auto& speaker=talk.secondary_speaker() ? *secondary_actor : actor;
-        const auto xy = speaker.position();
+        const auto xy = speaker.draw_position();
         RoomSpeechPlacement placement;
         placement.style=talk.message_style();
         std::array<float, 3> body;
         if (!speaker.SpeechAnchor(body))
             throw std::runtime_error("Missing room conversation actor anchor");
-        if (!RoomTalkRenderer::Project(view, camera.fov, body, {xy[0], xy[1], 0}, placement, talk.rows()))
+        if (!RoomTalkRenderer::Project(view, fov, body, {xy[0], xy[1], 0}, placement, talk.rows()))
             throw std::runtime_error("Room conversation anchor projection failed");
         std::vector<RoomTextLine> text;
         for (const auto &line : talk.lines())
@@ -2117,7 +2168,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             DrawRoomNotice(*font,vram,offset,{"Waiting for another player","","Esc: return to room"});
         } else if (!shiritori_board || !shiritori_board->Draw(shiritori_result,shiritori->can_cancel(),*font,vram,offset))
             throw std::runtime_error("Shiritori board draw failed");
-    } else if (font && record_exchange) {
+    } else if (font && record_exchange && !roulette) {
         const bool waiting=record_exchange->state()==RecordExchangeState::waiting;
         DrawRoomNotice(*font,vram,offset,{waiting ? "Waiting for another player" :
                        gifts ? "Exchanging gifts" : "Exchanging cards",
@@ -2126,7 +2177,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         DrawRoomNotice(*font,vram,offset,{"Include your phone number?",
                        share_phone ? "No     [Yes]" : "[No]     Yes",
                        "Left/Right   Send [Enter]   Back [Esc]"});
-    } else if (font && active_meeting && gifts && !gift_choices.empty()) {
+    } else if (font && active_meeting && gifts && !gift_choices.empty() && !roulette) {
         const auto* item=inventory.slot_item(int(gift_choices.at(gift_choice)));
         DrawRoomNotice(*font,vram,offset,{"Choose a gift to offer",item->name,
                        "Up / Down: choose   Enter: offer   Esc: cancel"});
@@ -2139,7 +2190,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         } else {
             DrawRoomNotice(*font,vram,offset,{meeting_received ? (gifts ? "Gift received" : "Friend card received") :
                            "The meeting ended",meeting_received ?
-                           (gifts ? "Open your inventory to see the gift." : "Open the friend notebook to see the card.") :
+                           (gifts ? std::string_view(received_gift_name) : "Open the friend notebook to see the card.") :
                            "Nothing was exchanged.",""});
         }
     }

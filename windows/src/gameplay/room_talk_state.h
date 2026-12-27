@@ -1,5 +1,6 @@
 #pragma once
 #include "room_meeting_channel.h"
+#include "room_gift_roulette.h"
 #include "profile_adoption.h"
 #include "retail_save_profile.h"
 #include "room_conversation_flow.h"
@@ -144,6 +145,10 @@ public:
     bool BeginFriendsExchange(unsigned argument,RoomInventory& inventory);
     void EnablePeerMeetings() { peer_meetings_enabled_=true; }
     std::optional<MeetingPlace> meeting_request() const { return meeting_request_; }
+    void BeginGiftRoulette(unsigned slot,const RoomInventory& approved,bool first);
+    bool AdvanceGiftRoulette(std::vector<RoomSound>& sounds);
+    const RoomGiftRoulette* gift_roulette() const { return gift_roulette_?&*gift_roulette_:nullptr; }
+    bool gift_roulette_returned() const { return gift_roulette_ && phase_==Phase::meeting && gift_roulette_->complete(); }
     void FinishPeerMeeting(bool completed,std::optional<unsigned> received_card=std::nullopt,
                            bool share_phone=false);
     std::optional<unsigned> TakeCardInterviewReturn();
@@ -208,7 +213,7 @@ public:
               bool prompt_expired=false,std::optional<bool> invitation_event={},
               recovered::RngNativeOwner* rng=nullptr,bool secondary_ready=false);
     bool busy_for_room_input() const { return visible() || answer_visible() || gift_requested() ||
-                                             word_entry_requested() || choosing_visitor() ||
+                                             word_entry_requested() || choosing_visitor() || gift_roulette_.has_value() ||
                                              phase_==Phase::answer_pending || phase_==Phase::inventory; }
     bool gift_requested() const { return phase_==Phase::gift; }
     void SupplyGift(int slot);
@@ -320,6 +325,9 @@ private:
     unsigned meeting_event_depth_=0;
     bool peer_meetings_enabled_=false;
     std::optional<MeetingPlace> meeting_request_;
+    std::optional<RoomGiftRoulette> gift_roulette_;
+    void OpenGiftLabels();
+    void EndGiftRoulette();
     std::optional<unsigned> card_interview_row_,card_interview_return_;
     void BeginCardInterview(unsigned row,bool share_phone);
     void EndCardInterview();

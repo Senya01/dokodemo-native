@@ -1,5 +1,6 @@
 #include "gameplay/room_friends.h"
 #include "gameplay/room_inventory.h"
+#include "gameplay/room_record_exchange.h"
 #include "gameplay/room_notebook_extra.h"
 #include "gameplay/room_word_entry.h"
 #include "recovered/rng_native.h"
@@ -20,6 +21,7 @@ void Check(bool value,const char* reason) {
 #include "room_directed_question_test.inc"
 #include "room_friend_request_test.inc"
 #include "room_mail_forms_test.inc"
+#include "room_gift_roulette_test.inc"
 #include "room_partner_topics_test.inc"
 #include "room_question_routing_test.inc"
 
@@ -163,6 +165,7 @@ void CheckFriendsIntroduction(const std::filesystem::path& media, const recovere
         for(unsigned actor=0;actor<5;++actor) CheckFriendRequests(media,font,actor);
         CheckQuestionRouting(media);
         for(unsigned actor=0;actor<5;++actor) CheckMailForms(media,font,actor);
+        CheckGiftRoulette(media,font);
         for(unsigned actor=0;actor<5;++actor) CheckPartnerTopics(media,font,actor);
         std::cout<<"Friends introduction, notebook predicate, ASK cancellation and room cleanup passed\n";
 }

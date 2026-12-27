@@ -164,6 +164,33 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_gift_wheel_stops_before_delivery_and_cancelled_slots_survive(self):
+        name = "game-peer-gift"
+        opened = "GAME49 selected gift exchange and venue 0"
+        left, right = "a"*64, "b"*64
+        rows = [opened, "Gift wheel seat 1 target 0 ticks 239 event 36", "Received gift 58 in exchange for 18",
+                "saved_gift inventory="+left, opened, "Gift wheel seat 0 target 1 ticks 232 event 36",
+                "Received gift 18 in exchange for 58", "saved_gift inventory="+right, opened,
+                "saved_gift inventory="+left]
+        rows.extend("cold_gift inventory="+value for value in (left, right, left))
+        rows.append("Cold gift bags matched all 170 inventory rows and six files for 3 slots")
+        for n, value in enumerate((right,left),1):
+            rows.extend([opened, f"Prepared gift exchange closed without committing (participant {n})",
+                         "saved_gift inventory="+value])
+        rows.extend("cold_gift inventory="+value for value in (right,left))
+        rows.append("Cold gift bags matched all 170 inventory rows and six files for 2 slots")
+        output = "\n".join(rows)
+        self.assertEqual(measurements(name, output), {"stops": 2, "awards": 2, "cancelled": 3,
+                                                     "cold_inventories": 5, "slots_checked": 850})
+        for i in range(len(rows)):
+            with self.subTest(removed=i), self.assertRaises(ValueError):
+                measurements(name, "\n".join(rows[:i]+rows[i+1:]))
+        for old, new in (("239", "232"),("event 36","event 35"),("target 1","target 0"),
+                         (left,right),("cold_gift inventory="+right,"cold_gift inventory="+left),
+                         ("gift 58","gift 18")):
+            with self.assertRaises(ValueError):
+                measurements(name,output.replace(old,new,1))
+
     def test_addressed_questions_need_a_pick_and_restore_for_each_actor(self):
         test = "game-room-talk-state"
         rows = [f"Actor {actor} directed questions row 601 picks 2 asks 21 editors 3"
@@ -178,12 +205,17 @@ class JournalTests(unittest.TestCase):
                 rows.append(f"sender-greeting actor={actor} sender={sender} greeting_answers={answers} "
                             f"gifts=1 diaries=1 lessons=3 memo_lesson={memo} memo_answers=2 "
                             f"name_lines={mentions} repeats=0 flags=65")
+        for actor, pair in enumerate(((113, 16), (100, 18), (114, 14), (111, 17), (98, 19))):
+            for seat, item in enumerate(pair):
+                rows.append(f"Gift roulette actor={actor} seat={seat} target={1-seat} ticks={239 if seat else 232} "
+                            f"event36=1 offered={3*seat} slot=0 received={item} returned=1")
         for actor, count in enumerate((48, 40, 33, 31, 30)):
             refused = (4, 0, 1, 1, 1)[actor]
             rows.append(f"partner-topics actor={actor} accepted={count} rejected={refused} retained={refused} "
                         f"deferred=4 reports=4 forgotten=4 birthday-peer={(actor + 1) % 5}")
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
+            "gift_returns": 10, "gift_actors": 5, "moved_slots": 5,
             "partner_topics": 182, "partner_refusals": 7, "partner_reports": 20, "forgotten_cards": 20,
             "sender_profiles": 10, "memo_lessons": 30, "sender_mentions": 15, "memo_choices": 20,
             "question_reports": 55, "question_visits": 115, "mail_asks": 925, "mail_returns": 230,
@@ -199,7 +231,9 @@ class JournalTests(unittest.TestCase):
                       "asks 185", "returns 46", "sender=0", "sender=-1", "greeting_answers=2",
                       "gifts=1", "diaries=1", "lessons=3", "memo_lesson=2", "memo_lesson=1",
                       "memo_answers=2", "name_lines=3", "repeats=0", "flags=65", "accepted=33", "rejected=4",
-                      "retained=1", "deferred=4", "reports=4", "forgotten=4", "birthday-peer=0"):
+                      "retained=1", "deferred=4", "reports=4", "forgotten=4", "birthday-peer=0",
+                      "seat=1", "target=0", "ticks=232", "ticks=239", "offered=3", "received=100",
+                      "event36=1", "slot=0", "returned=1"):
             with self.assertRaises(ValueError):
                 measurements(test, output.replace(token, "-", 1))
         for bad in (rows[1:], rows[::-1], rows + rows[:1]):

@@ -17,6 +17,11 @@ struct FriendsRoute {
     constexpr int Waiting() const { return labels+12; }
     constexpr int Pending() const { return labels+13; }
     constexpr int Roster() const { return labels+15; }
+    constexpr int GiftLabels() const { return state+0x99; }
+    constexpr int GiftResult() const { return state+0xa2; }
+    constexpr int GiftSignal() const { return state+0x1b2; }
+    constexpr unsigned GiftWait() const { return meeting-0x875; }
+    constexpr unsigned GiftShow() const { return meeting-0x65f; }
 };
 inline constexpr FriendsRoute friends_routes[] {
     {0x8ddb5,0x8b0bd,0x8d028,0x8d932,0x899f9,0x8bff6,0x8bf9b,0xb009,

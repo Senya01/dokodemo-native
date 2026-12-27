@@ -1977,6 +1977,11 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
     else if(excursion_ && ref.kind==Kind::global_ref && ref.data==gift_scripts[actor_number_].global(0x6105) &&
             value.kind==Kind::truth)
         outing_script_cells_[ref.data]=std::move(value);
+    else if(gift_roulette_ && ref.kind==Kind::global_ref && ref.data==friends.GiftSignal()) {
+        Require(pc_==friends.GiftWait()+7 && value.kind==Kind::truth && !value.data &&
+                gift_roulette_->target()>=0 && !gift_roulette_->complete(),"Invalid gift event reset");
+        friends_cells_[ref.data]=std::move(value);
+    }
     else if(exchange_inventory_ && ref.kind==Kind::global_ref &&
             (ref.data==friends.state || ref.data==friends.Waiting() ||
              (ref.data==friends.Pending() && pc_==friends.meeting+0x19c && value.kind==Kind::truth && value.data==1)))
@@ -3236,6 +3241,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             EndCardInterview();
             return;
         }
+        if(gift_roulette_ && !executing_child_ && pc_==friends.GiftShow()+0x2b) {
+            // 8C9F4 hands the old and new storage records back to the bag.
+            EndGiftRoulette();
+            return;
+        }
         if(ordinary_ && !executing_child_ && !HasCodeAt(pc_)) {
             frontier_=pc_; phase_=Phase::frontier; return;
         }
@@ -3497,6 +3507,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::integer,ScriptInteger(scheduled_progress_.contacts)});
             else if(op==0x94 && id==friends.Roster() && exchange_inventory_)
                 stack_.push_back({Kind::integer,int(global_arrays_.at(id).size())});
+            else if(op==0x94 && gift_roulette_ && id==friends.GiftSignal() && site==friends.GiftWait()+7)
+                stack_.push_back(friends_cells_.at(id));
             else if(op==0x94 && id==friends.state && exchange_inventory_) stack_.push_back(friends_cells_.at(id));
             else if(op==0x94 && unsigned(id)==flags+12) stack_.push_back({Kind::integer,int(outing_enabled_)});
             else stack_.push_back({Kind::global_ref,id});
@@ -4735,6 +4747,19 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     }) && fields[2].data<=128,"Invalid scheduled GAME73 parameters");
                     scheduled_sound_=RoomSound{5,unsigned(fields[0].data),unsigned(fields[1].data),
                                                unsigned(fields[2].data),true};
+                }
+                else if(exchange_inventory_ && meeting_request_ && meeting_request_->mode==MeetingMode::gifts &&
+                        site==friends.GiftShow()+5 && service.data==56 && v.kind==Kind::global_ref &&
+                        v.data==friends.GiftLabels() && !gift_roulette_) {
+                    OpenGiftLabels();
+                }
+                else if(gift_roulette_ && site==friends.GiftShow()+20 && service.data==57 && v.kind==Kind::integer) {
+                    gift_roulette_->Start(unsigned(v.data));
+                }
+                else if(gift_roulette_ && site==friends.GiftShow()+26 && service.data==55) {
+                    // The Windows channel has already closed the offer and
+                    // receipt phases before allowing the result to be shown.
+                    Require(v.kind==Kind::truth && !v.data,"Invalid gift transfer release");
                 }
                 else if(exchange_inventory_ && site==friends.meeting+0x8d && service.data==49 &&
                         v.kind==Kind::integer && v.data>=0 && v.data<=2) {

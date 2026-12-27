@@ -36,6 +36,7 @@ from package_room_notebook import room_notebook_media
 from package_notebook_extra import room_notebook_extra_media
 from package_notebook_diary import room_notebook_diary_media
 from package_room_memories import room_memories_media
+from package_room_gift_roulette import room_gift_roulette_media
 from package_retail_slot import retail_slot_files
 from package_room_word_conversion import room_word_conversion_media
 from package_room_inventory_gui import room_inventory_gui_media
@@ -126,6 +127,7 @@ def game_media(iso: Iso9660, modules: list[dict]) -> dict[Path, tuple[Region, st
     files.update(room_shiritori_media(root, boot))
     files.update(room_talk_media(root, boot))
     files.update(room_inventory_gui_media(root))
+    files.update(room_gift_roulette_media(root, boot))
     files.update(room_inventory_media(root))
     files.update(room_item_media(root, boot))
     files.update(room_activity_media(root))

@@ -1198,6 +1198,70 @@ def introduction_wait(data, h, root):
     # interview with the peer key, the sharing decision and an optional
     # message. Resolve the real wrapper without importing the transport.
     meeting = call(root+0x216, 1)
+    # Gift mode resumes after the two validated offers. Keep the actual
+    # label call, both actor messages, the wheel and the event-36 wait.
+    swap = call(meeting+0x10e)
+    show = swap+0x1fe
+    labels = variable(show+2, 0x95)
+    result = variable(show+14, 0x95)
+    wait = call(show+0x1d)
+    signal = variable(wait+2, 0x95)
+    state = variable(meeting+0x2b, 0x95)
+    position_speaker = call(swap+0x4d, 1)
+    require(variable(meeting+0x83, 0x95) == variable(swap+0x3a, 0x95) == variable(root-0x8c, 0x95)
+            and code[swap+0x3f:swap+0x43] == b"\x80\x3d\x80\x02"
+            and variable(swap+0x4a, 0x81) == 272 and variable(position_speaker+10, 0x90) == 0
+            and code[position_speaker+13] == 0x84
+            and int.from_bytes(code[root-0x93:root-0x8f], "little") == 0x20000020
+            and code[root-0x89:root-0x87] == b"\x86\x51", f"{species} unexpected gift opening event")
+    builtin(swap+0x43, 0xf0, 2)
+    builtin(position_speaker+14, 0x22, 2)
+    # One displacement is shared by the leader and all recipients. An
+    # inclusive single-element interval takes the early return before RNG.
+    displacement = call(swap+0xe2, 2)
+    require(variable(swap+0xd7, 0x91) == 6 and code[swap+0xda:swap+0xdc] == b"\x80\x01"
+            and variable(swap+0xdc, 0x94) == variable(swap+0x10a, 0x94) == state+2
+            and code[swap+0xdf:swap+0xe2] == b"\x80\x01\xe1"
+            and variable(displacement+0x10, 0x90) == 2
+            and code[displacement+0x13:displacement+0x16] == b"\x80\x01\xc3"
+            and jumps_to(displacement+0x16, displacement+0x1f)
+            and variable(displacement+0x1a, 0x90) == 0 and code[displacement+0x1d] == 0x70
+            and variable(swap+0x100, 0x91) == 7 and variable(swap+0x103, 0x90) == 5
+            and variable(swap+0x106, 0x90) == 6 and code[swap+0x109] == 0xe0
+            and code[swap+0x10d] == 0xd2, f"{species} unexpected gift assignment")
+    builtin(displacement+0x22, 0x11, 1)
+    vacancy = GIFT_SOURCES[species].vacancy
+    require(call(swap+0x22c, 1) == vacancy+0x8dd and call(swap+0x234, 1) == vacancy-0xf
+            and call(swap+0x267, 1) == vacancy+0x51 and call(vacancy+0x56) == vacancy,
+            f"{species} unexpected gift storage order")
+    require(swap == meeting-0x85d and wait == swap-0x18 and code[swap:swap+2] == b"\x30\x09"
+            and labels == state+0x99 and result == state+0xa2 and signal == state+0x1b2
+            and len(table(data, h.global_start, labels)[1]) == 8
+            and len(table(data, h.global_start, result)[1]) == 4
+            and variable(swap+0xbd, 0x95) == labels
+            and variable(swap+0x16d, 0x95) == result
+            and code[swap+0x170:swap+0x177] == b"\x80\x02\xf5\x90\x06\x00\x51"
+            and code[show:show+2] == b"\x80\x38" and code[show+12:show+14] == b"\x80\x39"
+            and code[show+17:show+20] == b"\x80\x02\xf4"
+            and code[show+23:show+26] == b"\x80\x37\x86"
+            and code[show+0x21:show+0x24] == b"\x80\x3c\x44"
+            and code[show+0x28:show+0x2b] == b"\x80\x1e\x44"
+            and variable(wait+7, 0x94) == signal and code[wait+5:wait+7] == b"\x86\x51"
+            and code[wait+16:wait+19] == b"\x80\x01\x44" and jumps_to(wait+19, wait+7, 0x10)
+            and int.from_bytes(code[root-0x3e:root-0x3a], "little") == 0x20000024
+            and variable(root-0x37, 0x95) == signal and code[root-0x34:root-0x32] == b"\x87\x51",
+            f"{species} unexpected gift roulette or event owner")
+    for site in (show+5, show+20, show+26):
+        builtin(site, 0xf0, 2)
+    before, after = call(show+8), call(show+0x24)
+    first.update({swap, before, wait, after})
+    if species == "KAERU":
+        first.add(call(after+8))
+    if species == "USAGI":
+        require(code[after+8:after+10] == b"\xf6\0" and
+                len(phrase_entries(data, h, variable(after+5, 0x99))) == 3,
+                "Unexpected USAGI roulette response")
+
     transfer = call(meeting+0xf0)
     card = call(transfer+0x15b, 3)
     locate = call(card+8, 1)
