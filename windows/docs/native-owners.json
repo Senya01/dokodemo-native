@@ -108,5 +108,16 @@
     "program": "post-profile-tests.exe",
     "metric": "saved_restarts",
     "minimum": 2
+  },
+  "GAME47": {
+    "title": "Restore room state",
+    "scope": "A resumed room restores the vocabulary, inventory, scene and event state from the selected slot. Toro's extended stay transfers only the six save files between processes.",
+    "source": "src/gameplay/room_save_owners.cpp",
+    "function": "RoomSaveOwners::Restore",
+    "expression": "talk.vocabulary() = std::move(staged_words);",
+    "test": "game-toro-earned-stay",
+    "program": "post-profile-tests.exe",
+    "metric": "slot_transfers",
+    "minimum": 24
   }
 }
