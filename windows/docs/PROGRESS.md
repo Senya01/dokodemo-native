@@ -2001,3 +2001,7 @@ Each test keeps outcomes from the same completed runs used for the procedure map
 ## One square per two-way decision
 
 The Branches section follows the same script order as Companion programs. A green square has run both ways and amber has run one way. The other colors distinguish unseen decisions in a loaded procedure and decisions outside the conversation runner. Use the arrow keys to select a square. Show procedure moves to the owning routine, and Show conditions returns to its first conditional. Filtered procedures restore the full view when needed. This section stays hidden when the evidence is stale.
+
+## Conditional outcomes in the README
+
+The last row of the README map uses the same order, colors and recorded outcomes as the interactive Branches section. The first fraction counts sites tested both ways. The second counts individual outcomes, so a site visited one way contributes one and a site visited both ways contributes two. The denominator includes conditional jumps outside the conversation runner. This measure is separate from the implementation and Windows requirement percentages.

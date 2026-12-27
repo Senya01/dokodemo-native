@@ -3332,7 +3332,7 @@ class DialogueTests(unittest.TestCase):
         states = procedure_states("".join(f"{n:07x}" for n in (
             1026 | (2 << 12) | (1 << 22), 1026 | (1 << 12) | (1 << 25) | (2 << 26), 1026, 2)))
         self.assertEqual(states, "ABC-")
-        for group, size in (("question", 5), ("procedure", 4)):
+        for group, size in (("question", 5), ("procedure", 4), ("decision", 4)):
             grid = dict(Toro=states*300, Robo="B"*530, Usagi="A"*499, Inu="C"*375, Kaeru="-"*478)
             tags = []
             bottom = dense_panels(tags, 14, 30, 902, 9, grid, dict.fromkeys(states, ("#fff", "cells")), size, group)
@@ -3349,6 +3349,19 @@ class DialogueTests(unittest.TestCase):
                     self.assertNotIn((left, y), seen)
                     seen.add((left, y))
             self.assertEqual(len(seen), sum(map(len, grid.values())))
+
+    def test_readme_distinguishes_two_way_partial_and_unseen_decisions(self):
+        from render_native_status_images import decision_states, dense_panels
+        states = decision_states("ABC-", ["13", "02", "0", "00"])
+        self.assertEqual(states, "BACBC--")
+        with self.assertRaises(ValueError):
+            decision_states("A-", ["0", "1"])
+        with self.assertRaises(ValueError):
+            decision_states("AA", ["0"])
+        svg = []
+        dense_panels(svg, 14, 30, 902, 9, {"Toro": states}, dict.fromkeys(states, ("#fff", "cells")),
+                     4, "decision")
+        self.assertIn(">1/7<", "".join(svg))
 
     def test_flag_path_requires_taken_and_untaken_helper_edges(self):
         from test_room_text import guard_decisions

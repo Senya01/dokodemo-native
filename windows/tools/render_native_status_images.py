@@ -104,7 +104,8 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        reached = sum(v in "ABC" for v in cells) if kind == "question" else sum(v in "AB" for v in cells)
+        accepted = {"question": "ABC", "procedure": "AB", "decision": "A"}[kind]
+        reached = sum(v in accepted for v in cells)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
                     text(left+panel-padding, top+16, f"{reached:,}/{len(cells):,}", 11, "#d0e0ec", end=True)))
         # Every stroke is one square. Group by color to keep GitHub's image small.
@@ -134,6 +135,17 @@ def procedure_states(packed, digits=7):
         size, hits = value & 1023, value >> 12 & 1023
         stages.append("A" if hits == size else "B" if hits else "C" if value & 1024 else "-")
     return "".join(stages)
+
+
+def decision_states(procedures, outcomes):
+    """The same ordinal and palette as the offline conditional jump map."""
+    states = []
+    for proc, row in zip(procedures, outcomes, strict=True):
+        if proc == "-" and row.strip("0"):
+            raise ValueError("Conditional outcome outside the program")
+        stages = {"0": "-" if proc == "-" else "C", "1": "B", "2": "B", "3": "A"}
+        states.extend(stages[digit] for digit in row)
+    return "".join(states)
 
 
 def map_svg(data: dict) -> str:
@@ -307,6 +319,15 @@ def map_svg(data: dict) -> str:
         bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 4, "procedure")
         svg.append(text(margin, bottom+10, "Each square combines commands from verified visits. A single visit may take only one branch.", 12, "#aec6db"))
         bottom += 19
+        if all("conditionals" in row for row in programs.values()):
+            palette = {"A": ("#39b873", "Both paths"), "B": ("#efbe60", "One path"),
+                       "C": ("#8090a1", "Unseen"), "-": ("#344152", "Outside this runner")}
+            tested = 2*total("both") + total("jump_only") + total("fall_only")
+            label = (f'Conditional jumps    {total("both"):,}/{total("conditionals"):,} tested both ways'
+                     f'    ·    {tested:,}/{2*total("conditionals"):,} outcomes')
+            top = section(bottom+18, label, palette.values())
+            decisions = {actor: decision_states(grid[actor], packed[actor]["decisions"]) for actor in grid}
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, decisions, palette, 4, "decision")
     height = bottom + margin - gap
     return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
             f"viewBox='0 0 {width} {height}' role='img' aria-label='Native port map'>\n"
