@@ -77,6 +77,7 @@ def visitors(room, package, root, previous, actor):
     require(sum(line.startswith(f"Guest report actor {actor} ".encode()) for line in report) == 1,
             "Missing saved guest reply")
     print(f"Verified actor {actor} discussed a visitor and returned to the room", flush=True)
+    exchange = saved
     for visit in (2, 3, 4):
         saved, repeat = launch(f"repeat-{visit}", saved, "visitor-again")
         marker = f"Follow-up visit actor {actor} row 601 count {visit} ".encode()
@@ -85,6 +86,15 @@ def visitors(room, package, root, previous, actor):
     require(sum(line.startswith(f"Frequent guest actor {actor} ".encode()) for line in frequent) == 1,
             "Missing a new question after the fourth visit")
     print(f"Verified actor {actor} saved an answer after four visits", flush=True)
+    # The local exchange branches from the same first-visit report.
+    entered, composed = launch("visitor-template", exchange, "visitor-template")
+    answered, confirmed = launch("visitor-reply", entered, "visitor-reply")
+    _, delivered = launch("visitor-delivery", answered, "visitor-template")
+    for record, marker in ((composed, f"Guest template actor {actor} row 601 visit 2 "),
+                           (confirmed, f"Guest reply actor {actor} row 601 visit 2 "),
+                           (delivered, f"Guest template actor {actor} row 601 visit 3 ")):
+        require(sum(line.startswith(marker.encode()) for line in record) == 1, "Missing guest exchange")
+    print(f"Verified actor {actor} delivered the answer across three saves", flush=True)
 
 
 def main():

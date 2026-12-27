@@ -351,7 +351,132 @@ int CheckReturningVisit(ResumeDayRoom& run,const std::filesystem::path& game,
     return 0;
 }
 
-int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem::path& input,bool select,bool returning=false) {
+// Second visit, ordinary report, third visit. Each phase starts in a new
+// process with the six files from the preceding System save.
+std::string GuestAdjective() { return "\x92\x6d\x82\xc1\x82\xc4\x82\xe9"; }
+
+std::string GuestQuestion(bool kaeru=false) {
+    return "A\x82\xc1\x82\xc4\x81\x63\n"+GuestAdjective()+(kaeru?"\x83\x50\x83\x8d":"")+"\x81\x48";
+}
+
+void CheckTemplateCard(const dokodemo::gameplay::RoomSaveOwners& owners,unsigned phase) {
+    const auto& rows=owners.questions.children.at(0).children;
+    const auto& question=rows.at(0).children.at(0).children;
+    Require(rows.size()==20 && question.size()==7,"Lost guest question fields");
+    if(!phase) {
+        for(const auto& item:question)
+            Require(!item.word && item.text.empty(),"Guest question did not clear");
+        return;
+    }
+    const auto& guest=owners.dictionary.children.at(0).children.at(601).children.at(0).children;
+    Require((phase==1 || phase==2) && question[0].word==(phase==1?0x20200104u:0x20200112u) &&
+            question[1].word==0x20000259 && question[2].word==(guest.at(5).word|0x10000000u) &&
+            question[3].text=="A" && !question[4].word && question[5].text==GuestAdjective() &&
+            (phase==1?!question[6].word:question[6].text==GuestAdjective()),
+            "Guest exchange did not preserve the subject, question and reply");
+}
+
+void CheckTemplateNeighbors(const dokodemo::gameplay::RoomSaveOwners& before,
+                            const dokodemo::gameplay::RoomSaveOwners& after) {
+    for(unsigned i=1;i<20;++i)
+        Require(dokodemo::gameplay::EncodeKscSaveGraph(before.questions.children.at(0).children.at(i).children.at(0))==
+                dokodemo::gameplay::EncodeKscSaveGraph(after.questions.children.at(0).children.at(i).children.at(0)),
+                "Guest exchange changed an unrelated question");
+}
+
+int CheckGuestTemplate(ResumeDayRoom& run,const std::filesystem::path& game,
+                       unsigned actor,unsigned old,unsigned serial,unsigned visit,
+                       const dokodemo::gameplay::RoomSaveOwners& before) {
+    using namespace dokodemo::gameplay;
+    const bool compose=visit==2;
+    constexpr unsigned actions[]{2,3,2,3,1,2,1,2,2,2};
+    constexpr unsigned close[]{2,3,3,7,2,2,2};
+    constexpr unsigned compose_counts[]{2,3,3,3,7,4,3,2,2,2};
+    constexpr unsigned delivery_counts[]{2,4,3,7,2,2,2};
+    constexpr unsigned prompts[]{0xb19d,0xbc85,0xb0d2,0xbdd2,0xbaa9};
+    constexpr unsigned questions[]{0xb56d,0xc05c,0xb495,0xc1d1,0xbe8b};
+    constexpr unsigned deliveries[]{0xb65e,0xc158,0xb595,0xc2ce,0xbf7b};
+    Require(actor<5 && (compose || visit==3),"Unexpected question exchange");
+    CheckTemplateCard(before,compose?0:2);
+    unsigned answered=0,last=0,editors=0,updates=0,lines=0,shown=0,delivered=0;
+    run.Key(0x2000);
+    for(unsigned tick=1;tick<=10000;++tick) {
+        const auto view=run.room.conversation_snapshot();
+        if(view.boundary_pc) throw std::runtime_error("Template stopped at "+std::to_string(view.boundary_pc));
+        Require(view.serial==serial && view.argument==2,"Lost the template owner");
+        for(const auto& event:run.room.departure_events()) if(std::string_view(event.name)=="visitor-contact") ++updates;
+        if(view.message_revealed && view.message_pc!=last && !view.displayed_lines.empty()) {
+            last=view.message_pc;
+            ++lines;
+            if(last==(compose?prompts:questions)[actor]) {
+                Require(!shown && answered==(compose?6u:1u) && view.message==GuestQuestion()+"\n",
+                        "Wrong guest question or unexpected prompt order");
+                ++shown;
+            }
+            if(last==deliveries[actor]) {
+                const std::string quoted="\x81\x75"+GuestAdjective()+"\x81\x76";
+                Require(!compose && shown==1 && !delivered && answered==1 &&
+                        view.message.find(quoted)==0,"Guest did not receive the stored reply");
+                ++delivered;
+            }
+        }
+        if(view.word_entry_interactive) {
+            Require(compose && !editors++,"Unexpected guest subject editor");
+            const auto tap=[&](unsigned key){ run.Step(); run.Step(key); run.Step(); };
+            tap(0x10); tap(0x20); tap(0x20);
+            run.Rest(4);
+            tap(0x20);
+            tap(0x2000); run.Rest(4); tap(0x2000);
+            tap(0x8000); tap(0x8000);
+            Require(run.room.teaching_snapshot().written=="A","Unexpected guest question subject");
+            tap(0x8000);
+            continue;
+        }
+        if(view.option_count) {
+            Require(answered<(compose?std::size(actions):std::size(close)),"Extra option");
+            const unsigned choice=(compose?actions:close)[answered];
+            Require(view.option_count==(compose?compose_counts:delivery_counts)[answered] &&
+                    choice<=view.option_count,"Wrong guest exchange options");
+            if(compose && answered==4)
+                Require(view.displayed_options.at(0)=="\x16"+GuestAdjective()+"\x16\x81\x48",
+                        "The first preset did not ask about recognition");
+            for(unsigned n=1;n<choice;++n) run.Key(0x40);
+            run.Key(0x2000);
+            Require(run.room.conversation_snapshot().chosen_option==int(choice),"Wrong guest menu choice");
+            ++answered;
+            continue;
+        }
+        if(view.completed) break;
+        run.Step();
+    }
+    Require(run.room.conversation_snapshot().completed && updates==1 &&
+            answered==(compose?std::size(actions):std::size(close)) && shown==1 &&
+            delivered==!compose && editors==compose && lines==(compose?18u:22u)-(actor==0),
+            "Incomplete question exchange");
+    run.Until([&]{
+        const auto current=run.room.activity_snapshot();
+        return current.serial>old && current.started_command.has_value();
+    },"No activity after visit");
+    run.Save();
+    const auto fresh=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
+    const auto owners=RoomSaveOwners::FromActorGraph(fresh->actor);
+    CheckTemplateCard(owners,compose?1:0);
+    CheckTemplateNeighbors(before,owners);
+    const auto& guest=owners.dictionary.children.at(0).children.at(601).children.at(0).children;
+    Require(guest.at(0).word==0x20000524 && guest.at(20).word==0x20000000u+visit,
+            "Guest exchange did not update the visit count");
+    std::cout<<"Guest template actor "<<actor<<" row 601 visit "<<visit<<" choices "<<answered
+             <<" lines "<<lines<<" editors "<<editors<<" questions "<<shown<<" delivered "<<delivered
+             <<" pending "<<compose<<" other rows 19 saved 1\n";
+    return 0;
+}
+
+enum class GuestNotebookMode { read, select, repeat, exchange };
+
+int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem::path& input,GuestNotebookMode mode) {
+    const bool select=mode!=GuestNotebookMode::read;
+    const bool preset=mode==GuestNotebookMode::exchange;
+    const bool returning=preset || mode==GuestNotebookMode::repeat;
     using namespace dokodemo::gameplay;
     const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
     const auto actor=saved.profile.ReadProfile().actor;
@@ -369,6 +494,11 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
     clock[2]=repeat?6+2*repeat:6;
     clock[3]=12;
     ResumeDayRoom run(game,saved,clock);
+    if(preset) {
+        run.keyboard=std::make_unique<TitleRenderer>();
+        std::string error;
+        if(!run.keyboard->LoadSoftkey(game/"assets/game/title",error)) throw std::runtime_error(error);
+    }
     run.Start(day,day);
     const auto old=run.room.activity_snapshot().serial;
     const auto next=run.room.conversation_snapshot().serial+1;
@@ -394,6 +524,7 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
             run.Key(0x20);
             const auto other=run.room.notebook_snapshot();
             Require(other.list_ready && other.tab==2 && other.row==601,"Wrong visitor after sorting");
+            if(preset) return CheckGuestTemplate(run,game,actor,old,next,repeat,owners);
             if(select) return CheckReturningVisit(run,game,owners,actor,old,next,player,repeat);
             run.Key(0x4000);
             continue;
@@ -458,6 +589,50 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
     std::cout<<"Sparse visitor list actor "<<actor<<" chose 699 cancelled -1 browsed 601"<<std::endl;
     std::cout<<"Visitor list actor "<<actor<<" row 601 tabs 2 opened "<<open<<" feedback "<<feedback
              <<" resumed "<<resume<<" player "<<again<<" unchanged cards 100 ASC "<<command<<std::endl;
+    return 0;
+}
+
+int CheckGuestReply(const std::filesystem::path& game, const std::filesystem::path& input) {
+    using namespace dokodemo::gameplay;
+    const auto request=ReadRetailSlot(input);
+    const auto saved=DecodeTestSlot(request);
+    const auto actor=saved->profile.ReadProfile().actor;
+    Require(actor>=0 && actor<=4,"Invalid visitor profile");
+    auto run=std::make_unique<ContinuousRoom>(game,*saved,saved->profile.SavedAt());
+    run->keyboard=std::make_unique<TitleRenderer>();
+    std::string error;
+    Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing SOFTKEY for guest follow-up");
+    run->Start(1,1);
+    run->Until([&]{return run->room.activity_snapshot().remaining_ticks>3;},"No activity after visit",6400);
+    run->rng.ApplyInitializerTimeT32(20014,1,"Ordinary follow-up after the second visit");
+    const auto initial=RoomSaveOwners::FromActorGraph(saved->actor);
+
+    const auto& guest=initial.dictionary.children.at(0).children.at(601).children.at(0).children;
+    Require(guest.at(20).word==0x20000002,"No saved second visit");
+    CheckTemplateCard(initial,1);
+    std::vector<std::pair<unsigned,std::string>> lines;
+    const auto first=run->Contact(false,false,{},&lines);
+    constexpr unsigned gateway[]{0x10b3d,0x1168f,0x10a85,0x11902,0x114f3};
+    constexpr unsigned prompt[]{0xb4c8,0xbfbb,0xb3f3,0xc12a,0xbde0};
+    constexpr unsigned reply[]{0xb53b,0xc029,0xb463,0xc19e,0xbe56};
+    const auto question=std::find_if(lines.begin(),lines.end(),[&](const auto& pair) {
+        return pair.first==prompt[actor] && pair.second==GuestQuestion(actor==4);
+    });
+    const auto answer=std::find_if(question,lines.end(),[&](const auto& pair) {
+        return pair.first==reply[actor] && pair.second.find("\x16"+GuestAdjective()+"\x16\n")==0;
+    });
+    Require(first.topic==gateway[actor] && first.answers==3 && !first.editors &&
+            lines.size()==11 && answer!=lines.end(),"Missing question or answer about the guest");
+    run->Save();
+    const auto fresh=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
+    const auto owners=RoomSaveOwners::FromActorGraph(fresh->actor);
+    const auto& card=owners.dictionary.children.at(0).children.at(601).children.at(0).children;
+    CheckTemplateCard(owners,2);
+    CheckTemplateNeighbors(initial,owners);
+    Require(card.at(0).word==0x20000124 && card.at(20).word==guest[20].word,
+            "Answer delivery changed the visit count");
+    std::cout<<"Guest reply actor "<<actor<<" row 601 visit 2 lines "<<lines.size()
+             <<" answers "<<first.answers<<" confirmed 1 other rows 19 saved 1\n";
     return 0;
 }
 

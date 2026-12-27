@@ -703,7 +703,8 @@ def visitor_measurements(name, output):
         ("Question actor ", "Question slot actor ", "Timed introduction ", "First visitor ",
          "Name conflict ", "Visitor retry ", "Restored guest ", "Verified actor ",
          "Visitor list ", "Sparse visitor list ", "Second visit ", "Guest question ",
-         "Loaded visitor question ", "Guest report ", "Follow-up visit ", "Frequent guest ")))
+         "Loaded visitor question ", "Guest report ", "Follow-up visit ", "Frequent guest ",
+         "Guest template ", "Guest reply ")))
     for visit, count in enumerate((4, 1)):
         if visit:
             wait = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
@@ -772,15 +773,26 @@ def visitor_measurements(name, output):
             f"lines {report_lines} replies 3 saved 1 other rows 19" and
             next(log, "") == f"Verified actor {actor} saved an answer after four visits",
             f"Missing follow-up question or saved answer in {name}")
+    composed, delivered = (17, 21) if actor == 0 else (18, 22)
+    require(next(log, "") == f"Guest template actor {actor} row 601 visit 2 choices 10 lines {composed} "
+            "editors 1 questions 1 delivered 0 pending 1 other rows 19 saved 1" and
+            next(log, "") == f"Guest reply actor {actor} row 601 visit 2 lines 11 answers 3 confirmed 1 "
+            "other rows 19 saved 1" and
+            next(log, "") == f"Guest template actor {actor} row 601 visit 3 choices 7 lines {delivered} "
+            "editors 0 questions 1 delivered 1 pending 0 other rows 19 saved 1" and
+            next(log, "") == f"Verified actor {actor} delivered the answer across three saves",
+            f"Missing template question, owner reply or guest delivery in {name}")
     require(next(log, None) is None, f"Unexpected extra visitor event in {name}")
     return {"registrations": 4, "birthday_dates": 1, "other_replies": 2, "visitor_choices": 31,
             "visitor_lines": lines+int(free[1]), "name_mentions": mentions+int(free[2]),
             "resumed_ticks": waiting+int(free[3]), "automatic_questions": 1, "guest_question_mask": flag,
-            "counted_contacts": 8, "name_retries": 3, "unchanged_cards_after_retry": 300,
+            "counted_contacts": 10, "name_retries": 3, "unchanged_cards_after_retry": 300,
             "guest_reports": 1, "report_lines": 17, "report_answers": 4, "report_contacts": 2,
             "follow_visits": 3, "follow_lines": repeat_lines, "follow_choices": 21, "follow_wait": repeat_wait,
             "fourth_category": frequent, "fourth_lines": report_lines, "fourth_answers": 3,
-            "system_saves": 15, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 2,
+            "template_visits": 2, "template_choices": 20, "template_lines": composed+11+delivered,
+            "template_replies": 1, "template_deliveries": 1, "template_neighbors": 57,
+            "system_saves": 18, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 2,
             "second_visits": 1, "second_choices": 7, "second_lines": int(second[1]),
             "second_mentions": int(second[2]), "second_wait_ticks": int(second[3]), "cards_checked_after_visit": 100,
             "sparse_selections": 1, "unchanged_cards_after_cancel": 100}

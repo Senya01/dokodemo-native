@@ -7,7 +7,8 @@ from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
 from package_room_secondary_topics import project_secondary_topics
 from package_room_activity_event import event_targets
-from package_room_common_topic import common_topic_exclusions, phrase_entries, project_common_topic, table
+from package_room_common_topic import (common_topic_exclusions, phrase_entries, project_common_topic,
+                                       table, visitor_question_phrases)
 from package_room_trait_topic import project_trait_topic
 from package_room_teaching_category import project_teaching_category
 from package_room_word_reuse import project_word_reuse
@@ -110,13 +111,10 @@ def room_activity_topic_media(root):
     blocks, strings = project_topic_bodies(data, rows)
     predicates={}
     phrase_lists={}
-    # CF9D and D1A6 use CT2B0C[i][0] for four suggested question endings.
-    _,endings=table(data,h.constant_start,0x2b0c)
-    require(len(endings)==5 and all(x>>16==0xb003 for x in endings),"Invalid question ending groups")
-    first=[table(data,h.constant_start,ref&0xffff)[1][0] for ref in endings]
-    require(all(x>>28==5 for x in first[:4]) and first[4]==0,"Invalid question ending labels")
-    phrase_lists[0x2b0c]=struct.pack("<5I",0x90000004,*first[:4])
-    for word in first[:4]:
+    # CF9D and D1A6 read column 0. D384 also needs columns 1 and 2.
+    prompts = visitor_question_phrases(data, h, 0x2b0c)
+    phrase_lists[0x2b0c] = struct.pack(f"<{1+len(prompts)}I", 0x90000000 | len(prompts), *prompts)
+    for word in prompts:
         offset=word&0x0fffffff
         pos=h.pool_start+offset
         strings[offset]=data[pos:data.index(0,pos,h.pool_end)]

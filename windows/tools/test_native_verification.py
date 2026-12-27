@@ -89,15 +89,23 @@ class JournalTests(unittest.TestCase):
                   "Follow-up visit actor 0 row 601 count 3 choices 7 lines 15 mentions 4 replies 1 updates 1 resumed 3671 cards 100 ASC 371",
                   "Follow-up visit actor 0 row 601 count 4 choices 7 lines 15 mentions 4 replies 1 updates 1 resumed 3671 cards 100 ASC 371",
                   "Frequent guest actor 0 row 601 visits 4 category 524288 lines 11 replies 3 saved 1 other rows 19",
-                  "Verified actor 0 saved an answer after four visits"]
+                  "Verified actor 0 saved an answer after four visits",
+                  "Guest template actor 0 row 601 visit 2 choices 10 lines 17 editors 1 questions 1 delivered 0 pending 1 other rows 19 saved 1",
+                  "Guest reply actor 0 row 601 visit 2 lines 11 answers 3 confirmed 1 other rows 19 saved 1",
+                  "Guest template actor 0 row 601 visit 3 choices 7 lines 21 editors 0 questions 1 delivered 1 pending 0 other rows 19 saved 1",
+                  "Verified actor 0 delivered the answer across three saves"]
         log, name = "\n".join(lines), "game-toro-visitors"
         result = measurements(name, log)
         self.assertEqual((result["registrations"], result["visitor_choices"], result["name_mentions"]), (4, 31, 20))
-        self.assertEqual((result["visitor_lines"], result["resumed_ticks"], result["system_saves"]), (81, 14669, 15))
+        self.assertEqual((result["visitor_lines"], result["resumed_ticks"], result["system_saves"]), (81, 14669, 18))
         self.assertEqual((result["guest_reports"], result["report_contacts"], result["report_answers"]), (1, 2, 4))
         self.assertEqual((result["automatic_questions"], result["guest_question_mask"]), (1, 8))
         self.assertEqual((result["second_visits"], result["second_mentions"], result["second_choices"]), (1, 3, 7))
-        self.assertEqual((result["second_wait_ticks"], result["counted_contacts"]), (3671, 8))
+        self.assertEqual((result["second_wait_ticks"], result["counted_contacts"]), (3671, 10))
+        self.assertEqual((result["template_visits"], result["template_choices"], result["template_lines"]),
+                         (2, 20, 49))
+        self.assertEqual((result["template_replies"], result["template_deliveries"],
+                          result["template_neighbors"], result["counted_contacts"]), (1, 1, 57, 10))
         self.assertEqual((result["follow_visits"], result["follow_lines"], result["follow_choices"]), (3, 45, 21))
         self.assertEqual((result["fourth_category"], result["fourth_answers"]), (524288, 3))
         self.assertEqual((result["list_cancellations"], result["unchanged_cards_after_cancel"]), (1, 100))
@@ -118,7 +126,10 @@ class JournalTests(unittest.TestCase):
                          ("flags 3364 to 292", "flags 3364 to 3364"), ("contacts 2 save 1", "contacts 1 save 1"),
                          ("cleared 7", "cleared 0"), ("messages 17", "messages 0"), ("Loaded visitor question", ""),
                          ("count 3 choices", "count 4 choices"), ("visits 4 category", "visits 3 category"),
-                         (lines[-3], ""), (lines[-2], lines[-2]+"\n"+lines[-2]), ("category 524288", "category 65536"),
+                         (lines[-7], ""), (lines[-6], lines[-6]+"\n"+lines[-6]),
+                         (lines[-3], ""), (lines[-2], lines[-2]+"\n"+lines[-2]), (lines[-4], lines[-2]),
+                         ("questions 1 delivered 0", "questions 0 delivered 0"), ("confirmed 1", "confirmed 0"),
+                         ("delivered 1 pending 0", "delivered 1 pending 1"), ("category 524288", "category 65536"),
                          ("other rows 19", "other rows 18"), ("lines 11 replies 3", "lines 11 replies 2"),
                          ("automatic choices 7", "automatic choices 6"), ("resumed 3653", "resumed 0"),
                          (lines[10], lines[10]+"\n"+lines[10]), (lines[-1], ""), (lines[-1], lines[8])):

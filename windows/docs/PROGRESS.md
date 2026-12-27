@@ -668,3 +668,15 @@ After rebuilding the game media, run `ctest -C Release -R 'invitation-answers$|r
 ## Open coverage
 
 Continuous routes across all characters and optional branches remain unverified. Some special branches remain open. Physical controller input, peer compatibility with a PSP and byte-accurate matching outside individually recorded checks remain unverified. The [Windows build guide](../README.md) describes the checks available with locally prepared media.
+
+### Passing a guest question to the player
+
+The Guest test follows a second branch after the first visit and its report.
+A returning guest enters a subject and selects the first preset ending.
+The next process loads those six save files and lets the player answer.
+On the third visit the guest hears the same question and the recorded response
+before the list of actions opens. That delivery clears the seven fields of the
+pending card. Each save preserves the other 19 cards.
+
+Run the five `visitors$` checks with the rebuilt media and silent test settings.
+The exchanges are local. Network visits remain unverified.

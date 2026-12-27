@@ -915,6 +915,19 @@ def visitor_filters(data, h, species):
     return filters if species == "NEKO" else filters | {base+0x49, base+0x50}
 
 
+def visitor_question_phrases(data, h, key):
+    """Keep the editor's four endings followed by the two replies for each of five rows."""
+    _, groups = table(data, h.constant_start, key)
+    require(len(groups) == 5 and all(ref >> 16 == 0xb003 for ref in groups),
+            "Invalid question ending groups")
+    rows = [table(data, h.constant_start, ref & 0xffff)[1] for ref in groups]
+    require(all(len(row) == 3 for row in rows) and rows[4][0] == 0,
+            "Invalid visitor question layout")
+    words = tuple(row[0] for row in rows[:4]) + tuple(reply for row in rows for reply in row[1:])
+    require(all(word >> 28 == 5 for word in words), "Invalid visitor question text reference")
+    return words
+
+
 def introduction_wait(data, h, root):
     """Resolve the timed local introduction from the selected actor's dispatcher."""
     code = data[28:h.pool_start]
@@ -1109,6 +1122,26 @@ def introduction_wait(data, h, root):
     first.update({report, select, answer, call(answer+0x5a), general, call(general+0xb8, 3),
                   confirm, call(confirm+0x47), call(confirm+0x4e), call(general+0xc6),
                   call(general+0xce), call(general+0xd3, 1), call(general+0x159, 1)})
+
+    # A returning visitor can leave a question for the player. D479 matches
+    # the saved ending, D384 asks for the reply, and D568 delivers it on a
+    # later visit before the script releases the question row.
+    compose = call(returning+0x25a, 2)
+    editor = call(compose+0x6c, 3)
+    custom, deliver = call(answer+0x135, 2), call(answer+0x75, 2)
+    prompt = call(custom+0xd7, 6)
+    presets = variable(editor+0x18f, 0x99)
+    require(answer == ask == call(repeat+0x28, 3) and prompt == editor+0x36d
+            and variable(custom+0x89, 0x99) == variable(prompt+0xa, 0x99)
+            == variable(prompt+0x18, 0x99) == presets
+            and call(prompt+0x52, 3) == call(name+0x14, 3)
+            and call(prompt+0x81, 3) == call(prompt+0xe3, 3)
+            and call(custom+0x35, 1) == call(custom+0x73, 1) == call(deliver+0x42, 1) == display
+            and call(deliver+0x9c, 1) == call(general+0x159, 1),
+            f"{species} unexpected visitor question or reply")
+    first.update({custom, prompt, deliver, call(prompt+0x29, 2), call(prompt+0x81, 3),
+                  call(prompt+0xba), call(prompt+0xc1, 1), call(prompt+0xca), call(prompt+0xd1, 1),
+                  call(deliver+0x5e, 3), call(deliver+0x72), call(deliver+0x86), call(deliver+0x94, 2)})
     # After the fourth visit the guest may leave another question. The
     # script chooses a trait or a preference, checks whether this combination
     # is already pending, and stores the result in the twenty live rows.

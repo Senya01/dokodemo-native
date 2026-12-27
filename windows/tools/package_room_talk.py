@@ -12,7 +12,8 @@ from ksc_format import parse_code, parse_header
 from package_room_teaching_category import category_entries, location_lesson_entries, prompted_lesson_entries
 from package_room_common_topic import (GIFT_SOURCES, collect_named_contacts, gift_entries, introduction_wait, named_contact_labels,
                                        robo_hour_callbacks, script_text_fallback,
-                                       room_invitation, room_sleep_check, rumor_callbacks, table, visitor_replies)
+                                       room_invitation, room_sleep_check, rumor_callbacks, table,
+                                       visitor_question_phrases, visitor_replies)
 
 
 def project_toro_intro(bits, boot):
@@ -381,11 +382,8 @@ def exchange_entries(bits, h, species):
                 0x20000001,0x20000000,0,0x20000003,0x20000000,0,0x20000005,0x20000000,0),
             "Invalid prepared question filters")
     key = index(presets+5,0x99)
-    groups = table(bits,h.constant_start,key)[1]
-    require(len(groups)==5 and all(x>>16==0xb003 for x in groups), "Invalid question ending groups")
-    endings = [table(bits,h.constant_start,ref&0xffff)[1][0] for ref in groups]
-    require(all(x>>28==5 for x in endings[:4]) and endings[4]==0, "Invalid question ending labels")
-    return entries, {names:[word & 0xfffffff for word in labels]}, {key:[v&0xfffffff for v in endings[:4]]}
+    prompts = visitor_question_phrases(bits, h, key)
+    return entries, {names:[word & 0xfffffff for word in labels]}, {key:[v&0xfffffff for v in prompts]}
 
 
 def named_room_blocks(bits, instructions, entries):

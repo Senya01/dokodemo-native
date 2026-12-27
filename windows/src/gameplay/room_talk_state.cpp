@@ -2443,7 +2443,11 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         Require(argc==3 && args[1].kind==Kind::string && args[2].kind==Kind::integer,
                 "Invalid word keyboard arguments");
         if(args[2].data!=2 || !ordinary_ || pc_!=readings[actor_number_].keyboard_return) {
-            const bool question=friends_introduction_ && (pc_==intro.subject+0x14 || pc_==intro.editor+0x15f);
+            // The third reply in D384 opens the same two-string editor. On
+            // cancellation the script sees an empty answer and asks again.
+            const bool reply=(friends_introduction_ || guest_follow_up_) && pc_==intro.editor+0x3c4;
+            const bool question=reply || (friends_introduction_ &&
+                (pc_==intro.subject+0x14 || pc_==intro.editor+0x15f));
             const bool visitor=introduction_phase_==IntroductionPhase::identity && pc_==intro.EnterName()+0x19;
             const bool suffix=actor_number_==0 && ordinary_ && pc_==0x74784 && args[2].data==1;
             Require(args[1].text.empty() && (suffix || (visitor && args[2].data==1) ||
@@ -3454,9 +3458,22 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if(scheduled_room_event_==0 && actor_number_==3 && array.kind==Kind::constant_ref &&
                     (array.data==0x95f7 || array.data==0x95ff) && index.kind==Kind::integer)
                 stack_.push_back({Kind::code,int(procedure_lists_.at(array.data).at(index.data))});
-            else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.presets) {
-                const unsigned label=phrase_lists_.at(intro.presets).at(index.data);
-                auto row=std::make_shared<std::vector<Value>>(1,Value{Kind::string,0,pool_.at(label)});
+            else if((friends_introduction_ || guest_follow_up_) && array.kind==Kind::constant_ref &&
+                    array.data==intro.presets) {
+                // CT2B0C stores four suggested endings and a fifth row for a
+                // typed ending. Each row has two replies, including row 4.
+                const auto& phrases=phrase_lists_.at(intro.presets);
+                const bool labels_only=phrases.size()==4; // Older introduction packages.
+                Require(index.kind==Kind::integer && index.data>=0 && index.data<5 &&
+                        (phrases.size()==14 || (labels_only && friends_introduction_ && index.data<4)),
+                        "Invalid visitor question preset");
+                auto row=std::make_shared<std::vector<Value>>(labels_only ? 1 : 3);
+                if(index.data<4) row->at(0)={Kind::string,0,pool_.at(phrases.at(index.data))};
+                if(!labels_only) {
+                    const unsigned first=4+2*unsigned(index.data);
+                    row->at(1)={Kind::string,0,pool_.at(phrases.at(first))};
+                    row->at(2)={Kind::string,0,pool_.at(phrases.at(first+1))};
+                }
                 stack_.push_back({Kind::array,0,{},0,std::move(row)});
             }
             else if(array.kind==Kind::global_ref && global_arrays_.count(array.data) && index.kind==Kind::integer)
