@@ -2101,6 +2101,7 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_curve_test.inc"
 #include "scene_layers_test.inc"
 #include "room_calendar_diary_test.inc"
+#include "room_card_diary_test.inc"
 #include "room_menu_matrix_test.inc"
 #include "room_diary_pages_test.inc"
 
@@ -2111,6 +2112,8 @@ int main(int argc, char **argv) try {
         return RoomMenuMatrixTests(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--calendar-diary")
         { CalendarDiaryTests(argv[1]); return 0; }
+    if(argc==3 && std::string_view(argv[2])=="--card-diary")
+        { CardDiaryTests(argv[1]); return 0; }
     if(argc==3 && std::string_view(argv[2])=="--scene-layers")
         return scene_layers::Verify(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--room-curves")

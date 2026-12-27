@@ -135,6 +135,26 @@ std::optional<unsigned> RoomMessages::SelectCalendarDiary(unsigned bcd_date, con
     return id;
 }
 
+bool RoomMessages::RememberCardMeeting(const KscSaveValue& peer, recovered::RngNativeOwner& rng) {
+    // 8C401..8C432 submits the player, nickname and actor to GAME50. The
+    // native card exchange already owns the same peer's fields 1, 21 and 22.
+    if(peer.word!=0x9000001e || peer.children.size()!=30) return false;
+    const auto& player=peer.children[1];
+    const auto& nickname=peer.children[21];
+    const unsigned actor=peer.children[22].word;
+    if(actor<integer || actor>=integer+5 || player.text.empty() || nickname.text.empty()) return false;
+
+    // 8D14F..8D179 draws a participant then advances past self. On a
+    // two-participant link both results refer to the one other card.
+    rng.NextC3234();
+    // A083 preserves an earlier encounter on 0..6. Tagged actor zero is present.
+    if(fields_[4].word && rng.NextC3234()%10<=6) return false;
+    fields_[4]={actor,{},{}};
+    fields_[5]={string,player.text,{}};
+    fields_[6]={string,nickname.text,{}};
+    return true;
+}
+
 bool RoomMessages::RecordScheduledDiary(unsigned descriptor, std::string_view source, unsigned priority,
                                         const DiaryContext& context) {
     // A519/A4D2 already selected this descriptor. Use A202 for substitutions

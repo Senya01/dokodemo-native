@@ -164,7 +164,8 @@ bool RoomVocabulary::Load(const std::filesystem::path& dir, const AcceptedProfil
         next.friend_tails_.resize(100);
         auto& player=next.friend_tails_.front();
         player[21-19]=TextValue(profile.nickname.text());
-        player[22-19].word=Integer(0);
+        // 19AA (19BF for USAGI, INU and KAERU) writes the actor literal.
+        player[22-19].word=Integer(int(profile.actor));
         player[23-19].word=Integer(int(profile.packed_birthday));
         player[24-19].word=Integer(profile.blood);
         player[25-19]=TextValue(profile.phone.text());
@@ -343,6 +344,9 @@ RoomVocabulary RoomVocabulary::WithSaveTables(const KscSaveValue& dictionary,con
     auto next=*this;
     const auto& saved=TableFields(dictionary,700);
     for(unsigned id=0;id<saved.size();++id) next.RestoreDictionaryRow(id,saved[id]);
+    // Both cold and resumed room scripts join at 18F9/190E. Reapply the
+    // profile actor to our own card, leaving every received card untouched.
+    next.friend_tails_.front()[22-19]=friend_tails_.front()[22-19];
     const auto& table=TableFields(questions,question_slots);
     for(unsigned i=0;i<question_slots;++i) {
         const auto& fields=TableFields(table[i],7);

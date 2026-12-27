@@ -1596,6 +1596,26 @@ def measurements(name, output):
         return calendar_descriptors(output)
     if name.endswith("-diary-evening"):
         return evening_diary(name, output)
+    if name == "game-card-diary":
+        records = [line for line in output.splitlines() if line.startswith("Card diaries ")]
+        require(records == ["Card diaries actors 5 pairs 25 retained 175 replaced 75"],
+                "Incomplete companion-pair diary and repeat meeting outcomes")
+        return {"actors": 5, "pairs": 25, "retained": 175, "replaced": 75}
+    if name == "game-peer-card":
+        peer_rows = [line for line in output.splitlines() if line.startswith("cold_card ")]
+        require(len(peer_rows) == 2, "Missing independent friend card reads")
+        swaps = []
+        for line, (own, peer) in zip(peer_rows, (("HANA", "SORA"), ("SORA", "HANA"))):
+            values = re.fullmatch(rf"cold_card own={own} peer={peer} sent=([0-9a-f]{{64}}) received=([0-9a-f]{{64}})", line)
+            require(values and values[1] != values[2], "Invalid friend card identities")
+            swaps.append(values.groups())
+        require(swaps[0] == swaps[1][::-1], "Card receipts are not reciprocal")
+        diary = [line for line in output.splitlines() if line.startswith("cold_meeting ")]
+        require(diary == [f"cold_meeting actor=0 row=601 owner={owner} nickname=matched" for owner in ("SORA", "HANA")],
+                "The saved diary fields do not match both cold cards")
+        require(output.splitlines().count("Source cancellation returned to the room with an empty notebook") == 1,
+                "Unverified meeting cancellation")
+        return {"local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1}
     if name == "game-diary-pages":
         return diary_measurements(output)
     if name == "game-room-memories":

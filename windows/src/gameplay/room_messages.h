@@ -28,6 +28,7 @@ public:
     bool LoadDiary(const std::filesystem::path& directory, unsigned actor, std::uint32_t packed_birthday,
                    const RoomVocabulary& words, std::string& error);
     std::optional<unsigned> SelectCalendarDiary(unsigned bcd_date, const DiaryContext& context);
+    bool RememberCardMeeting(const KscSaveValue& peer, recovered::RngNativeOwner& rng);
     bool RecordScheduledDiary(unsigned descriptor, std::string_view source, unsigned priority,
                               const DiaryContext& context);
     std::string_view DiaryText() const { return fields_[2].text; }

@@ -495,6 +495,29 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             measurements("game-inu-diary-evening", log)
 
+    def test_card_diary_checks_every_pair_and_the_repeat_threshold(self):
+        name = "game-card-diary"
+        good = "Card diaries actors 5 pairs 25 retained 175 replaced 75"
+        self.assertEqual(measurements(name, good)["pairs"], 25)
+        for bad in ("", good + "\n" + good, good.replace("25 ", "24 "), good.replace("175", "174"),
+                    good.replace("replaced 75", "replaced 76")):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
+    def test_cold_peer_diaries_belong_to_the_received_cards(self):
+        name = "game-peer-card"
+        one, two = "1" * 64, "2" * 64
+        log = "\n".join(("Source cancellation returned to the room with an empty notebook",
+                         "cold_meeting actor=0 row=601 owner=SORA nickname=matched",
+                         f"cold_card own=HANA peer=SORA sent={one} received={two}",
+                         "cold_meeting actor=0 row=601 owner=HANA nickname=matched",
+                         f"cold_card own=SORA peer=HANA sent={two} received={one}"))
+        self.assertEqual(measurements(name, log)["diary_fields"], 6)
+        for bad in (log[1:], log + "\n" + log, log.replace(one, two), log.replace("owner=HANA", "owner=SORA"),
+                    log.replace("601", "602"), log.replace("actor=0", "actor=1", 1), log.replace(one, "3" * 64, 1)):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_diary_layouts_and_caption_samples_belong_to_each_actor(self):
         samples = (
             (135, "72 58", "39747f019adaf392924ea12962824676862926b42fb3f6a2affdd46e36666834"),

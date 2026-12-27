@@ -431,6 +431,15 @@ void ReportMeetingInventory(const char* checkpoint,const dokodemo::gameplay::Ksc
     std::cout<<checkpoint<<" inventory="<<dokodemo::core::sha256_hex(bytes.data(),bytes.size())<<'\n';
 }
 
+void CheckMeetingDiary(const dokodemo::gameplay::RoomSaveOwners& state) {
+    const auto& card=state.dictionary.children.at(0).children.at(601).children.at(0).children;
+    const auto& note=state.diary_staging.children.at(0).children;
+    Require(note.size()==7 && note[4].word==0x20000000u && note[4].word==card.at(22).word &&
+            note[5].word==0x60000000u && note[5].text==card.at(1).text &&
+            note[6].word==0x60000000u && note[6].text==card.at(21).text,
+            "The meeting diary does not identify the received companion, owner and nickname");
+}
+
 void CheckMeetingCarry(const dokodemo::gameplay::RoomSaveOwners& before,
                        const dokodemo::gameplay::RoomSaveOwners& after,
                        dokodemo::gameplay::MeetingMode mode) {
@@ -705,6 +714,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     const auto replacement=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
     auto state=RoomSaveOwners::FromActorGraph(replacement.actor);
     if (linked) CheckMeetingCarry(owners,state,mode);
+    CheckMeetingDiary(state);
     const auto& taken=state.dictionary.children.at(0).children.at(601).children.at(0).children;
     Require(taken.size()==30 && taken.at(1).text==peer && !(taken.at(0).word&2) &&
             replacement.profile.ReadProfile().player.text()==player,"Own identity or peer receipt did not persist");
@@ -736,6 +746,7 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side) {
             sent.children.at(1).text==own && sent.children.at(25).text==phone &&
             received.children.at(1).text==peer && received.children.at(25).text==peer_phone &&
             !(received.children.at(0).word&2),"Saved friend card or own card differs");
+    CheckMeetingDiary(owners);
 
     const int day=int(owners.day_words[0].children.at(0).word&0x0fffffffu);
     ResumeDayRoom room(install,saved,saved.profile.SavedAt());
@@ -752,6 +763,7 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side) {
         const auto bytes=EncodeKscSaveGraph(card);
         return dokodemo::core::sha256_hex(bytes.data(),bytes.size());
     };
+    std::cout<<"cold_meeting actor=0 row=601 owner="<<peer<<" nickname=matched"<<"\n";
     std::cout<<"cold_card own="<<own<<" peer="<<peer<<" sent="<<hash(sent)<<" received="<<hash(received)<<'\n';
     return 0;
 }

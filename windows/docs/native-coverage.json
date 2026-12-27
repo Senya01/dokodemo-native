@@ -858,12 +858,14 @@
           "id": "meet-cards",
           "status": "basic",
           "title": "Card exchange",
-          "detail": "Both instances displayed the peer card in the notebook, wrote a protected save and opened it after cold loading.",
+          "detail": "Exchange cards, open them in the notebook and restore the meeting in both private slots. Diary text uses the actual pairing of companions.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_friends.cpp",
             "src/gameplay/room_record_exchange.cpp",
-            "src/gameplay/room_exchange_save.cpp"
+            "src/gameplay/room_exchange_save.cpp",
+            "src/gameplay/room_vocabulary.cpp",
+            "src/gameplay/room_messages.cpp"
           ]
         },
         {

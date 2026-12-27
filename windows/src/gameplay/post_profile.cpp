@@ -328,7 +328,8 @@ struct PostProfile::Data {
     unsigned meeting_result_ticks=0;
     bool meeting_received=false;
     MeetingMode meeting_mode=MeetingMode::cards;
-    void UpdateMeeting(MeetingPlace request,std::uint32_t buttons,std::uint32_t minute);
+    void UpdateMeeting(MeetingPlace request,std::uint32_t buttons,std::uint32_t minute,
+                       recovered::RngNativeOwner* rng);
     void UpdateShiritori(MeetingPlace request);
     void FinishMeeting(bool cancelled);
     RoomOptions options;
@@ -775,7 +776,8 @@ void PostProfile::BindScriptModuleReader(RoomTalkState::ScriptModuleReader reade
     data_->talk.BindScriptModuleReader(data_->module_reader);
 }
 
-void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons,std::uint32_t minute) {
+void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons,std::uint32_t minute,
+                                      recovered::RngNativeOwner* rng) {
     if (!active_meeting) {
         active_meeting=request;
         meeting_mode=request.mode;
@@ -818,6 +820,13 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         DepartureEvent("meeting-open",{{"mode",int(request.mode)},{"venue",int(request.venue)}});
     }
     const auto state=record_exchange->Poll();
+    if(state==RecordExchangeState::complete && request.mode==MeetingMode::cards) {
+        // 8D195 precedes the common contact cleanup. The peers have both
+        // approved the exchange and the vocabulary owns the received row.
+        const auto row=record_exchange->received_row();
+        if(!row || !rng) throw std::logic_error("Missing completed card exchange input");
+        topics.messages().RememberCardMeeting(talk.vocabulary().FriendCard(*row),*rng);
+    }
     if (state==RecordExchangeState::complete || state==RecordExchangeState::failed)
         FinishMeeting(false);
 }
@@ -1537,7 +1546,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 conversation.Boundary(boundary);
             else DepartureEvent("visitor-contact",{{"contacts",int(topics.total_contacts())}});
         }
-        if (const auto meeting=talk.meeting_request()) UpdateMeeting(*meeting,buttons,minute);
+        if (const auto meeting=talk.meeting_request()) UpdateMeeting(*meeting,buttons,minute,rng);
         if (talk.scheduled_room_event_active() && talk.answer_interactive() && !answer_was_ready)
             DepartureEvent("scheduled-room-choice", {{"count",int(talk.answer_options().size())}});
         if (conversation.snapshot().argument == 2 && talk.answer_interactive() &&

@@ -1002,15 +1002,17 @@
         },
         {
           "id": "peer-card",
-          "title": "Friend card, notebook and save",
+          "title": "Friend cards and diary records",
           "tiles": [
-            "meet-cards"
+            "meet-cards",
+            "words-diary"
           ],
-          "expect": "Two processes complete the exchange. Both received cards appear after each process restarts.",
+          "expect": "Complete a card exchange in two processes and reload both notebooks. Match the three saved diary fields to each received card. Check all 25 companion pairs and ten subsequent decisions per pair.",
           "tests": [
-            "game-peer-card"
+            "game-peer-card",
+            "game-card-diary"
           ],
-          "evidence": "Two local Windows processes exchanged cards and saved. After separate cold starts all 30 fields of the received cards matched and both cards opened in the notebook. Cancelling while waiting was checked separately."
+          "evidence": "Both local peers saved and reopened the 30 card fields and the three meeting fields. A separate check supplies all five sender cards to each recipient and validates diary selection after each exchange."
         },
         {
           "id": "peer-gift",
