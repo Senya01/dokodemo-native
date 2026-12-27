@@ -2252,6 +2252,13 @@ def measurements(name, output):
         return diary_measurements(output)
     if name == "game-room-memories":
         return archive_measurements(output)
+    if name == "game-title-clock":
+        lines = [s for s in output.splitlines() if s.startswith("Title clock ")]
+        require(lines == ["Title clock earlier/equal/later, 2 changes before validation, notices=4, "
+                          "text pixels=2528, declined=1, character selection=1, Continue=2, empty room=1, "
+                          "slot unchanged before entry"], "Missing title clock, blocked selection or cold Continue")
+        return {"clock_notices": 4, "changes_before_validation": 2, "text_pixels": 2528,
+                "cancelled_replacements": 1, "carousel_entries": 1, "continues": 2, "empty_rooms": 1}
     if name == "game-readoption":
         stages = (("empty", 2, 3, 3), ("mounted", 3, 2, 1), ("cold", 3, 2, 1),
                   ("replacement", 3, 2, 1), ("cancel", 3, 2, 1), ("apply", 3, 0, 0),

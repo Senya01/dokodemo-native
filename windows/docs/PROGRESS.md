@@ -1430,3 +1430,9 @@ GAME20 fields 8 and 9 now read that sender on adoption and restore. The room scr
 Run the five tests matching `-midnight-contact$`. Each starts with a new first-day System save. The first copy crosses into day two. The second keeps the same room and changes the day counter in memory to 12 to exercise the approach to the penultimate day. The test clock advances after Circle, while the companion is approaching and before the first topic. The machine clock is unchanged.
 
 The accepted conversation keeps its original day until it finishes. Its return registers the calendar change before the 60-tick wait for the next activity. The penultimate event runs once and gives back control. A fresh Circle then starts a second conversation before a new activity. Ten crossings yielded ten diary timer resets, five scheduled returns and 28 answers to those scheduled questions. Each test reopens both saves and checks that the reset and scheduled scene do not run again. The ordinary morning and sleep tests use their own saves.
+
+## Continue with a save from a later time
+
+The title compares the clock when the second slot read completes. An earlier time or the same timestamp leaves both menu rows available. Choosing Continue opens a five-line notice from BOOT. A new confirmation closes it with Continue still selected. New companion still opens the replacement prompt. Both wide panels use the center of the display. Profile confirmation retains its original offset.
+
+Run `game-title-clock` with a completed local stay. The test holds the opener, tries directions and Cancel, checks 2,528 fully opaque glyph pixels, declines replacement and reaches the carousel. It also advances the calendar by a single game tick, changes the time during the second read and verifies that the accepted result holds until the next media query. A later Continue enters the empty room. The six files and timestamps are checked up to entry. Test dates are supplied directly to the game.

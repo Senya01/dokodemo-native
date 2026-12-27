@@ -5,7 +5,7 @@
 namespace dokodemo::recovered { class RngNativeOwner; }
 namespace dokodemo::gameplay {
 
-enum class GuiTitleMediaRequest { none, slot, free_space };
+enum class GuiTitleMediaRequest { none, slot, free_space, check_clock };
 
 // Positions are in TITLE model units. Time is the source DAK clock (4800 Hz).
 struct GuiTitleActor {
@@ -22,12 +22,15 @@ public:
     bool media_blocked() const { return media_phase_ == MediaPhase::blocked; }
     void SubmitSlotAbsent(bool absent);
     void SubmitLoadedSlot();
+    void SubmitTitleClock(bool current);
     void EnterSavedRoom();
     void ReturnToSelectMenu();
     unsigned menu_variant() const { return menu_variant_; }
-    bool overwrite_requested() const { return overwrite_requested_; }
+    bool overwrite_requested() const { return slot_prompt_ == SlotPrompt::overwrite; }
+    bool clock_notice_requested() const { return slot_prompt_ == SlotPrompt::clock_notice; }
     bool replacing_slot() const { return replacing_slot_; }
     void FinishOverwrite(bool yes);
+    void FinishClockNotice();
     void SubmitFreeBytes(std::uintmax_t available);
     void FinishNickname(bool confirmed_nonempty);
     void FinishPlayerName(bool confirmed_nonempty);
@@ -101,7 +104,9 @@ private:
     Phase phase_ = Phase::active;
     Wipe wipe_ = Wipe::closed;
     unsigned menu_variant_ = 1;
-    bool overwrite_requested_ = false, replacing_slot_ = false;
+    enum class SlotPrompt { none, overwrite, clock_notice };
+    SlotPrompt slot_prompt_ = SlotPrompt::none;
+    bool clock_notice_required_ = false, replacing_slot_ = false;
     unsigned panel_ = 5, next_ = 5, frame_ = 0, selected_ = 0;
     float radius_ = -50;
     int pending_bank_ = -1, queued_bank_ = -1, submitted_bank_ = -1;

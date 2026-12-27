@@ -472,7 +472,7 @@ bool TitleRenderer::RenderSelect(unsigned mode,unsigned frame,bool closing,unsig
 
 bool TitleRenderer::RenderConfirmation(float progress,unsigned cursor,Bytes& vram,size_t offset,
                                        const std::function<void(int,int,float)>& draw_question,
-                                       unsigned columns,unsigned rows) const {
+                                       unsigned columns,unsigned rows,Prompt prompt) const {
     constexpr size_t surface=4*(512*(272-1)+480);
     if (!trc_ || cursor>1 || !(progress>=0 && progress<=1) ||
         columns<1 || columns>20 || rows<2 || rows>10 ||
@@ -480,17 +480,21 @@ bool TitleRenderer::RenderConfirmation(float progress,unsigned cursor,Bytes& vra
     // 482E0/48554 lay out the text and the Yes/No row on a 16x23 grid.
     const unsigned frame=columns+20*(rows-1);
     const float width=float(columns*16), height=float(rows*23);
+    const bool choices=prompt!=Prompt::clock_notice;
     std::vector<Pose> poses(trc_->nodes.size());
     trc_->Apply(poses,0,frame,false);
-    trc_->Apply(poses,1,cursor+1,false);
+    if (choices) trc_->Apply(poses,1,cursor+1,false);
     auto& panel=poses[0];
-    panel.x=128-width*progress*.5f-14;
-    panel.y=24-height*progress*.5f-14;
+    // Both slot prompts reach 31548 with (0,0). Only 32094 supplies the
+    // profile panel offset. 47F30..47FAC applies the half-size and margin.
+    panel.x=(prompt==Prompt::profile ? 128.f : 0.f)-width*progress*.5f-14;
+    panel.y=(prompt==Prompt::profile ? 24.f : 0.f)-height*progress*.5f-14;
     panel.sx=panel.sy=progress;
     const std::function<void(unsigned,int,int)> on_node=[&](unsigned n,int x,int y) {
         if (n==22 && draw_question) draw_question(x,y,progress);
     };
     trc_->Draw(0,frame,1,{}, {128,128,128,128},false,vram,offset,&poses,&on_node);
+    if (!choices) return true; // 47FEC, mode 1 suppresses the Yes/No row.
     // 48018..4807C draws root 1 explicitly below the text row.
     auto& buttons=poses[1];
     buttons.x=panel.x+width*progress*.5f+14;

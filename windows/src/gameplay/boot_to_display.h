@@ -122,14 +122,14 @@ private:
     TitleRenderer title_renderer_;
     PokepiModels actors_;
     NicknameEditor nickname_;
-    enum class Editor { none, nickname, player, date, phone, confirmation, overwrite };
+    enum class Editor { none, nickname, player, date, phone, confirmation, slot_prompt };
     Editor editor_ = Editor::none;
     unsigned editor_sounds_ = 0;
     ProfileText chosen_nickname_, player_name_, phone_;
     std::optional<unsigned> nickname_actor_;
     ProfileDateEditor date_editor_;
     ProfileConfirmation confirmation_;
-    std::vector<std::string> replacement_prompt_;
+    std::vector<std::string> replacement_prompt_, clock_prompt_;
     std::optional<AcceptedProfile> profile_;
     PostProfile next_scene_;
     OpenRoomMeeting open_meeting_;

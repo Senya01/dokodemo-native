@@ -1079,6 +1079,20 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                 with self.subTest(actor=key, field=before), self.assertRaises(ValueError):
                     measurements(name, log.replace(before, after, 1))
 
+    def test_title_clock_notice_includes_text_and_the_other_choice(self):
+        row = ("Title clock earlier/equal/later, 2 changes before validation, notices=4, text pixels=2528, "
+               "declined=1, character selection=1, Continue=2, empty room=1, slot unchanged before entry")
+        name = "game-title-clock"
+        self.assertEqual(measurements(name, row), {
+            "clock_notices": 4, "changes_before_validation": 2, "text_pixels": 2528,
+            "cancelled_replacements": 1, "carousel_entries": 1, "continues": 2, "empty_rooms": 1})
+        for token in ("earlier", "equal", "later", "2 changes", "notices=4", "2528", "declined=1",
+                      "selection=1", "Continue=2", "room=1", "unchanged"):
+            with self.assertRaises(ValueError):
+                measurements(name, row.replace(token, "-", 1))
+        with self.assertRaises(ValueError):
+            measurements(name, row+"\n"+row)
+
     def test_title_options_require_mute_at_handoff_and_music_request(self):
         name = "game-readoption"
         logs = """System music room 9 save_fades 0 return_fades 1 fade_frames 39730 silent_updates 9 title_bank 0 title_update 37

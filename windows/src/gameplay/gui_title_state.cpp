@@ -154,6 +154,14 @@ void GuiTitleState::SubmitLoadedSlot() {
     menu_variant_ = 2; // 31638, saved room selected
 }
 
+void GuiTitleState::SubmitTitleClock(bool current) {
+    if (media_request_ != GuiTitleMediaRequest::check_clock) return;
+    // 34244/344EC stores 2 or 5 in +128. Once ready, 33FFC returns that
+    // result until the next media query, even if the date has changed.
+    clock_notice_required_ = !current;
+    media_request_ = GuiTitleMediaRequest::none;
+}
+
 void GuiTitleState::EnterSavedRoom() {
     phase_ = Phase::finished; // 1916C requests resource 15 directly
 }
@@ -168,12 +176,16 @@ void GuiTitleState::ReturnToSelectMenu() {
 }
 
 void GuiTitleState::FinishOverwrite(bool yes) {
-    if (!overwrite_requested_) return;
-    overwrite_requested_ = false;
+    if (!overwrite_requested()) return;
+    slot_prompt_ = SlotPrompt::none;
     if (yes) {
         replacing_slot_ = true;
         BeginSwitch(2,1); // 316D8: confirmed variant three starts selection.
     }
+}
+
+void GuiTitleState::FinishClockNotice() {
+    if (clock_notice_requested()) slot_prompt_ = SlotPrompt::none; // 31724, keep Continue selected
 }
 
 void GuiTitleState::SubmitFreeBytes(std::uintmax_t available) {
@@ -204,7 +216,8 @@ void GuiTitleState::AdvanceColdMedia() {
     case MediaPhase::check_space: // Source mode 4, 34130..34194.
         media_request_ = GuiTitleMediaRequest::free_space;
         break;
-    case MediaPhase::finish: // 341A8 -> 7 (no-data profile).
+    case MediaPhase::finish: // 341A8 -> 7, one update after the utility completes.
+        if (menu_variant_ == 2) media_request_ = GuiTitleMediaRequest::check_clock;
         media_phase_ = MediaPhase::ready;
         break;
     default:
@@ -468,7 +481,7 @@ void GuiTitleState::Advance(std::uint32_t buttons, bool selection_voice_playing)
             const bool menu_input_enabled = media_phase_ == MediaPhase::ready;
             AdvanceColdMedia();
             UpdateEntranceVisibility(); // 30ED4 runs after 31274.
-            if (overwrite_requested_) return;
+            if (slot_prompt_ != SlotPrompt::none || media_request_ == GuiTitleMediaRequest::check_clock) return;
             if (menu_input_enabled && menu_variant_ != 1) {
                 if ((down && menu_variant_ == 2) || (up && menu_variant_ == 3) ||
                     down == 1 || up == 1) {
@@ -477,11 +490,15 @@ void GuiTitleState::Advance(std::uint32_t buttons, bool selection_voice_playing)
                     return;
                 }
                 if (pressed & circle) {
+                    se_mask_ = 1u << 4; // 31408, before either saved-slot action
                     if (menu_variant_ == 3) {
-                        overwrite_requested_ = true; // 314E4, separate confirmation
+                        slot_prompt_ = SlotPrompt::overwrite; // 314E4, separate confirmation
                         return;
                     }
-                    se_mask_ = 1u << 4;
+                    if (clock_notice_required_) {
+                        slot_prompt_ = SlotPrompt::clock_notice; // 31568 -> 31590
+                        return;
+                    }
                     profile_mode_ = ProfileMode::leaving;
                     fade_requested_ = true;
                     phase_ = Phase::switch_panel;

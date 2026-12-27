@@ -2,8 +2,9 @@
 #include <algorithm>
 
 namespace dokodemo::gameplay {
-void ProfileConfirmation::Open(std::uint32_t buttons) {
+void ProfileConfirmation::Open(std::uint32_t buttons, bool choices) {
     phase_=Phase::prepare; // 48200 -> TRC.state864=-1
+    choices_=choices;
     previous_=buttons;
     cursor_=se_mask_=0;
     progress_=0;
@@ -36,6 +37,8 @@ void ProfileConfirmation::Step(std::uint32_t buttons) {
         if (progress_==1.f) phase_=Phase::active;
         break;
     case Phase::active:
+        // 47D2C/47DD8 consume horizontal input without moving a hidden cursor.
+        if (!choices_ && (events[0] || events[1])) break;
         if (events[0]) {
             if (cursor_<1) ++cursor_; else if(events[0]==1) cursor_=0;
             se_mask_=1u<<6;

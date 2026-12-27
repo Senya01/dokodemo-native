@@ -76,6 +76,18 @@ def game_media(iso: Iso9660, modules: list[dict]) -> dict[Path, tuple[Region, st
     files[Path("assets/game/title/replacement-prompt.txt")] = (
         prompt, "86cdaea27b43d086db27a905b683acbcced0bc99ca7d6ef7123bb1d943bffc7e",
     )
+    # 31590 passes three strings to 482E0. The FONT.XFT advances at the
+    # 320-pixel limit split the first two after 21 and 20 glyphs. Preserve
+    # the leading spaces on the final line, which contains the button hint.
+    clock_lines = []
+    for address, length, columns in ((0xDA1B0, 55, 21), (0xDA1E8, 47, 20), (0xDA0BC, 40, 36)):
+        source = boot.read(0x80 + address, length + 1)
+        require(source[-1:] == b"\0" and b"\0" not in source[:-1], "Invalid title clock notice")
+        message = source[:-1].decode("cp932")
+        clock_lines.extend(message[i:i + columns].encode("cp932") for i in range(0, len(message), columns))
+    files[Path("assets/game/title/clock-prompt.txt")] = (
+        Region(b"\n".join(clock_lines) + b"\n"), "18942d97c50ab318a13c5d322eafba8d2f06405e325b898c1af008156dde94f5",
+    )
     archive = iso.read_file(BP_PATH)
     files[Path("assets/iso") / BP_PATH] = archive, "180fc4c79286449e9e5b0d9df81ee3003998d8ac72f87fa9450174d315fac134"
     root = BparArchive(archive, alignment=2048)

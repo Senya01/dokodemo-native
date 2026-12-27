@@ -185,16 +185,11 @@ bool BootToDisplay::LoadSavedRoomRequest(bool title_query) try {
     }
     auto saved = DecodeRetailUtilityRequest(*request,RetailSaveProfile{});
     const auto route = SelectLoadedBootRoute(saved.profile,calendar_);
-    if (route == LoadedBootRoute::clock_notice) {
-        slot_error_ = "Saved game time is ahead of the current clock";
-        return false;
-    }
-    if (route != LoadedBootRoute::title_11 && route != LoadedBootRoute::resume_15) {
+    // 19134 routes a future save through modes 7/8 (19090/192B0) to
+    // resource 11. GuiTitle owns the notice after its own successful read.
+    if (route != LoadedBootRoute::title_11 && route != LoadedBootRoute::resume_15 &&
+        route != LoadedBootRoute::clock_notice) {
         slot_error_ = "Unsupported saved game profile or calendar";
-        return false;
-    }
-    if (title_query && !IsLoadedTitleClockCurrent(saved.profile,calendar_)) {
-        slot_error_ = "The title menu requires a time after the save";
         return false;
     }
     if (title_query && !saved.profile.ReadProfile().packed_birthday) {
@@ -332,6 +327,11 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
         if (!LoadSavedRoomRequest(true)) return false;
         break;
     }
+    case GuiTitleMediaRequest::check_clock:
+        frontier_ = 0x34244;
+        if (!saved_room_) return false;
+        title_.SubmitTitleClock(IsLoadedTitleClockCurrent(saved_room_->profile,calendar_));
+        break;
     case GuiTitleMediaRequest::free_space: {
         frontier_ = 0x34130;
         const auto space = std::filesystem::space(assets_.parent_path(), media_error);
@@ -422,23 +422,28 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
 
 bool BootToDisplay::UpdateProfile(std::uint32_t buttons) {
     editor_sounds_ = 0;
-    if (title_.overwrite_requested() && editor_ != Editor::overwrite) {
+    const bool notice = title_.clock_notice_requested();
+    if ((notice || title_.overwrite_requested()) && editor_ != Editor::slot_prompt) {
         if (!saved_room_) return false;
-        if (replacement_prompt_.empty()) {
-            std::ifstream text(assets_ / "game/title/replacement-prompt.txt", std::ios::binary);
+        auto& prompt = notice ? clock_prompt_ : replacement_prompt_;
+        if (prompt.empty()) {
+            std::ifstream text(assets_ / (notice ? "game/title/clock-prompt.txt" :
+                                                   "game/title/replacement-prompt.txt"), std::ios::binary);
+            const unsigned rows = notice ? 5u : 7u;
             std::vector<std::string> lines;
             for (std::string line; std::getline(text,line);) {
-                if (line.empty() || line.size()>36 || lines.size()==7) break;
+                if (line.empty() || line.size()>(notice ? 40u : 36u) || lines.size()==rows) break;
                 lines.push_back(std::move(line));
             }
-            if (lines.size()!=7 || !text.eof()) {
-                slot_error_ = "Cannot read the replacement Pokepi confirmation";
+            if (lines.size()!=rows || !text.eof()) {
+                slot_error_ = notice ? "Cannot read the saved game clock notice" :
+                                       "Cannot read the replacement Pokepi confirmation";
                 return false;
             }
-            replacement_prompt_ = std::move(lines);
+            prompt = std::move(lines);
         }
-        confirmation_.Open(buttons);
-        editor_ = Editor::overwrite;
+        confirmation_.Open(buttons,!notice);
+        editor_ = Editor::slot_prompt;
         editor_sounds_ = confirmation_.se_mask();
     } else if (title_.nickname_requested()) {
         if (title_.panel() == 3 && nickname_actor_ != title_.selected_actor()) nickname_.Open(title_.selected_actor(), buttons);
@@ -469,11 +474,12 @@ bool BootToDisplay::UpdateProfile(std::uint32_t buttons) {
             title_.FinishDate(result->year, result->month, result->day, result->zodiac);
             editor_ = Editor::none;
         }
-    } else if (editor_ == Editor::confirmation || editor_ == Editor::overwrite) {
+    } else if (editor_ == Editor::confirmation || editor_ == Editor::slot_prompt) {
         confirmation_.Step(buttons);
         editor_sounds_ = confirmation_.se_mask();
         if (const auto& result = confirmation_.result()) {
-            if (editor_ == Editor::overwrite) title_.FinishOverwrite(*result == 1);
+            if (notice) title_.FinishClockNotice();
+            else if (editor_ == Editor::slot_prompt) title_.FinishOverwrite(*result == 1);
             else title_.FinishConfirmation(*result == 1);
             editor_ = Editor::none;
         }
@@ -577,19 +583,23 @@ bool BootToDisplay::DrawTitleScene() {
                     else label = std::to_string((mode == 3 ? date_editor_.base_year() : 1) + int(item));
                     DrawProfileField(label,x,y,item == cursor,common_font_,*vram_,draw_offset_,scale,top,bottom);
                 })) return false;
-    } else if ((editor_ == Editor::confirmation || editor_ == Editor::overwrite) && confirmation_.visible()) {
-        const bool replacement = editor_ == Editor::overwrite;
+    } else if ((editor_ == Editor::confirmation || editor_ == Editor::slot_prompt) && confirmation_.visible()) {
+        const bool slot = editor_ == Editor::slot_prompt;
+        const auto& prompt = title_.clock_notice_requested() ? clock_prompt_ : replacement_prompt_;
+        const unsigned rows = slot ? unsigned(prompt.size()) + unsigned(confirmation_.choices()) : 2u;
+        using Prompt = TitleRenderer::Prompt;
+        const auto layout = !slot ? Prompt::profile : confirmation_.choices() ? Prompt::replacement : Prompt::clock_notice;
         if (!title_renderer_.RenderConfirmation(confirmation_.progress(),confirmation_.cursor(),*vram_,draw_offset_,
                 [&](int x,int y,float scale){
-                    if (replacement) {
-                        for (const auto& line : replacement_prompt_) {
+                    if (slot) {
+                        for (const auto& line : prompt) {
                             DrawConfirmationText(line,x,y,scale,common_font_,*vram_,draw_offset_);
                             y += int(23*scale);
                         }
                     } else {
                         DrawConfirmationText(ProfileConfirmation::question(),x,y,scale,common_font_,*vram_,draw_offset_);
                     }
-                }, replacement ? 20u : 11u, replacement ? unsigned(replacement_prompt_.size()+1) : 2u)) return false;
+                }, slot ? 20u : 11u, rows, layout)) return false;
     }
     if (title_.wipe_visible()) ApplyRadialWipe(title_.radius(), *vram_, draw_offset_);
     return true;

@@ -286,6 +286,10 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_readoption.py"
                 "$<TARGET_FILE:room-readoption-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
                 "${DOKODEMO_GAME_DEPARTED_TEST_SLOT}")
+            add_test(NAME game-title-clock COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_readoption.py"
+                "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+                "${DOKODEMO_GAME_DEPARTED_TEST_SLOT}" --title-clock)
             add_test(NAME game-room-memories COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_memories.py"
                 "$<TARGET_FILE:room-readoption-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"

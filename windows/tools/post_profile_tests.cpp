@@ -146,6 +146,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_trip_inventory_test.inc"
 #include "room_night_test.inc"
 #include "room_final_day_test.inc"
+#include "room_title_clock_test.inc"
 #include "room_earned_stay_test.inc"
 #include "room_toro_stay_test.inc"
 #include "room_visitor_test.inc"
@@ -2411,6 +2412,8 @@ int main(int argc, char **argv) try {
     }
     if (argc==3 && std::string_view(argv[2])=="--extended-return-slot")
         return CheckExtendedReturn(argv[1]);
+    if (argc==3 && std::string_view(argv[2])=="--title-clock")
+        return CheckTitleClock(argv[1]);
     if (argc==3 && std::string_view(argv[2])=="--departed-room-slot")
         return CheckDepartedRoom(argv[1]);
     if (argc==4 && std::string_view(argv[2])=="--extended-last-day-slot")
