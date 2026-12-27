@@ -1751,7 +1751,7 @@ bool RoomTalkState::TakeFirstDayDiaryRequest() {
     return std::exchange(first_day_diary_request_, false);
 }
 
-void RoomTalkState::BeginCardInterview(unsigned row) {
+void RoomTalkState::BeginCardInterview(unsigned row,bool share_phone) {
     const auto& route=friends_routes[actor_number_];
     Require(phase_==Phase::running && ordinary_ && exchange_inventory_ && !executing_child_ &&
             !meeting_request_ && !meeting_event_depth_ && !card_interview_row_ && !card_interview_return_ &&
@@ -1762,14 +1762,16 @@ void RoomTalkState::BeginCardInterview(unsigned row) {
     Require(row>600 && row<700,"Invalid received friend row");
     const auto card=vocabulary_.FriendCard(row);
     const auto visits=card.children.at(20).word;
-    Require((card.children.at(19).word>>28)==2 && (visits>>28)==2 && (visits&0xfffffff) &&
-            (visits==0x20000001u || vocabulary_.HasField(row,13)),
-            "Card interview requires a registered visit or a stored greeting");
+    Require((card.children.at(19).word>>28)==2 && (visits>>28)==2 && ScriptInteger(visits)>0 &&
+            vocabulary_.HasField(row,1),"Card interview requires a registered visit");
 
     // ReceiveFriendCard has already resolved the incoming ID. Resume ROBO
     // 6997E at the CT292A assignment with the same local row as 690AD.
+    // L1 is our disclosure decision for 69882. L2 (rumor) stays NIL.
     PrepareQuestionFilters();
     std::vector<Value> frame(8);
+    frame[0]={Kind::integer,ScriptInteger(card.children.at(19).word)};
+    frame[1]={Kind::truth,int(share_phone)};
     frame[3]={Kind::integer,int(row)};
     EnterProcedure(CardInterviewPc(route)+0x1a,std::move(frame),false,false);
     card_interview_row_=row;
@@ -1782,9 +1784,12 @@ void RoomTalkState::EndCardInterview() {
     Require(exchange_inventory_ && !meeting_event_depth_ && !blocks_.empty() &&
             blocks_.back().close==route.meeting+0x176 && blocks_.back().depth+1==callers_.size() &&
             blocks_.back().base==stack_.size() && callers_.back().resume==route.meeting+0x1c8 &&
-            locals_.size()==8 && locals_[3].kind==Kind::integer && locals_[3].data==int(row) &&
+            locals_.size()==8 && locals_[1].kind==Kind::truth && locals_[2].kind==Kind::nil &&
+            locals_[3].kind==Kind::integer && locals_[3].data==int(row) &&
             selected.kind==Kind::integer && selected.data==int(row) && locals_[5].kind==Kind::string &&
-            vocabulary_.HasField(row,13) && locals_[5].text==vocabulary_.FieldText(row,13),
+            // Repeat visits use 497C's normal name fallback if no alias is stored.
+            (vocabulary_.HasField(row,13) || (locals_[6].kind==Kind::integer && locals_[6].data>1)) &&
+            locals_[5].text==vocabulary_.DisplayName(row),
             "Unbalanced card interview");
 
     // The notebook gift and any associated inventory wakeup finish under
@@ -2528,7 +2533,10 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         if(args[2].data!=2 || !ordinary_ || pc_!=readings[actor_number_].keyboard_return) {
             // The third reply in D384 opens the same two-string editor. On
             // cancellation the script sees an empty answer and asks again.
-            const bool reply=(friends_introduction_ || guest_follow_up_) && pc_==intro.editor+0x3c4;
+            const bool card_reply=card_interview_row_ && !callers_.empty() &&
+                callers_.back().resume==intro.editor+0x53e && args[0].kind==Kind::frame_ref &&
+                args[0].data==6 && args[0].depth==callers_.size();
+            const bool reply=(friends_introduction_ || guest_follow_up_ || card_reply) && pc_==intro.editor+0x3c4;
             const bool question=reply || (friends_introduction_ &&
                 (pc_==intro.subject+0x14 || pc_==intro.editor+0x15f || pc_==intro.editor+0x81d));
             const bool visitor=introduction_phase_==IntroductionPhase::identity && pc_==intro.EnterName()+0x19;
@@ -3588,7 +3596,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if(scheduled_room_event_==0 && actor_number_==3 && array.kind==Kind::constant_ref &&
                     (array.data==0x95f7 || array.data==0x95ff) && index.kind==Kind::integer)
                 stack_.push_back({Kind::code,int(procedure_lists_.at(array.data).at(index.data))});
-            else if((friends_introduction_ || guest_follow_up_) && array.kind==Kind::constant_ref &&
+            else if((friends_introduction_ || guest_follow_up_ || card_interview_row_) && array.kind==Kind::constant_ref &&
                     array.data==intro.presets) {
                 // CT2B0C stores four suggested endings and a fifth row for a
                 // typed ending. Each row has two replies, including row 4.
@@ -3633,7 +3641,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             }
             else if(excursion_ && array.kind==Kind::constant_ref && outing_tables_.count(array.data))
                 stack_.push_back(outing_tables_.at(array.data).at(index.data));
-            else if(robo_greeting_ && ordinary_ && array.kind==Kind::global_ref && array.data==9 && index.data==2)
+            // G9[2] is also the packed local birthday copied to card 600.
+            else if(((robo_greeting_ && ordinary_) || (card_interview_row_ && site==intro.BirthdayQuestion()+0x82)) &&
+                    array.kind==Kind::global_ref && array.data==9 && index.kind==Kind::integer && index.data==2)
                 stack_.push_back(DictionaryField(600,23));
             else if(actor_number_==3 && ordinary_ && array.kind==Kind::global_ref && array.data==9 && index.data==6)
                 // INU 19E0 copies the player's blood type into row 600, field 24.
@@ -4612,7 +4622,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 for(unsigned i=argc;i>0;--i) {
                     auto value=Pop();
                     // The birthday editor passes its day numbers as integers.
-                    if(value.kind==Kind::integer && friends_introduction_ && argc>=29 && argc<=31) {
+                    if(value.kind==Kind::integer && ((friends_introduction_ && argc>=29 && argc<=31) ||
+                                                   (card_interview_row_ && intro.BirthdayDays(site,argc)))) {
                         Require(value.data==int(i),"Out-of-order visitor date");
                         answer_options_[i-1]=ScriptText(value);
                     } else {

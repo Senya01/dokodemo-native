@@ -1822,7 +1822,11 @@ def measurements(name, output):
             f"Actor {actor} friend requests picks 7 asks 44 created 6 reused 6 restored 6"
             " cancelled 1 answer fixture declined 1 retried 1" for actor in range(5)],
             "Missing a preset request, repeat, restore or previous reply")
-        return {"request_picks": 7 * len(requests), "request_asks": 44 * len(requests),
+        require([s for s in output.splitlines() if s.startswith("Question routing ")] ==
+                ["Question routing draws 2 empty 2 local 601 remote 602 full 20 rejected 18"],
+                "Missing recipient selection or full and malformed table checks")
+        return {"routing_refusals": 18, "routing_capacity": 20,
+                "request_picks": 7 * len(requests), "request_asks": 44 * len(requests),
                 "created_requests": 6 * len(requests), "reused_requests": 6 * len(requests),
                 "restored_requests": 6 * len(requests), "prior_reply_cases": 2 * len(requests),
                 "actors": len(rows), "recipient_picks": 2 * len(rows), "question_asks": 21 * len(rows),
@@ -2032,6 +2036,47 @@ def measurements(name, output):
                 "protected_menus": 5, "sorted_removals": 5, "erased_rows": 15, "erased_links": 75,
                 "erased_questions": 45, "erased_round_trips": 15,
                 "registration_steps": 275, "id_refusals": 25, "card_round_trips": 25}
+    if name == "game-peer-mail":
+        # A receipt is only useful together with both independently
+        # reopened notebooks after every step. Never publish card data.
+        markers = ("Card phone ", "Received and acknowledged ", "Mail ", "Cold mail ",
+                   "Card registration cold ", "cold_card ", "Peer mail ")
+        records = iter(line for line in output.splitlines() if line.startswith(markers))
+
+        def expect(text):
+            require(next(records, "") == text, "Missing or out-of-order meeting step")
+
+        previous = None
+        for stage in range(4):
+            for side in (1, 2):
+                if stage == 1:
+                    expect(f"Mail prepared side {side} row 601 menu {4 + side} choices {9 + side} "
+                           f"editors {side} fields 140")
+                    continue
+                expect(f"Card phone participant {side} default private shared {int(side == (1 if stage == 0 else 2))}")
+                expect("Received and acknowledged friend row 601")
+                if stage == 2:
+                    expect(f"Mail answered side {side} row 601 prompts 3 lines 2 fields 140")
+                if stage == 3:
+                    expect(f"Mail reported side {side} row 601 prompts {side} lines {side + 1} fields 140")
+            pair = []
+            for side, (own, peer) in enumerate((("HANA", "SORA"), ("SORA", "HANA")), 1):
+                if stage:
+                    expect(f"Cold mail side {side} stage {stage} pending {int(stage < 3)} fields 140")
+                expect(f"Card registration cold {side} row 601 tag 2 visits {max(1, stage)} flag 3224 fields 9")
+                match = re.fullmatch(rf"cold_card own={own} peer={peer} sent=([a-f0-9]{{64}}) received=([a-f0-9]{{64}})",
+                                     next(records, ""))
+                require(match and match[1] != match[2], "Invalid card pair")
+                pair.append(match.groups())
+            require(pair[0] == pair[1][::-1], "Different cards after restart")
+            if previous is not None:
+                require(all((left != right) == (stage == 2) for left, right in zip(previous, pair[0])),
+                        "Unexpected change in card disclosure")
+            previous = pair[0]
+        expect("Peer mail visits 3 peers 2 editors 3 prepared 2 answered 2 reported 2 pending 0 cold loads 8")
+        require(next(records, None) is None, "Duplicate exchange receipt")
+        return {"visits": 3, "peers": 2, "editors": 3, "prepared": 2, "answered": 2, "reported": 2,
+                "cold_loads": 8, "queue_fields": 140, "pending": 0}
     if name == "game-record-stage":
         require(output.strip() == "Record exchange legacy 1 extended 1 rejected 21 cancelled 1 disconnected 1 maximum 2048",
                 "Incomplete second-record validation")

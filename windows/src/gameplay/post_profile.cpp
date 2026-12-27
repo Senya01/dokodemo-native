@@ -52,6 +52,7 @@
 #include <string_view>
 #include <fstream>
 #include <stdexcept>
+#include <type_traits>
 
 namespace dokodemo::gameplay {
 namespace {
@@ -322,6 +323,9 @@ struct PostProfile::Data {
     std::optional<RoomShiritori> shiritori;
     ShiritoriState shiritori_result=ShiritoriState::waiting;
     std::optional<RoomInventory> prepared_gift;
+    std::optional<RoomVocabulary> prepared_card;
+    std::optional<unsigned> prepared_row;
+    recovered::RngNativeOwner meeting_draw;
     std::optional<MeetingPlace> active_meeting;
     std::vector<unsigned> gift_choices;
     unsigned gift_choice=0;
@@ -850,11 +854,37 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
             }
             record_exchange.emplace(open_meeting(request),talk.vocabulary().OfferFriendCard(share_phone,id),
                 [this](const KscSaveValue& card) { return talk.vocabulary().FriendCardSlot(card).has_value(); },
-                [this](const KscSaveValue& card) { return talk.vocabulary().ReceiveFriendCard(card); });
+                [this](const KscSaveValue&) {
+                    const unsigned row=prepared_row.value();
+                    static_assert(std::is_nothrow_move_assignable_v<RoomVocabulary>);
+                    talk.vocabulary()=std::move(*prepared_card);
+                    return row;
+                },
+                RoomRecordExchange::Supplement{
+                    [this](const KscSaveValue& peer) {
+                        // GAME49 suspends the local script. Until both receipts,
+                        // even the temporary send mark belongs to this copy.
+                        prepared_card=talk.vocabulary();
+                        return prepared_card->OfferCardQuestion(peer,meeting_draw);
+                    },
+                    [this](const KscSaveValue& peer,const KscSaveValue& note) {
+                        prepared_row=prepared_card->ReceiveFriendCard(peer);
+                        prepared_card->ReceiveCardQuestion(*prepared_row,note);
+                        return true;
+                    }});
         }
         DepartureEvent("meeting-open",{{"mode",int(request.mode)},{"venue",int(request.venue)}});
     }
+    const bool cards=request.mode==MeetingMode::cards;
+    if (cards) {
+        if (!rng) throw std::logic_error("Missing card selection random source");
+        if (prepared_card) prepared_card->SetCalendarMinute(minute);
+        meeting_draw=*rng;
+    }
     const auto state=record_exchange->Poll();
+    // The draw occurs when the validated identity arrives, exactly once.
+    // Never hold a borrowed pointer to an earlier room update.
+    if (cards) *rng=std::move(meeting_draw);
     if(state==RecordExchangeState::complete && request.mode==MeetingMode::cards) {
         const auto row=record_exchange->received_row();
         if(!row || !rng) throw std::logic_error("Missing completed card exchange input");
@@ -909,7 +939,9 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     active_meeting.reset();
     prepared_gift.reset();
     gift_choices.clear();
-    talk.FinishPeerMeeting(meeting_received,interview);
+    prepared_card.reset();
+    prepared_row.reset();
+    talk.FinishPeerMeeting(meeting_received,interview,share_phone);
 }
 
 bool PostProfile::return_to_title_requested() const {

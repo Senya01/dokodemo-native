@@ -1421,6 +1421,8 @@ def introduction_wait(data, h, root):
     prompt = call(custom+0xd7, 6)
     presets = variable(editor+0x18f, 0x99)
     require(answer == ask == call(repeat+0x28, 3) and prompt == editor+0x36d
+            and custom+0xdc == editor+0x53e and variable(prompt+0x4a, 0x91) == 6
+            and code[prompt+0x51] == 0x85
             and variable(custom+0x89, 0x99) == variable(prompt+0xa, 0x99)
             == variable(prompt+0x18, 0x99) == presets
             and call(prompt+0x52, 3) == call(name+0x14, 3)
@@ -1633,6 +1635,10 @@ def introduction_wait(data, h, root):
     # distinct pool strings and cause different updates during the report.
     year = call(birthday+0x83, 1)
     year_digits = call(year+5, 1)
+    require(birthday+0x1fa == phone and select_date+0x415 == birthday,
+            f"{species} unexpected addressed birthday picker")
+    for offset, days in ((0x179, 30), (0x241, 29), (0x309, 31)):
+        builtin(select_date+offset, 0x21, days)
     require(variable(category+0xb, 0x81) == variable(birthday+0x147, 0x81) == 0x400
             and jumps_to(birthday+0x6b, birthday+0x7a)
             and code[birthday+0x7d:birthday+0x83] == bytes.fromhex("9509008002f4")

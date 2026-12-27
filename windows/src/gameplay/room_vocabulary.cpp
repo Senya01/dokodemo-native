@@ -389,6 +389,114 @@ void RoomVocabulary::SetVisitorPhone(unsigned row, std::optional<std::string_vie
     friend_tails_.at(row-600)[25-19]=phone ? TextValue(*phone) : KscSaveValue{};
 }
 
+namespace {
+// ROBO 6A37E sends one G58E7 row. Only the script's five forms and their
+// replies may reach the interview. In particular a phone request and its
+// acknowledgement carry no digits. Card field 25 has separate consent.
+bool CheckCardQuestion(const KscSaveValue& note) {
+    const auto& f=note.children;
+    Require(note.word==0x90000007u && f.size()==7 && note.text.empty(),"Invalid card question shape");
+    for (const auto& cell:f)
+        Require(cell.children.empty(),"Nested card question");
+    const auto nil=[](const KscSaveValue& cell) {return !cell.word && cell.text.empty();};
+    if (std::all_of(f.begin(),f.end(),nil)) return false;
+    Require(f[0].text.empty() && f[1].text.empty() && f[2].text.empty() &&
+            f[1].word>=Integer(601) && f[1].word<=Integer(699) && (f[2].word>>28)==3,
+            "Invalid question owner or time");
+    unsigned texts=0;
+    bool birthday=false;
+    switch (f[0].word) {
+    case 0x20200103: texts=0b0101; break; // subject and predicate
+    case 0x20200113: texts=0b1101; break;
+    case 0x20200203: texts=0b0111; break; // two names and a comparison
+    case 0x20200213:
+        Require(f[6].text==f[3].text || f[6].text==f[4].text,"Invalid comparison answer");
+        texts=0b1111; break;
+    case 0x20200403: case 0x20200803: case 0x20220003: case 0x20600013: break;
+    case 0x20200413: birthday=true; [[fallthrough]];
+    case 0x20220013: texts=0b0011; break;
+    default: throw std::runtime_error("Invalid question flags");
+    }
+    for (unsigned i=3;i<7;++i) {
+        const auto& v=f[i];
+        if ((texts & (1u<<(i-3)))==0) {
+            Require(nil(v) || (birthday && i==5 && v.text.empty() && ValidCardBirthday(v.word)),
+                    "Unexpected card question value");
+            continue;
+        }
+        Require((v.word==0x50000000u || v.word==0x60000000u) && !v.text.empty() && v.text.size()<=128,
+                "Invalid question text");
+        // ROBO 1010E highlights the friend's name in the fourth
+        // relationship answer. No other question field uses controls.
+        const bool name=f[0].word==0x20220013u && i==4 && v.text.front()=='\x16';
+        const auto close=name?v.text.find('\x16',1):std::string::npos;
+        Require(!name || (close!=std::string::npos && close>1 && close+1<v.text.size()),
+                "Unbalanced highlighted name");
+        for (std::size_t cursor=0;cursor<v.text.size();) {
+            if (name && (cursor==0 || cursor==close)) {++cursor;continue;}
+            recovered::Glyph glyph;
+            Require(recovered::read_glyph(reinterpret_cast<const std::uint8_t*>(v.text.data()+cursor),
+                    v.text.size()-cursor,glyph) && glyph.index>=32 && glyph.index<8224,
+                    "Invalid card question glyph");
+            cursor+=glyph.consumed;
+        }
+    }
+    return true;
+}
+}
+
+KscSaveValue RoomVocabulary::OfferCardQuestion(const KscSaveValue& peer,recovered::RngNativeOwner& rng) {
+    const auto slot=FriendCardSlot(peer);
+    Require(slot.has_value(),"No space for the peer");
+    KscSaveValue note{0x90000007u,{},std::vector<KscSaveValue>(7)};
+    // 690AD searches by DOKO-ID before registration. A free row must
+    // never receive a question formerly addressed to somebody else.
+    if (friend_tails_[*slot-600][19-19].word!=peer.children[19].word) return note;
+    std::array<unsigned,question_slots> matches{};
+    unsigned count=0;
+    for (unsigned i=0;i<question_slots;++i)
+        if ((QuestionField(i,0)&2) && QuestionField(i,1)==Integer(int(*slot)))
+            matches[count++]=i;
+    if (!count) return note;
+
+    // B136 draws even for a single match. The row is a reference in the
+    // script, so the bit set at 6A3EA is visible in the outgoing record.
+    const auto selected=matches[rng.NextC3234()%count];
+    for (unsigned i=0;i<7;++i) {
+        const auto word=QuestionField(selected,i);
+        note.children[i]=((word>>28)==5 || (word>>28)==6) ?
+            TextValue(QuestionText(selected,i)) : KscSaveValue{word,{},{}};
+    }
+    note.children[0].word|=1;
+    note.children[2].word=CurrentMinute();
+    CheckCardQuestion(note);
+    WriteQuestionField(selected,0,note.children[0].word);
+    WriteQuestionField(selected,2,note.children[2].word);
+    return note;
+}
+
+void RoomVocabulary::ReceiveCardQuestion(unsigned owner,const KscSaveValue& note) {
+    Require(owner>=601 && owner<700 && HasField(owner,0),"Missing local question owner");
+    if (!CheckCardQuestion(note)) return;
+    // B07C first takes a free row. A full table replaces the oldest,
+    // keeping the first index on ties. The outgoing row is still present.
+    unsigned slot=0;
+    for (unsigned i=0;i<question_slots;++i) {
+        if (!QuestionField(i,0)) {slot=i;break;}
+        if (Number(QuestionField(i,2))<Number(QuestionField(slot,2))) slot=i;
+    }
+    const auto& f=note.children;
+    // 68FFC and B06D clear bits 1 and 0, replace the owner with this
+    // installation's friend row and stamp this room's minute.
+    WriteQuestionField(slot,0,(f[0].word&~3u)|4u);
+    WriteQuestionField(slot,1,Integer(int(owner)));
+    WriteQuestionField(slot,2,CurrentMinute());
+    for (unsigned i=3;i<7;++i) {
+        if (!f[i].text.empty()) WriteQuestionText(slot,i,f[i].text);
+        else WriteQuestionField(slot,i,f[i].word);
+    }
+}
+
 KscSaveValue RoomVocabulary::QuestionSaveTable() const {
     auto result=Table(question_slots);
     for(unsigned i=0;i<question_slots;++i) {

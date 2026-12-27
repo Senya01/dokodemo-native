@@ -21,6 +21,8 @@ public:
     KscSaveValue FriendCard(unsigned row) const;
     std::optional<unsigned> FriendCardSlot(const KscSaveValue& row) const;
     unsigned ReceiveFriendCard(const KscSaveValue& row);
+    KscSaveValue OfferCardQuestion(const KscSaveValue& peer,recovered::RngNativeOwner& rng);
+    void ReceiveCardQuestion(unsigned owner,const KscSaveValue& note);
     // Event 30 uses GAME11 slots 1..99. Vacant and protected slots are unchanged.
     bool EraseFriendCard(unsigned relative_slot);
     unsigned IntroduceVisitor(std::string_view name, int minute);

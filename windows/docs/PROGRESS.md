@@ -1354,3 +1354,23 @@ and extended completion, rejects malformed or reordered records and
 exercises interrupted transfers. Separate loopback checks cover discovery
 and the existing card, gift and word games. These checks do not guarantee
 simultaneous disk writes or connectivity across physical machines.
+
+## Questions across card meetings
+
+The first meeting creates two contacts. In the introduction menu, each
+player can address a question to the other. The second meeting delivers
+both questions. After the interviews, each player can save a reply. The
+third meeting returns those replies and clears both pending rows.
+
+The sender looks up the peer's installation ID before choosing a question.
+The recipient stores its own contact row and game minute. A missing or
+unknown contact receives an empty record. Neither a request for a phone
+number nor its answer can carry digits. Only the current card disclosure
+choice can include a phone number.
+
+The `game-peer-mail` test uses two independent installations on loopback.
+It prepares a custom question and a comparison with the editors, follows
+the visible questions and responses, and checks the 140 saved fields
+after a restart on each side at each of four stages. Both participants
+need a version with the extended card record. This local protocol does
+not authenticate a remote player or test a physical network link.

@@ -577,7 +577,9 @@ int CheckFriendRemoval(const std::filesystem::path& install, unsigned side, bool
     return 0;
 }
 
-enum class CardVisit { first, repeat, invalid, cancel, after_forget };
+#include "room_card_mail_test.inc"
+
+enum class CardVisit { first, repeat, invalid, cancel, after_forget, mail_answer, mail_report };
 
 int CheckRecordExchange(const std::filesystem::path& install,const std::filesystem::path& source,
                         unsigned port,unsigned side,dokodemo::gameplay::MeetingMode mode,
@@ -599,7 +601,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     const bool exchanges=side && !cancel_pair && !bad_reply && !refuse;
     Require(!linked || (side && !bad_reply),"A linked visit requires both fixture participants");
     const bool forgotten=visit==CardVisit::after_forget;
-    const bool reuse=(linked && mode!=MeetingMode::cards) || retry || damaged || forgotten;
+    const unsigned mail_stage=visit==CardVisit::mail_answer?2u:visit==CardVisit::mail_report?3u:0u;
+    const bool reuse=(linked && mode!=MeetingMode::cards) || retry || damaged || forgotten || mail_stage;
     const bool seed_link=linked && !reuse;
     const auto slot=install/"savedata"/"UCJS10002000";
     const auto input=ReadRetailSlot(source);
@@ -684,6 +687,10 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     const auto baseline=ReadRetailSlot(slot);
     Require(!reuse || baseline==previous,"Linked visit rewrote its disk checkpoint during setup");
     auto calendar=saved.profile.SavedAt();
+    if(mail_stage) {
+        card_mail::CheckRows(owners,calendar,side,mail_stage-1);
+        card_mail::SetTime(calendar,side,mail_stage);
+    }
     const auto previous_day=int(owners.day_words[0].children.at(0).word&0x0fffffffu);
     bool reply_delivered=false;
     ResumeDayRoom run(install,saved,calendar);
@@ -717,12 +724,13 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     run.Key(0x2000);
     bool choosing_gift=false, meeting=false, closed=false, received=false;
     bool choosing_phone=false,share=false,unavailable=false,preview_played=false;
-    const bool willing=side==((retry || forgotten) ? 2u : 1u);
+    const bool willing=side==((retry || forgotten || mail_stage) ? 2u : 1u);
     unsigned phone_frame=0,questions=0,interviews=0;
     std::vector<std::string> played;
     unsigned own_rows=0;
     const auto expected_interviews=exchanges && mode==MeetingMode::cards ? 1u : 0u;
-    const auto prompts=retry ? 1u : 3u;
+    card_mail::Dialogue mail{mail_stage,side};
+    const auto prompts=mail_stage ? mail.Prompts() : retry ? 1u : 3u;
     for (unsigned i=0;i<5500 && !(closed && interviews==expected_interviews &&
                                 run.room.activity_snapshot().serial>activity &&
                                 run.room.activity_snapshot().started_command);++i) {
@@ -741,14 +749,18 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
             throw std::runtime_error("Meeting stopped at "+std::to_string(conversation.boundary_pc));
         const bool interview=closed && received && mode==MeetingMode::cards;
         const bool reply=interview && conversation.option_count && i%5==1;
+        if(mail_stage && interview) mail.Observe(conversation,questions,reply);
         if (reply) {
             std::cout<<"Friend interview option count "<<conversation.option_count<<std::endl;
-            Require(questions<prompts && conversation.option_count==std::array<unsigned,3>{2,5,7}[questions],
-                    "Unexpected card interview choice");
+            if(!mail_stage)
+                Require(questions<prompts && conversation.option_count==std::array<unsigned,3>{2,5,7}[questions],
+                        "Unexpected card interview choice");
             ++questions;
         }
         run.Step(right ? 0x20 : accept && abort_choice ? 0x6000 :
                  accept || select || reply ? 0x2000 : cancel ? 0x4000 : 0);
+        if(mail_stage && reply)
+            Require(run.room.conversation_snapshot().chosen_option==1,"Lost the first mail interview choice");
         bool preview_opened=false;
         for (const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
@@ -849,6 +861,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     }
     Require(meeting!=refuse && closed && received==exchanges && run.room.activity_snapshot().serial>activity &&
             ReadRetailSlot(slot)==baseline,"Exchange did not return to activity or saved without a request");
+    if(mail_stage) mail.Verify();
     if (words) {
         if (bad_reply)
             Require(reply_delivered && played.size()==1 && played.front()==learned.front(),
@@ -935,6 +948,15 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
             "The local opinion or alias did not survive the visit");
     std::cout<<"Interview local "<<side<<" prompts "<<questions<<" completed "<<interviews
              <<" opinion 132 alias matched"<<std::endl;
+    if(mail_stage) {
+        const auto& original=rows.at(601).children.at(0).children;
+        card_mail::CheckInventory(owners,state);
+        Require(original.at(20).word==0x20000000u+mail_stage-1 && taken.at(20).word==0x20000000u+mail_stage &&
+                original.at(19).word==taken.at(19).word,"Mail lost the peer ID or visit count");
+        card_mail::CheckRows(state,replacement.profile.SavedAt(),side,mail_stage);
+        std::cout<<"Mail "<<(mail_stage==2?"answered":"reported")<<" side "<<side<<" row 601 prompts "
+                 <<questions<<" lines "<<mail.lines<<" fields 140\n";
+    }
     if (retry) {
         const auto& original=rows.at(601).children.at(0).children;
         Require(original.at(20).word==0x20000001 && taken.at(20).word==0x20000002 &&
@@ -952,7 +974,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     return 0;
 }
 
-int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool retry=false,bool forgotten=false) {
+int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool retry=false,bool forgotten=false,
+                         unsigned mail_stage=0) {
     using namespace dokodemo::gameplay;
     Require(side==1 || side==2,"Invalid cold meeting participant");
     const auto slot=install/"savedata"/"UCJS10002000";
@@ -960,6 +983,8 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool
     const auto saved=DecodeRetailUtilityRequest(before,RetailSaveProfile{});
     const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
     const auto profile=saved.profile.ReadProfile();
+    const auto visits=mail_stage?mail_stage:retry?2u:1u;
+    const bool reverse=retry || forgotten || mail_stage>=2;
     const std::string_view own=side==1 ? "HANA" : "SORA", peer=side==1 ? "SORA" : "HANA";
     const std::string_view phone=side==1 ? "111" : "222", peer_phone=side==1 ? "222" : "111";
     Require(profile.actor==0 && profile.player.text()==own && profile.phone.text()==phone,
@@ -970,11 +995,11 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool
     Require(sent.children.size()==30 && received.children.size()==30 &&
             sent.children.at(1).text==own && sent.children.at(25).text==phone &&
             received.children.at(1).text==peer &&
-            ((side==2)!=(retry || forgotten) ? received.children.at(25).text==peer_phone :
+            ((side==2)!=reverse ? received.children.at(25).text==peer_phone :
                        !received.children.at(25).word && received.children.at(25).text.empty()) &&
             received.children.at(0).word==0x20003224u && received.children.at(7).word==0x20000004u &&
             (received.children.at(8).word&2) && (received.children.at(19).word>>28)==2 &&
-            received.children.at(20).word==(retry ? 0x20000002u : 0x20000001u),"Saved friend card or own card differs");
+            received.children.at(20).word==(0x20000000u|visits),"Saved friend card or own card differs");
     Require(received.children.at(12).word==0x20000084u && received.children.at(13).text==peer,
             "The selected relationship or alias changed after reloading");
     CheckMeetingDiary(owners);
@@ -991,7 +1016,7 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool
     const auto detail=room.room.notebook_snapshot();
     Require(detail.detail && detail.written==peer && ReadRetailSlot(slot)==before,
             "Cold notebook did not open the peer's card intact");
-    if((side==2)!=(retry || forgotten)) sent.children.at(25)={};
+    if((side==2)!=reverse) sent.children.at(25)={};
     const auto savedata=install/"savedata";
     Require(std::filesystem::is_regular_file(savedata/"dokodemo-card-id.bin"),
             "No installation identity on restart");
@@ -1005,7 +1030,11 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool
         const auto bytes=EncodeKscSaveGraph(transfer);
         return dokodemo::core::sha256_hex(bytes.data(),bytes.size());
     };
-    std::cout<<"Card registration cold "<<side<<" row 601 tag 2 visits "<<(retry?2:1)<<" flag 3224 fields 9\n";
+    if(mail_stage) {
+        card_mail::CheckRows(owners,saved.profile.SavedAt(),side,mail_stage);
+        std::cout<<"Cold mail side "<<side<<" stage "<<mail_stage<<" pending "<<(mail_stage<3)<<" fields 140\n";
+    }
+    std::cout<<"Card registration cold "<<side<<" row 601 tag 2 visits "<<visits<<" flag 3224 fields 9\n";
     std::cout<<"cold_meeting actor=0 row=601 owner="<<peer<<" nickname=matched"<<"\n";
     std::cout<<"cold_card own="<<own<<" peer="<<peer<<" sent="<<hash(sent)<<" received="<<hash(received)<<'\n';
     return 0;

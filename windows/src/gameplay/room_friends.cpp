@@ -247,7 +247,7 @@ bool RoomTalkState::BeginFriendsExchange(unsigned argument,RoomInventory& invent
     return true;
 }
 
-void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> received_card) {
+void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> received_card,bool share_phone) {
     const auto entry=friends_routes[actor_number_].meeting;
     if (phase_!=Phase::meeting || !meeting_request_ || !exchange_inventory_ || pc_!=entry+0x90 ||
         blocks_.empty() || blocks_.back().close!=entry+0x176)
@@ -259,7 +259,7 @@ void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> rec
     if (completed) {
         // Both card greetings return to this protected-block close.
         pc_=entry+0x1c8;
-        if (received_card) BeginCardInterview(*received_card);
+        if (received_card) BeginCardInterview(*received_card,share_phone);
     } else {
         Call(entry-3,{},false); // Retain the original cancellation unwind and farewell.
     }

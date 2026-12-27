@@ -199,18 +199,71 @@ def test_remove_card(binary, output, package, source):
     return True
 
 
-def test_repeat_cards(binary, output, package, source):
+def card_identities(installs):
+    values = [(install / "savedata" / "dokodemo-card-id.bin").read_bytes() for install in installs]
+    if (values[0] == values[1] or
+            any(len(value) != 8 or value[:4] != b"DID\x01" or value[4] > 15 for value in values)):
+        raise ValueError("Invalid or colliding test installation IDs")
+    return values
+
+
+def test_card_mail(binary, output, package, source):
     installs = [output / "players" / str(side) for side in (1, 2)]
     donors = [output / "inputs" / install.name / source.name for install in installs]
     for install, donor in zip(installs, donors):
         prepare_room_install(install, package, source, donor)
 
-    def identities():
-        values = [(install / "savedata" / "dokodemo-card-id.bin").read_bytes() for install in installs]
-        if (values[0] == values[1] or
-                any(len(value) != 8 or value[:4] != b"DID\x01" or value[4] > 15 for value in values)):
-            raise ValueError("Invalid or colliding test installation IDs")
-        return values
+    def receipt(folder, expected):
+        lines = (folder / "test.log").read_bytes().splitlines()
+        if lines.count(expected.encode("ascii")) != 1:
+            raise ValueError(f"{folder.name} missing unique receipt for {expected}")
+
+    ids = previous = None
+    phases = (("first", "--card-exchange-slot"), ("prepare", "--prepare-mail"),
+              ("answer", "--mail-answer"), ("report", "--mail-report"))
+    for stage, (phase, operation) in enumerate(phases):
+        port = private_port() if stage != 1 else None
+        cases = [(output / phase / p.name,
+                  (p, operation, p.name) if stage == 1 else (p, operation, donor, port, p.name))
+                 for p, donor in zip(installs, donors)]
+        if not run_group(binary, cases, 350):
+            return False
+        for side, (folder, _) in enumerate(cases, 1):
+            if stage == 1:
+                receipt(folder, f"Mail prepared side {side} row 601 menu {4 + side} choices {9 + side} "
+                                f"editors {side} fields 140")
+            else:
+                receipt(folder, "Received and acknowledged friend row 601")
+                if stage == 2:
+                    receipt(folder, f"Mail answered side {side} row 601 prompts 3 lines 2 fields 140")
+                if stage == 3:
+                    receipt(folder, f"Mail reported side {side} row 601 prompts {side} lines {1 + side} fields 140")
+        if ids is None:
+            ids = card_identities(installs)
+        current = [slot_files(p) for p in installs]
+        if previous and any(a["DATA.BIN"] == b["DATA.BIN"] for a, b in zip(previous, current)):
+            raise ValueError(f"Missing new mail save after {phase}")
+        cold = [(output / (phase + "-cold") / p.name,
+                 (p, "--cold-mail", p.name, stage) if stage else (p, "--cold-meeting-card", p.name))
+                for p in installs]
+        if not run_group(binary, cold, 160):
+            return False
+        if stage:
+            for side, (folder, _) in enumerate(cold, 1):
+                receipt(folder, f"Cold mail side {side} stage {stage} pending {int(stage < 3)} fields 140")
+        if (not verify_reciprocal_cards(folder for folder, _ in cold) or card_identities(installs) != ids or
+                current != [slot_files(p) for p in installs]):
+            raise ValueError(f"Mail restart after {phase} changed the slots, identities or card transfers")
+        previous = current
+    print("Peer mail visits 3 peers 2 editors 3 prepared 2 answered 2 reported 2 pending 0 cold loads 8")
+    return True
+
+
+def test_repeat_cards(binary, output, package, source):
+    installs = [output / "players" / str(side) for side in (1, 2)]
+    donors = [output / "inputs" / install.name / source.name for install in installs]
+    for install, donor in zip(installs, donors):
+        prepare_room_install(install, package, source, donor)
 
     before = None
     for phase, option, cold in (("first", "--card-exchange-slot", "--cold-meeting-card"),
@@ -221,14 +274,14 @@ def test_repeat_cards(binary, output, package, source):
         if not run_group(binary, cases, 350):
             return False
         if before is None:
-            before = identities()
+            before = card_identities(installs)
         snapshots = [slot_files(install) for install in installs]
         cases = [(output / (phase + "-cold") / install.name, (install, cold, install.name))
                  for install in installs]
         if not run_group(binary, cases, 120):
             return False
         if (not verify_reciprocal_cards(folder for folder, _ in cases) or
-                snapshots != [slot_files(install) for install in installs] or identities() != before):
+                snapshots != [slot_files(install) for install in installs] or card_identities(installs) != before):
             raise ValueError("Peer, disclosure, identity or slot mismatch on restart")
         print(f"Reciprocal {phase} identical ids 2 cold peers 2 slots 2")
 
@@ -300,7 +353,7 @@ def test_linked_visits(binary, output, package, source):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("channel", "cards", "gifts", "shiritori", "linked", "repeat", "removal"))
+    parser.add_argument("mode", choices=("channel", "cards", "gifts", "shiritori", "linked", "repeat", "removal", "mail"))
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path, nargs="?", help="keep the logs in a fresh directory")
     parser.add_argument("--package", type=Path)
@@ -317,6 +370,8 @@ def main():
         if args.mode == "channel":
             return int(not test_channel(binary, output))
         source = args.source.resolve(strict=True)
+        if args.mode == "mail":
+            return int(not test_card_mail(binary, output, package, source))
         if args.mode == "removal":
             return int(not test_remove_card(binary, output, package, source))
         if args.mode == "repeat":

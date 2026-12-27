@@ -2430,12 +2430,23 @@ int main(int argc, char **argv) try {
         return CheckFriendRemoval(argv[1],unsigned(std::stoul(argv[3])),std::string_view(argv[2])=="--cold-forget-friend");
     if (argc==4 && std::string_view(argv[2])=="--cold-after-forget")
         return CheckColdMeetingCard(argv[1],unsigned(std::stoul(argv[3])),false,true);
+    if (argc==4 && std::string_view(argv[2])=="--prepare-mail")
+        return card_mail::Prepare(argv[1],unsigned(std::stoul(argv[3])));
+    if (argc==5 && std::string_view(argv[2])=="--cold-mail") {
+        const auto stage=unsigned(std::stoul(argv[4]));
+        Require(stage>=1 && stage<=3,"Invalid cold mail stage");
+        return CheckColdMeetingCard(argv[1],unsigned(std::stoul(argv[3])),false,false,stage);
+    }
     if (argc==6 && (std::string_view(argv[2])=="--repeat-cards" ||
+                    std::string_view(argv[2])=="--mail-answer" ||
+                    std::string_view(argv[2])=="--mail-report" ||
                     std::string_view(argv[2])=="--new-after-forget" ||
                     std::string_view(argv[2])=="--invalid-card-id" ||
                     std::string_view(argv[2])=="--cancel-card-id")) {
         const std::string_view arg=argv[2];
         const auto visit=arg=="--repeat-cards" ? CardVisit::repeat :
+                         arg=="--mail-answer" ? CardVisit::mail_answer :
+                         arg=="--mail-report" ? CardVisit::mail_report :
                          arg=="--new-after-forget" ? CardVisit::after_forget :
                          arg=="--invalid-card-id" ? CardVisit::invalid : CardVisit::cancel;
         return CheckRecordExchange(argv[1],argv[3],unsigned(std::stoul(argv[4])),unsigned(std::stoul(argv[5])),

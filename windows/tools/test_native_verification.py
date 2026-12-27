@@ -170,15 +170,17 @@ class JournalTests(unittest.TestCase):
                 " template 1 comparison 1 cancellations 2 restored 2" for actor in range(5)]
         rows.extend(f"Actor {actor} friend requests picks 7 asks 44 created 6 reused 6 restored 6"
                     " cancelled 1 answer fixture declined 1 retried 1" for actor in range(5))
+        rows.append("Question routing draws 2 empty 2 local 601 remote 602 full 20 rejected 18")
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
+            "routing_refusals": 18, "routing_capacity": 20,
             "request_picks": 35, "request_asks": 220, "created_requests": 30, "reused_requests": 30,
             "restored_requests": 30, "prior_reply_cases": 10,
             "actors": 5, "recipient_picks": 10, "question_asks": 105,
             "question_editors": 15, "restored_questions": 10})
         for token in ("Actor 2", "row 601", "picks 2", "asks 21", "editors 3", "template 1",
                       "comparison 1", "cancellations 2", "restored 2", "picks 7", "asks 44", "created 6",
-                      "reused 6", "restored 6", "cancelled 1", "declined 1", "retried 1"):
+                      "reused 6", "restored 6", "cancelled 1", "declined 1", "retried 1", "rejected 18", "full 20"):
             with self.assertRaises(ValueError):
                 measurements(test, output.replace(token, "-", 1))
         for bad in (rows[1:], rows[::-1], rows + rows[:1]):
@@ -629,6 +631,38 @@ class JournalTests(unittest.TestCase):
                          ("row 601","row 602"), ("prompts 3","prompts 0")):
             with self.assertRaises(ValueError):
                 measurements(name, receipt.replace(old, new, 1))
+
+    def test_questions_travel_in_both_directions_and_survive_four_restarts(self):
+        name = "game-peer-mail"
+        log = []
+        for stage, visit in enumerate((1, 1, 2, 3)):
+            for side in (1, 2):
+                if stage == 1:
+                    log.append(f"Mail prepared side {side} row 601 menu {side+4} choices {side+9} "
+                               f"editors {side} fields 140")
+                    continue
+                log.append(f"Card phone participant {side} default private shared {int(side==min(2,visit))}")
+                log.append("Received and acknowledged friend row 601")
+                if stage == 2:
+                    log.append(f"Mail answered side {side} row 601 prompts 3 lines 2 fields 140")
+                if stage == 3:
+                    log.append(f"Mail reported side {side} row 601 prompts {side} lines {1+side} fields 140")
+            for side, (own, peer) in enumerate((("HANA", "SORA"), ("SORA", "HANA")), 1):
+                if stage:
+                    log.append(f"Cold mail side {side} stage {stage} pending {int(stage != 3)} fields 140")
+                log.append(f"Card registration cold {side} row 601 tag 2 visits {visit} flag 3224 fields 9")
+                sent, received = (str(int(stage >= 2)*2+i)*64 for i in (side, 3-side))
+                log.append(f"cold_card own={own} peer={peer} sent={sent} received={received}")
+        log.append("Peer mail visits 3 peers 2 editors 3 prepared 2 answered 2 reported 2 pending 0 cold loads 8")
+        output = "\n".join(log)
+        self.assertEqual(measurements(name, output)["cold_loads"], 8)
+        for i in range(len(log)):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(log[:i]+log[i+1:]))
+        for bad in (output.replace("pending 0", "pending 1", 1), output.replace("2"*64, "a"*64, 1),
+                    output.replace("3"*64, "1"*64), output+"\n"+log[-1]):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
 
     def test_second_record_requires_both_commits_and_all_refusals(self):
         name = "game-record-stage"

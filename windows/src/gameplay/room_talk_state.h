@@ -140,7 +140,8 @@ public:
     bool BeginFriendsExchange(unsigned argument,RoomInventory& inventory);
     void EnablePeerMeetings() { peer_meetings_enabled_=true; }
     std::optional<MeetingPlace> meeting_request() const { return meeting_request_; }
-    void FinishPeerMeeting(bool completed,std::optional<unsigned> received_card=std::nullopt);
+    void FinishPeerMeeting(bool completed,std::optional<unsigned> received_card=std::nullopt,
+                           bool share_phone=false);
     std::optional<unsigned> TakeCardInterviewReturn();
     bool ForgetFriend(unsigned slot);
     bool friends_reset_contact_timer() const { return friend_timer_requested_; }
@@ -316,7 +317,7 @@ private:
     bool peer_meetings_enabled_=false;
     std::optional<MeetingPlace> meeting_request_;
     std::optional<unsigned> card_interview_row_,card_interview_return_;
-    void BeginCardInterview(unsigned row);
+    void BeginCardInterview(unsigned row,bool share_phone);
     void EndCardInterview();
     std::optional<bool> friends_banner_;
     std::map<unsigned,Value> friends_cells_;

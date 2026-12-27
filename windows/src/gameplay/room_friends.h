@@ -44,6 +44,12 @@ struct IntroductionRoute {
     constexpr unsigned EnterName() const { return entry+0x111; }
     constexpr unsigned PhoneEditor() const { return entry-0x1d50; }
     constexpr unsigned PhoneQuestion() const { return PhoneEditor()+0x82; }
+    constexpr unsigned BirthdayQuestion() const { return PhoneQuestion()-0x1fa; }
+    constexpr bool BirthdayDays(unsigned site,unsigned count) const {
+        const unsigned picker=BirthdayQuestion()-0x415;
+        return (site==picker+0x179 && count==30) || (site==picker+0x241 && count==29) ||
+               (site==picker+0x309 && count==31);
+    }
     constexpr unsigned Idle() const { return entry+0x40d; }
     constexpr unsigned Finish() const { return entry-0x11; }
     constexpr unsigned ClearDrafts() const { return active_rows-0x198; }
