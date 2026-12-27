@@ -4,6 +4,7 @@
 #include "core_hash.h"
 #include "radial_wipe.h"
 #include "room_music.h"
+#include "room_options.h"
 
 #include <algorithm>
 #include <atomic>
@@ -178,6 +179,7 @@ bool BootToDisplay::LoadSavedRoomRequest(bool title_query) try {
     slot_error_.clear();
     auto request = LoadRetailSlot(ColdSaveSlot(assets_.parent_path()));
     if (!request) {
+        title_options_ = {};
         if (title_query) title_.SubmitSlotAbsent(true);
         return true;
     }
@@ -199,6 +201,8 @@ bool BootToDisplay::LoadSavedRoomRequest(bool title_query) try {
         slot_error_ = "Title cannot continue this slot without a registered birthday";
         return false;
     }
+    // Title music can start before the menu performs its own slot read.
+    title_options_.values = RoomOptions::CheckedValues(saved.profile.Options());
     if (title_query) title_.SubmitLoadedSlot();
     else if (route == LoadedBootRoute::resume_15) title_.EnterSavedRoom();
     std::fprintf(stderr,"Verified first-day utility read at %05X, graph %zu bytes, %s\n",
@@ -368,6 +372,8 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
         }
         room_request_ = next_scene_.music_requested();
         if (next_scene_.return_to_title_requested()) {
+            // Both System and the credits drop the room before this frame's audio update.
+            title_options_.values = next_scene_.options_snapshot().values;
             next_scene_ = {};
             next_scene_ready_ = false;
             profile_.reset();

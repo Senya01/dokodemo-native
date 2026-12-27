@@ -6,10 +6,10 @@
 
 namespace dokodemo::gameplay {
 
-void RoomOptions::RestoreValues(const std::array<int,3>& values) {
+std::array<int,3> RoomOptions::CheckedValues(std::array<int,3> values) {
     for (int value : values)
         if (value<0 || value>4) throw std::invalid_argument("Invalid saved room option");
-    values_=values;
+    return values;
 }
 
 void RoomOptions::Open(std::uint32_t buttons) {

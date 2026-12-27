@@ -844,7 +844,7 @@
             "story-after",
             "save-all"
           ],
-          "expect": "A departed slot opens the empty room. Re-adoption preserves vocabulary and cards after a cold load.",
+          "expect": "A departed slot opens the empty room. Re-adoption preserves vocabulary and cards after a cold load. Verify the sound settings on a cold start, preview, cancel, apply and return to the title through the first music request.",
           "tests": [
             "game-readoption"
           ],

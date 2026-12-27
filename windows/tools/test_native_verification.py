@@ -599,6 +599,24 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                 with self.subTest(actor=key, field=before), self.assertRaises(ValueError):
                     measurements(name, log.replace(before, after, 1))
 
+    def test_title_options_require_mute_at_handoff_and_music_request(self):
+        name = "game-readoption"
+        logs = """Title options empty text 2 effects 3 music 3
+Title options mounted text 3 effects 2 music 1
+Title options cold text 3 effects 2 music 1
+Title options replacement text 3 effects 2 music 1
+Title options cancel text 3 effects 2 music 1
+Title options apply text 3 effects 0 music 0
+Title options handoff text 3 effects 0 music 0
+Title options bank0 text 3 effects 0 music 0"""
+        self.assertEqual(measurements(name, logs)["muted_stages"], 3)
+        rows = logs.splitlines()
+        for i, stage in enumerate(rows):
+            for invalid in ("", stage.replace("effects 0", "effects 1").replace("effects 2", "effects 0")
+                             .replace("effects 3", "effects 0"), stage + "\n" + stage):
+                with self.subTest(stage=i, invalid=invalid), self.assertRaises(ValueError):
+                    measurements(name, logs.replace(stage, invalid))
+
     def test_music_banks_require_every_original_index_and_its_frames(self):
         name = "game-music-banks"
         log = """Bank 0 BGM_TITLE frames 8921024

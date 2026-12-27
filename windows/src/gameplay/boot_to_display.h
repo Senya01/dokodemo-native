@@ -46,7 +46,9 @@ public:
     const std::vector<RoomDepartureEvent>& DepartureEvents() const { return next_scene_.departure_events(); }
     bool SceneMusicFade() const { return next_scene_.fade_scene_music(); }
     RoomTeachingSnapshot RoomTeaching() const { return next_scene_.teaching_snapshot(); }
-    RoomOptionsSnapshot Options() const { return next_scene_.options_snapshot(); }
+    RoomOptionsSnapshot Options() const {
+        return next_scene_ready_ ? next_scene_.options_snapshot() : title_options_;
+    }
     RoomInventorySnapshot RoomBag() const { return next_scene_.inventory_snapshot(); }
     RoomNotebookSnapshot Notebook() const { return next_scene_.notebook_snapshot(); }
     void SetUpdateCalendar(const std::array<std::uint32_t,7>& calendar) { calendar_ = calendar; }
@@ -85,6 +87,7 @@ private:
     std::uint32_t frontier_ = 0x1004;
     bool LoadSavedRoomRequest(bool title_query);
     std::optional<RetailUtilityContents> saved_room_;
+    RoomOptionsSnapshot title_options_;
     std::string slot_error_;
     Display display_;
     std::shared_ptr<std::vector<std::uint8_t>> vram_;

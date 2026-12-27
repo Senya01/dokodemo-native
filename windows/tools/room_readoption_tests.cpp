@@ -54,16 +54,16 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     card.at(21)={0x50000000u,"POKEPI",{}};
     card.at(25)={0x50000000u,"456",{}};
     old_rows.at(601)=friend_record;
-    original.profile.SetOptions({3,2,1});
+    const auto report=[](const char* stage,const BootToDisplay& state) {
+        const auto values=state.Options().values;
+        std::cout<<"Title options "<<stage<<" text "<<values[0]<<" effects "<<values[1]
+                 <<" music "<<values[2]<<std::endl;
+    };
+    constexpr std::array<int,3> inherited{3,2,1}, muted{3,0,0};
+    original.profile.SetOptions(inherited);
     const auto staged=BuildRetailUtilityRequest(original.profile,old.ToActorGraph());
-    WriteRetailSlot(slot,install,staged);
-    CheckDepartedRoom(install);
-    const auto prior=ReadRetailSlot(slot);
-    const auto old_profile=original.profile.ReadProfile();
-    auto calendar=DecodeRetailUtilityRequest(prior,RetailSaveProfile{}).profile.SavedAt();
+    auto calendar=original.profile.SavedAt();
     AdvanceTestDate(calendar);
-    calendar[3]=14;
-    calendar[2]=5;
     const auto prepare=[&](BootToDisplay& boot) {
         std::array<std::uint8_t,16> date{};
         for (unsigned i=0;i<6;++i) {
@@ -78,9 +78,30 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
         if (!boot.AdvanceTitle(buttons))
             throw std::runtime_error(boot.SaveReadBoundary()?boot.SaveReadBoundary():"Replacement update failed");
     };
+    // The title reads the mounted slot again, independently of the initial probe.
+    {
+        auto fresh=std::make_unique<BootToDisplay>();
+        prepare(*fresh);
+        Require(fresh->Options().values==std::array<int,3>{2,3,3},"Unexpected options without a slot");
+        report("empty",*fresh);
+        WriteRetailSlot(slot,install,staged);
+        for (unsigned i=0;i<670 && fresh->Title().menu_variant()!=2;++i) step(*fresh);
+        Require(fresh->Title().menu_variant()==2 && fresh->Options().values==inherited,
+                "The title ignored options from a newly mounted slot");
+        report("mounted",*fresh);
+    }
+    CheckDepartedRoom(install);
+    const auto prior=ReadRetailSlot(slot);
+    const auto old_profile=original.profile.ReadProfile();
+    calendar=DecodeRetailUtilityRequest(prior,RetailSaveProfile{}).profile.SavedAt();
+    AdvanceTestDate(calendar);
+    calendar[3]=14;
+    calendar[2]=5;
     auto boot_owner=std::make_unique<BootToDisplay>();
     auto& boot=*boot_owner;
     prepare(boot);
+    Require(boot.Options().values==inherited,"Cold title lost options before the first music request");
+    report("cold",boot);
     const auto rest=[&](unsigned ticks) { while (ticks--) step(boot); };
     const auto key=[&](unsigned buttons) { step(boot,buttons); step(boot); };
     const auto until=[&](auto predicate,const char* error,unsigned ticks=750) {
@@ -113,6 +134,7 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     rest(4);
     Require(!boot.Title().replacing_slot() && ReadRetailSlot(slot)==prior,
             "Cancel in character selection modified the slot");
+    Require(boot.Options().values==inherited,"Cancelled adoption reset the title options");
     std::cout<<"Replacement No and carousel cancel preserved the authenticated slot"<<std::endl;
     if (boot.Title().menu_variant()==2) key(down);
     open_prompt();
@@ -139,6 +161,8 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     until([&]{return boot.Title().profile_present_mask()==127;},"New profile did not complete");
     rest(24); key(circle);
     until([&]{return boot.Title().title_complete();},"New profile did not enter the room");
+    Require(boot.Options().values==inherited,"Replacement did not inherit the live options");
+    report("replacement",boot);
     unsigned pressed=0;
     bool contacted=false, closed_bag=false;
     for (unsigned i=0;i<6300 && !boot.RoomActivity().started_command;++i) {
@@ -204,7 +228,7 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     const auto& new_word=row_fields(new_rows.at(163));
     card.at(11).word=0x20000001u;
     Require(profile.actor==1 && profile.player.text()=="NEW" && profile.packed_birthday!=0 &&
-            profile.nickname.text()!=old_profile.nickname.text() && replacement.profile.Options()==std::array<int,3>{3,2,1} &&
+            profile.nickname.text()!=old_profile.nickname.text() && replacement.profile.Options()==inherited &&
             replacement.profile.MainDiaryCount()==1 && new_owners.day_words[0].children.at(0).word==0x20000001 &&
             new_owners.progression_words[0].children.at(0).word==0x2000000e,
             "Slot did not store new profile, day one, or retained options");
@@ -219,7 +243,8 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     auto cold_owner=std::make_unique<BootToDisplay>();
     auto& cold=*cold_owner;
     prepare(cold);
-    Require(cold.Title().title_complete(),"Replacement save did not select a cold room");
+    Require(cold.Title().title_complete() && cold.Options().values==inherited,
+            "Replacement save did not select a cold room with the saved options");
     unsigned restarts=0;
     for (unsigned i=0;i<1800 && !cold.RoomActivity().started_command;++i) {
         step(cold);
@@ -247,6 +272,50 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
             ReadRetailSlot(slot)==replacement_bytes,
             "Cold notebook did not open the inherited card or changed the slot");
     std::cout<<"Cold notebook reopened both the inherited word and friend card\n";
+
+    cold_key(cross); // Close the card, then the notebook.
+    cold_key(cross);
+    const auto system_menu=[&] {
+        open_home_menu(cold);
+        cold_key(0x10); cold_key(circle);
+        for (unsigned i=0;i<30;++i) step(cold);
+    };
+    for (bool apply : {false,true}) {
+        system_menu();
+        cold_key(circle);
+        for (unsigned i=0;i<160 && !cold.Options().active;++i) step(cold);
+        Require(cold.Options().active && cold.Options().values==inherited,"Missing inherited options");
+        cold_key(down); cold_key(0x80); cold_key(0x80); // SE 2 -> 0
+        cold_key(down); cold_key(0x80); // BGM 1 -> 0
+        Require(cold.Options().values==muted,"Live sound preview used the old slot values");
+        if (apply) {
+            cold_key(circle);
+            for (unsigned i=0;i<24;++i) step(cold);
+            cold_key(circle);
+        } else cold_key(cross);
+        for (unsigned i=0;i<100 && cold.Options().visible;++i) step(cold);
+        Require(!cold.Options().visible && cold.Options().values==(apply ? muted : inherited) &&
+                ReadRetailSlot(slot)==replacement_bytes,"Options preview, cancellation or apply changed the slot");
+        report(apply?"apply":"cancel",cold);
+    }
+    system_menu();
+    cold_key(down); cold_key(down); cold_key(circle);
+    for (unsigned i=0;i<200 && cold.Title().title_complete();++i) step(cold);
+    Require(!cold.Title().title_complete() && cold.Options().values==muted && !cold.Options().visible,
+            "Returning to the title unmuted the handoff frame");
+    report("handoff",cold);
+    ++calendar[2];
+    cold.SetUpdateCalendar(calendar);
+    bool music=false;
+    for (unsigned i=0;i<200 && (!music || cold.Title().menu_variant()!=2);++i) {
+        step(cold);
+        Require(cold.Options().values==muted,"The title unmuted before or during its slot read");
+        music |= cold.RequestedMusic()==0;
+    }
+    Require(music && cold.Title().menu_variant()==2 &&
+            DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{}).profile.Options()==muted &&
+            ReadRetailSlot(source)==original_bytes,"Missing muted title music request or incorrect save");
+    report("bank0",cold);
     return 0;
 }
 }

@@ -1269,6 +1269,14 @@ def measurements(name, output):
         return ending_measurements(name, output)
     if name == "game-room-shadows":
         return shadow_measurements(output)
+    if name == "game-readoption":
+        stages = (("empty", 2, 3, 3), ("mounted", 3, 2, 1), ("cold", 3, 2, 1),
+                  ("replacement", 3, 2, 1), ("cancel", 3, 2, 1), ("apply", 3, 0, 0),
+                  ("handoff", 3, 0, 0), ("bank0", 3, 0, 0))
+        settings = [line for line in output.splitlines() if line.startswith("Title options ")]
+        require(settings == [f"Title options {kind} text {text} effects {se} music {bgm}"
+                             for kind, text, se, bgm in stages], "Missing option state at the title transition")
+        return {"option_stages": len(settings), "muted_stages": 3, "title_music_requests": 1}
     if name == "game-music-banks":
         lines = [line for line in output.splitlines() if line.startswith(("Bank ", "Music banks "))]
         require(len(lines) == 26 and lines[-1] == (

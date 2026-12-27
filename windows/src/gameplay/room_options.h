@@ -9,7 +9,8 @@ namespace dokodemo::gameplay {
 
 class RoomOptions {
 public:
-    void RestoreValues(const std::array<int,3>& values);
+    static std::array<int,3> CheckedValues(std::array<int,3> values);
+    void RestoreValues(const std::array<int,3>& values) { values_ = CheckedValues(values); }
     void Open(std::uint32_t buttons);
     void Step(std::uint32_t buttons, bool fade_open);
     int cursor() const { return cursor_; }
