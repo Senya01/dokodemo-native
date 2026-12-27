@@ -528,6 +528,16 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements("game-staff-roll", log.replace(before, after, 1))
 
+    def test_end_card_needs_a_full_image_for_each_companion(self):
+        heads = [f"Art actor {i} pixels 130560 reveal 36 edge 52 close 87 samples 3" for i in range(5)]
+        log = "\n".join(heads+["Art cards 5 valid 5 screens 15 guards 6"])
+        name = "game-end-card"
+        self.assertEqual(measurements(name, log)["pixels"], 652800)
+        for before, after in (("actor 1", "actor 0"), ("130560", "130559"), ("edge 52", "edge 36"),
+                              ("guards 6", "guards 5"), (heads[0], ""), (heads[4], heads[4]+"\n"+heads[3])):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+
     def test_ending_binds_each_staff_roll_to_its_own_farewell(self):
         stages = ("farewell-cover-closed", "farewell-save-written",
                   "farewell-save-acknowledged", "scheduled-farewell-complete")
@@ -535,7 +545,10 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             sep = " update " if mode == 2 else " at update "
             lines = [stage + sep + str(2130+i) for i, stage in enumerate(stages)]
             lines.append(f"Staff actor {actor} mode {mode} music 4 rows 166 ticks 6690 samples 6 "
-                         "last 165 hold 6597 wipe 36 title 1")
+                         f"last 165 hold 6597 wipe 36 title {int(mode != 2)}")
+            if mode == 2:
+                lines.append(f"Endcard actor {actor} cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 "
+                             "images 4 title 1")
             return "\n".join(lines)
         self.assertEqual(measurements("game-seam-calendar", playback(0, 0))["credits"], 1)
         for actor, key in enumerate(("toro", "robo", "usagi", "inu", "kaeru")):
@@ -543,6 +556,11 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             modes = 3 if actor < 2 else 1
             log = "\n".join(playback(actor, i) for i in range(modes))
             self.assertEqual(measurements(name, log)["credits"], modes)
+            self.assertEqual(measurements(name, log)["illustrations"], int(actor < 2))
+            if modes == 3:
+                for key in ("Endcard actor", "cues 13 14", "images 4", "confirm 52", "closed 87", "title 0"):
+                    with self.subTest(key=key), self.assertRaises(ValueError):
+                        measurements(name, log.replace(key, "missing"))
             for before, after in ((f"actor {actor}", "actor 9"), ("mode 0", "mode 2"), ("title 1", "title 0"),
                                   ("music 4", "music 3"), ("6690", "0"), ("last 165", "last 164"),
                                   ("2132", "2133"), (stages[2], stages[1]), ("Staff actor", "Partial actor"),

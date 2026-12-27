@@ -16,7 +16,7 @@ from package_nickname import nickname_media
 from package_post_profile import post_profile_media
 from package_cold_room_actor import cold_room_actor_media
 from package_room_music import room_music
-from package_ending import ending_credits
+from package_ending import ending_cards, ending_credits
 from package_room_talk_gui import room_talk_gui_media
 from package_room_talk import room_talk_media
 from package_room_activity_selector import room_activity_media
@@ -107,6 +107,7 @@ def game_media(iso: Iso9660, modules: list[dict]) -> dict[Path, tuple[Region, st
     files.update(room_effects(iso, files))
     files.update(room_music(iso))
     files.update(ending_credits(boot))
+    files.update(ending_cards(boot, root))
     files.update(room_talk_gui_media(root))
     files.update(room_talk_media(root, boot))
     files.update(room_inventory_gui_media(root))

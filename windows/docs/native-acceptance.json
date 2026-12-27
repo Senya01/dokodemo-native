@@ -716,12 +716,13 @@
           "tiles": [
             "story-robo"
           ],
-          "expect": "Selected introduction, saving, penultimate day and farewell tests reach their expected returns.",
+          "expect": "Selected introduction, saving, penultimate day and farewell tests reach their expected returns. On the extended final day require the correct illustration, a fresh confirmation and the closing transition.",
           "tests": [
             "game-robo-introduction",
             "game-robo-menu-save",
             "game-robo-room-continuity",
-            "game-robo-ending"
+            "game-robo-ending",
+            "game-end-card"
           ],
           "requires": [
             "music"
@@ -801,10 +802,11 @@
             "story-toro-final",
             "story-toro-extension"
           ],
-          "expect": "From a new slot reach the penultimate day and both ordinary and extended departures under controlled dates. Cold load and use Continue. Check that the farewell starts the credits, holds the last line and completes the closing wipe.",
+          "expect": "From a new slot reach the penultimate day and both ordinary and extended departures under controlled dates. Cold load and use Continue. Check that the farewell starts the credits, holds the last line and completes the closing wipe. On the extended final day require the correct illustration, a fresh confirmation and the closing transition.",
           "tests": [
             "game-toro-ending",
-            "game-staff-roll"
+            "game-staff-roll",
+            "game-end-card"
           ],
           "evidence": "A fresh Toro profile went from the title to the first save, successive dates and the penultimate scene. Day 14 and day 24 branched from the same slot and each cold-loaded into the empty room. Extension prerequisites were set at the branch. Each covered branch checks the staff scroll after the save, the ending music request and six visible text samples.",
           "requires": [

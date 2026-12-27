@@ -5,7 +5,7 @@
 
 **68/68 tracked features have a native implementation.** Byte-exact within the recorded scope **1/68**. **Windows checks need a fresh run.**
 
-[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=a2aab4d63e09)](windows/docs/native-coverage.html)
+[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=5fe5f343ebe8)](windows/docs/native-coverage.html)
 <!-- native-progress:end -->
 
 [Download the interactive map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-coverage.html) and open it locally to explore source files, test conditions and results. [How to verify the report](windows/docs/PROGRESS.md#acceptance-and-code-map).

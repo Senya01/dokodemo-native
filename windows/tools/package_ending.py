@@ -4,6 +4,8 @@ import hashlib
 from pathlib import Path
 import struct
 
+from extract_bpar import BparArchive
+from graphics_gim import decode_gim
 from iso_reader import Region, require
 
 
@@ -50,3 +52,45 @@ def ending_credits(boot):
     expected = "16e0d8d74de43515854f9da2e0995e5063bc82163aab5e39cbbccecfbfdf5daa"
     require(result.sha256() == expected, "Unexpected staff data or movement")
     return {Path("assets/game/post-profile/staff.bin"): (result, expected)}
+
+
+def ending_cards(boot, root):
+    """Keep ENDCG artwork in DATA.BP and index the five selected GIM members."""
+    # Scene 10 enters 19868 only for GAME75 mode 2. ENDCG at 52AC4
+    # selects the package and graphic from the same five-entry tables.
+    def word(address):
+        return struct.unpack("<I", boot.read(0x80 + address, 4))[0]
+
+    def name(address):
+        require(0xDE52C <= address < 0xDE5A8, "Unexpected ENDCG name pointer")
+        value, zero, _ = boot.read(0x80 + address, 16).partition(b"\0")
+        require(zero and value.replace(b"_", b"").isalnum(),
+                "Invalid ENDCG name")
+        return value.decode("ascii").upper()
+
+    require(word(0x19850) == 0x5043FF5B and word(0x528B0) == 0x0C003699 and
+            word(0x52914) == 0x5460FFE0 and word(0x5291C) == 0x0C014A81 and
+            word(0x529BC) == 0x0C014AF8 and word(0x52C60) == 0x0C0031F9,
+            "Unexpected ENDCG flow")
+    segment = struct.unpack("<I", boot.read(0x54 + 8, 4))[0]
+    table = bytearray(b"ECG1")
+    for actor in range(5):
+        base = segment + 4 * actor
+        package = name(word(base + 0x7198)) + ".BPM"
+        texture = name(word(base + 0x71AC)) + ".GIM"
+        child = BparArchive(root.payload(root.by_name(package)))
+        raw = child.payload(child.by_name(texture))
+        require(raw.size == 131792, "Unexpected ending image extent")
+        image, = decode_gim(raw.read(0, raw.size))
+        meta = image.metadata
+        require((image.width, image.height) == (480, 272) and
+                meta["format"] == "INDEX8" and meta["pixel_order"] == "linear" and
+                meta["raster_offset"] == 128 and meta["stride_bytes"] == 480 and
+                meta["palette_format"] == "RGBA8888" and meta["palette_block_offset"] == 130688,
+                "Invalid ending image format")
+        table.extend(struct.pack("<I", raw.start - root.region.start))
+        table.extend(bytes.fromhex(raw.sha256()))
+    index = Region(bytes(table))
+    expected = "6edd9c292e59415e09aee9cc73348f46bcdfa0050bcb898097e87c31eaadb107"
+    require(index.sha256() == expected, "Unexpected ending illustration index")
+    return {Path("assets/game/post-profile/endcards.bin"): (index, expected)}

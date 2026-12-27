@@ -444,7 +444,7 @@
           "id": "story-toro-extension",
           "status": "basic",
           "title": "Toro's extended stay and return",
-          "detail": "Controlled slots verified extension to day 24, cold return, the penultimate day with Kuro, the protected final save and staff roll. Additional transitions after the roll are still being checked.",
+          "detail": "Controlled slots verified extension to day 24, cold return, Kuro's penultimate visit, protected saving, staff credits and the final illustration. Continuing immediately after accepting the extension is separate.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/post_profile.cpp",

@@ -1,3 +1,35 @@
+int EndCardTests(const std::filesystem::path& game) {
+    using dokodemo::gameplay::RoomEndCard;
+    using State=RoomEndCard::State;
+    const auto media=game/"assets/game/post-profile";
+    std::vector<std::uint8_t> vram(2*1024*1024,0xba);
+    for(unsigned actor=0;actor!=5;++actor) {
+        RoomEndCard card(media,actor);
+        for(unsigned tick=1;tick<=87;++tick) {
+            const auto offset=(tick%2)*surface;
+            card.Draw((tick>=36 && tick<=48) || tick==52,vram,offset);
+            const auto expected=tick<36?State::opening:tick<52?State::visible:tick<87?State::closing:State::closed;
+            Require(card.state()==expected && card.tick()==tick,"Unexpected ENDCG frame");
+            if(tick==36 || tick==48 || tick==51) CheckEndCardImage(vram,offset,actor);
+            for(unsigned y=0;y<272;++y) {
+                const auto* row=vram.data()+offset+512*y*4;
+                Require(std::all_of(row+480*4,row+512*4,[](auto b){return b==0xba;}),"ENDCG row padding");
+            }
+            if(tick==87) Require(Visible(vram,offset).visible==0,"Incomplete ENDCG wipe");
+        }
+        bool refused=false;
+        try { card.Draw(false,vram,0); } catch (const std::runtime_error&) { refused=true; }
+        Require(refused,"A closed card took another update");
+        std::cout<<"Art actor "<<actor<<" pixels 130560 reveal 36 edge 52 close 87 samples 3\n";
+    }
+    bool refused=false;
+    try { RoomEndCard invalid(media,5); } catch (const std::runtime_error&) { refused=true; }
+    Require(refused,"An unknown companion received an illustration");
+    Require(std::all_of(vram.begin()+2*surface,vram.end(),[](auto n){return n==0xba;}),"ENDCG modified depth");
+    std::cout<<"Art cards 5 valid 5 screens 15 guards 6\n";
+    return 0;
+}
+
 int StaffRollTests(const std::filesystem::path& game) {
     using namespace dokodemo::gameplay;
     const auto font=RoomFont(game);

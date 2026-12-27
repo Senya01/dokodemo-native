@@ -106,4 +106,54 @@ void RoomCredits::Draw(const recovered::PackageView& font,
     }
 }
 
+
+// 52AC4 reads the CG package and member for the same companion. The
+// package records offsets in DATA.BP and the digest of each original GIM.
+RoomEndCard::RoomEndCard(const std::filesystem::path& directory, unsigned actor) {
+    std::array<std::uint8_t,184> index{};
+    std::ifstream table(directory/"endcards.bin", std::ios::binary);
+    if (actor>=5 || !table.read(reinterpret_cast<char*>(index.data()),index.size()) ||
+        table.peek()!=EOF || std::memcmp(index.data(),"ECG1",4) ||
+        core::sha256_hex(index.data(),index.size())!=
+            "6edd9c292e59415e09aee9cc73348f46bcdfa0050bcb898097e87c31eaadb107")
+        throw std::runtime_error("Missing or incorrect ending illustration index");
+
+    const auto* entry=index.data()+4+actor*36;
+    const auto start=unsigned(entry[0]) | unsigned(entry[1])<<8 |
+                     unsigned(entry[2])<<16 | unsigned(entry[3])<<24;
+    std::ifstream archive(directory.parent_path().parent_path()/"iso/PSP_GAME/USRDIR/data/DATA.BP",
+                          std::ios::binary);
+    std::vector<std::uint8_t> gim(131792);
+    if (!archive.seekg(start) || !archive.read(reinterpret_cast<char*>(gim.data()),gim.size()))
+        throw std::runtime_error("Missing ending illustration");
+    const auto digest=core::sha256(gim.data(),gim.size());
+    if (!std::equal(digest.begin(),digest.end(),entry+4))
+        throw std::runtime_error("Incorrect ending illustration");
+    // The verified members all use a single linear 480x272 INDEX8 plane
+    // followed by a 256-entry RGBA8888 palette. ENDCG draws it at (0,0).
+    image_.resize(480*272*4);
+    for (unsigned i=0;i<480*272;++i)
+        std::memcpy(image_.data()+i*4,gim.data()+130768+4*gim[128+i],4);
+}
+
+void RoomEndCard::Draw(bool circle, std::vector<std::uint8_t>& vram, std::size_t offset) {
+    if (state_==State::closed || offset>vram.size() || vram.size()-offset<512*272*4)
+        throw std::runtime_error("Invalid ending illustration display");
+    ++tick_;
+    // 52910 reads the zero tick of the Circle counter. A held press
+    // during the reveal, including its last tick, cannot dismiss the art.
+    if (state_==State::visible && circle && !held_) state_=State::closing;
+    held_=circle;
+    if (state_==State::opening) {
+        radius_=std::min(full,radius_+full/30.f);
+        if (radius_==full) state_=State::visible;
+    } else if (state_==State::closing) {
+        radius_=std::max(-50.f,radius_-full/30.f);
+        if (radius_==-50.f) state_=State::closed;
+    }
+    for (unsigned row=0; row<272; ++row)
+        std::memcpy(vram.data()+offset+row*512*4,image_.data()+row*480*4,480*4);
+    if (state_!=State::visible) ApplyRadialWipe(radius_,vram,offset);
+}
+
 } // namespace dokodemo::gameplay

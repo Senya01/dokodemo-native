@@ -39,10 +39,68 @@ void PrepareExtendedStayFixture(dokodemo::gameplay::RetailUtilityContents& saved
 
 // Count only displays after the script has actually closed the room and
 // finished its save. A direct jump to the title used to pass these tests.
+// Hash the visible part only. The five references come from an independent
+// linear GIM reader run against the corresponding CG archive members.
+void CheckEndCardImage(const std::vector<std::uint8_t>& frame, std::size_t offset, unsigned actor) {
+    constexpr std::string_view expected[]{
+        "c7a6ccd7bbe29dc3e5aac08e1282c3910f5037b66804dffa25b430ff8a94d73e",
+        "67d075bd6877f4c38d8bbfc28d67d4440af21cbf0f6f5047cf0bf775efc8f7ae",
+        "c4a337f6b1011b3ac4aab5dea6737d88276bec32746555353bae03cb8240242a",
+        "4ad1c726ab3218da274821cf5b93f02bf459e66dcc2b82ab4f57e4d13ae5a6d2",
+        "190c41a956dde7b0b70b54a39f42c3584476e462374152549495efeacb8d026e",
+    };
+    std::vector<std::uint8_t> image(480*272*4);
+    for(unsigned y=0;y<272;++y)
+        std::copy_n(frame.data()+offset+512*y*4,480*4,image.data()+480*y*4);
+    Require(actor<std::size(expected) &&
+            dokodemo::core::sha256_hex(image.data(),image.size())==expected[actor],
+            "Unexpected companion or pixels on the extended ending screen");
+}
+
+struct EndCardPlayback {
+    unsigned tick=0, events=0;
+    unsigned Buttons() const {
+        // Hold Circle across reveal, release, try Cross, then confirm anew.
+        const auto frame=tick+1;
+        if(frame<=48 || frame==52) return 0x2000;
+        return frame==50 ? 0x4000 : 0;
+    }
+    void Inspect(const ResumeDayRoom& run, unsigned actor) {
+        ++tick;
+        const auto& room=run.room;
+        const auto& fx=room.requested_effects();
+        const auto cue=tick==1?13u:tick==52?14u:0u;
+        Require(!room.music_requested() && !room.fade_scene_music() && !room.new_scene_music(),
+                "Room music interrupted the extended ending");
+        Require(fx.size()==(cue?1u:0u) && (!cue || (fx[0].bank==5 && fx[0].group==0 &&
+                fx[0].sequence==cue && fx[0].volume==128 && !fx[0].scaled)), "Wrong ENDCG cue");
+        const auto& log=room.departure_events();
+        constexpr std::string_view names[]{"endcard-open","endcard-ready","endcard-accept","endcard-complete"};
+        constexpr unsigned at[]{1,36,52,87};
+        const bool milestone=events<std::size(at) && tick==at[events];
+        Require(log.size()==(milestone?1u:0u),"Unexpected room activity during ENDCG");
+        if(milestone) {
+            Require(log[0].name==names[events] && unsigned(log[0].values.at(0).second)==(events?tick:actor),
+                    "Unexpected illustrated ending event");
+            ++events;
+        }
+        const auto off=((run.frames-1)%2)*surface;
+        if(tick==36 || tick==48 || tick==50 || tick==51) CheckEndCardImage(run.frame,off,actor);
+        if(tick==87) Require(Visible(run.frame,off).visible==0,"Ending card was still visible at return");
+        Require(room.return_to_title_requested()==(tick==87),"Unexpected illustration handoff time");
+    }
+
+    void Complete(unsigned actor) const {
+        Require(tick==87 && events==4,"Missing illustrated ending");
+        std::cout<<"Endcard actor "<<actor<<" cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 "
+                   "images 4 title 1\n";
+    }
+};
+
 struct StaffPlayback {
     unsigned ticks=0, fades=0, starts=0, screen_checks=0;
     bool closed=false, saved=false, started=false, finished=false;
-    void Inspect(const ResumeDayRoom& run) {
+    void Inspect(const ResumeDayRoom& run, bool epilogue=false) {
         const auto& room=run.room;
         for(const auto& evt:room.departure_events()) {
             const std::string_view name=evt.name;
@@ -59,7 +117,8 @@ struct StaffPlayback {
             } else if(name=="staff-complete") {
                 Require(started && !finished && ticks==6725 && evt.values.at(0).second==6726 &&
                         evt.values.at(1).second==165 && evt.values.at(2).second==6597 &&
-                        room.return_to_title_requested(),"Staff roll did not finish on the closing wipe");
+                        (epilogue || room.return_to_title_requested()),"Staff roll did not finish on the closing wipe");
+                if(epilogue) Require(!room.return_to_title_requested(),"Title skipped the extended ending illustration");
                 finished=true;
             }
         }
@@ -85,7 +144,7 @@ struct StaffPlayback {
         Require(closed && saved && started && finished && fades==1 && starts==1 && ticks==6726 && screen_checks==6,
                 "The title returned before the staff roll");
         std::cout<<"Staff actor "<<who<<" mode "<<mode<<" music 4 rows 166 ticks 6690 samples "
-                 <<screen_checks<<" last 165 hold 6597 wipe 36 title 1\n";
+                 <<screen_checks<<" last 165 hold 6597 wipe 36 title "<<int(mode!=2)<<"\n";
     }
 };
 
@@ -660,9 +719,15 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
     const unsigned departure_motion=(species==0 || species==3)?283:285;
     std::vector<std::uint8_t> staged;
     StaffPlayback credits;
-    for (unsigned i=0;i<(species>=2?17000u:7900u)+6800u && !run.room.return_to_title_requested();++i) {
+    EndCardPlayback epilogue;
+    for (unsigned i=0;i<(species>=2?17000u:7900u)+6900u && !run.room.return_to_title_requested();++i) {
+        if (credits.finished) {
+            run.Step(epilogue.Buttons());
+            epilogue.Inspect(run,species);
+            continue;
+        }
         run.Step(next);
-        credits.Inspect(run);
+        credits.Inspect(run,true);
         next=0;
         for (const auto& e : run.room.departure_events()) {
             const std::string_view name=e.name;
@@ -704,6 +769,7 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
             stage==sequence.size() && cleared && return_day && !staged.empty() &&
             run.room.return_to_title_requested(),"Incomplete final day of the extension");
     credits.Complete(species,2);
+    epilogue.Complete(species);
     const auto final=DecodeRetailUtilityRequest(ReadRetailSlot(destination),RetailSaveProfile{});
     const auto final_owners=RoomSaveOwners::FromActorGraph(final.actor);
     const auto& diary=final_owners.diary_staging.children.at(0);

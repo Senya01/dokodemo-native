@@ -1039,10 +1039,11 @@ def ending_measurements(name, output):
     actor = 0 if name == "game-seam-calendar" else (
         "toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
     modes = 3 if actor < 2 and name != "game-seam-calendar" else 1
+    cards = int(modes == 3)
     stages = ("farewell-cover-closed", "farewell-save-written",
               "farewell-save-acknowledged", "scheduled-farewell-complete")
-    rows = [s for s in output.splitlines() if s.startswith((*stages, "Staff "))]
-    require(len(rows) == 5 * modes, "Missing or duplicate ending event")
+    rows = [s for s in output.splitlines() if s.startswith((*stages, "Staff ", "Endcard "))]
+    require(len(rows) == 5 * modes + cards, "Missing or duplicate ending event")
     for mode in range(modes):
         group = rows[5*mode:5*mode+5]
         for index, stage in enumerate(stages):
@@ -1053,9 +1054,21 @@ def ending_measurements(name, output):
                 start = int(match[1])
             require(int(match[1]) == start + index, "Save and credit handoff skipped an update")
         require(group[-1] == f"Staff actor {actor} mode {mode} music 4 rows 166 ticks 6690 samples 6 "
-                "last 165 hold 6597 wipe 36 title 1", "Incomplete GAME75 staff roll")
+                f"last 165 hold 6597 wipe 36 title {int(mode != 2)}", "Incomplete GAME75 staff roll")
+    if cards:
+        require(rows[-1] == f"Endcard actor {actor} cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 "
+                "images 4 title 1", "Missing or incomplete extended illustration")
     return {"departures": modes, "credits": modes, "music_starts": modes,
-            "scroll_frames": modes * 6690, "staff_screens": modes * 6, "closing_frames": modes * 36}
+            "scroll_frames": modes * 6690, "staff_screens": modes * 6, "closing_frames": modes * 36,
+            "illustrations": cards, "art_screens": cards * 4}
+
+
+def card_measurements(output):
+    rows = [s for s in output.splitlines() if s.startswith("Art ")]
+    expected = [f"Art actor {i} pixels 130560 reveal 36 edge 52 close 87 samples 3" for i in range(5)]
+    require(rows == expected + ["Art cards 5 valid 5 screens 15 guards 6"],
+            "Missing companion, incorrect frame or unverified ENDCG input")
+    return {"illustrations": 5, "pixels": 652800, "art_screens": 15, "guards": 6}
 
 
 def staff_measurements(output):
@@ -1210,6 +1223,8 @@ def measurements(name, output):
             opened += lid
         return {"chests": 2, "controls": 6, "clocks": 2, "resets": 2,
                 "changed_pixels": visible, "lid_pixels": opened}
+    if name == "game-end-card":
+        return card_measurements(output)
     if name == "game-staff-roll":
         return staff_measurements(output)
     if name == "game-seam-calendar" or re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-ending", name):

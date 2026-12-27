@@ -2116,6 +2116,8 @@ int main(int argc, char **argv) try {
         return RoomChestTests(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--room-shadows")
         return RoomShadowTests(argv[1]);
+    if(argc==3 && std::string_view(argv[2])=="--end-card")
+        return EndCardTests(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--staff-roll")
         return StaffRollTests(argv[1]);
     if(argc==5 && std::string_view(argv[2])=="--session-place-offer")

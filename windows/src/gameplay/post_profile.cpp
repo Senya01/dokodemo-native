@@ -342,6 +342,7 @@ struct PostProfile::Data {
     std::optional<unsigned> named_hour_topic;
     bool loaded_save = false, awaiting_entrance = false, return_to_title = false;
     std::optional<RoomCredits> credits;
+    std::optional<RoomEndCard> end_card;
     bool actor_departed = false;
     std::optional<unsigned> scheduled_room_event;
     std::filesystem::path game_directory;
@@ -815,7 +816,31 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
     if (room.credits && room.credits->active()) {
         if (!common_font) throw std::runtime_error("Missing staff font");
         auto& roll=*room.credits;
-        if (roll.done()) return true;
+        if (roll.done()) {
+            if (!room.end_card) return true;
+            auto& card=*room.end_card;
+            using State=RoomEndCard::State;
+            const auto prior=card.state();
+            if (prior==State::closed) return true;
+            if (!card.tick()) {
+                room.effects.push_back({5,0,13,128,false});
+                room.DepartureEvent("endcard-open", {{"actor",int(room.profile->actor)}});
+            }
+            card.Draw((buttons&0x2000)!=0,vram,offset);
+            if (card.state()!=prior) {
+                if (card.state()==State::visible)
+                    room.DepartureEvent("endcard-ready", {{"tick",int(card.tick())}});
+                if (card.state()==State::closing) {
+                    room.effects.push_back({5,0,14,128,false});
+                    room.DepartureEvent("endcard-accept", {{"tick",int(card.tick())}});
+                }
+                if (card.state()==State::closed) {
+                    room.DepartureEvent("endcard-complete", {{"tick",int(card.tick())}});
+                    room.return_to_title=true;
+                }
+            }
+            return true;
+        }
         if (!roll.tick()) {
             // Scene 10, 19754 and 197DC. A finite bank replaces room music.
             room.scene_music=4;
@@ -826,7 +851,7 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
         if (roll.done()) {
             room.DepartureEvent("staff-complete", {{"updates",int(roll.tick())},
                                 {"last",int(roll.first_row())},{"hold",int(roll.hold_frame())}});
-            room.return_to_title=true;
+            room.return_to_title=!room.end_card;
         }
         return true;
     }
@@ -976,6 +1001,7 @@ void PostProfile::Data::AdvanceFarewell() {
         if (switching || travel_cover!=TravelCover::closed) return;
         // Check the projected staff table before the last-day slot is replaced.
         credits.emplace(media);
+        if (talk.farewell_mode()==2) end_card.emplace(media,profile->actor);
         fade_music=true;
         save_profile.RememberLetterSender();
         DepartureEvent("farewell-cover-closed", {{"game",75},{"site",int(sites.game75)},{"mode",int(talk.farewell_mode())}});

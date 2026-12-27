@@ -36,4 +36,23 @@ private:
     bool active_ = false, closed_ = false;
 };
 
+
+// ENDCG is the last interactive screen of GAME75 mode 2. Loading it
+// before the farewell save leaves a missing or damaged image recoverable.
+class RoomEndCard {
+public:
+    enum class State { opening, visible, closing, closed };
+    RoomEndCard(const std::filesystem::path& directory, unsigned actor);
+    void Draw(bool circle, std::vector<std::uint8_t>& vram, std::size_t offset);
+    State state() const { return state_; }
+    unsigned tick() const { return tick_; }
+
+private:
+    std::vector<std::uint8_t> image_;
+    State state_ = State::opening;
+    unsigned tick_ = 0;
+    float radius_ = -50.f;
+    bool held_ = false;
+};
+
 } // namespace dokodemo::gameplay
