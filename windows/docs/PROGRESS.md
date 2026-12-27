@@ -1628,3 +1628,26 @@ companions. It also checks nine invalid introductions and twenty invalid
 name records, plus backpressure, disconnection and a fresh match.
 The loopback tests use two local processes. Separate computers and the
 original handheld network protocol are outside these tests.
+
+### Four ordinary stays through Continue
+
+The **Stay** column follows the original 24-day Toro test and four new
+14-day routes. On the other four routes a new profile meets the companion
+and receives the first gift. The test visits on consecutive game dates
+and chooses System save on each of days 1 to 13. Each fresh installation
+gets just the preceding slot's six files. The first diary page, profile
+and inventory must still match after the visit, the farewell and Continue.
+
+| Companion | Day 13 answers | Farewell answers | Processes | Files copied |
+|---|---:|---:|---:|---:|
+| Robo | 5 | 2 | 15 | 84 |
+| Usagi | 12 | 1 | 15 | 84 |
+| Inu | 5 | 1 | 15 | 84 |
+| Kaeru | 2 | 0 | 15 | 84 |
+
+The day 13 visit checks both actors and the return to autonomous play.
+The automatic save on day 14 precedes 166 credits rows over 6,690 updates.
+The fifteenth process opens the departed room and word memo before returning
+to the title. These are controlled, headless Windows runs. The test supplies
+the game date and drives input. It leaves the system clock alone.
+Each route follows one set of answers.

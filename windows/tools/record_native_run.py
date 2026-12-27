@@ -1484,6 +1484,68 @@ def layer_measurements(output):
             "masked_pixels": masked_pixels, "overlay_pixels": overlay_pixels}
 
 
+def companion_stay_measurements(name, output):
+    """Each numbered process consumes only the preceding installation's save."""
+    match = re.fullmatch(r"game-(robo|usagi|inu|kaeru)-linked-stay", name)
+    require(match, f"Unknown companion stay {name}")
+    actor = TALK_ACTORS.index(match[1])
+    questions = (5, 12, 5, 2)[actor - 1]
+    replies = (2, 1, 1, 0)[actor - 1]
+    stages = ("farewell-cover-closed", "farewell-save-written",
+              "farewell-save-acknowledged", "scheduled-farewell-complete")
+    labels = (*stages, "Companion ", "Linked stay ", "Staff ", "Farewell choices ",
+              "verified_profile ", "verified_first_room_activity ", "Continue opened ",
+              "Verified day ", "Verified first-day utility read ")
+    rows = iter(s for s in output.splitlines() if s.startswith(labels))
+
+    def take(expression):
+        found = re.fullmatch(expression, next(rows, ""))
+        require(found, f"Missing or reordered {name} observation for {expression}")
+        return found
+
+    def title():
+        graph = take(r"Verified first-day utility read at 190BC, graph ([1-9]\d*) bytes, cold title entry")[1]
+        take(f"Verified first-day utility read at 3409C, graph {graph} bytes, title continue selection")
+        return graph
+
+    for process in range(1, 16):
+        day = min(process, 14)
+        visit = f"actor {actor} process {process} " + ("day " if process < 15 else "continue ") + str(day)
+        take(f"Companion start {visit} files {0 if day == 1 else 6}")
+        if day == 1:
+            profile = take(rf"verified_profile actor={actor} at_frame=([1-9]\d*)")
+            activity = take(r"verified_first_room_activity serial=1 asc=[1-9]\d* pause=(?:[3-5]\d|60) "
+                            r"at_frame=([1-9]\d*)")
+            require(int(activity[1]) > int(profile[1]), "Activity preceded the profile")
+            take(f"Linked stay adopted actor {actor} introduction 1 gift 1 diary 1 saves 1")
+        elif day <= 12:
+            take(rf"Linked stay day {day} resumed, started ASC [1-9]\d* and saved")
+        elif day == 13:
+            take(rf"Companion visit actor {actor} day 13 event 2 callbacks 1 choices {questions} "
+                 r"returns 1 cues 1 confirms 1 frames [1-9]\d*")
+        elif process == 14:
+            frames = [int(take(stage + r" at update ([1-9]\d*)")[1]) for stage in stages]
+            require(frames == list(range(frames[0], frames[0] + 4)), "Skipped farewell update")
+            take(f"Farewell choices {replies}, effects 0/0, stages 4, first/last messages 1/1, poses 1/1")
+            graph = title()
+            take(f"Staff actor {actor} mode 0 music 4 rows 166 ticks 6690 samples 6 "
+                 "last 165 hold 6597 wipe 36 title 1 fade_lead 40")
+            take(rf"Verified day 13 -> 14, {replies} choices, 0 EF9 effects, a protected farewell save "
+                 r"with return day [1-9]\d*, and a cold boot to the title")
+        else:
+            require(title() == graph, "Continue opened a different departure graph size")
+            take("Continue opened the departed room and word memo, then returned to the title")
+        save = "title" if process == 15 else "farewell" if process == 14 else "system"
+        take(f"Companion stay actor {actor} day {day} active {-1 if process == 15 else day} "
+             f"save {save} gift 1 diary {2 if day == 14 else 1}")
+        take(f"Companion close {visit} files 6")
+    take(f"Companion stay finished actor {actor} days 14 processes 15 transfers 14 files 84")
+    require(next(rows, None) is None, "Unexpected event after Continue")
+    return {"days": 14, "processes": 15, "transfers": 14, "files": 84, "manual_saves": 13,
+            "penultimate_answers": questions, "farewell_answers": replies, "farewell_saves": 1,
+            "staff_rows": 166, "staff_ticks": 6690, "continues": 1, "diary_pages": 2}
+
+
 def earned_stay_measurements(output):
     """Match the cold entry and the resulting slot separately for every chapter."""
     stages = ("farewell-cover-closed", "farewell-save-written",
@@ -2099,6 +2161,8 @@ def measurements(name, output):
         return card_measurements(output)
     if name == "game-staff-roll":
         return staff_measurements(output)
+    if name.endswith("-linked-stay"):
+        return companion_stay_measurements(name, output)
     if name == "game-toro-earned-stay":
         return earned_stay_measurements(output)
     if name == "game-seam-calendar" or re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-ending", name):

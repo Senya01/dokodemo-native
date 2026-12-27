@@ -1051,6 +1051,53 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_short_stay_checks_each_day_and_the_departed_slot(self):
+        title = ["Verified first-day utility read at 190BC, graph 76728 bytes, cold title entry",
+                 "Verified first-day utility read at 3409C, graph 76728 bytes, title continue selection"]
+        rows = []
+        for day in range(1, 15):
+            rows.append(f"Companion start actor 1 process {day} day {day} files {0 if day == 1 else 6}")
+            if day == 1:
+                rows.extend(("verified_profile actor=1 at_frame=982",
+                             "verified_first_room_activity serial=1 asc=371 pause=46 at_frame=4099",
+                             "Linked stay adopted actor 1 introduction 1 gift 1 diary 1 saves 1"))
+            elif day <= 12:
+                rows.append(f"Linked stay day {day} resumed, started ASC 341 and saved")
+            elif day == 13:
+                rows.append("Companion visit actor 1 day 13 event 2 callbacks 1 choices 5 returns 1 "
+                            "cues 1 confirms 1 frames 2563")
+            else:
+                rows.extend(("farewell-cover-closed at update 2262", "farewell-save-written at update 2263",
+                             "farewell-save-acknowledged at update 2264", "scheduled-farewell-complete at update 2265",
+                             "Farewell choices 2, effects 0/0, stages 4, first/last messages 1/1, poses 1/1",
+                             *title, "Staff actor 1 mode 0 music 4 rows 166 ticks 6690 samples 6 last 165 "
+                             "hold 6597 wipe 36 title 1 fade_lead 40",
+                             "Verified day 13 -> 14, 2 choices, 0 EF9 effects, a protected farewell save "
+                             "with return day 3, and a cold boot to the title"))
+            save = "system" if day < 14 else "farewell"
+            rows.extend((f"Companion stay actor 1 day {day} active {day} save {save} gift 1 diary {1 + (day == 14)}",
+                         f"Companion close actor 1 process {day} day {day} files 6"))
+        rows.extend(("Companion start actor 1 process 15 continue 14 files 6", *title,
+                     "Continue opened the departed room and word memo, then returned to the title",
+                     "Companion stay actor 1 day 14 active -1 save title gift 1 diary 2",
+                     "Companion close actor 1 process 15 continue 14 files 6",
+                     "Companion stay finished actor 1 days 14 processes 15 transfers 14 files 84"))
+        name, log = "game-robo-linked-stay", "\n".join(rows)
+        result = measurements(name, log)
+        self.assertEqual((result["manual_saves"], result["transfers"], result["files"]), (13, 14, 84))
+        mutations = (("actor=1", "actor=3"), ("process 1 day 1 files 0", "process 1 day 1 files 6"),
+                     ("ASC 341", "ASC 0"), ("day 8 resumed", "day 9 resumed"), ("gift 1", "gift 0"),
+                     ("choices 5", "choices 4"), ("2263", "2264"), ("76728", "74200"),
+                     ("music 4", "music 1"), ("save farewell", "save system"), ("diary 2", "diary 1"),
+                     ("active -1", "active 14"), ("files 84", "files 78"), (rows[-2], ""))
+        for before, after in mutations:
+            self.assertIn(before, log)
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+        for other in ("game-usagi-linked-stay", "game-toro-linked-stay"):
+            with self.assertRaises(ValueError):
+                measurements(other, log)
+
     def test_earned_stay_needs_each_transfer_and_both_late_days(self):
         def state(day):
             fields = ((1,432,4,14) if day == 12 else (3,433,4,14) if day == 13 else

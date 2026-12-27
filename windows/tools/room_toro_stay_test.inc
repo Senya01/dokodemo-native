@@ -1,7 +1,7 @@
 #include "room_session_controls.inc"
 #include "room_sender_camera_test.inc"
 
-void SaveLinkedFirstDay(const std::filesystem::path& install, std::uint8_t day=3) {
+void SaveLinkedFirstDay(const std::filesystem::path& install, std::uint8_t day=3, unsigned actor=0) {
     using namespace dokodemo::gameplay;
     const auto slot=install/"savedata"/"UCJS10002000";
     Require(!std::filesystem::exists(slot.parent_path()),"A new stay requires an empty installation");
@@ -9,8 +9,8 @@ void SaveLinkedFirstDay(const std::filesystem::path& install, std::uint8_t day=3
     auto boot=std::make_unique<BootToDisplay>();
     Require(boot->Initialize() && boot->InitializeClock(date,168) &&
             boot->MountDataArchive(install/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP") && boot->PrepareTitle(),
-            "Could not start the new Toro stay");
-    VerifyStartupRoom(*boot);
+            "Could not start a new stay");
+    VerifyStartupRoom(*boot,actor);
     unsigned saves=0;
     const auto step=[&](unsigned buttons=0) {
         if (!boot->AdvanceTitle(buttons))
@@ -25,13 +25,14 @@ void SaveLinkedFirstDay(const std::filesystem::path& install, std::uint8_t day=3
     SaveLinkedStayRoom(*boot,step,saves);
     const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
     const auto own=RoomSaveOwners::FromActorGraph(saved.actor);
-    Require(saved.profile.ReadProfile().actor==0 && saved.profile.ReadProfile().player.text()=="AKI" &&
+    Require(saved.profile.ReadProfile().actor==actor && saved.profile.ReadProfile().player.text()=="AKI" &&
             saved.profile.MainDiaryCount()==1 && own.day_words[0].children.at(0).word==0x20000001u &&
             (own.progress_flags[0].children.at(0).word&7)==1,"The new protected slot has the wrong day-one state");
-    std::cout<<"Linked stay adopted Toro, finished the introduction and saved day 1 through System\n";
+    if (actor) std::cout<<"Linked stay adopted actor "<<actor<<" introduction 1 gift 1 diary 1 saves "<<saves<<std::endl;
+    else std::cout<<"Linked stay adopted Toro, finished the introduction and saved day 1 through System\n";
 }
 
-void AdvanceLinkedToroDays(const std::filesystem::path& install,int from,int through) {
+void AdvanceLinkedStayDays(const std::filesystem::path& install,int from,int through) {
     using namespace dokodemo::gameplay;
     const auto slot=install/"savedata"/"UCJS10002000";
     for (int day=from+1;day<=through;++day) {
@@ -50,7 +51,8 @@ void AdvanceLinkedToroDays(const std::filesystem::path& install,int from,int thr
         room.Save();
         const auto resumed=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
         const auto after=RoomSaveOwners::FromActorGraph(resumed.actor);
-        Require(resumed.profile.SavedAt()==clock && after.day_words[0].children.at(0).word==0x20000000u+unsigned(day) &&
+        Require(room.saves==1 && !room.scheduled && resumed.profile.SavedAt()==clock &&
+                after.day_words[0].children.at(0).word==0x20000000u+unsigned(day) &&
                 after.day_words[1].children.at(0).word==before.day_words[1].children.at(0).word+1440u &&
                 after.progress_flags[0].children.at(0).word==before.progress_flags[0].children.at(0).word,
                 "Daily System save lost its midnight or replayed flags");
@@ -217,7 +219,7 @@ int CheckEarnedChapter(const std::filesystem::path& install,unsigned day) {
         fs::copy(slot,donor,fs::copy_options::recursive);
         CheckFinalDaySlot(install,donor,StayBranch::earned_and_save);
     } else if(day<=22) {
-        AdvanceLinkedToroDays(install,day-1,day);
+        AdvanceLinkedStayDays(install,day-1,day);
     } else if(day==23) {
         CheckExtendedPenultimate(install,donor,true);
     } else {
@@ -245,7 +247,7 @@ int CheckCalendarSeam(const std::filesystem::path& install, std::string_view pha
     } else if (phase=="midnight") {
         CrossLinkedMidnight(install);
     } else if (phase=="finish") {
-        AdvanceLinkedToroDays(install,2,12);
+        AdvanceLinkedStayDays(install,2,12);
         const auto slot=install/"savedata"/"UCJS10002000";
         CheckPenultimateSlot(install,slot,false,true);
         const auto baseline=install/"pre-farewell"/slot.filename();
@@ -315,7 +317,7 @@ int CheckToroLinkedStay(const std::filesystem::path& install) {
     namespace fs=std::filesystem;
     SaveLinkedFirstDay(install);
     CheckSenderCamera(install,install/"savedata"/"UCJS10002000",false);
-    AdvanceLinkedToroDays(install,1,12);
+    AdvanceLinkedStayDays(install,1,12);
     const auto checkpoint=install/"savedata"/"UCJS10002000";
     CheckPenultimateSlot(install,checkpoint,false,true);
 
@@ -337,7 +339,7 @@ int CheckToroLinkedStay(const std::filesystem::path& install) {
     const auto extension=prepare_branch("extension",checkpoint);
     CheckFinalDaySlot(extension,checkpoint,StayBranch::extend_and_save);
     CheckExtendedReturn(extension/"cold-extension");
-    AdvanceLinkedToroDays(extension,14,22);
+    AdvanceLinkedStayDays(extension,14,22);
     const auto eve=prepare_branch("day-23");
     CheckExtendedPenultimate(eve,extension/"savedata"/"UCJS10002000",true);
     const auto last=prepare_branch("day-24");

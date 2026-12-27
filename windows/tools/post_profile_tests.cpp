@@ -151,6 +151,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_title_clock_test.inc"
 #include "room_earned_stay_test.inc"
 #include "room_toro_stay_test.inc"
+#include "room_companion_stay_test.inc"
 #include "room_visitor_test.inc"
 #include "room_visitor_robo_test.inc"
 #include "room_record_stage_test.inc"
@@ -2320,6 +2321,10 @@ int main(int argc, char **argv) try {
         return CheckNamedIntroduction(argv[1],0,false,3);
     if(argc==3 && std::string_view(argv[2])=="--robo-contact-teach")
         return CheckNamedIntroduction(argv[1],0,false,4);
+    if(argc==5 && std::string_view(argv[2])=="--companion-stay-day")
+        return companion_stay::Play(argv[1],unsigned(std::stoul(argv[3])),unsigned(std::stoul(argv[4])));
+    if(argc==4 && std::string_view(argv[2])=="--companion-stay-continue")
+        return companion_stay::Play(argv[1],unsigned(std::stoul(argv[3])),14,true);
     if(argc==3 && std::string_view(argv[2])=="--earned-stay-continue")
         return CheckEarnedContinue(argv[1]);
     if(argc==4 && std::string_view(argv[2])=="--earned-stay-day") {

@@ -36,6 +36,8 @@ def case_layout(tests):
     matrix, remaining = [], set(tests)
     for actor in actors:
         names = [f"game-{actor.lower()}-{key}" for _, key in columns]
+        # Toro earns his extension. The other four continue to the first departure.
+        names.append("game-toro-earned-stay" if actor == "Toro" else f"game-{actor.lower()}-linked-stay")
         if not set(names) <= remaining:
             raise ValueError(f"Incomplete companion matrix for {actor}")
         remaining.difference_update(names)
@@ -48,7 +50,7 @@ def case_layout(tests):
         ("Build and components", {t for t in remaining if not t.startswith("game-")}),
     ):
         others.append({"title": label, "tests": sorted(group)})
-    return {"columns": [c[0] for c in columns], "actors": matrix, "other": others}
+    return {"columns": [c[0] for c in columns] + ["Stay"], "actors": matrix, "other": others}
 
 
 def owner_line(source, function, expression):
