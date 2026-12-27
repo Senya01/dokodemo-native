@@ -760,6 +760,8 @@ bool PostProfile::Load(const std::filesystem::path &game_directory, const Accept
     if (!Load(game_directory, profile.actor, calendar, error))
         return false;
     auto &room = *data_;
+    // Each actor starts with GAME78(false) before binding the room tables.
+    room.input_gate.SetMenuEnabled(false);
     if (!room.activities.Load(room.media,error,profile.actor) ||
         !room.menu.Load(room.media,error) ||
         !room.friends_banner.Load(game_directory / "assets/game/room-talk",error) ||
@@ -1254,7 +1256,7 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
                               !active || room.awaiting_entrance || room.talk.busy_for_room_input() ||
                                   room.word_open || (named_actor && !room.talk.finished() &&
                                       !room.talk.scheduled_room_event_active() && !room.talk.waiting_for_introduction()),
-                              true, !room.actor_departed}, menu_result);
+                              !room.actor_departed}, menu_result);
         const bool unavailable_travel=(!room.talk.has_named_outings() || !room.introduction_done ||
                                        room.scheduled_room_event) &&
             (room.pending_input==RoomInputEvent::outing || room.pending_input==RoomInputEvent::return_home);
@@ -1677,6 +1679,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             DepartureEvent("room-load-restored",{{"day",activity.day_number()},
                                                  {"previous_day",previous_day},{"graph_fields",27}});
         }
+        // GAME6 returns before GAME78(true), including the empty room.
+        input_gate.SetMenuEnabled(true);
         actor_script_started=true;
     }
     if(robo && !actor_script_started) {
@@ -1704,6 +1708,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         }
         if (loaded_save) DepartureEvent("room-load-restored",{{"day",activity.day_number()},
                                          {"previous_day",previous_day},{"graph_fields",27}});
+        // GAME6 returns before GAME78(true), including the empty room.
+        input_gate.SetMenuEnabled(true);
         actor_script_started=true;
     }
     std::optional<unsigned> scheduled_camera;
@@ -1736,6 +1742,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (scheduled==1) input_gate.RequestAction(); // 8DDA3: dispatch first-day introduction.
         else if (scheduled && !scheduled_room_event)
             throw std::runtime_error("Unsupported room event at 8DD8C: "+std::to_string(scheduled));
+        input_gate.SetMenuEnabled(true); // NEKO 8DDEE (departed) or 8DE25 (present)
     }
     const auto register_live_day=[&] {
         const int previous_day=activity.day_number();

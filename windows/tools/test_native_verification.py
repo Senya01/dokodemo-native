@@ -918,6 +918,14 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_room_menu_permissions_are_per_owner(self):
+        log = ("GAME78 default 0 enabled 1 held 0 independent 1 retained 1 fallthrough 1 empty 1\n"
+               "Room event (0,0), (12,5), GAME0/3 ordering, modal edges and Right priority passed")
+        self.assertEqual(measurements("room_input_gate", log)["independent_rooms"], 2)
+        for field in ("held 0", "retained 1", "fallthrough 1", "empty 1", "GAME0/3"):
+            with self.assertRaises(ValueError):
+                measurements("room_input_gate", log.replace(field, ""))
+
     def test_script_inventory_keeps_coverage_separate_from_dispatch(self):
         from native_code_inventory import ACTORS, collect_code, read_script_index
         from room_game_inventory import _literal_service

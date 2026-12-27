@@ -1707,3 +1707,16 @@ The 14-day and 24-day tests keep two temporary installations at a time. The prev
 ## Reuse the space occupied by temporary room tests
 
 Room checks create each private installation when they need it. A session, reload or independent branch keeps at most two installations, even when it also runs across midnight. An independent midnight branch keeps a copy of the six initial files and compares it with the original first-day save before the older directories are released. The tests still run fresh processes and check the complete transfers. The output files and immutable game inputs have separate owners.
+
+### Opening the room menu
+
+GAME78 stores a per-room permission. The script index test checks all 15
+calls against the locally supplied programs. Each actor disables Right at
+startup, then enables it after GAME6 on both the occupied and departed
+paths. Right takes priority over Circle only when enabled. The input gate
+keeps button history when a scene changes permission. Disabling it does
+not cancel an already selected notebook.
+
+The gate test covers a held Right, independent rooms, a simultaneous
+Circle, a pending notebook and the empty room. The menu matrix separately
+exercises 172 selections in 16 contexts.

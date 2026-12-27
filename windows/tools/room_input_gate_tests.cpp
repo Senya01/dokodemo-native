@@ -5,7 +5,7 @@
 using namespace dokodemo::gameplay;
 namespace {
 constexpr unsigned circle=0x2000, right=0x20;
-constexpr RoomInputFrame open{true,true,false,true};
+constexpr RoomInputFrame open{true,true,false};
 using E=RoomInputEvent;
 
 void Check(RoomInputGate& gate,unsigned buttons,const RoomInputFrame& frame,E event) {
@@ -14,6 +14,7 @@ void Check(RoomInputGate& gate,unsigned buttons,const RoomInputFrame& frame,E ev
 
 void ColdRoute() {
     RoomInputGate gate;
+    gate.SetMenuEnabled(true);
     gate.RequestAction(); // 8DDA3 enters scripted action 6; no player key
     Check(gate,0,open,E::none); // room -> await
     Check(gate,0,open,E::none); // await -> 5/0
@@ -45,6 +46,7 @@ void ColdRoute() {
 
 void Eligibility() {
     RoomInputGate gate;
+    gate.SetMenuEnabled(true);
     for (RoomInputFrame blocked: {RoomInputFrame{false,true,false,true},
                                   RoomInputFrame{true,false,false,true},
                                   RoomInputFrame{true,true,true,true}}) {
@@ -53,7 +55,9 @@ void Eligibility() {
         Check(gate,circle,open,E::none);
     }
     Check(gate,0,open,E::none);
-    Check(gate,right|circle,RoomInputFrame{true,true,false,false},E::ordinary);
+    gate.SetMenuEnabled(false);
+    Check(gate,right|circle,open,E::ordinary);
+    gate.SetMenuEnabled(true);
     gate.FinishAction(); // early event rejects ordinary callback -> GAME3 only
     Check(gate,0,open,E::none);
     Check(gate,right|circle,open,E::menu); // source Right preempts Circle
@@ -61,6 +65,7 @@ void Eligibility() {
 
 void MenuReturn(int result, E event) {
     RoomInputGate gate;
+    gate.SetMenuEnabled(true);
     Check(gate, right | circle, open, E::menu);
     Check(gate, 0, open, E::none);
     Check(gate, circle, open, E::none);
@@ -81,8 +86,35 @@ void MenuReturn(int result, E event) {
     Check(gate, circle, open, E::ordinary);
 }
 
+void MenuPermission() {
+    RoomInputGate gate, other;
+    Check(gate,right,open,E::none);
+    gate.SetMenuEnabled(0x80000000u);
+    Check(gate,right,open,E::none); // Enabling while held is not a new edge.
+    Check(other,right,open,E::none);
+    Check(gate,0,open,E::none);
+    Check(gate,right|circle,open,E::menu);
+    gate.SetMenuEnabled(0);
+    if (gate.Step(0,open,3)!=E::notebook)
+        throw std::runtime_error("GAME78 revoked a menu already in progress");
+    gate.FinishNotebook();
+    Check(gate,right,open,E::none);
+    Check(gate,0,open,E::none);
+    Check(gate,right|circle,open,E::ordinary);
+    gate.FinishAction();
+    Check(gate,0,open,E::none);
+    constexpr RoomInputFrame empty{true,true,false,false};
+    Check(gate,right|circle,empty,E::none);
+    gate.SetMenuEnabled(1);
+    Check(gate,right,empty,E::none);
+    Check(gate,0,empty,E::none);
+    Check(gate,right|circle,empty,E::menu);
+    std::cout << "GAME78 default 0 enabled 1 held 0 independent 1 retained 1 fallthrough 1 empty 1\n";
+}
+
 void PendingOrder() {
     RoomInputGate gate;
+    gate.SetMenuEnabled(true);
     constexpr RoomInputFrame busy{true,true,true,false};
     gate.RequestAction(); gate.FinishAction();
     Check(gate,circle,busy,E::none); // no input, 23C30 still takes 8
@@ -100,6 +132,7 @@ void PendingOrder() {
 
 void ReturnWaitsForScript() {
     RoomInputGate gate;
+    gate.SetMenuEnabled(true);
     Check(gate,right,open,E::menu);
     if (gate.Step(circle,open,1)!=E::none) throw std::runtime_error("Return fired at result poll");
     gate.RequestAction();
@@ -116,6 +149,7 @@ void ReturnWaitsForScript() {
 
 void InventoryMenuReturn() {
     RoomInputGate gate;
+    gate.SetMenuEnabled(true);
     Check(gate, right, open, E::menu);
     if (gate.Step(circle, open, 5) != E::inventory || !gate.owns_inventory())
         throw std::runtime_error("Inventory result lost its menu owner");
@@ -136,6 +170,7 @@ void InventoryMenuReturn() {
 
 void NotebookMenuReturn(int result) {
     RoomInputGate gate;
+    gate.SetMenuEnabled(true);
     Check(gate,right,open,E::menu);
     if (gate.Step(circle,open,result)!=E::notebook)
         throw std::runtime_error("Selected notebook resource did not open");
@@ -156,6 +191,7 @@ int main() try {
     ReturnWaitsForScript();
     InventoryMenuReturn();
     RoomInputGate options;
+    options.SetMenuEnabled(true);
     Check(options,right,open,E::menu);
     if (options.Step(circle,open,13)!=E::options) throw std::runtime_error("Missing system Options route");
     Check(options,0,open,E::none);
@@ -167,6 +203,7 @@ int main() try {
     for (const int result : {14,15}) {
         const auto dismiss = result == 14 ? circle : 0x4000u;
         RoomInputGate save;
+        save.SetMenuEnabled(true);
         Check(save,right,open,E::menu);
         if (save.Step(circle,open,result)!=E::save_request || !save.shows_save_notice())
             throw std::runtime_error("Missing System save route");
@@ -186,6 +223,7 @@ int main() try {
     ColdRoute();
     Eligibility();
     PendingOrder();
+    MenuPermission();
     std::cout<<"Room event (0,0), (12,5), GAME0/3 ordering, modal edges and Right priority passed\n";
     return 0;
 } catch (const std::exception& e) {

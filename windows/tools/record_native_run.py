@@ -2525,6 +2525,12 @@ def measurements(name, output):
                 "post_card_contacts": 2, "post_card_returns": 2,
                 "card_phone_shared": 1, "card_phone_private": 1, "transferred_fields": 18,
                 **card_interviews(output, False)}
+    if name == "room_input_gate":
+        require(output.strip().splitlines() == [
+            "GAME78 default 0 enabled 1 held 0 independent 1 retained 1 fallthrough 1 empty 1",
+            "Room event (0,0), (12,5), GAME0/3 ordering, modal edges and Right priority passed",
+        ], "Incomplete menu permission and room input checks")
+        return {"menu_permissions": 2, "independent_rooms": 2, "departed_menus": 1}
     if name == "game-actor-script-index":
         scripts = read_script_index(ROOT)
         records = [line for line in output.splitlines() if line.startswith("Script ")]

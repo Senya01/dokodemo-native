@@ -14,7 +14,6 @@ struct RoomInputFrame {
     bool room_active = false;  // LoadMan.20 == 6 and LoadMan.469 == 0
     bool fade_open = false;    // GameTransition state 2
     bool vm_busy = false;      // context state 6..9 or a live extension's word 64
-    bool menu_enabled = false; // manager byte 68 written by GAME78
     bool actor_present = true;
 };
 
@@ -22,6 +21,10 @@ enum class RoomInputEvent { none, ordinary, during_action, menu, teaching, outin
 
 class RoomInputGate {
 public:
+    // GAME78 at BOOT 1D2FC normalizes the argument into manager byte +0x68.
+    // The value survives changes of input owner, including a held button.
+    void SetMenuEnabled(std::uint32_t flag) { menu_enabled_ = flag != 0; }
+
     // NEKO 8D4F6 in setter(2,action) calls GAME0; 8D9B5 on the
     // completed cold action calls GAME3. These set manager bytes 8 and 9.
     void RequestAction() { request8_ = true; }
@@ -60,6 +63,7 @@ private:
     int menu_action_ = -1;
     std::uint32_t previous_ = 0;
     bool camera_requested_ = false;
+    bool menu_enabled_ = false;
     bool request8_ = false;
     bool request9_ = false;
 };

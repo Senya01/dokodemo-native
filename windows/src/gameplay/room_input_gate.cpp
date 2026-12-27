@@ -15,7 +15,8 @@ RoomInputEvent RoomInputGate::Step(std::uint32_t buttons, const RoomInputFrame& 
     case Phase::room: // BOOT 23B24/23BD8
         if (!frame.room_active) break;
         if (!frame.vm_busy && frame.fade_open) {
-            if ((pressed & right) && frame.menu_enabled) {
+            // 23C90 calls 1B3EC. A disabled menu falls through to Circle.
+            if ((pressed & right) && menu_enabled_) {
                 phase_ = Phase::menu;
                 return RoomInputEvent::menu;
             }

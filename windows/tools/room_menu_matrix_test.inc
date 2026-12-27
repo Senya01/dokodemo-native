@@ -71,7 +71,8 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
             check(!menu.Step(0) && menu.effects().empty(),"repeated result");
             using Event=dokodemo::gameplay::RoomInputEvent;
             dokodemo::gameplay::RoomInputGate gate;
-            const dokodemo::gameplay::RoomInputFrame frame{true,true,false,true,!restricted};
+            gate.SetMenuEnabled(true);
+            const dokodemo::gameplay::RoomInputFrame frame{true,true,false,!restricted};
             check(gate.Step(right,frame)==Event::menu && gate.Step(0,frame)==Event::none,
                   "room did not pass control to the menu");
             const auto response=gate.Step(0,frame,result);
