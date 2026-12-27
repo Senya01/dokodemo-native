@@ -373,6 +373,17 @@
     "metric": "legacy",
     "minimum": 1
   },
+  "GAME65": {
+    "title": "Receive the expected record",
+    "scope": "The receiver checks the record for the current phase before preparing a change. The test rejects out-of-order, repeated and invalid records in the two-player protocol.",
+    "source": "src/gameplay/room_record_exchange.cpp",
+    "function": "RoomRecordExchange::Poll",
+    "expression": "received_=ReadPacket(*message,offer_.front());",
+    "test": "game-record-stage",
+    "program": "post-profile-tests.exe",
+    "metric": "refusals",
+    "minimum": 21
+  },
   "GAME67": {
     "title": "Open a gift viewer",
     "scope": "Show a gift from the live slot, then return to the exchange. This covers both seat positions for five actors and two nonzero receipt slots.",
