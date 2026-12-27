@@ -32,6 +32,17 @@
     "metric": "invitation_game_6",
     "minimum": 2
   },
+  "GAME7": {
+    "title": "Cover the room on departure",
+    "scope": "Both accepted Kaeru invitations reach GAME7 after the opening walk. A declined invitation or cancelled editor must leave the room visible.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "(service.data==6 || service.data==7) && v.kind==Kind::nil",
+    "test": "game-kaeru-home-offers",
+    "program": "room-talk-state-tests.exe",
+    "metric": "invitation_game_7",
+    "minimum": 2
+  },
   "GAME10": {
     "title": "Read word memo rows",
     "scope": "The memo reads only the 600 word slots. After each restored card registration the test scans all 13 tabs and rejects any friend row in the word list.",
