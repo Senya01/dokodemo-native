@@ -113,6 +113,7 @@ ExchangeResult Exchange(gameplay::RoomTalkState& talk,gameplay::RoomInventory& b
 }
 
 #include "room_card_interview_test.inc"
+#include "room_card_repeat_visit_test.inc"
 #include "room_friend_award_test.inc"
 }
 
@@ -253,6 +254,7 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
         for(int venue=0;venue<4;++venue) visit(arg,venue);
     }
     CheckCardInterview(dir,font,actor,talk,body,bag);
+    CheckCardRepeatVisit(dir,font,actor);
     CheckCardAwards(dir,font,actor);
     CheckCardAwards(dir,font,actor,true);
     for(unsigned row=602;row<700;++row) words.WriteText(row,1,"Card");

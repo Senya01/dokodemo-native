@@ -254,8 +254,7 @@ void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> rec
     meeting_request_.reset();
     phase_=Phase::running;
     if (completed) {
-        // Let the first interview return to the same protected-block close
-        // as a repeat visit, a gift exchange or a game of shiritori.
+        // Both card greetings return to this protected-block close.
         pc_=entry+0x1c8;
         if (received_card) BeginCardInterview(*received_card);
     } else {

@@ -764,9 +764,12 @@ def card_interviews(output, returning):
         expected.extend(f"Friend interview option count {count}" for count in (2, 5, 7))
         expected.append(f"Interview local {side} prompts 3 completed 1 opinion 132 alias matched")
     if returning:
-        expected.extend(f"Interview local {side} prompts 0 completed 0 opinion 132 alias matched" for side in (1, 2))
+        for side in (1, 2):
+            expected.append("Friend interview option count 2")
+            expected.append(f"Interview local {side} prompts 1 completed 1 opinion 132 alias matched")
     require(rows == expected, "Missing first interview or changed relationship on a repeat visit")
-    return {"first_interviews": 2, "card_answers": 6, "retained_aliases": 2 if returning else 0}
+    return {"first_interviews": 2, "return_greetings": 2 if returning else 0,
+            "card_answers": 8 if returning else 6, "retained_aliases": 2 if returning else 0}
 
 
 def notebook_gifts(actor, output):
@@ -808,6 +811,9 @@ def meeting_measurements(name, output):
     relation, address, keyboard = ((132, 1, "none"), (66, 3, "none"), (33, 5, "none"),
                                    (264, 7, "manual"), (528, 7, "cancel"))[actor]
     count = 5 if keyboard == "manual" else 4
+    repeat = [line for line in output.splitlines() if " repeat card row " in line]
+    require(repeat == [f"Actor {actor} repeat card row 602 visits 2,10,11,20 numbered 6 short 2 choices 4,4 returns 8"],
+            f"Missing repeat greeting, visit number or close for {name}")
     interviews = [line for line in output.splitlines() if "first card interview" in line]
     require(interviews == [f"Actor {actor} first card interview row 601 answer {actor+1} relation {relation} "
                            f"address {address} keyboard {keyboard} asks {count} returns 1"],
@@ -835,6 +841,7 @@ def meeting_measurements(name, output):
     return {"script_cases": len(cases), "refusals": 5, "menu_cancels": 3, "withdrawn_requests": 12,
             "messages": lines, "commands": commands, "room_actions": 3, "room_messages": balloons,
             "activity_returns": 3, "saved_contacts": 2, "save_files": 6, "card_interviews": 1,
+            "numbered_visits": 6, "short_visits": 2, "repeat_returns": 8,
             "card_dialogues": count - 1, "card_editors": int(address == 7), **notebook_gifts(actor, output)}
 
 
@@ -2009,7 +2016,7 @@ def measurements(name, output):
             for side in (1, 2):
                 new = phase == "first" or side == 1
                 expected.append(f"Card phone participant {side} default private shared {int((side==1)==(phase=='first'))}")
-                expected.append(f"Interview local {side} prompts {3*new} completed {int(new)} opinion 132 alias matched")
+                expected.append(f"Interview local {side} prompts {3 if new else 1} completed 1 opinion 132 alias matched")
             if phase == "first":
                 expected.extend(f"Friend removal saved {side} refused 1 events {2-side} remaining {side-1} diary retained"
                                 for side in (1, 2))

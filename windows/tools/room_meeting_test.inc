@@ -721,7 +721,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     unsigned phone_frame=0,questions=0,interviews=0;
     std::vector<std::string> played;
     unsigned own_rows=0;
-    const auto expected_interviews=exchanges && mode==MeetingMode::cards && !retry ? 1u : 0u;
+    const auto expected_interviews=exchanges && mode==MeetingMode::cards ? 1u : 0u;
+    const auto prompts=retry ? 1u : 3u;
     for (unsigned i=0;i<5500 && !(closed && interviews==expected_interviews &&
                                 run.room.activity_snapshot().serial>activity &&
                                 run.room.activity_snapshot().started_command);++i) {
@@ -738,11 +739,11 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         const bool accept=choosing_phone && prompt_time==5;
         if(conversation.boundary_pc)
             throw std::runtime_error("Meeting stopped at "+std::to_string(conversation.boundary_pc));
-        const bool interview=closed && received && mode==MeetingMode::cards && !retry;
+        const bool interview=closed && received && mode==MeetingMode::cards;
         const bool reply=interview && conversation.option_count && i%5==1;
         if (reply) {
             std::cout<<"Friend interview option count "<<conversation.option_count<<std::endl;
-            Require(questions<3 && conversation.option_count==std::array<unsigned,3>{2,5,7}[questions],
+            Require(questions<prompts && conversation.option_count==std::array<unsigned,3>{2,5,7}[questions],
                     "Unexpected card interview choice");
             ++questions;
         }
@@ -813,7 +814,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                 received=closed=true;
                 std::cout<<"Received and acknowledged friend row 601"<<std::endl;
             } else if (name=="meeting-card-interview") {
-                Require(interview && ++interviews==1 && questions==3 && event.values.at(0).second==601,
+                Require(interview && ++interviews==1 && questions==prompts && event.values.at(0).second==601,
                         "Friend card interview ended early or twice");
                 activity=run.room.activity_snapshot().serial;
             } else if (name=="meeting-closed") {
@@ -824,7 +825,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
             }
         }
     }
-    if(interviews!=expected_interviews || questions!=3*expected_interviews) {
+    if(interviews!=expected_interviews || questions!=prompts*expected_interviews) {
         const auto status=run.room.conversation_snapshot();
         throw std::runtime_error("Missing card interview after "+std::to_string(questions)+" replies at "+
             std::to_string(status.message_pc)+" on topic "+std::to_string(status.topic_pc));

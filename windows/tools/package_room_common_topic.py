@@ -955,6 +955,9 @@ def introduction_wait(data, h, root):
         require(struct.unpack_from("<3B", code, pc) == (0x8b, function, argc),
                 "Unexpected introduction built-in or argument count")
 
+    def jumps_to(pc, target, opcode=0x11):
+        return code[pc] == opcode and int.from_bytes(code[pc+1:pc+4], "little") == target
+
     entry, resume = call(root+0x1a3), call(root+0x26f, 1)
     idle, finish = call(root+0x290), call(resume+0x2e)
     require(code[idle+2:idle+7] == b"\x4e\0\0\x11\0" and
@@ -1280,6 +1283,59 @@ def introduction_wait(data, h, root):
             and call(reward+0x190, 1) == gift.inventory,
             f"{species} unexpected notebook gift delivery")
     first.update({reward, empty_bag, claimed, mark, award, chooser, announce})
+
+    # On a repeat, L5 is the displayed form of the same card and L6 is
+    # its visit count. Above ten, only multiples of ten show the count.
+    require(variable(card+0x121, 0x91) == 5 and variable(card+0x124, 0x90) == 3
+            and call(card+0x127, 1) == display and code[card+0x12c:card+0x12e] == b"\x89\x51"
+            and variable(card+0x12e, 0x91) == 6 and variable(card+0x131, 0x95) == dictionary
+            and variable(card+0x134, 0x90) == 3 and code[card+0x137:card+0x13c] == bytes((0xf4, 0x80, 20, 0xf4, 0x51))
+            and variable(card+0x13c, 0x90) == 5 and call(card+0x13f, 1) == present
+            and call(card+0x144) == 0x4e and call(card+0x193) == 0x46,
+            f"{species} unexpected returning card name or visit count")
+    require(variable(card+0x148, 0x90) == variable(card+0x14e, 0x90) == 6
+            and code[card+0x14b:card+0x14e] == bytes((0x80, 10, 0xc4))
+            and code[card+0x151:card+0x156] == bytes((0x80, 10, 0xd2, 0xb9, 0xc8))
+            and jumps_to(card+0x156, card+0x175) and jumps_to(card+0x171, card+0x193, 0x10)
+            and code[card+0x15a] == code[card+0x175] == 0x8e
+            and 0x14 not in code[card+0x15b:card+0x16a] and variable(card+0x17f, 0x14) == 6
+            and code[card+0x16a] == 0x88 and code[card+0x16a:card+0x16e] == code[card+0x18c:card+0x190],
+            f"{species} unexpected returning card greeting")
+    builtin(card+0x16e, 0x21, 2)
+    builtin(card+0x190, 0x21, 2)
+
+    # ROBO 69882 delegates to the existing guest selector EA29. It tries
+    # the three masks in order, falling through only on a -1 result.
+    card_reply = call(card+0x19d, 2)
+    require(variable(card+0x197, 0x90) == 3 and variable(card+0x19a, 0x90) == 1
+            and card_reply+0xe2 == card and variable(card_reply+7, 0x91) == 2
+            and variable(card_reply+0xa, 0x90) == 0 and call(card_reply+0xd, 1) == select
+            and code[card_reply+0x12:card_reply+0x14] == b"\x89\x51" and variable(card_reply+0x14, 0x90) == 2
+            and code[card_reply+0x17:card_reply+0x1a] == b"\x80\xff\xc0"
+            and jumps_to(card_reply+0x1a, card_reply+0x21)
+            and code[card_reply+0x1e:card_reply+0x21] == b"\x86\x70\x31",
+            f"{species} unexpected returning card question dispatch")
+    for at, mask in ((0x1c, 0x200014), (0x37, 0x200004), (0x50, 4)):
+        width = 3 if mask > 255 else 1
+        require(variable(select+at-7-width, 0x91) == 1
+                and code[select+at-4-width:select+at-3] == bytes((0x7f+width,)) + mask.to_bytes(width, "little")
+                and variable(select+at-3, 0x90) == 0 and code[select+at+5:select+at+7] == b"\x89\x51",
+                f"{species} unexpected per-guest selection mask")
+    require(variable(select+8, 0x90) == 0 and code[select+0xb:select+0xe] == b"\x80\xff\xc1"
+            and jumps_to(select+0xe, select+0x5b) and jumps_to(select+0x57, select+0x97, 0x10)
+            and all(variable(select+at, 0x90) == 1 and code[select+at+3:select+at+6] == b"\x80\xff\xc0"
+                    and jumps_to(select+at+6, select+target) for at, target in ((0x23, 0x57), (0x3e, 0x57), (0x97, 0xa5)))
+            and code[select+0xa1:select+0xa5] == b"\x80\xff\x70\x31",
+            f"{species} unexpected per-guest selection order")
+
+    # With no selected question and a NIL peer message the script plays
+    # the guest report's existing closing line and waits 30 ticks.
+    require(code[card+0x1a2] == 0x89 and jumps_to(card+0x1a3, card+0x1be)
+            and variable(card+0x1be, 0x90) == 2 and code[card+0x1c1] == 0xb2
+            and jumps_to(card+0x1c2, card+0x1d8) and call(card+0x1d8) == call(guest+0xf8)
+            and code[card+0x1dc:card+0x1e0] == bytes((0x80, 30, 0x44, 0x31)),
+            f"{species} unexpected returning card close")
+    first.add(card_reply)
 
     # A returning visitor can leave a question for the player. D479 matches
     # the saved ending, D384 asks for the reply, and D568 delivers it on a

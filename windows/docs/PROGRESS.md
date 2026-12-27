@@ -1239,3 +1239,23 @@ moves 261 and 263, the return message, the same gift name and slot and one
 return to the contact. Toro waits for the inventory callback. The other
 four use their scene transition to bind the home models. The check supplies
 the scene acknowledgement and the received card locally.
+
+## Returning card greetings
+
+A returning player now receives a greeting instead of skipping straight to
+the farewell. The same script looks up the stored local nickname and visit
+count. Counts through ten and subsequent multiples of ten appear in the
+two-choice greeting. Other counts use the short form. In the absence of an
+incoming question or message, the script plays the closing line and waits
+30 ticks. The diary draw follows this interaction.
+
+In each companion's friends-menu check two cards have the same name but
+different IDs. Both choices are tested after restoring visits 1, 9, 10 and
+19. The greeting uses row 602, field 13. At the end of the interview the
+only graph changes are the two timestamps and the visit count. At the end
+of the parent contact, a farewell can also update usage and search marks.
+The checks track that change separately using the spoken word.
+
+The two-process checks cover repeat registration and returning to a player
+who removed one side of the friendship. They use local peers with independent
+saves. The directed question and rumor payloads are separate features.

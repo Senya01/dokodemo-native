@@ -1756,11 +1756,13 @@ void RoomTalkState::BeginCardInterview(unsigned row) {
             pc_==route.meeting+0x1c8 && !blocks_.empty() && blocks_.back().close==route.meeting+0x176 &&
             blocks_.back().depth==callers_.size() && blocks_.back().base==stack_.size() &&
             locals_.size()==7 && locals_[0].kind==Kind::integer && locals_[0].data==int(MeetingMode::cards),
-            "Invalid first card meeting frame");
+            "Invalid card meeting frame");
     Require(row>600 && row<700,"Invalid received friend row");
     const auto card=vocabulary_.FriendCard(row);
-    Require((card.children.at(19).word>>28)==2 && card.children.at(20).word==0x20000001u,
-            "First card interview requires a registered first visit");
+    const auto visits=card.children.at(20).word;
+    Require((card.children.at(19).word>>28)==2 && (visits>>28)==2 && (visits&0xfffffff) &&
+            (visits==0x20000001u || vocabulary_.HasField(row,13)),
+            "Card interview requires a registered visit or a stored greeting");
 
     // ReceiveFriendCard has already resolved the incoming ID. Resume ROBO
     // 6997E at the CT292A assignment with the same local row as 690AD.
@@ -1781,7 +1783,7 @@ void RoomTalkState::EndCardInterview() {
             locals_.size()==8 && locals_[3].kind==Kind::integer && locals_[3].data==int(row) &&
             selected.kind==Kind::integer && selected.data==int(row) && locals_[5].kind==Kind::string &&
             vocabulary_.HasField(row,13) && locals_[5].text==vocabulary_.FieldText(row,13),
-            "Unbalanced first card interview");
+            "Unbalanced card interview");
 
     // The notebook gift and any associated inventory wakeup finish under
     // the same meeting frame. Return to the protected contact cleanup.
@@ -4489,8 +4491,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 Require(mask.kind==Kind::integer,"Invalid prepared question mask");
                 if(guest) Require(terms.at(5).kind==Kind::integer && terms[5].data>600 && terms[5].data<700,
                                   "Invalid guest in prepared question search");
-                if(card_interview_row_) Require(mask.data==1 && terms[5].data==int(*card_interview_row_),
-                                                "Wrong first card interview question filter");
+                if(card_interview_row_) {
+                    Require(terms[5].data==int(*card_interview_row_) &&
+                            (mask.data==1 || mask.data==0x200014 || mask.data==0x200004 || mask.data==4),
+                            "Wrong card interview question filter");
+                }
                 unsigned count=0;
                 for(unsigned i=0;i<RoomVocabulary::question_slots;++i) {
                     if(guest && vocabulary_.QuestionField(i,1)!=(0x20000000u|unsigned(terms[5].data))) continue;

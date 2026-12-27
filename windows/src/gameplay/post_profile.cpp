@@ -855,9 +855,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
     if(state==RecordExchangeState::complete && request.mode==MeetingMode::cards) {
         const auto row=record_exchange->received_row();
         if(!row || !rng) throw std::logic_error("Missing completed card exchange input");
-        const auto card=talk.vocabulary().FriendCard(*row);
-        if (card.children.at(20).word!=0x20000001u)
-            topics.messages().RememberCardMeeting(card,*rng);
+        // Both the first and returning scripts run before the diary draw.
     }
     if (state==RecordExchangeState::complete || state==RecordExchangeState::failed)
         FinishMeeting(false);
@@ -892,10 +890,8 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
             DepartureEvent("meeting-gift-received",{{"slot",int(*row)},{"id",item->id}});
         } else {
             DepartureEvent("meeting-card-received",{{"row",int(*row)},{"peer_done",1}});
-            if (talk.vocabulary().FriendCard(*row).children.at(20).word==0x20000001u) {
-                interview=*row;
-                meeting_result_ticks=0; // The script now owns the visible reply.
-            }
+            interview=*row;
+            meeting_result_ticks=0; // The script now owns the visible reply.
         }
     } else if (played) {
         auto& words=talk.vocabulary();

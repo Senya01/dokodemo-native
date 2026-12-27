@@ -294,6 +294,7 @@ class JournalTests(unittest.TestCase):
         for action in (7, 8, 9):
             lines += [f"Exchange 0 action {action} venue {n} missing 0" for n in (4, 0, 1, 2, 3)]
         lines.append("Actor 0 first card interview row 601 answer 1 relation 132 address 1 keyboard none asks 4 returns 1")
+        lines.append("Actor 0 repeat card row 602 visits 2,10,11,20 numbered 6 short 2 choices 4,4 returns 8")
         prior = 0
         for slot, (n, flags, count, gift) in enumerate(((10, 4096, 31, 106), (30, 12288, 15, 49),
                                                       (50, 28672, 5, 116), (99, 61440, 4, 120)), 1):
@@ -322,6 +323,7 @@ class JournalTests(unittest.TestCase):
         self.assertEqual((result["notebook_awards"], result["notebook_returns"]), (4, 14))
         for old, new in (("relation 132", "relation 66"), ("asks 4", "asks 3"), ("returns 1", "returns 2"),
                          ("flags 61440", "flags 28672"), ("candidates 31", "candidates 30"),
+                         ("visits 2,10,11,20", "visits 2,10,11,21"), ("short 2", "short 0"),
                          ("restores 1", "restores 0"), ("receipt 1", "receipt 0"), ("scene 12", "scene 19"),
                          ("gift 116", "gift 115"), ("outcome claimed", "outcome awarded"),
                          ("saved contacts 2", "saved contacts 0"), ("3 ASC 436", "3 ASC 0"),
@@ -572,7 +574,7 @@ class JournalTests(unittest.TestCase):
     @staticmethod
     def received_interview(side, initial):
         if not initial:
-            return [f"Interview local {side} prompts 0 completed 0 opinion 132 alias matched"]
+            return ["Friend interview option count 2", f"Interview local {side} prompts 1 completed 1 opinion 132 alias matched"]
         return [*(f"Friend interview option count {count}" for count in (2, 5, 7)),
                 f"Interview local {side} prompts 3 completed 1 opinion 132 alias matched"]
 
@@ -590,7 +592,7 @@ class JournalTests(unittest.TestCase):
                "Card phone participant 1 default private shared 0",
                "Interview local 1 prompts 3 completed 1 opinion 132 alias matched",
                "Card phone participant 2 default private shared 1",
-               "Interview local 2 prompts 0 completed 0 opinion 132 alias matched",
+               "Interview local 2 prompts 1 completed 1 opinion 132 alias matched",
                "Revisited friend 2 row 601 same id visits 2 entries 1",
                "Card registration cold 1 row 601 tag 2 visits 1 flag 3224 fields 9",
                f"cold_card own=HANA peer=SORA sent={a} received={b}",
