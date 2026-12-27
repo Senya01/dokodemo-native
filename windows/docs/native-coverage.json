@@ -653,6 +653,17 @@
           ]
         },
         {
+          "id": "room-word-chain",
+          "status": "basic",
+          "title": "Word chains at home",
+          "detail": "Toro starts a local round after a lesson. Nine tests cover a reply based on the reading, either side ending in N, unavailable or already played words, a wrong initial, refusal and cancellation.",
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_vocabulary.cpp"
+          ]
+        },
+        {
           "id": "room-outing",
           "status": "basic",
           "title": "Outings and invitations",

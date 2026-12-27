@@ -3535,6 +3535,18 @@ class MapTests(unittest.TestCase):
         self.features = load_json(ROOT / "docs/native-coverage.json")
         self.plan = load_json(ROOT / "docs/native-acceptance.json")
 
+    def test_home_word_chain_and_two_player_board_have_separate_evidence(self):
+        items = {item["id"]: item for group in self.features["groups"] for item in group["items"]}
+        local = "room-word-chain"
+        peer = "meet-shiritory-play"
+        self.assertIn("src/gameplay/room_vocabulary.cpp", items[local]["sources"])
+        self.assertIn("src/gameplay/room_shiritori_board.cpp", items[peer]["sources"])
+        parts = [part for module in self.plan["modules"] for part in module["parts"]]
+        for tile, linked in ((local, True), (peer, False)):
+            checks = {name for part in parts if tile in part["tiles"] for name in part.get("tests", ())}
+            self.assertTrue(checks)
+            self.assertEqual("game-toro-invitation-answers" in checks, linked)
+
     def test_missing_proof_never_preserves_passes(self):
         view = verification(ROOT, self.features, self.plan)
         self.assertTrue(view["stale"])

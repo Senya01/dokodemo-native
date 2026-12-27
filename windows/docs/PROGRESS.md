@@ -1,6 +1,6 @@
 # Windows port progress
 
-The current inventory has **67 basic entries and one exact entry**. The exact entry covers the 319 RGB frames of the opening under the recorded reference inputs. Basic coverage means a working native implementation exercised along a representative path. The inventory can be rendered from the Windows source directory with `python -B tools/render_native_coverage.py build/native-coverage.html`. [Coverage inventory](native-coverage.json)
+The [coverage map](native-coverage.html) shows the current counts for each implementation level. The exact opening comparison covers the 319 RGB frames of the opening under the recorded reference inputs. Basic coverage means a working native implementation exercised along a representative path. The inventory can be rendered from the Windows source directory with `python -B tools/render_native_coverage.py build/native-coverage.html`. [Coverage inventory](native-coverage.json)
 
 | Area | Verified scope |
 | --- | --- |
@@ -1987,3 +1987,7 @@ After the fourth visit a new process gets just the six save files. It enters the
 ## Toro's invitation to play a word chain
 
 After an ordinary lesson, Toro can offer a local word game. The scheduled contact reads the opening word and its pronunciation separately. A matching answer sets the initial kana for Toro's dictionary lookup and clears it when the lookup finishes. Nine rounds cover a normal reply, either player ending in N, unsuitable and exhausted choices, a wrong opening, reuse prevention, declining and cancelling. The tests follow the actual invitation through its return. This is separate from the meeting menu for playing with another system.
+
+## Home word game on the coverage map
+
+The Room life section tracks the local word game separately from the two-player board in Meetings and minigames. Its evidence comes from Toro's home invitation test. The two-player board keeps its own tests. The opening paragraph links to the generated counts so later additions stay visible.
