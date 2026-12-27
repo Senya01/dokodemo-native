@@ -1955,3 +1955,9 @@ The local wrapper checks each recorded position and operation against the origin
 The first option on the next visit now plays the invitation and asks the companion to pick a new question. Each resident starts from a first interview in which the guest answered a relationship question. The test reopens the introduction, chooses the same card in the visitor list and answers an eight-option question about the player. It checks both recorded answers, the two distinct topic flags, one visit increment and the farewell before ordinary control returns.
 
 The automatic choice uses a controlled draw from the live four-item list. This test continues in the same room and does not change a saved guest record.
+
+## Two quizzes on a third visit
+
+After two meetings the visitor can ask the companion to pick another topic. The native game now loads both quizzes and the seventeen category labels and word filters from that companion's script. One asks for the category of a word. The other asks which word does not belong.
+
+Each test starts with two actual interviews. Copies of the resulting state exercise three answer orders and every button for both quizzes. The tests check the changed order of the labels, three word selections, the first line of the matching response, a third visit on the same card and the farewell. Two more cases have no suitable word. The companion asks a separate question, records the answer and returns control. Draws are controlled. These checks cover one populated group per quiz and a group with no eligible word.

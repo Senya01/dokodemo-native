@@ -108,8 +108,8 @@ class JournalTests(unittest.TestCase):
                     (16, 112, 0, 0), (16, 112, 0, 0), (304, 2280, 304, 152)))]
         lesson = "Guest lessons actor 2 entries 9 answers 112 contacts 9 words 8 questions 6 canceled 3"
         revisit = "Guest return actor 2 row 601 visits 2 answers 9 flags 24 contacts 1"
-        lines.insert(0, lesson)
-        log = "\n".join([lesson, revisit, *lines[1:]])
+        quiz = "Guest quizzes actor 2 row 601 modes 2 correct 6 wrong 12 declined 2"
+        log = "\n".join([lesson, revisit, quiz, *lines])
         actual = measurements(test, log)
         self.assertEqual((actual["guest_cases"], actual["guest_answers"], actual["guest_contacts"]), (392, 2896, 392))
         self.assertEqual((actual["player_traits"], actual["clarifications"]), (19, 152))
@@ -117,14 +117,18 @@ class JournalTests(unittest.TestCase):
                           actual["guest_lesson_contacts"], actual["guest_words"], actual["guest_questions"],
                           actual["guest_cancellations"]), (9, 112, 9, 8, 6, 3))
         self.assertEqual(actual["guest_return_answers"], 9)
-        for before, after in ((revisit, ""), (revisit, revisit + "\n" + revisit), ("row 601", "row 602"),
+        self.assertEqual((actual["guest_quiz_modes"], actual["guest_quiz_correct"],
+                          actual["guest_quiz_wrong"], actual["guest_quiz_declined"]), (2, 6, 12, 2))
+        for before, after in ((quiz, ""), (quiz, quiz + "\n" + quiz), ("modes 2", "modes 1"),
+                              ("correct 6", "correct 5"), ("wrong 12", "wrong 13"), ("declined 2", "declined 1"),
+                              (revisit, ""), (revisit, revisit + "\n" + revisit), ("row 601", "row 602"),
                               ("flags 24", "flags 8"), ("visits 2 ", "visits 1 "),
                               (lesson, ""), (lesson, lesson + "\n" + lesson), ("words 8", "words 7"),
                               ("questions 6", "questions 7"), ("canceled 3", "canceled 1"), ("answers 112", "answers 111"),
                               ("actor 2", "actor 1"), ("visits 24", "visits 23"), ("answers 224", "answers 223"),
                               ("messages 480", "messages 0"), ("trait draws 304", "trait draws 303"),
-                              ("retries 152", "retries 151"), ("contacts 16", "contacts 15"), (lines[1], lines[2]),
-                              (lines[3], ""), (lines[4], lines[4]+"\n"+lines[4]), (lines[1], "Guest case error\n"+lines[1])):
+                              ("retries 152", "retries 151"), ("contacts 16", "contacts 15"), (lines[0], lines[1]),
+                              (lines[2], ""), (lines[3], lines[3]+"\n"+lines[3]), (lines[0], "Guest case error\n"+lines[0])):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(test, log.replace(before, after, 1))
 

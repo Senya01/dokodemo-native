@@ -13,24 +13,92 @@ struct GuestTotals {
     unsigned words=0, questions=0, canceled=0;
 };
 
+// The return menu grows on visit three. Two entries in the automatic
+// topic list offer a quiz, and both can decline for lack of words.
+struct GuestQuiz {
+    bool odd;
+    unsigned order,answer;
+    bool empty=false;
+    using Options=std::vector<std::string>;
+    Options expected;
+    unsigned draws=0,lookups=0;
+    bool question=false,reply=false;
+
+    unsigned Start(unsigned actor) const {
+        constexpr unsigned classify[]{0xe161,0xecb3,0xe0a9,0xef26,0xeb17};
+        return classify[actor]+(odd?0x194:0);
+    }
+    unsigned Choose(const gameplay::RoomTalkState& talk,unsigned actor,unsigned bound) {
+        const auto pause=talk_sweep::Observe(talk);
+        if(pause.block!=Start(actor)) return 0;
+        if(pause.kind==talk_sweep::Kind::lookup) {
+            Check(bound && lookups<3,"Unexpected quiz lookup");
+            ++lookups;
+            return 0;
+        }
+        Check(pause.kind==talk_sweep::Kind::draw,"Unexpected quiz draw");
+        if(++draws==1) {
+            Check(bound==17,"Wrong guest quiz category count");
+            return empty?0:5; // Group 0 has no eligible words in this room.
+        }
+        if(draws<=(odd?2u:3u)) {
+            Check(bound==(odd?16u:8u),"Wrong guest quiz alternatives");
+            return 1;
+        }
+        Check(bound==3 && !empty && lookups==3,"Missing quiz words");
+        return order;
+    }
+    void Inspect(const gameplay::RoomTalkState& talk,unsigned actor) {
+        const auto pause=talk_sweep::Observe(talk);
+        const auto resume=Start(actor)+(odd?0x101:0x110)+0x22*order;
+        const auto& labels=talk.answer_options();
+        Check(!question && pause.resume==resume && labels.size()==3 &&
+              !labels[0].empty() && !labels[1].empty() && !labels[2].empty() &&
+              labels[0]!=labels[1] && labels[1]!=labels[2] && labels[0]!=labels[2],
+              "Missing quiz alternatives");
+        if(expected.empty()) expected=labels;
+        else Check(labels==expected,"Quiz changed the choices when moving the answer");
+        question=true;
+    }
+    void Response(unsigned actor,unsigned message) {
+        // First line of the positive and negative responses in each script.
+        constexpr unsigned category_yes[]{0xcaf7,0xd633,0xca07,0xd8ae,0xd48b};
+        constexpr unsigned category_no[]{0xcb61,0xd6a4,0xca78,0xd918,0xd501};
+        constexpr unsigned odd_yes[]{0xcbe0,0xd72a,0xcb04,0xd99c,0xd584};
+        constexpr unsigned odd_no[]{0xcbf7,0xd744,0xcb20,0xd9b3,0xd5a0};
+        const auto correct=odd?odd_yes[actor]:category_yes[actor];
+        const auto wrong=odd?odd_no[actor]:category_no[actor];
+        if(message!=correct && message!=wrong) return;
+        Check(question && !reply && (message==correct)==(order==answer),"Wrong quiz reaction");
+        reply=true;
+    }
+};
+
 // Ask the returning guest to let the companion choose a question.
-// This starts from the card earned by the first visit, with no row edits.
-void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageView& font,unsigned actor) {
+// Each visit starts with the card earned in the previous one, with no row edits.
+void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageView& font,unsigned actor,
+                       GuestQuiz* quiz=nullptr) {
     constexpr unsigned entry[]{0xc7a8,0xd2c3,0xc688,0xd53d,0xd127};
-    const std::pair<unsigned,unsigned> menus[]{
-        {3,0},{3,1},{2,1},{3,0},{2,1},{8,7},{2,1},{2,1},{2,1}
+    std::vector<std::pair<unsigned,unsigned>> menus{
+        {3,0},{3,1},{2,1},{quiz?4u:3u,0}
     };
-    talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,10})));
+    if(!quiz) menus.insert(menus.end(),{{2,1},{8,7}});
+    else if(quiz->empty) menus.insert(menus.end(),{{2,1},{3,2},{2,1}});
+    else menus.emplace_back(3,quiz->answer);
+    menus.insert(menus.end(),3,{2,1});
+    talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,quiz?15:10})));
     Check(talk.BeginFriendsIntroduction(),"Missing next guest invitation");
     unsigned questions=0,updates=0,last=0,lines=0,resumed=0;
     bool called=false,selected=false,prompt=false,picked=false;
     for(unsigned tick=0;tick<15000 && !talk.finished();++tick) {
         if(auto bound=talk.random_requested()) {
+            unsigned choice=0;
             if(questions==4 && !picked) {
-                Check(*bound==4 && prompt,"Unexpected automatic topic list");
+                Check(*bound==(quiz?5u:4u) && prompt,"Unexpected automatic topic list");
                 picked=true;
-            }
-            talk.SupplyRandom(0);
+                if(quiz) choice=quiz->odd?4:3;
+            } else if(quiz) choice=quiz->Choose(talk,actor,*bound);
+            talk.SupplyRandom(choice);
         }
         if(talk.TakeVisitorContact()) {
             Check(questions==std::size(menus),"Guest left before the last answer");
@@ -39,6 +107,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
         if(updates && talk.waiting_for_introduction()) ++resumed;
         if(talk.visible() && talk.message_revealed() && last!=talk.message_pc()) {
             last=talk.message_pc();
+            if(quiz) quiz->Response(actor,last);
             if(last==entry[actor]+8) {
                 Check(questions==4 && !prompt,"Guest prompt out of order");
                 prompt=true;
@@ -59,6 +128,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
             Check(talk.answer_options().size()==count && !talk.answer_options().at(index).empty(),
                   "Wrong menu on the return visit");
             button=talk.answer_cursor()==index?0x2000:0x40;
+            if(quiz && !quiz->empty && questions==4 && button==0x2000) quiz->Inspect(talk,actor);
         }
         const auto open=talk.TakeScheduledNavigation();
         const bool request=!called && open && *open;
@@ -82,10 +152,42 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     Check(talk.finished() && talk.ordinary_source_return() && called && selected && prompt && picked &&
           updates==1 && resumed>=3600 && questions==std::size(menus) && lines>=16,
           "Incomplete guest return");
-    Check(card[1].text=="A" && card[20].word==0x20000002 && card[29].word==0x20000018 &&
+    Check(card.size()==30 && card[1].text=="A" && card[20].word==(quiz?0x20000003u:0x20000002u) &&
+          card[29].word==0x20000018 &&
           vocab.QuestionField(0,0)==0x20004014 && vocab.QuestionField(1,0)==0x20002014 &&
-          vocab.QuestionField(1,1)==0x20000259 && !vocab.QuestionText(1,4).empty() && !vocab.QuestionField(2,0),
+          vocab.QuestionField(1,1)==0x20000259 && !vocab.QuestionText(1,4).empty() &&
+          vocab.QuestionField(2,0)==(quiz && quiz->empty?0x20010014u:0u),
           "Wrong guest or question history on return");
+    if(quiz) {
+        Check(quiz->draws==(quiz->odd?2u:3u)+unsigned(!quiz->empty) &&
+              quiz->lookups==(quiz->empty?0u:3u) && quiz->question==!quiz->empty &&
+              quiz->reply==quiz->question,"Missing quiz resolution");
+    }
+}
+
+void CheckGuestQuizzes(const gameplay::RoomTalkState& guest,const recovered::PackageView& font,unsigned actor) {
+    unsigned yes=0,no=0,skips=0;
+    for(bool odd:{false,true}) {
+        GuestQuiz::Options labels;
+        for(unsigned order=0;order<3;++order) {
+            if(order) std::swap(labels[order-1],labels[order]);
+            for(unsigned answer=0;answer<3;++answer) {
+                auto copy=guest;
+                GuestQuiz quiz{odd,order,answer};
+                quiz.expected=labels;
+                CheckGuestRevisit(copy,font,actor,&quiz);
+                labels=quiz.expected;
+                if(answer==order) ++yes;
+                else ++no;
+            }
+        }
+        auto copy=guest;
+        GuestQuiz empty{odd,0,0,true};
+        CheckGuestRevisit(copy,font,actor,&empty);
+        ++skips;
+    }
+    std::cout<<"Guest quizzes actor "<<actor<<" row 601 modes 2 correct "<<yes<<" wrong "<<no
+             <<" declined "<<skips<<std::endl;
 }
 
 gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
@@ -270,6 +372,7 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
                 if(!topic && !gender && !greeting && !answer && !retry) {
                     CheckGuestRevisit(guest,font,actor);
                     std::cout<<"Guest return actor "<<actor<<" row 601 visits 2 answers 9 flags 24 contacts 1"<<std::endl;
+                    CheckGuestQuizzes(guest,font,actor);
                 }
             } catch(const std::exception& e) {
                 std::cout<<"Guest case actor "<<actor<<" topic "<<topic<<" gender "<<gender<<" prompt "<<greeting

@@ -1008,6 +1008,27 @@ def visitor_lesson_filter(data, h, species):
     return key
 
 
+def visitor_quiz_data(data, h, species):
+    # The switch immediately before the two quizzes writes the category
+    # name through an argument and returns the matching dictionary filter.
+    code = data[28:h.pool_start]
+    start = _VISITOR_REPLIES[species][0] - 0x987
+    require(code[start:start+6] == b"\x30\x02\x90\x00\x00\x13",
+            f"{species} missing quiz category switch")
+    filters = set()
+    for category in range(17):
+        arm = start+6+category*20
+        require(int.from_bytes(code[arm:arm+4], "little") == (0x20000000 | category)
+                and int.from_bytes(code[arm+4:arm+7], "little") == arm+20
+                and code[arm+7:arm+11] == b"\x90\x01\x00\x88"
+                and code[arm+14:arm+16] == b"\x51\x99"
+                and code[arm+18:arm+20] == b"\x70\x31",
+                f"{species} unexpected guest quiz category {category}")
+        filters.add(struct.unpack_from("<H", code, arm+16)[0])
+    require(len(filters) == 17, f"{species} incomplete guest quiz categories")
+    return start, filters
+
+
 def visitor_filters(data, h, species):
     _, entries = visitor_replies(data, h, species)
     code = data[28:h.pool_start]
@@ -1020,6 +1041,7 @@ def visitor_filters(data, h, species):
     _, base = _VISITOR_REPLIES[species]
     filters.update(base+offset for offset in (0x17, 0x1d, 0x2c, 0x32, 0x41, 0x47))
     filters.add(visitor_lesson_filter(data, h, species))
+    filters.update(visitor_quiz_data(data, h, species)[1])
     # Toro reads flat BI63 predicates from his topic data.
     return filters if species == "NEKO" else filters | {base+0x49, base+0x50}
 
@@ -1180,6 +1202,25 @@ def introduction_wait(data, h, root):
             f"{species} unexpected visitor request to pick a question")
     builtin(invitation+5, 0x22, 2)
     first.update({automatic,eligible,invitation,call(automatic+0x1c4,1)})
+    # After two earlier visits the automatic dispatcher can propose either
+    # a category for a word or the odd word out. Each needs three lookups.
+    quiz, odd = call(automatic+0x2cd, 1), call(automatic+0x2e8, 1)
+    quiz_group, _ = visitor_quiz_data(data, h, species)
+    announce = call(quiz+0xe3, 1)
+    require(announce == call(odd+0xd8, 1) and call(quiz+8, 1) == call(odd+8, 1)
+            and code[quiz+0x12:quiz+0x14] == code[odd+0x12:odd+0x14] == b"\x80\x11",
+            f"{species} unexpected guest quiz dispatch")
+    first.update({quiz_group, announce})
+    for quiz_start, quiz_offset, quiz_ask, quiz_reveal, quiz_choices in (
+            (quiz, 0x6c, call(quiz+0xee, 1), call(quiz+0x189, 4), 0x10d),
+            (odd, 0x47, call(odd+0xe0), call(odd+0x17a, 4), 0xfe)):
+        builtin(quiz_start+0x14, 0x11, 1)
+        for i in range(3):
+            quiz_site = quiz_start+quiz_offset+i*0x25
+            require(call(quiz_site, 2) == quiz_group and call(quiz_site+8, 3) == 0x11b0,
+                    f"{species} unexpected quiz word lookup")
+            builtin(quiz_start+quiz_choices+i*0x22, 0x21, 3)
+        first.update({quiz_start, quiz_ask, quiz_reveal})
     # The third prepared question shares its phone prompt with the automatic
     # visitor topic. The script owns confirmation, re-entry and the choice
     # between updating the number, clearing it and keeping the previous value.
