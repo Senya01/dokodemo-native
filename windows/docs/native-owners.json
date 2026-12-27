@@ -64,5 +64,16 @@
     "program": "post-profile-tests.exe",
     "metric": "diary_pages",
     "minimum": 6
+  },
+  "GAME31": {
+    "title": "Register a room object",
+    "scope": "Placing a gift loads the model and stores its handle in the inventory row. The catalogue test checks 201 placements and their restored models.",
+    "source": "src/gameplay/room_scene_models.cpp",
+    "function": "RoomSceneModels::RegisterGift",
+    "expression": "slots_[index]=std::move(model);",
+    "test": "game-gift-catalogue",
+    "program": "post-profile-tests.exe",
+    "metric": "placements",
+    "minimum": 201
   }
 }
