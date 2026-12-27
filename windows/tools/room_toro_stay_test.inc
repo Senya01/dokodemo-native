@@ -144,6 +144,99 @@ void CrossLinkedMidnight(const std::filesystem::path& install) {
                 "December 1, opened the previous diary page and saved day 2 through System\n";
 }
 
+// Keep the visit, inventory, vocabulary and diary produced by the eleven
+// days of player lessons. The later chapters consume the six files from the
+// preceding System save or automatic departure save, with no graph edits.
+namespace earned_stay {
+constexpr unsigned total_words=daily*11+2;
+
+void CheckLateSnapshot(const std::filesystem::path& slot,unsigned day,bool departed=false) {
+    const auto saved=DecodeTestSlot(ReadRetailSlot(slot));
+    const auto& profile=saved->profile;
+    const auto owners=RoomSaveOwners::FromActorGraph(saved->actor);
+    const auto first=profile.ReadProfile();
+    Require(first.actor==0 && day>=12 && day<=24,"Expected a late Toro stay");
+    if (day==12) CheckProgress(profile,owners,day,total_words);
+    const auto adopted=Midnight(first.adopted_at);
+    const auto now=Midnight(profile.SavedAt());
+    const unsigned limit=day==24?0:day>=14?24:14;
+    const unsigned flags=day==24?63:day>=23?31:day>=14?15:day==13?3:1;
+    const unsigned pages=day==24?6:day>=14?5:4;
+    const unsigned count=owners.contact_count.children.at(0).word;
+    const unsigned actual_flags=owners.progress_flags[0].children.at(0).word&63;
+    const unsigned actual_limit=owners.progression_words[0].children.at(0).word;
+    std::cout<<"Earned snapshot actor 0 day "<<day<<" flags "<<actual_flags<<" contacts "
+             <<(count&0x0fffffffu)<<" pages "<<profile.MainDiaryCount()<<" limit "
+             <<(actual_limit&0x0fffffffu)<<std::endl;
+    // 1B34 sets the live room day to -1 when reentering with a zero stay.
+    // Its last registered midnight is still the calendar date of the farewell.
+    const auto midnight = adopted+(day-1)*1440;
+    const auto day_value = owners.day_words[0].children.at(0).word;
+    if(departed)
+        std::cout<<"After Continue actor 0 farewell day "<<day<<" active "
+                 <<(day_value==0x2fffffffu ? -1 : int(day_value&0x0fffffffu))
+                 <<" elapsed "<<(now-midnight)/1440<<std::endl;
+    Require(now==midnight && (departed ? day==24 && day_value==0x2fffffffu : day_value==0x20000000u+day) &&
+            owners.day_words[1].children.at(0).word==(0x30000000u|midnight) &&
+            actual_flags==flags && actual_limit==0x20000000u+limit && profile.MainDiaryCount()==pages,
+            "The late stay lost a day, scene, diary page or earned limit");
+    const auto contacts = total_words + (day==12 ? 1u : day==13 ? 2u : day<23 ? 3u : 4u);
+    Require(count==0x20000000u+contacts,
+            "An unexpected contact count reached the farewell");
+    const auto& rows=owners.dictionary.children.at(0).children;
+    unsigned matches=0;
+    for (unsigned index=0;index<rows.size();++index) {
+        const auto& fields=rows[index].children.at(0).children;
+        const bool eligible=(fields.at(0).word&0x30u)==0x20u;
+        matches+=eligible;
+        if(index<first_row || index>=first_row+total_words) continue;
+        const auto serial=index-first_row;
+        const auto text=Spelling(serial);
+        const auto learned=std::min(12u,2+serial/daily);
+        const unsigned minute=learned<=4?43+std::min(serial%daily+1,10u):53;
+        const auto registered=adopted+(learned-1)*1440+14*60+minute;
+        Require(eligible && fields.at(1).text==text && fields.at(2).text==text &&
+                fields.at(3).word==0x20000004 && fields.at(5).word==(0x20000000u|registered) &&
+                fields.at(7).word==0x20010000,"A later scene lost a learned word or its registration");
+    }
+    Require(rows.size()==700 && matches==total_words,"The extension changed the eligible word count");
+}
+} // namespace earned_stay
+
+int CheckEarnedChapter(const std::filesystem::path& install,unsigned day) {
+    namespace fs=std::filesystem;
+    Require(day>=13 && day<=24,"Late stay day out of range");
+    const auto slot=install/"savedata"/"UCJS10002000";
+    const auto donor=install/"previous"/slot.filename();
+    earned_stay::CheckLateSnapshot(day>=23?donor:slot,day-1);
+    if(day==13) {
+        CheckPenultimateSlot(install,slot,false,true);
+    } else if(day==14) {
+        Require(fs::create_directory(donor.parent_path()),"Expected a new pre-farewell copy");
+        fs::copy(slot,donor,fs::copy_options::recursive);
+        CheckFinalDaySlot(install,donor,StayBranch::earned_and_save);
+    } else if(day<=22) {
+        AdvanceLinkedToroDays(install,day-1,day);
+    } else if(day==23) {
+        CheckExtendedPenultimate(install,donor,true);
+    } else {
+        CheckExtendedLastDay(install,donor);
+    }
+    earned_stay::CheckLateSnapshot(slot,day);
+    std::cout<<"Earned story actor 0 day "<<day<<" words "<<earned_stay::total_words
+             <<" previous "<<day-1<<" complete 1\n";
+    return 0;
+}
+
+int CheckEarnedContinue(const std::filesystem::path& install) {
+    // A separate process receives only the six files produced by GAME75.
+    const auto slot=install/"savedata"/"UCJS10002000";
+    earned_stay::CheckLateSnapshot(slot,24);
+    CheckDepartedRoom(install);
+    earned_stay::CheckLateSnapshot(slot,24,true);
+    return 0;
+}
+
 int CheckCalendarSeam(const std::filesystem::path& install, std::string_view phase) {
     namespace fs=std::filesystem;
     if (phase=="seed") {

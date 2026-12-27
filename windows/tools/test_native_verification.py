@@ -716,6 +716,73 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_earned_stay_needs_each_transfer_and_both_late_days(self):
+        def state(day):
+            fields = ((1,432,4,14) if day == 12 else (3,433,4,14) if day == 13 else
+                      (15,434,5,24) if day < 23 else (31,435,5,24) if day == 23 else (63,435,6,0))
+            return ("Earned snapshot actor 0 day %d flags %d contacts %d pages %d limit %d" % (day,*fields))
+
+        lines = []
+        for day in range(1, 25):
+            lines.append(f"Stay start {day} day {day} files {0 if day == 1 else 6}")
+            if day == 1:
+                lines.append("Linked stay adopted Toro, finished the introduction and saved day 1 through System")
+            elif day <= 12:
+                words = 431 if day == 12 else 39*(day-1)
+                lines.append(f"Earned stay actor 0 day {day} lessons {41 if day==12 else 39} contacts {words+1} "
+                             f"words {words} pages {min(day,4)} frames 33000 saves 1")
+            else:
+                lines.append(state(day-1))
+                if day == 13:
+                    lines.extend(["event 1, day 12->13, deadline, navigation 1/1, offers 1, choices 4, returns 1, "
+                                  "event cues 1, Circle cues 0, actor switches 1 0 1 0 1 0 1 0, primary ASC 79 74, "
+                                  "secondary ASC 280 39 281 282, room ASC 368, update 2831",
+                                  "System save bit 2, six protected slot files, reload 13->13 and ASC 420, no event replay"])
+                elif day in (14,24):
+                    mode = 1 if day==14 else 2
+                    link = " at update " if mode==1 else " update "
+                    for index, event in enumerate(("farewell-cover-closed", "farewell-save-written",
+                                                    "farewell-save-acknowledged", "scheduled-farewell-complete")):
+                        lines.append(event+link+str(3144+index))
+                    if mode == 2:
+                        lines.append("Extended final choices=8 farewell motions=2")
+                    lines.append(f"Staff actor 0 mode {mode} music 4 rows 166 ticks 6690 samples 6 "
+                                 "last 165 hold 6597 wipe 36 title 0 fade_lead 40")
+                    if mode == 1:
+                        lines.extend(["Extended actor 0 day 14 limit 24 restores 2 event 6 "
+                                      "answers 4 diary 1 bank 10 start 444 menu 1 return 447 title 0",
+                                      "Live save actor 0 day 14 limit 24 flags 15 diary 7 manual 1 cold 1 replay 0 pending 1",
+                                      "GAME75 mode 1 wrote day 14 with a 24-day limit and cold room continuation"])
+                    else:
+                        lines.extend(["Endcard actor 0 cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 images 4 title 1",
+                                      "Event 5 ended the extended stay, wrote a protected slot and selected the cold title"])
+                elif day < 23:
+                    lines.append(f"Linked stay day {day} resumed, started ASC 420 and saved")
+                else:
+                    lines.extend(["Extended penultimate event_count=1 day=22->23 second_actor=1 choices=4 returned=1 activity=437",
+                                  "Extended day 23 ran event 4 with 4 answers, then saved"])
+                lines.extend([state(day), f"Earned story actor 0 day {day} words 431 previous {day-1} complete 1"])
+            lines.append(f"Stay close {day} day {day} files 6")
+        lines.extend(["Stay start 25 continue 24 files 6", state(24),
+                      "Continue opened the departed room and word memo, then returned to the title", state(24),
+                      "After Continue actor 0 farewell day 24 active -1 elapsed 0", "Stay close 25 continue 24 files 6",
+                      "Earned stay finished actor 0 days 24 processes 25 transfers 24 files 144"])
+        name = "game-toro-earned-stay"
+        log = "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["lessons"], result["credits"], result["diary_pages"],
+                          result["lesson_day_frames"], result["slot_files"]), (431,2,6,363000,144))
+        for before, after in (("day 1 files 0","day 1 files 6"), ("Stay start 4","Stay start 5"),
+                              ("words 195","words 194"), ("contacts 432","contacts 591"),
+                              ("13->13","13->14"), ("at update 3145","at update 3144"),
+                              ("answers 4 diary","answers 3 diary"), ("flags 15","flags 14"),
+                              ("event 4 with 4","event 3 with 4"), ("title 1","title 0"),
+                              ("active -1","active 24"), ("files 144","files 143")):
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+        with self.assertRaises(ValueError):
+            measurements(name, log + "\n" + lines[-1])
+
     def test_ending_binds_each_staff_roll_to_its_own_farewell(self):
         stages = ("farewell-cover-closed", "farewell-save-written",
                   "farewell-save-acknowledged", "scheduled-farewell-complete")

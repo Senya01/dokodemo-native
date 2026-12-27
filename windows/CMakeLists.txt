@@ -205,6 +205,10 @@ if(BUILD_TESTING)
             "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" 0
             --toro "$<TARGET_FILE:room-contact-tests>")
         set_tests_properties(game-toro-room-continuity PROPERTIES LABELS "extended" TIMEOUT 4800 COST 5)
+        add_test(NAME game-toro-earned-stay COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_toro_earned_stay.py"
+            "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+        set_tests_properties(game-toro-earned-stay PROPERTIES LABELS "extended" TIMEOUT 14400 COST 100)
         add_test(NAME game-toro-ending COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_toro_ending.py"
             "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")

@@ -825,3 +825,30 @@ souvenirs through each of the three outcomes. Cancelling leaves the model in
 place. Marking it puts it back in the bag and discarding removes the row. Each
 visit returns home, saves, reads the slot again and checks the result. These
 are local actions. They do not exchange data with another player.
+
+## Earning the full 24 days with Toro
+
+`game-toro-earned-stay` follows a new profile through 25 launches of the
+same headless Windows component. Day one adopts Toro from the title, meets
+him, accepts his gift and saves through System. Each subsequent installation
+receives only the preceding slot's six files. The driver checks their bytes
+before launching and again in the previous directory after the new process
+exits. It checks the executable digest after each run.
+
+The driver supplies dates and controller input. Days 2 through 11 complete
+39 lessons each and day 12 completes 41. Each lesson checks the soft keyboard,
+its spelling and reading, the real answers and the dictionary row. That leaves
+431 words, 432 contacts and four diary pages. The guest visit on day 13 brings
+the count to 433. This route never writes an extension threshold or edits an
+existing save.
+
+On day 14 the game grants ten more days. The checks cover the first credits,
+return to the room, the normal saves and reloads through day 22, the visit on
+day 23 and the last day with its credits and illustration. A final cold
+Continue opens the empty room with 431 words, 435 contacts and six diary
+entries. The active day is cleared on leaving the finished slot. The separate
+ending fixtures still cover both choices with controlled prerequisites.
+
+This covers a scripted path through the native game components with controlled
+dates. It does not measure continuous desktop play, elapsed wall time between
+dates or unrestricted choices across every conversation.

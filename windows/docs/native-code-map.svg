@@ -413,7 +413,7 @@
 <g data-layer="test" data-status="unverified"><title>game-kaeru-guest-topics · unverified</title><rect x="877" y="709" width="13" height="13" fill="#efbe60"/></g>
 <rect x="14" y="745" width="294" height="63" fill="#1b242c"/>
 <text x="22" y="761" font-size="12" fill="#edf3f8">Companions</text>
-<text x="300" y="761" font-size="11" fill="#aec6db" text-anchor="end">0/26</text>
+<text x="300" y="761" font-size="11" fill="#aec6db" text-anchor="end">0/27</text>
 <g data-layer="test" data-status="unverified"><title>game-inu-additional-outings · unverified</title><rect x="22" y="768" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-inu-introduction · unverified</title><rect x="33" y="768" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-inu-lesson-cancel · unverified</title><rect x="44" y="768" width="9" height="9" fill="#efbe60"/></g>
@@ -432,14 +432,15 @@
 <g data-layer="test" data-status="unverified"><title>game-robo-lesson-film · unverified</title><rect x="187" y="768" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-robo-lesson-robot · unverified</title><rect x="198" y="768" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-robo-menu-save · unverified</title><rect x="209" y="768" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-additional-outings · unverified</title><rect x="220" y="768" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-introduction · unverified</title><rect x="231" y="768" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-cancel · unverified</title><rect x="242" y="768" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-film · unverified</title><rect x="253" y="768" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-robot · unverified</title><rect x="264" y="768" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-menu-save · unverified</title><rect x="275" y="768" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-quiz-seeded · unverified</title><rect x="286" y="768" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-quiz-zero · unverified</title><rect x="22" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-earned-stay · unverified</title><rect x="220" y="768" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-additional-outings · unverified</title><rect x="231" y="768" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-introduction · unverified</title><rect x="242" y="768" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-cancel · unverified</title><rect x="253" y="768" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-film · unverified</title><rect x="264" y="768" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-robot · unverified</title><rect x="275" y="768" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-menu-save · unverified</title><rect x="286" y="768" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-quiz-seeded · unverified</title><rect x="22" y="779" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-quiz-zero · unverified</title><rect x="33" y="779" width="9" height="9" fill="#efbe60"/></g>
 <rect x="317" y="745" width="294" height="63" fill="#1b242c"/>
 <text x="325" y="761" font-size="12" fill="#edf3f8">Game and platform</text>
 <text x="603" y="761" font-size="11" fill="#aec6db" text-anchor="end">0/63</text>

@@ -863,10 +863,11 @@
           "expect": "From a new slot reach the penultimate day and both ordinary and extended departures under controlled dates. Cold load and use Continue. Check that the farewell starts the credits, holds the last line and completes the closing wipe. On the extended final day require the correct illustration, a fresh confirmation and the closing transition. On accepting the extension, return to that day's room and open and close its menu before cold load.",
           "tests": [
             "game-toro-ending",
+            "game-toro-earned-stay",
             "game-staff-roll",
             "game-end-card"
           ],
-          "evidence": "A fresh Toro profile went from the title to the first save, successive dates and the penultimate scene. Day 14 and day 24 branched from the same slot and each cold-loaded into the empty room. Extension prerequisites were set at the branch. Each covered branch checks the staff scroll after the save, the ending music request and six visible text samples.",
+          "evidence": "A new profile completed 431 lessons and earned the extension across 24 controlled dates. The same component ran 25 times with just the six saved files between installations. Both credits and the final illustration completed. Cold Continue retained 431 words and six diary pages in the empty room. Separate tests branch at the same slot with prepared prerequisites to cover the ordinary and extended choices.",
           "requires": [
             "music"
           ]

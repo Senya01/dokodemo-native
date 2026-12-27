@@ -1276,6 +1276,90 @@ def layer_measurements(output):
             "occluded_pixels": blocked, "far_pixels": clipped}
 
 
+def earned_stay_measurements(output):
+    """Match the cold entry and the resulting slot separately for every chapter."""
+    stages = ("farewell-cover-closed", "farewell-save-written",
+              "farewell-save-acknowledged", "scheduled-farewell-complete")
+    labels = (*stages, "Stay ", "Earned ", "Linked stay ", "Staff ", "Extended ", "Endcard ",
+              "Live save actor ", "After Continue ", "Continue opened ", "GAME75 ", "Event 5 ",
+              "System save bit ", "event 1, day ")
+    rows = iter(line for line in output.splitlines() if line.startswith(labels))
+
+    def take(expression):
+        match = re.fullmatch(expression, next(rows, ""))
+        require(match, f"Missing or reordered stay observation for {expression}")
+        return match
+
+    def snapshot(day):
+        flags = 63 if day == 24 else 31 if day == 23 else 15 if day >= 14 else 3 if day == 13 else 1
+        limit = 0 if day == 24 else 24 if day >= 14 else 14
+        pages = 6 if day == 24 else 5 if day >= 14 else 4
+        contacts = 435 if day >= 23 else 434 if day >= 14 else day + 420
+        take(f"Earned snapshot actor 0 day {day} flags {flags} contacts {contacts} pages {pages} limit {limit}")
+
+    def credits(mode):
+        for index, event in enumerate(stages):
+            form = " at update " if mode == 1 else " update "
+            frame = int(take(event + form + r"([1-9]\d*)")[1])
+            if not index:
+                first = frame
+            require(frame == first + index, "Broken handoff from the farewell to the credits")
+        if mode == 2:
+            take("Extended final choices=8 farewell motions=2")
+        take(f"Staff actor 0 mode {mode} music 4 rows 166 ticks 6690 samples 6 "
+             "last 165 hold 6597 wipe 36 title 0 fade_lead 40")
+
+    words = frames = 0
+    for day in range(1, 25):
+        take(f"Stay start {day} day {day} files {0 if day == 1 else 6}")
+        if day == 1:
+            take("Linked stay adopted Toro, finished the introduction and saved day 1 through System")
+        elif day <= 12:
+            lessons = 41 if day == 12 else 39
+            words += lessons
+            chapter = take(f"Earned stay actor 0 day {day} lessons {lessons} contacts {words+1} "
+                           rf"words {words} pages {min(day, 4)} frames ([1-9]\d*) saves 1")
+            require(int(chapter[1]) >= lessons, "The lesson count exceeds the rendered frames")
+            frames += int(chapter[1])
+        else:
+            snapshot(day-1)
+            if day == 13:
+                take(r"event 1, day 12->13, deadline, navigation 1/1, offers 1, choices 4, returns 1, "
+                     r"event cues 1, Circle cues 0, actor switches 1 0 1 0 1 0 1 0, primary ASC [\d ]+, "
+                     r"secondary ASC 280 39 281 282, room ASC [1-9]\d*, update [1-9]\d*")
+                take(r"System save bit 2, six protected slot files, reload 13->13 and ASC [1-9]\d*, no event replay")
+            elif day == 14:
+                credits(1)
+                take(r"Extended actor 0 day 14 limit 24 restores 2 event 6 answers 4 diary 1 "
+                     r"bank (9|1[0-3]) start [1-9]\d* menu 1 return [1-9]\d* title 0")
+                take("Live save actor 0 day 14 limit 24 flags 15 diary 7 manual 1 cold 1 replay 0 pending 1")
+                take("GAME75 mode 1 wrote day 14 with a 24-day limit and cold room continuation")
+            elif day <= 22:
+                take(rf"Linked stay day {day} resumed, started ASC [1-9]\d* and saved")
+            elif day == 23:
+                take(r"Extended penultimate event_count=1 day=22->23 second_actor=1 choices=4 returned=1 activity=[1-9]\d*")
+                take("Extended day 23 ran event 4 with 4 answers, then saved")
+            else:
+                credits(2)
+                take("Endcard actor 0 cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 images 4 title 1")
+                take("Event 5 ended the extended stay, wrote a protected slot and selected the cold title")
+            snapshot(day)
+            take(f"Earned story actor 0 day {day} words {words} previous {day-1} complete 1")
+        take(f"Stay close {day} day {day} files 6")
+    take("Stay start 25 continue 24 files 6")
+    snapshot(24)
+    take("Continue opened the departed room and word memo, then returned to the title")
+    snapshot(24)
+    take("After Continue actor 0 farewell day 24 active -1 elapsed 0")
+    take("Stay close 25 continue 24 files 6")
+    take("Earned stay finished actor 0 days 24 processes 25 transfers 24 files 144")
+    require(next(rows, None) is None, "Duplicate earned stay events")
+    return {"days": 24, "processes": 25, "slot_transfers": 24, "slot_files": 144,
+            "lessons": words, "lesson_days": 11, "lesson_day_frames": frames, "contacts": 435,
+            "diary_pages": 6, "extension_days": 10, "credits": 2, "illustrations": 1,
+            "cold_revisits": 1, "retained_words": words}
+
+
 def ending_measurements(name, output):
     actor = 0 if name == "game-seam-calendar" else (
         "toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
@@ -1654,6 +1738,8 @@ def measurements(name, output):
         return card_measurements(output)
     if name == "game-staff-roll":
         return staff_measurements(output)
+    if name == "game-toro-earned-stay":
+        return earned_stay_measurements(output)
     if name == "game-seam-calendar" or re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-ending", name):
         return ending_measurements(name, output)
     if name == "game-room-shadows":

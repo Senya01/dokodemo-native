@@ -141,6 +141,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_trip_inventory_test.inc"
 #include "room_night_test.inc"
 #include "room_final_day_test.inc"
+#include "room_earned_stay_test.inc"
 #include "room_toro_stay_test.inc"
 #include "room_visitor_test.inc"
 #include "room_meeting_test.inc"
@@ -2270,6 +2271,17 @@ int main(int argc, char **argv) try {
         return CheckNamedIntroduction(argv[1],0,false,3);
     if(argc==3 && std::string_view(argv[2])=="--robo-contact-teach")
         return CheckNamedIntroduction(argv[1],0,false,4);
+    if(argc==3 && std::string_view(argv[2])=="--earned-stay-continue")
+        return CheckEarnedContinue(argv[1]);
+    if(argc==4 && std::string_view(argv[2])=="--earned-stay-day") {
+        const auto day=unsigned(std::stoul(argv[3]));
+        if(day==1) {
+            SaveLinkedFirstDay(argv[1]);
+            return 0;
+        }
+        if(day>=13) return CheckEarnedChapter(argv[1],day);
+        return CheckEarnedStayDay(argv[1],day);
+    }
     if(argc==3 && std::string_view(argv[2])=="--contact-save-write")
         return CheckNamedIntroduction(argv[1],0,false,4,{},ActorSlotCheck::contact_save);
     if(argc==3 && std::string_view(argv[2])=="--contact-save-read")

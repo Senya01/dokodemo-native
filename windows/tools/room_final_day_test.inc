@@ -158,7 +158,7 @@ struct StaffPlayback {
     }
 };
 
-enum class StayBranch { ordinary, extend, extend_and_save };
+enum class StayBranch { ordinary, extend, extend_and_save, earned_and_save };
 
 int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesystem::path& source,
                       StayBranch branch=StayBranch::ordinary) {
@@ -186,7 +186,7 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
             original_owners.progression_words[0].children.at(0).word==0x2000000e &&
             (original_owners.progress_flags[0].children.at(0).word&7)==3,
             "Expected a completed 13th-day slot");
-    if (extended) PrepareExtendedStayFixture(saved);
+    if (extended && branch!=StayBranch::earned_and_save) PrepareExtendedStayFixture(saved);
     auto calendar=saved.profile.SavedAt();
     Require(calendar[4]<28,"Use a fixture with the following day in the same month");
     ++calendar[4];
@@ -350,7 +350,7 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
         std::cout<<"Extended actor "<<species<<" day 14 limit 24 restores 2 event 6 answers "<<accepted
                  <<" diary 1 bank "<<bank<<" start "<<*activity.started_command<<" menu 1 return "
                  <<*run.room.activity_snapshot().started_command<<" title 0\n";
-        if (branch==StayBranch::extend_and_save) {
+        if (branch==StayBranch::extend_and_save || branch==StayBranch::earned_and_save) {
             // Keep the unplayed copy for a separate, cold entry to event 6.
             namespace fs=std::filesystem;
             const auto cold=install/"cold-extension";
