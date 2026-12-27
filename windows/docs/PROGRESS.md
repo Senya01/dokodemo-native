@@ -2063,3 +2063,9 @@ In `game-toro-invitation-answers`, Toro chooses from three presets and a custom 
 Each `game-*-guest-topics` test brings back a local guest after two completed visits. It requests all 17 subject draws for each of the two quiz formats. An independent pass over the current dictionary fields predicts which rows are eligible, applies the low-usage preference and removes rows used earlier in the question. The test checks the actual draw limits, the answers in the odd-one-out menu and the usage increase for every selected row.
 
 The five first-day dictionaries gave 111 complete questions and 59 scripted alternatives in these 170 visits. Of 364 successful word selections, the two in one Robo visit were followed by a missing third word. Across all five scripts, the observed switches reached every named category. The default case stays separate. The tests use a local guest and do not require a second computer.
+
+## Two learned names in a visitor quiz
+
+For each companion, a local visitor leaves after two interviews. The player supplies one new name through the free lesson, then a second. Each successful lesson returns to the room before the next test. In a copy of that state the category question works with a single name. The odd-one-out question initially has too few names and follows its alternate route. With the second name it offers the two learned names and an unrelated word.
+
+Each actor supplies 16 lesson responses and 27 quiz responses across the snapshots. The test checks the menu text in all three orders, each right and wrong answer, the usage counts in rows 163 and 164 and the return to the guest menu. The one incomplete quiz also counts the first name it used. It is separate from the 27 questions.

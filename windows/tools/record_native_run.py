@@ -1035,6 +1035,8 @@ def guest_topic_measurements(name, output):
     require(next(log, "") == (f"Guest quiz categories actor {actor} groups 17 returned 34 "
                               f"questions {lengths[3]} lookups {lookups} lengths " +
                               " ".join(map(str, lengths))), f"Missing guest quiz categories in {name}")
+    require(next(log, "") == (f"Guest quiz names actor {actor} lessons 2 answers 16 questions 27 "
+                              "paired 9 incomplete 1 uses 37"), f"Incomplete quiz after name lessons in {name}")
     for topic, amount in enumerate((24, 32, 16, 16, 304)):
         # Two genders and two opening replies. The player trait question
         # also runs with a request for clarification before the answer.
@@ -1056,6 +1058,8 @@ def guest_topic_measurements(name, output):
             "guest_quiz_modes": 2, "guest_quiz_correct": 6, "guest_quiz_wrong": 12, "guest_quiz_declined": 2,
             "quiz_categories": 17, "quiz_category_visits": sum(lengths), "quiz_category_lookups": lookups,
             "quiz_category_questions": lengths[3], "quiz_category_skips": sum(lengths[:3]),
+            "quiz_name_lessons": 2, "quiz_lesson_answers": 16, "quiz_name_questions": 27,
+            "quiz_name_pairs": 9, "quiz_name_incomplete": 1, "quiz_name_uses": 37,
             "guest_blood_types": 4, "guest_privacy": 1, "guest_retained": 1, "guest_card_reads": 6,
             "guest_write_refusals": 4, "guest_attributions": 5, "guest_unnamed": 5, "guest_repeat_answers": 10}
 

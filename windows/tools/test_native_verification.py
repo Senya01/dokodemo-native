@@ -139,7 +139,8 @@ class JournalTests(unittest.TestCase):
         card = "Guest blood actor 2 row 601 choices 6 values 4 clear 1 retain 1 restores 6 rejected 4"
         teacher = "Guest teacher actor 2 row 163 from 601 named 5 anonymous 5 answers 10 duplicates 0"
         groups = "Guest quiz categories actor 2 groups 17 returned 34 questions 22 lookups 72 lengths 6 6 0 22"
-        log = "\n".join([card, teacher, lesson, revisit, quiz, groups, *lines])
+        names = "Guest quiz names actor 2 lessons 2 answers 16 questions 27 paired 9 incomplete 1 uses 37"
+        log = "\n".join([card, teacher, lesson, revisit, quiz, groups, names, *lines])
         actual = measurements(test, log)
         self.assertEqual((actual["guest_cases"], actual["guest_answers"], actual["guest_contacts"]), (392, 2896, 392))
         self.assertEqual((actual["player_traits"], actual["clarifications"]), (19, 152))
@@ -152,6 +153,9 @@ class JournalTests(unittest.TestCase):
         self.assertEqual((actual["quiz_categories"], actual["quiz_category_visits"],
                           actual["quiz_category_lookups"], actual["quiz_category_questions"],
                           actual["quiz_category_skips"]), (17, 34, 72, 22, 12))
+        self.assertEqual((actual["quiz_name_lessons"], actual["quiz_lesson_answers"],
+                          actual["quiz_name_questions"], actual["quiz_name_pairs"],
+                          actual["quiz_name_incomplete"], actual["quiz_name_uses"]), (2, 16, 27, 9, 1, 37))
         robo = log.replace("actor 2", "actor 1")
         with self.assertRaises(ValueError):
             measurements("game-robo-guest-topics", robo)
@@ -166,6 +170,8 @@ class JournalTests(unittest.TestCase):
                               (card, ""), (card, card + "\n" + card), ("values 4", "values 3"),
                               ("clear 1", "clear 0"), ("retain 1", "retain 0"), ("row 601", "row 600"),
                               ("restores 6", "restores 5"), ("rejected 4", "rejected 3"),
+                              (names, ""), (names, names + "\n" + names), ("paired 9", "paired 8"),
+                              ("incomplete 1", "incomplete 0"), ("uses 37", "uses 36"),
                               (groups, ""), (groups, groups + "\n" + groups), ("groups 17", "groups 16"),
                               ("returned 34", "returned 33"), ("lookups 72", "lookups 71"),
                               ("6 6 0 22", "6 5 1 22"), ("questions 22", "questions 21"),

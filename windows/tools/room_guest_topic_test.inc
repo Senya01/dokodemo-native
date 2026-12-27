@@ -336,6 +336,55 @@ void CheckGuestQuizzes(const gameplay::RoomTalkState& guest,const recovered::Pac
     std::cout<<std::endl;
 }
 
+// The first-day room has no eligible names in category zero. Start from the
+// actual second visit and teach two names with the regular lesson editor.
+// Each quiz below takes a fresh copy at the current lesson count.
+void CheckNameQuizzes(gameplay::RoomTalkState guest,gameplay::ColdRoomActor body,
+                      const recovered::PackageView& font,unsigned actor) {
+    Check(GuestPools(guest.vocabulary()).groups[0].empty(),"The guest room already has names");
+    unsigned lessons=0,questions=0,missing=0,uses=0,shown=0;
+    for (unsigned learned=1; learned<=2; ++learned) {
+        guest.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+                                    {2026,11,19,12,10+int(learned)})));
+        lessons+=capacity_test::Lesson(guest,body,font,learned,162+learned,false,1);
+        const auto& words=guest.vocabulary();
+        const GuestPools pools(words);
+        Check(pools.groups[0].size()==learned && pools.groups[0].back()==162+learned &&
+              guest.learned_word_serial()==learned,"Name lesson did not enter the guest quiz");
+        for (bool odd:{false,true}) {
+            const bool incomplete=odd && learned==1;
+            GuestQuiz::Options labels;
+            for (unsigned position=0; position<(incomplete?1u:3u); ++position) {
+                if (position) std::swap(labels[position-1],labels[position]);
+                for (unsigned answer=0; answer<(incomplete?1u:3u); ++answer) {
+                    auto copy=guest;
+                    GuestQuiz quiz{odd,position,answer};
+                    quiz.Plan(pools,words,0);
+                    Check(quiz.empty==incomplete && quiz.selected.at(odd?1:0)==163 &&
+                          (!odd || incomplete || quiz.selected[2]==164),
+                          "Unexpected word assignment in the guest quiz");
+                    if (!odd) quiz.expected=labels;
+                    CheckGuestRevisit(copy,font,actor,&quiz);
+                    if (labels.empty()) labels=quiz.expected;
+                    Check(labels==quiz.expected,"Changed options on a different quiz answer");
+                    for (auto row:pools.groups[0]) {
+                        const int count=int(std::count(quiz.selected.begin(),quiz.selected.end(),row));
+                        Check(copy.vocabulary().FieldInt(row,4)==words.FieldInt(row,4)+count,
+                              "Guest quiz consumed the wrong learned name");
+                        uses+=count;
+                    }
+                    missing+=incomplete;
+                    questions+=quiz.question;
+                    shown+=odd && quiz.question;
+                }
+            }
+        }
+    }
+    Check(questions==27 && shown==9 && missing==1 && uses==37,"Wrong number of quizzes after name lessons");
+    std::cout<<"Guest quiz names actor "<<actor<<" lessons 2 answers "<<lessons<<" questions "<<questions
+             <<" paired "<<shown<<" incomplete "<<missing<<" uses "<<uses<<std::endl;
+}
+
 gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
                     const GuestTrial& test,GuestTotals& totals) {
     auto talk=original;
@@ -647,6 +696,7 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
                     CheckGuestRevisit(guest,font,actor);
                     std::cout<<"Guest return actor "<<actor<<" row 601 visits 2 answers 9 flags 24 contacts 1"<<std::endl;
                     CheckGuestQuizzes(guest,font,actor);
+                    CheckNameQuizzes(guest,body,font,actor);
                 }
             } catch(const std::exception& e) {
                 std::cout<<"Guest case actor "<<actor<<" topic "<<topic<<" gender "<<gender<<" prompt "<<greeting
