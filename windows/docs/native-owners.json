@@ -197,6 +197,17 @@
     "metric": "gift_game_27",
     "minimum": 6
   },
+  "GAME28": {
+    "title": "Read the TV flag",
+    "scope": "The invitation checks the current room flag before leaving. The fixed Robo contact reaches this read in both destination pools only after acceptance.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "result_={Kind::truth,outing_game28_};",
+    "test": "game-robo-home-offers",
+    "program": "room-talk-state-tests.exe",
+    "metric": "invitation_game_28",
+    "minimum": 2
+  },
   "GAME29": {
     "title": "Stage a diary caption",
     "scope": "The room passes today's staged text to the diary with its calendar date. The evening test follows staging, a save and the next open page.",
