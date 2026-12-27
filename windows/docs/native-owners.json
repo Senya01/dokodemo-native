@@ -329,6 +329,17 @@
     "metric": "invitation_game_40",
     "minimum": 2
   },
+  "GAME41": {
+    "title": "Open the received item",
+    "scope": "Toro opens the acquired item in slot one on eight deliveries. A declined lesson and a full bag leave the inventory closed.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "Require(slot.data==gift_slot_ && service.data==41,",
+    "test": "game-toro-outing-gifts",
+    "program": "room-talk-state-tests.exe",
+    "metric": "gift_game_41",
+    "minimum": 8
+  },
   "GAME43": {
     "title": "Control the navigation prompt",
     "scope": "Every scheduled Toro invitation in the answer test shows the prompt, consumes a confirmation and hides the prompt before returning.",
