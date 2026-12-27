@@ -1898,7 +1898,7 @@ Run `ctest -C Release -R "^game-(toro|robo|usagi|inu|kaeru)-roster-(sweep|revisi
 
 ## An interactive map of ordinary questions
 
-Select Questions on the offline map for one square per question. Starting words, lessons and additional situations have different colors. The starting dictionary and five taught dictionaries contribute before the focused repeats. Arrow keys move the selection, and Find unobserved visits questions with no direct reply. The counts come from the current Sweep and Revisit test records together. The section stays hidden when those records are incomplete or out of date.
+Select Questions on the offline map for one square per question. Starting words, lessons and additional situations have different colors. The starting dictionary and five taught dictionaries contribute before the focused repeats. Arrow keys move the selection, and Find unanswered visits questions with no direct reply. The counts come from the current Sweep and Revisit test records together. The section stays hidden when those records are incomplete or out of date.
 
 ## Instruction coverage in resident conversations
 
@@ -1915,3 +1915,7 @@ Five Toro procedures and one Usagi procedure declined on both initial passes. Al
 ## Script overview in the README
 
 The README plots each question in roster order and each procedure in script order. Colors on the question grid show the first test group with an observed answer. Colors on the procedure grid distinguish full and partial instruction visits, unvisited loaded code and procedures outside this runner. The interactive report uses the same counters. Neither grid changes the implementation badge. Unverified or stale runs do not supply tiles.
+
+## The question skipped on both visits
+
+The gold cell marks question 1,130 in Toro's ordinary list. On two visits to entry 973 the command trace went through the same condition. The first call set flag 83, the second used its previous value. Both took the jump to the following question and both returned. The verifier checks the actual commands and destinations in the local script. It does not award either answer, or rule out other ways to reach the prompt.

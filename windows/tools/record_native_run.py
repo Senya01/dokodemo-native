@@ -2181,6 +2181,13 @@ def revisit_cells(actor, line):
     return masks
 
 
+def checked_guard(actor, output):
+    reports = [line for line in output.splitlines() if line.startswith("question_guard")]
+    expected = "question_guard actor=0 ordinal=1130 labels=2 entries=2 writes=1 skips=2"
+    require(reports == ([expected] if actor == 0 else []), "Missing or unexpected question branch")
+    return dict(guard_ordinal=1130, guard_entries=2, guard_writes=1, guard_skips=2) if reports else {}
+
+
 def revisit_measurements(name, output):
     match = re.fullmatch(r"game-([a-z]+)-roster-revisit", name)
     require(match and match[1] in TALK_ACTORS, f"Unknown revisit test {name}")
@@ -2195,7 +2202,7 @@ def revisit_measurements(name, output):
     def values(prefix, key):
         return [int(re.search(rf"\b{key}=(\d+)", row)[1]) for row in lines if row.startswith(prefix + " ")]
 
-    result = {}
+    result = checked_guard(actor, output)
     for kind, prefix, keys in (
             ("roles_sweep", "roles", ("roots", "paths", "direct", "retry", "recovered")),
             ("room_queued", "pending", ("contacts", "polls", "depth")),

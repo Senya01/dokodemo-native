@@ -184,6 +184,7 @@ dialog #close {display:block}
 #questions [data-phase=early] {--shade:var(--early)}
 #questions [data-phase=lesson] {--shade:var(--lessons)}
 #questions [data-phase=later] {--shade:var(--later)}
+#questions [data-phase=skipped] {--shade:#eab65a;outline:1px solid #fff}
 #questions [data-phase=open] {--shade:var(--open);outline:1px solid #fff}
 .questions-field span.chosen {position:relative;box-shadow:0 0 0 1px #080f18,0 0 0 3px #fff;z-index:1}
 .question-actions {display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;
@@ -273,13 +274,14 @@ dialog #close {display:block}
     <span><i class="swatch" data-phase="early"></i>Starting words</span>
     <span><i class="swatch" data-phase="lesson"></i>After lessons</span>
     <span><i class="swatch" data-phase="later"></i>Additional situations</span>
+    <span><i class="swatch" data-phase="skipped"></i>Skipped by script</span>
     <span><i class="swatch" data-phase="open"></i>Unobserved</span>
   </div>
   <p class="description" id="question-instructions">One square per question in list order. Color shows the first group of tests to reach it. Select a square or use the arrow keys to inspect its replies.</p>
   <div id="question-grid"></div>
   <div class="question-actions">
     <span id="question-current"></span>
-    <button class="link" id="next-gap" hidden>Find unobserved</button>
+    <button class="link" id="next-gap" hidden>Find unanswered</button>
     <a id="open-sweep">Sweep test</a>
     <a id="open-revisit">Revisit test</a>
   </div>
@@ -482,13 +484,15 @@ dialog #close {display:block}
         const text=actor+" · Question "+number(i+1)+" of "+number(row.size)+" · "
           +count(cell.mask?cell.width:0,cell.width)+" replies";
         field.setAttribute("aria-valuenow",i+1);
-        field.setAttribute("aria-valuetext",text+" · "+(passes.join(", ")||"Unobserved"));
+        const skipped=cell.node.dataset.phase==="skipped";
+        field.setAttribute("aria-valuetext",text+" · "+(passes.join(", ")||(skipped?"Skipped by script":"Unobserved")));
         if (!mark) return;
         if (chosen) chosen.classList.remove("chosen");
         chosen=cell.node;
         chosen.classList.add("chosen");
         $("#question-current").textContent=text;
         $("#question-passes").textContent=passes.length?"Seen with "+passes.join(", ")+"."
+          :skipped?"The first visit set flag 83. It was still set on the next visit. Both visits skipped this question and reached the next one. Neither reply counts as tested."
           :"No direct answers recorded for this question.";
         $("#open-sweep").href="#"+testId(key+"sweep");
         $("#open-revisit").href="#"+testId(key+"revisit");
@@ -497,7 +501,7 @@ dialog #close {display:block}
         const a=read(cold,"question",8,i), b=read(later,"revisit",24,i);
         const mask=(a&63)|((b&0x3ffff)<<6), width=(b>>18)&31;
         const node=el("span");
-        node.dataset.phase=mask&1?"early":mask&63?"lesson":mask?"later":"open";
+        node.dataset.phase=mask&1?"early":mask&63?"lesson":mask?"later":row.phases[i]==="G"?"skipped":"open";
         node.dataset.index=i;
         node.setAttribute("aria-hidden","true");
         cells.push({node,mask,width});

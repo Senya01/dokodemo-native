@@ -294,21 +294,30 @@ void ThirdAttempt(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
 // at the active question. Do not mark the skipped prompt as answered.
 struct SeenBeforeQuestion {
     unsigned draws{},answers{};
+    std::shared_ptr<const gameplay::RoomScriptVisits> path;
     static bool Seen(const gameplay::RoomTalkState& talk) {
         const auto data=talk.ContactHistoryTables();
         const auto& flags=data.at(1).children.at(0).children;
         Check(flags.size()==6,"Unexpected ordinary flag array");
         return (flags.at(83/28).word&(1u<<(83%28)))!=0;
     }
-    void Draw(const gameplay::RoomTalkState& talk) {
+    void Draw(gameplay::RoomTalkState& talk) {
+        Check(!path && answers==draws,"Another draw before the guarded prompt");
+        path=talk_sweep::Track(talk,true);
         Check(Seen(talk)==bool(draws),"Incorrect prior state for ordinary topic 973");
         ++draws;
     }
-    void Answer(const gameplay::RoomTalkState& talk) {
+    void Answer(gameplay::RoomTalkState& talk) {
         const auto p=talk_sweep::Observe(talk);
         if(p.block!=0x1e581) return;
         Check(Seen(talk) && p.resume==0x1e765 && answers+1==draws,
               "Flag 83 was not set before the second branch");
+        Check(path && !path->program.empty(),"Missing instructions before the guarded prompt");
+        std::cout<<"guard_path "<<answers;
+        for(auto point:path->program) std::cout<<' '<<point;
+        std::cout<<std::endl;
+        path.reset();
+        talk_sweep::Track(talk);
         ++answers;
     }
     void Finish() const {

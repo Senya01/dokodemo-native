@@ -126,6 +126,59 @@ def revisit_profiles(actor):
     return early + shared + personal + lessons + ((18,) if actor == 0 else ())
 
 
+def guard_decisions(code, reports):
+    """Match both live entries to the two branches of Toro's flag-83 helper."""
+    if len(reports) != 2:
+        raise ValueError("Expected first and repeat dispatch")
+    operations = {row["code_offset"]: row for row in code if row["opcode"] >= 0}
+    for repeat, report in enumerate(reports):
+        kind, step, *program = report.split()
+        if kind != b"guard_path" or step != str(repeat).encode() or not program:
+            raise ValueError("Wrong order of flag observations")
+        path = []
+        for value in program:
+            word = int(value)
+            pc, opcode = divmod(word, 256)
+            if value != str(word).encode() or pc not in operations or operations[pc]["opcode"] != opcode:
+                raise ValueError("Guard trace is not an original command")
+            path.append(pc)
+
+        def edge(at, target, *, taken=True):
+            if path.count(at) != 1:
+                raise ValueError(f"Missing or repeated conditional site {at}")
+            index = path.index(at)
+            row = operations[at]
+            destination = (row["references"][0]["target"] if taken else
+                           at + row["end"] - row["offset"])
+            if index + 1 == len(path) or destination != target or path[index + 1] != target:
+                raise ValueError(f"Incorrect branch outcome at {at}")
+            return index
+
+        # On the first visit execution falls through and writes the bit. On
+        # the second visit it takes the already-seen response instead.
+        entry = edge(0x1e58c, 0x138aa)
+        first = edge(0x138b6, 0x186a)
+        select = edge(0x138bc, 0x138d0 if repeat else 0x138c0, taken=bool(repeat))
+        change = edge(0x138d0, 0x9bfe) if repeat else edge(0x138c7, 0x181a)
+        second = edge(0x1e597, 0x186a)
+        skip = edge(0x1e59d, 0x1e6bc)
+        if not entry < first < select < change < second < skip:
+            raise ValueError("Wrong order of flag checks")
+        if (path.count(0x1850) != 1 - repeat or (0x138c7 in path) == bool(repeat)
+                or (0x138d0 in path) != bool(repeat)
+                or (not repeat and not change < path.index(0x1850) < second)):
+            raise ValueError("Missing or repeated flag write")
+        if any(0x1e5a1 <= pc < 0x1e6bc for pc in path) or path[-1] != 0x1e762:
+            raise ValueError("Unexpected question after the flag check")
+
+
+def report_guard(sites, code, reports):
+    guard_decisions(code, reports)
+    if sites.get(0x1e5e3) != (973, 2) or sites[0x1e765][0] != 973:
+        raise ValueError("Wrong owner of the guarded question")
+    return f"question_guard actor=0 ordinal={list(sites).index(0x1e5e3)+1} labels=2 entries=2 writes=1 skips=2"
+
+
 def question_profiles(actor, questions, output, *, revisit=False):
     """Join choices by script PC. A retry or a timeout is never a direct answer."""
     reports = [line.split() for line in output.splitlines() if line.startswith("room_questions")]
@@ -241,9 +294,11 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         result = subprocess.run([executable, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 creationflags=flags)
-        traces, returns = [], []
+        traces, returns, guard = [], [], []
         for line in result.stdout.splitlines(keepends=True):
-            if line.startswith(b"room_callbacks "):
+            if line.startswith(b"guard_path "):
+                guard.append(line.rstrip(b"\r\n"))
+            elif line.startswith(b"room_callbacks "):
                 returns.append(line.rstrip(b"\r\n"))
             elif line.startswith(b"room_trace "):
                 traces.append(line.rstrip(b"\r\n"))
@@ -265,6 +320,10 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             if not 0 <= actor < 5:
                 raise ValueError("Unexpected companion")
             sites, code = original_questions(data, actor)
+            if revisit and actor == 0:
+                print(report_guard(sites, code, guard))
+            elif guard:
+                raise ValueError("Guard observed on the wrong resident")
             print(trace_masks(actor, code, traces, revisit=revisit))
             rows = question_profiles(actor, sites, result.stdout.decode("utf-8", errors="replace"), revisit=revisit)
             print(report_questions(actor, rows, revisit=revisit))

@@ -58,10 +58,17 @@ def question_union(first, later):
         if (len(rows), sum(rows)) != (record["direct_questions"], record["direct_answers"]):
             raise ValueError("Question order disagrees with direct answer counts")
     active = [n for n, value in zip(widths, seen) if value]
+    guard = later.get("guard_ordinal")
+    if any(key.startswith("guard_") for key in later):
+        outcomes = tuple(later.get("guard_"+name) for name in ("entries", "writes", "skips"))
+        if (type(guard) is not int or not 1 <= guard <= size or seen[guard-1]
+                or widths[guard-1] != 2 or outcomes != (2, 1, 2)):
+            raise ValueError("Guard result conflicts with direct question outcomes")
     return {"size": size, "labels": total, "sites": len(active), "answers": sum(active),
             "initial": sum(bool(value & 1) for value in seen),
             "first_six": first["direct_questions"], "revisit": later["direct_questions"],
-            "phases": "".join("A" if v & 1 else "B" if v & 63 else "C" if v else "-" for v in seen)}
+            "phases": "".join("A" if v & 1 else "B" if v & 63 else "C" if v else
+                              "G" if i == guard else "-" for i, v in enumerate(seen, 1))}
 
 
 def conversation_results(status):

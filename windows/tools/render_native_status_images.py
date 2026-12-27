@@ -104,7 +104,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        reached = sum(v != "-" for v in cells) if kind == "question" else sum(v in "AB" for v in cells)
+        reached = sum(v in "ABC" for v in cells) if kind == "question" else sum(v in "AB" for v in cells)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
                     text(left+panel-padding, top+16, f"{reached:,}/{len(cells):,}", 11, "#d0e0ec", end=True)))
         # Every stroke is one square. Group by color to keep GitHub's image small.
@@ -151,7 +151,7 @@ def map_svg(data: dict) -> str:
     def section(y, heading, legend):
         svg.append(text(margin, y, heading, 15))
         for x, (color, label) in enumerate(legend):
-            left = margin + x * 218
+            left = margin + x * min(218, (width - 2*margin)//len(legend))
             svg.extend((rectangle(left, y + 10, 9, 9, color), text(left + 14, y + 18, label, 11)))
         return y + 27
 
@@ -284,7 +284,8 @@ def map_svg(data: dict) -> str:
     programs = verification.get("programs")
     if questions and not progress["stale"]:
         palette = {"A": ("#39b873", "Starting words"), "B": ("#67b8f5", "After lessons"),
-                   "C": ("#ce99ec", "Other situations"), "-": ("#ff788b", "Unobserved")}
+                   "C": ("#ce99ec", "Other situations"), "G": ("#eab65a", "Skipped by script"),
+                   "-": ("#ff788b", "Unobserved")}
         def count(field):
             return sum(row[field] for row in questions.values())
         label = f'Ordinary questions    {count("sites"):,}/{count("size"):,}    ·    {count("answers"):,}/{count("labels"):,} replies'

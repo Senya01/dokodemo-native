@@ -3067,6 +3067,38 @@ class DialogueTests(unittest.TestCase):
                     seen.add((left, y))
             self.assertEqual(len(seen), sum(map(len, grid.values())))
 
+    def test_flag_path_requires_taken_and_untaken_helper_edges(self):
+        from test_room_text import guard_decisions
+        from record_native_run import checked_guard
+        code = {}
+        def add(pc, target=None):
+            code[pc] = dict(opcode=18 if target else 1, code_offset=pc, offset=pc+28,
+                            end=pc+32, references=[dict(target=target)] if target else [])
+            return str(pc*256+code[pc]["opcode"]).encode()
+        begin = [add(0x1e58c, 0x138aa), add(0x138aa), add(0x138b6, 0x186a), add(0x186a), add(0x138bc, 0x138d0)]
+        write = [add(0x138c0), add(0x138c7, 0x181a), add(0x181a), add(0x1850)]
+        repeat = [add(0x138d0, 0x9bfe), add(0x9bfe)]
+        after = [add(0x1e597, 0x186a), add(0x186a), add(0x1e59d, 0x1e6bc), add(0x1e6bc), add(0x1e762)]
+        ask = add(0x1e5e0)
+
+        def report(n, path):
+            return b"guard_path "+str(n).encode()+b" "+b" ".join(path)
+        a = report(0, begin+write+after)
+        b = report(1, begin+repeat+after)
+        guard_decisions(code.values(), [a, b])
+        for bad in ([a], [b, a], [a, a], [a, b, b],
+                    [report(0, begin+write[:-1]+after), b], [a, report(1, begin+write+after)],
+                    [a, report(1, begin+repeat+after+[ask, after[-1]])],
+                    [a, report(1, begin+repeat+after[1:])], [a+b" 0", b]):
+            with self.assertRaises(ValueError):
+                guard_decisions(code.values(), bad)
+        receipt = "question_guard actor=0 ordinal=1130 labels=2 entries=2 writes=1 skips=2"
+        self.assertEqual(checked_guard(0, receipt)["guard_ordinal"], 1130)
+        self.assertEqual(checked_guard(1, ""), {})
+        for actor, bad in ((0, ""), (1, receipt), (0, receipt+"\n"+receipt), (0, receipt[:-1]+"1")):
+            with self.assertRaises(ValueError):
+                checked_guard(actor, bad)
+
     def test_question_union_counts_both_suites_once_and_preserves_a_gap(self):
         from render_native_coverage import conversation_results, question_union
 
@@ -3081,6 +3113,14 @@ class DialogueTests(unittest.TestCase):
                      revisit_cells_1=packed("00000c00000c"))
         self.assertEqual(question_union(first, later),
                          dict(size=4, labels=11, sites=3, answers=8, initial=1, first_six=2, revisit=2, phases="ACB-"))
+        guarded = dict(later, guard_ordinal=4, guard_entries=2, guard_writes=1, guard_skips=2,
+                       revisit_cells_1=packed("00000c000008"))
+        changed = dict(first, ask_edges_total=10)
+        checked = question_union(changed, guarded)
+        self.assertEqual((checked["phases"], checked["sites"], checked["answers"]), ("ACBG", 3, 8))
+        for key, value in (("guard_ordinal", 2), ("guard_ordinal", 5), ("guard_skips", 1), ("guard_writes", 2)):
+            with self.assertRaises(ValueError):
+                question_union(changed, {**guarded, key: value})
         for key, value in (("direct_answers", 4), ("revisit_cells_0", 1 << 48),
                            ("revisit_cells_1", 0), ("revisit_cells_2", 0)):
             with self.assertRaises(ValueError):
