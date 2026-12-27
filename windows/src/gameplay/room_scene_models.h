@@ -17,6 +17,7 @@ public:
     bool DrawGifts(const RoomMesh& room, const std::vector<std::pair<unsigned,uint32_t>>& clips,
                    const std::array<float,16>& view, std::vector<uint8_t>& vram, size_t offset,
                    const RoomLighting* lighting) const;
+    void UpdateClocks(const std::array<std::uint32_t,7>& calendar);
     void AdvanceGifts();
     void Clear() { *this = {}; }
     bool bound() const { return bound_; }

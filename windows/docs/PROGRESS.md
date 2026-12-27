@@ -875,3 +875,16 @@ from the game data, including each endpoint and its neighbour. Removing
 either track changes the picture. The same test closes the active stay,
 checks the static item in the empty room and binds both tracks afresh.
 The catalogue test covers the remaining items and their available clips.
+
+## Clocks in the room
+
+Three placed clocks read the current game time. Their minute hands use the
+minute of the hour and their hour hands move in ten-minute steps. Clock 49
+has a pendulum. Clock 44 starts a sequence at the top of the hour. Repeated
+samples in that second restart it. A later hour can interrupt it.
+
+`game-gift-clock` compares all 1,440 minute settings for all three models
+and checks 5,117 draws in total against the original tracks. The checks
+include one, three and twelve hourly movements, repeated endpoint samples
+and the pendulum loop. They cover the visible movements. They do not prove
+a sound cue at the top of the hour.

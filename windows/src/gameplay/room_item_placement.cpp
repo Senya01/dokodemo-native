@@ -68,6 +68,11 @@ bool RoomItemPlacement::LoadSaved(const std::filesystem::path& directory,unsigne
     if (selector>9) { error="Unsupported gift model attachment"; return false; }
     RoomMesh next;
     if (!next.Load(directory / ("gift-"+std::to_string(item)+".bin"),error)) return false;
+    if (property>2 || (property && (!next.Duration(0) || !next.Duration(1))) ||
+        (property==2 && !next.Duration(2))) {
+        error="Invalid clock motion in room inventory";
+        return false;
+    }
     mesh_=std::move(next);
     selector_=selector;
     x_=x;
@@ -75,12 +80,29 @@ bool RoomItemPlacement::LoadSaved(const std::filesystem::path& directory,unsigne
     // 495FC registers up to three controllers. 49050 starts each ordinary
     // motion independently when the companion still lives in this room.
     motions_.clear();
-    if (occupied || property) {
-        const unsigned count=property ? 1u : 3u;
-        for (unsigned clip=0;clip<count;++clip)
-            if (mesh_.Duration(clip)) motions_.emplace_back(clip,0);
-    }
+    motion_ = property==2 ? Motion::hourly : property==1 ? Motion::pendulum : Motion::ordinary;
+    repeats_=0;
+    hold_last_=false;
+    if (occupied || property)
+        for (unsigned clip=0;clip<3;++clip)
+            if (mesh_.Duration(clip) && !(clip==2 && motion_==Motion::hourly))
+                motions_.emplace_back(clip,0);
     return true;
+}
+
+void RoomItemPlacement::UpdateClock(const std::array<std::uint32_t,7>& calendar) {
+    if (motion_==Motion::ordinary) return;
+    const unsigned hour=calendar[3]%12,minute=calendar[2];
+    // 49180 selects the hand frames directly, including in an empty room.
+    motions_[0].second=160*(6*hour+minute/10);
+    motions_[1].second=160*minute;
+    // 49270 restarts the mechanism for every sample of the top of the hour.
+    if (motion_==Motion::hourly && !minute && !calendar[1] && !calendar[0]) {
+        repeats_=(hour ? hour : 12)-1;
+        hold_last_=false;
+        if (motions_.size()==2) motions_.emplace_back(2,0);
+        else motions_[2].second=0;
+    }
 }
 
 bool RoomItemPlacement::Draw(const RoomMesh& room, const std::vector<std::pair<unsigned,uint32_t>>& clips,
@@ -100,7 +122,21 @@ bool RoomItemPlacement::Draw(const RoomMesh& room, const std::vector<std::pair<u
 }
 void RoomItemPlacement::Advance() {
     // 89BA8 compares before stepping. Keep the last pose for one draw.
+    if (motion_==Motion::hourly) {
+        if (motions_.size()<3) return;
+        auto& time=motions_[2].second;
+        if (time<mesh_.Duration(2)) time+=160;
+        else if (repeats_) {
+            --repeats_;
+            time=0;
+        } else if (!hold_last_) {
+            // 493A0 clears the trigger first. 492A4 stops it one tick later.
+            hold_last_=true;
+        } else motions_.pop_back();
+        return;
+    }
     for (auto& [clip,time] : motions_)
-        time = time >= mesh_.Duration(clip) ? 160u : time + 160u;
+        if (motion_==Motion::ordinary || clip==2)
+            time = time >= mesh_.Duration(clip) ? 160u : time + 160u;
 }
 } // namespace dokodemo::gameplay

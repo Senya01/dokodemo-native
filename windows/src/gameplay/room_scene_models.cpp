@@ -251,6 +251,9 @@ bool RoomSceneModels::DrawGifts(const RoomMesh& room,const std::vector<std::pair
     for(const auto& model:slots_) if(model.inventory_slot>=0 && !model.gift.Draw(room,clips,view,vram,offset,lighting)) return false;
     return true;
 }
+void RoomSceneModels::UpdateClocks(const std::array<std::uint32_t,7>& calendar) {
+    for(auto& model:slots_) if(model.inventory_slot>=0) model.gift.UpdateClock(calendar);
+}
 void RoomSceneModels::AdvanceGifts() {
     for(auto& model:slots_) if(model.inventory_slot>=0) model.gift.Advance();
 }

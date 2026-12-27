@@ -1374,6 +1374,19 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_room_clocks_require_both_hands_and_their_own_motions(self):
+        name = "game-gift-clock"
+        text = ("Gift clock 44 minutes 1440 frames 2109 pixels 552 512 88528\n"
+                "Gift clock 49 minutes 1440 frames 1504 pixels 386 420 4124\n"
+                "Gift clock 106 minutes 1440 frames 1504 pixels 452 486 0")
+        self.assertEqual(measurements(name, text), {"clock_items": 3, "minutes": 4320, "comparisons": 5117})
+        for old, new in (("452", "0"), ("420", "0"), ("88528", "0"), ("486 0", "486 10"),
+                         ("2109", "2108"), ("1440", "1439"), ("clock 49", "clock 44"), ("4124", "999999999")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                measurements(name, text.replace(old, new, 1))
+        with self.assertRaises(ValueError):
+            measurements(name, text + "\n" + text.splitlines()[1])
+
     def test_catalogue_requires_every_position_and_rebind(self):
         name = "game-gift-catalogue"
         log = ("Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "

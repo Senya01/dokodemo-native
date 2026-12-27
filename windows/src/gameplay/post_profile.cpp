@@ -1838,6 +1838,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     const auto time = actor.light_on() ? lamp_time : light_time;
     std::vector<std::pair<unsigned, std::uint32_t>> clips{{seasonal_clip, time}};
     room_objects.Append(clips);
+    if (!scene && scene_models.bound()) scene_models.UpdateClocks(clock);
     RoomLighting lighting;
     const bool measuring = report_view && travel_cover == TravelCover::inactive && !switching &&
                            radius == std::hypot(240.5f,136.5f);

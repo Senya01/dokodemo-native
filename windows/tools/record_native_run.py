@@ -1765,6 +1765,16 @@ def measurements(name, output):
             require(sample and max(map(int, sample.groups())) <= 12 * 480 * 272,
                     "Incorrect period or missing independent motion")
         return {"moving_items": len(rows), "tracks": 2 * len(rows), "samples": 12 * len(rows)}
+    if name == "game-gift-clock":
+        cases = ((44, 2109), (49, 1504), (106, 1504))
+        rows = [line for line in output.splitlines() if line.startswith("Gift clock ")]
+        require(len(rows) == len(cases), "Missing room clock")
+        for (item, frames), row in zip(cases, rows):
+            sample = re.fullmatch(rf"Gift clock {item} minutes 1440 frames {frames} pixels "
+                                  r"([1-9]\d*) ([1-9]\d*) (0|[1-9]\d*)", row)
+            require(sample and max(map(int, sample.groups())) <= 480 * 272 * frames
+                    and (sample[3] == "0") == (item == 106), "Incorrect hand, pendulum or hourly motion")
+        return {"clock_items": len(rows), "minutes": 1440 * len(rows), "comparisons": sum(n for _, n in cases)}
     if name == "game-gift-catalogue":
         rows = [line for line in output.splitlines() if line.startswith("Gift catalogue ")]
         require(rows == ["Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "
