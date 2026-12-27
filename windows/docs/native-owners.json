@@ -175,6 +175,17 @@
     "metric": "restored",
     "minimum": 201
   },
+  "GAME39": {
+    "title": "Normalize word readings",
+    "scope": "The editor runs the recovered converter before registration and filters the secondary reading when needed. The test covers kana, full-width letters and digits, marks and the registration arguments.",
+    "source": "src/gameplay/room_word_reading.cpp",
+    "function": "FinishWordReading",
+    "expression": "normalized=Normalize(reading,true);",
+    "test": "room_word_reading",
+    "program": "room_word_reading-tests.exe",
+    "metric": "kana",
+    "minimum": 83
+  },
   "GAME43": {
     "title": "Control the navigation prompt",
     "scope": "Every scheduled Toro invitation in the answer test shows the prompt, consumes a confirmation and hides the prompt before returning.",
