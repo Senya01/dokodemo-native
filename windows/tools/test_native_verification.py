@@ -387,6 +387,27 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_activity_bound_requires_a_producer_in_the_same_scene(self):
+        from test_room_activity_paths import classify, effects
+
+        stop = (0x8000,)
+        blocks = {
+            1: (0x8030, 0, 3, *stop),
+            2: (0x8001, 3, *stop),
+            3: (0x8030, 5, 28, 0x8001, 2, *stop),
+            4: (0x8030, 5, 17, *stop),
+        }
+        _, writes = effects(blocks)
+        # 1 needs its own posture, 4 needs an external producer. Command 2
+        # can supply 28 through the cycle, but only in the scene that includes it.
+        rows = [(0, 1, 0, 8), (0, 4, 17, 2), (0, 1, 28, 2), (0, 2, 0, 2), (1, 1, 28, 2)]
+        self.assertEqual(classify(rows, writes), "RVRRV")
+        self.assertEqual(classify(rows[:2] + rows[3:], writes), "PVRV")
+        for broken in ((0x8001, 5, *stop), (0x8030, 5), (0x8030, 0, 16, *stop),
+                       (0x8030, 1, 4), (0x8070, *stop)):
+            with self.subTest(script=broken), self.assertRaises(ValueError):
+                effects({1: broken})
+
     def test_activity_rows_keep_controlled_states_separate(self):
         events = []
         rows = (92, 74, 80, 67, 68, 78, 69, 64, 84, 85, 66, 93, 69, 81, 89, 67, 81, 76, 73, 67)
@@ -402,12 +423,18 @@ class JournalTests(unittest.TestCase):
             events.append(f"Approach actor 0 scene {scene} rows {n} inside {turns[scene]} "
                           f"direct {straight} detour {detours}")
         events.append("Activity table actor 0 selected 1523 started 1523 ready 1523 replayed 1523 pairs 1240 distinct 680")
+        events.append("Activity proof actor 0 scripts 1294 packed 842 rows 1523 linked 1485 posture 19 prior 19 "
+                      "classes bb49f7ea4379cf98f2f3b148088a7be2f0cccdefc302455f6cb55b558b78ed32")
         name, log = "game-toro-scene-jobs", "\n".join(events)
         parsed = measurements(name, log)
         self.assertEqual((parsed["linked_rows"], parsed["seated_setups"], parsed["isolated_commands_by_row"]),
                          (1485, 19, 19))
         self.assertEqual((parsed["in_range_turns"], parsed["direct_paths"], parsed["detours"]), (2571, 1631, 183))
-        for old, new in (("ready 1523", "ready 1522"), ("scene 9 ", "scene 8 "), ("seated 1", "seated 0"),
+        self.assertEqual((parsed["original_commands"], parsed["matched_commands"], parsed["classified_rows"]),
+                         (1294, 842, 1523))
+        for old, new in ((events[-1], ""), ("packed 842", "packed 843"), ("prior 19", "prior 20"),
+                         ("classes bb49", "classes 0b49"), (events[-1], events[-1] + "\n" + events[-1]),
+                         ("ready 1523", "ready 1522"), ("scene 9 ", "scene 8 "), ("seated 1", "seated 0"),
                          ("inside 60 direct 32", "inside 61 direct 31"), ("detour 30", "detour 29"),
                          ("inside 114 direct 57 detour 30", "inside 114 direct 58 detour 29"),
                          (events[3], ""), (events[3], events[1]),

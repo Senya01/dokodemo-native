@@ -1179,7 +1179,20 @@ def activity_measurements(name, output):
                          f"replayed {total} pairs {pairs} distinct {commands}", f"Unfinished activity table in {name}")
     require((turns, straight) == ((2571, 1631), (2296, 1583), (2458, 1589), (2451, 1619),
                                   (2337, 1587))[actor], f"Wrong approach totals in {name}")
+    # Each digest binds the classes to the ordered rows, including duplicate commands.
+    packed, digest = (
+        (842, "bb49f7ea4379cf98f2f3b148088a7be2f0cccdefc302455f6cb55b558b78ed32"),
+        (846, "c46bc4d8c3ed4116e924a19390c5d91df0c1fd0be522c4febd1e1ee2f1aadea3"),
+        (857, "ec22c3b140d44069a14eab0902bcf0e2fb5d3a3db9f20c946dad9ea486768c2f"),
+        (843, "47b62a2665b01187d651fd56d6a178ea95e6fb7ed1fea7e2b4393aab81f78a0b"),
+        (869, "6a69a18f6414c83ca24315bc93d65292f39cdea5b151230f251a31b1aaab6f99"),
+    )[actor]
+    proof = (f"Activity proof actor {actor} scripts 1294 packed {packed} rows {total} "
+             f"linked {linked} posture {seated} prior {isolated} classes {digest}")
+    require([line for line in output.splitlines() if line.startswith("Activity proof ")] == [proof]
+            and output.find(proof) > output.find(lines[-1]), f"Missing activity path evidence in {name}")
     return {"scenes": 20, "selected_rows": total, "actor_ready": total, "repeat_starts": total,
+            "original_commands": 1294, "matched_commands": packed, "classified_rows": total,
             "in_range_turns": turns, "direct_paths": straight, "detours": detours,
             "commands": commands, "scene_commands": pairs, "linked_rows": linked,
             "seated_setups": seated, "isolated_commands_by_row": isolated}

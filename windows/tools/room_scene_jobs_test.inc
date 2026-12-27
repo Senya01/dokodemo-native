@@ -165,6 +165,7 @@ struct Approaches {
 // are different evidence. Keep the two counts separate on every scene.
 struct Summary {
     unsigned linked=0, seated=0, isolated=0, pairs=0;
+    std::string classes;
     std::set<unsigned> commands;
 };
 void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
@@ -202,7 +203,8 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
                 routes.Probe(next,i);
                 if(history.insert(next.key()).second) states.push_back(std::move(next));
                 played.insert(r[1]);
-                done.insert(i);
+                Check(done.insert(i).second,"Activity row repeated during the walk");
+                totals.classes.at(i)='R';
             } catch(const std::exception& e) {
                 throw std::runtime_error("Scene "+std::to_string(scene)+" row "+std::to_string(i)+
                                          " command "+std::to_string(r[1])+" "+e.what());
@@ -224,6 +226,7 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
             v=Play(std::move(v),306,30);
             Check(Eligible(r,scene,v.actor.source_field58(),v.actor.source_field50(),
                            FirstBit(r[4]),FirstBit(r[5]),v.tv),"Invalid seated state");
+            totals.classes.at(i)='P';
             ++seated;
         } else {
             // These rows depend on +58 values that this path does not
@@ -233,6 +236,7 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
                   (scene==14 && (r[2]==116 || r[2]==117)) ||
                   (scene==15 && (r[2]==121 || r[2]==122)), "New activity predecessor gap");
             Check((r[3]&(1u<<v.actor.source_field50()))!=0,"Wrong initial pose for isolated activity");
+            totals.classes.at(i)='V';
             ++isolated;
         }
         routes.Probe(Play(std::move(v),r[1],30),i);
@@ -259,6 +263,7 @@ void Verify(const std::filesystem::path& game,unsigned species) {
     const auto rows=ReadRows(directory,species);
     SelectRows(rows,selector,rng);
     Summary totals;
+    totals.classes.assign(rows.size(),'?');
     Node initial{};
     if(!initial.actor.Load(game,species,2,error)) throw std::runtime_error(error);
     initial.actor.EnterWithoutInvitation();
@@ -270,6 +275,7 @@ void Verify(const std::filesystem::path& game,unsigned species) {
         if(OutingScene::Supports(scene) && !model.Load(directory,scene,2,error))
             throw std::runtime_error(error);
         Check(v.actor.AdoptScene(scene,OutingScene::Supports(scene)?&model.Placement():nullptr),"Missing scene placement");
+        Check(v.actor.source_field50()==1 && v.actor.source_field58()==0,"Unexpected initial activity state");
         Approaches routes;
         routes.Load(directory,scene);
         Walk(rows,selector,rng,species,scene,v,totals,routes);
@@ -279,6 +285,8 @@ void Verify(const std::filesystem::path& game,unsigned species) {
                  <<std::endl;
     }
     Check(totals.linked+totals.seated+totals.isolated==rows.size(),"Lost activity table rows");
+    Check(totals.classes.find('?')==std::string::npos,"Unclassified activity");
+    std::cout<<"Activity classes "<<species<<" "<<totals.classes<<std::endl;
     std::cout<<"Activity table actor "<<species<<" selected "<<rows.size()<<" started "<<rows.size()
              <<" ready "<<rows.size()<<" replayed "<<rows.size()<<" pairs "<<totals.pairs
              <<" distinct "<<totals.commands.size()<<std::endl;

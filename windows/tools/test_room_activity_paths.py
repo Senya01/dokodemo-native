@@ -1,0 +1,158 @@
+"""Bound the actor states reachable using only the autonomous rows of one scene."""
+
+import argparse
+import hashlib
+import mmap
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+
+from extract_bpar import BparArchive
+from iso_reader import Region, require
+from model_formats import parse_asc
+from package_room_activity_selector import project_activity_rows
+
+
+ACTORS = ("NEKO", "ROBO", "USAGI", "INU", "KAERU")
+WIDTH = {0x8000: 1, 0x8001: 2, 0x8010: 3, 0x8020: 2, 0x8021: 1, 0x8030: 3,
+         0x8031: 1, 0x8040: 2, 0x8041: 1, 0x8042: 1, 0x8043: 1}
+
+
+def packed_commands(data, blocks, ids):
+    """Require the original control words for each packed command."""
+    require(data[:4] == b"CSA5" and len(data) % 4 == 0, "Invalid companion command header")
+    words = struct.unpack_from(f"<{len(data) // 4 - 1}I", data, 4)
+    start = 3 + words[2]
+    count = words[start]
+    cursor = start + 1
+    packed = set()
+    for _ in range(count):
+        command, length = words[cursor:cursor + 2]
+        cursor += 2
+        require(command in blocks and command not in packed and
+                words[cursor:cursor + length] == tuple(blocks[command]), "Different ASC command in package")
+        cursor += length
+        packed.add(command)
+    require(words[cursor] == len(ids) and words[cursor + 1:cursor + 1 + len(ids)] == tuple(sorted(ids))
+            and ids <= packed, "Changed activity command set")
+    return packed
+
+
+def effects(blocks):
+    """Find every possible assignment, even one in a path the actor never completes."""
+    links, assignments = {}, {}
+    for command, words in blocks.items():
+        links[command] = set()
+        assignments[command] = set()
+        cursor = 0
+        while cursor < len(words):
+            op = words[cursor]
+            require(op in WIDTH and cursor + WIDTH[op] <= len(words), "Unrecognized ASC layout")
+            if op == 0x8030:
+                field, value = words[cursor + 1:cursor + 3]
+                require(field <= 11, "Unrecognized actor parameter")
+                if field in (0, 5):
+                    require(field != 0 or value < 16, "Unknown posture mask")
+                    assignments[command].add((field, value))
+            elif op == 0x8001:
+                child = words[cursor + 1]
+                require(child in blocks, "Missing ASC continuation")
+                links[command].add(child)
+            cursor += WIDTH[op]
+            if op == 0x8000:
+                break
+        require(cursor > 0 and op == 0x8000, "Missing ASC stop")
+    # Include assignments on either side of a jump, in any loop iteration.
+    changed = True
+    while changed:
+        changed = False
+        for command, children in links.items():
+            previous = len(assignments[command])
+            for child in children:
+                assignments[command].update(assignments[child])
+            changed |= previous != len(assignments[command])
+    return links, assignments
+
+
+def classify(rows, assignments):
+    """Compute an upper bound, ignoring weights, time, mood, TV and correlations."""
+    labels = ["?"] * len(rows)
+    for scene in range(20):
+        # The idle test actor starts at (+50, +58) = (1, 0). Travel can
+        # also supply posture 0 or 1. The selector may ignore +58 and use 0.
+        poses, previous = 0b11, {0}
+        local = [(i, row[1], row[2], row[3]) for i, row in enumerate(rows) if row[0] == scene]
+        changed = True
+        while changed:
+            changed = False
+            for index, command, need, mask in local:
+                if labels[index] == "R" or need not in previous or not (poses & mask):
+                    continue
+                labels[index] = "R"
+                changed = True
+                for field, value in assignments[command]:
+                    if field == 0:
+                        poses |= 1 << value
+                    else:
+                        previous.add(value)
+        for index, _, need, _ in local:
+            if labels[index] != "R":
+                labels[index] = "V" if need not in previous else "P"
+    require("?" not in labels, "Unexpected scene ID")
+    return "".join(labels)
+
+
+def original(game, actor):
+    species = ACTORS[actor]
+    name = "toro" if actor == 0 else species.lower()
+    directory = game / "assets/game/post-profile"
+    path = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
+    with path.open("rb") as src, mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as media:
+        root = BparArchive(Region(media), alignment=2048)
+        pack = BparArchive(root.payload(root.by_name(f"KS{species}.BPM")))
+        script = pack.payload(pack.by_name(f"{species}.KSC"))
+        table = project_activity_rows(script.read(0, script.size), species)
+        pack = BparArchive(root.payload(root.by_name(f"{species}.BPM")))
+        asc = pack.payload(pack.by_name(f"{species}/{species}.ASC"))
+        source = parse_asc(asc.read(0, asc.size))["blocks"]
+    require(table == (directory / f"{name}-room-activities.bin").read_bytes(), "Different activity table")
+    rows = list(struct.iter_unpack("<7H", table[8:]))
+    ids = {row[1] for row in rows}
+    blocks = {i: block["words"] for i, block in enumerate(source, 1)}
+    packed = packed_commands((directory / f"actor-{actor}.ascbin").read_bytes(), blocks, ids)
+    links, assignments = effects(blocks)
+    require(all(children <= packed for i, children in links.items() if i in packed),
+            "An ASC transfer leaves the command bank")
+    return classify(rows, assignments), len(blocks), len(packed)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("executable", type=Path)
+    parser.add_argument("game", type=Path)
+    parser.add_argument("actor", type=int, choices=range(len(ACTORS)))
+    args = parser.parse_args()
+    require(os.name == "nt" and os.environ.get("DOKODEMO_TEST_AUDIO") == "null",
+            "Windows and the null sound sink are required")
+    labels, commands, packed = original(args.game, args.actor)
+    run = subprocess.run([args.executable.resolve(), args.game, "--scene-jobs", str(args.actor)],
+                         creationflags=subprocess.CREATE_NO_WINDOW, timeout=600,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    lines = run.stdout.splitlines(keepends=True)
+    for line in lines:
+        if not line.startswith(b"Activity classes "):
+            sys.stdout.buffer.write(line)
+    sys.stdout.buffer.flush()
+    require(run.returncode == 0, "Actor walk failed")
+    actual = [line for line in run.stdout.splitlines() if line.startswith(b"Activity classes ")]
+    require(actual == [f"Activity classes {args.actor} {labels}".encode()],
+            "Observed activity paths differ from the source bound")
+    digest = hashlib.sha256(labels.encode("ascii")).hexdigest()
+    print(f"Activity proof actor {args.actor} scripts {commands} packed {packed} rows {len(labels)} "
+          f"linked {labels.count('R')} posture {labels.count('P')} prior {labels.count('V')} classes {digest}")
+
+
+if __name__ == "__main__":
+    main()

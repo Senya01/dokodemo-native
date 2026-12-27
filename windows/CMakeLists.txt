@@ -439,8 +439,9 @@ if(BUILD_TESTING)
             add_test(NAME game-${actor}-vm-branches COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --vm-branches ${actor_id})
-            add_test(NAME game-${actor}-scene-jobs COMMAND cold-room-actor-tests
-                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --scene-jobs ${actor_id})
+            add_test(NAME game-${actor}-scene-jobs COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_activity_paths.py"
+                "$<TARGET_FILE:cold-room-actor-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" ${actor_id})
             set(contact_options)
             if(actor_id EQUAL 0)
                 list(APPEND contact_options --toro "$<TARGET_FILE:room-contact-tests>")
