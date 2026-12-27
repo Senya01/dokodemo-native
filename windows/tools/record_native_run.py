@@ -515,7 +515,7 @@ def offer_measurements(name, output):
     start, scene, entry = ((12, 17, 100), (19, 4, 21), (3, 9, 51), (16, 4, 20), (11, 19, 112))[actor]
     # The fixture has a fixed save, clock and draw stream. No text from either
     # the invitation or the displayed choices goes into the public proof.
-    prefixes = ("Trip dispatch ", "Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
+    prefixes = ("Place visit actor ", "Trip dispatch ", "Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
                 "Offer save actor ", "Restored invite actor ", "Invitation list actor ",
                 "Visible trip panels actor ", "Visible repeat panels actor ",
                 "Return visit actor ", "Evening actor ", "Planned visit actor ", "Verified actor ",
@@ -561,6 +561,14 @@ def offer_measurements(name, output):
                 "daytime_places": 13, "evening_places": 1, "visible_lines": 87,
                 "departures": len(durations), "covered_frames": sum(durations)}
 
+    # The first day has one school entry and four workplace choices. Kaeru
+    # asks an extra question on every workplace route.
+    for branch, (answers, descriptor, destination, signs) in enumerate((
+        (5, 50, 9, 6), (5, 19, 4, 5), (6, 0, 0, 0), (2, 0, 0, 0), (6, 0, 0, 0)
+    )):
+        answers += int(actor == 4 and branch != 0)
+        take(f"Place visit actor {actor} branch {branch} answers {answers} editors {int(branch != 3)} "
+             f"descriptor {descriptor} scene {destination} signs {signs} home 1")
     first = []
     calls = {}
     for mode in range(2):
@@ -590,7 +598,8 @@ def offer_measurements(name, output):
     answers, manual, count, frames, _ = accepted_visit(take, name, actor, start, scene, entry)
     take(f"Actor {actor} home offers verified with cancellation, acceptance and a cold return visit")
     require(not lines, f"Repeated home invitation event for {name}")
-    return {**calls, "dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
+    return {**calls, "day_group_paths": 5, "immediate_visits": 2, "immediate_signs": 11,
+            "dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
             "new_scene": scene, "invitation_descriptor": entry, "answers": answers,
             "manual_descriptor": manual, "cold_revisits": 1, "menu_places": count, "visible_lines": 6,
             "departures": len(frames), "covered_frames": sum(frames)}

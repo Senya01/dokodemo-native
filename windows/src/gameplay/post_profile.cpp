@@ -1387,7 +1387,7 @@ void PostProfile::Data::AdvanceFarewell() {
 
 void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner& rng) {
     const auto& flow = conversation.snapshot();
-    const bool invited=flow.topic_pc==home_invitation_entries.at(profile->actor);
+    const bool invited=talk.visiting_place() || flow.topic_pc==home_invitation_entries.at(profile->actor);
     if (!flow.running || (flow.argument != 3 && flow.argument != 4 &&
                           !invited && !talk.card_award_returning() &&
                           flow.topic_pc != outing_gift_entries.at(profile->actor))) return;
@@ -1483,7 +1483,7 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
 
 bool PostProfile::Data::HandleNamedOuting(unsigned minute,unsigned period,recovered::RngNativeOwner& rng) {
     const auto& flow=conversation.snapshot();
-    if(flow.running && (talk.card_award_returning() ||
+    if(flow.running && (talk.visiting_place() || talk.card_award_returning() ||
                         flow.topic_pc==home_invitation_entries.at(profile->actor) ||
                         flow.topic_pc==outing_gift_entries.at(profile->actor))) {
         HandleTravel(period,rng);
@@ -1966,7 +1966,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             if (!actor.Request(*command)) throw std::runtime_error("Unimplemented room actor request " + std::to_string(*command));
             if (talk.outing_descriptor() && conversation.snapshot().running &&
                 (conversation.snapshot().argument == 3 || conversation.snapshot().argument == 4 ||
-                 conversation.snapshot().topic_pc==home_invitation_entries.at(profile->actor))) {
+                 talk.visiting_place() || conversation.snapshot().topic_pc==home_invitation_entries.at(profile->actor))) {
                 last_travel_command = command;
                 camera.room_motion = *command;
                 DepartureEvent("task", {{"command",int(*command)},

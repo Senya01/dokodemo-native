@@ -140,6 +140,7 @@ public:
     RoomContactLocation contact_location() const;
     std::vector<std::string> current_outing_names() const;
     const auto& outing_descriptor() const { return outing_snapshot_; }
+    bool visiting_place() const { return place_visit_; }
     const auto& outing_sites() const { return outing_sites_; }
     void SetOutingEnvironment(bool game28,bool lamp,unsigned period,unsigned camera_mode);
     void SetOutingActorFlags(unsigned interrupt,bool locked) { outing_interrupt_=interrupt; outing_locked_=locked; }
@@ -528,6 +529,8 @@ private:
     void LoadOutingGifts(std::istream& file);
     void LoadNamedOutings(const std::filesystem::path& dir);
     void AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor_ready);
+    bool place_visit_=false;
+    bool CallPlaceVisit(unsigned target,const std::vector<Value>& args);
     bool CallNamedInvitation(unsigned target,const std::vector<Value>& args);
     void NamedOutingSpeech(unsigned line,const std::string& label={},unsigned verb=1);
     void StartMessage(unsigned site,Value text);

@@ -1931,3 +1931,7 @@ Each companion runs nine additional first visits using its own script. Eight vis
 The Teach column covers real keyboard input and System saves for each of the five companions in the headless room. Both choices start with the same six files from the first guest lesson. On the second visit the player can keep the earlier word on card 601 or replace it with a new one. A separate process opens each saved result, reads both words on the same tab, returns to an activity and saves again. The four starting profiles with a word already on the tab retain it.
 
 These are local visits under controlled dates. The tests check ownership, names, readings, the visit count and the unchanged question list. They require no other player or network.
+
+## School and workplace visits in the first-day conversations
+
+The first-day school and employer entries can send the companion to the place they just learned. The script owns the name, description, departure and handoff. The dialogue checks exercise both trips, the shop and other workplace lessons, and working at home for all five companions. Ten arrivals cover 55 occupied sign slots, both spoken lines and a manual return. These checks start at the corresponding catalog entries. They do not measure how often the entries occur.

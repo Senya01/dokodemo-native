@@ -125,6 +125,13 @@ constexpr ActorContactScript contact_scripts[]{
     {0x66058,0x9723,0x601c,0x2508,0x2502,0x6b170,0x6b68a,0x20bb,0x489a,0x4849,0x8715,0x18ba,0x24b5,0x59a6},
 };
 
+// The calendar entries for school and employment share one departure.
+struct PlaceVisit { unsigned school, transfer; };
+constexpr PlaceVisit place_visits[]{
+    {0x11b96,0x13412},{0x1258d,0x13e7a},{0x12169,0x13a19},
+    {0x12ba0,0x144a4},{0x126dc,0x13f95}
+};
+
 // Mode 3 selects directly from the partner list and records the draw in
 // the second procedure history, including callbacks that return false.
 struct PartnerScript { unsigned entry, table, history; };
@@ -1125,6 +1132,12 @@ void RoomTalkState::ReleaseOrdinaryFrontier() {
 
 void RoomTalkState::DropOrdinaryFrames() {
     guest_follow_up_=false;
+    if(place_visit_) {
+        place_visit_=excursion_=false;
+        named_outing_stage_=NamedOutingStage::inactive;
+        travel_caller_.reset();
+        if(!outing_current_scene_) outing_snapshot_.reset();
+    }
     topic_success_mask_=0;
     if(outing_inventory_) {
         outing_inventory_=nullptr;
@@ -2259,6 +2272,57 @@ void RoomTalkState::ReturnFromGreeting() {
     phase_=Phase::done;
 }
 
+bool RoomTalkState::CallPlaceVisit(unsigned target,const std::vector<Value>& args) {
+    const auto entry=place_visits[actor_number_];
+    if(target==entry.transfer && code_.count(target)) {
+        const bool school=pc_==entry.school+0x8d;
+        const int id=school?50:19, scene=school?9:4;
+        Require(ordinary_ && !excursion_ && !place_visit_ && !outing_current_scene_ && callers_.empty() &&
+                (school || pc_==entry.school+0xa3+0x9b) && args.size()==5 &&
+                args[0].kind==Kind::integer && args[0].data>=0 &&
+                args[1].kind==Kind::integer && args[1].data==id &&
+                args[2].kind==Kind::integer && args[2].data==scene &&
+                args[3].kind==Kind::string && args[4].kind==Kind::string,
+                "Invalid school or employer visit");
+        const auto word=unsigned(args[0].data);
+        const auto& descriptor=global_arrays_.at(contact_scripts[actor_number_].flags+0x38).at(id);
+        Require(descriptor.cells && descriptor.cells->size()==9 &&
+                vocabulary_.FieldText(word,1)==args[3].text,"Missing destination word");
+        const auto& row=*descriptor.cells;
+        Require(row[0].kind==Kind::integer && row[0].data==scene && row[1].kind==Kind::constant_ref &&
+                row[4].kind==Kind::string,"Wrong destination for this lesson");
+        outing_snapshot_=RoomOutingDescriptor{unsigned(id),unsigned(scene),word,-1,
+            unsigned(row[1].data),unsigned(row[2].data),args[3].text,row[4].text,args[3].text,args[4].text};
+        place_visit_=excursion_=true;
+        outing_returning_=outing_room_request_=false;
+        return false; // The script still owns departure, the live record and the return.
+    }
+    if(!place_visit_ || callers_.size()!=1) return false;
+    if(actor_number_ && pc_==entry.transfer+0x11) {
+        Require(target==home_invitation_entries[actor_number_]+0x155 && args.empty(),"Wrong school departure");
+        named_outing_stage_=NamedOutingStage::depart;
+        return true;
+    }
+    if(pc_==entry.transfer+0x5c) {
+        const auto& d=outing_snapshot_.value();
+        const auto location=contact_scripts[actor_number_].lesson_fields-7;
+        const auto& current=global_arrays_.at(location);
+        Require(target==gift_scripts[actor_number_].transfer && args.size()==2 &&
+                args[0].kind==Kind::integer && unsigned(args[0].data)==d.kind &&
+                args[1].kind==Kind::integer && args[1].data==1 &&
+                unsigned(current.at(0).data)==d.destination && current.at(1).cells &&
+                unsigned(current.at(1).cells->at(0).data)==d.kind && unsigned(current.at(2).data)==d.word &&
+                current.at(3).text==d.title && current.at(4).text==d.description,
+                "Place fields changed before travel");
+        if(actor_number_) {
+            home_invitation_mode_=1;
+            named_outing_stage_=NamedOutingStage::scene_request;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool RoomTalkState::CallNamedInvitation(unsigned target,const std::vector<Value>& args) {
     // The named room uses the same scene handoff as its manual outing menu.
     // Keep the invitation frame parked while the actor and scene are busy.
@@ -2303,6 +2367,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         return;
     }
     const auto argc=args.size();
+    if((place_visit_ || target==place_visits[actor_number_].transfer) && CallPlaceVisit(target,args)) return;
     if(actor_number_ && excursion_ && CallNamedInvitation(target,args)) return;
     if (sleep_check_ && CallSleepControl(target,args)) return;
     const auto* source=alternate_greeting_? &alternate_greeting_->schedule : nullptr;
@@ -3926,6 +3991,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     array.kind==Kind::constant_ref && index.kind==Kind::integer && index.data==5 &&
                     unsigned(array.data)==(actor_number_==1?0x2498u:alternate_greeting_->schedule.location_cell))
                 stack_.push_back({Kind::global_element,array.data,{},5});
+            else if(actor_number_ && place_visit_ && callers_.size()==1 &&
+                    site>=place_visits[actor_number_].transfer+0x11 && site<place_visits[actor_number_].transfer+0x52 &&
+                    array.kind==Kind::constant_ref && unsigned(array.data)==contact_scripts[actor_number_].lesson_fields-7 &&
+                    index.kind==Kind::integer && unsigned(index.data)<5)
+                stack_.push_back({Kind::global_element,array.data,{},unsigned(index.data)});
             else if(actor_number_ && excursion_ && indirect_topic_==home_invitation_entries.at(actor_number_) &&
                     site==(actor_number_==1?0x20f4u:0x2109u) && array.kind==Kind::constant_ref &&
                     unsigned(array.data)==(actor_number_==1?0x2498u:alternate_greeting_->schedule.location_cell) &&
@@ -4283,6 +4353,12 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         case 0x70: result_=Pop(); break;
         case 0x31: {
+            if(place_visit_ && site==place_visits[actor_number_].transfer+0x5c) {
+                Require(callers_.size()==1 && outing_snapshot_ && outing_current_scene_==outing_snapshot_->kind &&
+                        named_outing_stage_==NamedOutingStage::inactive && !travel_caller_ &&
+                        !outing_scene_request_,"Place visit returned before the scene was ready");
+                place_visit_=excursion_=false;
+            }
             if(site==delivery.vacancy+0x90 && outing_inventory_) {
                 Require(outing_gift_row_.kind==Kind::array && result_.kind==Kind::integer &&
                         outing_gift_row_.data==result_.data,"Missing delivered gift row");

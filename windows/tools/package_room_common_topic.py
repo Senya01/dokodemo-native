@@ -391,8 +391,7 @@ def collect_named_contacts(data, species, rows):
         analyses[pc] = result
         return result
 
-    first, travel = {"ROBO": (0x1258d,0x13e7a),"USAGI": (0x12169,0x13a19),
-                     "INU": (0x12ba0,0x144a4),"KAERU": (0x126dc,0x13f95)}[species]
+    first, travel = PLACE_VISITS[species]
     # The ordinary F30 handler accepts one filter reference at these sites.
     # Outings have separate ownership and may use F30 in other procedures.
     ordered_lookups = {"ROBO": (0x126e7,), "USAGI": (0x122c3,), "INU": (0x12cfa,),
@@ -410,8 +409,8 @@ def collect_named_contacts(data, species, rows):
                 continue
             if op not in ops:
                 return None
-            # A confirmed travel request leaves the catalog. Keep its call
-            # site as a boundary until the linked outing is available.
+            # The outing projection includes the shared departure and
+            # announcement. Do not copy them into the catalog a second time.
             if (pc in (first,first+0xa3) and op==0x20 and
                     row["references"][0]["target"]==travel):
                 continue
@@ -619,6 +618,33 @@ OUTING_ACTORS = (
     ("INU", 0x59c7, 16, 0x6bf01, 0x142ab, 0x142a0, 0x59f3, 0x24e7, 0x5fab),
     ("KAERU", 0x59b2, 11, 0x6bd14, 0x13d9c, 0x13d91, 0x59de, 0x2586, 0x5f96),
 )
+
+
+# Two calendar questions can lead straight from a new school or employer
+# to a visit. Both use a five-argument call and the ordinary transfer mode.
+PLACE_VISITS = {
+    "NEKO": (0x11b96, 0x13412), "ROBO": (0x1258d, 0x13e7a),
+    "USAGI": (0x12169, 0x13a19), "INU": (0x12ba0, 0x144a4), "KAERU": (0x126dc, 0x13f95),
+}
+
+
+def place_visit_entries(species, code, departure):
+    first, visit = PLACE_VISITS[species]
+    for root, offset, descriptor, scene in ((first, 0x58, 50, 9), (first+0xa3, 0x66, 19, 4)):
+        site = root+offset
+        require(code[site:site+7] == bytes((0x90, 0, 0, 0x80, descriptor, 0x80, scene))
+                and code[site+0x30:site+0x35] == b"\x20\x05"+visit.to_bytes(3, "little"),
+                f"{species} changed place visit arguments")
+    transfer = GIFT_SOURCES[species].transfer
+    announcement = int.from_bytes(code[visit+7:visit+10], "little")
+    roster = next(spec[6] for spec in OUTING_ACTORS if spec[0] == species)
+    require(code[visit:visit+7] == b"\x30\x05\x90\x03\0\x20\x01"
+            and code[announcement:announcement+2] == b"\x30\x01"
+            and code[visit+10:visit+17] == b"\x80\x3c\x44\x21"+departure.to_bytes(3, "little")
+            and code[visit+23:visit+26] == struct.pack("<BH", 0x95, roster)
+            and code[visit+0x52:visit+0x5d] == b"\x90\x02\0\x80\x01\x20\x02"+transfer.to_bytes(3, "little")+b"\x31",
+            f"{species} changed place visit departure or transfer")
+    return visit, announcement
 
 
 def actor_outing_source(root, spec):
@@ -2010,7 +2036,7 @@ def collect(data):
 
     # Preserve the retry loop and its source fallback. The caller reports a
     # concrete frontier for a drawn child whose dependencies are still unported.
-    for pc in (0x7d43a, 0x2660, 0x2626, 0x0fd1, 0x4001, 0x2092, 0x2151, 0x2c61, 0x2d8a,
+    for pc in (*place_visit_entries("NEKO", code, 0x1308e), 0x7d43a, 0x2660, 0x2626, 0x0fd1, 0x4001, 0x2092, 0x2151, 0x2c61, 0x2d8a,
                0x12f39, 0x2d21, 0x870f, 0x2d3b, 0x12233, 0x130f3, 0x13195, 0x131b4, 0x13219, 0x1308e, 0x1346f, 0x2962, 0x206d,
                0x2192, 0x2161, 0x217d, 0x8d868, 0x8d7da, 0x8d5d0, 0x8d5b4, 0x20da,
                0x1264e, 0x1258b, 0x2919, 0x12437, 0x12577, 0x12558, 0x1246f, 0x1245a,

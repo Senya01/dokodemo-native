@@ -542,6 +542,7 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 #include "room_lesson_choices_test.inc"
 #include "room_vocabulary_capacity_test.inc"
 #include "room_home_offer_test.inc"
+#include "room_place_visit_test.inc"
 #include "room_familiar_trip_test.inc"
 #include "room_guest_topic_test.inc"
 #include "room_travel_period_test.inc"
@@ -1027,7 +1028,10 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="capacity") return CheckVocabularyCapacity(base,base_actor,font,species);
     if(mode=="readings") return CheckReadingRoutes(base,base_actor,font,species,game);
     if(mode=="rumors") return CheckRumors(base,base_actor,font,species);
-    if(mode=="home-offers") return CheckHomeOffers(base,base_actor,font,species);
+    if(mode=="home-offers") {
+        CheckPlaceVisits(base,base_actor,font,species);
+        return CheckHomeOffers(base,base_actor,font,species);
+    }
     if(mode=="earned-trips") return CheckEarnedTrips(base,font,species,initialize);
     if(mode=="trip-series") return CheckCumulativeTrips(base,base_actor,font,species,initialize);
     if(mode=="familiar-trips") return CheckKnownTrips(base,base_actor,font,species,initialize);

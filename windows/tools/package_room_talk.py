@@ -11,7 +11,7 @@ from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
 from package_room_teaching_category import category_entries, location_lesson_entries, prompted_lesson_entries
 from package_room_common_topic import (GIFT_SOURCES, collect_named_contacts, gift_entries, introduction_wait, named_contact_labels,
-                                       robo_hour_callbacks, script_text_fallback,
+                                       place_visit_entries, robo_hour_callbacks, script_text_fallback,
                                        room_invitation, room_sleep_check, rumor_callbacks, table,
                                        visitor_question_lists, visitor_replies)
 
@@ -252,6 +252,7 @@ def home_visit_entries(species, bits, instructions):
             stream[0x52:] == bytes.fromhex("1a8007848bf0028028448111012001")+stream[0x38:0x3b]+b"\x31",
             "Unexpected departure motion or cover delay for " + species)
     entries.add(departure)
+    entries.update(place_visit_entries(species, code, departure))
     entries.update(prompted_lesson_entries(species, instructions, bits))
     entries.update(gift_entries(species, bits, instructions))
     entries.update(arrival_entries(species, code))

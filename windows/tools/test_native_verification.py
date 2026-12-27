@@ -2325,6 +2325,14 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
             f"Offer actor 2 mode {mode} branch {b} destination {13 if mode else 1} "
             f"answers {6 if b==2 else 1} editors {int(b>0)} visited {int(b==2)} word {163 if b==2 else 0}"
             for mode in range(2) for b in range(3)]
+        visits = [
+            "Place visit actor 2 branch 0 answers 5 editors 1 descriptor 50 scene 9 signs 6 home 1",
+            "Place visit actor 2 branch 1 answers 5 editors 1 descriptor 19 scene 4 signs 5 home 1",
+            "Place visit actor 2 branch 2 answers 6 editors 1 descriptor 0 scene 0 signs 0 home 1",
+            "Place visit actor 2 branch 3 answers 2 editors 0 descriptor 0 scene 0 signs 0 home 1",
+            "Place visit actor 2 branch 4 answers 6 editors 1 descriptor 0 scene 0 signs 0 home 1",
+        ]
+        lines[:0] = visits
         start = "Home offer actor 2 before 19 clock 1234 interval 10"
         lines.extend((
             start, "After offer 1 answers 1 editors 1 entered 0 ASC 334",
@@ -2347,6 +2355,15 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
         self.assertEqual(result["invitation_game_6"], 2)
         self.assertEqual(result["invitation_game_22"], 6)
         self.assertNotIn("invitation_game_12", result)
+        self.assertEqual((result["day_group_paths"], result["immediate_visits"], result["immediate_signs"]),
+                         (5, 2, 11))
+        for before, after in (("actor 2 branch 0 answers 5", "actor 3 branch 0 answers 5"),
+                              ("50 scene 9", "19 scene 4"), ("scene 9 signs 6", "scene 9 signs 5"),
+                              ("scene 4 signs 5", "scene 0 signs 0"), ("home 1", "home 0"),
+                              ("branch 3 answers 2 editors 0", "branch 3 answers 2 editors 1"),
+                              (visits[1], ""), (visits[3], visits[3] + "\n" + visits[3])):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         for before, after in (("6 7 21", "6 7 12 21"), ("6 7 21", "7 21"), ("services 22", "services 7 22"),
                               ("28 36 40", "28 40"), ("36 40", "36 36 40"), ("Trip dispatch", "Omitted")):
             with self.assertRaises(ValueError):
