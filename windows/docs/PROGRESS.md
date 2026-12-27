@@ -1506,3 +1506,13 @@ system 0/6. An eliminated player requests the unscaled actor 4/10
 sequence. The paired test checks both queues, repeat frames, acceptance
 and pass acknowledgements. All five banks and five effects levels go
 through the null device. This checks generated PCM and cue timing only.
+
+## First free contact after registration
+
+In the two-room Toro check, both players finish the interview, reopen
+the card in the notebook and save. In the same running room each then
+presses Circle after the controller returns. Each conversation uses
+89A8A, displays the other participant's name and resumes an autonomous
+action. Neither conversation issues a second save. A clean process
+reopens each notebook from its six files. The two processes communicate
+over loopback. A remote host and the PSP network are untested.

@@ -694,7 +694,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     }
     const auto previous_day=int(owners.day_words[0].children.at(0).word&0x0fffffffu);
     bool reply_delivered=false;
-    ResumeDayRoom run(install,saved,calendar);
+    ContinuousRoom run(install,saved,calendar);
     auto opener=dokodemo::platform::MakeLanMeetingOpener(std::uint16_t(port),true);
     unsigned opens=0;
     if (refuse) {
@@ -966,6 +966,25 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                 original.at(25).text==(side==1 ? "" : "111") && taken.at(25).text==(side==1 ? "222" : ""),
                 "A repeat did not retain the same ID, increment visits and apply current consent");
         std::cout<<"Revisited friend "<<side<<" row 601 same id visits 2 entries 1\n";
+    }
+    if(!linked && visit==CardVisit::first) {
+        const auto key=ReadRetailSlot(slot);
+        const auto saves=run.saves;
+        run.Until([&]{return run.room.room_controller_free() && run.room.activity_snapshot().remaining_ticks>8;},
+                  "No free control after the meeting",6400);
+        run.keyboard=std::make_unique<TitleRenderer>();
+        std::string error;
+        Require(run.keyboard->LoadSoftkey(install/"assets/game/title",error),"Missing meeting keyboard");
+        std::vector<std::pair<unsigned,std::string>> lines;
+        const auto contact=run.Contact(false,false,{},&lines);
+        const auto spoken=std::count_if(lines.begin(),lines.end(),[peer](const auto& item) {
+            return item.second.find(peer)!=std::string::npos;
+        });
+        std::cout<<"After card side "<<side<<" topic "<<std::hex<<contact.topic<<std::dec
+                 <<" messages "<<lines.size()<<" names "<<spoken<<" answers "<<contact.answers
+                 <<" activity "<<*run.room.activity_snapshot().started_command<<" saves "<<run.saves-saves<<std::endl;
+        Require(contact.topic==0x89a8a && lines.size()>=2 && spoken &&
+                run.saves==saves && key==ReadRetailSlot(slot),"Card partner was missing from the first free conversation");
     }
     ResumeDayRoom reboot(install,replacement,calendar);
     reboot.Start(previous_day,previous_day);

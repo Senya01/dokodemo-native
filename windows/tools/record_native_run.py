@@ -2283,7 +2283,21 @@ def measurements(name, output):
                 "The saved diary fields do not match both cold cards")
         require(output.splitlines().count("Source cancellation returned to the room with an empty notebook") == 1,
                 "Unverified meeting cancellation")
+        contacts = [s for s in output.splitlines() if s.startswith(("Interview local ", "Contact 2 ",
+                                                                  "After contact 2 ", "After card side "))]
+        require(len(contacts) == 8, "Missing a post-card contact or resumed activity")
+        for i, side in ((0, 1), (4, 2)):
+            line = re.fullmatch(rf"After card side {side} topic 89a8a messages (\d+) names (\d+) answers (\d+) "
+                                r"activity ([1-9]\d*) saves 0", contacts[i+3])
+            require(line and 0 < int(line[2]) <= int(line[1]) and int(line[1]) >= 2,
+                    "Post-card contact did not mention the peer")
+            require(contacts[i].startswith(f"Interview local {side} ") and
+                    re.fullmatch(rf"Contact 2 topic 89a8a last [a-f0-9]+ messages {line[1]} answers {line[3]} "
+                                 r"editors 0 completed 1 frame [1-9]\d*", contacts[i+1]) and
+                    re.fullmatch(rf"After contact 2 activity [1-9]\d* command {line[4]}", contacts[i+2]),
+                    "Meeting postscript or return mismatched")
         return {"local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1,
+                "post_card_contacts": 2, "post_card_returns": 2,
                 "card_phone_shared": 1, "card_phone_private": 1, "transferred_fields": 18,
                 **card_interviews(output, False)}
     if name == "game-actor-script-index":

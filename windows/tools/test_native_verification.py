@@ -775,7 +775,12 @@ class JournalTests(unittest.TestCase):
     def test_cold_peer_diaries_belong_to_the_received_cards(self):
         name = "game-peer-card"
         one, two = "1" * 64, "2" * 64
-        log = "\n".join((*self.received_interview(1, True), *self.received_interview(2, True),
+        def follow(side):
+            return ("Contact 2 topic 89a8a last 7d5fa messages 6 answers 1 editors 0 completed 1 frame 3122",
+                    "After contact 2 activity 6 command 372",
+                    f"After card side {side} topic 89a8a messages 6 names 1 answers 1 activity 372 saves 0")
+        log = "\n".join((*self.received_interview(1, True), *follow(1),
+                         *self.received_interview(2, True), *follow(2),
                          "Card phone participant 1 default private shared 1",
                          "Card phone participant 2 default private shared 0",
                          "Card phone participant 0 default private shared 0",
@@ -788,6 +793,10 @@ class JournalTests(unittest.TestCase):
                          f"cold_card own=SORA peer=HANA sent={two} received={one}"))
         self.assertEqual(measurements(name, log)["diary_fields"], 6)
         self.assertEqual(measurements(name, log)["card_phone_private"], 1)
+        self.assertEqual(measurements(name, log)["post_card_returns"], 2)
+        for part in ("names 1", "89a8a", "completed 1 frame", "activity 372", "command 372", "saves 0", "side 2 topic"):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(part, "-", 1))
         for option in ("default private", "shared 0", "shared 1", "participant 2", "Source cancellation",
                        "tag 2", "visits 1", "flag 3224", "fields 9", "alias matched", "opinion 132", "count 5"):
             with self.assertRaises(ValueError):
