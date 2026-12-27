@@ -81,6 +81,12 @@ The Full column exercises 439 accepted lessons and one cancellation for each com
 
 When the table is full, the script reserves a row before opening the keyboard. Cancelling clears that reservation. The next lesson reuses the vacancy. These tests use private in-memory tables and leave player saves untouched.
 
+## Punctuation and grammatical endings
+
+`game-word-punctuation` adds the six punctuation keys represented by nine entries in the suffix bank. It checks each mark alone, ordered pairs of marks, marks before every hiragana key, and marks following 165 distinct readings. The 1,518 lists match all 6,092 ordered results of the original lookup, including reading and both grammatical classes. Some marks are dictionary inputs only. The test does not assume that the onscreen keyboard offers every one of them.
+
+Together the grammar tests account for 199 incoming and 199 outgoing suffix classes and 526 distinct pairs. A class can have several readings. The tests exercise every dictionary ending as input, including ones whose attachment the connection matrix rejects.
+
 ## Grammar connections
 
 `game-word-connections` builds shortest readings for each reachable class in the player's dictionary, then appends each phonetic ending and a shortest legal completion where possible. It also tries the endings in isolation and after an incompatible stem. A rejected connection can leave other valid readings. Several analyses can share the same spelling.

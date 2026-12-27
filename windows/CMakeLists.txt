@@ -325,6 +325,8 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}/assets/game/post-profile" --stems)
         add_test(NAME game-word-connections COMMAND room-conversion-history-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}/assets/game/post-profile" --connections)
+        add_test(NAME game-word-punctuation COMMAND room-conversion-history-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}/assets/game/post-profile" --punctuation)
         add_test(NAME game-word-long-history COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
             "$<TARGET_FILE:room-conversion-history-tests>" --title)

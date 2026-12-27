@@ -99,7 +99,8 @@ bool IsKanaReading(std::string_view text) {
     if(text.empty() || text.size()%2) return false;
     for(std::size_t at=0;at<text.size();) {
         const auto glyph=Unit(text,at);
-        if(glyph!=0x815b && (glyph<0x829f || glyph>0x82f1)) return false;
+        const bool mark=(glyph>=0x8141 && glyph<=0x8144) || glyph==0x8148 || glyph==0x8149;
+        if(!mark && glyph!=0x815b && (glyph<0x829f || glyph>0x82f1)) return false;
     }
     return true;
 }
@@ -109,8 +110,8 @@ std::string Katakana(std::string_view reading) {
     written.reserve(reading.size());
     for(std::size_t at=0;at<reading.size();) {
         const auto glyph=Unit(reading,at);
-        // 9AF04 copies the prolonged sound mark unchanged.
-        const auto mapped=glyph==0x815b ? glyph : glyph+(glyph<0x82de?0xa1:0xa2);
+        // 9AF04 leaves the prolonged sound mark and punctuation unchanged.
+        const auto mapped=glyph<0x829f ? glyph : glyph+(glyph<0x82de?0xa1:0xa2);
         written.push_back(static_cast<char>(mapped>>8));
         written.push_back(static_cast<char>(mapped&255));
     }
@@ -220,8 +221,8 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
     if(const auto it=dictionary_.find(s);it!=dictionary_.end())
         return history_.Compose(s,it->second.predictions,it->second.forms,it->second.suffix);
     if(auto literal=KeyboardForms(s)) return history_.Compose(s,{},*literal);
-    if(auto mixed=LookupMixed(s)) return mixed;
-    return LookupKana(s);
+    if(auto phonetic=LookupKana(s)) return phonetic;
+    return LookupMixed(s);
 }
 
 std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::KeyboardForms(
@@ -316,7 +317,7 @@ const RoomWordConversion::Candidate* RoomWordConversion::Lexicon::Suffix(
 }
 
 const RoomWordConversion::Stem* RoomWordConversion::Lexicon::FirstBase(
-        std::string_view reading,std::string_view suffix) const {
+        std::string_view reading) const {
     const Stem* best=nullptr;
     unsigned slots=0;
     for(const auto& item:Entries(reading)) {
@@ -324,7 +325,7 @@ const RoomWordConversion::Stem* RoomWordConversion::Lexicon::FirstBase(
         if(!item.IsBase() || !Allows(form.left_pos,initial_class)) continue;
         // The five-slot limit precedes the final connection check.
         if(++slots>5) break;
-        if(suffix.empty() ? !Allows(terminal_class,form.right_pos) : !Suffix(suffix,form.right_pos)) continue;
+        if(!Allows(terminal_class,form.right_pos)) continue;
         if(!best || item.grade>best->grade) best=&item;
     }
     return best;
@@ -628,25 +629,6 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
     const auto put=[&](std::string written,unsigned l,unsigned r) {
         if(written.size()<=RoomWordHistory::field_bytes) forms.push_back({raw,std::move(written),l,r});
     };
-    // A phrase-ending punctuation mark attaches to every eligible stem.
-    // The full list follows dictionary order after the first ranked choice.
-    if(count==2 && runs[0].kana && punctuation(runs[1].text)) {
-        const auto reading=runs[0].text,mark=runs[1].text;
-        const auto literal=lexicon_.Suffix(mark,right);
-        if(!literal) return {};
-        const auto attach=[&](const Candidate& form) {
-            if(const auto* ending=lexicon_.Suffix(mark,form.right_pos))
-                put(form.written+ending->written,form.left_pos,ending->right_pos);
-        };
-        if(const auto* best=lexicon_.FirstBase(reading,mark)) attach(best->form);
-        else put(raw,left,literal->right_pos);
-        for(const auto& item:lexicon_.Entries(reading))
-            if(item.IsBase() && lexicon_.Allows(item.form.left_pos,lexicon_.initial_class)) attach(item.form);
-        put(Katakana(reading)+literal->written,left,literal->right_pos);
-        put(raw,left,right);
-        return history_.Compose(query,{},forms);
-    }
-
     // Only the first segment supplies the classes reported to the editor.
     // Later segments can still change the spelling of the complete result.
     std::string expanded,first,katakana;
@@ -693,7 +675,10 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
 
 std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::LookupKana(
         std::string_view query) const {
-    if(lexicon_.stems.empty() || query.size()>2*Lexicon::KanaSearch::limit || !IsKanaReading(query))
+    // A leading prolonged mark starts a separate keyboard run. A closing
+    // punctuation mark can follow a multi-part ending and uses the same queue.
+    if(lexicon_.stems.empty() || query.size()>2*Lexicon::KanaSearch::limit ||
+       query.substr(0,2)=="\x81\x5b" || !IsKanaReading(query))
         return std::nullopt;
     std::vector<Candidate> predictions;
     for(const auto& row:lexicon_.predictions)

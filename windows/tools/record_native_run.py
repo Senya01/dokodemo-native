@@ -1071,6 +1071,11 @@ def measurements(name, output):
                           "Connections lists=13399 candidates=80244 sha256=cb84fe6dfee9e2de54bfb0ba7a9226d7fd831b2f2dc1b3c0cf0b061c3776c23f"],
                 "Missing or inconsistent grammar boundaries")
         return {"queries": 13399, "candidates": 80244, "joins": 6326, "pairs": 506, "negative": 410}
+    if name == "game-word-punctuation":
+        records = [s for s in output.splitlines() if s.startswith("Punctuation ")]
+        require(records == ["Punctuation lists=1518 candidates=6092 sha256=acc494e9b6abe1c97ca1893a6e1eed1a29542d89a5cfc4273b57b37952232e32"],
+                "Missing or inconsistent punctuation results")
+        return {"queries": 1518, "candidates": 6092}
     if name == "game-word-phonetic-input":
         rows = [s for s in output.splitlines() if s.startswith("Kana ")]
         expected = [

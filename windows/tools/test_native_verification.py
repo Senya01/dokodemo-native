@@ -384,6 +384,15 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(token, "0"))
 
+    def test_punctuation_requires_the_complete_list_digest(self):
+        name = "game-word-punctuation"
+        row = "Punctuation lists=1518 candidates=6092 sha256=acc494e9b6abe1c97ca1893a6e1eed1a29542d89a5cfc4273b57b37952232e32"
+        self.assertEqual(measurements(name, row), {"queries": 1518, "candidates": 6092})
+        for bad in ("", row + "\n" + row, row[:-1], row.replace("1518", "1517"),
+                    row.replace("6092", "6091"), row.replace("acc4", "abcd")):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_long_history_requires_all_pages_and_native_confirmations(self):
         rows = ["Input ABC 2 cancel 1 committed 1 prefix 1 restored 1 ink 98 98",
                 "Input mixed 2 options 2 cancel 1 committed 1 prefix 1 restored 1 ink 107 103",

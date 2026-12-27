@@ -494,6 +494,7 @@
             "game-word-mixed-input",
             "game-word-long-stems",
             "game-word-connections",
+            "game-word-punctuation",
             "game-word-phonetic-input",
             "game-prediction-ring",
             "game-room-vocabulary"

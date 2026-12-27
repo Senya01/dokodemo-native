@@ -51,7 +51,7 @@ private:
         bool Allows(unsigned next, unsigned previous) const;
         const std::vector<Stem>& Entries(std::string_view key) const;
         const Candidate* Suffix(std::string_view key,unsigned previous,bool terminal=true) const;
-        const Stem* FirstBase(std::string_view reading,std::string_view suffix={}) const;
+        const Stem* FirstBase(std::string_view reading) const;
         struct KanaSearch;
     };
     static bool LoadLexicon(const std::filesystem::path& path, Lexicon& lexicon);

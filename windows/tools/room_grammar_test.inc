@@ -164,4 +164,49 @@ int Connections(const std::filesystem::path& directory) {
     lists.verify("Connections","cb84fe6dfee9e2de54bfb0ba7a9226d7fd831b2f2dc1b3c0cf0b061c3776c23f");
     return 0;
 }
+
+int Punctuation(const std::filesystem::path& directory) {
+    const Lexicon lexicon(directory);
+    std::set<Text> letters,heads,marks,keys;
+    std::set<Pair> suffix_classes;
+    std::set<unsigned> incoming,outgoing;
+    Words bases;
+    unsigned mark_count=0;
+    for(const auto& item:lexicon.rows) {
+        if(item.left==190) Offer(bases,item.right,item.reading);
+        if(item.left==190 || item.left==186 || item.left==198) continue;
+        suffix_classes.emplace(item.left,item.right);
+        incoming.insert(item.left);
+        outgoing.insert(item.right);
+        if(!Phonetic(item.reading)) {
+            marks.insert(item.reading);
+            ++mark_count;
+        }
+    }
+    check(mark_count==9 && marks.size()==6 && suffix_classes.size()==526 &&
+          incoming.size()==199 && outgoing.size()==199,"Unexpected punctuation or suffix classes");
+    for(unsigned key=0x9f;key<=0xf1;++key) {
+        Text unit("\x82");
+        unit.push_back(static_cast<char>(key));
+        if(Phonetic(unit)) letters.insert(unit);
+    }
+    heads=letters;
+    for(const auto& entry:bases)
+        if(entry.second.compare(0,2,"\x81\x5b")!=0) heads.insert(entry.second);
+    for(const auto& mark:marks) {
+        keys.insert(mark);
+        for(const auto& letter:letters) keys.insert(mark+letter);
+        for(const auto& other:marks) keys.insert(mark+other);
+        for(const auto& stem:heads) keys.insert(stem+mark);
+    }
+    check(letters.size()==81 && heads.size()==165 && keys.size()==1518,
+          "Punctuation contexts changed");
+    RoomWordConversion cold;
+    Text error;
+    if(!cold.Load(directory,error)) throw std::runtime_error(error);
+    Lists lists;
+    for(const auto& key:keys) lists.read(cold,key);
+    lists.verify("Punctuation","acc494e9b6abe1c97ca1893a6e1eed1a29542d89a5cfc4273b57b37952232e32");
+    return 0;
+}
 } // namespace grammar_test
