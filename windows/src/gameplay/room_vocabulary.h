@@ -31,6 +31,7 @@ public:
     void RestoreSaveTables(const KscSaveValue& dictionary,const KscSaveValue& questions);
     void InheritDictionary(const KscSaveValue& dictionary,const KscSaveValue& relation_group);
     void StartActorScript(std::uint32_t draw,recovered::RngNativeOwner* rng=nullptr); // 179E, after first bank and before 8DDB5
+    void SetCalendarMinute(std::uint32_t minute) { calendar_minute_=minute; }
     const std::string& player_saying() const { return player_saying_; } // row600[26]
     void BeginConversation(); // 0FD1
     unsigned Candidates(unsigned primary_ct, unsigned secondary_ct, bool mark);
@@ -90,6 +91,8 @@ private:
     KscSaveValue DictionarySaveRow(unsigned id) const;
     void RestoreDictionaryRow(unsigned id,const KscSaveValue& saved);
     std::uint32_t PredicateWord(unsigned row,unsigned field) const;
+    std::uint32_t CurrentMinute() const;
+    std::optional<std::uint32_t> calendar_minute_;
     void Mark(unsigned ct, unsigned mask, bool honor_repeat);
     void Collect(unsigned mask);
     std::vector<Row> rows_;

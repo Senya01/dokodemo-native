@@ -1228,6 +1228,14 @@ def measurements(name, output):
                 f"Missing lesson, outing, refusal or cold restore for {name}")
         return {"lessons": len(lessons), "destinations": len(scenes), "trips": len(trips),
                 "cold_menus": len(cold), "refusals": len(refused)}
+    if name.endswith("-vocabulary-capacity"):
+        actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+        lines = [s for s in output.splitlines() if s.startswith("Dictionary ")]
+        require(lines == [f"Dictionary {actor} lessons 439 answers 1319 capacity 437 recent 163 replacement 164"
+                          " cancel 165 cleared 19 flags 11 reuse 165 snapshots 6"],
+                f"Missing or incomplete word capacity exercise for {name}")
+        return {"lessons": 439, "answers": 1319, "free_slots": 437, "replaced": 164, "preserved": 163,
+                "reused": 165, "cancellations": 1, "snapshots": 6}
     if name.endswith("-lesson-categories"):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         rows = [line for line in output.splitlines() if line.startswith("Actor ")]

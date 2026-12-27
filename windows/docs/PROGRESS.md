@@ -75,6 +75,12 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## A full vocabulary
+
+The Full column exercises 439 accepted lessons and one cancellation for each companion. Each script receives a controlled room clock, distinct spellings and readings, and answers in the lesson menu. The tests check all 437 initially empty word rows, six round trips of the dictionary and question tables, and the original field types. A lookup changes last use without changing registration. On a tie the earlier eligible row is replaced.
+
+When the table is full, the script reserves a row before opening the keyboard. Cancelling clears that reservation. The next lesson reuses the vacancy. These tests use private in-memory tables and leave player saves untouched.
+
 ## Every one-key and two-key reading
 
 `game-word-phonetic-input` compares the original converter's complete ordered output with the native result for all 81 hiragana keys, their 6,561 ordered pairs and 81 readings ending in the prolonged sound mark. These 6,723 cold queries yield 34,640 candidates. The comparison includes the two grammatical classes and the original 100-result limit. The keyboard test moves to the hundredth candidate, accepts it, saves and reloads the history, then selects the same word at the head of the new list.

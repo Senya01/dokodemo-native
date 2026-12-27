@@ -1,5 +1,6 @@
 #include "room_vocabulary.h"
 #include "room_learned_word.h"
+#include "recovered/calendar_native.h"
 #include "recovered/game_primitives.h"
 #include "recovered/service39_native.h"
 #include "recovered/rng_native.h"
@@ -39,7 +40,7 @@ int Number(std::uint32_t word) {
 
 std::uint32_t Integer(int n) { return 0x20000000u | (std::uint32_t(n) & 0x0fffffffu); }
 
-std::uint32_t CurrentMinute() {
+std::uint32_t LocalMinute() {
     const auto now = std::time(nullptr);
     std::tm t{};
 #ifdef _WIN32
@@ -47,12 +48,8 @@ std::uint32_t CurrentMinute() {
 #else
     Require(localtime_r(&now, &t) != nullptr, "Cannot read local dictionary clock");
 #endif
-    int year = t.tm_year+1900, month = t.tm_mon+1;
-    if (month < 3) { --year; month += 12; }
-    const auto days = 365ll*year + year/4 - year/100 + year/400 + 30*month +
-                      (3*month+3)/5 + t.tm_mday - 33;
-    const auto minute = days*1440 + t.tm_hour*60 + t.tm_min - 1051898400ll;
-    return 0x30000000u | (std::uint32_t(minute) & 0x0fffffffu);
+    return recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+        {t.tm_year+1900,t.tm_mon+1,t.tm_mday,t.tm_hour,t.tm_min}));
 }
 
 KscSaveValue TextValue(std::string_view text) {
@@ -383,6 +380,13 @@ void RoomVocabulary::StartActorScript(std::uint32_t draw,recovered::RngNativeOwn
     started_=true;
 }
 
+std::uint32_t RoomVocabulary::CurrentMinute() const {
+    // Both 87A2 (initial fields 5 and 6) and 0E64 (last use) consume BI9.
+    // Only standalone vocabulary clients lack the current room calendar.
+    const auto minute=calendar_minute_?*calendar_minute_:LocalMinute();
+    return 0x30000000u | (minute & 0x0fffffffu);
+}
+
 void RoomVocabulary::BeginConversation() {
     Require(!pending_, "Conversation began with pending dictionary draw");
     for (Row& row : rows_) row.fields[11]=Integer(Number(row.fields[11]) & ~2);
@@ -605,8 +609,7 @@ void RoomVocabulary::InitializeReserved(unsigned id,std::string written,std::str
     auto& row=rows_.at(id);
     Require(row.fields[0]==Integer(1),"Word entry lost its reserved dictionary row");
     row.fields[4]=Integer(0);
-    row.fields[5]=Integer(Number(CurrentMinute()));
-    row.fields[6]=Integer(Number(CurrentMinute()));
+    row.fields[5]=row.fields[6]=Integer(Number(CurrentMinute()));
     WriteText(id,1,written);
     WriteText(id,2,reading);
 }

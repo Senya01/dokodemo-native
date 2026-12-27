@@ -427,6 +427,11 @@
             "game-usagi-lesson-categories",
             "game-inu-lesson-categories",
             "game-kaeru-lesson-categories",
+            "game-toro-vocabulary-capacity",
+            "game-robo-vocabulary-capacity",
+            "game-usagi-vocabulary-capacity",
+            "game-inu-vocabulary-capacity",
+            "game-kaeru-vocabulary-capacity",
             "game-toro-location-lesson",
             "game-robo-location-lesson",
             "game-usagi-location-lesson",
@@ -515,7 +520,7 @@
             "words-notebook"
           ],
           "expect": "Cover all word and morpheme classes, refusals, empty and full vocabularies, history and saving for all five characters.",
-          "gap": "Differential conversion and lesson tests cover a subset of the possible combinations."
+          "gap": "All five companions reach vocabulary capacity. Longer readings, morpheme combinations and learning histories still have partial coverage."
         }
       ]
     },

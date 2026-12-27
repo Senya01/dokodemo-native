@@ -214,7 +214,10 @@ public:
     unsigned mood_age() const { return (script_ticks_ - mood_set_tick_) & 0x0fffffffu; }
     void SetMood(int mood) { mood_=mood; mood_set_tick_=script_ticks_; }
     void SetActorField50(int value) { actor_field50_=value; }
-    void SetCalendarMinute(uint32_t minute) { calendar_minute_=minute; }
+    void SetCalendarMinute(uint32_t minute) {
+        calendar_minute_=minute;
+        vocabulary_.SetCalendarMinute(minute);
+    }
     void SetRoomDay(int day) { room_day_=day; }
     bool finished() const { return phase_==Phase::done; }
     bool wide_camera_requested() const { return wide_camera_requested_; }

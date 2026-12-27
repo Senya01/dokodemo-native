@@ -320,6 +320,7 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 }
 #include "room_sleep_response_test.inc"
 #include "room_lesson_choices_test.inc"
+#include "room_vocabulary_capacity_test.inc"
 #include "room_home_offer_test.inc"
 #include "room_familiar_trip_test.inc"
 #include "room_guest_topic_test.inc"
@@ -452,6 +453,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="invitation") return CheckInvitations(base,base_actor,font,species);
     if(mode=="sleep") return CheckSleepResponses(base,base_actor,font,species);
     if(mode=="categories") return CheckLessonChoices(base,base_actor,font,species);
+    if(mode=="capacity") return CheckVocabularyCapacity(base,base_actor,font,species);
     if(mode=="readings") return CheckReadingRoutes(base,base_actor,font,species,game);
     if(mode=="rumors") return CheckRumors(base,base_actor,font,species);
     if(mode=="home-offers") return CheckHomeOffers(base,base_actor,font,species);

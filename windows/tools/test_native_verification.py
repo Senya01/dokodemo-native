@@ -28,6 +28,20 @@ def minimal_logs():
 
 
 class JournalTests(unittest.TestCase):
+    def test_vocabulary_capacity_tracks_use_before_replacement(self):
+        test = "game-inu-vocabulary-capacity"
+        line = ("Dictionary 3 lessons 439 answers 1319 capacity 437 recent 163 replacement 164"
+                " cancel 165 cleared 19 flags 11 reuse 165 snapshots 6")
+        observed = measurements(test, line)
+        self.assertEqual((observed["lessons"], observed["answers"], observed["free_slots"],
+                          observed["preserved"], observed["replaced"], observed["reused"]),
+                         (439, 1319, 437, 163, 164, 165))
+        for field in ("Dictionary 3", "439", "1319", "437", "163", "164", "cancel 165", "19 flags", "reuse 165", "6"):
+            with self.assertRaises(ValueError):
+                measurements(test, line.replace(field, "-", 1))
+        with self.assertRaises(ValueError):
+            measurements(test, line+"\n"+line)
+
     def test_guest_topics_require_every_case_and_an_ordered_return(self):
         test = "game-usagi-guest-topics"
         lines = [f"Guest topic actor 2 topic {i} visits {n} answers {a} messages {n*20} "

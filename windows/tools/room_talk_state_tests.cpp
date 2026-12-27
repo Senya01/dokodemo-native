@@ -4482,6 +4482,8 @@ int main(int argc,char** argv) {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"sleep");
             } else if (operation=="--categories") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"categories");
+            } else if (operation=="--capacity") {
+                CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"capacity");
             } else if (operation=="--readings") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"readings");
             } else if (operation=="--rumors") {
