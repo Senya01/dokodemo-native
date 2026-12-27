@@ -1973,3 +1973,9 @@ Each companion receives a card from another character's profile. The test select
 After keeping the first of two words as a guest's saying, the room test comes back twice with the same visitor. Each process receives the six files from the previous System save. The companion picks a topic using the ordinary room controller and a fixed test clock and random initializer. The test answers through the menu, checks a line from the response and a rendered speech panel, waits for room activity and saves again. A new process then opens the notebook and checks both words, their readings, the teacher and the visit count. The other branch still checks the choice to replace the first saying.
 
 The invitation clock and the visible button have separate checks. In Kaeru's fourth visit the controller waits for 3,649 updates and the prompt is visible for 3,599 of them. Counting only the visible frames incorrectly reported an early return. The snapshot now exposes the existing wait state without changing the deadline.
+
+## Remembering who taught a word
+
+When the player types a visitor's word again, the companion remembers who taught it. The packer now follows the teacher lookup to the response in each script. Toro already had that response. The other four scripts stopped at the call. The original owner, name, opinion and word are read at runtime.
+
+Each test gets a new word and teacher from an actual visitor lesson. A second lesson reuses the spelling. The five answers to the opinion question each lead to the expected saved opinion, with no second registration. Removing the card in a copy preserves the word. The companion now refers to a friend of the player and no longer names the teacher. The test checks the source of each name, the question, the actor's movements and the closing line.

@@ -9,7 +9,8 @@ import struct
 from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_header
-from package_room_teaching_category import category_entries, location_lesson_entries, prompted_lesson_entries
+from package_room_teaching_category import (category_entries, guest_lesson_credit, location_lesson_entries,
+                                            prompted_lesson_entries)
 from package_room_common_topic import (GIFT_SOURCES, collect_named_contacts, gift_entries, introduction_wait, named_contact_labels,
                                        place_visit_entries, robo_hour_callbacks, script_text_fallback,
                                        room_invitation, room_sleep_check, rumor_callbacks, table,
@@ -75,7 +76,7 @@ ROBO_LESSON_BLOCKS = (0x346b4, 0x8269, 0x94b9, 0x9344, 0x915e, 0x90f9, 0x924a, 0
                       0x8843, 0x8034, 0x7f73, 0x7b7d, 0x6537, 0x6429, 0x64cb, 0x63c5,
                       0x7cd6, 0x71a9, 0x7241, 0x817f, 0x7771, 0x7619, 0x751b,
                       0x3fac, 0xbfe, 0x9ef, 0x9453, 0x94fa, 0x4001, 0x2990, 0x87c6,
-                      0x8e05, 0x3e03, 0x7845, 0x3ca1, 0x3d6, 0x8ccb, 0x8d12, 0x8dc6,
+                      0x8e05, 0x3e03, 0x7845, 0x3ca1, 0x3d6, 0x8d12, 0x8dc6,
                       0x8c48, 0x481d, 0x4865, 0x48a8, 0x48df, 0x4907, 0x41e4,
                       0xb80c, 0xb7f5, 0xb79d, 0xb5fd, 0xb340, 0xb361,
                       0x8153, 0x7282, 0x74b6, 0x7385, 0x8bfb, 0x4585, 0x46b3)
@@ -135,13 +136,13 @@ NAMED_CALENDAR_BODIES = {
 MENU_LESSONS = {
     "USAGI": (0x8e05, 0x3cdc, 0x3e3e, 0x419d, 0x4557, 0x46c2, 0x486e, 0x48b6, 0x48f7, 0x492b,
               0x4952, 0x63e9, 0x644d, 0x64ed, 0x6559, 0x71ab, 0x7845, 0x7b7d, 0x7f73, 0x8034,
-              0x8bfb, 0x8c48, 0x8ccb, 0x8d12, 0x8dc6, 0xa79e, 0xa7bd, 0xaa4e, 0xabee, 0xac46, 0xac5d),
+              0x8bfb, 0x8c48, 0x8d12, 0x8dc6, 0xa79e, 0xa7bd, 0xaa4e, 0xabee, 0xac46, 0xac5d),
     "INU": (0x8da4, 0x3cd0, 0x3e32, 0x408e, 0x4466, 0x45be, 0x4775, 0x47c3, 0x4806, 0x483b,
             0x4862, 0x631b, 0x637f, 0x641f, 0x648b, 0x70fb, 0x77d6, 0x7b14, 0x7f12, 0x7fd3,
-            0x8b9a, 0x8be7, 0x8c6a, 0x8cb1, 0x8d65, 0x9fcd, 0xb499, 0xb4b8, 0xb747, 0xb8e7, 0xb93f, 0xb956),
+            0x8b9a, 0x8be7, 0x8cb1, 0x8d65, 0x9fcd, 0xb499, 0xb4b8, 0xb747, 0xb8e7, 0xb93f, 0xb956),
     "KAERU": (0x8d2d, 0x3ba6, 0x3d08, 0x406a, 0x4427, 0x4591, 0x4735, 0x4783, 0x47c6, 0x47fb,
               0x4822, 0x62e6, 0x634a, 0x63ed, 0x6459, 0x70c3, 0x7763, 0x7a9f, 0x7e9b, 0x7f5c,
-              0x8b23, 0x8b70, 0x8bf3, 0x8c3a, 0x8cee, 0xb16a, 0xb18d, 0xb423, 0xb5c3, 0xb61b, 0xb632),
+              0x8b23, 0x8b70, 0x8c3a, 0x8cee, 0xb16a, 0xb18d, 0xb423, 0xb5c3, 0xb61b, 0xb632),
 }
 CONTACT_GREETINGS = {
     "USAGI": (0x62079, 0x9624),
@@ -267,6 +268,7 @@ def named_actor_entries(species, instructions, bits):
               0x2202, 0x222c, 0x223d, 0x226a, 0x292f, 0x2978)
     return tuple(sorted({*entries, *shared, 0x1f1b, callback, motion, scene, *bodies, *calendar, farewell, *extra,
                          *MENU_LESSONS[species], *category_entries(species, instructions, bits),
+                         *guest_lesson_credit(species, bits),
                          *home_visit_entries(species, bits, instructions),
                          *location_lesson_entries(species, instructions, bits), 0x25c8, *CONTACT_GREETINGS[species]}))
 
@@ -284,7 +286,7 @@ def robo_room_blocks(bits, instructions):
         (*ROBO_INTRO_BLOCKS, *ROBO_CONTACT_BLOCKS, *ROBO_LESSON_BLOCKS,
           *(target for _, _, target in repeat), *home_visit_entries("ROBO", bits, instructions),
          *ROBO_PENULTIMATE_BLOCKS, *ROBO_FINAL_DAY_BLOCKS, *ROBO_EXTENSION_BLOCKS,
-         *sorted(category_entries("ROBO", instructions, bits) |
+         *sorted(guest_lesson_credit("ROBO", bits) | category_entries("ROBO", instructions, bits) |
                  location_lesson_entries("ROBO", instructions, bits))))
 
 

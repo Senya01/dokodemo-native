@@ -60,6 +60,34 @@ def category_entries(species, rows, script):
     return result
 
 
+def guest_lesson_credit(species, script):
+    """Follow field 16 on an existing word that a visitor taught."""
+    code = script[28:parse_header(script).pool_start]
+    lesson = {"NEKO": 0x8dba, "ROBO": 0x8e05, "USAGI": 0x8e05, "INU": 0x8da4, "KAERU": 0x8d2d}[species]
+    display = _CATEGORIES[species][3]
+
+    def call(pc):
+        target = int.from_bytes(code[pc+2:pc+5], "little")
+        require(code[pc:pc+2] == b"\x20\x01" and code[target:target+1] == b"\x30",
+                f"{species} expected a one-argument teacher call")
+        return target
+
+    owner = call(lesson + (0x66 if species == "USAGI" else 0x69))
+    require(code[owner+9:owner+15] == bytes.fromhex("85f48040d4b8")
+            and code[owner+0x20:owner+0x24] == bytes.fromhex("8010f451")
+            and call(owner+0x32) == display
+            and code[owner+0x39:owner+0x3f] == bytes.fromhex("803c44900100"),
+            f"{species} unexpected visitor word or teacher lookup")
+    reply = call(owner+0x3f)
+    speaker = int.from_bytes(code[reply+7:reply+10], "little")
+    require(code[reply:reply+5] == bytes.fromhex("3002900000")
+            and code[reply+5:reply+7] == b"\xb3\x11"
+            and code[reply+0x15] == 0x8e
+            and code[speaker:speaker+7] == bytes.fromhex("8029848b220248"),
+            f"{species} missing teacher fallback or reply")
+    return {owner, reply}
+
+
 def location_lesson_entries(species, rows, script):
     """Follow the location question, both replies and the shared category labels."""
     location, call, question = {
@@ -120,7 +148,7 @@ def category_predicates(species, script, rows):
 _QUESTIONS = (0x46, 0x4e, 0x3e19, 0x7237, 0x733a, 0x746b, 0x8108)
 _REACTIONS = (
     0x0BFE, 0x0281, 0x03D6, 0x0420, 0x0B40,  # category names used by 3FAD
-    0x8C80, 0x8CC7, 0x8D7B, 0x8BFD, 0x47BE, 0x4818, 0x4860, 0x48A4,
+    0x8CC7, 0x8D7B, 0x8BFD, 0x4818, 0x4860, 0x48A4,
     0x48DB, 0x4902, 0x41A2, 0x8BB0, 0x204C, 0x454F, 0x468C,
 )
 
@@ -142,6 +170,7 @@ def project_teaching_category(data, rows=None):
     blocks, strings = {}, {}
     entries_needed = category_entries('NEKO', rows, data) | set(_QUESTIONS + _REACTIONS)
     entries_needed.update(prompted_lesson_entries("NEKO", rows, data))
+    entries_needed.update(guest_lesson_credit("NEKO", data))
     for start in sorted(entries_needed | location_lesson_entries('NEKO', rows, data)):
         i = bisect_left(entries, start)
         require(i + 1 < len(entries) and entries[i] == start, "Missing NEKO teaching function")

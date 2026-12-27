@@ -1042,7 +1042,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         roster_sweep::WriteCommands(seen,species,route);
     };
     if(mode=="guest-topics") return verify(Route::guests,[&]{
-        CheckGuestTopics(base,font,species,dir);
+        CheckGuestTopics(base,font,species,dir,base_actor);
     });
     if(mode=="earned-trips") return verify(Route::earned,[&]{
         CheckEarnedTrips(base,font,species,tracked);

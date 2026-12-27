@@ -444,14 +444,92 @@ static void CheckReceivedGuest(const gameplay::RoomTalkState& original,const rec
     std::cout<<"Guest blood actor "<<actor<<" row 601 choices 6 values 4 clear 1 retain 1 restores 6 rejected 4"<<std::endl;
 }
 
-void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor,const std::filesystem::path& media) {
+// An existing word learned from a guest credits the person who taught
+// it. Removing that card keeps the word and switches to the player's friend.
+void GuestWordAgain(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
+                    const recovered::PackageView& font,unsigned actor,bool removed,unsigned answer) {
+    constexpr unsigned named[]{0x47ee,0x47f6,0x4846,0x474b,0x470d};
+    constexpr unsigned unnamed[]{0x4860,0x4865,0x48b6,0x47c3,0x4783};
+    constexpr unsigned prompt[]{0x7755,0x77a0,0x77a2,0x772d,0x76ba};
+    constexpr unsigned closing[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
+    constexpr int opinions[]{0x84,0x42,0x21,0x108,0x210};
+    auto& words=talk.vocabulary();
+    const auto spelling=std::string(words.FieldText(163,1));
+    const auto kind=words.FieldInt(163,7),detail=words.FieldInt(163,8);
+    Check(words.FindWritten(spelling)==163 && words.FieldInt(163,16)==601 &&
+          words.FieldText(601,1)=="A" && words.FieldInt(163,12)==4,"Guest lesson not recorded");
+    if(removed) Check(words.EraseFriendCard(1) && !words.HasField(163,16),"Guest still owns the word");
+    Check(talk.BeginTeaching() && !talk.BeginTeaching(),"Repeat guest lesson owner");
+    unsigned editors=0,previous=0,answers=0,last=0,attribution=0;
+    bool credit=false,friendless=false,opinion=false;
+    for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
+        if(!body.Advance()) throw std::runtime_error(body.error());
+        if(auto bound=talk.random_requested()) {
+            Check(*bound>0,"Empty guest lesson draw");
+            talk.SupplyRandom(0);
+        }
+        if(talk.word_entry_requested()) {
+            Check(++editors==1,"Unexpected second guest word editor");
+            talk.FinishWordEntry(spelling,spelling);
+        }
+        if(talk.message_revealed() && talk.message_pc() && last!=talk.message_pc()) {
+            last=talk.message_pc();
+            if(last==named[actor]) {
+                // Both branches end at the same line. Without the card,
+                // the script substitutes "a friend of [the player]".
+                Check(!credit && !opinion && (talk.text().find(words.FieldText(600,1))!=std::string::npos)==removed,
+                      "Incorrect name in guest word history");
+                credit=true;
+            }
+            if(last==unnamed[actor]+0x10) friendless=true;
+            for(const auto& item:talk.message_word_operands()) {
+                if(item.row==601) {
+                    Check(!removed && credit && !opinion && item.field==1 && item.length==1 &&
+                          talk.text().substr(item.offset,item.length)=="A","Incorrect guest attribution");
+                    ++attribution;
+                }
+                if(last==prompt[actor] && item.row==163 && item.field==1 &&
+                   talk.text().substr(item.offset,item.length)==spelling) opinion=true;
+            }
+        }
+        unsigned button=0;
+        if(talk.answer_interactive() && !previous) {
+            Check(opinion && !answers && talk.answer_options().size()==5,"Missing opinion about the guest word");
+            button=talk.answer_cursor()==answer ? 0x2000 : 0x40;
+            answers+=button==0x2000;
+        }
+        talk.Step(button,true,body.command_ready(),&font);
+        previous=button;
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Missing guest reply "+std::to_string(*pc));
+        if(button==0x2000) Check(talk.last_answer()==int(answer+1),"Incorrect guest word answer");
+        if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported guest motion");
+        body.SetMood(talk.mood());
+    }
+    Check(talk.finished() && !talk.ordinary_active() && talk.ordinary_source_return() &&
+          editors==1 && answers==1 && credit && friendless==removed &&
+          attribution==(removed?0u:2u) && last==closing[actor],"No return from the guest word");
+    Check(talk.learned_word_serial()==1 && !words.HasField(164,0) && words.FindWritten(spelling)==163 &&
+          words.FieldText(163,2)==spelling && words.FieldInt(163,7)==kind && words.FieldInt(163,8)==detail &&
+          (removed ? !words.HasField(163,16) : words.FieldInt(163,16)==601) &&
+          words.FieldInt(163,12)==opinions[answer],"The existing guest word changed unexpectedly");
+}
+
+void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor,
+                      const std::filesystem::path& media,const gameplay::ColdRoomActor& body) {
     CheckReceivedGuest(original,font,media,actor);
     GuestTotals lessons;
     for(auto decision:{GuestLesson::cancel_word, GuestLesson::cancel_question, GuestLesson::first,
                        GuestLesson::second, GuestLesson::third, GuestLesson::fourth, GuestLesson::own,
                        GuestLesson::rewrite, GuestLesson::withdraw}) {
         try {
-            CheckGuestPlay(original,font,{0,0,0,0,0,0,decision},lessons);
+            auto guest=CheckGuestPlay(original,font,{0,0,0,0,0,0,decision},lessons);
+            if(decision==GuestLesson::first) {
+                for(bool removed:{false,true}) for(unsigned answer=0;answer<5;++answer)
+                    GuestWordAgain(guest,body,font,actor,removed,answer);
+                std::cout<<"Guest teacher actor "<<actor<<" row 163 from 601 named 5 anonymous 5 answers 10"
+                         <<" duplicates 0"<<std::endl;
+            }
         } catch(const std::exception& e) {
             std::cout<<"Guest lesson failed actor "<<actor<<" scenario "<<int(decision)<<" "<<e.what()<<std::endl;
             throw;

@@ -129,7 +129,8 @@ class JournalTests(unittest.TestCase):
         revisit = "Guest return actor 2 row 601 visits 2 answers 9 flags 24 contacts 1"
         quiz = "Guest quizzes actor 2 row 601 modes 2 correct 6 wrong 12 declined 2"
         card = "Guest blood actor 2 row 601 choices 6 values 4 clear 1 retain 1 restores 6 rejected 4"
-        log = "\n".join([card, lesson, revisit, quiz, *lines])
+        teacher = "Guest teacher actor 2 row 163 from 601 named 5 anonymous 5 answers 10 duplicates 0"
+        log = "\n".join([card, teacher, lesson, revisit, quiz, *lines])
         actual = measurements(test, log)
         self.assertEqual((actual["guest_cases"], actual["guest_answers"], actual["guest_contacts"]), (392, 2896, 392))
         self.assertEqual((actual["player_traits"], actual["clarifications"]), (19, 152))
@@ -141,7 +142,11 @@ class JournalTests(unittest.TestCase):
                           actual["guest_quiz_wrong"], actual["guest_quiz_declined"]), (2, 6, 12, 2))
         self.assertEqual((actual["guest_blood_types"], actual["guest_privacy"], actual["guest_retained"],
                           actual["guest_card_reads"], actual["guest_write_refusals"]), (4, 1, 1, 6, 4))
-        for before, after in ((card, ""), (card, card + "\n" + card), ("values 4", "values 3"),
+        self.assertEqual((actual["guest_attributions"], actual["guest_unnamed"],
+                          actual["guest_repeat_answers"]), (5, 5, 10))
+        for before, after in ((teacher, ""), (teacher, teacher+"\n"+teacher), ("duplicates 0", "duplicates 1"),
+                              ("named 5", "named 4"), ("anonymous 5", "anonymous 6"), ("from 601", "from 600"),
+                              (card, ""), (card, card + "\n" + card), ("values 4", "values 3"),
                               ("clear 1", "clear 0"), ("retain 1", "retain 0"), ("row 601", "row 600"),
                               ("restores 6", "restores 5"), ("rejected 4", "rejected 3"),
                               (quiz, ""), (quiz, quiz + "\n" + quiz), ("modes 2", "modes 1"),
