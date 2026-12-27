@@ -406,6 +406,17 @@
     "metric": "gift_views",
     "minimum": 12
   },
+  "GAME69": {
+    "title": "Find the local seat",
+    "scope": "Card meetings compare field three with the current player's ID. The tests cover either seat, missing players, duplicate IDs and a changed seat during delivery.",
+    "source": "src/gameplay/room_record_exchange.cpp",
+    "function": "RoomCardSeats::local",
+    "expression": "if (row[3].word==(0x20000000u|self_.id)) return i;",
+    "test": "game-record-stage",
+    "program": "post-profile-tests.exe",
+    "metric": "seat_reversal",
+    "minimum": 1
+  },
   "GAME70": {
     "title": "Show the last word",
     "scope": "A word is placed in its speaker's row. The two-room test checks the panels, the current word and the turn counter while the seats scroll.",
