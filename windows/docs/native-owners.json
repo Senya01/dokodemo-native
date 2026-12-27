@@ -637,6 +637,17 @@
     "metric": "pages",
     "minimum": 2
   },
+  "GAME72": {
+    "title": "Restrict the menu at departure",
+    "scope": "The farewell switches the menu from full to restricted before the day 14 and day 24 saves. Extending the stay on day 14 keeps the existing menu.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "scheduled_menu_restriction_=true;",
+    "test": "game-toro-ending",
+    "program": "post-profile-tests.exe",
+    "metric": "menu_restrictions",
+    "minimum": 2
+  },
   "GAME75": {
     "title": "Start the departure sequence",
     "scope": "The final day accepts the scheduled mode with its waiting caller. The test reaches credits, restarts from the saved slot and checks the later room.",
