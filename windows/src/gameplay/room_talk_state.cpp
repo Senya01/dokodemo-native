@@ -3376,6 +3376,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         const auto site=pc_, op=Read(1);
         if(executing_child_) Require(IsChildOpcode(op),"Unsupported child KSC operation");
+        if(visits_) visits_->opcodes[op]=true;
         if(excursion_ && !executing_child_) {
             switch(site) {
             case 0x13090: case 0x130e0: case 0x130c9: case 0x130d6: case 0x130e9:
@@ -4421,6 +4422,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             break;
         case 0x8b: {
             const unsigned id=Read(1),argc=Read(1);
+            if(visits_) visits_->builtins[id]=true;
             if(executing_child_)
                 Require(id<=0x10 || id==0x50 || id==0x52 || (id>=0x70 && id<=0x72) ||
                         (ActiveModule() && (id==0x26 || id==0x80 || id==0x90 || id==0x91 || id==0xa0)),
@@ -4825,8 +4827,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                        (outing_inventory_ && site==delivery.inventory+0x7))) {
                 auto slot=Pop(),service=Pop();
                 Require(slot.data==gift_slot_ && service.data==41,"Invalid inventory request");
+                if(visits_) visits_->services[41]=true;
             } else if(id==0xf0 && argc==2) {
                 const auto v=Pop(),service=Pop();
+                if(visits_ && service.kind==Kind::integer && unsigned(service.data)<visits_->services.size())
+                    visits_->services[unsigned(service.data)]=true;
                 if(service.data==20 && service.kind==Kind::integer && v.kind==Kind::integer) {
                     // 1C408. Indices outside the eleven entries leave the default false result.
                     result_=unsigned(v.data)<11 ? ProfileField(v.data) : Value{Kind::truth,0};

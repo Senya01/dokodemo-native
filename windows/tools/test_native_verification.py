@@ -2604,7 +2604,23 @@ class DialogueTests(unittest.TestCase):
                "sampled_out=24007 targets=0 messages=2785 commands=59 planned=25723 unstarted=0 "
                "unreached=0 errors=0 ask_sites=348/512 ask_edges=775/1119 random_sites=123/167 "
                "random_edges=382/565 phrase_sites=162/256 phrase_edges=873/1428 call_sites=0/0 call_edges=0/0")
+        dispatch = ("room_dispatch actor=2 direct=19684 opcodes=16,17,18,19,32,33,34,35,48,49,68,72,78,"
+                    "80,81,83,101,103,112,128,129,130,132,133,134,135,136,137,138,139,141,142,144,145,"
+                    "148,149,152,153,177,178,179,180,184,185,192,193,194,195,196,197,200,201,208,209,"
+                    "210,212,224,225,226,227,240,244,245,246 builtins=4,9,10,12,17,33,34,35,83,99,240 "
+                    "services=21,22")
+        for bad in ("", dispatch + "\n" + dispatch, dispatch.replace("16,17", "17,16"),
+                    dispatch.replace("80,81", "188,81"), dispatch.replace("=2 ", "=4 "),
+                    dispatch.replace("19684", "19686"), dispatch.replace("21,22", "21,22,23"),
+                    dispatch.replace("4,9,10", "4,4,10")):
+            with self.assertRaises(ValueError):
+                measurements(name, log + "\n" + bad)
+        log += "\n" + dispatch
         counts = measurements(name, log)
+        self.assertEqual((counts["distinct_opcodes"], counts["distinct_builtins"],
+                          counts["distinct_game_services"]), (64, 11, 2))
+        self.assertEqual(counts["visited_opcodes_80"], 1)
+        self.assertNotIn("visited_game_services_23", counts)
         self.assertEqual((counts["direct"], counts["recovered"], counts["ask_sites"],
                           counts["ask_sites_total"]), (19684, 2, 348, 512))
         self.reject_changes(name, log, ("direct=19684", "direct=19686"), ("handlers=2", "handlers=1"),

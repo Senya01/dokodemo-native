@@ -22,6 +22,10 @@ using namespace dokodemo;
 
 namespace dokodemo::gameplay {
 struct RoomTalkOpcodeTests {
+    static std::shared_ptr<const RoomScriptVisits> Track(RoomTalkState& talk) {
+        talk.visits_=std::make_shared<RoomScriptVisits>();
+        return talk.visits_;
+    }
     static talk_sweep::Pause Observe(const RoomTalkState& talk) {
         using Request=talk_sweep::Kind;
         using Use=RoomTalkState::RandomUse;
@@ -1412,6 +1416,9 @@ struct RoomTalkOpcodeTests {
 };
 }
 
+std::shared_ptr<const gameplay::RoomScriptVisits> talk_sweep::Track(gameplay::RoomTalkState& talk) {
+    return gameplay::RoomTalkOpcodeTests::Track(talk);
+}
 talk_sweep::Pause talk_sweep::Observe(const gameplay::RoomTalkState& talk) {
     return gameplay::RoomTalkOpcodeTests::Observe(talk);
 }

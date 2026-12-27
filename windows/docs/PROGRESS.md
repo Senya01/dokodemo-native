@@ -1803,3 +1803,23 @@ number and received length for each case.
 
 This covers the two-person Windows matching path on one machine.
 Discovery between different computers and PSP wireless play remain unverified.
+
+## Dispatch in direct conversation returns
+
+A test can count instruction IDs in one conversation. The running room does
+not attach this observer. It stores no arguments or dialogue text. Each
+sweep starts a new observer on the untouched dispatcher before the contact.
+It merges a set only when the first attempt returned through the source and
+the requested branch, caller history and speech checks passed. The two
+handled Usagi transfers and the 715 retries do not contribute any IDs.
+The independent checks of a subsequent contact also run outside the count.
+
+Across 145,556 direct returns the five sweeps reach 66 distinct opcodes,
+13 built-ins and three GAME IDs. The five individual opcode totals are
+65, 65, 64, 64 and 63. All five reach GAME21 and GAME22. The Toro sample
+also reaches GAME23. Each actor's sorted lists must match the regression
+expectation and refer to IDs actually indexed in that actor's script.
+
+Counts describe execution in this set of conversations. Other commands run
+in the intro, outings, the editor, meetings, departures and native room
+controllers. Observing an opcode does not establish all operand cases.

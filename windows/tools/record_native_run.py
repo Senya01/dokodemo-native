@@ -1879,6 +1879,40 @@ SWEEP_DIRECT = (
 )
 
 
+# IDs reached in contacts that returned on their first attempt. These are
+# regression expectations for five fixed sweeps, not a list of supported IDs.
+SWEEP_OPS = (
+    16, 17, 18, 19, 32, 33, 34, 35, 48, 49, 68, 72, 78, 81, 83, 101, 103, 112, 128, 129,
+    130, 132, 133, 134, 135, 136, 137, 138, 139, 141, 142, 144, 145, 148, 149, 152, 153, 177,
+    178, 179, 180, 184, 185, 192, 193, 194, 195, 196, 197, 200, 201, 208, 209, 210, 212, 224,
+    225, 226, 227, 240, 244, 245, 246,
+)
+SWEEP_BUILTINS = (4, 9, 10, 17, 33, 34, 35, 83, 99, 240)
+
+
+def dispatch_measurements(actor, direct, output):
+    rows = [s for s in output.splitlines() if s.startswith("room_dispatch")]
+    require(len(rows) == 1, "Expected one conversation dispatch report")
+    match = re.fullmatch(rf"room_dispatch actor={actor} direct={direct} opcodes=([0-9,]+) "
+                         r"builtins=([0-9,]+) services=([0-9,]+)", rows[0])
+    require(match, "Missing actor, return count or dispatch list")
+    source = read_script_index(ROOT)[ACTORS[actor]]
+    expected = (
+        SWEEP_OPS + ((37, 188), (37, 188), (80,), (188,), ())[actor],
+        SWEEP_BUILTINS + ((11, 12, 82), (11,), (12,), (11, 82), (11, 82))[actor],
+        (21, 22, 23) if actor == 0 else (21, 22),
+    )
+    counts = {}
+    for text, ids, kind in zip(match.groups(), expected, ("opcodes", "builtins", "game_services")):
+        require(text == ",".join(map(str, sorted(ids))), f"Unexpected {kind} in direct contacts")
+        for value in text.split(","):
+            label = value if kind == "game_services" else f"0x{int(value):02X}"
+            require(source[kind].get(label, 0) > 0, f"Unindexed {kind} dispatch")
+            counts[f"visited_{kind}_{value}"] = 1
+        counts[f"distinct_{kind}"] = len(ids)
+    return counts
+
+
 def sweep_measurements(name, output):
     match = re.fullmatch(r"game-([a-z]+)-roster-sweep", name)
     require(match and match[1] in TALK_ACTORS, f"Unknown sweep {name}")
@@ -1902,6 +1936,7 @@ def sweep_measurements(name, output):
             result[metric + "_total"] = total
     rows = [s for s in output.splitlines() if s.startswith(("roster_sweep", "roster_failure"))]
     require(rows == [" ".join(expected)], f"Missing or incomplete conversation sweep in {name}")
+    result.update(dispatch_measurements(actor, result['direct'], output))
     return result
 
 

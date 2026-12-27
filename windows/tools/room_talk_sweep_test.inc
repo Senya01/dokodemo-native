@@ -24,6 +24,7 @@ struct Decision { Sites::value_type* site; unsigned value; };
 using Path=std::vector<Decision>;
 
 struct Counts {
+    gameplay::RoomScriptVisits direct_visits;
     unsigned trials{},direct{},retried{},refused{},retry_steps{},errors{},unreached{};
     unsigned planned{},unstarted{},recovered{};
     std::set<unsigned> recovered_sites;
@@ -188,6 +189,7 @@ void RepeatSuffix(Talk& talk,Actor& body,const recovered::PackageView& font,
 void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk talk,Actor body,
            gameplay::RoomFallbackList reference,Plan& plan,const Path& prefix,Counts& counts) {
     ++counts.trials;
+    const auto visits=talk_sweep::Track(talk);
     Path played;
     SuffixProbe suffix(talk,actor,plan.root);
     std::set<unsigned> targets,commands,messages;
@@ -290,6 +292,13 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
               "The VM stopped without the expected return, refusal or protected transfer");
         CheckHistory(reference,talk,plan.root);
         suffix.Finish(talk);
+        // Include only contacts that returned on their first attempt.
+        // Leave out recovery, repeat speech probes and later contacts.
+        if (attempts==1 && talk.ordinary_source_return()) {
+            counts.direct_visits.opcodes|=visits->opcodes;
+            counts.direct_visits.builtins|=visits->builtins;
+            counts.direct_visits.services|=visits->services;
+        }
         counts.messages.insert(messages.begin(),messages.end());
         counts.commands.insert(commands.begin(),commands.end());
         counts.targets.insert(targets.begin(),targets.end());
@@ -405,5 +414,20 @@ void Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,c
               "Both first writes after the Usagi timeout must hit the protected transfer");
     if (suffix.empty()) Check(counts.menus && counts.labels && counts.draws && counts.messages.size() &&
                               counts.commands.size(),"Empty branch evidence");
+    if (suffix.empty()) {
+        const auto report=[](const auto& seen) {
+            std::string ids;
+            for (unsigned i=0;i<seen.size();++i) if (seen[i]) {
+                if (!ids.empty()) ids+=',';
+                ids+=std::to_string(i);
+            }
+            return ids.empty() ? std::string("-") : ids;
+        };
+        const auto& v=counts.direct_visits;
+        Check(counts.direct && v.opcodes[0x8b] && v.builtins.any(),"Missing direct dispatch visits");
+        std::cout<<"room_dispatch actor="<<actor<<" direct="<<counts.direct
+                 <<" opcodes="<<report(v.opcodes)<<" builtins="<<report(v.builtins)
+                 <<" services="<<report(v.services)<<std::endl;
+    }
 }
 } // namespace roster_sweep

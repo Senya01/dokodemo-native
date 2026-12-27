@@ -10,6 +10,7 @@
 #include "room_fallback_list.h"
 #include "room_word_traits.h"
 #include "room_sound.h"
+#include <bitset>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
@@ -32,6 +33,13 @@ struct RoomOutingDescriptor {
     int eligibility_word; // 2D8A prelookup in the outing menu, absent from a 12F39 offer.
     unsigned primary_filter, secondary_filter;
     std::string written, label, title, description;
+};
+
+// Optional, instance-local coverage for a script run. A bit means dispatch
+// reached the handler. Only a caller that also saw the script return can
+// attribute it to a completed conversation. No script values are retained.
+struct RoomScriptVisits {
+    std::bitset<256> opcodes, builtins, services;
 };
 
 // Toro's introductory and ordinary KSC conversation frames share the room's
@@ -270,6 +278,7 @@ public:
     bool event20_cleanup_enabled() const { return event20_cleanup_; }
 private:
     friend struct RoomTalkOpcodeTests;
+    std::shared_ptr<RoomScriptVisits> visits_;
     enum class Phase { unsupported,prompt,running,suspended,rendezvous,gift,inventory,random,answer_pending,answer,word_entry,outing_scene,outing_inventory,scheduled_diary,scheduled_farewell,meeting,visitor,wake_posture,frontier,done,failed };
     enum class Kind { nil,integer,truth,frame_ref,global_ref,global_element,constant_ref,word_row,word_field,array,element,teach_field,string,code,calendar_time,context,question_row,question_field,fixed14,script_local_ref,script_local_array,association,association_ref };
     struct Value {
