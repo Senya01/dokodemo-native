@@ -842,6 +842,23 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_lobby_measurement_requires_each_mode_venue_and_both_peers(self):
+        name = "game-network-channel"
+        lines = [f"Meeting venue {v} mode {m} participant {p} received 2048 peer bytes"
+                 for m in (0, 1, 2) for v in (0, 1, 2, 3) for p in (1, 2)]
+        lines.extend(f"Meeting venue {v} mode {m} isolated" for v, m in ((1, 0), (2, 0), (1, 0), (1, 2)))
+        def check(sample):
+            return measurements(name, "\n".join(sample))
+        self.assertEqual(check(lines)["received_bytes"], 49152)
+        self.assertEqual(check(lines)["isolated_endpoints"], 4)
+        for i in range(len(lines)):
+            with self.assertRaises(ValueError):
+                check(lines[:i] + lines[i+1:])
+        for wrong in (lines + [lines[-1]], [lines[0]] + lines, [lines[1], lines[0]] + lines[2:],
+                      [lines[0].replace("2048", "2047")] + lines[1:], lines[:-1] + [lines[-2]]):
+            with self.assertRaises(ValueError):
+                check(wrong)
+
     def test_second_record_requires_both_commits_and_all_refusals(self):
         name = "game-record-stage"
         output = ("Meeting participants pairs 10 cleared 60 refused 9 reversed 1\n"

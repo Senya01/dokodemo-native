@@ -47,8 +47,12 @@ def run_group(binary, cases, seconds):
 
 
 def test_channel(binary, output):
+    # Exercise each venue in each of the three room activities through
+    # discovery, two-way delivery and disconnect. Only use loopback here.
+    pairs = [(f"pair-{mode}-{venue}", ((venue, mode, 1), (venue, mode, 2)))
+             for mode in range(3) for venue in range(4)]
     for label, parameters in (
-        ("pair", ((0, 0, 1), (0, 0, 2))),
+        *pairs,
         ("different-venues", ((1, 0, 0), (2, 0, 0))),
         ("different-modes", ((1, 0, 0), (1, 2, 0))),
     ):

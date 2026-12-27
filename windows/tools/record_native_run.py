@@ -2400,6 +2400,15 @@ def measurements(name, output):
         return {**card_views(output, [(1, 1), (2, 2), (3, 3)]),
                 "visits": 3, "peers": 2, "editors": 3, "prepared": 2, "answered": 2, "reported": 2,
                 "cold_loads": 8, "queue_fields": 140, "pending": 0}
+    if name == "game-network-channel":
+        expected = [f"Meeting venue {venue} mode {mode} participant {peer} received 2048 peer bytes"
+                    for mode in range(3) for venue in range(4) for peer in (1, 2)]
+        expected += ["Meeting venue 1 mode 0 isolated", "Meeting venue 2 mode 0 isolated",
+                     "Meeting venue 1 mode 0 isolated", "Meeting venue 1 mode 2 isolated"]
+        require([line for line in output.splitlines() if line.startswith("Meeting venue ")] == expected,
+                "Incomplete loopback peer pair, venue or activity separation")
+        return {"loopback_pairs": 12, "received_frames": 24, "received_bytes": 24 * 2048,
+                "isolated_endpoints": 4}
     if name == "game-record-stage":
         require(output.strip().splitlines() == [
                     "Meeting participants pairs 10 cleared 60 refused 9 reversed 1",

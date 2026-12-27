@@ -67,7 +67,7 @@ int main(int argc,char** argv) try {
     if (!side) {
         const bool changed=until([&]{return state!=MeetingConnection::looking;},1300ms);
         Require(!changed && !channel->Receive(),"An incompatible meeting joined");
-        std::cout<<"No matched peer remained looking\n";
+        std::cout<<"Meeting venue "<<venue<<" mode "<<mode<<" isolated\n";
     } else {
         Require(until([&]{return state==MeetingConnection::connected;},6s),"Compatible peer was not discovered");
         Require(!channel->Send({}) &&
@@ -84,7 +84,8 @@ int main(int argc,char** argv) try {
                     "Closing one endpoint did not reach its peer");
             Require(!channel->Send(own) && !channel->Receive(),"Disconnected meeting accepted a payload");
         }
-        std::cout<<"Participant "<<side<<" received "<<received->size()<<" peer bytes\n";
+        std::cout<<"Meeting venue "<<venue<<" mode "<<mode<<" participant "<<side
+                 <<" received "<<received->size()<<" peer bytes\n";
     }
     return 0;
 } catch (const std::exception& error) {

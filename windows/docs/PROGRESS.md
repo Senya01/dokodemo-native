@@ -1790,3 +1790,16 @@ and the callback arguments for a reading that needs word registration.
 The unusual signed full-width digit result at 14E9C is discarded by
 15054. Full-width lower-case letters use the same subtraction as capitals.
 These observations cover the editor client of the GAME39 converter.
+
+## Windows meeting places
+
+The private loopback test now opens both sides of each of the twelve
+(mode, venue) combinations. Each side waits for its partner and checks
+the entire 2,048-byte message it received against the other side's payload.
+One endpoint then observes the disconnect. Two further pairs intentionally
+disagree about the venue or the activity. All four of those participants
+remain in discovery. The run log checks the reported mode, venue, peer
+number and received length for each case.
+
+This covers the two-person Windows matching path on one machine.
+Discovery between different computers and PSP wireless play remain unverified.
