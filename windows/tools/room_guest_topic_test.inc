@@ -1,12 +1,16 @@
 // A fresh local guest has no birthday, telephone or blood type on file.
 // The script builds a five-entry list from that card. Only the public
 // draw interface, editor and buttons supply inputs to the running script.
+enum class GuestLesson { none, cancel_word, cancel_question, first, second, third, fourth, own, rewrite, withdraw };
+
 struct GuestTrial {
     unsigned gender, greeting, topic, answer, trait, ask_again;
+    GuestLesson lesson=GuestLesson::none;
 };
 
 struct GuestTotals {
     unsigned visits=0, answers=0, messages=0, retries=0, trait_draws=0, contacts=0;
+    unsigned words=0, questions=0, canceled=0;
 };
 
 void CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
@@ -22,7 +26,25 @@ void CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::Pac
         {3,0},{2,0},{2,test.gender},{2,test.greeting},{counts[topic],test.ask_again?2:test.answer}
     };
     if(test.ask_again) menus.emplace_back(2,test.answer);
-    menus.emplace_back(2,1); // Decline the lesson.
+    const auto lesson=test.lesson;
+    const bool accepting=lesson!=GuestLesson::none;
+    const bool learned=accepting && lesson!=GuestLesson::cancel_word;
+    const bool pending=learned && lesson!=GuestLesson::cancel_question && lesson!=GuestLesson::withdraw;
+    const bool typed=lesson==GuestLesson::own;
+    const bool revise=lesson==GuestLesson::rewrite;
+    const std::string spelling="\x82\xcd\x82\xc8";
+    menus.emplace_back(2,accepting?0:1);
+    if(learned) {
+        menus.insert(menus.end(),{{19,12},{4,0},{2,0},{5,0}});
+        unsigned ending=0;
+        if(lesson==GuestLesson::cancel_question) ending=5;
+        if(lesson>=GuestLesson::first && lesson<=GuestLesson::own)
+            ending=unsigned(lesson)-unsigned(GuestLesson::first);
+        menus.emplace_back(6,ending);
+        if(ending!=5) menus.emplace_back(3,revise?1:lesson==GuestLesson::withdraw?2:0);
+        if(revise) menus.insert(menus.end(),{{6,3},{3,0}});
+    }
+    std::string ending_text;
     menus.emplace_back(2,1); // Say goodbye.
     for(unsigned tick=0;tick<15000 && !talk.finished();++tick) {
         if(auto bound=talk.random_requested()) {
@@ -50,9 +72,13 @@ void CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::Pac
         }
         unsigned button=0;
         if(talk.word_entry_requested()) {
-            Check(questions==2 && !editors,"Unexpected editor in new guest topic");
+            if(!editors && questions==2) talk.FinishWordEntry("A","A");
+            else if(editors==1 && accepting && questions==6) {
+                if(learned) talk.FinishWordEntry(spelling,spelling);
+                else talk.FinishWordEntry("","");
+            } else if(editors==2 && typed && questions==11) talk.FinishWordEntry("B","B");
+            else throw std::runtime_error("Unexpected editor in new guest topic");
             ++editors;
-            talk.FinishWordEntry("A","A");
             continue;
         }
         if(talk.answer_interactive()) {
@@ -61,6 +87,7 @@ void CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::Pac
             Check(talk.answer_options().size()==count && !talk.answer_options().at(index).empty(),
                   "Wrong automatic question menu");
             button=talk.answer_cursor()==index?0x2000:0x40;
+            if(button==0x2000 && count==6 && questions>=10 && index<4) ending_text=talk.answer_options().at(index);
         }
         const auto open=talk.TakeScheduledNavigation();
         const bool request=!called && open && *open;
@@ -80,7 +107,7 @@ void CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::Pac
         if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Missing operation "+std::to_string(*pc));
     }
     Check(talk.finished() && talk.ordinary_source_return() && called && selected && picked_trait==(topic==4) &&
-          updates==1 && resumed>=3600 && questions==menus.size() && editors==1 && lines>0,
+          updates==1 && resumed>=3600 && questions==menus.size() && editors==1+unsigned(accepting)+unsigned(typed) && lines>0,
           "Incomplete first visit");
     const auto& vocab=talk.vocabulary();
     const auto saved=vocab.FriendCard(601);
@@ -99,7 +126,35 @@ void CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::Pac
           guest[29].word==(flags[topic]?0x20000000|flags[topic]:0u),"Wrong guest card");
     Check(vocab.QuestionField(0,0)==(0x20000014|categories[topic]) &&
           vocab.QuestionField(0,1)==0x20000259 && !vocab.QuestionText(0,3).empty() &&
-          !vocab.QuestionText(0,4).empty() && !vocab.QuestionField(1,0),"Wrong guest answer");
+          !vocab.QuestionText(0,4).empty() &&
+          (vocab.QuestionField(1,0)!=0)==pending,"Wrong guest answer");
+    if(accepting) {
+        const auto restored=original.vocabulary().WithSaveTables(vocab.DictionarySaveTable(),vocab.QuestionSaveTable());
+        Check(talk.learned_word_serial()==unsigned(learned) &&
+              !restored.QuestionField(2,0) && restored.player_saying()==original.vocabulary().player_saying(),
+              "Visitor wrote an extra word, question or player saying");
+        if(learned) {
+            Check(talk.learned_word_row()==163u && restored.FieldText(163,1)==spelling &&
+                  restored.FieldText(163,2)==spelling && restored.FieldInt(163,16)==601 &&
+                  (restored.FieldInt(163,0)&65)==64 && restored.FieldText(601,26)==spelling &&
+                  restored.FieldText(601,28)==spelling,"Lesson lost the word or the visitor who taught it");
+        } else {
+            Check(!restored.HasField(163,1) && !restored.HasField(601,26) && !restored.HasField(601,28),
+                  "Canceled lesson changed the word or guest card");
+        }
+        if(pending) {
+            const auto& ending=restored.QuestionText(1,5);
+            Check(restored.QuestionField(1,0)==0x20200104 && restored.QuestionField(1,1)==0x20000259 &&
+                  restored.QuestionText(1,3)==spelling && !restored.QuestionField(1,4) &&
+                  !ending.empty() && (typed?ending=="B":
+                    (ending_text.find("\x16"+spelling+"\x16")==0 &&
+                     ending_text.find("\x16"+ending+"\x16")!=std::string::npos)) &&
+                  !restored.QuestionField(1,6),"Visitor lost a question about the new word");
+        } else Check(!restored.QuestionField(1,0),"A withdrawn question survived restoration");
+        totals.words+=talk.learned_word_serial();
+        if(restored.QuestionField(1,0)) ++totals.questions;
+        else ++totals.canceled;
+    }
     const auto bit=topic==4?1u<<(test.trait<3?test.trait:test.trait+3):0u;
     Check(unsigned(vocab.FieldInt(600,15))==bit && unsigned(vocab.FieldInt(600,14))==(test.answer?0u:bit),
           "Wrong player trait after guest answer");
@@ -112,6 +167,22 @@ void CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::Pac
 }
 
 void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor) {
+    GuestTotals lessons;
+    for(auto decision:{GuestLesson::cancel_word, GuestLesson::cancel_question, GuestLesson::first,
+                       GuestLesson::second, GuestLesson::third, GuestLesson::fourth, GuestLesson::own,
+                       GuestLesson::rewrite, GuestLesson::withdraw}) {
+        try {
+            CheckGuestPlay(original,font,{0,0,0,0,0,0,decision},lessons);
+        } catch(const std::exception& e) {
+            std::cout<<"Guest lesson failed actor "<<actor<<" scenario "<<int(decision)<<" "<<e.what()<<std::endl;
+            throw;
+        }
+    }
+    Check(lessons.visits==9 && lessons.contacts==9 && lessons.words==8 &&
+          lessons.questions==6 && lessons.canceled==3,"Missing guest lesson outcomes");
+    std::cout<<"Guest lessons actor "<<actor<<" entries "<<lessons.visits<<" answers "<<lessons.answers
+             <<" contacts "<<lessons.contacts<<" words "<<lessons.words
+             <<" questions "<<lessons.questions<<" canceled "<<lessons.canceled<<std::endl;
     constexpr unsigned answers[]{6,8,4,4,2};
     for(unsigned topic=0;topic<5;++topic) {
         GuestTotals totals;
@@ -122,7 +193,7 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
                 CheckGuestPlay(original,font,{gender,greeting,topic,answer,trait,retry},totals);
             } catch(const std::exception& e) {
                 std::cout<<"Guest case actor "<<actor<<" topic "<<topic<<" gender "<<gender<<" prompt "<<greeting
-                         <<" answer "<<answer<<" trait "<<trait<<" retry "<<retry<<std::endl;
+                         <<" answer "<<answer<<" trait "<<trait<<" retry "<<retry<<" error "<<e.what()<<std::endl;
                 throw;
             }
         }

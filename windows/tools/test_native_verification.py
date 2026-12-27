@@ -79,11 +79,18 @@ class JournalTests(unittest.TestCase):
                  f"trait draws {traits} retries {repeats} contacts {n}"
                  for i, (n, a, traits, repeats) in enumerate(((24, 168, 0, 0), (32, 224, 0, 0),
                     (16, 112, 0, 0), (16, 112, 0, 0), (304, 2280, 304, 152)))]
+        lesson = "Guest lessons actor 2 entries 9 answers 112 contacts 9 words 8 questions 6 canceled 3"
+        lines.insert(0, lesson)
         log = "\n".join(lines)
         actual = measurements(test, log)
         self.assertEqual((actual["guest_cases"], actual["guest_answers"], actual["guest_contacts"]), (392, 2896, 392))
         self.assertEqual((actual["player_traits"], actual["clarifications"]), (19, 152))
-        for before, after in (("actor 2", "actor 1"), ("visits 24", "visits 23"), ("answers 224", "answers 223"),
+        self.assertEqual((actual["guest_lesson_cases"], actual["guest_lesson_answers"],
+                          actual["guest_lesson_contacts"], actual["guest_words"], actual["guest_questions"],
+                          actual["guest_cancellations"]), (9, 112, 9, 8, 6, 3))
+        for before, after in ((lesson, ""), (lesson, lesson + "\n" + lesson), ("words 8", "words 7"),
+                              ("questions 6", "questions 7"), ("canceled 3", "canceled 1"), ("answers 112", "answers 111"),
+                              ("actor 2", "actor 1"), ("visits 24", "visits 23"), ("answers 224", "answers 223"),
                               ("messages 480", "messages 0"), ("trait draws 304", "trait draws 303"),
                               ("retries 152", "retries 151"), ("contacts 16", "contacts 15"), (lines[1], lines[2]),
                               (lines[3], ""), (lines[4], lines[4]+"\n"+lines[4]), (lines[1], "Guest case error\n"+lines[1])):

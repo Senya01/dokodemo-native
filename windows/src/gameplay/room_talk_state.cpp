@@ -1892,6 +1892,11 @@ RoomTalkState::Value RoomTalkState::Dereference(Value v) const {
     if(v.kind==Kind::element) return v.cells->at(v.data);
     if(v.kind==Kind::global_element) return global_arrays_.at(v.data).at(v.depth);
     if(v.kind==Kind::teach_field) return teaching_.at(v.data);
+    // The local introduction zeroes the lesson count on entry. 10EDB
+    // increments the same cell after the final word owner returns a row.
+    if(friends_introduction_ && v.kind==Kind::constant_ref &&
+       v.data==introductions[actor_number_].Lessons())
+        return friends_cells_.at(v.data);
     if(v.kind==Kind::global_ref && v.data==0x17 && suffix_nil_) return {};
     if(v.kind==Kind::global_ref && (v.data==21 || v.data==22 || v.data==23))
         return {Kind::string,0,v.data==21?nickname_:v.data==22?player_:suffix_};
@@ -1988,6 +1993,17 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
     else if(ref.kind==Kind::word_field) {
         if(ref.data==600 && ref.depth==26 && value.kind==Kind::string)
             vocabulary_.SetPlayerSaying(value.text);
+        else if(friends_introduction_ && ref.data>600 && (ref.depth==26 || ref.depth==28)) {
+            const auto& route=introductions[actor_number_];
+            const auto& guest=friends_cells_.at(route.mode);
+            const auto offer=route.entry-0xe24, replace=route.entry-0x2655;
+            const bool assignment=ref.depth==28 ?
+                pc_==offer+0x45 || pc_==replace+0x47 || pc_==replace+0xa8 :
+                pc_==offer+0x53 || pc_==replace+0x55 || pc_==replace+0xc1;
+            Require(assignment && guest.kind==Kind::integer && guest.data==ref.data && value.kind==Kind::string,
+                    "Unexpected teacher on visitor word assignment");
+            vocabulary_.SetVisitorSaying(ref.data,unsigned(ref.depth),value.text);
+        }
         else if(friends_introduction_ && ref.depth==25 && ref.data>600) {
             const unsigned prompt=introductions[actor_number_].PhoneQuestion();
             const bool shared=pc_==prompt+0x79 && value.kind==Kind::string;
@@ -2654,7 +2670,12 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
                 callers_.back().resume==intro.editor+0x53e && args[0].kind==Kind::frame_ref &&
                 args[0].data==6 && args[0].depth==callers_.size();
             const bool reply=(friends_introduction_ || guest_follow_up_ || card_reply) && pc_==intro.editor+0x3c4;
-            const bool question=reply || (friends_introduction_ &&
+            // The fifth ending in a visitor's new-word question returns
+            // a written form and reading to local pair 2 in CEDA.
+            const bool ending=friends_introduction_ && introduction_phase_==IntroductionPhase::identity &&
+                pc_==intro.editor-0x117 && !callers_.empty() && callers_.back().resume==intro.editor+0x300 &&
+                args[0].kind==Kind::frame_ref && args[0].data==2 && args[0].depth==callers_.size();
+            const bool question=reply || ending || (friends_introduction_ &&
                 (pc_==intro.subject+0x14 || pc_==intro.editor+0x15f || pc_==intro.editor+0x81d));
             const bool visitor=introduction_phase_==IntroductionPhase::identity && pc_==intro.EnterName()+0x19;
             const bool suffix=ordinary_ && args[2].data==1 &&
@@ -3666,7 +3687,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 const auto row=friends_cells_.find(index);
                 stack_.push_back(row==friends_cells_.end()?Value{}:row->second);
             }
-            else if(friends_introduction_ && (index==intro.friend_count || index==intro.mode || index==intro.mode+14 ||
+            else if(friends_introduction_ && (index==intro.friend_count || index==intro.Lessons() ||
+                                              index==intro.mode || index==intro.mode+14 ||
                                              index==intro.deadline))
                 stack_.push_back(friends_cells_.at(index));
             else if(actor_number_ && index==(alternate_greeting_?alternate_greeting_->schedule.event_cell+2:0x291du))

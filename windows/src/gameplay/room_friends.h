@@ -54,6 +54,7 @@ struct IntroductionRoute {
     constexpr unsigned FollowUp() const { return entry-0x15e; }
     constexpr unsigned Choose() const { return notebook+0x16; }
     constexpr int Selection() const { return questions+0x7e5; }
+    constexpr int Lessons() const { return friend_count+1; }
     constexpr unsigned EnterName() const { return entry+0x111; }
     constexpr unsigned PhoneEditor() const { return entry-0x1d50; }
     constexpr unsigned PhoneQuestion() const { return PhoneEditor()+0x82; }
@@ -77,7 +78,7 @@ struct IntroductionRoute {
     constexpr int OutgoingFilter() const { return GuestFilter()+0xe; }
     constexpr int SkipFarewell() const { return mode+10; }
     constexpr bool Local(int index) const {
-        return index==mode || index==mode+14 || index==friend_count || index==friend_count+1 || index==deadline;
+        return index==mode || index==mode+14 || index==friend_count || index==Lessons() || index==deadline;
     }
 };
 inline constexpr IntroductionRoute introductions[]{

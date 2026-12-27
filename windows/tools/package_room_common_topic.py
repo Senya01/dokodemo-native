@@ -956,6 +956,18 @@ def visitor_replies(data, h, species):
     return index, tuple(v & 0x0fffffff for v in words)
 
 
+def visitor_lesson_filter(data, h, species):
+    # The helper shared by a first and later visit supplies one group of
+    # dictionary conditions. Keep the table local to the current companion.
+    key = _VISITOR_REPLIES[species][1] - 0xdd
+    head, groups = table(data, h.constant_start, key)
+    require(head == 0x90000001 and groups == (0xb0030000 | (key-7),)
+            and table(data, h.constant_start, key-7)[1] ==
+            (0x20000000, 0x20000006, 0x20000004, 0x2000000b, 0x20000007, 0x20000002),
+            f"{species} unexpected visitor lesson criteria")
+    return key
+
+
 def visitor_filters(data, h, species):
     _, entries = visitor_replies(data, h, species)
     code = data[28:h.pool_start]
@@ -967,6 +979,7 @@ def visitor_filters(data, h, species):
         filters.update(struct.unpack_from("<H", code, entry+i)[0] for i in (6, 9))
     _, base = _VISITOR_REPLIES[species]
     filters.update(base+offset for offset in (0x17, 0x1d, 0x2c, 0x32, 0x41, 0x47))
+    filters.add(visitor_lesson_filter(data, h, species))
     # Toro reads flat BI63 predicates from his topic data.
     return filters if species == "NEKO" else filters | {base+0x49, base+0x50}
 
@@ -1171,6 +1184,33 @@ def introduction_wait(data, h, root):
     first.update({returning, call(returning+0x63, 2), repeat, search, call(returning+0xfa, 1),
                   note, draw, fresh, pending, call(fresh+0x2d, 2), call(fresh+0x35),
                   call(pending+0x18, 2), call(returning+0x2e0, 1), *remarks})
+
+    # A guest can teach a word, then leave a question containing it. The
+    # ordinary lesson uses the live visitor row to record the teacher.
+    offer = call(tell+0xce, 1)
+    lesson, replace = call(returning+0x213, 1), call(returning+0x231, 2)
+    choose = call(lesson+0x2a, 5)
+    register = call(call(choose+0x17, 3)+0x3b, 1)
+    credit = call(register+0x86, 2)
+    compose = call(offer+0x5c, 2)
+    ending = call(compose+0x3f, 2)
+    require(offer == entry-0xe24 and replace == entry-0x2655
+            and call(offer+0xc, 1) == lesson and call(offer+0x19, 1) == call(lesson+8, 1)
+            and variable(lesson+0xf, 0x99) == visitor_lesson_filter(data, h, species)
+            and variable(register+0x78, 0x98) == variable(register+0x83, 0x98) ==
+                variable(identity+0xe7, 0x99)
+            and call(credit+0x16, 3) == call(credit+0x21, 3) == set_flag
+            and variable(credit+2, 0x95) == variable(offer+0x37, 0x95) == variable(replace+0x1f, 0x95)
+            and code[credit+9:credit+12] == b"\x80\x10\xf5",
+            f"{species} unexpected visitor or teacher record")
+    require(variable(ending+0x43, 0x99) == _VISITOR_REPLIES[species][1]-0x1f1
+            and code[offer+0x3e:offer+0x41] == b"\x80\x1c\xf5"
+            and code[offer+0x4c:offer+0x4f] == b"\x80\x1a\xf5",
+            f"{species} unexpected guest question or saying")
+    first.update({offer, lesson, replace, credit, compose, ending, call(offer+2),
+                  call(offer+0x7b, 2), call(offer+0x83), call(offer+0x8b),
+                  call(compose+0x16, 2), call(compose+0x21, 1), call(ending+0x14, 1),
+                  call(replace+0x7c, 3), call(replace+0x92), call(replace+0xa8)})
 
     # Ordinary talk can report a visit after the introduction has closed.
     # The selector owns the threshold draw. Its one-argument helper receives

@@ -380,6 +380,14 @@ unsigned RoomVocabulary::IntroduceVisitor(std::string_view name,int minute) {
     return target;
 }
 
+// The visitor's word (28) and the saying copied from it (26) are separate
+// string values. Updating one must not change the player's own saying.
+void RoomVocabulary::SetVisitorSaying(unsigned row,unsigned field,std::string_view text) {
+    Require(started_ && !pending_ && row>600 && row<rows_.size() && HasField(row,1) &&
+            (field==26 || field==28),"No visitor card for the lesson");
+    friend_tails_.at(row-600)[field-19]=TextValue(text);
+}
+
 void RoomVocabulary::SetVisitorPhone(unsigned row, std::optional<std::string_view> phone) {
     Require(started_ && !pending_ && row>600 && row<rows_.size() && HasField(row,1),
             "No visitor card for phone answer");
@@ -782,7 +790,7 @@ RoomVocabulary::WordForm RoomVocabulary::ResolveDisplayName(unsigned id) const {
 }
 
 int RoomVocabulary::FieldInt(unsigned id, unsigned field) const {
-    Require(field!=1 && field!=2 && field!=13 && field!=21 && field!=25 && field!=26,
+    Require(field!=1 && field!=2 && field!=13 && field!=21 && field!=25 && field!=26 && field!=28,
             "String dictionary field requested as integer");
     Require(field<19 || id>=600,"Extended integer requested on an ordinary word");
     return Number(PredicateWord(id,field));
@@ -799,7 +807,7 @@ std::string_view RoomVocabulary::FieldText(unsigned id,unsigned field) const {
     if(field==1) return row.written;
     if(field==2) return row.reading;
     if(field==13) return row.alternate;
-    Require(id>=600 && (field==21 || field==25 || field==26),"Invalid vocabulary string column");
+    Require(id>=600 && (field==21 || field==25 || field==26 || (field==28 && id>600)),"Invalid vocabulary string column");
     if(id==600 && field==26) return player_saying_;
     return friend_tails_.at(id-600).at(field-19).text;
 }

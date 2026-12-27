@@ -27,6 +27,7 @@ public:
     bool EraseFriendCard(unsigned relative_slot);
     unsigned IntroduceVisitor(std::string_view name, int minute);
     void SetVisitorPhone(unsigned row, std::optional<std::string_view> phone);
+    void SetVisitorSaying(unsigned row, unsigned field, std::string_view text);
     // G59A7 is the next number allocated by 12E7 to column 10 of word rows.
     KscSaveValue RelationGroupCounter() const;
     void RestoreRelationGroupCounter(const KscSaveValue& ref);

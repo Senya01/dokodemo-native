@@ -1919,3 +1919,9 @@ The README plots each question in roster order and each procedure in script orde
 ## The question skipped on both visits
 
 The gold cell marks question 1,130 in Toro's ordinary list. On two visits to entry 973 the command trace went through the same condition. The first call set flag 83, the second used its previous value. Both took the jump to the following question and both returned. The verifier checks the actual commands and destinations in the local script. It does not award either answer, or rule out other ways to reach the prompt.
+
+## The visitor who taught the word
+
+A guest can accept the offer to teach a word on their first visit. The word records the guest as its teacher. The visitor card keeps a copy and the player's own saying stays unchanged. After the lesson, the guest can choose a preset ending, write one, revise it or withdraw the question.
+
+Each companion runs nine additional first visits using its own script. Eight visits add a word. Six leave a question. The test restores the dictionary and questions from the two session tables and checks the guest ID, both strings and the farewell. The 392 earlier guest interviews per companion are counted separately.
