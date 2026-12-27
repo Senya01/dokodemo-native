@@ -1498,3 +1498,11 @@ own trophy fields. The linked route keeps its actual starting points.
 The Windows exchange commits the rank and score together. Intermediate
 multiplayer reports, learning from an opponent, and original timing
 between the two writes remain outside the check.
+
+## Two-player Shiritori sound
+
+Each Windows room uses its own companion bank. A change of seat requests
+system 0/6. An eliminated player requests the unscaled actor 4/10
+sequence. The paired test checks both queues, repeat frames, acceptance
+and pass acknowledgements. All five banks and five effects levels go
+through the null device. This checks generated PCM and cue timing only.

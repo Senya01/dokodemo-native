@@ -12,6 +12,18 @@ class RoomExchangeSave;
 class RoomSceneModels;
 enum class ShiritoriState { waiting, playing, won, lost, draw, failed };
 
+// CComCap's displayed seat is independent of permission to send a packet.
+// The native two-person session ends with the first elimination.
+class ShiritoriSeatCues {
+public:
+    explicit ShiritoriSeatCues(unsigned participants) : participants_(participants) {}
+    void Eliminate(unsigned actor,std::vector<RoomSound>& effects);
+    void Select(unsigned seat,std::vector<RoomSound>& effects);
+private:
+    unsigned participants_, current_=0;
+    bool eliminating_=false;
+};
+
 class RoomShiritori {
 public:
     struct Word {
@@ -19,7 +31,7 @@ public:
         std::array<unsigned,2> kana{};
         unsigned row=0;
     };
-    RoomShiritori(std::unique_ptr<RoomMeetingChannel> channel,const RoomVocabulary& vocabulary);
+    RoomShiritori(std::unique_ptr<RoomMeetingChannel> channel,const RoomVocabulary& vocabulary,unsigned actor);
     ShiritoriState Poll(std::vector<RoomSound>& effects);
     // Commit a resolved pair once. True requests the promotion action at home.
     bool CommitScore(RoomExchangeSave& progress, RoomSceneModels& models, std::uint32_t bcd_date);
@@ -37,6 +49,11 @@ private:
     bool Eligible(const Word& word) const;
     void Accept(Word word,bool local);
     std::unique_ptr<RoomMeetingChannel> channel_;
+    unsigned actor_;
+    // RoomMeetingChannel admits exactly two participants, with seat 0 first.
+    static constexpr unsigned seats=2;
+    ShiritoriSeatCues seat_cues_{seats};
+    unsigned seat_ticks_=0, next_seat_=0;
     std::vector<Word> candidates_, history_;
     std::vector<unsigned> used_rows_;
     ShiritoriState state_=ShiritoriState::waiting;

@@ -63,6 +63,7 @@ using dokodemo::gameplay::PostProfile;
 namespace dokodemo::gameplay {
 struct RoomAudioFrameTests {
 #include "room_away_audio_test.inc"
+#include "room_shiritori_audio_test.inc"
 };
 }
 

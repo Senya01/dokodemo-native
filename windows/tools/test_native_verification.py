@@ -683,10 +683,18 @@ class JournalTests(unittest.TestCase):
 
     def test_shiritori_cues_require_count_order_and_draw(self):
         name = "game-shiritori-cues"
-        output = ("DOKODEMO_NULL_PCM_V1\nShiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
+        paired = ("Shiritori paired rooms GAME76 actor 4/10=2+2, GAME77 SYS 0/6=2+2, packets=2+2, "
+                  "5 actor banks, 5 SE levels, null queues\n")
+        output = (f"DOKODEMO_NULL_PCM_V1\n{paired}Shiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
                   "two 30-word draws, five invalid replies, pass retries, disconnect, null SE")
         self.assertEqual(measurements(name, output)["cancel_counts"], 1)
-        for part in ("DOKODEMO_NULL_PCM_V1", "3/2", "2/1", "wait 30", "two", "five", "retries", "disconnect", "null SE"):
+        self.assertEqual(measurements(name, output)["elimination_requests_per_room"], 2)
+        self.assertEqual(measurements(name, output)["seat_changes_per_room"], 2)
+        with self.assertRaises(ValueError):
+            measurements(name, output.replace(paired, ""))
+        for part in ("DOKODEMO_NULL_PCM_V1", "3/2", "2/1", "wait 30", "two", "five", "retries", "disconnect",
+                     "null SE", "GAME76 actor 4/10=2+2", "GAME77 SYS 0/6=2+2", "packets=2+2", "5 actor banks",
+                     "5 SE levels", "null queues"):
             with self.assertRaises(ValueError):
                 measurements(name, output.replace(part, "-"))
         with self.assertRaises(ValueError):

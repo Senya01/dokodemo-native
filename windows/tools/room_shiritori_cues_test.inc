@@ -5,6 +5,7 @@ using Packet=std::vector<std::uint8_t>;
 using State=ShiritoriState;
 
 struct Link {
+    Link* peer=nullptr;
     MeetingConnection connection=MeetingConnection::connected;
     bool first=true, writable=true, pending=false;
     unsigned polls=0;
@@ -22,6 +23,10 @@ public:
     bool Send(const Packet& packet) override {
         link_.attempts.push_back(packet);
         if (!link_.writable) return false;
+        if (link_.peer) {
+            Require(!link_.peer->incoming,"Undelivered Shiritori packet was overwritten");
+            link_.peer->incoming=packet;
+        }
         link_.sent.push_back(packet);
         return true;
     }
@@ -42,31 +47,47 @@ void Learn(RoomVocabulary& words,const std::string& text) {
     Require(words.AcceptReserved(row) && (words.FieldInt(row,0)&0x4000),"Missing eligible Shiritori word");
 }
 
-void CheckEffects(const std::vector<RoomSound>& effects,const std::vector<unsigned>& expected,
-                  TitleEffects* player=nullptr) {
+constexpr unsigned change_seat=6, eliminate=10;
+
+std::vector<RoomSound> CheckEffects(const std::vector<RoomSound>& effects,const std::vector<unsigned>& expected,
+                                    TitleEffects* player=nullptr,unsigned actor=0,bool in_match=true) {
+    std::vector<RoomSound> observed;
     unsigned index=0;
     for (const auto& cue : effects) {
-        if (player && (cue.bank!=5 || cue.group!=1)) continue; // Other room actions have their own channels.
-        Require(index<expected.size() && cue.bank==5 && cue.group==1 && cue.sequence==expected[index] &&
-                !cue.scaled && cue.volume==128,"Wrong, repeated or out-of-order Shiritori cue");
-        if (player)
+        const bool seat=in_match && cue.bank==5 && cue.group==0 && cue.sequence==change_seat;
+        const bool out=cue.group==4 && cue.sequence==eliminate && !cue.scaled;
+        // The menu also uses 5/0/6 before GAME49. Scaled DAK events are
+        // independent. Keep checking every SYS group 1 event as before.
+        if (player && !(cue.bank==5 && cue.group==1) && !seat && !out) continue;
+        Require(index<expected.size(),"Unexpected extra Shiritori cue");
+        const auto key=expected[index];
+        Require(cue.bank==(key==eliminate ? actor : 5u) &&
+                cue.group==(key==eliminate ? 4u : key==change_seat ? 0u : 1u) &&
+                cue.sequence==key && !cue.scaled && cue.volume==128,
+                "Wrong, repeated or out-of-order Shiritori cue");
+        if (player) {
             Require(player->Play(cue) && player->Error().empty() && !player->CharacterVoicePlaying(),
                     "Shiritori cue failed or stole the character voice");
+            observed.push_back(cue);
+        }
         ++index;
     }
     Require(index==expected.size(),"Missing Shiritori cue at its expected update");
+    return observed;
 }
 
 struct Session {
     Link link;
     RoomShiritori match;
-    Session(const RoomVocabulary& words,bool first) : match(std::make_unique<Channel>(link),words) {
+    unsigned actor;
+    Session(const RoomVocabulary& words,bool first,unsigned bank=0)
+        : match(std::make_unique<Channel>(link),words,bank), actor(bank) {
         link.first=first;
     }
     void Tick(const std::vector<unsigned>& expected={},State result=State::playing) {
         std::vector<RoomSound> effects;
         Require(match.Poll(effects)==result && match.state()==result,"Wrong Shiritori state at cue boundary");
-        CheckEffects(effects,expected);
+        CheckEffects(effects,expected,nullptr,actor);
     }
     void Quiet(unsigned count) { while (count--) Tick(); }
     void Finished(State result) {
@@ -75,6 +96,34 @@ struct Session {
         Require(link.polls==polls,"Terminal Shiritori polled the peer again");
     }
 };
+
+void CheckSeatGuards(const std::filesystem::path& install) {
+    // Isolate BOOT's CComCap conditions. A repeated GAME76 still has
+    // the outer 46660 call. A transport retry must never reach GAME76.
+    for (unsigned actor=0;actor<5;++actor) {
+        std::vector<RoomSound> cues;
+        ShiritoriSeatCues seats(2);
+        seats.Select(0,cues);
+        seats.Select(2,cues);
+        CheckEffects(cues,{});
+        seats.Select(1,cues);
+        seats.Select(1,cues);
+        CheckEffects(cues,{change_seat});
+        cues.clear();
+        seats.Eliminate(actor,cues);
+        seats.Select(0,cues);
+        CheckEffects(cues,{eliminate,eliminate},nullptr,actor);
+        RoomAudioFrameTests::Shiritori(install/"assets/audio",cues,actor);
+        cues.clear();
+        seats.Eliminate(actor,cues);
+        CheckEffects(cues,{eliminate},nullptr,actor);
+        cues.clear();
+        ShiritoriSeatCues last(1);
+        last.Select(0,cues);
+        last.Eliminate(actor,cues);
+        CheckEffects(cues,{eliminate},nullptr,actor);
+    }
+}
 
 void CheckPass() {
     const RoomVocabulary empty;
@@ -87,7 +136,7 @@ void CheckPass() {
     a.writable=false;
     local.Tick();
     a.writable=true;
-    local.Tick({1});
+    local.Tick({1,eliminate,eliminate});
     local.Quiet(3);
     a.incoming=Packet{3};
     local.Tick({},State::lost);
@@ -95,11 +144,11 @@ void CheckPass() {
     Require(!local.match.turns() && a.attempts==std::vector<Packet>{{2},{2}} && a.sent==std::vector<Packet>{{2}},
             "A failed send counted as a pass or local pass repeated");
 
-    Session peer(empty,false);
+    Session peer(empty,false,2);
     auto& b=peer.link;
     b.incoming=Packet{2};
     b.writable=false;
-    peer.Tick({1});
+    peer.Tick({1,eliminate,eliminate});
     b.writable=true;
     b.pending=true;
     peer.Quiet(3);
@@ -109,9 +158,9 @@ void CheckPass() {
     Require(!peer.match.turns() && b.attempts==std::vector<Packet>{{3},{3}} && b.sent==std::vector<Packet>{{3}},
             "Peer pass was counted or acknowledged twice");
 
-    Session immediate(empty,false);
+    Session immediate(empty,false,4);
     immediate.link.incoming=Packet{2};
-    immediate.Tick({1},State::won);
+    immediate.Tick({1,eliminate,eliminate},State::won);
     immediate.Finished(State::won);
     Require(immediate.link.attempts==std::vector<Packet>{{3}},"Immediate peer pass replayed its acknowledgement");
 }
@@ -168,7 +217,12 @@ void CheckDraw(RoomVocabulary words) {
             if (local) {
                 // Initial send on update 36. A received word already used
                 // one tick of the interval, and its count used another.
-                s.Quiet(i ? 33 : 35);
+                if (!i) s.Quiet(35);
+                else {
+                    s.Quiet(29);
+                    s.Tick({change_seat});
+                    s.Quiet(3);
+                }
                 s.link.pending=last;
                 s.Tick({1});
                 sent.push_back(plays[i]);
@@ -184,7 +238,10 @@ void CheckDraw(RoomVocabulary words) {
                 else s.Tick({1});
                 Require(s.match.can_cancel()!=last,"Final count exposed a committed draw to cancellation");
                 const auto polls=s.link.polls;
-                if (i) s.Quiet(30);
+                if (i) {
+                    s.Quiet(29);
+                    s.Tick({change_seat});
+                }
                 s.Tick({3},last ? State::draw : State::playing);
                 if (last) Require(s.link.polls==polls,"Waiting for the last count polled a closed peer");
             }
@@ -198,12 +255,7 @@ void CheckDraw(RoomVocabulary words) {
 
 // Exercise GAME49, the ordinary room notice and the production effects list.
 // Only the transport is supplied by the test. No socket or disk slot is opened for output.
-void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents& saved,int day,bool cancel) {
-    Link link;
-    ResumeDayRoom run(install,saved,saved.profile.SavedAt());
-    TitleEffects player(install/"assets/audio");
-    player.SetVolumeSetting(unsigned(run.room.options_snapshot().values[1]));
-    unsigned opens=0;
+void EnterVenue(ResumeDayRoom& run,Link& link,unsigned& opens,int day) {
     run.room.BindMeetingOpener([&](MeetingPlace place) {
         Require(++opens==1 && place.mode==MeetingMode::shiritori && !place.venue,"Wrong Shiritori meeting");
         return std::make_unique<Channel>(link);
@@ -213,6 +265,15 @@ void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents&
     run.Key(0x40); run.Key(0x40); run.Key(0x40);
     Require(run.room.teaching_snapshot().menu_cursor==4,"Shiritori did not reach Friends");
     run.Key(0x2000); run.Rest(30); run.Key(0x40); run.Key(0x40); run.Key(0x2000);
+}
+
+void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents& saved,int day,bool cancel) {
+    Link link;
+    ResumeDayRoom run(install,saved,saved.profile.SavedAt());
+    TitleEffects player(install/"assets/audio");
+    player.SetVolumeSetting(unsigned(run.room.options_snapshot().values[1]));
+    unsigned opens=0;
+    EnterVenue(run,link,opens,day);
     unsigned opened=0, played=0, finished=0;
     for (unsigned i=0;i<1800 && !finished;++i) {
         const bool select=!opens && run.room.conversation_snapshot().option_count==5 && i%12==0;
@@ -241,12 +302,15 @@ void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents&
             expected={1};
             link.incoming=Play(reply_word);
         } else if (tick==37 && !leave) expected={3,1};
+        else if (tick==67 || tick==98) expected={change_seat};
         else if (tick==68) expected={3};
         else if (tick==102) {
-            expected={1};
+            expected={1,eliminate,eliminate};
             link.incoming=Packet{3};
         }
-        CheckEffects(run.room.requested_effects(),expected,&player);
+        const auto batch=CheckEffects(run.room.requested_effects(),expected,&player,0,opened!=0);
+        if (tick==67 || tick==98 || tick==102)
+            RoomAudioFrameTests::Shiritori(install/"assets/audio",batch,0);
     }
     for (unsigned i=0;i<32;++i) {
         run.Step();
@@ -257,6 +321,79 @@ void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents&
     if (!cancel) sent.push_back({2});
     Require(opened==1 && played==2 && finished==1 && link.attempts==sent && link.sent==sent &&
             !link.incoming && link.polls==(cancel ? 37u : 103u),"Shiritori ended with unexpected peer traffic");
+}
+
+// Connect two real room controllers with only the packet transport in memory.
+// Start both at the venue before delivering the first connected poll.
+void CheckPair(const std::filesystem::path& install,const RetailUtilityContents& left,
+               const RetailUtilityContents& right,int day) {
+    std::array<Link,2> links;
+    std::array<unsigned,2> opens{}, played{}, finished{}, changes{}, losses{};
+    std::array<std::unique_ptr<ResumeDayRoom>,2> rooms;
+    std::array<std::unique_ptr<TitleEffects>,2> players;
+    for (unsigned side=0;side<2;++side) {
+        const auto& saved=side ? right : left;
+        auto& link=links[side];
+        link.first=!side;
+        link.connection=MeetingConnection::looking;
+        rooms[side]=std::make_unique<ResumeDayRoom>(install,saved,saved.profile.SavedAt());
+        auto& run=*rooms[side];
+        players[side]=std::make_unique<TitleEffects>(install/"assets/audio");
+        players[side]->SetVolumeSetting(unsigned(run.room.options_snapshot().values[1]));
+        EnterVenue(run,link,opens[side],day);
+        for (unsigned i=0;i<1800 && !opens[side];++i) {
+            const bool select=run.room.conversation_snapshot().option_count==5 && i%12==0;
+            run.Step(select ? 0x2000 : 0);
+            CheckEffects(run.room.requested_effects(),{},players[side].get(),0,opens[side]!=0);
+        }
+        Require(opens[side]==1 && link.polls==1 && link.sent.empty(),"Paired room did not await a partner");
+        link.peer=&links[1-side];
+        link.connection=MeetingConnection::connected;
+    }
+
+    // Left sends first and right consumes it on tick 36. Right sends the
+    // reply on 71. Left reads it on 72 and takes the extra 30-tick wait.
+    for (unsigned tick=1;tick<=170;++tick) for (unsigned side=0;side<2;++side) {
+        auto& run=*rooms[side];
+        run.Step();
+        const unsigned reply=side ? 71u : 72u, count=side ? 72u : 103u;
+        for (const auto& event:run.room.departure_events()) {
+            const std::string_view name=event.name;
+            if (name=="meeting-shiritori-word") {
+                const auto n=played[side]++;
+                Require(n<2 && tick==(n ? reply : 36u) && event.values.at(0).second==int(n+1) &&
+                        event.values.at(1).second==int(n==side) && event.text.at(0)==(n ? reply_word : first_word),
+                        "Paired Shiritori word did not match the sender and update");
+            } else if (name=="meeting-shiritori-finished") {
+                Require(++finished[side]==1 && tick==(side ? 137u : 138u) && event.values.at(1).second==2 &&
+                        event.values.at(0).second==(side ? 1 : -1),"Wrong paired elimination result");
+            } else Require(name!="meeting-closed","Paired Shiritori cancelled or disconnected");
+        }
+        std::vector<unsigned> expected;
+        if (tick==36 || tick==reply) expected={1};
+        if (tick==37 || tick==count) expected={3};
+        if (tick==67 || tick==count+30) expected={change_seat};
+        if (tick==137) expected={1,eliminate,eliminate};
+        const auto batch=CheckEffects(run.room.requested_effects(),expected,players[side].get());
+        if (tick==67 || tick==count+30 || tick==137) {
+            RoomAudioFrameTests::Shiritori(install/"assets/audio",batch,0);
+            for (const auto& cue:batch) {
+                if (cue.group==0 && cue.sequence==change_seat) ++changes[side];
+                if (cue.group==4 && cue.sequence==eliminate) ++losses[side];
+            }
+        }
+    }
+    for (unsigned side=0;side<2;++side) {
+        const auto& link=links[side];
+        const std::vector<Packet> sent{Play(side ? reply_word : first_word),Packet{std::uint8_t(side ? 3 : 2)}};
+        Require(played[side]==2 && finished[side]==1 && changes[side]==2 && losses[side]==2 &&
+                !rooms[side]->saves && !link.incoming && link.attempts==sent && link.sent==sent &&
+                link.polls==(side ? 138u : 139u),"Paired Shiritori changed packet, cue or update counts");
+    }
+    std::cout<<"Shiritori paired rooms GAME76 actor 4/10="<<losses[0]<<"+"<<losses[1]
+             <<", GAME77 SYS 0/6="<<changes[0]<<"+"<<changes[1]
+             <<", packets="<<links[0].sent.size()<<"+"<<links[1].sent.size()
+             <<", 5 actor banks, 5 SE levels, null queues\n";
 }
 } // namespace shiritori_cue_checks
 
@@ -278,8 +415,11 @@ void CheckShiritoriCues(const std::filesystem::path& install,const std::filesyst
         const auto flags=words.FieldInt(i,0);
         if (flags&0x4000) words.WriteNumber(i,0,flags&~0x4000);
     }
+    CheckSeatGuards(install);
     CheckPass();
     CheckDraw(words);
+    auto peer=words;
+    Learn(peer,reply_word);
     Learn(words,first_word);
     CheckRejected(words);
     // The friends menu counts three eligible rows before it offers
@@ -291,6 +431,12 @@ void CheckShiritoriCues(const std::filesystem::path& install,const std::filesyst
     const auto day=int(owners.day_words[0].children.at(0).word&0x0fffffffu);
     CheckRoom(install,*saved,day,false);
     CheckRoom(install,*saved,day,true);
+    Learn(peer,"\x82\xe8\x82\xb7");
+    Learn(peer,"\x82\xa2\x82\xca");
+    auto other=DecodeTestSlot(input);
+    owners.dictionary=peer.DictionarySaveTable();
+    other->actor=owners.ToActorGraph();
+    CheckPair(install,*saved,*other,day);
     Require(ReadRetailSlot(source)==input,"Shiritori cue checks changed the source slot");
     std::cout<<"Shiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
                 "two 30-word draws, five invalid replies, pass retries, disconnect, null SE\n";

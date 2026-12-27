@@ -936,7 +936,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
 
 void PostProfile::Data::UpdateShiritori(MeetingPlace request,std::uint32_t minute) {
     if (!shiritori) {
-        shiritori.emplace(open_meeting(request),talk.vocabulary());
+        shiritori.emplace(open_meeting(request),talk.vocabulary(),profile->actor);
         DepartureEvent("meeting-open",{{"mode",int(request.mode)},{"venue",int(request.venue)}});
     }
     const auto previous=shiritori->turns();

@@ -2145,11 +2145,16 @@ def measurements(name, output):
         return {"accepted_words": moves, "winning_points": moves + 2, "other_points": moves,
                 "scored_slots": 2, "cold_awards": 2 if paired else 0, "no_award_cases": 4 if paired else 0}
     if name == "game-shiritori-cues":
-        require(output.strip() == "DOKODEMO_NULL_PCM_V1\nShiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
+        require(output.strip() == "DOKODEMO_NULL_PCM_V1\n"
+                "Shiritori paired rooms GAME76 actor 4/10=2+2, GAME77 SYS 0/6=2+2, packets=2+2, "
+                "5 actor banks, 5 SE levels, null queues\n"
+                "Shiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
                 "two 30-word draws, five invalid replies, pass retries, disconnect, null SE",
-                "Incomplete Shiritori notice, delay or count checks")
+                "Incomplete Shiritori notice, delay, count or paired seat checks")
         return {"slots": 3, "counts": 2, "cancel_slots": 2, "cancel_counts": 1, "reply_delay": 30,
-                "draws": 2, "words_per_draw": 30, "invalid_replies": 5}
+                "draws": 2, "words_per_draw": 30, "invalid_replies": 5,
+                "paired_rooms": 2, "elimination_requests_per_room": 2, "seat_changes_per_room": 2,
+                "packets_per_room": 2, "actor_banks": 5, "se_levels": 5}
     if name == "game-peer-mail":
         # A receipt is only useful together with both independently
         # reopened notebooks after every step. Never publish card data.

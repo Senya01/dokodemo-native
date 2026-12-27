@@ -10,7 +10,7 @@
 namespace dokodemo::gameplay {
 namespace {
 constexpr std::uint8_t play=1, pass=2, pass_received=3;
-constexpr unsigned max_turns=30, word_ticks=36, reply_wait=30;
+constexpr unsigned max_turns=30, word_ticks=36, reply_wait=30, seat_wait=30;
 
 bool ValidText(std::string_view text) {
     if (text.empty() || text.size()>60) return false;
@@ -34,8 +34,27 @@ std::optional<RoomShiritori::Word> ReadWord(const std::vector<std::uint8_t>& byt
 }
 } // namespace
 
-RoomShiritori::RoomShiritori(std::unique_ptr<RoomMeetingChannel> channel,const RoomVocabulary& vocabulary)
-    : channel_(std::move(channel)) {
+void ShiritoriSeatCues::Eliminate(unsigned actor,std::vector<RoomSound>& effects) {
+    // GAME76: 464A8 checks +664 and +624 before calling 46660. The caller
+    // at 1D2D4 then calls 46660 unconditionally. Both read the local actor.
+    const RoomSound cue{actor,4,10,128,false};
+    if (!eliminating_ && participants_>=2) {
+        effects.push_back(cue);
+        eliminating_=true;
+    }
+    effects.push_back(cue);
+}
+
+void ShiritoriSeatCues::Select(unsigned seat,std::vector<RoomSound>& effects) {
+    // GAME77: 46138 skips a pending elimination, one remaining participant,
+    // and a seat not found in the active roster. Only a change of +628 sounds.
+    if (eliminating_ || participants_<2 || seat>=participants_ || seat==current_) return;
+    current_=seat;
+    effects.push_back({5,0,6,128,false}); // 46214
+}
+
+RoomShiritori::RoomShiritori(std::unique_ptr<RoomMeetingChannel> channel,const RoomVocabulary& vocabulary,unsigned actor)
+    : channel_(std::move(channel)), actor_(actor) {
     for (unsigned row=0;row<vocabulary.row_count();++row) {
         if (!(vocabulary.FieldInt(row,0)&0x4000) || !vocabulary.HasField(row,1)) continue;
         const auto written=vocabulary.FieldText(row,1), reading=vocabulary.FieldText(row,2);
@@ -75,19 +94,33 @@ bool RoomShiritori::CommitScore(RoomExchangeSave& progress, RoomSceneModels& mod
 }
 
 ShiritoriState RoomShiritori::Poll(std::vector<RoomSound>& effects) {
+    // NEKO 8CF83 waits 30 updates after GAME58 before selecting the next
+    // participant at 8CFAC. A fast peer can already own the following word.
+    if (seat_ticks_ && !--seat_ticks_)
+        seat_cues_.Select(next_seat_,effects);
     // NEKO 8CF37 increments the count after the line. Finish the previous
     // word before a fast peer can fill the next slot in this same update.
-    if (count_ticks_ && !--count_ticks_)
+    if (count_ticks_ && !--count_ticks_) {
         effects.push_back({5,1,3,128,false}); // GAME58(nonzero), BOOT 46128
+        if (turns()<max_turns) {
+            next_seat_=turns()%seats;
+            seat_ticks_=seat_wait;
+        }
+    }
 
     const auto previous=turns();
     const bool own_word=last_local_, already_passed=passed_ || peer_passed_;
-    if (PollPeer()==ShiritoriState::failed) count_ticks_=0;
+    if (PollPeer()==ShiritoriState::failed) count_ticks_=seat_ticks_=0;
     const bool accepted=turns()!=previous;
     // No candidate (255) gives result 1 at 8B8AC. Its placeholder also goes through
     // GAME70 (8CC5E), but 8CE63 bypasses the count for a lost turn.
-    if (accepted || (!already_passed && (passed_ || peer_passed_)))
+    const bool eliminated=!already_passed && (passed_ || peer_passed_);
+    if (accepted || eliminated)
         effects.push_back({5,1,1,128,false}); // BOOT 4644C
+    if (eliminated) {
+        seat_ticks_=0;
+        seat_cues_.Eliminate(actor_,effects); // 8CED5, before 8CEE9 exits the two-player loop
+    }
     if (accepted) {
         // The Windows notice presents the whole word in one frame. Only
         // 8CF1E -> 8A9B2 waits another 30 ticks for a reply to our word.
