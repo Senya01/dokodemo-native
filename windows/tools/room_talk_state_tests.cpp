@@ -1184,6 +1184,12 @@ struct RoomTalkOpcodeTests {
 
     static void Run() {
         CheckDefaultSlot(0x08);
+        CheckDefaultSlot(0x03);
+        const auto timer=Execute({0x30,1,0x03,0x85,0x41},13,{{Kind::integer,7}});
+        if(timer.script_timer_base_!=timer.script_ticks_ || timer.stack_.size()!=1 || timer.locals_.size()!=1)
+            throw std::runtime_error("KSC default slot advanced into the timer literal");
+        CheckValue(timer.stack_[0],Kind::integer,7,0x03);
+        CheckValue(timer.locals_[0],Kind::integer,13,0x03);
         ScalarOrder();
         ScriptModuleLoad();
         ScriptMapRegistration();

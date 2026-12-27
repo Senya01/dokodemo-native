@@ -2137,7 +2137,7 @@ def measurements(name, output):
     return {}
 
 
-DEFAULT_SLOT_CHECKS = (8,)
+DEFAULT_SLOT_CHECKS = (8, 3)
 
 
 def checked_trace(name, output, command):

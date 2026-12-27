@@ -770,6 +770,10 @@ zero. An isolated command and a spawned task test both paths through the
 room dispatcher. Unregistered opcodes still fail, including 0x01. The
 default entries on the map do not add active BOOT targets.
 
+The single-local timer procedure uses 0x03 on the same default path. All
+five scripts resume at the zero literal and set the timer base. The test
+keeps an unrelated operand live over the literal and the timer update.
+
 ## Full actor script index
 
 Run `ctest -C Release -R "^game-actor-script-index$"` in the configured build directory. The reader opens the five original scripts in the local DATA.BP. It validates reference boundaries and checks the published instruction, built-in and service histograms in [native-actor-scripts.json](native-actor-scripts.json). It also checks a digest of every ordered service site with its argument count and selector. The index contains counts and hashes only.

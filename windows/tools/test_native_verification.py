@@ -576,7 +576,7 @@ class JournalTests(unittest.TestCase):
         self.assertEqual({row["label"] for row in groups[0]["items"] if row.get("fallback")},
                          {"0x00", "0x03", "0x08"})
         defaults = [row for row in groups[0]["items"] if row.get("fallback")]
-        self.assertEqual({row["label"] for row in defaults if row["lines"]}, {"0x08"})
+        self.assertEqual({row["label"] for row in defaults if row["lines"]}, {"0x03", "0x08"})
         for row in defaults:
             self.assertTrue(row["scope"])
             self.assertEqual(row.get("checks", []), ["game-room-talk-state"] if row["lines"] else [])
