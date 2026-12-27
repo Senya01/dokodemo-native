@@ -10,6 +10,17 @@
     "metric": "scheduled_handoffs",
     "minimum": 4
   },
+  "GAME3": {
+    "title": "Finish a room action",
+    "scope": "The gate defers the return until the script is free. The first completion cannot release a scheduled action that has just started.",
+    "source": "src/gameplay/room_input_gate.cpp",
+    "function": "RoomInputGate::Step",
+    "expression": "phase_ = Phase::return_room;",
+    "test": "room_input_gate",
+    "program": "room_input_gate-tests.exe",
+    "metric": "busy_polls",
+    "minimum": 68
+  },
   "GAME10": {
     "title": "Read word memo rows",
     "scope": "The memo reads only the 600 word slots. After each restored card registration the test scans all 13 tabs and rejects any friend row in the word list.",
