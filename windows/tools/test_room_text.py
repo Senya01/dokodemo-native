@@ -46,9 +46,9 @@ def original_questions(data: Path, actor: int):
     return questions, code
 
 
-def trace_masks(actor, code, traces, *, revisit=False):
+def trace_masks(actor, code, traces, *, revisit=False, conditions=False):
     """Match the native dispatch PCs to decoded commands. Exclude switch data."""
-    expected = revisit_profiles(actor) if revisit else range(6)
+    expected = (21,) if conditions else revisit_profiles(actor) if revisit else range(6)
     if len(traces) != len(expected):
         raise ValueError("Missing or repeated program trace")
     instructions = [r for r in code if r["opcode"] >= 0]
@@ -133,7 +133,7 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
           catalog=None, invitation=None, sleep=None, categories=None, readings=None, rumors=None,
           outing_gifts=False, home_offers=None, actor_gifts=None, earned_trips=None, trip_series=None,
           familiar_trips=None, meetings=None, guest_topics=None, travel_periods=None, capacity=None, vm_branches=None,
-          vm_situations=None, roster_sweep=None, roster_history=False, roster_revisit=None):
+          vm_situations=None, roster_sweep=None, roster_history=False, roster_revisit=None, conditions=False):
     data = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     assets = game / "assets/game"
     with TemporaryDirectory(prefix="dokodemo-xft-") as temporary:
@@ -144,6 +144,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             resource = package.payload(package.by_name("FONT/FONT.XFT"))
             font.write_bytes(resource.read(0, resource.size))
         args = [assets, font, temporary] if inventory else [assets / ("title" if title else "post-profile"), font]
+        if conditions:
+            args.append("--topic-conditions")
         if fallback_all:
             args.append("--fallback-all")
         if outing_gifts:
@@ -203,6 +205,10 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
                 sys.stdout.buffer.write(line)
         sys.stdout.buffer.flush()
         result.check_returncode()
+        if conditions:
+            for actor, line in zip(range(5), traces, strict=True):
+                _, code = original_questions(data, actor)
+                print(trace_masks(actor, code, [line], conditions=True))
         revisit = roster_revisit is not None
         if revisit or (roster_sweep is not None and ":" not in roster_sweep):
             actor = roster_revisit if revisit else int(roster_sweep)
@@ -225,6 +231,7 @@ if __name__ == "__main__":
     roster.add_argument("--vm-branches", type=int, choices=range(5))
     roster.add_argument("--roster-revisit", type=int, choices=range(5))
     roster.add_argument("--roster-history", action="store_true")
+    roster.add_argument("--topic-conditions", action="store_true")
     roster.add_argument("--roster-sweep", metavar="ACTOR[:RANK]")
     roster.add_argument("--fallback-all", action="store_true")
     roster.add_argument("--outing-gifts", action="store_true")
@@ -251,4 +258,4 @@ if __name__ == "__main__":
           args.readings, args.rumors, args.outing_gifts, args.home_offers, args.actor_gifts,
           args.earned_trips, args.trip_series, args.familiar_trips, args.meetings, args.guest_topics,
           args.travel_periods, args.capacity, args.vm_branches, args.vm_situations, args.roster_sweep, args.roster_history,
-          args.roster_revisit)
+          args.roster_revisit, args.topic_conditions)

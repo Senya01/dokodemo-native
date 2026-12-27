@@ -140,6 +140,66 @@ def valid_stamp(stamp):
         SHA256.fullmatch(stamp["sha256"])
 
 
+def program_summary(tests, maps):
+    """Check all twelve observations before showing the compact per-procedure map."""
+    if not maps:
+        return {}
+    from native_code_inventory import ACTORS, read_script_index
+
+    require(isinstance(maps, dict) and set(maps) == set(ACTORS), "Expected all companion programs")
+    scripts = read_script_index(ROOT)
+
+    def counters(name, script):
+        record = tests.get(name, {})
+        require(record.get("state") == "passed" and record.get("programs") == ["room-talk-state-tests.exe"]
+                and record.get("scripts") == [script], f"Missing program measurements for {name}")
+        return record["observations"]
+
+    index = counters("game-actor-script-index", "test_room_script_index.py")
+    scenarios = counters("game-topic-conditions", "test_room_text.py")
+    summary = {}
+    for actor in ACTORS:
+        name = actor.lower()
+        info = scripts[actor]
+        entries = info["opcodes"]["0x30"]
+        packed = maps[actor]
+        require(isinstance(packed, str) and len(packed) == 7*entries and re.fullmatch("[0-9a-f]+", packed),
+                f"Incomplete procedures for {actor}")
+        original = counters(f"game-{name}-roster-sweep", "test_room_text.py")
+        later = counters(f"game-{name}-roster-revisit", "test_room_text.py")
+        total = loaded = live = ordinary = seen = reached = full = roots = 0
+        for start in range(0, len(packed), 7):
+            # Ordered, switch-free command count, membership flags,
+            # unique dispatch count and the three contributing test groups.
+            word = int(packed[start:start+7], 16)
+            size, count = word & 1023, (word >> 12) & 1023
+            present, topic = bool(word & 1024), bool(word & 2048)
+            require(word < (1 << 25) and size and count <= size and bool(count) == bool(word >> 22)
+                    and (present or not (count or topic)), f"Invalid procedure for {actor}")
+            total += size
+            loaded += size * present
+            live += present
+            ordinary += topic
+            seen += count
+            reached += bool(count)
+            full += count == size
+            roots += topic and bool(count)
+        initial = original.get("direct_commands")
+        repeat = later.get("direct_commands")
+        second = later.get("additional_commands")
+        third = scenarios.get(name+"_direct_commands")
+        extra = scenarios.get(name+"_additional_commands")
+        require(total == info["instructions"] and live == index.get(name+"_loaded_procedures")
+                and loaded == index.get(name+"_loaded_commands") and ordinary == index.get(name+"_ordinary_entries")
+                and all(type(n) is int for n in (initial, repeat, second, third, extra))
+                and 0 <= second <= repeat <= initial+second and 0 <= extra <= third <= seen
+                and initial >= 0 and initial+second+extra == seen, f"Different totals for {actor}")
+        summary[actor] = dict(total=total, loaded=loaded, seen=seen, entries=entries, live=live, topics=ordinary,
+                              reached=reached, full=full, reached_topics=roots, initial=initial,
+                              gain=second+extra, conditions=extra)
+    return summary
+
+
 def validate_record(run):
     """Reject malformed, edited or incomplete records before deriving any green cells."""
     require(run["schema"] == 1 and run["platform"] == "Windows x64" and run["configuration"] == "Release"
@@ -167,6 +227,7 @@ def validate_record(run):
         require(all(TEST_ID.fullmatch(k) and type(n) is int and n >= 0
                     for k, n in result["observations"].items()), f"Invalid counters for {name}")
     require(programs == run["binaries"].keys(), "Programs do not match test registrations")
+    program_summary(run["tests"], run.get("script_coverage"))
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 

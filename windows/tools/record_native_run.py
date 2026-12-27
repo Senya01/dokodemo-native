@@ -2369,6 +2369,31 @@ def dialogue_measurements(name, output):
     return {**dict(zip(keys, map(sum, zip(*rows)))), **extra}
 
 
+def topic_conditions(output):
+    """Check selected returns and controls separately, in callback order."""
+    # Actor, roster rank, context, number of explored paths, successful returns.
+    expected = [(0, 26, 0, 131, 0), (0, 26, 1, 51, 51), (1, 272, 0, 37, 0),
+                (1, 272, 1, 33, 33), (2, 4, 1, 27, 27),
+                (3, 479, 4, 31, 0), (3, 479, 5, 68, 68),
+                (4, 4, 0, 85, 0), (4, 4, 1, 76, 76)]
+    for months, counts in [((6, 7, 9, 10), {409: 51, 412: 26, 417: 21, 418: 32, 421: 32, 427: 21}),
+                           ((11, 12, 2, 3), {419: 21, 420: 21})]:
+        for month in months:
+            for rank, paths in counts.items():
+                direct = paths if month in months[1:3] else 0
+                expected.append((4, rank, month, direct or 85, direct))
+    lines = [s for s in output.splitlines() if s.startswith(("topic_condition", "robo_catalog"))]
+    require(len(lines) == len(expected)+1 and lines.pop(3) == "robo_catalog row=43 visits=17 answers=22",
+            "Missing Robo callback or unexpected number of gated topics")
+    for row, (actor, rank, state, paths, direct) in zip(lines, expected, strict=True):
+        require(row == (f"topic_condition actor={actor} rank={rank} state={state} paths={paths} "
+                        f"direct={direct} errors=0"), f"Unexpected return for actor {actor}, rank {rank}")
+    paths = sum(row[3] for row in expected)
+    direct = sum(row[4] for row in expected)
+    return dict(cases=len(expected), paths=paths, direct=direct, controls=paths-direct,
+                entries=len({row[:2] for row in expected}), catalog_visits=17)
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-room-actor":
@@ -2378,6 +2403,8 @@ def measurements(name, output):
         require(rows == [*corner, done, *corner, "Command 539 stopped at 2600,2300", done],
                 "Missing obstacle detour at the corner or after the following activity")
         return {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539}
+    if name == "game-topic-conditions":
+        return topic_conditions(output)
     if match := re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-midnight-contact", name):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(match[1])
         rows = [s for s in output.splitlines() if s.startswith(("Midnight contact ", "After midnight "))]
@@ -3213,6 +3240,90 @@ def measurements(name, output):
     return {}
 
 
+def trace_members(records, actor, number, expected, size):
+    """Read one mask in the original, switch-free command order."""
+    rows = [s for s in records if s.startswith("direct_commands")]
+    require(len(rows) == 1, f"Expected exactly one direct command mask for {actor}")
+    match = re.fullmatch(rf"direct_commands actor={number} reports={expected} total={size} "
+                         rf"seen=([1-9]\d*) mask=([0-9a-f]{{{2*((size+7)//8)}}})", rows[0])
+    require(match, f"Wrong command record for {actor}")
+    seen = int.from_bytes(bytes.fromhex(match[2]), "little")
+    require(seen.bit_length() <= size and seen.bit_count() == int(match[1]),
+            f"Wrong command padding or count for {actor}")
+    return seen
+
+
+def join_procedures(layout, size, primary, later, conditions):
+    """Combine the three visit flags and count each visited instruction once."""
+    cells = []
+    for group in layout:
+        width = group & 1023
+        loaded, ordinary = bool(group & 1024), bool(group & 2048)
+        mask = (1 << width) - 1
+        a, b = primary & mask, later & mask
+        c = conditions & mask
+        count = (a | b | c).bit_count()
+        require(0 < group < 4096 and width and (loaded or not (count or ordinary)),
+                "Procedure outside the loaded conversation image")
+        cells.append(group | (count << 12) | (bool(a) << 22)
+                     | (bool(b) << 23) | (bool(c) << 24))
+        primary >>= width
+        later >>= width
+        conditions >>= width
+        size -= width
+    require(not size and not primary and not later and not conditions, "Different script and trace lengths")
+    return "".join(f"{cell:07x}" for cell in cells)
+
+
+def program_map(results, lines):
+    """Join the script index and three direct-return masks from the same CTest run."""
+    index = "game-actor-script-index"
+    names = [f"game-{a.lower()}-roster-{m}" for a in ACTORS for m in ("sweep", "revisit")]
+    guided = "game-topic-conditions"
+    if any(results.get(name, {}).get("state") != "passed" for name in [index, guided, *names]):
+        return {}
+    for name in [index, guided, *names]:
+        record = results[name]
+        script = "test_room_script_index.py" if name == index else "test_room_text.py"
+        require(record["programs"] == ["room-talk-state-tests.exe"] and record["scripts"] == [script],
+                f"Wrong conversation runner for {name}")
+    layouts = [s for s in lines[index] if s.startswith("program_layout")]
+    require(len(layouts) == len(ACTORS), "Missing or duplicate script layout")
+    scripts = read_script_index(ROOT)
+    totals = results[index]["observations"]
+    scenarios = [s for s in lines[guided] if s.startswith("direct_commands")]
+    require(len(scenarios) == len(ACTORS), "Missing or duplicate command trace in condition tests")
+    controls = results[guided]["observations"]
+    cells = {}
+    for i, (actor, row) in enumerate(zip(ACTORS, layouts, strict=True)):
+        index_row = scripts[actor]
+        size = index_row["instructions"]
+        entries = index_row["opcodes"]["0x30"]
+        match = re.fullmatch(rf"program_layout actor={i} ranges=([1-9]\d*) bytes=([1-9]\d*) "
+                             rf"groups={entries} cells=([0-9a-f]{{{3*entries}}})", row)
+        require(match and int(match[2]) <= index_row["code_size"], f"Wrong layout for {actor}")
+        layout = [int(match[3][j:j+3], 16) for j in range(0, 3*entries, 3)]
+        groups = sum(bool(v & 1024) for v in layout)
+        ordinary = sum(bool(v & 2048) for v in layout)
+        compiled = sum(v & 1023 for v in layout if v & 1024)
+        require(groups == int(match[1]) + (2 if i == 0 else 0) and ordinary == FIRST_ROSTER[i][0],
+                f"Unexpected grouped ranges or missing topics for {actor}")
+        a, b = names[2*i:2*i+2]
+        initial = trace_members(lines[a], actor, i, 6, size)
+        repeat = trace_members(lines[b], actor, i, (11, 13, 9, 9, 7)[i], size)
+        extra = trace_members([scenarios[i]], actor, i, 1, size)
+        cells[actor] = join_procedures(layout, size, initial, repeat, extra)
+        controls[actor.lower()+"_direct_commands"] = extra.bit_count()
+        controls[actor.lower()+"_additional_commands"] = (extra & ~(initial | repeat)).bit_count()
+        for tag, count in (("loaded_commands", compiled), ("loaded_procedures", groups),
+                           ("loaded_bytes", int(match[2])), ("ordinary_entries", ordinary)):
+            totals[actor.lower()+"_"+tag] = count
+        for key, bits in ((a, initial), (b, repeat)):
+            results[key]["observations"]["direct_commands"] = bits.bit_count()
+        results[b]["observations"]["additional_commands"] = (repeat & ~initial).bit_count()
+    return cells
+
+
 DEFAULT_SLOT_CHECKS = (8, 3, 0)
 
 
@@ -3235,7 +3346,7 @@ def checked_trace(name, output, command):
     return "\n".join(rows[:first] + rows[first + len(expected):])
 
 
-def read_logs(xml_bytes, verbose_bytes, commands):
+def read_logs(xml_bytes, verbose_bytes, commands, coverage=None):
     """Keep the per-test text digest. JUnit itself limits the output of long tests."""
     suite = ET.fromstring(xml_bytes)
     require(suite.tag == "testsuite" and int(suite.get("tests")) == len(commands),
@@ -3282,6 +3393,8 @@ def read_logs(xml_bytes, verbose_bytes, commands):
     require(sum(c["state"] == "failed" for c in results.values()) == int(suite.get("failures"))
             and not any(int(suite.get(k, "0")) for k in ("skipped", "errors", "disabled")),
             "JUnit summary disagrees with test results")
+    if coverage is not None:
+        coverage.update(program_map(results, text))
     return results, elapsed_ms(suite.get("time"))
 
 
@@ -3294,14 +3407,15 @@ def finish(receipt, output, ctest):
     current = snapshot(Path(data["build"]), ROOT, ctest, sites)
     require(data["before"] == current, "Sources, inputs, registration or binaries changed during the run")
     xml_bytes, verbose = junit.read_bytes(), log.read_bytes()
-    tests, duration = read_logs(xml_bytes, verbose, current.pop("commands"))
+    coverage = {}
+    tests, duration = read_logs(xml_bytes, verbose, current.pop("commands"), coverage)
     for name in tests:
         tests[name]["cmake_line"] = sites[name]
     run = {
         "schema": 1, "source_revision": data["source_revision"],
         "completed_utc": datetime.fromtimestamp(junit.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"),
         "platform": "Windows x64", "configuration": "Release", "audio": "null", "windows": False,
-        **current, "tests": tests, "duration_ms": duration,
+        **current, "tests": tests, "duration_ms": duration, "script_coverage": coverage,
         "junit_sha256": hashlib.sha256(xml_bytes).hexdigest(),
         "log_sha256": hashlib.sha256(verbose).hexdigest(),
     }

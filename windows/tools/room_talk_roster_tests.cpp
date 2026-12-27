@@ -705,6 +705,107 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
 
 #include "room_talk_revisit_test.inc"
 
+// Run ordinary calls using a resident dictionary, a local card interview,
+// or calendar. A drawn question that immediately retries cannot meet a positive case.
+template<class SetUp>
+void CheckTopicConditions(const std::filesystem::path& dir, const recovered::PackageView& font,
+                          unsigned actor, const gameplay::RoomTalkState& base,
+                          const gameplay::ColdRoomActor& body, const gameplay::RoomFallbackList& roster,
+                          gameplay::AcceptedProfile& profile, SetUp& initialize) {
+    roster_sweep::Counts calls;
+    unsigned tested=0;
+    const auto run=[&](const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& model,
+                       unsigned rank,bool accept,unsigned context) {
+        auto copy=roster;
+        const auto root=copy.Consume(rank);
+        const auto before=calls.trials, returned=calls.direct;
+        roster_sweep::Exercise(font,actor,rank,talk,model,roster,root,calls,true);
+        const auto paths=calls.trials-before, direct=calls.direct-returned;
+        std::cout<<"topic_condition actor="<<actor<<" rank="<<rank<<" state="<<context
+                 <<" paths="<<paths<<" direct="<<direct<<" errors="<<calls.errors<<std::endl;
+        Check(paths && !calls.errors && (accept ? direct==paths : !direct),"Unexpected ordinary topic outcome");
+        ++tested;
+    };
+    if(actor==0 || actor==2 || actor==4) {
+        const auto rank=actor==0 ? 26u : 4u;
+        const auto filter=actor==0 ? 0xc563u : actor==2 ? 0x8217u : 0x86a9u;
+        auto talk=base;
+        auto model=body;
+        gameplay::RoomInventory inventory;
+        auto& contacts=talk.vocabulary();
+        contacts.BeginConversation();
+        const auto eligible=[&] {
+            for(unsigned g=0;g<contacts.PredicateGroupCount(filter);++g)
+                if(contacts.MatchesPredicate(601,filter,g)) return true;
+            return false;
+        };
+        Check(!eligible(),"Unexpected contact before local interview");
+        if(actor!=2) run(talk,model,rank,false,0);
+        PrepareDisclosedCard(dir,font,actor,talk,model,inventory);
+        contacts.BeginConversation();
+        Check(eligible(),"Matching contact absent after local interview");
+        run(talk,model,rank,true,1);
+    }
+    if(actor==1) {
+        run(base,body,272,false,0);
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,body});
+        // The sixth class with answers 2,3 supplies both fields used by C4C2.
+        // Callback 43 must set the remembered response before the second draw.
+        const Answers path{5,1,2};
+        capacity_test::Lesson(state->talk,state->body,font,0,163,false,path.front()+1,&path);
+        auto& words=state->talk.vocabulary();
+        words.BeginConversation();
+        Check(words.FieldInt(163,7)==16 && words.FieldInt(163,8)==34 &&
+              words.MatchesPredicate(163,0xc4c2),"Missing word for Robo's first-day callback");
+        gameplay::RoomTopicTable table;
+        std::string error;
+        if(!table.Load(dir,gameplay::RoomTopicTable::Actor::robo,0,error))
+            throw std::runtime_error(error);
+        recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(20261221+actor,1,"Robo first day topics");
+        Counts log;
+        bool applied=false;
+        for(unsigned n=0;n<20;++n) {
+            const auto next=table.Select(1,false,rng);
+            Check(next.topic_pc && next.selected_row,"Missing first-day topic");
+            Paths paths{Draws::zero,false,true};
+            RunPath(state->talk,state->body,font,actor,0,*next.selected_row,*next.topic_pc,paths,{},log,nullptr,state.get());
+            if (*next.topic_pc!=0x62d21) continue;
+            Check(*next.selected_row==43 && log.direct==log.runs,"Missing Robo callback");
+            applied=true;
+            std::cout<<"robo_catalog row="<<*next.selected_row<<" visits="<<log.runs<<" answers="<<log.accepted<<std::endl;
+            break;
+        }
+        Check(applied,"Robo catalog did not select row 43");
+        run(state->talk,state->body,272,true,1);
+    }
+    if(actor==3) {
+        for(int day:{4,5}) {
+            auto talk=base;
+            talk.SetRoomDay(day);
+            talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,18+day,12,0})));
+            run(talk,body,479,day==5,day);
+        }
+    }
+    if(actor==4) {
+        for(int month:{6,7,9,10,11,12,2,3}) {
+            auto state=std::make_unique<ReturnedVisit>();
+            profile.adopted_at[5]=month;
+            initialize(state->talk,state->body,2,12);
+            if(month>=6 && month<=10) {
+                for(unsigned rank:{409u,412u,417u,418u,421u,427u})
+                    run(state->talk,state->body,rank,month==7 || month==9,month);
+            } else {
+                for(unsigned rank:{419u,420u})
+                    run(state->talk,state->body,rank,month==2 || month==12,month);
+            }
+        }
+    }
+    Check(tested && calls.direct && !calls.errors && !calls.unreached && !calls.sampled_out,"Incomplete conditions");
+    roster_sweep::WriteCommands(calls,actor,roster_sweep::Profile::conditions);
+}
+
+
 // Each trial runs a copy of the resident. Keep the actual lesson output
 // across sweeps of the same words, resetting to the initial resident for
 // each new set. A completed trial cannot supply a word to its sibling.
@@ -833,7 +934,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         talk.vocabulary().StartActorScript(rng.NextC3234(),&rng);
         talk.EnterWithoutIntroduction();
         talk.SetRoomDay(1);
-        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,hour,0})));
+        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,int(profile.adopted_at[5]),19,hour,0})));
         body.EnterWithoutInvitation();
         for (unsigned i=0;i<512 && !body.entrance_finished();++i)
             if (!body.Advance()) throw std::runtime_error(body.error());
@@ -858,6 +959,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");
+    if(mode=="conditions") return CheckTopicConditions(dir,font,species,base,base_actor,roster,profile,initialize);
     if(mode=="revisit") {
         if(species==0) {
             profile.gender=1;

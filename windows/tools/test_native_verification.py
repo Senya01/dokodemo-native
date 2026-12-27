@@ -1076,6 +1076,74 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements("room_input_gate", log.replace(field, ""))
 
+    def test_group_actual_code_ranges_by_script_procedure(self):
+        from test_room_script_index import program_layout
+        # The second area holds two adjacent procedures. The switch is data.
+        script = [dict(code_offset=i, opcode=op) for i, op in
+                  enumerate((0x30, 0x31, 0x30, 0x13, -1, 0x31, 0x30, 0x31))]
+        self.assertEqual(program_layout(script, 8, [(2, 8)], [2]), [2, 3075, 1026])
+        for bad, topics in (([(3, 8)], [2]), ([(2, 7)], [2]), ([(2, 6), (2, 8)], [2]),
+                            ([(6, 8), (2, 6)], [2]), ([(2, 6)], [6]), ([(2, 8)], [2, 2])):
+            with self.assertRaises(ValueError):
+                program_layout(script, 8, bad, topics)
+
+    def test_map_dispatch_to_instruction_ordinals(self):
+        from test_room_text import trace_masks
+        from record_native_run import join_procedures, trace_members
+
+        code = [dict(code_offset=pc, opcode=op) for pc, op in ((0, 0x30), (2, -1), (6, 0x31))]
+        traces = [f"room_trace 0 {i} 0000003000000631".encode() for i in range(6)]
+        mask = trace_masks(0, code, traces)
+        self.assertEqual(trace_members([mask], "Toro", 0, 6, 2), 3)
+        for wrong in (b"00000030", b"00000200", b"00000630", b"0000063", b"00000A30"):
+            with self.assertRaises(ValueError):
+                trace_masks(0, code, [traces[0][:-8]+wrong, *traces[1:]])
+        for bad in ([mask]*2, [mask.replace("seen=2", "seen=1")], [mask.replace("03", "05")],
+                    [mask.replace("actor=0", "actor=1")], [mask.replace("reports=6", "reports=5")]):
+            with self.assertRaises(ValueError):
+                trace_members(bad, "Toro", 0, 6, 2)
+        # One shared site, one extra on the return visit and a procedure outside this loader.
+        self.assertEqual(join_procedures([3075, 1], 4, 3, 6, 0), "0c03c030000001")
+        self.assertEqual(join_procedures([3075, 1], 4, 1, 2, 5), "1c03c030000001")
+        for size, first, later in ((5, 3, 6), (4, 8, 0), (4, 0, 8), (4, 16, 0)):
+            with self.assertRaises(ValueError):
+                join_procedures([3075, 1], size, first, later, 0)
+
+        for broken in (8, 16):
+            with self.assertRaises(ValueError):
+                join_procedures([3075, 1], 4, 0, 0, broken)
+        single = trace_masks(0, code, [b"room_trace 0 21 00000631"], conditions=True)
+        self.assertEqual(trace_members([single], "Toro", 0, 1, 2), 2)
+        with self.assertRaises(ValueError):
+            trace_masks(0, code, [traces[0]], conditions=True)
+
+    def test_calendar_and_dictionary_controls(self):
+        # A retry cannot count towards the command map. A callback from a
+        # different row cannot establish Robo's learned relationship.
+        rows = ["topic_condition actor=0 rank=26 state=0 paths=131 direct=0 errors=0",
+                "topic_condition actor=0 rank=26 state=1 paths=51 direct=51 errors=0",
+                "topic_condition actor=1 rank=272 state=0 paths=37 direct=0 errors=0",
+                "robo_catalog row=43 visits=17 answers=22",
+                "topic_condition actor=1 rank=272 state=1 paths=33 direct=33 errors=0",
+                "topic_condition actor=2 rank=4 state=1 paths=27 direct=27 errors=0",
+                "topic_condition actor=3 rank=479 state=4 paths=31 direct=0 errors=0",
+                "topic_condition actor=3 rank=479 state=5 paths=68 direct=68 errors=0",
+                "topic_condition actor=4 rank=4 state=0 paths=85 direct=0 errors=0",
+                "topic_condition actor=4 rank=4 state=1 paths=76 direct=76 errors=0"]
+        for month in (6, 7, 9, 10, 11, 12, 2, 3):
+            summer = [(409, 51), (412, 26), (417, 21), (418, 32), (421, 32), (427, 21)]
+            for rank, paths in (summer if 6 <= month <= 10 else [(419, 21), (420, 21)]):
+                hits = paths if month in (2, 7, 9, 12) else 0
+                rows.append(f"topic_condition actor=4 rank={rank} state={month} "
+                            f"paths={hits or 85} direct={hits} errors=0")
+        log = "\n".join(rows)
+        name = "game-topic-conditions"
+        self.assertEqual(measurements(name, log), dict(cases=41, paths=2349, direct=705, controls=1644,
+                                                       entries=13, catalog_visits=17))
+        for bad in (log+"\n"+rows[0], log.replace("row=43", "row=42"), log.replace("direct=0", "direct=1", 1),
+                    log.replace("state=5", "state=4"), log.replace("state=7", "state=6"), log[:-1]):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
     def test_script_inventory_keeps_coverage_separate_from_dispatch(self):
         from native_code_inventory import ACTORS, collect_code, read_script_index
         from room_game_inventory import _literal_service

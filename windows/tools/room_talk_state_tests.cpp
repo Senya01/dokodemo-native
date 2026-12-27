@@ -4775,6 +4775,11 @@ int main(int argc,char** argv) {
         Check(lease->data.size()>0x203c,"Missing font geometry");
         lease->known.resize(lease->data.size(),1);
         auto font=recovered::PackageStorage::Attach(lease,lease->data.size());
+        if(argc==4 && std::string_view(argv[3])=="--topic-conditions") {
+            for(unsigned actor=0;actor<5;++actor)
+                CheckFallbackRoster(argv[1],font,actor,"conditions");
+            return 0;
+        }
         if(argc==4 && std::string_view(argv[3])=="--outing-gifts") {
             for(unsigned trial=1;trial<=std::size(outing_gift_cases);++trial) {
                 std::cout<<"Trial "<<trial<<std::endl;

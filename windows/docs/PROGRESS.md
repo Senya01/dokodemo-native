@@ -1899,3 +1899,9 @@ Run `ctest -C Release -R "^game-(toro|robo|usagi|inu|kaeru)-roster-(sweep|revisi
 ## An interactive map of ordinary questions
 
 Select Questions on the offline map for one square per question. Starting words, lessons and additional situations have different colors. The starting dictionary and five taught dictionaries contribute before the focused repeats. Arrow keys move the selection, and Find unobserved visits questions with no direct reply. The counts come from the current Sweep and Revisit test records together. The section stays hidden when those records are incomplete or out of date.
+
+## Instruction coverage in resident conversations
+
+The Procedures panel groups commands by the original procedure that contains them. Each actor has a separate address space. The native tests report locations only for a selection that returned without retry. A shared helper can be reached from several topics. Each visited command contributes once to the total, even if the tests reached it in different ways.
+
+The Sweep and Revisit tests use multiple dictionaries and histories. The Conditions test checks a local interview, a remembered conversation, day five and the boundaries of two seasons. Its controls check that an ineligible topic still defers. The panel separates all procedures from those listed as ordinary topics. An unvisited procedure may run in another game mode or have a separate Windows controller. A fully visited procedure can still have an untested branch combination.

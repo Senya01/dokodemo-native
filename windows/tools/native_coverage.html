@@ -200,6 +200,34 @@ dialog #close {display:block}
   .questions-group:first-child {grid-column:span 2}
   .questions-field {grid-auto-rows:8px}
 }
+#procedures {--part:#4a8fbc;--waiting:#d6a652;--other:#414f60}
+#procedures .description {margin:9px 0}
+#procedure-grid {display:grid;grid-template-columns:1.32fr 1fr 1.03fr 1fr 1fr;gap:6px}
+.program-group {min-width:0;background:var(--panel);padding:8px}
+.program-group h3 {display:flex;flex-wrap:wrap;justify-content:space-between;font-size:13px;gap:1px 5px}
+.program-group p {font:12px/1.5 var(--mono);color:var(--muted);margin:2px 0 7px}
+.program-field {display:grid;grid-template-columns:repeat(auto-fill,minmax(5px,1fr));
+  grid-auto-rows:5px;user-select:none;cursor:crosshair;outline-offset:3px}
+.program-field span {margin:0 1px 1px 0;background:var(--shade)}
+#procedures [data-reach=all] {--shade:var(--green)}
+#procedures [data-reach=some] {--shade:var(--part)}
+#procedures [data-reach=loaded] {--shade:var(--waiting)}
+#procedures [data-reach=outside] {--shade:var(--other)}
+.program-field .chosen {position:relative;box-shadow:0 0 0 1px var(--bg),0 0 0 3px #fff;z-index:1}
+#scope-buttons {display:flex;flex-wrap:wrap;gap:3px;margin:12px 0}
+#scope-buttons button {font-size:13px;line-height:1.5;padding:4px 10px;background:var(--panel);color:var(--muted)}
+#scope-buttons [aria-pressed=true] {background:var(--ink);color:var(--bg);font-weight:600}
+#procedure-current {font-weight:600}
+#procedure-source {font-size:13px;color:var(--muted);line-height:1.55;margin-top:3px}
+@media (max-width:1070px) {
+  #procedure-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .program-group:first-child {grid-column:span 4}
+}
+@media (max-width:685px) {
+  #procedure-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .program-group:first-child {grid-column:span 2}
+  #scope-buttons button,.question-actions .link {min-height:32px}
+}
 </style>
 </head>
 <body id="native-coverage">
@@ -212,7 +240,7 @@ dialog #close {display:block}
 <nav aria-label="Map controls">
   <div class="links">
     <a href="#features">Features</a><a href="#checks">Windows checks</a><a href="#cases">Tests</a>
-    <a id="question-link" href="#questions" hidden>Questions</a><a href="#code">Code</a><a href="#run">Run details</a>
+    <a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a><a href="#code">Code</a><a href="#run">Run details</a>
   </div>
   <div class="tools">
     <input type="search" id="find" aria-label="Find a tile, test or source file" placeholder="Find a tile, test or file" autocomplete="off">
@@ -257,6 +285,31 @@ dialog #close {display:block}
   </div>
   <p id="question-passes"></p>
   <p class="description">A reply counts when the selected procedure returns directly. Each reply can be verified in a different visit. A timeout or another attempt does not count. The totals cover ordinary questions inside list entries. Other prompts, combinations and locations remain separate.</p>
+</section>
+<section id="procedures" aria-labelledby="ph" hidden>
+  <div class="header-line"><h2 id="ph">Companion programs</h2><span id="procedure-total" class="muted"></span></div>
+  <p class="description" id="procedure-help">Each square is a procedure in script order. Color shows how many of its commands ran in ordinary conversations that returned on the first attempt. Select a square or use the arrow keys to inspect it.</p>
+  <div class="legend" aria-label="Commands reached in each procedure">
+    <span><i class="swatch" data-reach="all"></i>All commands</span>
+    <span><i class="swatch" data-reach="some"></i>Some commands</span>
+    <span><i class="swatch" data-reach="loaded"></i>Loaded only</span>
+    <span><i class="swatch" data-reach="outside"></i>Outside the conversation runner</span>
+  </div>
+  <div id="scope-buttons" role="group" aria-label="Procedure selection">
+    <button data-scope="all" aria-pressed="true">All procedures</button>
+    <button data-scope="topics" aria-pressed="false">Ordinary topics</button>
+    <button data-scope="other" aria-pressed="false">Other procedures</button>
+  </div>
+  <div id="procedure-grid"></div>
+  <div class="question-actions">
+    <span id="procedure-current"></span>
+    <button class="link" id="procedure-back">Previous</button>
+    <button class="link" id="procedure-next">Next</button>
+    <button class="link" id="procedure-gap">Find loaded only</button>
+  </div>
+  <p id="procedure-source"></p>
+  <p class="description" id="procedure-notes"></p>
+  <p class="description">Each instruction counts once across Sweep, Revisit and Conditions. Conditions covers calendar changes, local cards and a previous conversation. A full tile can combine visits. Other combinations of branches and other game modes remain open. Separate Windows controllers can implement behavior outside this runner.</p>
 </section>
 <section id="code" aria-labelledby="sh">
   <div class="header-line"><h2 id="sh">Code links</h2><div class="legend code-legend"></div></div>
@@ -371,6 +424,24 @@ dialog #close {display:block}
   const checkId = key => "native-verification-" + key;
   // Two test families share one instruction order. Keep the 48-bit chunks
   // intact until after division. JavaScript bitwise operations truncate to 32 bits.
+  function linkGrid(field,cells,choose) {
+    const current=()=>Number(field.getAttribute("aria-valuenow"))-1;
+    field.onfocus=()=>choose(current());
+    field.onclick=e=>{
+      if(e.target.dataset.index!==undefined) choose(Number(e.target.dataset.index));
+    };
+    field.onkeydown=e=>{
+      const across=getComputedStyle(field).gridTemplateColumns.split(" ").length;
+      const i=current();
+      const positions={Home:0,End:cells.length-1,ArrowLeft:i-1,ArrowRight:i+1,
+        ArrowUp:i-across,ArrowDown:i+across,PageUp:i-10,PageDown:i+10};
+      if(!Object.hasOwn(positions,e.key)) return;
+      e.preventDefault();
+      const next=Math.max(0,Math.min(cells.length-1,positions[e.key]));
+      choose(next);
+      cells[next].node.scrollIntoView({block:"nearest"});
+    };
+  }
   function questionMap() {
     if (!fresh || !run || !v.questions) return;
     const profiles = ["starting words","category lessons","two words per subtype","word traits",
@@ -404,10 +475,8 @@ dialog #close {display:block}
       $("#question-grid").append(group);
       sites+=row.sites; size+=row.size; answers+=row.answers; labels+=row.labels;
       const cells=[];
-      let current=0;
       const choose=(i,mark=true)=>{
         const cell=cells[i], passes=profiles.filter((name,j)=>cell.mask&(1<<j));
-        current=i;
         const text=actor+" · Question "+number(i+1)+" of "+number(row.size)+" · "
           +count(cell.mask?cell.width:0,cell.width)+" replies";
         field.setAttribute("aria-valuenow",i+1);
@@ -435,19 +504,7 @@ dialog #close {display:block}
       }
       choose(0,false);
       if (!first) first=()=>choose(0);
-      field.onfocus=()=>choose(current);
-      field.onclick=e=>{
-        if(e.target.dataset.index!==undefined) choose(Number(e.target.dataset.index));
-      };
-      field.onkeydown=e=>{
-        const across=getComputedStyle(field).gridTemplateColumns.split(" ").length;
-        const positions={Home:0,End:row.size-1,ArrowLeft:current-1,ArrowRight:current+1,
-          ArrowUp:current-across,ArrowDown:current+across,PageUp:current-10,PageDown:current+10};
-        if(!Object.hasOwn(positions,e.key)) return;
-        e.preventDefault();
-        choose(Math.max(0,Math.min(row.size-1,positions[e.key])));
-        chosen.scrollIntoView({block:"nearest"});
-      };
+      linkGrid(field,cells,choose);
     }
     $("#question-total").textContent=count(sites,size)+" questions · "+count(answers,labels)+" replies";
     $("#next-gap").hidden=!gaps.length;
@@ -455,6 +512,99 @@ dialog #close {display:block}
     first();
   }
   questionMap();
+  function programMap() {
+    if (!fresh || !run || !v.programs) return;
+    const number=n=>n.toLocaleString("en-US");
+    const count=(a,b)=>ratio(number(a),number(b));
+    const grid=$("#procedure-grid"), gap=$("#procedure-gap");
+    const controls=document.querySelectorAll("#scope-buttons button");
+    const reports=["No direct dispatch","Sweep","Revisit","Sweep and Revisit",
+      "Conditions","Sweep and Conditions","Revisit and Conditions","All three tests"];
+    const sections=[];
+    for(const actor of Object.keys(v.programs)) {
+      const packed=run.script_coverage[actor], list=[];
+      for(let pos=0;pos<packed.length;pos+=7) {
+        const word=parseInt(packed.slice(pos,pos+7),16);
+        const size=word&1023, hit=(word>>12)&1023, loaded=!!(word&1024);
+        list.push({size,hit,loaded,topic:!!(word&2048),ordinal:list.length+1,source:word>>22,
+          reach:hit===size?"all":hit?"some":loaded?"loaded":"outside"});
+      }
+      sections.push({actor,list});
+    }
+    const display=scope=>{
+      for(const button of controls) button.setAttribute("aria-pressed",button.dataset.scope===scope);
+      grid.replaceChildren();
+      const jumps=[], waiting=[];
+      let selected=-1, nextGap=0, shown=0, loaded=0, commands=0, points=0, visits=0;
+      for(const {actor,list} of sections) {
+        const cells=list.filter(row=>scope==="all" || row.topic===(scope==="topics"));
+        const group=el("div",undefined,"program-group");
+        const field=el("div",undefined,"program-field");
+        const title=el("h3",actor);
+        const reached=cells.filter(c=>c.hit).length;
+        title.append(el("span",count(reached,cells.length),"count"));
+        const subtotal=cells.reduce((a,c)=>a+c.size,0), seen=cells.reduce((a,c)=>a+c.hit,0);
+        commands+=subtotal;
+        points+=seen;
+        shown+=cells.length;
+        loaded+=cells.filter(c=>c.loaded).length;
+        visits+=reached;
+        group.append(title,el("p",count(seen,subtotal)+" cmds"),field);
+        grid.append(group);
+        field.tabIndex=0;
+        field.setAttribute("role","slider");
+        field.setAttribute("aria-label",actor+" procedure");
+        field.setAttribute("aria-valuemin",1);
+        field.setAttribute("aria-valuemax",cells.length);
+        field.setAttribute("aria-describedby","procedure-help");
+        const choose=(i,mark=true)=>{
+          const c=cells[i];
+          const text=actor+" · Procedure "+number(c.ordinal)+" · "+count(c.hit,c.size)+" commands";
+          const source=(c.topic?"Ordinary topic":"Other procedure")+" · "+
+            (c.loaded?"Loaded · "+reports[c.source]:"Outside the conversation runner");
+          field.setAttribute("aria-valuenow",i+1);
+          field.setAttribute("aria-valuetext",text+" · "+source);
+          if(!mark) return;
+          if(selected!==-1) jumps[selected].node.classList.remove("chosen");
+          selected=c.index;
+          c.node.classList.add("chosen");
+          $("#procedure-current").textContent=text;
+          $("#procedure-source").textContent=source;
+          $("#procedure-back").disabled=selected===0;
+          $("#procedure-next").disabled=selected===jumps.length-1;
+        };
+        cells.forEach((c,i)=>{
+          const node=el("span");
+          node.dataset.reach=c.reach;
+          node.dataset.index=i;
+          node.setAttribute("aria-hidden","true");
+          c.node=node;
+          c.index=jumps.length;
+          jumps.push({node,select:()=>choose(i)});
+          if(c.reach==="loaded") waiting.push(c.index);
+          field.append(node);
+        });
+        choose(0,false);
+        linkGrid(field,cells,choose);
+      }
+      $("#procedure-total").textContent=count(points,commands)+" commands reached";
+      $("#procedure-notes").textContent=count(loaded,shown)+" procedures loaded · "
+        +count(visits,shown)+" reached · "+number(waiting.length)+" loaded without a direct visit.";
+      $("#procedure-back").onclick=()=>jumps[Math.max(0,selected-1)].select();
+      $("#procedure-next").onclick=()=>jumps[Math.min(jumps.length-1,selected+1)].select();
+      gap.hidden=!waiting.length;
+      gap.onclick=()=>{
+        const jump=jumps[waiting[nextGap++%waiting.length]];
+        jump.select();
+        jump.node.scrollIntoView({block:"nearest"});
+      };
+      jumps[0].select();
+    };
+    $("#procedures").hidden=$("#program-link").hidden=false;
+    for(const button of controls) button.onclick=()=>display(button.dataset.scope);
+    display("all");
+  }
+  programMap();
   const fileId = path => id("source",codeKey(path));
   const featureId = key => id("feature",key);
   function register(item) {
@@ -758,7 +908,8 @@ dialog #close {display:block}
     $("#matrix").hidden=noActors;
     $("#cases .description").hidden=noActors;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#questions)"))
+    $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#questions):not(#procedures)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

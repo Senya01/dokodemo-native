@@ -439,7 +439,7 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
 
 enum class Profile { initial, categories, pairs, traits, ratings, rated_traits,
                      roles, after_roles, mixed, after_mixed, pending, fifth, after_fifth, evening, after_evening, card,
-                     words, after_words, first_words, calendar, alternate };
+                     words, after_words, first_words, calendar, alternate, conditions };
 
 // Branch only at observed decisions. If requested, also replay any label
 // that currently has a witness only on a retry or on a protected transfer.
@@ -468,9 +468,7 @@ void Exercise(const recovered::PackageView& font,unsigned actor,unsigned rank,
 }
 
 
-// Report only completed labels of a question in the selected entry. A label
-// followed by a retry can be observed without ever ending in a direct return.
-void WriteQuestions(const Counts& counts,unsigned actor,Profile profile) {
+void WriteCommands(const Counts& counts,unsigned actor,Profile profile) {
     // The test wrapper consumes these lines over a pipe. Keep raw positions
     // out of the CTest log and publish only counts joined to the script index.
     const auto& sites=counts.commands_seen;
@@ -482,6 +480,12 @@ void WriteQuestions(const Counts& counts,unsigned actor,Profile profile) {
         for(int shift=28;shift>=0;shift-=4) packed+=hex[(item>>shift)&15];
     }
     std::cout<<"room_trace "<<actor<<' '<<static_cast<unsigned>(profile)<<' '<<packed<<'\n';
+}
+
+// Report only completed labels of a question in the selected entry. A label
+// followed by a retry can be observed without ever ending in a direct return.
+void WriteQuestions(const Counts& counts,unsigned actor,Profile profile) {
+    WriteCommands(counts,actor,profile);
     std::cout<<"room_questions actor="<<actor<<" profile="<<static_cast<unsigned>(profile);
     auto label=counts.choices[0].begin();
     unsigned direct=0;
