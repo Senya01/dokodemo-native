@@ -766,7 +766,7 @@ def visitor_measurements(name, output):
          "Name conflict ", "Visitor retry ", "Restored guest ", "Verified actor ",
          "Visitor list ", "Sparse visitor list ", "Second visit ", "Guest question ",
          "Loaded visitor question ", "Guest report ", "Follow-up visit ", "Frequent guest ",
-         "Guest template ", "Guest reply ", "Guest comparison ")))
+         "Guest template ", "Guest reply ", "Guest comparison ", "Guest confirm ")))
     for visit, count in enumerate((4, 1)):
         if visit:
             wait = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
@@ -783,6 +783,8 @@ def visitor_measurements(name, output):
         first = re.fullmatch(rf"First visitor actor {actor} reply {reply} choices {count} lines ([1-9]\d*) "
                              r"mentions ([1-9]\d*) updates 1 resumed (\d+) contacts 1 ASC [1-9]\d*", next(log, ""))
         require(first and 3600 < int(first[3]) < 6000, f"Missing completed {reply} answer in {name}")
+        require(next(log, "") == f"Guest confirm actor {actor} reply {reply} delay 1 count 1 volume 128",
+                f"Missing or repeated visitor confirmation for {reply} in {name}")
         lines += int(first[1])
         mentions += int(first[2])
         waiting += int(first[3])
@@ -812,6 +814,7 @@ def visitor_measurements(name, output):
     free = re.fullmatch(rf"First visitor actor {actor} reply automatic choices 7 lines ([1-9]\d*) "
                         r"mentions ([1-9]\d*) updates 1 resumed (\d+) contacts 1 ASC [1-9]\d*", next(log, ""))
     require(free and 0 < int(free[2]) <= int(free[1]) and 3600 < int(free[3]) < 6000 and
+            next(log, "") == f"Guest confirm actor {actor} reply automatic delay 1 count 1 volume 128" and
             next(log, "") == f"Verified actor {actor} asked a guest without a pending question",
             f"Missing completed automatic guest question in {name}")
     require(next(log, "") == f"Loaded visitor question actor {actor} row 601 mask {flag} category {category} prepared 0 recorded 1",
@@ -860,6 +863,7 @@ def visitor_measurements(name, output):
             f"Missing independent guest comparison saves in {name}")
     require(next(log, None) is None, f"Unexpected extra visitor event in {name}")
     return {"registrations": 4, "birthday_dates": 1, "other_replies": 2, "visitor_choices": 31,
+            "visitor_confirms": 4, "visitor_delay": 1, "visitor_gain": 128,
             "visitor_lines": lines+int(free[1]), "name_mentions": mentions+int(free[2]),
             "resumed_ticks": waiting+int(free[3]), "automatic_questions": 1, "guest_question_mask": flag,
             "counted_contacts": 15, "name_retries": 3, "unchanged_cards_after_retry": 300,

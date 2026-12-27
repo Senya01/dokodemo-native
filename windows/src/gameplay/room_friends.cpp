@@ -19,7 +19,9 @@ void RoomTalkState::InterruptIntroduction() {
     if(!ordinary_ || !friends_introduction_ || !blocks_.empty() ||
        (!callers_.empty() && callers_.front().resume!=route.dispatcher+0x294))
         throw std::logic_error("No introduction action to interrupt");
-    // Event (12,5) at 8DA78 changes the controller and raises an unwind.
+    // Event (12,5) calls 8D4CC(2,0). At this stage the call skips the
+    // action reset, but still sends the GAME73 cue at 8D507 before unwinding.
+    scheduled_sound_=RoomSound{5,0,4,128,true};
     // Only the active wait and its local action can own this call chain.
     callers_.clear(); locals_.clear(); stack_.clear(); result_={};
     actor_wait_=false; delay_=script_deadline_=0;

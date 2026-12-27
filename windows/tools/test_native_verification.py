@@ -68,6 +68,7 @@ class JournalTests(unittest.TestCase):
         for reply, count in (("already", 7), ("date", 10), ("private", 7)):
             lines += [f"First visitor actor 0 reply {reply} choices {count} lines 20 mentions 5 "
                       "updates 1 resumed 3672 contacts 1 ASC 408",
+                      f"Guest confirm actor 0 reply {reply} delay 1 count 1 volume 128",
                       "Name conflict actor 0 row 601 editor 390 messages 2 referrals 1 reopened 494",
                       "Visitor retry actor 0 choices 2 owner mentions 2 ASC 371",
                       "Restored guest actor 0 unchanged cards 100",
@@ -82,6 +83,7 @@ class JournalTests(unittest.TestCase):
                           "Verified actor 0 met the same guest twice from the date save"]
         lines += ["Guest question actor 0 row 601 mask 8 category 16384 prepared 0 recorded 1",
                   "First visitor actor 0 reply automatic choices 7 lines 21 mentions 5 updates 1 resumed 3653 contacts 1 ASC 371",
+                  "Guest confirm actor 0 reply automatic delay 1 count 1 volume 128",
                   "Verified actor 0 asked a guest without a pending question",
                   "Loaded visitor question actor 0 row 601 mask 8 category 16384 prepared 0 recorded 1",
                   "Guest report actor 0 row 601 flags 3364 to 292 messages 17 answers 4 cleared 7 contacts 2 save 1",
@@ -123,6 +125,13 @@ class JournalTests(unittest.TestCase):
         self.assertEqual((result["fourth_category"], result["fourth_answers"]), (524288, 3))
         self.assertEqual((result["list_cancellations"], result["unchanged_cards_after_cancel"]), (1, 100))
         self.assertEqual((result["retry_restarts"], result["unchanged_cards_after_retry"]), (3, 300))
+        self.assertEqual((result["visitor_confirms"], result["visitor_delay"], result["visitor_gain"]), (4, 1, 128))
+        confirm = "Guest confirm actor 0 reply automatic delay 1 count 1 volume 128"
+        for text in ("", confirm + "\n" + confirm, confirm.replace("automatic", "private"),
+                     confirm.replace("delay 1", "delay 0"), confirm.replace("volume 128", "volume 0"),
+                     confirm.replace("actor 0", "actor 1"), confirm.replace("count 1", "count 2")):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                measurements(name, "\n".join(lines).replace(confirm, text))
         for old, new in (("actor 0", "actor 1"), ("prepared 1", "prepared 0"), (lines[0], ""),
                          ("idle 15", "idle 14"), ("already", "private"), ("date choices 10", "date choices 7"),
                          ("mentions 5", "mentions 0"), ("lines 20", "lines 0"), ("updates 1", "updates 2"),

@@ -965,3 +965,17 @@ and two successive depths. They cover 192 additive and 128 source-over
 fragments, 32 control depth writes and 416 rejected fragments. Every
 additive material in the sample has the depth mask set. Reverse subtraction,
 all object registration offsets and exact GE rounding remain unverified.
+
+## Interrupting a visitor introduction
+
+Calling a companion during a guest introduction follows its own wait and
+unwind. The event skips the action reset but still requests effect 5/0/4
+through GAME73. The ordinary room contact and this event each have their
+own admission point.
+
+The visitor checks hold Circle for the delivery update, then release it.
+All five companions must request exactly one confirmation on the following
+update at source volume 128, with effects gain enabled. The mixer must
+accept the request without occupying a character voice. Each actor has
+three answers to a prepared question and a fourth visit with no question
+prepared. The test uses the null output only.

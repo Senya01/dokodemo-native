@@ -121,12 +121,33 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
     menu.push_back({2,1,"\x82\xa8\x82\xb5\x82\xa6\x82\xc8\x82\xa2"});
     menu.push_back({2,1,"\x83\x6f\x83\x43\x83\x6f\x83\x43"});
     unsigned waiting=0,press=0,editor=0,last=0;
+    unsigned press_frame=0,confirm_delay=0,confirms=0,confirm_volume=0;
     unsigned asked=0,lines=0,mentions=0,updates=0,resumed=0;
     bool complete=false,visible=false;
     for(unsigned tick=1;tick<=12000;++tick) {
         const auto view=run.room.conversation_snapshot();
         if(view.boundary_pc) throw std::runtime_error("Visitor stopped at "+std::to_string(view.boundary_pc));
         Require(view.serial==next && view.argument==2,"Visitor lost the room controller");
+        if(press && !editor) {
+            // Read the effects from the completed update before Step clears them.
+            // Event (12,5) posts on the press. On the next update 8DA7B calls
+            // 8D4CC(2,0), reaching the scaled GAME73 confirmation at 8D507.
+            const auto delay=run.frames-press_frame;
+            for(const auto& cue:run.room.requested_effects()) {
+                if(cue.bank!=5 || cue.group!=0 || cue.sequence!=4) continue;
+                Require(delay==1 && !confirms && cue.scaled && cue.volume==128,
+                        "Wrong or repeated visitor confirmation");
+                Require(dokodemo::audio::Win32Player::UsesNullOutput(),"Visitor confirmation needs null output");
+                TitleEffects effects(game/"assets/audio");
+                effects.SetVolumeSetting(unsigned(run.room.options_snapshot().values[1]));
+                Require(effects.Play(cue) && effects.Error().empty() && !effects.CharacterVoicePlaying(),
+                        "Visitor confirmation was rejected or used the character voice");
+                ++confirms;
+                confirm_delay=delay;
+                confirm_volume=cue.volume;
+            }
+            Require(confirms==(delay?1u:0u),"Missing visitor confirmation on the update after Circle");
+        }
         for(const auto& event:run.room.departure_events())
             if(std::string_view(event.name)=="visitor-contact") {
                 Require(asked==menu.size() && !updates,"Unexpected visitor count update");
@@ -151,6 +172,7 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
             if(++waiting==12) {
                 press=tick;
                 run.Step(0x2000);
+                press_frame=run.frames;
                 continue;
             }
         }
@@ -181,9 +203,10 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
             complete=true;
             break;
         }
-        run.Step();
+        // Hold Circle through delivery, then release during the approach.
+        run.Step(press && run.frames==press_frame ? 0x2000u : 0u);
     }
-    Require(complete && visible && press && editor>press && asked==menu.size() && lines && mentions &&
+    Require(complete && visible && press && editor>press+2 && confirms==1 && asked==menu.size() && lines && mentions &&
             updates==1 && resumed>3600 && !run.room.conversation_snapshot().introduction_title,
             "Visitor did not finish, resume the invitation or close the menu");
     run.Until([&]{
@@ -205,6 +228,8 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
     std::cout<<"First visitor actor "<<actor<<" reply "<<mode<<" choices "<<asked<<" lines "<<lines
              <<" mentions "<<mentions<<" updates "<<updates<<" resumed "<<resumed<<" contacts 1 ASC "
              <<command<<std::endl;
+    std::cout<<"Guest confirm actor "<<actor<<" reply "<<mode<<" delay "<<confirm_delay
+             <<" count "<<confirms<<" volume "<<confirm_volume<<'\n';
     return 0;
 }
 
