@@ -305,6 +305,34 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_scene_layers_bind_every_period_and_each_depth_class(self):
+        rows = []
+        for season in range(7):
+            for period, variant in ((5, 0), (0, 0), (1, 1), (2, 1), (3, 2), (4, 0)):
+                for place in range(20):
+                    resource = (30 + place*3 + variant) if place else 0
+                    holes = int(place in (0, 7, 19))
+                    partial = int(place not in (0, 5))
+                    far = int(place in (1, 15) and variant == 1)
+                    rows.append(f"Layer scene {place} season {season} period {period} resource {resource}"
+                                f" solid {130560-holes-partial} partial {partial} empty {holes}"
+                                f" blocked {130560-holes} far {far}")
+        name, log = "game-scene-layers", "\n".join(rows)
+        metrics = measurements(name, log)
+        self.assertEqual((metrics["frames"], metrics["mixed_frames"], metrics["partial_pixels"],
+                          metrics["empty_pixels"], metrics["far_pixels"]), (840, 756, 756, 126, 28))
+        for bad in (rows[1:], rows[:-1], [*rows, rows[-1]], [*rows[1:3], rows[0], *rows[3:]]):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(bad))
+        for src, dst in (("season 6", "season 5"), ("period 1", "period 0"),
+                         ("resource 88", "resource 87"), ("blocked 130559", "blocked 130560"),
+                         ("far 1", "far 0"), ("far 0", "far 1"),
+                         ("solid 130559 partial 1", "solid 130560 partial 0"),
+                         ("solid 130559 partial 0 empty 1 blocked 130559",
+                          "solid 130560 partial 0 empty 0 blocked 130560")):
+            with self.subTest(field=src), self.assertRaises(ValueError):
+                measurements(name, log.replace(src, dst, 1))
+
     def test_motion_curves_bind_each_bank_and_hold_count(self):
         rows = [
             ("home", 1, 81, 684, 541, 21, 248, 56),

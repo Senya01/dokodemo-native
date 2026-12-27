@@ -998,6 +998,37 @@ def destination_object_measurements(output):
 
 
 
+def layer_measurements(output):
+    rows = iter(s for s in output.splitlines() if s.startswith("Layer scene "))
+    frames = solid = blended = empty = clipped = blocked = mixed = 0
+    variants = (0, 0, 1, 1, 2, 0)
+    for season in range(7):
+        for period, variant in zip((5, 0, 1, 2, 3, 4), variants):
+            for place in range(20):
+                resource = 30 + 3*place + variant if place else 0
+                label = f"Layer scene {place} season {season} period {period} resource {resource}"
+                match = re.fullmatch(label + r" solid (\d+) partial (\d+) empty (\d+) blocked (\d+) far (\d+)",
+                                     next(rows, ""))
+                require(match, f"Missing or reordered frame at {label}")
+                opaque, partial, holes, guard, far = map(int, match.groups())
+                require(opaque > 0 and opaque + partial == guard and guard + holes == 480*272 and
+                        far <= guard, f"Inconsistent depth or coverage at {label}")
+                require(bool(far) == (place in (1, 15) and variant == 1), f"Wrong far-plane coverage at {label}")
+                require(bool(holes) == (place in (0, 7, 19)), f"Wrong empty surface at {label}")
+                require(partial or place in (0, 5), f"Missing translucent surfaces at {label}")
+                frames += 1
+                solid += opaque
+                blended += partial
+                mixed += int(partial > 0)
+                empty += holes
+                blocked += guard
+                clipped += far
+    require(not next(rows, None), "Unexpected extra render frame")
+    return {"scenes": 20, "frames": frames, "periods": 6, "season_tracks": 7, "mixed_frames": mixed,
+            "opaque_pixels": solid, "partial_pixels": blended, "empty_pixels": empty,
+            "occluded_pixels": blocked, "far_pixels": clipped}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-room-actor":
@@ -1007,6 +1038,8 @@ def measurements(name, output):
         require(rows == [*corner, done, *corner, "Command 539 stopped at 2600,2300", done],
                 "Missing obstacle detour at the corner or after the following activity")
         return {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539}
+    if name == "game-scene-layers":
+        return layer_measurements(output)
     if name == "game-destination-signs":
         return destination_sign_measurements(output)
     if name == "game-destination-shadows":

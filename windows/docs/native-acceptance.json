@@ -178,7 +178,23 @@
             "gfx-destinations"
           ],
           "expect": "Compare frames or numeric invariants across active scenes, periods, materials, transparency, shadows, occlusion and animation boundaries.",
-          "gap": "Home and all 57 travel resources have shadow checks. Material blending, transparent overlap and animation boundaries still need a cross-scene check."
+          "tests": [
+            "game-scene-layers",
+            "game-room-curves",
+            "game-mesh-overlap",
+            "game-destination-shadows",
+            "game-destination-objects",
+            "game-destination-seasons"
+          ],
+          "requires": [
+            "framebuffer",
+            "world-light",
+            "actor-motion",
+            "camera",
+            "motion-fx",
+            "destination-media",
+            "clock-scheduler"
+          ]
         }
       ]
     },

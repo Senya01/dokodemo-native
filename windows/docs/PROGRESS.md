@@ -7,7 +7,7 @@ The current inventory has **67 basic entries and one exact entry**. The exact en
 | Core play | Native startup, character selection, room activities, ordinary contacts, language lessons, inventory, notebooks, options and diary |
 | Character stories | First-day entry for all five, Toro's linked ordinary and extended endings, and focused endings for the other Pokepi, and re-adoption with preserved vocabulary |
 | Persistence | Protected Windows save and resume, natural day-one to day-two transition and another cold load. The original game also loaded a Windows-created first-day slot in an isolated test |
-| Travel | All 15 destinations in Toro's ordinary menu reached the destination and returned. The component renderer exercised 54 scene registrations |
+| Travel | All 15 destinations in Toro's ordinary menu reached the destination and returned. The component renderer covers 54 destination variants and three rooftop variants |
 | Alternate outings | Robo, Usagi, Inu and Kaeru use their own destination lists, learned-word conditions and period masks |
 | Local meetings | Independent Windows processes exercised discovery, visit cancellation, card and gift exchange, and shiritori on loopback |
 | Platform | Native rendering and audio, keyboard input, XInput mapping and recovery, and software suspend and resume checks |
@@ -74,6 +74,14 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 ```
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
+
+## Scene layers
+
+Run `game-scene-layers` on a Release build with the game media. It draws home and all 19 travel scenes through the software renderer. Six periods and seven seasonal lighting tracks give 840 samples. The companion varies across the samples.
+
+Each frame is drawn over black, white and a patterned surface. The two endpoints separate empty pixels, opaque coverage and partial transmission, including objects at the far depth value of zero. The test checks the response to the patterned background within two levels per channel. A nearer depth buffer must block every covered pixel. The test also checks alpha, row padding, the other framebuffer and the order of the scene resources.
+
+The render requirement combines this check with animation, overlap, shadow, actor and camera checks. It measures the supplied model and material combinations in software. It makes no claim of pixel identity for arbitrary poses, camera paths or graphics hardware.
 
 ## Animation curves
 
