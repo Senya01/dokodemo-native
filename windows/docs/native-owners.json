@@ -120,6 +120,17 @@
     "metric": "stored",
     "minimum": 201
   },
+  "GAME33": {
+    "title": "Reposition a placed gift",
+    "scope": "For two gifts at the same spot the existing model moves along its original attachment. Twelve ordered pairs compare the saved handle and the redraw.",
+    "source": "src/gameplay/room_scene_models.cpp",
+    "function": "RoomSceneModels::RegisterGift",
+    "expression": "slots_[index].gift.Move(Value(inventory.PlacementWord(slot,9)));",
+    "test": "game-gift-catalogue",
+    "program": "post-profile-tests.exe",
+    "metric": "moved_gifts",
+    "minimum": 12
+  },
   "GAME35": {
     "title": "Restore the inventory",
     "scope": "The inventory reads the ten fields of each slot before mounting the live models. Each catalogue placement goes through the save and restore path.",
