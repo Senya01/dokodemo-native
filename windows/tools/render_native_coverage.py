@@ -17,6 +17,66 @@ PLACEHOLDER = "__NATIVE_COVERAGE_DATA__"
 RUN = ROOT / "docs/native-run.json"
 
 
+def unpack_questions(stats, stem, count, bits):
+    """Counters are chunks of 48 bits. The last chunk may include zero padding."""
+    per_word = 48 // bits
+    n = (count + per_word - 1) // per_word
+    prefix = stem + "_cells_"
+    keys = [prefix + str(i) for i in range(n)]
+    if {k for k in stats if k.startswith(prefix)} != set(keys):
+        raise ValueError(f"Incomplete {stem} identifiers")
+    cells = []
+    for key in keys:
+        left = min(per_word, count - len(cells))
+        value = stats[key]
+        if type(value) is not int or not 0 <= value < 1 << (left * bits):
+            raise ValueError(f"Bad {stem} padding")
+        cells.extend((value >> (bits * i)) & ((1 << bits) - 1) for i in range(left))
+    return cells
+
+
+def question_union(first, later):
+    """Count each question and each of its labels just once in a single run."""
+    size = first["ask_sites_total"]
+    if not 0 < size < 4096:
+        raise ValueError("Invalid question denominator")
+    cold = unpack_questions(first, "question", size, 8)
+    repeat = unpack_questions(later, "revisit", size, 24)
+    seen = []
+    widths = []
+    for base, extra in zip(cold, repeat):
+        width = extra >> 18 & 31
+        if not width or (base and not 64 < base < 128) or bool(extra & 0x3ffff) != bool(extra >> 23):
+            raise ValueError("Incomplete direct question outcomes")
+        seen.append((base & 63) | (extra & 0x3ffff) << 6)
+        widths.append(width)
+    total = sum(widths)
+    if first["ask_edges_total"] != total:
+        raise ValueError("Label counts disagree across passes")
+    for record, mask in ((first, 63), (later, 0xffffc0)):
+        rows = [n for n, value in zip(widths, seen) if value & mask]
+        if (len(rows), sum(rows)) != (record["direct_questions"], record["direct_answers"]):
+            raise ValueError("Question order disagrees with direct answer counts")
+    active = [n for n, value in zip(widths, seen) if value]
+    return {"size": size, "labels": total, "sites": len(active), "answers": sum(active),
+            "initial": sum(bool(value & 1) for value in seen),
+            "first_six": first["direct_questions"], "revisit": later["direct_questions"]}
+
+
+def conversation_results(status):
+    if status["stale"] or not status["run"]:
+        return None
+    tests = status["run"]["tests"]
+    results = {}
+    for actor in ("Toro", "Robo", "Usagi", "Inu", "Kaeru"):
+        records = [tests.get(f"game-{actor.lower()}-roster-{mode}") for mode in ("sweep", "revisit")]
+        if not all(r and r["state"] == "passed" and "room-talk-state-tests.exe" in r["programs"]
+                   for r in records):
+            return None
+        results[actor] = question_union(*(r["observations"] for r in records))
+    return results
+
+
 def case_layout(tests):
     columns = [
         ("Talk", "resume-talk"), ("Lesson", "resume-lesson"), ("Types", "lesson-categories"),
@@ -25,7 +85,7 @@ def case_layout(tests):
         ("Series", "room-continuity"), ("Diary", "diary-evening"), ("Dates", "catalog"), ("Rumor", "rumors"),
         ("Night", "room-night"), ("Wake", "room-wake"), ("Invites", "room-invitations"),
         ("Letters", "room-letters"), ("Ending", "ending"), ("Answers", "answers"), ("Sweep", "roster-sweep"),
-        ("Replies", "invitation-answers"), ("Dreams", "sleep-replies"), ("Trip", "home-offers"),
+        ("Revisit", "roster-revisit"), ("Replies", "invitation-answers"), ("Dreams", "sleep-replies"), ("Trip", "home-offers"),
         ("Gift", "outing-gifts"), ("Unlock", "earned-trips"), ("Visit", "place-revisits"),
         ("Tour", "trip-series"), ("Known", "familiar-trips"), ("Hours", "travel-periods"),
         ("Jobs", "scene-jobs"),
@@ -188,6 +248,7 @@ def build(boot=None, record=RUN, local=None):
     run = load_json(record) if record.is_file() else None
     status = verification(ROOT, {"groups": data["groups"]}, plan, run, local)
     status["layout"] = case_layout(status["tests"])
+    status["questions"] = conversation_results(status)
     data["verification"] = status
     passed, checks_total = acceptance_counts(status)
     owners = load_json(ROOT / "docs/native-owners.json")

@@ -84,6 +84,128 @@ struct History {
     }
 };
 
+// Track conversation variants on residents with prior lessons and real history.
+// Copies can branch only between contacts, while no VM frame is live.
+using Profile = roster_sweep::Profile;
+
+enum class Replies { standard, last_first, second, speech, teach, teach_other };
+
+void CheckRun(unsigned actor,Profile stage,unsigned roots,const roster_sweep::Counts& results) {
+    const auto& c=results;
+    Check(c.errors==0 && !c.sampled_out && !c.unstarted && !c.unreached && c.timeouts==c.menus &&
+          c.trials==c.direct+c.retried+c.refused+c.recovered && ((!roots && !c.trials) || (roots && c.trials>=roots)),
+          "Incomplete contact replay");
+    std::cout<<"room_repeat actor="<<actor<<" profile="<<static_cast<unsigned>(stage)<<" roots="<<roots
+             <<" paths="<<c.trials<<" direct="<<c.direct<<" retry="<<c.retried<<" refused="<<c.refused
+             <<" recover="<<c.recovered<<" menus="<<c.menus<<" labels="<<c.labels
+             <<" deadlines="<<c.timeouts<<" choices="<<c.planned<<std::endl;
+    roster_sweep::WriteQuestions(c,actor,stage);
+}
+
+// Selectors skip the last 100 topics, including declined attempts. Observe an
+// entry once before the pass and once after it first leaves this live ring.
+struct Revisit {
+    const std::set<unsigned> selected;
+    const Replies policy;
+    const std::optional<Profile> initial;
+    const Profile returning;
+    const bool follow;
+    std::set<unsigned> seen;
+    roster_sweep::Counts counts,queued;
+    unsigned followups{},polls{},max_depth{};
+
+    bool Teaching() const { return policy==Replies::teach || policy==Replies::teach_other; }
+
+    bool Entering(unsigned draws,unsigned count) const {
+        return Teaching() && draws && selected.count((draws-1)%count);
+    }
+
+    unsigned Answer(const gameplay::RoomTalkState& talk,bool first,unsigned choices,unsigned draws,unsigned count) const {
+        if(Teaching() && !Entering(draws,count)) return choices>2 ? 2u : 0u;
+        switch(policy) {
+        case Replies::teach: return 0u;
+        case Replies::teach_other: {
+            // The first reply can change the next conversation even after
+            // eviction from the selector. Leave the lesson prompts enabled.
+            const auto pc=talk_sweep::Observe(talk).resume;
+            return unsigned(pc==0x14ee8 || pc==0x1459e);
+        }
+        case Replies::standard: return first ? 0u : choices-1;
+        case Replies::last_first: return first ? choices-1 : 0u;
+        case Replies::second: return choices>1 ? 1u : 0u;
+        case Replies::speech:
+            // Choose a new suffix, accept the first preset and confirm it.
+            return talk_sweep::Observe(talk).resume==0x56d13u ? 1u : 0u;
+        }
+        throw std::logic_error("Unknown contact reply policy");
+    }
+
+    void Probe(const recovered::PackageView& font,unsigned actor,const History& history,
+               const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& body,
+               recovered::RngNativeOwner& rng) {
+        const auto start=history.draws;
+        if(!start && !initial) return;
+        if(start && (start<=history.ring.size() || seen.size()==selected.size())) return;
+        auto excluded=[&](unsigned entry) {
+            return std::find(history.ring.begin(),history.ring.end(),entry)!=history.ring.end();
+        };
+        for(unsigned index:selected) {
+            if(seen.count(index) || (start && start<=index+history.ring.size())) continue;
+            const auto entry=history.entries.at(index);
+            Check(!excluded(entry),"A topic is still on the exclusion list");
+            unsigned rank=0;
+            for(unsigned k=0;k<index;++k) if(!excluded(history.entries[k])) ++rank;
+            const auto& current=talk.fallback_list();
+            auto snapshot=current;
+            const auto target=snapshot.Consume(rank);
+            Check((target|0x70000000u)==entry,"Revisit selected a different procedure");
+            if(start && policy==Replies::speech && index==14) {
+                const auto speech=talk_sweep::ReadSpeech(talk);
+                Check(!speech.nil && speech.suffix!=speech.pool.at(0),"Unchanged suffix on second question");
+            }
+            roster_sweep::DelayedVisit next;
+            roster_sweep::Exercise(font,actor,rank,talk,body,current,target,counts,true,
+                                   follow ? &next : nullptr,0,Teaching());
+            // A learned word can queue this same topic for another contact.
+            // Continue only from the actual lesson's state and queue outcome.
+            for(unsigned depth=1;next.talk;++depth) {
+                Check(depth<=4,"Unexpected number of consecutive lessons");
+                std::optional<unsigned> chosen;
+                for(unsigned attempt=0;!chosen && attempt<500;++attempt) {
+                    chosen=next.queue.Pop(rng);
+                    ++polls;
+                }
+                Check(chosen && *chosen==target,"The original contact did not return from its queue");
+                roster_sweep::DelayedVisit future;
+                roster_sweep::Exercise(font,actor,rank,*next.talk,*next.actor,next.talk->fallback_list(),
+                                       *chosen,queued,true,&future,depth);
+                ++followups;
+                max_depth=std::max(max_depth,depth);
+                next=std::move(future);
+            }
+            Check(seen.insert(index).second,"Duplicated revisited entry");
+            history.CheckState(talk.fallback_list());
+        }
+        if(!start) {
+            Check(seen==selected,"Missing initial contact");
+            CheckRun(actor,*initial,unsigned(seen.size()),counts);
+            counts={};
+            seen.clear();
+        }
+    }
+
+    void Finish(unsigned actor) const {
+        Check(seen==selected,"Missing repeat contact");
+        CheckRun(actor,returning,unsigned(seen.size()),counts);
+        if(follow) {
+            Check(followups<=polls && max_depth<=followups,"Invalid pending topic counts");
+            std::cout<<"room_queued actor="<<actor<<" contacts="<<followups<<" polls="<<polls
+                     <<" depth="<<max_depth<<std::endl;
+            CheckRun(actor,Profile::pending,followups,queued);
+        }
+    }
+};
+
 // The standard list, one new lesson and an empty primary filter reach
 // three different word sources after the selector exhausts its tries.
 enum class WordSource { standard, taught, player };
@@ -167,21 +289,54 @@ void ThirdAttempt(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
     history.CheckState(talk.fallback_list());
 }
 
+// Both the initial and the repeated call to list entry 973 read flag 83.
+// Capture what the unmodified room actually stored, before the draw and
+// at the active question. Do not mark the skipped prompt as answered.
+struct SeenBeforeQuestion {
+    unsigned draws{},answers{};
+    static bool Seen(const gameplay::RoomTalkState& talk) {
+        const auto data=talk.ContactHistoryTables();
+        const auto& flags=data.at(1).children.at(0).children;
+        Check(flags.size()==6,"Unexpected ordinary flag array");
+        return (flags.at(83/28).word&(1u<<(83%28)))!=0;
+    }
+    void Draw(const gameplay::RoomTalkState& talk) {
+        Check(Seen(talk)==bool(draws),"Incorrect prior state for ordinary topic 973");
+        ++draws;
+    }
+    void Answer(const gameplay::RoomTalkState& talk) {
+        const auto p=talk_sweep::Observe(talk);
+        if(p.block!=0x1e581) return;
+        Check(Seen(talk) && p.resume==0x1e765 && answers+1==draws,
+              "Flag 83 was not set before the second branch");
+        ++answers;
+    }
+    void Finish() const {
+        Check(draws==2 && answers==2,"Missing first or repeated ordinary topic 973");
+        std::cout<<"room_seen actor=0 rank=973 draws="<<draws<<" replies="<<answers<<" skipped=2"<<std::endl;
+    }
+};
+
 void Verify(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor,
-            gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,const List& roster) {
+            gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,const List& roster,Revisit* revisit=nullptr) {
     History history{roster,Entries(dir,actor,roster.CandidateCount())};
     history.CheckState(talk.fallback_list());
-    for (auto source : {WordSource::standard,WordSource::taught,WordSource::player})
-        ThirdAttempt(talk,body,font,actor,history,source);
+    if(!revisit) {
+        for(auto source:{WordSource::standard,WordSource::taught,WordSource::player})
+            ThirdAttempt(talk,body,font,actor,history,source);
+    }
     recovered::RngNativeOwner rng;
     rng.ApplyInitializerTimeT32(20261221+actor,1,"Ordinary history");
     unsigned conversations=0,answers=0,editors=0,retries=0,messages=0;
     const auto count=roster.CandidateCount();
     const unsigned backup=actor==0 ? 0x2626 : actor==1 ? 0x2627 : 0x263c;
     unsigned after_limit=0,delayed=0,post_delay=0;
+    SeenBeforeQuestion flags;
+    const bool check_flags=revisit && revisit->returning==Profile::alternate;
     try {
         while (history.draws<count*2) {
             const auto start=history.draws;
+            if(revisit) revisit->Probe(font,actor,history,talk,body,rng);
             Check(actor>=2 ? talk.BeginNamedContact() : talk.BeginOrdinaryTopic(talk.named_contact_entry()),
                   "Cannot open the next ordinary contact");
             unsigned last=0,previous=0,delay=0,reply=0;
@@ -191,25 +346,34 @@ void Verify(const std::filesystem::path& dir,const recovered::PackageView& font,
                     throw std::runtime_error("Unhandled conversation procedure "+std::to_string(*stop));
                 Check(tick<20000,"Repeated conversation stopped advancing");
                 if (auto bound=talk.random_requested()) {
-                    if (talk_sweep::Observe(talk).kind==talk_sweep::Kind::roster)
+                    if (talk_sweep::Observe(talk).kind==talk_sweep::Kind::roster) {
+                        if(check_flags && history.draws%count==973) flags.Draw(talk);
                         history.Draw(talk,*bound);
-                    else {
+                    } else {
                         Check(*bound>0,"Empty secondary draw");
                         talk.SupplyRandom(rng.NextC3234()%*bound);
                     }
                 }
                 if (talk.word_entry_requested()) {
                     Check(!talk.visitor_phone_requested(),"Unexpected visitor editor");
-                    talk.FinishWordEntry({},{});
+                    constexpr std::string_view words[]{"\x82\xc9","\x82\xcb","\x82\xcc","\x82\xcd",
+                                                       "\x82\xd0","\x82\xd3","\x82\xd6","\x82\xd9"};
+                    const auto word=revisit && revisit->Entering(history.draws,count) ?
+                                    words[editors%std::size(words)] : std::string_view{};
+                    talk.FinishWordEntry(word,word);
                     ++editors;
                 }
                 unsigned buttons=0;
                 if (talk.answer_interactive() && !previous) {
                     const auto choices=talk.answer_options().size();
                     Check(choices>0,"No options on a visible question");
-                    const auto target=start<count ? 0 : choices-1;
+                    const auto target=revisit ? revisit->Answer(talk,start<count,unsigned(choices),history.draws,count) :
+                                               (start<count ? 0u : unsigned(choices)-1);
                     buttons=talk.answer_cursor()==target ? 0x2000u : 0x40u;
-                    if (buttons==0x2000) ++answers;
+                    if (buttons==0x2000) {
+                        if(check_flags) flags.Answer(talk);
+                        ++answers;
+                    }
                 }
                 if (const auto action=talk.actor_command()) Check(body.Request(*action),"Invalid history action");
                 if (!body.Advance()) throw std::runtime_error(body.error());
@@ -249,6 +413,8 @@ void Verify(const std::filesystem::path& dir,const recovered::PackageView& font,
                  <<std::dec<<" reason="<<e.what()<<std::endl;
         throw;
     }
+    if(check_flags) flags.Finish();
+    if(revisit) revisit->Finish(actor);
     Check(history.draws==conversations+retries && history.expired+100==history.draws &&
           answers && messages && history.restores,"Insufficient ordinary history evidence");
     std::cout<<"room_history actor="<<actor<<" entries="<<count<<" draws="<<history.draws

@@ -1,5 +1,7 @@
 #include "room_arrival_checks.h"
 #include "room_talk_sweep.h"
+#include "gameplay/room_pending_topics.h"
+#include "gameplay/room_inventory.h"
 #include "gameplay/room_conversation_flow.h"
 #include "gameplay/room_solar_time.h"
 #include "room_solar_limits.h"
@@ -16,6 +18,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -26,6 +29,8 @@
 
 using namespace dokodemo;
 
+void PrepareDisclosedCard(const std::filesystem::path&,const recovered::PackageView&,unsigned,
+                          gameplay::RoomTalkState&,gameplay::ColdRoomActor&,gameplay::RoomInventory&);
 void CheckInuAddress(const gameplay::RoomTalkState&,std::string_view);
 void CheckCompanionExchange(const std::filesystem::path&, const recovered::PackageView&,
                             unsigned, gameplay::RoomTalkState&, gameplay::ColdRoomActor&);
@@ -211,10 +216,14 @@ struct SuffixProbe {
     }
 };
 
+struct ReturnedVisit {
+    gameplay::RoomTalkState talk;
+    gameplay::ColdRoomActor body;
+};
 void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
              const recovered::PackageView& font,unsigned species,unsigned count,
              unsigned rank,unsigned selected,Paths& paths,Answers prefix,Counts& counts,
-             const gameplay::RoomEventSelection* visit=nullptr) {
+             const gameplay::RoomEventSelection* visit=nullptr,ReturnedVisit* next=nullptr) {
     ++counts.runs;
     unsigned message=0,lines=0,editors=0,action=0,previous_buttons=0;
     bool first_draw=!paths.catalog,answered=false;
@@ -346,6 +355,12 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
         }
     } catch (const std::exception& failure) {
         outcome=failure.what();
+    }
+    if(next) {
+        Check(paths.catalog && !visit && outcome=="returned",
+              "Catalog entry stopped before the next contact");
+        next->talk=std::move(talk);
+        next->body=std::move(actor);
     }
     if (visit) {
         const unsigned mask=visit->progress_on_success;
@@ -605,10 +620,13 @@ void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRo
 #include "room_talk_sweep_test.inc"
 #include "room_talk_history_test.inc"
 
+enum class TraitPolicy { general, roles, mixed, later };
+
 // Re-teach each spelling through the editor. The game's selector
 // excludes three questions according to the word's relationship flags.
 void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
-                     const recovered::PackageView& font,unsigned actor,unsigned per_group,unsigned groups) {
+                     const recovered::PackageView& font,unsigned actor,unsigned per_group,unsigned groups,
+                     TraitPolicy policy=TraitPolicy::general) {
     constexpr unsigned question[]{0xabe9,0xb6cb,0xab1c,0xb815,0xb4f1};
     const auto& words=talk.vocabulary();
     const auto serial=talk.learned_word_serial();
@@ -620,12 +638,15 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
         const auto category=words.FieldInt(row,7),detail=words.FieldInt(row,8),relation=words.FieldInt(row,12);
         // Keep both polarities among liked and disliked words.
         const unsigned group=i/per_group;
-        const bool positive=group==0 || group==3 || (group==2 && (i%per_group)%2==0);
+        const bool general=group==0 || group==3 || (group==2 && (i%per_group)%2==0);
         const auto eligible=gameplay::RoomWordTraits::Unasked(row,relation,0);
         Check(eligible.size()==19 && !written.empty() && !reading.empty(),"Invalid trait lesson input");
         for(unsigned trait:eligible) {
             // The question script exchanges the labels and their recorded
             // meanings for traits 6 through 12 on disliked words.
+            const bool positive=policy==TraitPolicy::general ? general :
+                (group==0 || group==2) && (policy==TraitPolicy::roles || trait!=9) &&
+                (policy!=TraitPolicy::later || trait!=4);
             const bool reversed=(relation & 0x18)!=0 && trait>=6 && trait<=12;
             const unsigned pick=(positive!=reversed)?1:2;
             const int bit=1<<trait;
@@ -681,6 +702,8 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
     std::cout<<"Trait lessons actor "<<actor<<" subtypes "<<per_group<<" groups "<<groups<<" positive "<<accepted
              <<" negative "<<declined<<" serial "<<serial<<std::endl;
 }
+
+#include "room_talk_revisit_test.inc"
 
 // Each trial runs a copy of the resident. Keep the actual lesson output
 // across sweeps of the same words, resetting to the initial resident for
@@ -835,6 +858,24 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");
+    if(mode=="revisit") {
+        if(species==0) {
+            profile.gender=1;
+            gameplay::RoomTalkState other;
+            gameplay::ColdRoomActor body;
+            initialize(other,body,2,12);
+            profile.gender=0;
+            Check(other.vocabulary().FieldInt(600,9)==1 && base.vocabulary().FieldInt(600,9)==2,
+                  "Alternate resident did not receive the other player profile");
+            roster_history::Revisit visit{{966,985,1048,1050},roster_history::Replies::teach_other,
+                                          std::nullopt,roster_sweep::Profile::alternate,false};
+            roster_history::Verify(dir,font,species,other,body,roster,&visit);
+            for(unsigned pc:{0x2006eu,0x200c7u})
+                for(unsigned answer:{1u,2u})
+                    Check(visit.counts.direct_answers.count({pc,answer}),"Missing reply on the other profile");
+        }
+        return RevisitProfiles(dir,font,species,base,base_actor,roster);
+    }
     if(mode=="history") return roster_history::Verify(dir,font,species,base,base_actor,roster);
     if(mode=="sweep") {
         SweepProfiles(font,species,base,base_actor,roster);

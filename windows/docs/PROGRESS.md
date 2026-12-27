@@ -1875,3 +1875,23 @@ Each companion learns two words for each of 81 distinct category and subtype com
 ## Answer history across six dictionaries
 
 Three further sweeps use traits taught by repeating a lesson, five distinct preferences for each of the 81 learned subtypes, and both together. The game reverses seven pairs of replies for disliked words. Lessons follow that order and check which property changed. The new sweeps add 118, 46 and 4 questions. Across the six dictionaries, all labels of 2,983 of 3,088 questions led to a direct return on at least one path. That covers 6,333 of 6,559 response edges. A second attempt at one Usagi answer follows an accepted word instead of a timeout. The two protected transfers after a skipped entry are still counted separately. The test reads the original question positions and label counts from the local game and publishes only status bits by companion and ordinal. Changes of location, earlier conversations and other vocabulary states can expose different questions.
+
+## Questions on a return visit
+
+The five Revisit tests follow 528,716 paths with additional word roles and 73,076 focused replays. They keep each resident through two passes of the ordinary list, draw from the live history and resume 40 pending contacts after lessons. A second word can be supplied within the same contact. Separate cases use a later date, an evening speech change, an interview that discloses two fields, the other player profile and two sets of 20 first-day callbacks. These comparisons add 104 question sites and 224 reply choices to the six dictionary tests. In all, 3,087 of 3,088 questions and 6,557 of 6,559 labels have a witnessed direct return. The skipped question in Toro entry 973 remains in the total. The checks do not enumerate every conversation or combination of game states.
+
+### Ordinary question counts by companion
+
+| Companion | Asked at least once | Labels with a direct return |
+| --- | ---: | ---: |
+| Toro | 1,200 / 1,201 | 2,424 / 2,426 |
+| Robo | 532 / 532 | 1,228 / 1,228 |
+| Usagi | 512 / 512 | 1,119 / 1,119 |
+| Inu | 377 / 377 | 808 / 808 |
+| Kaeru | 466 / 466 | 978 / 978 |
+
+Each row counts questions inside ordinary entry procedures, in original list order. Helper prompts and timeouts do not add labels. Distinct visits to the same instruction count once. A direct answer means that selecting the label returned through its own procedure before another fallback attempt. For the joined totals the two suites must belong to the same current run.
+
+In Toro entry 973 (zero-based), the call at 1E58C tests flag 83 and sets it if clear. The next check at 1E597 therefore takes the branch at 1E59D. On both visits the first live question was 1E765. The test read flag 83 as clear before the first selection and set before the second. It was set at both questions. The two labels at 1E5E3 have no recorded direct answer.
+
+Run `ctest -C Release -R "^game-(toro|robo|usagi|inu|kaeru)-roster-(sweep|revisit)$" --output-on-failure` in the configured headless test build. The report uses counts, per-question flags and a numeric receipt digest. Script text, addresses from the personal dictionary and player entries stay local.

@@ -1,0 +1,199 @@
+// Follow group-one callbacks into the same resident's ordinary list.
+// The two questions write different bits of the player row. A refusal
+// in the catalog must not be interpreted as a selected ordinary root.
+void AfterRoboCalendar(const std::filesystem::path& dir,const recovered::PackageView& font,
+                       const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
+                       const gameplay::RoomFallbackList& roster) {
+    constexpr unsigned actor=1;
+    roster_sweep::Counts calls;
+    unsigned tested=0;
+    for(bool second:{false,true}) {
+        gameplay::RoomTopicTable table;
+        std::string error;
+        if(!table.Load(dir,gameplay::RoomTopicTable::Actor::robo,0,error))
+            throw std::runtime_error(error);
+        recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(20261221+actor,1,"Robo first day topics");
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,base_actor});
+        std::set<unsigned> selected;
+        Counts log;
+        for(unsigned n=0;n<21;++n) {
+            const auto next=table.Select(1,false,rng);
+            if(!next.topic_pc) break;
+            const auto pc=*next.topic_pc;
+            Check(next.selected_row && selected.insert(pc).second,"Catalog callback repeated");
+            Answers prefix;
+            if(pc==0x1258d) prefix={unsigned(second)};
+            if(pc==0x12630) prefix={second ? 0u : 2u};
+            Paths paths{Draws::zero,false,true};
+            RunPath(state->talk,state->body,font,actor,0,*next.selected_row,pc,paths,prefix,log,nullptr,state.get());
+            std::cout<<"room_catalog actor=1 pair="<<unsigned(second)<<" row="<<*next.selected_row
+                     <<" choices="<<log.runs<<" returned="<<log.direct
+                     <<" refused="<<log.refused<<" flags="<<state->talk.vocabulary().FieldInt(600,9)<<std::endl;
+            Check(log.direct+log.refused==log.runs,"Catalog callback did not return");
+        }
+        Check(selected.size()==20 && selected.count(0x1258d) && selected.count(0x12630) &&
+              selected.count(0x6360e),"Missing first day callback");
+        const auto flags=state->talk.vocabulary().FieldInt(600,9);
+        Check((flags&0xf00000)==(second ? 0x600000 : 0x900000),"Wrong player row after catalog");
+        for(unsigned index:{252u,452u,453u,498u}) {
+            auto copy=roster;
+            const auto root=copy.Consume(index);
+            roster_sweep::Exercise(font,actor,index,state->talk,state->body,roster,root,calls,true,nullptr,0,true);
+            ++tested;
+        }
+    }
+    Check(tested==8 && calls.sites[0]==std::set<unsigned>{
+          0x37c5e,0x1c489,0x1c508,0x1c0cc,0x15fc7,0x16020} && calls.direct_answers.size()==14 &&
+          calls.direct==calls.trials,"Missing ordinary answers from the first two catalog choices");
+    roster_history::CheckRun(actor,roster_sweep::Profile::calendar,tested,calls);
+}
+
+// More than one role can share the same primary and secondary word classes.
+// Derive the sequences from real lesson menus and replay them as new words.
+void RevisitProfiles(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor,
+                     const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
+                     const gameplay::RoomFallbackList& roster) {
+    using namespace roster_history;
+    if(actor==1) AfterRoboCalendar(dir,font,base,base_actor,roster);
+    // These are list ordinals for follow-up checks, never alternate entry PCs.
+    // The full roster pass below also visits every other available topic.
+    const std::set<unsigned> selected[] = {
+        {91,106,156,375,378,846,847,966,967,968,969,970,971,972,973,974,985,1048,1049,1050},
+        {2,14,18,26,27,32,33,252,253,266,267,268,273,281,389,398,399,407,410,412,414,452,453,455,464,467,498},
+        {71,145,165,171,296,317,399},
+        {117,132,240},
+        {51,123,138,522,523,526,527,528,529,532,533,534}
+    };
+    TeachingPaths types;
+    WordRoles roles;
+    CheckLessonChoices(base,base_actor,font,actor,&types,nullptr,&roles);
+    Check(roles.size()==101 && types.size()==81,"Unexpected word roles");
+    auto learned=base;
+    auto student=base_actor;
+    unsigned index=0,questions=0;
+    for(unsigned rating:{0u,1u,3u,4u}) for(const auto& [role,steps]:roles) {
+        auto path=steps;
+        path.push_back(rating);
+        const unsigned row=163+index;
+        questions+=capacity_test::Lesson(learned,student,font,index,row,false,path.front()+1,&path);
+        const auto& words=learned.vocabulary();
+        constexpr int feeling[]{4,2,0,8,16};
+        Check(std::tuple{words.FieldInt(row,7),words.FieldInt(row,8),words.FieldInt(row,9)}==role &&
+              (words.FieldInt(row,12)&0x1e)==feeling[rating],"Learned word role or feeling changed");
+        ++index;
+    }
+    Check(index==404 && questions==2102,"Missing answers during role lessons");
+    std::cout<<"Learned roles actor "<<actor<<" recipes "<<roles.size()<<" lessons "<<index<<" answers "<<questions<<std::endl;
+    {
+        auto talk=learned;
+        auto body=student;
+        RepeatForTraits(talk,body,font,actor,101,4,TraitPolicy::roles);
+        roster_sweep::Verify(font,actor,talk,body,roster,{},Profile::roles);
+        Revisit run{selected[actor],Replies::standard,std::nullopt,Profile::after_roles,false};
+        Verify(dir,font,actor,talk,body,roster,&run);
+    }
+
+    // Add paired occupations, relationships and actions that share several
+    // traits. Check the game-provided fields before any repeat lesson.
+    const auto& words=learned.vocabulary();
+    for(unsigned person:{1u,3u}) for(unsigned relation:{2u,3u}) for(unsigned sex:{0u,1u})
+        for(unsigned job=0;job<4;++job) {
+            if(person==3 && relation==3) continue;
+            const unsigned row=163+index;
+            const Answers path{person,0u,person==3 ? 1u : relation,sex,job,job%2 ? 3u:0u};
+            questions+=capacity_test::Lesson(learned,student,font,index,row,false,path.front()+1,&path);
+            constexpr int occupation[]{256,32,64,128};
+            Check(words.FieldInt(row,7)==(person==1 ? 4 : 8) &&
+                  words.FieldInt(row,8)==(person==3 ? 42 : relation==2 ? 18 : 34) &&
+                  words.FieldInt(row,9)==(occupation[job]|(sex ? 6 : 9)) &&
+                  words.FieldInt(row,12)==(job%2 ? 264 : 132),"Incorrect person after a joint lesson");
+            ++index;
+        }
+    for(unsigned type:{1u,2u,3u,4u}) {
+        const unsigned row=163+index;
+        const Answers path{5,0,2,type,0,0};
+        questions+=capacity_test::Lesson(learned,student,font,index,row,false,path.front()+1,&path);
+        constexpr int actions[]{52,56,112,49};
+        Check(words.FieldInt(row,7)==32 && words.FieldInt(row,8)==actions[type-1],"Incorrect combined action");
+        ++index;
+    }
+    Check(index==432 && learned.learned_word_serial()==index,"Missing combined lesson");
+    std::cout<<"Combined roles actor "<<actor<<" lessons "<<index<<" answers "<<questions<<std::endl;
+    {
+        auto talk=learned;
+        auto body=student;
+        RepeatForTraits(talk,body,font,actor,108,4,TraitPolicy::mixed);
+        Revisit run{selected[actor],Replies::last_first,Profile::mixed,Profile::after_mixed,true};
+        Verify(dir,font,actor,talk,body,roster,&run);
+    }
+    {
+        auto talk=learned;
+        auto body=student;
+        RepeatForTraits(talk,body,font,actor,108,4,TraitPolicy::later);
+        talk.SetRoomDay(5);
+        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,23,12,0})));
+        Revisit run{selected[actor],Replies::second,Profile::fifth,Profile::after_fifth,false};
+        Verify(dir,font,actor,talk,body,roster,&run);
+    }
+    // Robo has a separate evening question and a repeat prompt after an
+    // accepted suffix change. Visit both through the ordinary list.
+    if(actor==1) {
+        auto talk=base;
+        auto body=base_actor;
+        talk.SetRoomDay(8);
+        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,26,21,0})));
+        Revisit run{{2,14},Replies::speech,Profile::evening,Profile::after_evening,false};
+        Verify(dir,font,actor,talk,body,roster,&run);
+    }
+    // A real local interview discloses both fields. Explore independent
+    // calls using each of the six calendar periods on the same saved card.
+    if(actor==1) {
+        gameplay::RoomInventory inventory;
+        auto talk=base;
+        auto body=base_actor;
+        PrepareDisclosedCard(dir,font,actor,talk,body,inventory);
+        auto& contacts=talk.vocabulary();
+        contacts.BeginConversation();
+        Check(contacts.CountMatches(0x8180)==1 && contacts.MatchesPredicate(601,0x8180) &&
+              contacts.CountMatches(0x7d08)==1 && contacts.MatchesPredicate(601,0x7d08),
+              "Missing birthday or telephone from the interviewed contact");
+        constexpr int hours[]{4,8,12,17,20,1};
+        roster_sweep::Counts card;
+        for(unsigned period=0;period<std::size(hours);++period) {
+            const auto hour=hours[period];
+            const auto actual=gameplay::RoomPeriod(gameplay::RoomSolarSeason(11,20),hour,0);
+            Check(actual==period,"Incorrect clock for the interviewed contact");
+            talk.SetRoomDay(2);
+            talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,20,hour,0})));
+            talk.SetOutingEnvironment(false,body.light_on(),actual,0);
+            auto original=talk.fallback_list();
+            for(unsigned index:{253u,273u}) {
+                auto copy=original;
+                auto root=copy.Consume(index);
+                Check(root==(index==253 ? 0x37865u : 0x35023u),"Missing card question");
+                roster_sweep::Exercise(font,actor,index,talk,body,original,root,card,true);
+            }
+        }
+        Check(card.direct==card.trials && card.sites[0]==std::set<unsigned>{
+              0x3793a,0x37b3c,0x350b2,0x350f0,0x3514f,0x351ac,0x35210} && card.direct_answers.size()==14,
+              "Incomplete birthday or telephone choices");
+        CheckRun(actor,Profile::card,12,card);
+    }
+    // A word supplied inside a question can lead to another editor in the
+    // same contact, or change the questions offered on the next visit.
+    const std::set<unsigned> lessons[]={{966,985,1048,1050},{464},{165,171},{240},{}};
+    if(!lessons[actor].empty()) {
+        auto talk=base;
+        auto body=base_actor;
+        Revisit run{lessons[actor],actor ? Replies::teach : Replies::teach_other,
+                    Profile::words,Profile::after_words,false};
+        Verify(dir,font,actor,talk,body,roster,&run);
+    }
+    if(!actor) {
+        auto talk=base;
+        auto body=base_actor;
+        Revisit run{lessons[actor],Replies::teach,std::nullopt,Profile::first_words,false};
+        Verify(dir,font,actor,talk,body,roster,&run);
+    }
+}

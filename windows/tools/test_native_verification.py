@@ -2917,6 +2917,62 @@ class DialogueTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(other, log)
 
+    def test_followup_identity_includes_empty_passes_and_late_roles(self):
+        from test_room_text import question_profiles, report_questions, revisit_profiles
+        from record_native_run import revisit_cells
+
+        data = {17: (0, 3), 9: (1, 2), 50: (1, 2)}
+        probes = {19: "9,2,1", 6: "17,3,7", 16: "9,2,2"}
+        lines = [f"room_questions actor=1 profile={i} {probes.get(i, '')}".rstrip()
+                 for i in revisit_profiles(1)]
+        text = "\n".join(lines)
+        output = question_profiles(1, data, text, revisit=True)
+        self.assertEqual(output, [(0, 3, 1, 3), (1, 2, (1 << 13) | (1 << 10), 2), (1, 2, 0, 0)])
+        summary = report_questions(1, output, revisit=True)
+        # Three bytes per question. A zero flag still carries its label count.
+        raw = revisit_cells(1, summary)
+        self.assertEqual(raw.hex(), "01008c002488000008")
+        for changed in (text.replace("profile=19", "profile=18"), "\n".join(lines[1:]),
+                        text.replace("actor=1", "actor=0"), text + "\n" + lines[-1]):
+            with self.assertRaises(ValueError):
+                question_profiles(1, data, changed, revisit=True)
+        for changed in (summary[:-2], summary.replace("actor=1", "actor=0"), summary.replace("01008c", "01000c"),
+                        summary.replace("answers=5/7", "answers=5/6"), summary.replace("000008", "000000")):
+            with self.assertRaises(ValueError):
+                revisit_cells(1, changed)
+        with self.assertRaises(ValueError):
+            measurements("game-robo-roster-revisit", text + "\n" + summary)
+
+    def test_question_union_counts_both_suites_once_and_preserves_a_gap(self):
+        from render_native_coverage import conversation_results, question_union
+
+        def packed(hex_text):
+            return int.from_bytes(bytes.fromhex(hex_text), "little")
+
+        # Both tests complete question one. The second and third questions
+        # are each in only one test. Question four was never shown.
+        first = dict(ask_sites_total=4, ask_edges_total=11, direct_questions=2, direct_answers=6,
+                     question_cells_0=packed("41006000"))
+        later = dict(direct_questions=2, direct_answers=5, revisit_cells_0=packed("01008c002488"),
+                     revisit_cells_1=packed("00000c00000c"))
+        self.assertEqual(question_union(first, later),
+                         dict(size=4, labels=11, sites=3, answers=8, initial=1, first_six=2, revisit=2))
+        for key, value in (("direct_answers", 4), ("revisit_cells_0", 1 << 48),
+                           ("revisit_cells_1", 0), ("revisit_cells_2", 0)):
+            with self.assertRaises(ValueError):
+                question_union(first, {**later, key: value})
+        for key, value in (("question_cells_0", 1 << 32), ("question_cells_0", 1), ("ask_edges_total", 9)):
+            with self.assertRaises(ValueError):
+                question_union({**first, key: value}, later)
+        tests = {f"game-{actor}-roster-{mode}": {"state": "passed", "observations": counters,
+                 "programs": ["room-talk-state-tests.exe"]} for actor in ("toro", "robo", "usagi", "inu", "kaeru")
+                 for mode, counters in (("sweep", first), ("revisit", later))}
+        status = {"run": {"tests": tests}, "stale": []}
+        self.assertEqual(len(conversation_results(status)), 5)
+        self.assertIsNone(conversation_results({**status, "stale": ["changed"]}))
+        tests["game-ino-roster-sweep"] = tests.pop("game-inu-roster-sweep")
+        self.assertIsNone(conversation_results(status))
+
     def test_questions_join_by_actor_and_location_and_require_direct_return_per_answer(self):
         from test_room_text import question_profiles, report_questions
 

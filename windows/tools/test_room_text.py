@@ -46,14 +46,25 @@ def original_questions(data: Path, actor: int):
     return questions
 
 
-def question_profiles(actor, questions, output):
+def revisit_profiles(actor):
+    shared = tuple(range(6, 13))
+    personal = (13, 14, 15) if actor == 1 else ()
+    lessons = (16, 17) if actor != 4 else ()
+    early = {0: (20,), 1: (19,)}.get(actor, ())
+    return early + shared + personal + lessons + ((18,) if actor == 0 else ())
+
+
+def question_profiles(actor, questions, output, *, revisit=False):
     """Join choices by script PC. A retry or a timeout is never a direct answer."""
     reports = [line.split() for line in output.splitlines() if line.startswith("room_questions")]
-    if len(reports) != 6:
-        raise ValueError("Expected exactly six answer lists")
+    expected = revisit_profiles(actor) if revisit else range(6)
+    count = len(expected)
+    if len(reports) != count:
+        raise ValueError(f"Expected exactly {count} answer lists")
     profiles, direct = {}, {}
     for index, parts in enumerate(reports):
-        if parts[:3] != ["room_questions", f"actor={actor}", f"profile={index}"] or len(parts) < 4:
+        if (parts[:3] != ["room_questions", f"actor={actor}", f"profile={expected[index]}"]
+                or (len(parts) < 4 and not revisit)):
             raise ValueError("Wrong question report header")
         previous = -1
         for item in parts[3:]:
@@ -63,21 +74,30 @@ def question_profiles(actor, questions, output):
             pc, length, mask = map(int, fields)
             if not (pc > previous and pc in questions and length == questions[pc][1] and 0 <= mask < 1 << length):
                 raise ValueError(f"Wrong question or label count at {pc}")
-            profiles[pc] = profiles.get(pc, 0) | 1 << index
+            profiles[pc] = profiles.get(pc, 0) | 1 << (expected[index] - (6 if revisit else 0))
             direct[pc] = direct.get(pc, 0) | mask
             previous = pc
     return [(rank, n, profiles.get(pc, 0), direct.get(pc, 0).bit_count()) for pc, (rank, n) in questions.items()]
 
 
-def report_questions(actor, rows):
+def report_questions(actor, rows, *, revisit=False):
     """Emit observed profile flags per ordinal, without dialogue text or script offsets."""
-    masks = bytes(flags | (64 if direct == n else 0) for _, n, flags, direct in rows)
-    sites = sum(bool(v) for v in masks)
+    if revisit:
+        # Store label counts too, including unseen questions. The two suites
+        # can then be joined by ordinal without publishing script locations.
+        if any(not 1 <= n <= 31 or not 0 <= f < 1 << 18 for _, n, f, _ in rows):
+            raise ValueError("Question exceeds the revisit format")
+        masks = b"".join((flags | n << 18 | (0x800000 if d == n else 0)).to_bytes(3, "little")
+                         for _, n, flags, d in rows)
+    else:
+        masks = bytes(flags | (64 if direct == n else 0) for _, n, flags, direct in rows)
+    sites = sum(bool(f) for _, _, f, _ in rows)
     labels = sum(n for _, n, _, _ in rows)
     seen = sum(n for _, n, flags, _ in rows if flags)
     direct = sum(answers for _, _, _, answers in rows)
     full = sum(d == n for _, n, _, d in rows)
-    return (f"question_map actor={actor} sites={sites}/{len(rows)} answers={seen}/{labels} "
+    title = "revisit_map" if revisit else "question_map"
+    return (f"{title} actor={actor} sites={sites}/{len(rows)} answers={seen}/{labels} "
             f"direct_sites={full} direct_answers={direct} flags={masks.hex()}")
 
 
@@ -85,7 +105,7 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
           catalog=None, invitation=None, sleep=None, categories=None, readings=None, rumors=None,
           outing_gifts=False, home_offers=None, actor_gifts=None, earned_trips=None, trip_series=None,
           familiar_trips=None, meetings=None, guest_topics=None, travel_periods=None, capacity=None, vm_branches=None,
-          vm_situations=None, roster_sweep=None, roster_history=False):
+          vm_situations=None, roster_sweep=None, roster_history=False, roster_revisit=None):
     data = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     assets = game / "assets/game"
     with TemporaryDirectory(prefix="dokodemo-xft-") as temporary:
@@ -104,6 +124,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             args.extend(["--fallback-answers", str(answers)])
         if quiz:
             args.extend(["--quiz-answers", quiz])
+        if roster_revisit is not None:
+            args.extend(["--roster-revisit", str(roster_revisit)])
         if roster_history:
             args.append("--roster-history")
         if roster_sweep is not None:
@@ -148,13 +170,14 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         sys.stdout.buffer.write(result.stdout)
         sys.stdout.buffer.flush()
         result.check_returncode()
-        if roster_sweep is not None and ":" not in roster_sweep:
-            actor = int(roster_sweep)
+        revisit = roster_revisit is not None
+        if revisit or (roster_sweep is not None and ":" not in roster_sweep):
+            actor = roster_revisit if revisit else int(roster_sweep)
             if not 0 <= actor < 5:
                 raise ValueError("Unexpected companion")
             sites = original_questions(data, actor)
-            rows = question_profiles(actor, sites, result.stdout.decode("utf-8", errors="replace"))
-            print(report_questions(actor, rows))
+            rows = question_profiles(actor, sites, result.stdout.decode("utf-8", errors="replace"), revisit=revisit)
+            print(report_questions(actor, rows, revisit=revisit))
 
 
 if __name__ == "__main__":
@@ -166,6 +189,7 @@ if __name__ == "__main__":
     roster = parser.add_mutually_exclusive_group()
     roster.add_argument("--vm-situations", type=int, choices=(1, 4))
     roster.add_argument("--vm-branches", type=int, choices=range(5))
+    roster.add_argument("--roster-revisit", type=int, choices=range(5))
     roster.add_argument("--roster-history", action="store_true")
     roster.add_argument("--roster-sweep", metavar="ACTOR[:RANK]")
     roster.add_argument("--fallback-all", action="store_true")
@@ -192,4 +216,5 @@ if __name__ == "__main__":
           args.fallback_answers, args.quiz_answers, args.catalog, args.invitation, args.sleep, args.categories,
           args.readings, args.rumors, args.outing_gifts, args.home_offers, args.actor_gifts,
           args.earned_trips, args.trip_series, args.familiar_trips, args.meetings, args.guest_topics,
-          args.travel_periods, args.capacity, args.vm_branches, args.vm_situations, args.roster_sweep, args.roster_history)
+          args.travel_periods, args.capacity, args.vm_branches, args.vm_situations, args.roster_sweep, args.roster_history,
+          args.roster_revisit)

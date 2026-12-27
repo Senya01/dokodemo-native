@@ -15,9 +15,9 @@ struct Site {
     bool operator<(const Site& other) const { return key()<other.key(); }
 
     unsigned size() const { return bound+unsigned(p.kind==Kind::ask); }
-    unsigned choice(unsigned i) const {
+    unsigned choice(unsigned i,bool teach) const {
         if (p.kind==Kind::ask) return i==bound ? 0 : i+1; // Expire the SELECT clock last.
-        if (p.kind==Kind::editor) return i;
+        if (p.kind==Kind::editor && !teach) return i;
         return bound-1-i;
     }
 };
@@ -47,6 +47,7 @@ struct Counts {
 
 struct Plan {
     unsigned root;
+    bool teach{};
     Sites sites;
     // A numeric draw can expose 20,001 results. Keep one prefix per site,
     // producing its siblings in discovery order as the dispatcher needs them.
@@ -85,7 +86,7 @@ struct Plan {
         auto& family=queue[next_family];
         const auto& site=family.site->first;
         out=family.before;
-        out.push_back({family.site,site.choice(family.next++)});
+        out.push_back({family.site,site.choice(family.next++,teach)});
         if (family.next==site.size()) ++next_family;
         return true;
     }
@@ -109,10 +110,13 @@ struct Plan {
             // scheduled explicitly and never used as the default response.
             const auto previous=std::count_if(played.begin(),played.end(),
                 [&](const Decision& d){return d.site==point;});
-            value=point->first.choice(unsigned(previous)%bound);
+            // The very same editor and permission question may be reused
+            // for a second lesson in the middle of one conversation.
+            const bool another=teach && (kind==Kind::editor || kind==Kind::ask) && previous<4;
+            value=point->first.choice(another ? 0u : unsigned(previous)%bound,teach);
         }
         if (fresh && point->first.size()>1) {
-            Check(value==point->first.choice(0),"Unexpected initial decision on a new branch");
+            Check(value==point->first.choice(0,teach),"Unexpected initial decision on a new branch");
             queue.push_back({played,point,1});
         }
         it->second.attempted.insert(value);
@@ -170,12 +174,12 @@ struct Plan {
     }
 };
 
-void CheckHistory(const gameplay::RoomFallbackList& expected,const Talk& talk,unsigned selected) {
+void CheckHistory(const gameplay::RoomFallbackList& expected,const Talk& talk,unsigned selected,unsigned cursor) {
     const auto a=expected.SaveTable(),b=talk.fallback_list().SaveTable();
     const auto& left=a.children.at(0);
     const auto& right=b.children.at(0);
     Check(a.word==b.word && left.word==right.word && right.children.size()==100 &&
-          right.children.front().word==(0x70000000u|selected),"Wrong first F6 choice or history cursor");
+          right.children.at(cursor).word==(0x70000000u|selected),"Wrong first F6 choice or history cursor");
     for (unsigned i=0;i<100;++i)
         Check(left.children.at(i).word==right.children.at(i).word,"Unexpected F6 retry or history mutation");
 }
@@ -227,14 +231,22 @@ void RepeatSuffix(Talk& talk,Actor& body,const recovered::PackageView& font,
           !speech.nil && speech.suffix==speech.pool.at(0),"Robo did not restore the default speech suffix");
 }
 
+struct DelayedVisit {
+    std::unique_ptr<Talk> talk;
+    std::unique_ptr<Actor> actor;
+    gameplay::RoomPendingTopics queue;
+};
+
 void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk talk,Actor body,
-           gameplay::RoomFallbackList reference,Plan& plan,const Path& prefix,Counts& counts) {
+           gameplay::RoomFallbackList reference,Plan& plan,const Path& prefix,Counts& counts,DelayedVisit* delayed=nullptr,unsigned depth=0) {
     ++counts.trials;
+    const auto serial=talk.learned_word_serial();
+    const auto cursor=(reference.SaveTable().children.at(0).word>>14)&0x3fff;
     const auto visits=talk_sweep::Track(talk);
     Path played;
     SuffixProbe suffix(talk,actor,plan.root);
     std::set<unsigned> targets,commands,messages;
-    unsigned attempts=0,previous=0,ordinary_ticks=0,action=0,message=0;
+    unsigned attempts=0,previous=0,ordinary_ticks=0,action=0,message=0,editor=0;
     bool skipped_word=false;
     unsigned expected_recovery=0;
     std::vector<std::uint8_t> dictionary;
@@ -242,8 +254,14 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
     recovered::RngNativeOwner rng;
     rng.ApplyInitializerTimeT32(20261221+rank+5000*actor,1,"Ordinary branch sweep");
     try {
-        Check(actor>=2 ? talk.BeginNamedContact() : talk.BeginOrdinaryTopic(talk.named_contact_entry()),
-              "Missing room conversation dispatcher");
+        if(depth) {
+            Check(depth<=4 && delayed,"Invalid depth for a queued conversation");
+            talk.vocabulary().BeginConversation();
+            Check(talk.BeginOrdinaryTopic(plan.root,true),"Missing queued root");
+            attempts=1;
+        }
+        else Check(actor>=2 ? talk.BeginNamedContact() : talk.BeginOrdinaryTopic(talk.named_contact_entry()),
+                   "Missing room conversation dispatcher");
         while (!talk.finished()) {
             if (!talk.error().empty()) throw std::runtime_error(talk.error());
             if (auto stop=talk.ordinary_frontier())
@@ -273,7 +291,9 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
             if (talk.word_entry_requested()) {
                 Check(!talk.visitor_phone_requested(),"Unexpected telephone field in a conversation");
                 const auto submit=plan.Choose(talk,2,played,prefix);
-                const std::string_view word=submit ? "\x82\xc9" : "";
+                const std::string_view values[]{"\x82\xc9","\x82\xcb","\x82\xcc","\x82\xcd","\x82\xd0"};
+                const auto index=plan.teach ? editor++%std::size(values) : depth;
+                const std::string_view word=submit ? values[index] : "";
                 suffix.Entry(word);
                 talk.FinishWordEntry(word,word);
                 Check(!talk.word_entry_requested(),"Unconsumed editor result");
@@ -331,11 +351,24 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
               unsigned(talk.ordinary_rejected())+unsigned(recovery.has_value())==1 &&
               recovery.value_or(0)==expected_recovery,
               "The VM stopped without the expected return, refusal or protected transfer");
-        CheckHistory(reference,talk,plan.root);
+        if(depth) {
+            Check(attempts==1 && gameplay::EncodeKscSaveGraph(reference.SaveTable().children.at(0))==
+                  gameplay::EncodeKscSaveGraph(talk.fallback_list().SaveTable().children.at(0)),"Queue changed history");
+        }
+        else CheckHistory(reference,talk,plan.root,cursor);
         suffix.Finish(talk);
         // Include only contacts that returned on their first attempt.
         // Leave out recovery, repeat speech probes and later contacts.
         if (attempts==1 && talk.ordinary_source_return()) {
+            if(delayed && !delayed->talk && talk.learned_word_serial()>serial) {
+                const auto pending=talk.TakeTopicEnqueues();
+                if(pending==std::vector<std::optional<unsigned>>{plan.root}) {
+                    Check(talk.learned_word_serial()==serial+1 && talk.finished(),"Unfinished queued lesson");
+                    delayed->talk=std::make_unique<Talk>(talk);
+                    delayed->actor=std::make_unique<Actor>(body);
+                    delayed->queue.Enqueue(pending.front());
+                }
+            }
             plan.Capture(played);
             counts.direct_visits.opcodes|=visits->opcodes;
             counts.direct_visits.builtins|=visits->builtins;
@@ -396,7 +429,36 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
     }
 }
 
-enum class Profile { initial, categories, pairs, traits, ratings, rated_traits };
+enum class Profile { initial, categories, pairs, traits, ratings, rated_traits,
+                     roles, after_roles, mixed, after_mixed, pending, fifth, after_fifth, evening, after_evening, card,
+                     words, after_words, first_words, calendar, alternate };
+
+// Branch only at observed decisions. If requested, also replay any label
+// that currently has a witness only on a retry or on a protected transfer.
+void Exercise(const recovered::PackageView& font,unsigned actor,unsigned rank,
+              const Talk& base,const Actor& body,const gameplay::RoomFallbackList& roster,
+              unsigned target,Counts& counts,bool replay,DelayedVisit* delayed=nullptr,unsigned depth=0,
+              bool teach=false) {
+    Plan plan{target,teach};
+    const auto run=[&](Path prefix) {
+        do {
+            Trial(font,actor,rank,base,body,roster,plan,prefix,counts,delayed,depth);
+        } while(plan.Next(prefix));
+    };
+    run({});
+    if(replay && !counts.errors) {
+        for(auto extra:plan.Missing(counts)) {
+            const auto pc=extra.back().site->first.p.resume;
+            const auto label=extra.back().value;
+            if(counts.direct_answers.count({pc,label})) continue;
+            run(std::move(extra));
+            std::cout<<"Answer replay actor "<<actor<<" rank "<<rank<<" resume "<<pc
+                     <<" answer "<<label<<" direct "<<counts.direct_answers.count({pc,label})<<std::endl;
+        }
+    }
+    plan.Count(counts);
+}
+
 
 // Report only completed labels of a question in the selected entry. A label
 // followed by a retry can be observed without ever ending in a direct return.
@@ -436,27 +498,10 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
     std::set<unsigned> roots;
     for (unsigned rank=first;rank<limit;++rank) {
         auto source=roster;
-        Plan plan{source.Consume(rank)};
-        Check(roots.insert(plan.root).second,"Duplicate fallback root");
-        Path prefix;
-        do {
-            Trial(font,actor,rank,base,body,roster,plan,prefix,counts);
-        } while (plan.Next(prefix));
-        if(profile==Profile::rated_traits && !counts.errors) {
-            // This pass is separate from the first three profiles. A decision
-            // discovered here still has to exercise all of its alternatives.
-            for(auto extra:plan.Missing(counts)) {
-                const auto pc=extra.back().site->first.p.resume;
-                const auto label=extra.back().value;
-                if(counts.direct_answers.count({pc,label})) continue;
-                do {
-                    Trial(font,actor,rank,base,body,roster,plan,extra,counts);
-                } while(plan.Next(extra));
-                std::cout<<"Answer replay actor "<<actor<<" rank "<<rank<<" resume "<<pc
-                         <<" answer "<<label<<" direct "<<counts.direct_answers.count({pc,label})<<std::endl;
-            }
-        }
-        plan.Count(counts);
+        const auto target=source.Consume(rank);
+        Check(roots.insert(target).second,"Duplicate fallback root");
+        Exercise(font,actor,rank,base,body,roster,target,counts,
+                 profile==Profile::rated_traits || profile==Profile::roles);
     }
     // Per-script counts include sites that this profile may never expose.
     // The numerator counts only exercised, completed edges in the original root.
@@ -470,7 +515,7 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
     constexpr const char* names[]{"ask","random","phrase","call"};
     const auto label=profile==Profile::initial ? "roster" : profile==Profile::categories ? "taught" :
                      profile==Profile::pairs ? "subtype" : profile==Profile::traits ? "trait" :
-                     profile==Profile::ratings ? "ratings" : "rated_traits";
+                     profile==Profile::ratings ? "ratings" : profile==Profile::roles ? "roles" : "rated_traits";
     std::cout<<label<<"_sweep actor="<<actor<<" first="<<first<<" roots="<<roots.size()<<" paths="<<counts.trials
              <<" direct="<<counts.direct<<" retry="<<counts.retried<<" retry_steps="<<counts.retry_steps
              <<" refused="<<counts.refused<<" recovered="<<counts.recovered

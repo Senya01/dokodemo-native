@@ -2148,6 +2148,72 @@ def add_sweep_profile(actor, result, index):
     return [last, " ".join(overlap)]
 
 
+# Bind the complete sequence of numeric receipts before extracting summary
+# counters. Their order includes a row for each pass, even with no questions.
+REVISIT_DIGESTS = (
+    "ddec20972bc09ee33d892001efd5a6cdd3f837d232746823f8b626fcc7a01d94",
+    "90450acd43f90a1e31e2c7ac2b15fe024ad722d5b3c6ad07cd406f99ca6b8b16",
+    "e9d6b2696fb73582df0576f0e4b2574f8a60f68b6fcda5f0c0161ec709663438",
+    "7ed3eeb1e33ef398ebeaff6372b76aeaa094ff962e737a1cb31957bdabe657a1",
+    "80bf7a7246a7e4d8eb099abbf0c6547f72451e7fb518d7db151ae873faa638f6",
+)
+
+
+def revisit_cells(actor, line):
+    """Read label counts and pass flags in the original script's question order."""
+    mapping = re.fullmatch(rf"revisit_map actor={actor} sites=(\d+)/(\d+) answers=(\d+)/(\d+) "
+                           r"direct_sites=(\d+) direct_answers=(\d+) flags=([0-9a-f]+)", line)
+    require(mapping, "Missing question results on repeat visits")
+    sites, size, answers, total, direct, given = map(int, mapping.groups()[:6])
+    require(len(mapping[7]) == 6 * size, "Incomplete repeat question table")
+    masks = bytes.fromhex(mapping[7])
+    visible = labels = available = 0
+    for i in range(0, len(masks), 3):
+        value = int.from_bytes(masks[i:i+3], "little")
+        count = (value >> 18) & 31
+        seen = bool(value & 0x3ffff)
+        require(count and seen == bool(value >> 23), "Missing direct answer on repeat visit")
+        visible += seen
+        labels += count
+        available += seen * count
+    require(visible == direct == sites and labels == total and available == given == answers,
+            "Incorrect observed question totals")
+    return masks
+
+
+def revisit_measurements(name, output):
+    match = re.fullmatch(r"game-([a-z]+)-roster-revisit", name)
+    require(match and match[1] in TALK_ACTORS, f"Unknown revisit test {name}")
+    actor = TALK_ACTORS.index(match[1])
+    lines = [line for line in output.splitlines() if line.startswith((
+        "Actor ", "Trait ", "Learned ", "Combined ", "roles_", "room_", "Answer ", "revisit_map",
+        "history_failure", "roster_failure"))]
+    require(lines and hashlib.sha256("\n".join(lines).encode()).hexdigest() == REVISIT_DIGESTS[actor],
+            f"Different lessons, history, repeats or direct choices for {name}")
+    masks = revisit_cells(actor, lines[-1])
+
+    def values(prefix, key):
+        return [int(re.search(rf"\b{key}=(\d+)", row)[1]) for row in lines if row.startswith(prefix + " ")]
+
+    result = {}
+    for kind, prefix, keys in (
+            ("roles_sweep", "roles", ("roots", "paths", "direct", "retry", "recovered")),
+            ("room_queued", "pending", ("contacts", "polls", "depth")),
+            ("room_repeat", "replayed", ("roots", "paths", "direct", "retry", "refused", "recover")),
+            ("room_history", "history", ("draws", "returns", "retries", "answers", "editors", "expired", "restores"))):
+        for key in keys:
+            result[f"{prefix}_{key}"] = sum(values(kind, key))
+    require(result["history_draws"] == result["history_returns"] + result["history_retries"]
+            and result["replayed_paths"] == sum(result["replayed_" + k] for k in ("direct", "retry", "refused", "recover")),
+            "Invalid replay or history accounting")
+    result["direct_questions"] = values("revisit_map", "direct_sites")[0]
+    result["direct_answers"] = values("revisit_map", "direct_answers")[0]
+    # Two 24-bit values per number, exact in the offline JavaScript viewer.
+    for i in range(0, len(masks), 6):
+        result[f"revisit_cells_{i // 6}"] = int.from_bytes(masks[i:i+6], "little")
+    return result
+
+
 def check_question_map(actor, result, line):
     """Only store the per-question status bits, in the order of the fallback list."""
     sites = result["all_profiles_ask_sites"]
@@ -2962,6 +3028,8 @@ def measurements(name, output):
                 "fade_out_ticks": 53, "fade_in_ticks": 27, "tail_frames": 77988, "music_queues": 11}
     if name == "game-roster-history":
         return history_measurements(output)
+    if name.endswith("-roster-revisit"):
+        return revisit_measurements(name, output)
     if name.endswith("-roster-sweep"):
         return sweep_measurements(name, output)
     if name.endswith("-vm-branches"):

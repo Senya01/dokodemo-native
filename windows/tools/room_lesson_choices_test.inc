@@ -76,8 +76,10 @@ void RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
 // its real answer history to take every other choice at each new question.
 // A repeated menu falls back to its first choice so redo paths terminate.
 using TeachingPaths=std::map<std::pair<int,int>,Answers>;
+using WordRoles=std::map<std::tuple<int,int,int>,Answers>;
 void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
-                        const recovered::PackageView& font,unsigned species,TeachingPaths* paths=nullptr,TeachingPaths* routes=nullptr) {
+                        const recovered::PackageView& font,unsigned species,TeachingPaths* paths=nullptr,TeachingPaths* routes=nullptr,
+                        WordRoles* roles=nullptr) {
     // Primary class, subtype and accepted answers for the first path of each
     // category. Redo restarts the editor and then takes the first category.
     struct Expected { int kind,detail; unsigned answers; };
@@ -130,7 +132,7 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
                                     pending.push_back(std::move(path));
                                 }
                             }
-                            if(routes && labels.size()==5) prior=played;
+                            if((routes || roles) && labels.size()==5) prior=played;
                             played.push_back(index);
                             buttons=0x2000;
                             answered=true;
@@ -156,6 +158,11 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
                     if(routes && !prior.empty()) {
                         auto [found,fresh]=routes->try_emplace(type,prior);
                         if(!fresh && found->second.size()>prior.size()) found->second=prior;
+                    }
+                    if(roles && !prior.empty()) {
+                        const auto role=std::tuple{type.first,type.second,words.FieldInt(*row,9)};
+                        const auto [it,inserted]=roles->try_emplace(role,prior);
+                        if(!inserted && it->second.size()>prior.size()) it->second=prior;
                     }
                     auto path=played;
                     while(path.size()>1 && !path.back()) path.pop_back();

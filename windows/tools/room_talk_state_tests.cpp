@@ -4749,6 +4749,9 @@ int main(int argc,char** argv) {
             if (operation=="--quiz-answers") {
                 Check(arg=="zero" || arg=="seeded","Unknown secondary draw policy");
                 CheckFallbackRoster(argv[1],font,2,arg);
+            } else if (operation=="--roster-revisit") {
+                Check(arg.size()==1 && arg[0]>='0' && arg[0]<='4',"Expected actor 0..4");
+                CheckFallbackRoster(argv[1],font,unsigned(arg[0]-'0'),"revisit");
             } else if (operation=="--roster-sweep") {
                 const auto split=arg.find(':');
                 const auto actor=arg.substr(0,split);

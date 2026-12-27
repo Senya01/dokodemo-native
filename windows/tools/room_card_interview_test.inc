@@ -36,7 +36,7 @@ std::string EditCardSuffix(const std::filesystem::path& dir,const recovered::Pac
 
 void CheckCardInterview(const std::filesystem::path& dir,const recovered::PackageView& font,
                         unsigned actor,gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
-                        gameplay::RoomInventory& bag) {
+                        gameplay::RoomInventory& bag,bool disclose=false) {
     // One choice per actor covers all five replies. ROBO 7619 and 751B
     // store the selected direction and its reciprocal on a fresh card.
     struct Path { unsigned prompt,reaction,relation,address; };
@@ -51,6 +51,7 @@ void CheckCardInterview(const std::filesystem::path& dir,const recovered::Packag
     const unsigned expected_asks=manual?5:4;
     gameplay::ProfileText nick,name,phone;
     Check(nick.Assign("KUMA") && name.Assign("MINA"),"Cannot name the incoming card");
+    if(disclose) Check(phone.Assign("123-4567"),"Cannot enter a phone number");
     const auto profile=gameplay::AdoptProfile((actor+1)%5,nick,name,2,1980,1,1,1,phone,{0,0,0,12,19,11,2026});
     gameplay::RoomVocabulary peer;
     std::string error;
@@ -59,7 +60,7 @@ void CheckCardInterview(const std::filesystem::path& dir,const recovered::Packag
     rng.ApplyInitializerTimeT32(168,1,"First card interview");
     peer.SetCalendarMinute(613);
     peer.StartActorScript(rng.NextC3234(),&rng);
-    const auto offer=peer.OfferFriendCard(false,0x08000000u+actor);
+    const auto offer=peer.OfferFriendCard(disclose,0x08000000u+actor);
     auto& words=talk.vocabulary();
     const auto questions=gameplay::EncodeKscSaveGraph(words.QuestionSaveTable().children.at(0));
     const auto player=gameplay::EncodeKscSaveGraph(words.OwnFriendCard());

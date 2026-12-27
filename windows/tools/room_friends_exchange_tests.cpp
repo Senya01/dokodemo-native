@@ -118,6 +118,15 @@ ExchangeResult Exchange(gameplay::RoomTalkState& talk,gameplay::RoomInventory& b
 #include "room_friend_award_test.inc"
 }
 
+void PrepareDisclosedCard(const std::filesystem::path& dir,const recovered::PackageView& font,
+                          unsigned actor,gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+                          gameplay::RoomInventory& inventory) {
+    std::string error;
+    if(!inventory.Load(dir.parent_path(),error)) throw std::runtime_error(error);
+    talk.EnablePeerMeetings();
+    CheckCardInterview(dir,font,actor,talk,body,inventory,true);
+}
+
 void CheckFriendsExchange(const std::filesystem::path& media,const recovered::PackageView& font) {
     gameplay::AcceptedProfile profile{};
     profile.nickname.Assign("Toro"); profile.player.Assign("Nana");
