@@ -1,0 +1,158 @@
+#include "gameplay/room_menu.h"
+#include "gameplay/room_input_gate.h"
+
+int RoomMenuMatrixTests(const std::filesystem::path& game) {
+    using dokodemo::gameplay::RoomMenu;
+    constexpr unsigned up=0x10, right=0x20, down=0x40, left=0x80, circle=0x2000, cross=0x4000;
+    struct Choice { int column, result; };
+    struct Row { int index; std::vector<Choice> choices; };
+    RoomMenu menu;
+    std::string error;
+    if (!menu.Load(game/"assets/game/post-profile",error)) throw std::runtime_error(error);
+    std::vector<std::uint8_t> vram(2*surface);
+    std::set<int> results;
+    unsigned actions=0;
+    std::array<unsigned,17> dispatches{};
+    for (unsigned flags=0; flags!=16; ++flags) {
+        const bool away=(flags&1)!=0, archived=(flags&2)!=0;
+        const bool mounted=(flags&4)!=0, restricted=(flags&8)!=0;
+        // BOOT D8410 / D8480. Keep the physical indices across skipped rows.
+        // 12C90 uses 3E35C (banks 1..10). 13468 always permits the fourth entry.
+        Row notebook{restricted?1:3,{{0,3},{1,4},{2,6}}};
+        if (restricted || archived) notebook.choices.push_back({3,7});
+        Row system{restricted?3:6,{{0,13}}};
+        if (mounted) system.choices.push_back({1,14}); // 1309C / 13698
+        system.choices.push_back({2,15});
+        std::vector<Row> rows;
+        if (restricted) {
+            rows={{0,{{0,16}}},notebook,{2,{{0,5}}},system};
+        } else {
+            // 128A8 selects one travel row. 12E4C / 12F20 have no active GAME49 session here.
+            rows={{0,{{0,0}}},{away?2:1,{{0,away?1:2}}},notebook,
+                  {4,{{0,8},{1,9},{2,10},{3,11}}},{5,{{0,5}}},system};
+        }
+        std::set<std::uint64_t> screens;
+        int target=-1;
+        auto check=[&](bool ok,const char* message) {
+            if (ok) return;
+            std::ostringstream out;
+            out<<"RoomMenu "<<message<<" away="<<away<<" archived="<<archived<<" mounted="<<mounted
+               <<" restricted="<<restricted<<" target="<<target<<" row="<<menu.cursor()
+               <<" column="<<menu.column();
+            throw std::runtime_error(out.str());
+        };
+        auto position=[&](int row,int column=0,bool popup=false) {
+            const bool friends=popup && !restricted && row==4;
+            check(menu.active() && !menu.boundary_pc() && menu.cursor()==row && menu.column()==column &&
+                  menu.notebook_column()==(popup && row==notebook.index?column:-1) &&
+                  menu.friends_column()==(friends?column:-1) && menu.friends_ready()==friends,
+                  "unexpected selection");
+        };
+        auto wait=[&](int frames) {
+            for (int i=0;i<frames;++i)
+                check(!menu.Step(0) && menu.active() && menu.effects().empty(),"unexpected idle step");
+        };
+        auto open=[&] {
+            menu.Open(0,away,archived,mounted,restricted);
+            check(menu.effects()==std::vector<unsigned>{13},"opening cue");
+            wait(10);
+            position(0);
+        };
+        auto tap=[&](unsigned button,unsigned cue,int frames=1) {
+            check(!menu.Step(button) && menu.effects()==std::vector<unsigned>{cue},"button or cue");
+            wait(frames);
+        };
+        auto close=[&](unsigned button,int expected) {
+            const unsigned cue=expected<0?5u:4u;
+            check(!menu.Step(button) && menu.effects()==std::vector<unsigned>{cue,14},"closing cue");
+            wait(9);
+            const auto result=menu.Step(0);
+            check(result && *result==expected && !menu.active() && menu.effects().empty(),"closing result");
+            check(!menu.Step(0) && menu.effects().empty(),"repeated result");
+            using Event=dokodemo::gameplay::RoomInputEvent;
+            dokodemo::gameplay::RoomInputGate gate;
+            const dokodemo::gameplay::RoomInputFrame frame{true,true,false,true,!restricted};
+            check(gate.Step(right,frame)==Event::menu && gate.Step(0,frame)==Event::none,
+                  "room did not pass control to the menu");
+            const auto response=gate.Step(0,frame,result);
+            if(expected<0) {
+                check(response==Event::none && gate.Step(0,frame)==Event::none && gate.room_controls_ready(),
+                      "cancellation did not release the room");
+                return;
+            }
+            constexpr Event event[]{
+                Event::teaching,Event::return_home,Event::outing,Event::notebook,Event::notebook,
+                Event::inventory,Event::notebook,Event::notebook,Event::friends_action,Event::friends_action,
+                Event::friends_action,Event::friends_action,Event::none,Event::options,Event::save_request,
+                Event::save_request,Event::departed_action
+            };
+            const bool delayed=expected<=2 || (expected>=8 && expected<=11);
+            check(response==(delayed?Event::none:event[expected]) &&
+                  gate.Step(0,frame)==(delayed?event[expected]:Event::none) && gate.Step(0,frame)==Event::none,
+                  "menu dispatched the wrong owner or repeated a result");
+            ++dispatches[expected];
+        };
+
+        // Check both wrap directions and both ways to leave a popup before committing anything.
+        open();
+        for (auto it=rows.rbegin();it!=rows.rend();++it) {
+            tap(up,6);
+            position(it->index);
+        }
+        for (const auto& row:rows) {
+            position(row.index);
+            if (row.choices.size()>1) {
+                tap(right,4,21);
+                position(row.index,0,true);
+                for (auto it=row.choices.rbegin();it!=row.choices.rend();++it) {
+                    tap(up,6);
+                    position(row.index,it->column,true);
+                }
+                for (const auto& choice:row.choices) {
+                    position(row.index,choice.column,true);
+                    tap(down,6);
+                }
+                position(row.index,0,true);
+                tap(up,6);
+                tap(away?cross:left,5);
+                position(row.index);
+            }
+            tap(down,6);
+        }
+        position(0);
+        close(away?left:cross,-1);
+
+        // Select every action from a fresh opening of the same loaded controller.
+        for (std::size_t i=0;i<rows.size();++i) {
+            const auto& row=rows[i];
+            const bool popup=row.choices.size()>1;
+            for (std::size_t j=0;j<row.choices.size();++j) {
+                target=row.choices[j].result;
+                open();
+                for (std::size_t n=0;n<i;++n) tap(down,6);
+                position(row.index);
+                if (popup) tap(circle,4,21);
+                for (std::size_t n=0;n<j;++n) tap(down,6);
+                wait(8); // Let the selected category reach its final highlight.
+                position(row.index,row.choices[j].column,popup);
+                std::fill(vram.begin()+surface,vram.end(),std::uint8_t{});
+                check(menu.Draw(vram,surface),"drawing selection");
+                const auto frame=Visible(vram,surface);
+                check(frame.visible && screens.insert(frame.hash).second,"blank or indistinguishable selection");
+                close(circle,target);
+                results.insert(target);
+                ++actions;
+            }
+        }
+    }
+    // D9818 has 17 dispatch addresses, but no menu entry selects the no-op at index 12.
+    Require(actions==172 && results==std::set<int>{0,1,2,3,4,5,6,7,8,9,10,11,13,14,15,16},
+            "Incomplete room menu action matrix");
+    Require(dispatches==std::array<unsigned,17>{8,4,4,16,16,16,16,12,8,8,8,8,0,16,8,16,8},
+            "Unexpected dispatch frequencies for the 16 menu contexts");
+    std::cout<<"Room menu contexts 16 selections "<<actions<<" results "<<results.size()<<"\n";
+    std::cout<<"Room menu dispatch";
+    for(unsigned count:dispatches) std::cout<<' '<<count;
+    std::cout<<'\n';
+    return 0;
+}

@@ -442,6 +442,18 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=src), self.assertRaises(ValueError):
                 measurements(name, log.replace(src, "0", 1))
 
+    def test_room_menu_dispatch_requires_each_available_command(self):
+        tag = "game-room-menu-matrix"
+        top = "Room menu contexts 16 selections 172 results 16"
+        row = "Room menu dispatch 8 4 4 16 16 16 16 12 8 8 8 8 0 16 8 16 8"
+        good = top + "\n" + row
+        self.assertEqual(measurements(tag, good),
+                         {"contexts": 16, "selections": 172, "full": 104, "restricted": 68, "results": 16})
+        for bad in (row, top, good + "\n" + row, good.replace(" 172 ", " 171 "),
+                    good.replace(" 0 16 ", " 1 15 "), good.replace(" 4 4 ", " 5 3 ")):
+            with self.assertRaises(ValueError):
+                measurements(tag, bad)
+
     def test_diary_layouts_and_caption_samples_belong_to_each_actor(self):
         samples = (
             (135, "72 58", "39747f019adaf392924ea12962824676862926b42fb3f6a2affdd46e36666834"),

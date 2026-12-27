@@ -1507,6 +1507,12 @@ def measurements(name, output):
         return ending_measurements(name, output)
     if name == "game-room-shadows":
         return shadow_measurements(output)
+    if name == "game-room-menu-matrix":
+        rows = [line for line in output.splitlines() if line.startswith("Room menu ")]
+        require(rows == ["Room menu contexts 16 selections 172 results 16",
+                         "Room menu dispatch 8 4 4 16 16 16 16 12 8 8 8 8 0 16 8 16 8"],
+                "Incomplete menu selection or dispatch matrix")
+        return {"contexts": 16, "selections": 172, "full": 104, "restricted": 68, "results": 16}
     if name == "game-diary-pages":
         return diary_measurements(output)
     if name == "game-room-memories":

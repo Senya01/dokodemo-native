@@ -735,3 +735,9 @@ have been filled through ordinary play.
 Use `game-diary-pages` with the local notebook resources. Each companion has a three-day journal. The test covers a replacement before the second entry is visible, the evening boundary on the third day, departure, a date change in both directions, a gap before a filled row and a full 28-row bank. It turns every page through the controller and checks the direction repeat delay and malformed records.
 
 For each of 680 picture descriptors, a fresh page is rendered at stride 512. The 110 by 80 pixels starting at (16, 32) in the picture are checked in descriptor order against hashes of the original GIM rectangles. The three layouts put the photograph on the left, right or across the page. For the 25 large pictures the test draws the same page without its heading, then adds the two expected lines at the CB2A caption anchor. This checks that the heading appears above the image. These samples cover the renderer and the page controller. They do not measure how often each event writes a diary entry in ordinary play.
+
+## Room menu dispatch
+
+Run `game-room-menu-matrix` on local media. The packer checks the two navigation tables and both result tables in BOOT. The test drives the room menu through the 16 combinations of location, archive availability, storage availability and resident presence. It checks every selection, skips disabled rows in both directions, verifies wraparound, backs out of popups, compares the highlighted frames and dispatches the returned codes to the room controller. There are 104 selections in the full menu and 68 in the restricted menu.
+
+The 16 reachable results include all four local friends commands. Neither table selects result 12. The test covers the handoff to the next owner. Actions inside those owners, including external meetings, need separate checks.

@@ -595,9 +595,10 @@
             "room-options",
             "room-outing"
           ],
-          "expect": "Open the room options, change them, cancel or apply them, return to play and exercise the outing menu.",
+          "expect": "Resolve every available room command across 16 menu contexts. Check 172 selections, including the archive and local friends commands. Change or cancel the room options, return to play and exercise the outing menu.",
           "tests": [
             "game-room-menus",
+            "game-room-menu-matrix",
             "game-out-and-back"
           ]
         },
