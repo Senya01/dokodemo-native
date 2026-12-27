@@ -10,7 +10,7 @@ namespace dokodemo::gameplay {
 class RoomVocabulary;
 class RoomExchangeSave;
 class RoomSceneModels;
-enum class ShiritoriState { waiting, playing, won, lost, draw, failed };
+enum class ShiritoriState { waiting, playing, won, lost, failed };
 
 // CComCap's displayed seat is independent of permission to send a packet.
 // The native two-person session ends with the first elimination.
@@ -36,10 +36,7 @@ public:
     ShiritoriState Poll(std::vector<RoomSound>& effects);
     // Commit a resolved pair once. True requests the promotion action at home.
     bool CommitScore(RoomExchangeSave& progress, RoomSceneModels& models, std::uint32_t bcd_date);
-    ShiritoriState state() const {
-        // The last word still owns the notice after the transport has finished.
-        return state_==ShiritoriState::draw && count_ticks_ ? ShiritoriState::playing : state_;
-    }
+    ShiritoriState state() const { return state_; }
     bool can_cancel() const { return state_==ShiritoriState::waiting || state_==ShiritoriState::playing; }
     unsigned turns() const { return unsigned(history_.size()); }
     const Word& last_word() const { return history_.back(); }

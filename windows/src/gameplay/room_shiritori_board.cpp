@@ -158,7 +158,6 @@ bool ShiritoriBoard::Draw(ShiritoriState result,bool cancel,const recovered::Pac
     // center area. Results use the existing meeting lifetime.
     const auto line=result==ShiritoriState::won ? "Your Pokepi won" :
                     result==ShiritoriState::lost ? "Your Pokepi lost" :
-                    result==ShiritoriState::draw ? "Draw" :
                     out_ ? "Waiting for acknowledgement" :
                     local_==selected_ ? "Your Pokepi's turn" : "Peer's turn";
     write(line,316,91,246,ink(selected_),1);

@@ -1094,14 +1094,14 @@
           "tiles": [
             "meet-shiritory-play"
           ],
-          "expect": "Check offers, wins, losses, cancellation, invalid moves and return to autonomous play. Verify the slot and count effects on a loss, a pass and cancellation. Exercise both sides of a draw and the extra wait for a reply.",
+          "expect": "Check offers, wins, losses, cancellation, invalid moves and return to autonomous play. Verify the slot and count effects on a loss, a pass and cancellation. Exercise two chains beyond 30 words with opposite winners and verify the extra wait for a reply.",
           "tests": [
             "game-peer-shiritori",
             "game-shiritori-board",
             "game-shiritori-rank",
             "game-shiritori-cues"
           ],
-          "evidence": "Game-menu offer, wins and losses on loopback, and cancellation without a partner passed. Invalid links, repeats and final ん were sent through the test channel and rejected. All cases restored room control and saved word flags were checked. Both players earned one point per accepted word. The winner also earned two points. Independent slot reads confirm the first rank award. Controlled tests cover all six ranks and the promotion action for five companions. Two boards show the local name, the other seat and the active turn. Elimination changes the visible count after 55 updates, with one removal sound per room."
+          "evidence": "Game-menu offer, wins and losses on loopback, and cancellation without a partner passed. Invalid links, repeats and final ん were sent through the test channel and rejected. All cases restored room control and saved word flags were checked. Both players earned one point per accepted word. The winner also earned two points. Independent slot reads confirm the first rank award. Controlled tests cover all six ranks and the promotion action for five companions. The 31 and 62 word tests finish with opposite winners. Two late repeat attempts score nothing. Two boards show the local name, the other seat and the active turn. Elimination changes the visible count after 55 updates, with one removal sound per room."
         },
         {
           "id": "peer-network",

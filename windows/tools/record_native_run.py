@@ -2156,10 +2156,12 @@ def measurements(name, output):
                 "Shiritori paired rooms GAME76 actor 4/10=2+2, GAME77 SYS 0/6=2+2, packets=2+2, "
                 "5 actor banks, 5 SE levels, null queues\n"
                 "Shiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
-                "two 30-word draws, five invalid replies, pass retries, disconnect, null SE",
+                "paired 31/62 words scores 33+31/62+64, two late replays rejected, "
+                "five invalid replies, pass retries, disconnect, null SE",
                 "Incomplete Shiritori notice, delay, count or paired seat checks")
         return {"slots": 3, "counts": 2, "cancel_slots": 2, "cancel_counts": 1, "reply_delay": 30,
-                "draws": 2, "words_per_draw": 30, "invalid_replies": 5,
+                "first_length": 31, "second_length": 62, "late_replays": 2, "invalid_replies": 5,
+                "first_home": 33, "first_guest": 31, "second_home": 62, "second_guest": 64,
                 "paired_rooms": 2, "elimination_requests_per_room": 2, "seat_changes_per_room": 2,
                 "packets_per_room": 2, "actor_banks": 5, "se_levels": 5}
     if name == "game-peer-mail":

@@ -10,7 +10,7 @@
 namespace dokodemo::gameplay {
 namespace {
 constexpr std::uint8_t play=1, pass=2, pass_received=3;
-constexpr unsigned max_turns=30, word_ticks=36, reply_wait=30, seat_wait=30;
+constexpr unsigned word_ticks=36, reply_wait=30, seat_wait=30;
 
 bool ValidText(std::string_view text) {
     if (text.empty() || text.size()>60) return false;
@@ -61,8 +61,11 @@ RoomShiritori::RoomShiritori(std::unique_ptr<RoomMeetingChannel> channel,const R
         const auto kana=ShiritoriKana(reading);
         if (kana && ValidText(written)) candidates_.push_back({std::string(written),std::string(reading),*kana,row});
     }
-    history_.reserve(max_turns);
-    used_rows_.reserve(max_turns/2);
+    // 8CCD3 and 8CCE0 allocate two 30-field word records. 8CFAF loops
+    // after each accepted word. Alternation and unique local rows already
+    // bound the history to two plays per candidate plus a peer opener.
+    history_.reserve(2*candidates_.size()+1);
+    used_rows_.reserve(candidates_.size());
 }
 
 bool RoomShiritori::Eligible(const Word& word) const {
@@ -83,7 +86,6 @@ void RoomShiritori::Accept(Word word,bool local) {
 bool RoomShiritori::CommitScore(RoomExchangeSave& progress, RoomSceneModels& models, std::uint32_t date) {
     // 8CE9A snapshots the accepted count at elimination. In a pair this is
     // also the survivor's final count. 8BCD8 adds 2 * (players - place).
-    // The local 30-word draw has no corresponding elimination in 8CC66.
     if (score_committed_ || (state_!=ShiritoriState::won && state_!=ShiritoriState::lost)) return false;
     auto next=progress.WithShiritoriAward(turns()+(state_==ShiritoriState::won ? 2u : 0u),date);
     const bool promoted=next.rank()>progress.rank();
@@ -102,10 +104,8 @@ ShiritoriState RoomShiritori::Poll(std::vector<RoomSound>& effects) {
     // word before a fast peer can fill the next slot in this same update.
     if (count_ticks_ && !--count_ticks_) {
         effects.push_back({5,1,3,128,false}); // GAME58(nonzero), BOOT 46128
-        if (turns()<max_turns) {
-            next_seat_=turns()%seats;
-            seat_ticks_=seat_wait;
-        }
+        next_seat_=turns()%seats;
+        seat_ticks_=seat_wait;
     }
 
     const auto previous=turns();
@@ -146,7 +146,7 @@ ShiritoriState RoomShiritori::PollPeer() {
     if (const auto payload=channel_->Receive()) {
         if (payload->size()==1 && payload->front()==pass_received && passed_)
             return state_=ShiritoriState::lost;
-        if (passed_ || turn_ || peer_passed_ || turns()==max_turns) return state_=ShiritoriState::failed;
+        if (passed_ || turn_ || peer_passed_) return state_=ShiritoriState::failed;
         if (payload->size()==1 && payload->front()==pass) {
             peer_passed_=true;
         } else {
@@ -160,15 +160,13 @@ ShiritoriState RoomShiritori::PollPeer() {
         if (acknowledged_ && !channel_->HasPendingOutput()) state_=ShiritoriState::won;
         return state_;
     }
-    if (turns()==max_turns) {
-        if (!channel_->HasPendingOutput()) state_=ShiritoriState::draw;
-        return state_;
-    }
     if (!turn_ || passed_ || (delay_ && --delay_)) return state_;
     const auto next=std::find_if(candidates_.begin(),candidates_.end(),[&](const Word& word) {
         return Eligible(word);
     });
     if (next==candidates_.end()) {
+        // 8B8AC eliminates the player with no matching word. In a pair
+        // a single player remains at 8CEE3. Confirm the pass at both ends.
         passed_=channel_->Send({pass});
         return state_;
     }

@@ -692,18 +692,23 @@ class JournalTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         measurements(name, sample.replace(token, "-", 1))
 
-    def test_shiritori_cues_require_count_order_and_draw(self):
+    def test_shiritori_cues_require_count_order_and_both_winners(self):
         name = "game-shiritori-cues"
         paired = ("Shiritori paired rooms GAME76 actor 4/10=2+2, GAME77 SYS 0/6=2+2, packets=2+2, "
                   "5 actor banks, 5 SE levels, null queues\n")
         output = (f"DOKODEMO_NULL_PCM_V1\n{paired}Shiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
-                  "two 30-word draws, five invalid replies, pass retries, disconnect, null SE")
+                  "paired 31/62 words scores 33+31/62+64, two late replays rejected, "
+                  "five invalid replies, pass retries, disconnect, null SE")
         self.assertEqual(measurements(name, output)["cancel_counts"], 1)
         self.assertEqual(measurements(name, output)["elimination_requests_per_room"], 2)
         self.assertEqual(measurements(name, output)["seat_changes_per_room"], 2)
+        counts = measurements(name, output)
+        self.assertEqual((counts["first_home"], counts["first_guest"]), (33, 31))
+        self.assertEqual((counts["second_home"], counts["second_guest"]), (62, 64))
         with self.assertRaises(ValueError):
             measurements(name, output.replace(paired, ""))
-        for part in ("DOKODEMO_NULL_PCM_V1", "3/2", "2/1", "wait 30", "two", "five", "retries", "disconnect",
+        for part in ("DOKODEMO_NULL_PCM_V1", "3/2", "2/1", "wait 30", "31/62", "33+31", "62+64", "two",
+                     "five", "retries", "disconnect",
                      "null SE", "GAME76 actor 4/10=2+2", "GAME77 SYS 0/6=2+2", "packets=2+2", "5 actor banks",
                      "5 SE levels", "null queues"):
             with self.assertRaises(ValueError):

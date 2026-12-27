@@ -856,7 +856,6 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         }
     }
     const auto edges=buttons&~std::exchange(meeting_buttons,buttons);
-    // A final count can still be on screen after both peers have committed a draw.
     if ((edges&0x4000) && (!shiritori || shiritori->can_cancel())) { FinishMeeting(true); return; }
 
     if (request.mode==MeetingMode::shiritori) { UpdateShiritori(request,minute); return; }
@@ -966,8 +965,7 @@ void PostProfile::Data::UpdateShiritori(MeetingPlace request,std::uint32_t minut
 
 void PostProfile::Data::FinishMeeting(bool cancelled) {
     const auto row=record_exchange ? record_exchange->received_row() : std::nullopt;
-    const bool played=!cancelled && (shiritori_result==ShiritoriState::won || shiritori_result==ShiritoriState::lost ||
-                                     shiritori_result==ShiritoriState::draw);
+    const bool played=!cancelled && (shiritori_result==ShiritoriState::won || shiritori_result==ShiritoriState::lost);
     std::optional<unsigned> interview;
     meeting_received=row.has_value() || played;
     meeting_result_ticks=cancelled ? 0 : 90;
@@ -983,7 +981,7 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     } else if (played) {
         auto& words=talk.vocabulary();
         for (const auto used : shiritori->used_rows()) words.WriteNumber(used,11,words.FieldInt(used,11)|8);
-        const int result=shiritori_result==ShiritoriState::won ? 1 : shiritori_result==ShiritoriState::lost ? -1 : 0;
+        const int result=shiritori_result==ShiritoriState::won ? 1 : -1;
         const auto& score=scene_rows.exchange();
         const auto item=score.item_row()[0];
         DepartureEvent("meeting-shiritori-finished",{{"result",result},{"turns",int(shiritori->turns())},

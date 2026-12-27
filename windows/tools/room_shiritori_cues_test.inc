@@ -200,58 +200,7 @@ void CheckRejected(const RoomVocabulary& words) {
     Require(broken.link.attempts==std::vector<Packet>{sent},"Disconnect caused another send");
 }
 
-// Generated kana exercise the 30-turn limit from each participant's side.
-void CheckDraw(RoomVocabulary words) {
-    std::array<Packet,30> plays;
-    for (unsigned i=0;i<plays.size();++i) {
-        const auto text=std::string("\x82\xe0\x82")+char(0xa0+i)+"\x82\xe0";
-        Learn(words,text);
-        plays[i]=Play(text);
-    }
-    for (const bool first:{false,true}) {
-        Session s(words,first);
-        std::vector<Packet> sent;
-        for (unsigned i=0;i<plays.size();++i) {
-            const bool local=(i%2==0)==first;
-            const bool last=i+1==plays.size();
-            if (local) {
-                // Initial send on update 36. A received word already used
-                // one tick of the interval, and its count used another.
-                if (!i) s.Quiet(35);
-                else {
-                    s.Quiet(29);
-                    s.Tick({change_seat});
-                    s.Quiet(3);
-                }
-                s.link.pending=last;
-                s.Tick({1});
-                sent.push_back(plays[i]);
-                if (last) {
-                    s.Tick({3});
-                    s.Quiet(2);
-                    s.link.pending=false;
-                    s.Tick({},State::draw);
-                }
-            } else {
-                s.link.incoming=plays[i];
-                if (i) s.Tick({3,1}); // Previous count precedes this slot, even in one update.
-                else s.Tick({1});
-                Require(s.match.can_cancel()!=last,"Final count exposed a committed draw to cancellation");
-                const auto polls=s.link.polls;
-                if (i) {
-                    s.Quiet(29);
-                    s.Tick({change_seat});
-                }
-                s.Tick({3},last ? State::draw : State::playing);
-                if (last) Require(s.link.polls==polls,"Waiting for the last count polled a closed peer");
-            }
-            Require(s.match.turns()==i+1 && s.match.last_word_local()==local &&
-                    s.link.attempts==sent && s.link.sent==sent,"Wrong draw turn, sender or number of packets");
-        }
-        s.Finished(State::draw);
-        Require(s.match.used_rows().size()==15 && s.link.attempts==sent,"A draw replayed a local word");
-    }
-}
+#include "room_shiritori_long_test.inc"
 
 // Exercise GAME49, the ordinary room notice and the production effects list.
 // Only the transport is supplied by the test. No socket or disk slot is opened for output.
@@ -417,7 +366,7 @@ void CheckShiritoriCues(const std::filesystem::path& install,const std::filesyst
     }
     CheckSeatGuards(install);
     CheckPass();
-    CheckDraw(words);
+    CheckLongChains(words,change_seat,eliminate);
     auto peer=words;
     Learn(peer,reply_word);
     Learn(words,first_word);
@@ -439,5 +388,6 @@ void CheckShiritoriCues(const std::filesystem::path& install,const std::filesyst
     CheckPair(install,*saved,*other,day);
     Require(ReadRetailSlot(source)==input,"Shiritori cue checks changed the source slot");
     std::cout<<"Shiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
-                "two 30-word draws, five invalid replies, pass retries, disconnect, null SE\n";
+                "paired 31/62 words scores 33+31/62+64, two late replays rejected, "
+                "five invalid replies, pass retries, disconnect, null SE\n";
 }

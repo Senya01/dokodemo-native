@@ -1379,11 +1379,11 @@ not authenticate a remote player or test a physical network link.
 
 In Shiritori, accepting a word queues the slot sound. The count follows
 the displayed word, with 30 extra updates for an answer to the local
-player's previous word. A pass has a slot sound but no count. The room
-now lets the last count finish after both players commit a draw.
+player's previous word. A pass has a slot sound but no count. The turn
+passes to the next seat even on the thirtieth word.
 
 The test covers a loss and cancellation through the room and the digital
-sound player. It also checks two 30-word draws, invalid replies, a blocked
+sound player. It also checks 31 and 62 words, invalid replies, a blocked
 send and a disconnect with a controlled channel. In this Windows view the
 word appears in one update. The original delivery animation and physical
 speaker timing are outside this comparison.
@@ -1532,3 +1532,19 @@ the opposite seat, cancellation and a broken connection. The null
 mixer checks actor 4/5 in all five banks at all five settings. These
 are tests of the Windows peer implementation and the supplied clips.
 Original wireless sessions and eight-seat rendering were not tested.
+
+## Long word chains
+
+The two 30-field records in each script hold word data. After accepting
+a word the script tests how many players remain, then starts another
+turn. The Windows match now keeps the shared history until a player
+runs out of eligible words and the peer confirms that pass. Nothing
+changes on the wire. An older client can disconnect at its old limit.
+An unconfirmed match earns no points.
+
+Two controlled pairs complete 31 and 62 words. The first pair scores
+33 and 31, the second 62 and 64. Each checks local ownership, count,
+turn cues, a delayed 31st transmission and a delayed final acknowledgement.
+Two more tests repeat the first spelling or reading after 30 moves.
+Both reject the replay and leave the score alone. The room tests cover
+the shorter user-visible exchanges separately.
