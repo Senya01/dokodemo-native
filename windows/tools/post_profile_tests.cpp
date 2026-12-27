@@ -2100,8 +2100,11 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_destination_sign_test.inc"
 #include "room_curve_test.inc"
 #include "scene_layers_test.inc"
+#include "room_diary_pages_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==3 && std::string_view(argv[2])=="--diary-pages")
+        return diary_pages::Test(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--scene-layers")
         return scene_layers::Verify(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--room-curves")

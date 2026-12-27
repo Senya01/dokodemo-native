@@ -923,6 +923,29 @@ def solar_measurements(output):
             "periods": 6, "solar_rows": 7, "frames": 1596, "frames_without_light_track": fixed}
 
 
+def diary_measurements(output):
+    # Descriptor counts, layout counts and the hashes of the original
+    # 110 by 80 pixel samples in actor and descriptor order.
+    expected = (
+        (135, 72, 58, 5, "39747f019adaf392924ea12962824676862926b42fb3f6a2affdd46e36666834"),
+        (136, 75, 56, 5, "2d6c5184d9b8f9c1c0c3f91eeb8284696d5af38f92b0bee0cb04551e504af167"),
+        (136, 73, 58, 5, "d2f219ba0979ba3c98138a215f3e9ebe9543875457c5f5502b04d74f226dc36a"),
+        (138, 70, 63, 5, "303458e1e9c699bcf60e5604c2bbf39fef542bf8f8195f0b4ba2a2348b6644a9"),
+        (135, 73, 57, 5, "2a2e37336dc94993a73085758a65a36ff0d5c520bb41db7209a10ef8084d048f"),
+    )
+    lines = [line for line in output.splitlines() if line.startswith("Diary actor ")]
+    require(len(lines) == len(expected), "Missing or duplicate diary actor")
+    pictures = captions = 0
+    for actor, (total, left, right, large, digest) in enumerate(expected):
+        require(lines[actor] == (
+            f"Diary actor {actor} rows 28 pages 3 pictures {total} layouts {left} {right} {large} "
+            f"captions {large} pixels {total * 8800} sha {digest}"), "Incomplete diary page verification")
+        pictures += total
+        captions += large
+    return {"actors": len(lines), "bank_rows": 28 * len(lines), "pictures": pictures,
+            "captions": captions, "sampled_pixels": pictures * 8800}
+
+
 def archive_measurements(output):
     rows = [line for line in output.splitlines() if line.startswith("Archive ")]
     require(len(rows) == 4 and
@@ -1484,6 +1507,8 @@ def measurements(name, output):
         return ending_measurements(name, output)
     if name == "game-room-shadows":
         return shadow_measurements(output)
+    if name == "game-diary-pages":
+        return diary_measurements(output)
     if name == "game-room-memories":
         return archive_measurements(output)
     if name == "game-readoption":

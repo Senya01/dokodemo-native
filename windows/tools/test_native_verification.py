@@ -442,6 +442,26 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=src), self.assertRaises(ValueError):
                 measurements(name, log.replace(src, "0", 1))
 
+    def test_diary_layouts_and_caption_samples_belong_to_each_actor(self):
+        samples = (
+            (135, "72 58", "39747f019adaf392924ea12962824676862926b42fb3f6a2affdd46e36666834"),
+            (136, "75 56", "2d6c5184d9b8f9c1c0c3f91eeb8284696d5af38f92b0bee0cb04551e504af167"),
+            (136, "73 58", "d2f219ba0979ba3c98138a215f3e9ebe9543875457c5f5502b04d74f226dc36a"),
+            (138, "70 63", "303458e1e9c699bcf60e5604c2bbf39fef542bf8f8195f0b4ba2a2348b6644a9"),
+            (135, "73 57", "2a2e37336dc94993a73085758a65a36ff0d5c520bb41db7209a10ef8084d048f"),
+        )
+        lines = [f"Diary actor {n} rows 28 pages 3 pictures {count} layouts {layouts} 5 captions 5 "
+                 f"pixels {count * 8800} sha {digest}" for n, (count, layouts, digest) in enumerate(samples)]
+        tag, log = "game-diary-pages", "\n".join(lines)
+        self.assertEqual(measurements(tag, log), {"actors": 5, "bank_rows": 140, "pictures": 680,
+                                                  "captions": 25, "sampled_pixels": 5984000})
+        for bad in (lines[1:], [*lines, lines[0]], [lines[1], lines[0], *lines[2:]]):
+            with self.assertRaises(ValueError):
+                measurements(tag, "\n".join(bad))
+        for before in ("rows 28", "pages 3", "pictures 136", "72 58", "captions 5", "1188000", samples[3][2]):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(tag, log.replace(before, "0", 1))
+
     def test_scene_layers_bind_every_period_and_each_depth_class(self):
         rows = []
         for season in range(7):

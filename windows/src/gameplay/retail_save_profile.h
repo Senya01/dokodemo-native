@@ -6,6 +6,7 @@
 #include <string>
 
 namespace dokodemo::gameplay {
+class RoomNotebookDiary;
 
 // The live profile copied by BOOT 4DA28, before the packed KSC stream.
 // These operations do not create a PSP utility file.
@@ -41,6 +42,7 @@ public:
     };
     std::optional<DiaryPage> FirstDayDiary() const;
     unsigned MainDiaryCount() const noexcept;
+    bool StoreDiary(const RoomNotebookDiary& diary) noexcept;
     void BindDiaryOwner() noexcept;
     void ArchiveCurrentDiary(unsigned bank);
     const std::array<std::uint8_t, kSize>& bytes() const noexcept { return bytes_; }

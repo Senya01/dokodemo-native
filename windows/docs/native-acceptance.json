@@ -510,10 +510,11 @@
             "words-notebook",
             "words-diary"
           ],
-          "expect": "Tests check vocabulary and tabs. A room test verifies the first diary entry is created and retained in state.",
+          "expect": "Check vocabulary and tabs, then open a three-day diary for every companion. Cover early and evening pages, sparse banks, both turn directions, 28 saved entries, all three picture layouts and the captions on 25 large photos.",
           "tests": [
             "game-room-menus",
             "game-post-profile",
+            "game-diary-pages",
             "game-contact-to-save"
           ]
         },

@@ -1,5 +1,6 @@
 #include "room_memories_renderer.h"
 #include "room_memories.h"
+#include "room_notebook_diary.h"
 #include "room_item_actions_renderer.h"
 #include "core_hash.h"
 #include "recovered/game_primitives.h"
@@ -7,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <optional>
 #include <string_view>
 
 namespace dokodemo::gameplay {
@@ -225,53 +227,82 @@ bool RoomMemoriesRenderer::DrawList(const RoomMemoriesSnapshot& state,const reco
 
 bool RoomMemoriesRenderer::DrawPage(const RoomMemoriesSnapshot& state,const recovered::PackageView& font,
                                    Bytes& vram,std::size_t offset) const {
-    if(!state.page_count || state.page_index>=state.page_count) return false;
-    const auto& page=state.page;
+    if(state.selection>=state.banks.size()) return false;
+    return DrawRecord(scene_,false,unsigned(state.banks[state.selection].actor),state.page,
+                      state.page_index,state.page_count,font,vram,offset);
+}
+
+bool RoomMemoriesRenderer::DrawDiary(const RoomNotebookDiary& diary,const recovered::PackageView& font,
+                                    Bytes& vram,std::size_t offset) const {
+    return DrawRecord(diary.scene(),true,diary.actor(),diary.page(),diary.current(),
+                      diary.page_count(),font,vram,offset);
+}
+
+bool RoomMemoriesRenderer::DrawRecord(const Cb2aScene& scene,bool current,unsigned actor,
+                                     const RoomMemoryPage& page,unsigned index,unsigned count,
+                                     const recovered::PackageView& font,Bytes& vram,std::size_t offset) const {
+    if(!count || index>=count || actor>=pictures_.size()) return false;
     const bool photo=page.revealed && page.photo>=0;
     int layout=1;
     if(photo) {
-        const int actor=state.banks[state.selection].actor;
-        if(actor<0 || unsigned(actor)>=pictures_.size() ||
-           unsigned(page.photo)>=pictures_[actor].size()) return false;
+        if(unsigned(page.photo)>=pictures_[actor].size()) return false;
         const auto& picture=pictures_[actor][page.photo];
         if(!LoadPicture(picture)) return false;
         layout=picture.layout;
     }
-    const int navigation=state.page_count==1?1:state.page_index==0?2:
-                         state.page_index+1==state.page_count?4:3;
-    const std::vector<Cb2aClip> pose{{6,1},{7,layout},{8,layout},{9,navigation}};
-    if(!scene_.Draw(6,pose,vram,offset)) return false;
-    // 3D938 draws the navigation even for an unrevealed first page.
-    if(page.revealed) {
-        std::vector<std::string> caption,body;
-        if(!PageLines(page.text,layout,font,break_classes_,caption,body)) return false;
-        const auto image=[&](unsigned node,int x,int y) {
-            if(node!=173 || !photo) return;
-            const int left=std::max(0,-x), right=std::min(width_,480-x);
-            if(left>=right) return;
-            for(int row=std::max(0,-y);row<std::min(height_,272-y);++row)
-                std::copy_n(pixels_.data()+4*(row*width_+left),4*(right-left),
-                            vram.data()+offset+4*((y+row)*512+x+left));
-        };
-        if(!scene_.Draw(7,pose,vram,offset,{},image)) return false;
-        const auto text=[&](unsigned node,int x,int y) {
-            if(node==187 && page.date[1] && page.date[2]) {
-                char date[32]{};
-                std::snprintf(date,sizeof(date),page_date_.c_str(),int(page.date[1]),int(page.date[2]));
-                DrawUiText(date,x-int(MeasureUiText(date,font)),y,font,vram,offset,brown);
-            } else if(node==188 || node==189) {
-                // 3DC74 uses one-pixel letter spacing for the body, while
-                // 3DDFC uses the default two pixels for the white caption.
-                const bool main=node==188;
-                for(const auto& line : main?body:caption) {
-                    DrawUiText(line,main?x-5:x,y,font,vram,offset,main?brown:white,
-                               1.f,{0,0,480,272},main?1.f:2.f);
-                    y+=18;
-                }
+    const int navigation=count==1?1:index==0?2:index+1==count?4:3;
+    const unsigned root=current?0:6, image_node=current?78:173, date_node=current?92:187;
+    const std::vector<Cb2aClip> pose{{root,1},{root+1,layout},{root+2,layout},{root+3,navigation}};
+    std::vector<std::string> caption,body;
+    if(page.revealed && !PageLines(page.text,layout,font,break_classes_,caption,body)) return false;
+    const auto image=[&](unsigned node,int x,int y) {
+        if(node!=image_node || !photo) return;
+        const int left=std::max(0,-x), right=std::min(width_,480-x);
+        if(left>=right) return;
+        for(int row=std::max(0,-y);row<std::min(height_,272-y);++row)
+            std::copy_n(pixels_.data()+4*(row*width_+left),4*(right-left),
+                        vram.data()+offset+4*((y+row)*512+x+left));
+    };
+    const auto text=[&](unsigned node,int x,int y) {
+        if(node==date_node && page.date[1] && page.date[2]) {
+            char date[32]{};
+            std::snprintf(date,sizeof(date),page_date_.c_str(),int(page.date[1]),int(page.date[2]));
+            DrawUiText(date,x-int(MeasureUiText(date,font)),y,font,vram,offset,brown);
+        } else if(node==date_node+1 || node==date_node+2) {
+            // 3DC74 uses one-pixel letter spacing for the body, while
+            // 3DDFC uses the default two pixels for the white caption.
+            const bool main=node==date_node+1;
+            for(const auto& line : main?body:caption) {
+                DrawUiText(line,main?x-5:x,y,font,vram,offset,main?brown:white,
+                           1.f,{0,0,480,272},main?1.f:2.f);
+                y+=18;
             }
+        }
+    };
+    if(current) {
+        // ENIKKI embeds the photo and text controls. 399E4 hides the
+        // writing lines behind the opaque sheet until the page is revealed.
+        // Root 0 visits text node 94 before the picture in root 1. Keep the
+        // original CB2A anchor and draw the two special-edition lines on top.
+        std::optional<std::array<int,2>> caption_at;
+        const auto draw_record=[&](unsigned node,int x,int y) {
+            if(!page.revealed) return;
+            image(node,x,y);
+            if(node==94) caption_at=std::array{x,y};
+            else text(node,x,y);
         };
-        if(!scene_.Draw(8,pose,vram,offset,{},text)) return false;
+        std::vector<Cb2aNode> overrides;
+        if(!page.revealed) overrides.push_back({65,0});
+        if(!scene.Draw(0,pose,vram,offset,{},draw_record,overrides)) return false;
+        if(!page.revealed) return true;
+        if(!scene.Draw(1,pose,vram,offset,{},draw_record)) return false;
+        if(caption_at) text(94,(*caption_at)[0],(*caption_at)[1]);
+        return true;
     }
-    return scene_.Draw(9,pose,vram,offset);
+    // ENIKKI_OMOIDE draws its four controls independently.
+    return scene.Draw(6,pose,vram,offset) &&
+           (!page.revealed || (scene.Draw(7,pose,vram,offset,{},image) &&
+                              scene.Draw(8,pose,vram,offset,{},text))) &&
+           scene.Draw(9,pose,vram,offset);
 }
 }

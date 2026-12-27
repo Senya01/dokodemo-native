@@ -729,3 +729,9 @@ The image index records offsets and digests for 680 entries. Pictures are
 read as needed from the local data archive. These checks cover one change of
 resident and two saved positions. They do not establish that all ten diaries
 have been filled through ordinary play.
+
+## Current diary pages
+
+Use `game-diary-pages` with the local notebook resources. Each companion has a three-day journal. The test covers a replacement before the second entry is visible, the evening boundary on the third day, departure, a date change in both directions, a gap before a filled row and a full 28-row bank. It turns every page through the controller and checks the direction repeat delay and malformed records.
+
+For each of 680 picture descriptors, a fresh page is rendered at stride 512. The 110 by 80 pixels starting at (16, 32) in the picture are checked in descriptor order against hashes of the original GIM rectangles. The three layouts put the photograph on the left, right or across the page. For the 25 large pictures the test draws the same page without its heading, then adds the two expected lines at the CB2A caption anchor. This checks that the heading appears above the image. These samples cover the renderer and the page controller. They do not measure how often each event writes a diary entry in ordinary play.

@@ -1,0 +1,258 @@
+#include "gameplay/room_memories_renderer.h"
+#include "gameplay/nickname_owner.h"
+
+namespace diary_pages {
+using namespace dokodemo::gameplay;
+using Bytes=std::vector<std::uint8_t>;
+
+void Close(RoomNotebookDiary& diary) {
+    diary.Step(0);
+    diary.Step(0x4000);
+    Require(diary.closing(),"Diary ignored Back");
+    diary.Step(0);
+    Require(!diary.visible(),"Diary failed to close");
+}
+
+void Turn(RoomNotebookDiary& diary,unsigned key,unsigned expected) {
+    const auto was=diary.current();
+    diary.Step(0);
+    diary.Step(key);
+    Require(diary.turning_page() && diary.selection()==expected && diary.current()==was,
+            "The new leaf appeared before the page turn");
+    diary.FinishPageTurn(0);
+    Require(!diary.ready() && diary.current()==expected,"The page did not change under cover");
+    diary.Step(0);
+    Require(diary.ready(),"The page never finished opening");
+}
+
+void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned actor,
+           RoomMemoriesRenderer& renderer,const dokodemo::recovered::PackageView& font) {
+    constexpr unsigned left=0x80,right=0x20;
+    auto profile=clean;
+    const auto owner=profile.ReadProfile();
+    dokodemo::recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(54,1,"Diary page regression");
+    RoomMessages staging;
+    diary.Restore(profile);
+    const auto name=(actor==1 || actor==3)?owner.nickname.text():owner.player.text();
+    Require(diary.RecordFirstDay(staging,rng,name,2026,11,18) &&
+            diary.RecordToday(7,"draft",2026,11,19) &&
+            diary.RecordToday(8,"second",2026,11,19) &&
+            diary.RecordToday(9,"third",2026,11,20) &&
+            !diary.RecordToday(10,"",2026,11,21) &&
+            !diary.RecordToday(10,std::string(200,'x'),2026,11,21) &&
+            !diary.RecordToday(10,"invalid date",2026,2,29) &&
+            profile.StoreDiary(diary),"Diary staging or input bounds failed");
+    const auto first=std::string(diary.entry_text());
+    diary.Restore(profile);
+    diary.Open(0,2026,11,20,18);
+    diary.Step(0);
+    Require(diary.page_count()==3 && diary.current()==2 && !diary.page_has_content() &&
+            diary.page().photo==9 && diary.page().text=="third","Today's page was exposed early");
+    Bytes hidden(0x200000),visible(0x200000);
+    Require(renderer.DrawDiary(diary,font,hidden,0),"Could not render a hidden page");
+    diary.Step(right);
+    Require(diary.ready() && diary.current()==2,"Went past the latest page");
+    Turn(diary,left,1);
+    Require(diary.page_has_content() && diary.page().photo==8 && diary.page().date[2]==19 &&
+            diary.page().text=="second" && !diary.RecordToday(11,"replacement",2026,11,19),
+            "The second day was overwritten or not exposed");
+    Turn(diary,left,0);
+    Require(diary.entry_revealed() && diary.page().photo==12 && diary.page().date[2]==18 &&
+            diary.page().text==first,"Lost the original first-day entry");
+    diary.Step(left);
+    Require(diary.ready() && diary.current()==0,"Went past the earliest page");
+    Turn(diary,right,1);
+    Turn(diary,right,2);
+    Close(diary);
+    Require(profile.StoreDiary(diary),"Could not save page visibility");
+    auto restricted=profile;
+    diary.Restore(restricted);
+    diary.Open(0,2026,11,20,8,true);
+    diary.Step(0);
+    Require(diary.page_has_content() && restricted.StoreDiary(diary),"The departed diary stayed blank");
+    Close(diary);
+    diary.Restore(profile);
+    diary.Open(0,2026,11,20,19);
+    diary.Step(0);
+    Require(diary.page_has_content() && diary.current()==2 && diary.page().photo==9 &&
+            renderer.DrawDiary(diary,font,visible,0) && visible!=hidden &&
+            profile.StoreDiary(diary) && profile.bytes()==restricted.bytes(),
+            "The evening and post-departure reveals differ");
+    Close(diary);
+    diary.Restore(profile);
+    diary.Open(0,2026,11,19,7);
+    diary.Step(0);
+    Require(diary.current()==1 && diary.page_count()==3 && diary.page_has_content(),
+            "A reversed date lost a revealed page");
+    Turn(diary,right,2);
+    Close(diary);
+
+    // Empty rows do not terminate a bank copy. The first empty row is selectable
+    // and later revealed rows retain their physical positions and unused bytes.
+    profile.StampForSave({0,0,0,19,20,11,2026});
+    auto data=profile.bytes();
+    constexpr unsigned base=0x114, size=0xdc;
+    std::copy_n(data.data()+base+2*size,size,data.data()+base+3*size);
+    std::copy_n(clean.bytes().data()+base+2*size,size,data.data()+base+2*size);
+    data[base+size+2]=0x57;
+    data[base+3*size+83]=0x7d;
+    auto with_gap=clean;
+    Require(with_gap.RestoreFromUtility(data.data(),data.size()),"Cannot load a sparse diary");
+    diary.Restore(with_gap);
+    diary.Open(0,2026,11,21,19);
+    diary.Step(0);
+    Require(diary.current()==2 && diary.page_count()==4 && diary.row_index()==2 && !diary.page_has_content(),
+            "Empty page hid a later entry");
+    Turn(diary,right,3);
+    Require(diary.row_index()==3 && diary.page().photo==9 && diary.page().text=="third" &&
+            with_gap.StoreDiary(diary) &&
+            std::equal(data.begin()+base,data.end(),with_gap.bytes().begin()+base),
+            "Restoring pages changed padding, owner or archive bytes");
+    Close(diary);
+
+    auto full=clean;
+    diary.Restore(full);
+    for(unsigned day=1;day<=28;++day)
+        Require(diary.RecordToday(day,"row",2026,12,day),"Diary filled before row 28");
+    Require(!diary.RecordToday(29,"overflow",2026,12,29) && full.StoreDiary(diary),
+            "Full diary accepted an extra row");
+    diary.Restore(full);
+    diary.Open(0,2026,12,29,0);
+    diary.Step(0);
+    Require(diary.page_count()==28 && diary.current()==27 && diary.page_has_content(),
+            "Full diary selected a nonexistent page");
+    for(int i=27;i>=0;--i) {
+        Require(diary.row_index()==unsigned(i) && diary.page().photo==i+1 &&
+                diary.page().date[2]==unsigned(i+1) && diary.page_has_content(),"Wrong page after cold restore");
+        if(i) Turn(diary,left,unsigned(i-1));
+    }
+    Close(diary);
+    diary.Restore(full);
+    diary.Open(0,2026,12,29,0);
+    diary.Step(0);
+    // A held arrow becomes eligible on tick 11, then once every two ticks.
+    diary.Step(left|0x4000);
+    Require(diary.turning_page() && diary.selection()==26,"Page turns lost precedence over Back");
+    diary.FinishPageTurn(left);
+    for(unsigned tick=2;tick<=10;++tick) {
+        diary.Step(left);
+        Require(diary.ready() && diary.current()==26,"Held direction repeated too soon");
+    }
+    diary.Step(left);
+    Require(diary.turning_page() && diary.selection()==25,"Missing direction repeat");
+    diary.FinishPageTurn(left);
+    diary.Step(left);
+    diary.Step(left);
+    Require(diary.turning_page() && diary.selection()==24,"Wrong repeat interval");
+    diary.FinishPageTurn(0);
+    diary.Step(0);
+    Close(diary);
+    // A malformed late row must not replace the first rows already loaded.
+    for(const unsigned field : {0u,4u,8u,0xd4u}) {
+        auto malformed=data;
+        auto at=malformed.begin()+base+3*size;
+        if(field==8) std::fill_n(at+8,200,std::uint8_t{'x'});
+        else at[field]=0xfe;
+        auto bad=clean;
+        Require(bad.RestoreFromUtility(malformed.data(),malformed.size()),"Cannot set up malformed diary");
+        bool rejected=false;
+        try { diary.Restore(bad); } catch(const std::invalid_argument&) { rejected=true; }
+        Require(rejected && diary.entry_date()==std::array<unsigned,3>{2026,12,1} &&
+                diary.entry_text()=="row","Invalid diary partially replaced an existing bank");
+    }
+    Require(full.StoreDiary(diary) && std::equal(full.bytes().begin()+base+28*size,
+            full.bytes().end(),clean.bytes().begin()+base+28*size),"Diary overran the current rows");
+}
+
+int Test(const std::filesystem::path& game) {
+    constexpr unsigned counts[]{135,136,136,138,135};
+    // SHA-256 of the 110 by 80 pixel rectangle at (16,32) in descriptor order.
+    // The reference is decoded from the original GIM records using graphics_gim.
+    constexpr const char* reference[]{
+        "39747f019adaf392924ea12962824676862926b42fb3f6a2affdd46e36666834",
+        "2d6c5184d9b8f9c1c0c3f91eeb8284696d5af38f92b0bee0cb04551e504af167",
+        "d2f219ba0979ba3c98138a215f3e9ebe9543875457c5f5502b04d74f226dc36a",
+        "303458e1e9c699bcf60e5604c2bbf39fef542bf8f8195f0b4ba2a2348b6644a9",
+        "2a2e37336dc94993a73085758a65a36ff0d5c520bb41db7209a10ef8084d048f"};
+    const auto font=RoomFont(game);
+    const auto directory=game/"assets/game/notebook";
+    std::ifstream table(directory/"memories.bin",std::ios::binary);
+    Bytes rows((std::istreambuf_iterator<char>(table)),{});
+    Require(rows.size()==27416,"Expected the complete diary picture table");
+    std::size_t next=rows.size()-680*40;
+    std::string error;
+    RoomMemoriesRenderer renderer;
+    if(!renderer.Load(game,error)) throw std::runtime_error(error);
+    ProfileText nickname, player, phone;
+    Require(nickname.Assign("NAME") && player.Assign("AKI") && phone.Assign("123"),"Diary profile");
+    std::array<std::uint32_t,7> calendar{0,0,32,11,18,11,2026};
+    Bytes ram(0x200000);
+    constexpr std::size_t frame=512u*272*4;
+    for(unsigned actor=0;actor<5;++actor) {
+        RetailSaveProfile clean;
+        clean.AdoptReplacing(AdoptProfile(actor,nickname,player,2,1980,2,29,1,phone,calendar));
+        RoomNotebookDiary diary;
+        if(!diary.Load(directory,error,actor)) throw std::runtime_error(error);
+        Pages(diary,clean,actor,renderer,font);
+
+        // CB2A positions the current diary photograph independently of the archive.
+        std::array<int,4> px{},py{};
+        for(int layout=1;layout<=3;++layout) {
+            unsigned found=0;
+            const auto collect=[&](unsigned node,int x,int y) {
+                if(node==78) { px[layout]=x; py[layout]=y; ++found; }
+            };
+            const std::vector<Cb2aClip> pose{{0,1},{1,layout},{2,layout},{3,1}};
+            Require(diary.scene().Draw(0,pose,ram,0,{},collect) &&
+                    diary.scene().Draw(1,pose,ram,0,{},collect) && found==1 &&
+                    px[layout]>=-16 && px[layout]+126<=480 && py[layout]>=-32 && py[layout]+112<=272,
+                    "Invalid CB2A placement for the selected illustration");
+        }
+        Bytes samples;
+        std::array<unsigned,4> layouts{};
+        samples.reserve(counts[actor]*110*80*4);
+        std::fill(ram.begin(),ram.end(),std::uint8_t{0xa5});
+        for(unsigned id=0;id<counts[actor];++id,next+=40) {
+            const unsigned layout=rows[next+6]+256u*rows[next+7];
+            Require(layout>=1 && layout<=3,"Invalid page layout");
+            ++layouts[layout];
+            diary.Restore(clean);
+            Require(diary.RecordToday(id,"caption\nstory\nthird line\nfourth line",2026,11,20),"Cannot stage a diary illustration");
+            diary.Open(0,2026,11,20,19);
+            diary.Step(0);
+            std::fill_n(ram.begin()+frame,frame,std::uint8_t{0xa5});
+            Require(diary.page_has_content() && renderer.DrawDiary(diary,font,ram,frame),
+                    "Could not render a selected diary photograph");
+            if(layout==3) {
+                // Node 94 at (42,198) carries the two lines returned by 14D2C.
+                // Rebuild just the ink over the same photograph with empty headings.
+                diary.Restore(clean);
+                Require(diary.RecordToday(id,"\n\nthird line\nfourth line",2026,11,20),"Cannot stage a bare page");
+                diary.Open(0,2026,11,20,19);
+                diary.Step(0);
+                Bytes expected(0x200000,0xa5);
+                Require(renderer.DrawDiary(diary,font,expected,frame),"Bare page render failed");
+                Require(ram!=expected,"Special diary photograph covered both caption lines");
+                DrawUiText("caption",42,198,font,expected,frame,{253,253,253});
+                DrawUiText("story",42,216,font,expected,frame,{253,253,253});
+                Require(ram==expected,"Wrong special diary caption placement");
+            }
+            for(int y=32;y<112;++y) {
+                const auto p=ram.begin()+frame+4*((py[layout]+y)*512+px[layout]+16);
+                samples.insert(samples.end(),p,p+110*4);
+            }
+        }
+        const auto unmodified=[](std::uint8_t v){return v==0xa5;};
+        Require(std::all_of(ram.begin(),ram.begin()+frame,unmodified) &&
+                std::all_of(ram.begin()+frame*2,ram.end(),unmodified),"Diary drew on another buffer");
+        const auto hash=dokodemo::core::sha256_hex(samples.data(),samples.size());
+        std::cout<<"Diary actor "<<actor<<" rows 28 pages 3 pictures "<<counts[actor]
+                 <<" layouts "<<layouts[1]<<' '<<layouts[2]<<' '<<layouts[3]
+                 <<" captions "<<layouts[3]<<" pixels "<<samples.size()/4<<" sha "<<hash<<'\n';
+        Require(hash==reference[actor],"Wrong diary illustration or coordinates");
+    }
+    Require(next==rows.size(),"Diary image table did not end on the final photograph");
+    return 0;
+}
+} // namespace diary_pages

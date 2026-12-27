@@ -403,9 +403,7 @@ struct PostProfile::Data {
     }
 
     void StageDiaryRows() {
-        if (diary.has_entry() && !save_profile.SetFirstDayDiary(
-                diary.entry_text(), diary.entry_date(), diary.entry_revealed()))
-            throw std::logic_error("Cannot stage the current first-day diary row");
+        if (!save_profile.StoreDiary(diary)) throw std::logic_error("Invalid main diary owner");
     }
 
     void StageSaveHeader() {
@@ -498,7 +496,9 @@ struct PostProfile::Data {
                     if (previous == View::diary) {
                         diary.FinishPageTurn(buttons);
                     } else {
-                        diary.Open(buttons, clock[6], clock[5], clock[4], clock[3]);
+                        save_profile.BindDiaryOwner();
+                        diary.Open(buttons, clock[6], clock[5], clock[4], clock[3],actor_departed);
+                        StageDiaryRows();
                         DepartureEvent("diary-page", {{"year",int(clock[6])},{"month",int(clock[5])},
                             {"day",int(clock[4])},{"hour",int(clock[3])},{"pages",int(diary.page_count())},
                             {"index",int(diary.selection())},{"content",int(diary.page_has_content())},
@@ -616,8 +616,7 @@ struct PostProfile::Data {
         ReceiveSystemSounds(memories.TakeEffects());
         if (copied) {
             // 3A360 made occupied pages in the main diary visible as well.
-            if (const auto page=save_profile.FirstDayDiary())
-                diary.RestoreFirstDay(page->text,page->date,page->revealed);
+            diary.Restore(save_profile);
             DepartureEvent("memories-copied",{{"bank",int(*copied)}});
         }
         if (memories.closing()) SwitchTo(View::room);
@@ -632,7 +631,7 @@ struct PostProfile::Data {
         ReceiveSystemSounds(diary.TakeEffects());
         if (diary.closing()) SwitchTo(View::room);
         else if (diary.turning_page() && !switching) SwitchTo(View::diary);
-        return diary.Draw(*font, vram, offset);
+        return memories_renderer.DrawDiary(diary,*font,vram,offset);
     }
 
     void UpdateWordEntry(std::uint32_t buttons, const recovered::PackageView* font);
@@ -747,8 +746,7 @@ bool PostProfile::Load(const std::filesystem::path& game_directory,const RetailU
     // An older slot has no extension. A malformed optional history leaves
     // the newly loaded keyboard cold without rejecting the room graph.
     room.word_entry.RestoreHistory(saved.word_history);
-    if (const auto page=room.save_profile.FirstDayDiary())
-        room.diary.RestoreFirstDay(page->text,page->date,page->revealed);
+    room.diary.Restore(room.save_profile);
     room.loaded_save=true;
     data_=std::move(resumed.data_);
     return true;
@@ -1319,7 +1317,11 @@ bool PostProfile::Data::StageDiary(const std::vector<RoomTalkState::ScheduledDia
         }
     }
     const bool recorded=messages.RecordDiary(request.descriptor,text,request.priority);
-    if (recorded) RecordTable(event,messages.SaveTable(),{{"root",26}});
+    if (recorded) {
+        diary.RecordToday(request.descriptor,text,clock[6],clock[5],clock[4]);
+        StageDiaryRows();
+        RecordTable(event,messages.SaveTable(),{{"root",26}});
+    }
     return recorded;
 }
 
@@ -1581,6 +1583,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             if (!rng) throw std::logic_error("Missing first-day diary selector RNG");
             const auto diary_name=profile->actor==1 || profile->actor==3 ? profile->nickname.text() : profile->player.text();
             if (diary.RecordFirstDay(topics.messages(), *rng, diary_name, clock[6], clock[5], clock[4])) {
+                StageDiaryRows();
                 RecordTable("diary-staging-written", topics.messages().SaveTable(), {{"root",26}});
                 DepartureEvent("diary-created", {{"year",int(clock[6])},{"month",int(clock[5])},
                                                  {"day",int(clock[4])},{"hour",int(clock[3])}});
@@ -2425,6 +2428,11 @@ RoomNotebookSnapshot PostProfile::notebook_snapshot() const {
         result.selection = int(data_->diary.selection());
         result.list_ready = data_->diary.ready();
         result.detail = result.list_ready && data_->diary.page_has_content();
+        if (result.detail) {
+            result.row=int(data_->diary.row_index());
+            result.archive_photo=data_->diary.page().photo;
+            result.written=data_->diary.page().text;
+        }
         return result;
     }
     if (data_->current_view == Data::View::friends) {

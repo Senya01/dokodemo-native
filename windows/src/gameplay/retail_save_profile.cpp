@@ -1,4 +1,5 @@
 #include "retail_save_profile.h"
+#include "room_notebook_diary.h"
 
 #include <algorithm>
 #include <cstring>
@@ -124,6 +125,10 @@ unsigned RetailSaveProfile::MainDiaryCount() const noexcept {
     for (unsigned row=0;row<28;++row)
         count+=ReadWord(bytes_.data()+diary_base+row_size*row+4)!=UINT32_MAX;
     return count;
+}
+
+bool RetailSaveProfile::StoreDiary(const RoomNotebookDiary& diary) noexcept {
+    return diary.actor()==ReadWord(bytes_.data()+0x24) && diary.SaveRows(bytes_.data()+diary_base,bank_size);
 }
 
 void RetailSaveProfile::BindDiaryOwner() noexcept {

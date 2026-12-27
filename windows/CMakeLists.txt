@@ -168,6 +168,8 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --destination-signs)
         add_test(NAME game-room-curves COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --room-curves)
+        add_test(NAME game-diary-pages COMMAND post-profile-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --diary-pages)
         add_test(NAME game-scene-layers COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --scene-layers)
         add_executable(room-television-tests tools/room_television_tests.cpp)

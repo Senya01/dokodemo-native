@@ -7,12 +7,17 @@ namespace dokodemo::recovered { class PackageView; }
 namespace dokodemo::gameplay {
 class RoomMemories;
 struct RoomMemoriesSnapshot;
+struct RoomMemoryPage;
+class RoomNotebookDiary;
 
 class RoomMemoriesRenderer {
 public:
     bool Load(const std::filesystem::path& game, std::string& error);
     bool Draw(const RoomMemories& controller, const recovered::PackageView& font,
               std::vector<std::uint8_t>& vram, std::size_t offset) const;
+
+    bool DrawDiary(const RoomNotebookDiary& diary, const recovered::PackageView& font,
+                   std::vector<std::uint8_t>& vram, std::size_t offset) const;
 
 private:
     struct Picture {
@@ -25,6 +30,10 @@ private:
                   std::vector<std::uint8_t>& vram, std::size_t offset) const;
     bool DrawPage(const RoomMemoriesSnapshot&, const recovered::PackageView& font,
                   std::vector<std::uint8_t>& vram, std::size_t offset) const;
+
+    bool DrawRecord(const Cb2aScene& scene, bool current, unsigned actor, const RoomMemoryPage& page,
+                    unsigned index, unsigned count, const recovered::PackageView& font,
+                    std::vector<std::uint8_t>& vram, std::size_t offset) const;
 
     Cb2aScene scene_, question_;
     std::filesystem::path archive_;
