@@ -83,6 +83,7 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                 Check(room.SelectHomeInvitation(1,period,rng)==id &&
                       rng.Snapshot().seed==stream.Snapshot().seed,"Wrong known destination");
                 auto& words=room.vocabulary();
+                ReserveTourWords(room.vocabulary(),unsigned(tour.words.size()));
                 const auto result=PlayInvitation(room,body,font,rng,id,actor,input);
                 const bool reuse=expected==OfferResult::reuse;
                 const bool cancel=expected==OfferResult::cancel;

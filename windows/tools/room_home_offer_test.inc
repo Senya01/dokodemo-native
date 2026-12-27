@@ -101,7 +101,8 @@ struct LearnVisit {
 
 LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                           const recovered::PackageView& font,recovered::RngNativeOwner& rng,
-                          unsigned id,unsigned species,const std::vector<std::string>& replies) {
+                          unsigned id,unsigned species,const std::vector<std::string>& replies,
+                          bool may_use_known=false) {
     CheckArrival speech{arrival_sites[species]};
     OutboundChecks outbound{species};
     unsigned returned=0,editors=0,answers=0,last=0;
@@ -147,7 +148,8 @@ LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
     outbound.Complete(arrived);
     if(arrived) speech.Complete(false);
     const auto row=talk.learned_word_row().value_or(0);
-    Check(last && editors==replies.size() && talk.finished() && returned==1 && talk.ordinary_source_return(),
+    const bool known=may_use_known && arrived && answers==1 && !editors && replies.size()==1;
+    Check(last && (editors==replies.size() || known) && talk.finished() && returned==1 && talk.ordinary_source_return(),
           "Missing final invitation receipt");
     return {answers,editors,row,arrived,last};
 }
@@ -330,8 +332,19 @@ struct LearnedPlaces {
     unsigned mask;
 };
 
+// The editor matrix supplies the exclusion bit only for the already
+// learned rows. It never writes a destination bit, a word or a result.
+// The independent live tour below keeps every field as the game left it.
+void ReserveTourWords(gameplay::RoomVocabulary& dictionary,unsigned size) {
+    for(unsigned i=163;i<163+size;++i) {
+        Check(dictionary.HasField(i,1),"Missing word before invitation");
+        dictionary.WriteNumber(i,11,dictionary.FieldInt(i,11)|2);
+    }
+}
+
 LearnedPlaces VisitAllPlaces(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
-                            const recovered::PackageView& font,unsigned actor,recovered::RngNativeOwner& rng) {
+                            const recovered::PackageView& font,unsigned actor,recovered::RngNativeOwner& rng,
+                            bool live=false) {
     using namespace invitation_cases;
     rng.ApplyInitializerTimeT32(168,1,"successive trips with one dictionary");
     unsigned flags=0x20000000u | (1u<<initial[actor]);
@@ -356,20 +369,40 @@ LearnedPlaces VisitAllPlaces(gameplay::RoomTalkState& talk,gameplay::ColdRoomAct
             Check(id==wanted && probe.Snapshot().seed==rng.Snapshot().seed && learned.size()<14,
                   "Next offer did not respect earlier trips");
             const auto text=std::string("\x82\xc8\x82")+char(kana[learned.size()]);
-            const auto response=DriveHomeOffer(talk,body,font,rng,id,2,actor,text,163+unsigned(learned.size()));
+            auto& words=talk.vocabulary();
+            if(!live) ReserveTourWords(words,unsigned(learned.size()));
+            const auto next=163u+unsigned(learned.size());
+            const auto response=PlayInvitation(talk,body,font,rng,id,actor,{text},live);
             const auto& d=talk.outing_descriptor();
             flags|=1u<<kind;
-            Check(d && d->kind==kind && d->destination==id && d->word==response.row &&
-                  d->written==text && talk.vocabulary().FindWritten(text)==int(response.row) &&
-                  talk.ProgressFlagWords()[1].word==flags,"New invitation lost a previous word or place");
-            learned.push_back(text);
+            Check(response.arrived && d && d->kind==kind && d->destination==id &&
+                  talk.ProgressFlagWords()[1].word==flags,"Wrong invitation destination or progress flags");
+            const auto row=d->word;
+            if(response.editors) {
+                Check(response.editors==1 && response.answers>1 && response.row==next &&
+                      row==next && d->written==text,"New invitation lost the lesson");
+                learned.push_back(text);
+            } else {
+                // 92F9 -> 9113 can use an eligible word without calling 8F84.
+                // learned_word_row() is the last lesson, not the current selection.
+                Check(live && response.answers==1 && row>=163 && row<next &&
+                      !words.HasField(next,1) && d->written==learned.at(row-163),
+                      "Reused an unlearned word or created an unexpected lesson");
+            }
+            Check(words.FindWritten(d->written)==int(row) && (words.FieldInt(row,11)&4),
+                  "Invitation did not mark its word away");
             places_to_visit.emplace_back(d->label,kind);
             DriveTravelMenu(talk,body,font,rng,period,actor,{});
-            std::cout<<"Tour "<<actor<<" lesson "<<learned.size()<<" scene "<<kind<<" descriptor "<<id
-                     <<" word "<<response.row<<" open "<<(flags&0xfffff)<<std::endl;
+            for(unsigned i=0;i<learned.size();++i)
+                Check(words.FieldText(163+i,1)==learned[i] && words.FieldText(163+i,2)==learned[i] &&
+                      !(words.FieldInt(163+i,11)&4),"Invitation return lost a word or left its away flag set");
+            if(live) std::cout<<"Live tour "<<actor<<" trip "<<places_to_visit.size()<<" editor "<<response.editors;
+            else std::cout<<"Tour "<<actor<<" lesson "<<learned.size();
+            std::cout<<" scene "<<kind<<" descriptor "<<id<<" word "<<row<<" open "<<(flags&0xfffff)<<std::endl;
         }
     }
-    Check(learned.size()==14,"Some destinations never opened");
+    Check(places_to_visit.size()==14 && (live ? !learned.empty() && learned.size()<14 : learned.size()==14),
+          "Some destinations or invitation branches were skipped");
     return {std::move(learned),std::move(places_to_visit),flags};
 }
 
@@ -377,7 +410,12 @@ template<typename Initialize>
 void CheckCumulativeTrips(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                           const recovered::PackageView& font,unsigned actor,const Initialize& initialize) {
     recovered::RngNativeOwner rng;
+    gameplay::RoomTalkState live;
+    gameplay::ColdRoomActor companion;
+    initialize(live,companion,2,12);
+    const auto journal=VisitAllPlaces(live,companion,font,actor,rng,true);
     const auto [learned,places_to_visit,flags]=VisitAllPlaces(talk,body,font,actor,rng);
+    Check(journal.mask==flags,"Live and editor tours did not earn the same places");
     gameplay::RoomTalkState restored;
     gameplay::ColdRoomActor fresh;
     initialize(restored,fresh,2,12);

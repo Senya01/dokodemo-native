@@ -381,7 +381,9 @@ The date, contact counter and random stream are controlled test inputs. Each tri
 
 ### Keeping all learned places together
 
-The **Tour** column runs `ctest -C Release -R "trip-series$" --output-on-failure` for five companions. Each test keeps one live dictionary through 13 daytime invitations and the evening invitation. It supplies a different spelling at each editor, answers the questions and checks the word, the new place and every earlier unlock after returning home.
+The **Tour** column runs `ctest -C Release -R "trip-series$" --output-on-failure` for five companions. Each test keeps one live dictionary through 13 daytime invitations and an evening invitation. At 899FB the script clears the repeat bit even when the farewell line is skipped. A later invitation can then use an earlier word without opening the editor. Across the five tours the companions asked for 42 new words and reused 28. Each trip checks the selected row, the spelling and reading, the scene, all earlier unlocks and the return home.
+
+A second tour isolates the editor path. The fixture marks earlier lesson words as already used before each offer, so all 14 invitations request a word. The familiar-place editor cases below use the same precondition. Only the game changes destination flags and teaches the words.
 
 A fresh dialogue controller receives the combined dictionary, questions, relationship counter, contact history and progress flags in memory. The test visits every earned place again using the shuffled menu. If none of the remaining places appears it cancels and reopens the menu. It checks all 14 spellings and readings, all 28 returns, the absence of further new places and the known-place choices in all six periods.
 

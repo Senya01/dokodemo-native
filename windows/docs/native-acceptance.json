@@ -1183,7 +1183,7 @@
             "game-inu-travel-periods",
             "game-kaeru-travel-periods"
           ],
-          "evidence": "Renderer checks use a prepared slot for Toro and isolate one unlock flag for alternate routes. Visit starts each place with a pre-lesson save, 19 contacts and a controlled draw stream. After a lesson, a second process visits that place from six saved files. Tour checks 14 consecutive invitations and another 14 menu trips after restoring the combined word and progress tables in memory."
+          "evidence": "Renderer checks use a prepared slot for Toro and isolate one unlock flag for alternate routes. Visit starts each place with a pre-lesson save, 19 contacts and a controlled draw stream. After a lesson, a second process visits that place from six saved files. Tour checks 14 consecutive invitations with the live dictionary for each companion. In a separate editor test, previous lesson words have their repeat bit set before the next request. The game opens all 14 destinations and revisits them after an in-memory restore."
         },
         {
           "id": "seam-calendar",

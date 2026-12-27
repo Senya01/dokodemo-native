@@ -970,12 +970,22 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
         lines = []
         for i, (scene, label) in enumerate(order):
             flags |= 1 << scene
+            lines.append(f"Live tour 0 trip {i+1} editor {int(i < 10)} scene {scene} descriptor {label}"
+                         f" word {163 + i % 10} open {flags}")
+        flags = 1 << 12
+        for i, (scene, label) in enumerate(order):
+            flags |= 1 << scene
             lines.append(f"Tour 0 lesson {i+1} scene {scene} descriptor {label} word {163+i} open {flags}")
         lines.extend(f"Known actor 0 period {p} options {n}" for p, n in enumerate((72,72,72,57,51,51)))
         lines.extend(f"Tour 0 restored scene {s} descriptor {label+1}" for s, label in order)
         lines.append("Tour 0 retained 14 words after 28 returns, cancellations 3")
         name, log = "game-toro-trip-series", "\n".join(lines)
         result = measurements(name, log)
+        self.assertEqual((result["live_lessons"], result["live_reuses"], result["live_returns"]), (10,4,14))
+        for before, after in (("trip 1 editor 1", "trip 1 editor 0"), ("trip 11 editor 0", "trip 11 editor 1"),
+                              ("trip 12 ", "trip 13 "), ("word 163", "word 177"), ("word 165", "word 162")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         self.assertEqual((result["retained_words"], result["menu_revisits"], result["returns"]), (14,14,28))
         self.assertEqual((result["cancelled_menus"], result["known_options_across_periods"]), (3,375))
         for before, after in (("actor 0", "actor 1"), ("open 4102", "open 4100"), ("word 164", "word 163"),

@@ -333,7 +333,25 @@ def tour_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-trip-series" for a in actors}, f"Unknown tour actor in {name}")
     actor = actors.index(name.split("-")[1])
-    lines = iter(s for s in output.splitlines() if s.startswith(("Tour ", "Known actor ")))
+    lines = iter(s for s in output.splitlines() if s.startswith(("Live tour ", "Tour ", "Known actor ")))
+    # 899FB resets the repeat bit even on a silent farewell. Every reuse
+    # must refer to an earlier editor result from this same tour.
+    pending = earned_places(actor)
+    mask = 1 << (12, 19, 3, 16, 11)[actor]
+    fresh = 0
+    for i in range(14):
+        line = re.fullmatch(rf"Live tour {actor} trip {i+1} editor ([01]) scene (\d+) descriptor (\d+)"
+                            r" word (\d+) open (\d+)", next(lines, ""))
+        require(line, f"Missing live invitation in {name}")
+        editor, scene, label, word, flags = map(int, line.groups())
+        require(scene in pending and (scene == 7) == (i == 13)
+                and SCENE_START[scene] <= label < SCENE_START[scene] + 2, f"Wrong live trip in {name}")
+        pending.remove(scene)
+        mask |= 1 << scene
+        require(flags == mask and (word == 163 + fresh if editor else 163 <= word < 163 + fresh),
+                f"Wrong word or unlock for live trip {i+1} in {name}")
+        fresh += editor
+    require(fresh == (10, 7, 9, 8, 8)[actor], f"Missing live lesson or reuse in {name}")
     tour_visits(name, lines, actor)
     pools = ((72,72,72,57,51,51), (71,71,71,61,56,56), (72,72,72,62,51,51),
              (71,71,71,61,56,56), (72,72,72,57,51,51))[actor]
@@ -343,7 +361,8 @@ def tour_measurements(name, output):
     tour_visits(name, lines, actor, returning=True)
     summary = re.fullmatch(rf"Tour {actor} retained 14 words after 28 returns, cancellations (\d+)", next(lines, ""))
     require(summary and int(summary[1]) <= 496 and not next(lines, None), f"Invalid tour summary in {name}")
-    return {"lessons": 14, "retained_words": 14, "returns": 28, "menu_revisits": 14,
+    return {"live_lessons": fresh, "live_reuses": 14 - fresh, "live_returns": 14,
+            "lessons": 14, "retained_words": 14, "returns": 28, "menu_revisits": 14,
             "cancelled_menus": int(summary[1]), "known_options_across_periods": sum(pools)}
 
 
