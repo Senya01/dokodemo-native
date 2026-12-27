@@ -1831,3 +1831,7 @@ All five companions exercised two home invitations each, with refusal, input can
 ## Souvenir script dispatch
 
 The souvenir tests distinguish 32 deliveries from a cancelled lesson and a full bag. GAME27, 37, 41, 44, 45 and 73 occurred on each delivery and neither refusal. The host and visitor took turns, the received slot opened once and the room resumed. Only Toro dispatched GAME12 in this path. Each list describes distinct services per case, without inferring the call count.
+
+## Friend menu dispatch
+
+The five companions opened the recipient list and switched the title before and after restoring two questions. Each local meeting script reached GAME49 and GAME68 only after choosing a venue, across 60 tickets. The 25 preflight refusals and 15 cancelled venue lists used neither command. No remote peer is inferred from these local tickets.

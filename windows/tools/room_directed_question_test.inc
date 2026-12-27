@@ -86,6 +86,7 @@ void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::
         };
         const auto first=after_cleanup(601);
         const auto second=after_cleanup(602);
+        const auto visits=talk_sweep::Track(talk);
         CustomQuestionVisit visit(talk,font);
         const auto choose=[&](unsigned count,unsigned number) {
             visit.WaitForAsk();
@@ -197,6 +198,8 @@ void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::
               EncodeKscSaveGraph(words.FriendCard(601))==first && EncodeKscSaveGraph(words.FriendCard(602))==second,
               "Directed question changed a contact or retained the introduction");
         check_rows(words,2);
+        std::cout<<"Question dispatch actor "<<actor<<" restored "<<int(restored)
+                 <<" services "<<talk_sweep::DispatchIds(visits->services)<<std::endl;
         if(!restored) {
             dictionary=words.DictionarySaveTable();
             questions=words.QuestionSaveTable();

@@ -1,4 +1,5 @@
 #include "gameplay/room_friends.h"
+#include "room_talk_sweep.h"
 #include "gameplay/cold_room_actor.h"
 #include "recovered/rng_native.h"
 #include <iostream>
@@ -181,6 +182,7 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
     talk.EnablePeerMeetings();
     unsigned refused=0,cancelled=0,handoffs=0,commands=0,balloons=0;
     auto visit=[&](unsigned arg,int choice,int missing=0) {
+        const auto visits=talk_sweep::Track(talk);
         std::cout<<"Exchange "<<actor<<" action "<<arg<<" venue "<<choice<<" missing "<<missing<<std::endl;
         Check(talk.BeginFriendsExchange(arg,bag) && !talk.BeginFriendsExchange(arg,bag),
               "Local exchange unavailable or started twice");
@@ -240,6 +242,8 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
         if(!confirmed) ++refused;
         else if(waiting) ++handoffs;
         else ++cancelled;
+        std::cout<<"Exchange dispatch actor "<<actor<<" action "<<arg<<" venue "<<choice
+                 <<" services "<<talk_sweep::DispatchIds(visits->services)<<std::endl;
     };
     visit(9,-1);
     const int slot=bag.AwardGift(actor,0,"Pokepi",2026,11,19);

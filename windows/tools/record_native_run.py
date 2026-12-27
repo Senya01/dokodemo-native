@@ -855,9 +855,15 @@ def meeting_measurements(name, output):
     cases = [(9, -1, 0), (8, -1, 3), (8, -1, 2), (8, -1, 1)]
     cases.extend((arg, venue, 0) for arg in (7, 8, 9) for venue in (4, 0, 1, 2, 3))
     cases.append((7, -1, 0))
+    closed = 0
     for argument, choice, missing in cases:
         require(next(records, "") == f"Exchange {actor} action {argument} venue {choice} missing {missing}",
                 f"Missing or reordered exchange case in {name}")
+        services = "21" if choice < 0 else "21,22" if choice == 4 else "21,22,49,68"
+        row = next(records, "")
+        require(row == f"Exchange dispatch actor {actor} action {argument} venue {choice} services {services}",
+                f"Missing or unexpected exchange services in {name}")
+        closed += int(row.endswith(",68"))
     summary = re.fullmatch(rf"Actor {actor} local meetings refused 5 cancelled 3 tickets withdrawn 12 "
                            r"lines ([1-9]\d*) commands ([1-9]\d*)", next(records, ""))
     require(summary, f"Missing meeting outcomes in {name}")
@@ -872,7 +878,7 @@ def meeting_measurements(name, output):
     require(next(records, "") == f"Room meetings actor {actor} panels 3 eligible 2 saved contacts 2" and
             next(records, "") == f"Verified actor {actor} friends menus with six saved files" and
             next(records, None) is None, f"Incomplete saved meeting counters in {name}")
-    return {"script_cases": len(cases), "refusals": 5, "menu_cancels": 3, "withdrawn_requests": 12,
+    return {"script_cases": len(cases), "refusals": 5, "menu_cancels": 3, "withdrawn_requests": closed,
             "messages": lines, "commands": commands, "room_actions": 3, "room_messages": balloons,
             "activity_returns": 3, "saved_contacts": 2, "save_files": 6, "card_interviews": 1,
             "numbered_visits": 6, "short_visits": 2, "repeat_returns": 8,
@@ -2082,6 +2088,11 @@ def measurements(name, output):
         return {"crossings": 2, "contacts": 4, "scheduled_returns": 1, "scheduled_choices": answers,
                 "daily_resets": 2, "cold_reads": 2, "max_release": max(releases)}
     if name == "game-room-talk-state":
+        visits = [s for s in output.splitlines() if s.startswith("Question dispatch ")]
+        require(visits == [
+            f"Question dispatch actor {actor} restored {restored} services 21,38,42"
+            for actor in range(5) for restored in range(2)],
+            "Missing recipient picker or title service in the saved question sequence")
         rows = [s for s in output.splitlines() if "directed questions" in s]
         require(rows == [
             f"Actor {actor} directed questions row 601 picks 2 asks 21 editors 3"
@@ -2129,7 +2140,8 @@ def measurements(name, output):
         require([s for s in output.splitlines() if s.startswith("GAME20 ")] ==
                 ["GAME20 actors 5 states 3 fields 11 reads 330 previous 5 reset 5"],
                 "Missing adopted, departed or replacement profile queries")
-        return {"profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
+        return {"question_pickers": len(visits), "question_titles": len(visits),
+                "profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
                 "gift_views": len(viewers), "nonzero_receipts": 2, "view_events": 2 * len(viewers),
                 "gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),
                 "partner_topics": sum(count for count, _ in coverage),

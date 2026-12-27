@@ -1,4 +1,5 @@
 #include "gameplay/room_friends.h"
+#include "room_talk_sweep.h"
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_record_exchange.h"
 #include "gameplay/room_notebook_extra.h"

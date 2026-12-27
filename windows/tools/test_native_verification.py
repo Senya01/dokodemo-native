@@ -230,6 +230,8 @@ class JournalTests(unittest.TestCase):
 
     def test_addressed_questions_need_a_pick_and_restore_for_each_actor(self):
         test = "game-room-talk-state"
+        visits = [f"Question dispatch actor {a} restored {r} services 21,38,42"
+                  for a in range(5) for r in range(2)]
         rows = [f"Actor {actor} directed questions row 601 picks 2 asks 21 editors 3"
                 " template 1 comparison 1 cancellations 2 restored 2" for actor in range(5)]
         rows.extend(f"Actor {actor} friend requests picks 7 asks 44 created 6 reused 6 restored 6"
@@ -255,8 +257,10 @@ class JournalTests(unittest.TestCase):
             rows.append(f"partner-topics actor={actor} accepted={count} rejected={refused} retained={refused} "
                         f"deferred=4 reports=4 forgotten=4 birthday-peer={(actor + 1) % 5}")
         rows.append("GAME20 actors 5 states 3 fields 11 reads 330 previous 5 reset 5")
+        rows.extend(visits)
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
+            "question_pickers": 10, "question_titles": 10,
             "profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
             "gift_views": 12, "nonzero_receipts": 2, "view_events": 24,
             "gift_returns": 10, "gift_actors": 5, "moved_slots": 5,
@@ -268,7 +272,7 @@ class JournalTests(unittest.TestCase):
             "restored_requests": 30, "prior_reply_cases": 10,
             "actors": 5, "recipient_picks": 10, "question_asks": 105,
             "question_editors": 15, "restored_questions": 10})
-        for token in ("fields 11", "reads 330", "reset 5", "Actor 2", "row 601", "picks 2", "asks 21", "editors 3", "template 1",
+        for token in ("services 21,38,42", "restored 1 services", "fields 11", "reads 330", "reset 5", "Actor 2", "row 601", "picks 2", "asks 21", "editors 3", "template 1",
                       "comparison 1", "cancellations 2", "restored 2", "picks 7", "asks 44", "created 6",
                       "reused 6", "restored 6", "cancelled 1", "declined 1", "retried 1", "rejected 18", "full 20",
                       "birthday 3", "previews 3", "phone 4", "relationship 4", "reports 11", "visits 23",
@@ -437,7 +441,20 @@ class JournalTests(unittest.TestCase):
                   "Room meeting 0 action 9 venue 5 lines 4 ASC 344",
                   "Room meetings actor 0 panels 3 eligible 2 saved contacts 2",
                   "Verified actor 0 friends menus with six saved files"]
+        original = lines
+        lines = []
+        for line in original:
+            lines.append(line)
+            if line.startswith("Exchange "):
+                choice = int(line.split()[5])
+                commands = "21,22,49,68" if choice in range(4) else "21,22" if choice == 4 else "21"
+                action = line.split()[3]
+                lines.append(f"Exchange dispatch actor 0 action {action} venue {choice} services {commands}")
         name, log = "game-toro-friends-menu", "\n".join(lines)
+        for before, after in (("services 21,22,49,68", "services 21,22,49"),
+                              ("venue 4 services 21,22", "venue 4 services 21,22,49,68")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         result = measurements(name, log)
         self.assertEqual((result["script_cases"], result["room_messages"], result["saved_contacts"]), (20, 11, 2))
         self.assertEqual(result["card_interviews"], 1)
