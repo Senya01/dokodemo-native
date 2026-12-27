@@ -1911,3 +1911,7 @@ The Sweep and Revisit tests use multiple dictionaries and histories. The Conditi
 The five tables contain 626 references to 612 different procedures. The calendar tests check both the order of the references and that the native dispatcher actually entered the selected procedure. Two passes use the starting vocabulary. The third follows lessons about two people and an activity, then an in-game card interview. It runs each callback from a copy of the resulting state.
 
 Five Toro procedures and one Usagi procedure declined on both initial passes. All six returned after the lessons and interview. One additional Toro procedure both returned and declined on the initial passes. Use Calendar events in the Procedures panel to select these groups. These tests invoke calendar procedures directly. They do not prove every possible date selects the right event during free play.
+
+## Script overview in the README
+
+The README plots each question in roster order and each procedure in script order. Colors on the question grid show the first test group with an observed answer. Colors on the procedure grid distinguish full and partial instruction visits, unvisited loaded code and procedures outside this runner. The interactive report uses the same counters. Neither grid changes the implementation badge. Unverified or stale runs do not supply tiles.

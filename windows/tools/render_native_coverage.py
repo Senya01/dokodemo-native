@@ -60,7 +60,8 @@ def question_union(first, later):
     active = [n for n, value in zip(widths, seen) if value]
     return {"size": size, "labels": total, "sites": len(active), "answers": sum(active),
             "initial": sum(bool(value & 1) for value in seen),
-            "first_six": first["direct_questions"], "revisit": later["direct_questions"]}
+            "first_six": first["direct_questions"], "revisit": later["direct_questions"],
+            "phases": "".join("A" if v & 1 else "B" if v & 63 else "C" if v else "-" for v in seen)}
 
 
 def conversation_results(status):

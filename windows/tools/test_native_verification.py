@@ -3043,6 +3043,30 @@ class DialogueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             measurements("game-robo-roster-revisit", text + "\n" + summary)
 
+    def test_readme_uses_the_same_question_and_procedure_counts(self):
+        from render_native_status_images import dense_panels, procedure_states
+        # The four conditions use the full cell, including high callback bits.
+        states = procedure_states("".join(f"{n:07x}" for n in (
+            1026 | (2 << 12) | (1 << 22), 1026 | (1 << 12) | (1 << 25) | (2 << 26), 1026, 2)))
+        self.assertEqual(states, "ABC-")
+        for group, size in (("question", 5), ("procedure", 4)):
+            grid = dict(Toro=states*300, Robo="B"*530, Usagi="A"*499, Inu="C"*375, Kaeru="-"*478)
+            tags = []
+            bottom = dense_panels(tags, 14, 30, 902, 9, grid, dict.fromkeys(states, ("#fff", "cells")), size, group)
+            image = ET.fromstring("<svg>"+"".join(tags)+"</svg>")
+            seen = set()
+            import re
+            for path in image.iter("path"):
+                self.assertEqual(path.attrib["data-series"], group)
+                chunks = re.findall(r"M(\d+) ([0-9.]+)h(\d+)", path.attrib["d"])
+                self.assertEqual(len(chunks), int(path.attrib["data-count"]))
+                for left, y, length in chunks:
+                    self.assertTrue(14 <= int(left) < 916 and 30 <= float(y) < bottom)
+                    self.assertEqual(int(length), size-1)
+                    self.assertNotIn((left, y), seen)
+                    seen.add((left, y))
+            self.assertEqual(len(seen), sum(map(len, grid.values())))
+
     def test_question_union_counts_both_suites_once_and_preserves_a_gap(self):
         from render_native_coverage import conversation_results, question_union
 
@@ -3056,7 +3080,7 @@ class DialogueTests(unittest.TestCase):
         later = dict(direct_questions=2, direct_answers=5, revisit_cells_0=packed("01008c002488"),
                      revisit_cells_1=packed("00000c00000c"))
         self.assertEqual(question_union(first, later),
-                         dict(size=4, labels=11, sites=3, answers=8, initial=1, first_six=2, revisit=2))
+                         dict(size=4, labels=11, sites=3, answers=8, initial=1, first_six=2, revisit=2, phases="ACB-"))
         for key, value in (("direct_answers", 4), ("revisit_cells_0", 1 << 48),
                            ("revisit_cells_1", 0), ("revisit_cells_2", 0)):
             with self.assertRaises(ValueError):

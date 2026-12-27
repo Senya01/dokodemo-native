@@ -91,6 +91,49 @@ def map_badge_svg(progress: dict) -> str:
             + "\n".join(elements) + "\n</g>\n</svg>\n")
 
 
+def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
+    """Fit five script-order runs across the same row without resizing individual cells."""
+    padding = 6
+    space = width - gap * (len(grid)-1) - 2*padding*len(grid)
+    columns = {name: 1 for name in grid}
+    for _ in range(space//step - len(grid)):
+        name = max(grid, key=lambda actor: len(grid[actor])/columns[actor])
+        columns[name] += 1
+    height = 30 + step*max((len(c)+columns[k]-1)//columns[k] for k, c in grid.items())
+    size = step-1
+    for name, cells in grid.items():
+        cols = columns[name]
+        panel = cols*step + 2*padding
+        reached = sum(v != "-" for v in cells) if kind == "question" else sum(v in "AB" for v in cells)
+        svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
+                    text(left+panel-padding, top+16, f"{reached:,}/{len(cells):,}", 11, "#d0e0ec", end=True)))
+        # Every stroke is one square. Group by color to keep GitHub's image small.
+        strokes = {key: [] for key in palette}
+        for i, stage in enumerate(cells):
+            x = left+padding + i%cols * step
+            y = top+23 + i//cols * step + size/2
+            strokes[stage].append(f"M{x} {y:g}h{size}")
+        for key, items in strokes.items():
+            if not items:
+                continue
+            color, label = palette[key]
+            title = escape(f"{name} · {len(items):,} · {label}")
+            svg.append(f'<path data-series="{kind}" data-count="{len(items)}" '
+                       f'stroke="{color}" stroke-width="{size}" shape-rendering="crispEdges" '
+                       f'fill="none" d="{"".join(items)}"><title>{title}</title></path>')
+        left += panel+gap
+    return top+height+gap
+
+
+def procedure_states(packed):
+    stages = []
+    for pos in range(0, len(packed), 7):
+        value = int(packed[pos:pos+7], 16)
+        size, hits = value & 1023, value >> 12 & 1023
+        stages.append("A" if hits == size else "B" if hits else "C" if value & 1024 else "-")
+    return "".join(stages)
+
+
 def map_svg(data: dict) -> str:
     """Draw the implementations, acceptance checks and code inventory in one tile map."""
     features, verification, code = data["groups"], data["verification"], data["code"]
@@ -235,6 +278,31 @@ def map_svg(data: dict) -> str:
             commands.append((name, label, items))
     top = panels(commands, code_colors, 3, top, 8, "dispatch")
     bottom = panels(files, code_colors, 4, top, 7, "file")
+    # Detailed results are independent of the implementation badge. A stale
+    # run must never inherit the previous distribution of visits.
+    questions = verification.get("questions")
+    programs = verification.get("programs")
+    if questions and not progress["stale"]:
+        palette = {"A": ("#39b873", "Starting words"), "B": ("#67b8f5", "After lessons"),
+                   "C": ("#ce99ec", "Other situations"), "-": ("#ff788b", "Unobserved")}
+        def count(field):
+            return sum(row[field] for row in questions.values())
+        label = f'Ordinary questions    {count("sites"):,}/{count("size"):,}    ·    {count("answers"):,}/{count("labels"):,} replies'
+        top = section(bottom+18, label, palette.values())
+        grid = {actor: row["phases"] for actor, row in questions.items()}
+        bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 5, "question")
+    if programs and not progress["stale"]:
+        palette = {"A": ("#39b873", "All commands reached"), "B": ("#4a8fbc", "Partly reached"),
+                   "C": ("#d6a652", "Loaded only"), "-": ("#414f60", "Outside this runner")}
+        def total(field):
+            return sum(row[field] for row in programs.values())
+        label = f'Companion procedures    {total("reached"):,}/{total("entries"):,} reached    ·    {total("seen"):,}/{total("total"):,} commands'
+        top = section(bottom+18, label, palette.values())
+        packed = verification["run"]["script_coverage"]
+        grid = {actor: procedure_states(packed[actor]) for actor in programs}
+        bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 4, "procedure")
+        svg.append(text(margin, bottom+10, "A square can combine multiple direct returns. Visit counts do not measure branch combinations.", 12, "#aec6db"))
+        bottom += 19
     height = bottom + margin - gap
     return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
             f"viewBox='0 0 {width} {height}' role='img' aria-label='Native port map'>\n"
