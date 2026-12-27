@@ -3718,7 +3718,20 @@ class DialogueTests(unittest.TestCase):
                             "places 32767 returned 102" for gender in (0, 1)]
                 months = [f"Season month {m} phrases {n} answers {2*n} returned {2*n}"
                           for m, n in enumerate((5, 5, 5, 5, 5, 4, 4, 4, 5, 5, 5, 5), 1)]
-                log = "\n".join([*rankings, *months, log])
+                comparisons = [
+                    "Usagi comparison profile 0 word -1 answers 8 returned 8",
+                    "Usagi comparison profile 1 word -1 answers 8 returned 8",
+                    "Comparison lesson profile 0 answers 9 returned 1",
+                    "Usagi comparison profile 0 word 163 answers 8 returned 8",
+                    "Comparison lesson profile 1 answers 9 returned 1",
+                    "Usagi comparison profile 1 word 163 answers 8 returned 8",
+                ]
+                log = "\n".join([*rankings, *months, *comparisons, log])
+                expected.update(comparison_profiles=2, comparison_lessons=2, comparison_lesson_answers=18,
+                                comparison_returns=32, comparison_names=8)
+                self.reject_changes(name, log, (comparisons[3], comparisons[1]),
+                                    ("word 163", "word 164"), ("word -1", "word 163"),
+                                    ("answers 9 returned 1", "answers 7 returned 1"))
                 expected.update(season_months=12, season_phrases=14, season_answers=114, season_returns=114)
                 self.reject_changes(name, log, (months[11], months[0]), (months[3], ""),
                                     ("month 7 phrases 4", "month 7 phrases 5"),

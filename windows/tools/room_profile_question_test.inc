@@ -54,3 +54,47 @@ void CheckSeasonQuestion(const gameplay::RoomTalkState& talk,const gameplay::Col
     std::cout<<"Season month "<<month<<" phrases "<<displayed.size()<<" answers "<<returned
              <<" returned "<<returned<<'\n';
 }
+
+void CheckUsagiComparison(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+                          const recovered::PackageView& font,unsigned profile,ObservedProgram& seen) {
+    constexpr unsigned topic=0x23d3f,prompt=0x23e6e;
+    constexpr unsigned replies[]{0x23f66,0x23fac,0x24120};
+    Check(talk.vocabulary().FieldInt(600,9)==(profile?1:2),"Wrong comparison profile");
+    const unsigned site=profile?0x23d64:0x23db2,filter=profile?0x4d8e:0x4da0;
+    const auto person=talk_sweep::Literal(talk,topic,profile?0x23d55:0x23da5);
+    const auto job=talk_sweep::Literal(talk,topic,profile?0x23d6f:0x23dbd);
+    auto words=talk.vocabulary();
+    words.BeginConversation();
+    words.Candidates(filter,0,true);
+    const int row=words.FinishLookup(0);
+    const bool learned=words.HasField(163,1);
+    Check(row==(learned?163:-1),"Wrong name for the comparison profile");
+    const auto& fallback=talk_sweep::ReadSpeech(talk).pool.at(profile?0xc7aa:0x28e0);
+    // The fifth argument to 128C selects field 13. The sixth toggles a
+    // separate text wrapper and is false for this question.
+    const std::string alternative=learned ? std::string(words.FieldText(163,13)) : fallback;
+    unsigned visits=0;
+    for(unsigned draw:{0u,1u}) for(unsigned branch=0;branch<4;++branch) {
+        const unsigned answer=std::min(branch,2u);
+        TopicProbe probe;
+        probe.draws[site-1]={2,draw};
+        if(answer==2) probe.draws[0x240b5]={2,branch-2};
+        CheckProfileTopic(talk,actor,font,2,374,topic,{answer},probe,
+                          {{site,draw+1},{0x23ed4,answer+1}},seen);
+        const auto& line=probe.messages.at(prompt);
+        const auto& subject=draw?alternative:job;
+        Check(!subject.empty() && line.substr(2,person.size())==person &&
+              line.substr(6+person.size(),subject.size())==subject,"Wrong comparison in Usagi prompt");
+        const auto& fields=probe.operands.at(prompt);
+        if(draw && learned) {
+            Check(fields.size()==1 && fields[0]==gameplay::RoomMessageWord{
+                  163,13,6+person.size(),alternative.size(),0x23e78,1},
+                  "Comparison used a different word");
+        } else Check(fields.empty(),"Unexpected word on a literal comparison");
+        Check(probe.messages.count(replies[answer]) && probe.messages.count(0x240ba)==(branch==3) &&
+              probe.messages.count(0x240c5)==(branch==2),"Wrong Usagi comparison reply");
+        ++visits;
+    }
+    std::cout<<"Usagi comparison profile "<<profile<<" word "<<row
+             <<" answers "<<visits<<" returned "<<visits<<'\n';
+}

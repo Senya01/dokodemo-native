@@ -2073,3 +2073,7 @@ Each actor supplies 16 lesson responses and 27 quiz responses across the snapsho
 ## Usagi across the twelve months
 
 The ordinary room dispatcher selects entry 384 for a resident adopted on the nineteenth of each month. The fixture supplies a calendar minute to the room and observes the actual bounded request. It checks five lines from September through February, five from March through May and four from June through August. The selected literal must occur in the displayed question. Both controller answers reach the last line and return in all 114 visits. Each switch has a final default outside its random range. Those defaults get no credit.
+
+## The two subjects in Usagi's comparison
+
+Entry 374 follows the player profile and a two-way draw. The tests compare the pronoun, job or name in the question, all three controller answers and both possible follow-up lines on the last answer. The first 16 conversations use the original fallback when a name is missing. In the next 16, one successful nine-answer lesson per profile supplies a matching name. Eight questions use the alternate spelling of row 163 from field 13 and the other eight use the literal. Each earned visit must return through the ordinary dispatcher.

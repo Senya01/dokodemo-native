@@ -2545,6 +2545,17 @@ def dialogue_measurements(name, output):
                         f"Season month {month} phrases {count} answers {2*count} returned {2*count}"),
                         f"Missing or incomplete seasonal visit for month {month} in {name}")
                 extra.update(season_months=12, season_phrases=14, season_answers=114, season_returns=114)
+                for row in (-1, 163):
+                    for gender in (0, 1):
+                        if row == 163:
+                            require(next(lines, "") == (
+                                f"Comparison lesson profile {gender} answers 9 returned 1"),
+                                f"Missing Usagi name lesson in {name}")
+                        require(next(lines, "") == (
+                            f"Usagi comparison profile {gender} word {row} answers 8 returned 8"),
+                            f"Wrong profile, name or reply in {name}")
+                extra.update(comparison_profiles=2, comparison_lessons=2, comparison_lesson_answers=18,
+                             comparison_returns=32, comparison_names=8)
             elif actor == 4:
                 # The second invitation uses the first match's new move before
                 # the repeated name is rejected. Each pair owns one vocabulary.

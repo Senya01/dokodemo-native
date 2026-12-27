@@ -225,6 +225,7 @@ struct TopicProbe {
     struct Draw { unsigned bound,value,used{}; };
     std::map<unsigned,Draw> draws;
     std::map<unsigned,std::string> messages;
+    std::map<unsigned,std::vector<gameplay::RoomMessageWord>> operands;
 
     void Pick(const gameplay::RoomTalkState& talk,unsigned bound,unsigned& value) {
         const auto pause=talk_sweep::Observe(talk);
@@ -334,7 +335,10 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             if (talk.message_pc()!=message) {
                 message=talk.message_pc();
                 ++lines;
-                if(probe && message) probe->messages[message]=talk.text();
+                if(probe && message) {
+                    probe->messages[message]=talk.text();
+                    probe->operands[message]=talk.message_word_operands();
+                }
                 suffix.Message(talk,message);
                 if (paths.catalog && species==3 && selected==0x5705c && message==0x5726d)
                     Check(talk.text().find("Na\x82\xe8\x82\xf1")!=std::string::npos,"Wrong INU address shown");
@@ -1152,6 +1156,22 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 CheckSeasonQuestion(state->talk,state->body,font,month,seen);
             }
             profile.adopted_at[5]=11;
+            CheckUsagiComparison(base,base_actor,font,0,seen);
+            CheckUsagiComparison(other,body,font,1,seen);
+            for(unsigned gender:{0u,1u}) {
+                auto student=std::make_unique<ReturnedVisit>(ReturnedVisit{
+                    gender?other:base,gender?body:base_actor});
+                const Answers path{0u,0u,0u,0u,gender,0u,0u,0u,0u};
+                const auto trace=talk_sweep::Track(student->talk,true);
+                const auto accepted=capacity_test::Lesson(student->talk,student->body,font,0,163,false,1,&path);
+                const auto& words=student->talk.vocabulary();
+                std::cout<<"Comparison lesson profile "<<gender<<" answers "<<accepted<<" returned 1\n";
+                Check(accepted==path.size() && words.FieldInt(163,7)==1 &&
+                      (words.FieldInt(163,9)&3)==(gender?2:1) && (words.FieldInt(163,12)&4),
+                      "Missing the eligible comparison name");
+                CheckUsagiComparison(student->talk,student->body,font,gender,seen);
+                RecordProgram(seen,*trace);
+            }
         }
         if(species==1) CheckBulletins(base,base_actor,font,dir,seen);
         CheckInvitations(base,base_actor,font,species,seen);
