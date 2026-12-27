@@ -1720,3 +1720,12 @@ not cancel an already selected notebook.
 The gate test covers a held Right, independent rooms, a simultaneous
 Circle, a pending notebook and the empty room. The menu matrix separately
 exercises 172 selections in 16 contexts.
+
+### Two gifts on one surface
+
+The catalogue check exercises six shared locations in both placement
+orders. The first object keeps its model handle and parent while the
+widths and three gaps determine two new offsets. The test removes the
+second gift, checks that the first moved on screen and compares it with a
+fresh model reconstructed from the stored rows. All twelve comparisons
+use the Windows renderer. They do not measure handheld pixel parity.

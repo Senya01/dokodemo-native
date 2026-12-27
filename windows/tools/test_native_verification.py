@@ -2161,9 +2161,11 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
 
     def test_catalogue_requires_every_position_and_rebind(self):
         name = "game-gift-catalogue"
-        log = ("Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "
+        log = ("Gift reflow spots=6 pairs=12 existing=12 changed=12 restored=12\n"
+               "Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "
                "calendar=19 visible=201")
         result = measurements(name, log)
+        self.assertEqual((result["shared_spots"], result["moved_gifts"], result["moved_redraws"]), (6, 12, 12))
         self.assertEqual((result["items"], result["placements"], result["clips"], result["restored"],
                           result["stored"], result["calendar_overrides"], result["visible"]),
                          (170, 201, 32, 201, 201, 19, 201))

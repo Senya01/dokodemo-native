@@ -149,6 +149,93 @@ void CheckOwners(const Home& home,const Home& source,int slot,unsigned handle,un
     rows(home.calendar.rows(),source.calendar.rows(),true);
     rows(home.scene.rows(),source.scene.rows(),false);
 }
+
+// For GAME33, force each side of the allocation order with unmodified,
+// single-location gifts. Only the new gift may acquire a model handle.
+template<class Render>
+void CheckReflow(const Path& assets,const Path& media,const Home& source,
+                 const Render& draw,const Bytes& empty) {
+    struct Pair { unsigned spot,first,second; };
+    constexpr Pair pairs[]{{10,100,126},{11,95,20},{13,26,133},
+                           {14,152,69},{15,37,38},{17,121,46}};
+    unsigned trials=0,moved=0,visible=0,reloaded=0;
+    for (const auto& pair:pairs) for (const bool reverse:{false,true}) {
+        const auto first=reverse?pair.second:pair.first, second=reverse?pair.first:pair.second;
+        const int a=RoomInventory::slot_count-1-int(first), b=RoomInventory::slot_count-1-int(second);
+        auto layout=[&](unsigned item) {
+            const auto bytes=ReadAsset(media/("gift-"+std::to_string(item)+".layout"));
+            Require(Number(bytes,0,2)==item && Number(bytes,4,2)==1,"Ambiguous gift location");
+            return bytes;
+        };
+        const auto one=layout(first),two=layout(second);
+        const int half=int(Number(one,8,2)),width=int(Number(one,2,2)),added=int(Number(two,2,2));
+        const auto parent=Number(one,6,2);
+        Require(parent==Number(two,6,2) && half==int(Number(two,8,2)) && width+added<=2*half,
+                "This pair cannot share one parent");
+
+        auto live=std::make_unique<Home>(source);
+        live->Bind(media);
+        std::string error;
+        auto place=[&](int slot,unsigned seed) {
+            RngNativeOwner rng;
+            rng.ApplyInitializerTimeT32(seed,1,"Shared gift placement");
+            if (!live->models.PlaceGift(media,live->calendar,live->inventory,slot,rng,error))
+                throw std::runtime_error(error);
+            return rng.Snapshot().seed;
+        };
+        const auto control=Select(first,0,1,width,half);
+        Require(place(a,control.seed)==control.next_state,"Wrong first gift draw count");
+        const auto prior=live->inventory.slot_item(a)->fields;
+        Require(prior[6]>=integer && prior[7]==(integer|pair.spot) &&
+                prior[8]==(integer|parent) && prior[9]==control.x,"First gift location");
+        Bytes before,after,restored;
+        draw(*live,before);
+
+        // A two-item row has three random gaps and no shuffle passes.
+        const auto seed=0x10000u+second;
+        RngNativeOwner reference;
+        reference.ApplyInitializerTimeT32(seed,1,"Shared gift gaps");
+        reference.NextC3234();
+        const int left=1+int(reference.NextC3234()%20);
+        const int middle=1+int(reference.NextC3234()%20);
+        const int right=1+int(reference.NextC3234()%20);
+        const int slack=2*half-width-added, sum=left+middle+right;
+        const int start=-half+slack*left/sum;
+        const auto word=[](int x){return integer|(unsigned(x)&0x0fffffffu);};
+        const auto x=word(start+width/2), y=word(start+width+slack*middle/sum+added/2);
+        Require(place(b,seed)==reference.Snapshot().seed,"Wrong shared gift draw count");
+        auto expected=prior;
+        expected[9]=x;
+        Require(live->inventory.slot_item(a)->fields==expected,"Existing gift lost its handle or moved incorrectly");
+        const auto other=live->inventory.slot_item(b)->fields;
+        Require(other[6]>=integer && other[6]!=prior[6] && other[7]==prior[7] &&
+                other[8]==prior[8] && other[9]==y,"Added gift replaced its neighbour");
+
+        auto again=std::make_unique<Home>();
+        again->Load(assets);
+        again->Restore(live->Save());
+        again->Bind(media);
+        Require(again->inventory.PlacementWord(a,9)==x && again->inventory.PlacementWord(b,9)==y,
+                "Rebinding changed saved offsets");
+        for (auto home:{live.get(),again.get()}) {
+            if (!home->models.StoreGift(home->calendar,home->inventory,b,error)) throw std::runtime_error(error);
+            Require(!home->inventory.PlacementWord(b,6) && home->inventory.PlacementWord(a,9)==x,
+                    "Storing the second gift also moved its neighbour");
+        }
+        // Removing the new gift isolates the survivor. A write to field 9
+        // without moving its live model leaves the old pixels on screen.
+        draw(*live,after);
+        draw(*again,restored);
+        Require(restored==after && after!=empty,"Moved model differs after restoring the graph");
+        ++reloaded;
+        if (x!=prior[9]) ++moved;
+        if (before!=after) ++visible;
+        ++trials;
+    }
+    std::cout << "Gift reflow spots=6 pairs=" << trials << " existing=" << moved
+              << " changed=" << visible << " restored=" << reloaded << '\n';
+    Require(trials==12 && moved==12 && visible==12 && reloaded==12,"Incomplete shared gift reflow");
+}
 } // namespace gift_catalogue_checks
 
 int CheckGiftCatalogue(const std::filesystem::path& game) {
@@ -179,6 +266,8 @@ int CheckGiftCatalogue(const std::filesystem::path& game) {
         pixels=empty;
         Require(home.models.DrawGifts(room,clips,camera,pixels,0,&lighting),"Gift draw failed");
     };
+
+    CheckReflow(assets,media,*source,draw,empty);
 
     // The mask table includes 38 non-inventory definitions. Pin both the
     // layout data and the RSM1 sequence in numeric ID order to catch swaps.

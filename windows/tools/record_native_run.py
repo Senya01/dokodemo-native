@@ -2254,10 +2254,14 @@ def measurements(name, output):
         return {"additive": 192, "over": 128, "depth_writes": 32, "rejected": 416}
     if name == "game-gift-catalogue":
         rows = [line for line in output.splitlines() if line.startswith("Gift catalogue ")]
+        positions = [line for line in output.splitlines() if line.startswith("Gift reflow ")]
+        require(positions == ["Gift reflow spots=6 pairs=12 existing=12 changed=12 restored=12"],
+                "Missing two-gift model movement or independent redraw")
         require(rows == ["Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "
                          "calendar=19 visible=201"], "Missing gift, attachment, frame or placement round trip")
         return {"items": 170, "placements": 201, "clips": 32, "restored": 201, "stored": 201,
-                "calendar_overrides": 19, "visible": 201}
+                "calendar_overrides": 19, "visible": 201,
+                "shared_spots": 6, "moved_gifts": 12, "moved_redraws": 12}
     if name == "game-room-menu-matrix":
         rows = [line for line in output.splitlines() if line.startswith("Room menu ")]
         require(rows == ["Room menu contexts 16 selections 172 results 16",
