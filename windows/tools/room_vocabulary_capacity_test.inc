@@ -17,7 +17,7 @@ std::string Word(unsigned index) {
 
 unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
             const recovered::PackageView& font,unsigned index,unsigned expected,bool cancel=false,
-            unsigned category=0) {
+            unsigned category=0,const Answers* path=nullptr) {
     const auto reading=Word(index);
     const auto name=std::string("\x96\xbc")+reading.substr(2);
     Check(talk.BeginTeaching(),"Could not start the next lesson");
@@ -46,7 +46,9 @@ unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
         unsigned buttons=0;
         if(talk.answer_interactive() && !answered && !previous) {
             if(!questions) Check(talk.answer_options().size()==19,"No lesson menu");
-            const auto option=questions ? 0u : category ? category-1 : 16u;
+            const auto option=path && questions<path->size() ? path->at(questions) :
+                              questions ? 0u : category ? category-1 : 16u;
+            Check(option<talk.answer_options().size(),"The learned subtype offered different answers");
             if(talk.answer_cursor()==option) {
                 ++questions;
                 answered=true;
@@ -70,6 +72,7 @@ unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
     const auto& v=talk.vocabulary();
     Check(questions && id && *id==expected && v.FieldText(*id,1)==name &&
           v.FieldText(*id,2)==reading,"Missing capacity word or return");
+    if(path) Check(questions>=path->size(),"Not all subtype answers were accepted");
     if(!category) Check(questions==(index?3u:5u) && v.FieldInt(*id,7)==65536,"Missing capacity lesson type");
     return questions;
 }

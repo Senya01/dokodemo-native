@@ -604,6 +604,62 @@ void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRo
 #include "room_talk_situations_test.inc"
 #include "room_talk_sweep_test.inc"
 #include "room_talk_history_test.inc"
+
+// Start the two taught profiles independently. Each sweep forks each
+// conversation from the same resident, without carrying edits into a sibling.
+roster_sweep::Counts TaughtSweep(const recovered::PackageView& font,unsigned species,
+                                 const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
+                                 const gameplay::RoomFallbackList& roster,roster_sweep::Profile profile) {
+    auto talk=base;
+    auto body=base_actor;
+    unsigned questions=0;
+    using roster_sweep::Profile;
+    if(profile==Profile::categories) {
+        // Use the ordinary lesson controller for all eighteen categories. Choice
+        // nineteen is the restart action, already exercised by the lesson test.
+        constexpr int classes[]{1,4,8,8,2,32,64,128,512,1024,2048,4096,8192,8192,16384,32768,65536,131072};
+        constexpr int details[]{18,6,4,26,2,18,32,2,2,4,2,10,2,8,0,24,0,0};
+        for(unsigned n=0;n<std::size(classes);++n) {
+            questions+=capacity_test::Lesson(talk,body,font,n,163+n,false,n+1);
+            const auto& words=talk.vocabulary();
+            if(words.FieldInt(163+n,7)!=classes[n] || words.FieldInt(163+n,8)!=details[n]) {
+                std::cerr<<"Lesson class "<<n+1<<" fields "<<words.FieldInt(163+n,7)
+                         <<" "<<words.FieldInt(163+n,8)<<std::endl;
+                throw std::runtime_error("Mismatched taught class");
+            }
+        }
+        std::cout<<"Warm roster actor "<<species<<" lessons "<<std::size(classes)<<" questions "<<questions
+                 <<" first 163 last 180"<<std::endl;
+    } else {
+        // Find subtypes by final dictionary values after successful lessons.
+        // Two different spellings let scripts ask about two of the same kind.
+        TeachingPaths paths;
+        CheckLessonChoices(base,base_actor,font,species,&paths);
+        Check(paths.size()==81,"Unexpected number of distinct lesson subtypes");
+        unsigned index=0;
+        for(unsigned pass=0;pass<2;++pass) for(const auto& [kind,path]:paths) {
+            const unsigned row=163+index;
+            questions+=capacity_test::Lesson(talk,body,font,index,row,false,path.front()+1,&path);
+            const auto& words=talk.vocabulary();
+            if(words.FieldInt(row,7)!=kind.first || words.FieldInt(row,8)!=kind.second) {
+                std::cerr<<"Expected subtype "<<kind.first<<' '<<kind.second<<" row "<<row<<" received "
+                         <<words.FieldInt(row,7)<<' '<<words.FieldInt(row,8)<<" path";
+                for(auto n:path) std::cerr<<' '<<n+1;
+                throw std::runtime_error("Mismatched learned subtype");
+            }
+            ++index;
+        }
+        std::cout<<"Subtype roster actor "<<species<<" pairs "<<paths.size()<<" lessons "<<index
+                 <<" answers "<<questions<<" first 163 last "<<162+index<<std::endl;
+    }
+    const auto snapshot=[&] {
+        return gameplay::EncodeKscSaveGraph(talk.vocabulary().DictionarySaveTable().children.at(0));
+    };
+    const auto prior=snapshot();
+    auto counts=roster_sweep::Verify(font,species,talk,body,roster,{},profile);
+    Check(prior==snapshot(),"Replaying a contact changed the starting dictionary");
+    return counts;
+}
 } // namespace
 
 void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::PackageView& font,
@@ -654,32 +710,12 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");
     if(mode=="history") return roster_history::Verify(dir,font,species,base,base_actor,roster);
     if(mode=="sweep") {
-        const auto initial=roster_sweep::Verify(font,species,base,base_actor,roster,{});
-        // Use the ordinary lesson controller for all eighteen categories. Choice
-        // nineteen is the restart action, already exercised by the lesson test.
-        auto talk=base;
-        auto body=base_actor;
-        constexpr int classes[]{1,4,8,8,2,32,64,128,512,1024,2048,4096,8192,8192,16384,32768,65536,131072};
-        constexpr int details[]{18,6,4,26,2,18,32,2,2,4,2,10,2,8,0,24,0,0};
-        unsigned questions=0;
-        for(unsigned n=0;n<std::size(classes);++n) {
-            questions+=capacity_test::Lesson(talk,body,font,n,163+n,false,n+1);
-            const auto& words=talk.vocabulary();
-            if(words.FieldInt(163+n,7)!=classes[n] || words.FieldInt(163+n,8)!=details[n]) {
-                std::cerr<<"Lesson class "<<n+1<<" fields "<<words.FieldInt(163+n,7)
-                         <<" "<<words.FieldInt(163+n,8)<<std::endl;
-                throw std::runtime_error("Mismatched taught class");
-            }
-        }
-        const auto snapshot=[&] {
-            return gameplay::EncodeKscSaveGraph(talk.vocabulary().DictionarySaveTable().children.at(0));
-        };
-        const auto prior=snapshot();
-        std::cout<<"Warm roster actor "<<species<<" lessons "<<std::size(classes)<<" questions "<<questions
-                 <<" first 163 last 180"<<std::endl;
-        const auto learned=roster_sweep::Verify(font,species,talk,body,roster,{},true);
-        Check(prior==snapshot(),"Replaying a contact changed the starting dictionary");
-        roster_sweep::Compare(initial,learned,species);
+        using roster_sweep::Profile;
+        auto first=roster_sweep::Verify(font,species,base,base_actor,roster,{});
+        const auto taught=TaughtSweep(font,species,base,base_actor,roster,Profile::categories);
+        roster_sweep::Compare(first,taught,species,Profile::categories);
+        const auto pairs=TaughtSweep(font,species,base,base_actor,roster,Profile::pairs);
+        roster_sweep::Compare(first,pairs,species,Profile::pairs);
         return;
     }
     if(mode.substr(0,5)=="sweep") {

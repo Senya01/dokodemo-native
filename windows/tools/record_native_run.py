@@ -2033,35 +2033,71 @@ def sweep_line(actor, sweep, direct_sites, label):
     return " ".join(expected), result
 
 
+# New profile with two independently taught words of each observed subtype.
+# The shared values in SUBTYPE_SITES compare it to the union of the first two.
+SUBTYPE_COUNTS = (
+    (135565, 330, 0, 7697, 18657, 218, 83240, 40385, 1757, 103122, 158, 9, 6841, 50),
+    (94406, 243, 0, 3204, 9043, 215, 76794, 14062, 644, 67816, 20001, 3, 3851, 46),
+    (43291, 0, 2, 1265, 3996, 99, 30724, 12148, 475, 29042, 401, 0, 3970, 64),
+    (37918, 51, 0, 1513, 4787, 139, 25349, 11961, 397, 20198, 501, 0, 5091, 44),
+    (45121, 549, 0, 1019, 2866, 141, 34363, 11215, 325, 26598, 10001, 0, 4737, 54),
+)
+
+SUBTYPE_SITES = (
+    ((1102, 1039, 2226, 2098), (13, 12, 136, 112), (114, 107, 559, 526), (27, 26, 81, 78)),
+    ((427, 368, 971, 840), (195, 168, 743, 649), (623, 495, 4969, 3969), (0, 0, 0, 0)),
+    ((492, 454, 1078, 999), (161, 147, 548, 481), (243, 214, 1353, 1182), (0, 0, 0, 0)),
+    ((347, 340, 743, 729), (63, 61, 333, 307), (8, 8, 52, 52), (0, 0, 0, 0)),
+    ((444, 431, 934, 907), (81, 78, 367, 357), (112, 109, 668, 650), (0, 0, 0, 0)),
+)
+
+
+def add_sweep_profile(actor, result, stats, sites, *, pairs):
+    """Merge PCs in their actor's script. Paths and retries stay separate."""
+    label = "subtype" if pairs else "taught"
+    prefix = "subtype" if pairs else "after_lessons"
+    shared_name = "subtype_shared" if pairs else "shared"
+    union_name = "all_profiles" if pairs else "combined"
+    overlap = [f"subtype_overlap actor={actor} order=prior/both/pairs" if pairs else
+               f"room_overlap actor={actor} order=initial/both/learned"]
+    observed = []
+    for family, keys, shared in zip(("ask", "random", "phrase", "call"), SWEEP_DIRECT[actor], sites):
+        values = []
+        for unit, total, (now, both) in (("sites", keys[1], shared[:2]), ("edges", keys[3], shared[2:])):
+            key = f"{family}_{unit}"
+            prior = result[f"combined_{key}" if pairs else key]
+            require(0 <= both <= min(prior, now) and prior + now - both <= total, "Inconsistent choice totals")
+            values.extend((now, total))
+            overlap.append(f"{key}={prior-both}/{both}/{now-both}")
+            result[f"{prefix}_{key}"] = now
+            result[f"{shared_name}_{key}"] = both
+            result[f"{union_name}_{key}"] = prior + now - both
+        observed.append(values)
+    last, learned = sweep_line(actor, stats, observed, label + "_sweep")
+    for field in ("paths", "direct", "retry", "recovered", "menus", "labels", "messages", "planned"):
+        result[f"{prefix}_{field}"] = learned[field]
+    return [last, " ".join(overlap)]
+
+
 def sweep_measurements(name, output):
     match = re.fullmatch(r"game-([a-z]+)-roster-sweep", name)
     require(match and match[1] in TALK_ACTORS, f"Unknown sweep {name}")
     actor = TALK_ACTORS.index(match[1])
     first, result = sweep_line(actor, SWEEP_COUNTS[actor], SWEEP_DIRECT[actor], "roster_sweep")
-    overlap = [f"room_overlap actor={actor} order=initial/both/learned"]
-    taught = []
-    for family, keys, shared in zip(("ask", "random", "phrase", "call"), SWEEP_DIRECT[actor], TAUGHT_SITES[actor]):
-        values = []
-        for unit, total, (now, both) in (("sites", keys[1], shared[:2]), ("edges", keys[3], shared[2:])):
-            key = f"{family}_{unit}"
-            prior = result[key]
-            require(0 <= both <= min(prior, now) and prior + now - both <= total, "Inconsistent choice totals")
-            values.extend((now, total))
-            overlap.append(f"{key}={prior-both}/{both}/{now-both}")
-            result[f"after_lessons_{key}"] = now
-            result[f"shared_{key}"] = both
-            result[f"combined_{key}"] = prior + now - both
-        taught.append(values)
-    last, learned = sweep_line(actor, TAUGHT_COUNTS[actor], taught, "taught_sweep")
-    events = [s for s in output.splitlines() if s.startswith(("roster_sweep", "roster_failure", "Warm roster",
-                                                             "taught_sweep", "room_overlap", "room_dispatch"))]
-    require(len(events) == 5 and events[1].startswith("room_dispatch ") and
+    warm = add_sweep_profile(actor, result, TAUGHT_COUNTS[actor], TAUGHT_SITES[actor], pairs=False)
+    pairs = add_sweep_profile(actor, result, SUBTYPE_COUNTS[actor], SUBTYPE_SITES[actor], pairs=True)
+    prefixes = ("roster_sweep", "roster_failure", "Warm roster", "taught_sweep", "room_overlap", "room_dispatch",
+                "Subtype roster", "subtype_sweep", "subtype_overlap", "Actor ", "Lesson ")
+    events = [s for s in output.splitlines() if s.startswith(prefixes)]
+    require(len(events) == 10 and events[1].startswith("room_dispatch ") and
             events == [first, events[1], f"Warm roster actor {actor} lessons 18 questions 82 first 163 last 180",
-                       last, " ".join(overlap)], f"Missing or incomplete paired conversation sweep in {name}")
+                       *warm, f"Actor {actor} completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0",
+                       f"Actor {actor} repeat lessons 76 homophones 19",
+                       f"Subtype roster actor {actor} pairs 81 lessons 162 answers 822 first 163 last 324", *pairs],
+            f"Missing or incomplete conversation sweep in {name}")
     result.update(dispatch_measurements(actor, result['direct'], output))
-    for field in ("paths", "direct", "retry", "recovered", "menus", "labels", "messages", "planned"):
-        result[f"after_lessons_{field}"] = learned[field]
-    return {**result, "preparation_lessons": 18, "preparation_answers": 82}
+    return {**result, "preparation_lessons": 18, "preparation_answers": 82,
+            "subtype_pairs": 81, "subtype_lessons": 162, "subtype_answers": 822}
 
 
 def first_roster(lines, actor):

@@ -363,8 +363,10 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
     }
 }
 
+enum class Profile { initial, categories, pairs };
+
 Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,const Actor& body,
-            const gameplay::RoomFallbackList& roster,std::string_view suffix,bool taught=false) {
+            const gameplay::RoomFallbackList& roster,std::string_view suffix,Profile profile=Profile::initial) {
     unsigned first=0,limit=roster.CandidateCount();
     if (!suffix.empty()) {
         Check(suffix.front()==':' && suffix.size()>1 && suffix.size()<=5 &&
@@ -395,7 +397,8 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
         {{466,978},{84,383},{131,782},{0,0}},
     };
     constexpr const char* names[]{"ask","random","phrase","call"};
-    std::cout<<(taught?"taught_sweep actor=":"roster_sweep actor=")<<actor<<" first="<<first<<" roots="<<roots.size()<<" paths="<<counts.trials
+    const auto label=profile==Profile::initial ? "roster" : profile==Profile::categories ? "taught" : "subtype";
+    std::cout<<label<<"_sweep actor="<<actor<<" first="<<first<<" roots="<<roots.size()<<" paths="<<counts.trials
              <<" direct="<<counts.direct<<" retry="<<counts.retried<<" retry_steps="<<counts.retry_steps
              <<" refused="<<counts.refused<<" recovered="<<counts.recovered
              <<" handlers="<<counts.recovered_sites.size()
@@ -429,7 +432,7 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
               "Both first writes after the Usagi timeout must hit the protected transfer");
     if (suffix.empty()) Check(counts.menus && counts.labels && counts.draws && counts.messages.size() &&
                               counts.commands.size(),"Empty branch evidence");
-    if (suffix.empty() && !taught) {
+    if (suffix.empty() && profile==Profile::initial) {
         using talk_sweep::DispatchIds;
         const auto& v=counts.direct_visits;
         Check(counts.direct && v.opcodes[0x8b] && v.builtins.any(),"Missing direct dispatch visits");
@@ -441,19 +444,24 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
     return counts;
 }
 
-// Count an instruction only once across the two profiles. Each pair is
-// (script resume PC, response). The caller keeps each companion independent.
-void Compare(const Counts& fresh,const Counts& taught,unsigned actor) {
+// Extend just the site and (script resume PC, response) sets. Trial counts
+// belong to each profile and never enter the union.
+void Compare(Counts& prior,const Counts& taught,unsigned actor,Profile profile) {
     constexpr const char* names[]{"ask","random","phrase","call"};
     const auto report=[](const char* family,const char* unit,const auto& first,const auto& next) {
         const auto both=std::count_if(first.begin(),first.end(),[&](const auto& k){return next.count(k);});
         const auto shared=static_cast<std::size_t>(both);
         std::cout<<' '<<family<<'_'<<unit<<'='<<first.size()-shared<<'/'<<shared<<'/'<<next.size()-shared;
     };
-    std::cout<<"room_overlap actor="<<actor<<" order=initial/both/learned";
+    if(profile==Profile::categories)
+        std::cout<<"room_overlap actor="<<actor<<" order=initial/both/learned";
+    else
+        std::cout<<"subtype_overlap actor="<<actor<<" order=prior/both/pairs";
     for(unsigned k=0;k<4;++k) {
-        report(names[k],"sites",fresh.sites[k],taught.sites[k]);
-        report(names[k],"edges",fresh.choices[k],taught.choices[k]);
+        report(names[k],"sites",prior.sites[k],taught.sites[k]);
+        report(names[k],"edges",prior.choices[k],taught.choices[k]);
+        prior.sites[k].insert(taught.sites[k].begin(),taught.sites[k].end());
+        prior.choices[k].insert(taught.choices[k].begin(),taught.choices[k].end());
     }
     std::cout<<std::endl;
 }

@@ -1867,3 +1867,7 @@ The initial and taught sweeps each start from the same 3,118 entries. Across the
 ## Three hours on the room clock
 
 Each companion plays through 180 successive contacts at one-minute intervals on a controlled game clock, then continues with one contact in a new process using only the six save files. Each of the five histories kept 99 of 100 cells after that next contact. The runs also include ten cancelled lessons and thirteen automatic returns. When the light changes at minute 818, Usagi and Kaeru finish an activity at frames 1,840 and 1,817 of the wait. The test deadline now allows both transitions to finish. Game timing is unchanged.
+
+## Two words per learned subtype
+
+Each companion learns two words for each of 81 distinct category and subtype combinations found across 633 lesson paths. The 162 registrations and 822 answers per companion come from the lesson editor. This third sweep reaches 2,812 direct question sites. It adds 180 sites to the previous two profiles, which include three sites absent from this one. Counting each script location once across all three profiles gives 2,815 of 3,088 questions and 5,958 of 6,559 response edges. Of the 356,301 paths in the third sweep, 355,126 returned directly, 1,173 used a retry and two followed the Usagi recovery handler. The other 273 questions and 601 response edges remain open.

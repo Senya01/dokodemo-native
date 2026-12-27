@@ -75,8 +75,9 @@ void RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
 // Keep the clock and dictionary fixed. Drive each category once, then replay
 // its real answer history to take every other choice at each new question.
 // A repeated menu falls back to its first choice so redo paths terminate.
+using TeachingPaths=std::map<std::pair<int,int>,Answers>;
 void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
-                        const recovered::PackageView& font,unsigned species) {
+                        const recovered::PackageView& font,unsigned species,TeachingPaths* paths=nullptr) {
     // Primary class, subtype and accepted answers for the first path of each
     // category. Redo restarts the editor and then takes the first category.
     struct Expected { int kind,detail; unsigned answers; };
@@ -148,6 +149,13 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
                       played.size()>=prefix.size() && row && *row==163 && words.FieldText(*row,1)==kana &&
                       words.FieldText(*row,2)==kana && (words.FieldInt(*row,0)&0x24)==0x24 &&
                       words.FieldInt(*row,7)>0,"Missing learned word or return");
+                if (paths && editors==1 && selected==1 && choice<=18) {
+                    const auto type=std::pair{words.FieldInt(*row,7),words.FieldInt(*row,8)};
+                    auto path=played;
+                    while(path.size()>1 && !path.back()) path.pop_back();
+                    auto [it,inserted]=paths->try_emplace(type,path);
+                    if(!inserted && path.size()<it->second.size()) it->second=std::move(path);
+                }
                 if (primary) {
                     const auto& want=expected[choice-1];
                     Check(played.size()==want.answers && editors==(choice==19?2u:1u) && selected==editors &&

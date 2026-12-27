@@ -2789,13 +2789,26 @@ class DialogueTests(unittest.TestCase):
                    "\nroom_overlap actor=2 order=initial/both/learned ask_sites=0/348/106 ask_edges=0/775/224"
                    " random_sites=0/123/24 random_edges=0/382/99 phrase_sites=0/162/52 phrase_edges=0/873/309"
                    " call_sites=0/0/0 call_edges=0/0/0")
+        paired = ("\nActor 2 completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0"
+                  "\nActor 2 repeat lessons 76 homophones 19"
+                  "\nSubtype roster actor 2 pairs 81 lessons 162 answers 822 first 163 last 324"
+                  "\nsubtype_sweep actor=2 first=0 roots=490 paths=43291 direct=43289 retry=0 retry_steps=0"
+                  " refused=0 recovered=2 handlers=2 suffix_nil=0 suffix_preset=0 suffix_editor=0 menus=1265"
+                  " labels=3996 timeout=1265 submitted=99 cancelled=99 draws=30724 lookups=12148 sampled_out=0"
+                  " wide_sites=475 wide_values=29042 max_bound=401 targets=0 messages=3970 commands=64"
+                  " planned=48331 unstarted=0 unreached=0 errors=0 ask_sites=492/512 ask_edges=1078/1119"
+                  " random_sites=161/167 random_edges=548/565 phrase_sites=243/256 phrase_edges=1353/1428"
+                  " call_sites=0/0 call_edges=0/0"
+                  "\nsubtype_overlap actor=2 order=prior/both/pairs ask_sites=0/454/38 ask_edges=0/999/79"
+                  " random_sites=0/147/14 random_edges=0/481/67 phrase_sites=0/214/29 phrase_edges=0/1182/171"
+                  " call_sites=0/0/0 call_edges=0/0/0")
         for bad in ("", dispatch + "\n" + dispatch, dispatch.replace("16,17", "17,16"),
                     dispatch.replace("80,81", "188,81"), dispatch.replace("=2 ", "=4 "),
                     dispatch.replace("43807", "43809"), dispatch.replace("21,22", "21,22,23"),
                     dispatch.replace("4,9,10", "4,4,10")):
             with self.assertRaises(ValueError):
-                measurements(name, log + "\n" + bad + learned)
-        log += "\n" + dispatch + learned
+                measurements(name, log + "\n" + bad + learned + paired)
+        log += "\n" + dispatch + learned + paired
         counts = measurements(name, log)
         self.assertEqual((counts["distinct_opcodes"], counts["distinct_builtins"],
                           counts["distinct_game_services"]), (64, 11, 2))
@@ -2812,6 +2825,16 @@ class DialogueTests(unittest.TestCase):
                             ("direct=35337", "direct=35339"), ("0/348/106", "1/347/107"),
                             ("0/775/224", "0/775/225"), ("0/873/309", "0/873/0"),
                             ("0/382/99", "99/382/0"))
+        self.assertEqual((counts["subtype_pairs"], counts["subtype_lessons"], counts["subtype_answers"]),
+                         (81, 162, 822))
+        self.assertEqual((counts["subtype_direct"], counts["subtype_recovered"],
+                          counts["subtype_shared_ask_sites"], counts["all_profiles_ask_sites"],
+                          counts["all_profiles_ask_edges"]), (43289, 2, 454, 492, 1078))
+        self.reject_changes(name, log, (paired, ""), (paired, paired + paired),
+                            ("pairs 81", "pairs 80"), ("last 324", "last 323"), ("162 answers 822", "162 answers 821"),
+                            ("19 alternatives 614", "19 alternatives 612"), ("homophones 19", "homophones 18"),
+                            ("direct=43289", "direct=43291"), ("0/454/38", "1/453/39"),
+                            ("0/999/79", "0/999/78"), ("0/1182/171", "0/1182/0"))
         self.assertEqual((counts["direct"], counts["recovered"], counts["ask_sites"],
                           counts["ask_sites_total"]), (43807, 2, 348, 512))
         self.reject_changes(name, log, ("direct=43807", "direct=43809"), ("handlers=2", "handlers=1"),
