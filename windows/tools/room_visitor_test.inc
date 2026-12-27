@@ -377,8 +377,8 @@ void CheckTemplateCard(const dokodemo::gameplay::RoomSaveOwners& owners,unsigned
 }
 
 void CheckTemplateNeighbors(const dokodemo::gameplay::RoomSaveOwners& before,
-                            const dokodemo::gameplay::RoomSaveOwners& after) {
-    for(unsigned i=1;i<20;++i)
+                            const dokodemo::gameplay::RoomSaveOwners& after,unsigned changed=0) {
+    for(unsigned i=0;i<20;++i) if(i!=changed)
         Require(dokodemo::gameplay::EncodeKscSaveGraph(before.questions.children.at(0).children.at(i).children.at(0))==
                 dokodemo::gameplay::EncodeKscSaveGraph(after.questions.children.at(0).children.at(i).children.at(0)),
                 "Guest exchange changed an unrelated question");
@@ -471,12 +471,183 @@ int CheckGuestTemplate(ResumeDayRoom& run,const std::filesystem::path& game,
     return 0;
 }
 
-enum class GuestNotebookMode { read, select, repeat, exchange };
+// On the third visit the script offers a choice between two subjects.
+// The next ordinary contact answers it. The fourth visit delivers the
+// answer before the usual menu and clears the seven fields.
+std::string ComparisonLabel() { return "\x8d\x44\x82\xab"; }
+std::string ComparisonPrompt() {
+    return "\x81\x75" "A\x81\x76\x82\xc6\n\x81\x75" "B\x81\x76\x81\x41\n"
+           "\x82\xc7\x82\xc1\x82\xbf\x82\xcc\x95\xfb\x82\xaa\n";
+}
+
+void CheckComparisonCard(const dokodemo::gameplay::RoomSaveOwners& owners,unsigned answer) {
+    const auto& guest=owners.dictionary.children.at(0).children.at(601).children.at(0).children;
+    const auto& rows=owners.questions.children.at(0).children;
+    // The abandoned draft occupied the first row until the introduction closed.
+    CheckTemplateCard(owners,0);
+    const auto& q=rows.at(1).children.at(0).children;
+    Require(answer<=2 && rows.size()==20 && q.size()==7 &&
+            q[0].word==(answer?0x20200212u:0x20200204u) && q[1].word==0x20000259 &&
+            q[2].word==(guest.at(5).word|0x10000000u) && q[3].text=="A" && q[4].text=="B" &&
+            q[5].text==ComparisonLabel() && (answer?q[6].text==q[2+answer].text:!q[6].word),
+            "Wrong comparison owner, alternatives, label or answer");
+}
+
+int CheckGuestComparison(ResumeDayRoom& run,const std::filesystem::path& game,
+                         unsigned actor,unsigned old,unsigned serial,unsigned visit,
+                         const dokodemo::gameplay::RoomSaveOwners& before) {
+    using namespace dokodemo::gameplay;
+    const bool compose=visit==3;
+    Require(actor<5 && (compose || visit==4),"Unexpected comparison visit");
+    unsigned answer=0;
+    if(compose) CheckTemplateCard(before,0);
+    else {
+        const auto& value=before.questions.children.at(0).children.at(1).children.at(0).children.at(6);
+        answer=value.text=="A"?1:2;
+        CheckComparisonCard(before,answer);
+    }
+    const std::string choice=answer==1?"A":"B";
+    struct Menu { unsigned rows,selection; };
+    constexpr Menu edit[]{{2,2},{4,4},{4,2},{4,3},{4,4},{6,1},{5,2},{3,1},{2,2},{2,2},{2,2}};
+    constexpr Menu receive[]{{2,2},{2,1},{4,3},{3,3},{7,7},{2,2},{2,2},{2,2}};
+    constexpr unsigned preview[]{0xb6dd,0xc1dc,0xb614,0xc34d,0xc003};
+    constexpr unsigned prompt[]{0xb7b2,0xc2c8,0xb6e9,0xc427,0xc0e4};
+    constexpr unsigned reply[]{0xb7f8,0xc312,0xb72f,0xc47d,0xc12d};
+    constexpr unsigned reaction[]{0xb77f,0xc28a,0xb6b6,0xc3f7,0xc0af};
+    const auto count=compose?std::size(edit):std::size(receive);
+    unsigned answered=0,last=0,editors=0,updates=0,lines=0,seen=0,retries=0;
+    run.Key(0x2000);
+    for(unsigned tick=1;tick<=10000;++tick) {
+        const auto view=run.room.conversation_snapshot();
+        if(view.boundary_pc) throw std::runtime_error("Comparison stopped at "+std::to_string(view.boundary_pc));
+        Require(view.serial==serial && view.argument==2,"Lost comparison owner");
+        for(const auto& event:run.room.departure_events())
+            if(std::string_view(event.name)=="visitor-contact") ++updates;
+        if(view.message_revealed && view.message_pc!=last && !view.displayed_lines.empty()) {
+            last=view.message_pc;
+            ++lines;
+            if(last==preview[actor]) {
+                Require(compose && !seen && answered==7 && view.message.find(ComparisonLabel())==0,
+                        "Wrong comparison preview");
+                ++seen;
+            }
+            if(last==prompt[actor]) {
+                Require(!compose && !seen && answered==1 &&
+                        view.message.find(ComparisonPrompt()+"\x16"+ComparisonLabel()+"\x16")==0,
+                        "Lost comparison prompt");
+                ++seen;
+            }
+            if(last==reply[actor]) {
+                Require(!compose && seen==1 && answered==1 && view.message.find("\x81\x75"+choice)==0,
+                        "Wrong answer delivered");
+                ++seen;
+            }
+            if(last==reaction[actor]) {
+                Require(!compose && seen==2 && answered==2 &&
+                        view.message.find("\x16"+choice+"\x16\x94\x68")!=std::string::npos,
+                        "Wrong reaction after delivery");
+                ++seen;
+            }
+        }
+        if(view.word_entry_interactive) {
+            Require(compose && editors<2 && answered==3+editors,"Unexpected editor in comparison");
+            const auto tap=[&](unsigned key){ run.Step(); run.Step(key); run.Step(); };
+            tap(0x10); tap(0x20); tap(0x20);
+            run.Rest(4);
+            tap(0x20); tap(0x2000); run.Rest(4);
+            if(editors) tap(0x20);
+            tap(0x2000); tap(0x8000); tap(0x8000);
+            Require(run.room.teaching_snapshot().written==(editors?"B":"A"),"Incorrect subject draft");
+            ++editors;
+            tap(0x8000);
+            continue;
+        }
+        if(view.option_count) {
+            if(compose && answered==5 && !retries) {
+                // A sixth selection reopens the prior panel. The fifth or a timeout
+                // transfers control back to the guest identity menu.
+                for(unsigned n : {6u,4u,5u}) {
+                    Require(run.room.conversation_snapshot().option_count==(n==4?4u:6u),
+                            "Unexpected comparison panel on retry");
+                    if(n==5 && actor==4) {
+                        run.Until([&]{return !run.room.conversation_snapshot().option_count;},
+                                  "Comparison label did not time out",5401);
+                    } else {
+                        for(unsigned i=1;i<n;++i) run.Key(0x40);
+                        run.Key(0x2000);
+                    }
+                    run.Until([&]{return run.room.conversation_snapshot().option_count!=0;},
+                              "Guest comparison did not recover",500);
+                }
+                const auto picker=run.room.conversation_snapshot();
+                Require(picker.option_count==3 && picker.displayed_options.at(1)=="\x91\x4f\x82\xc9\x89\xef\x82\xc1\x82\xc4\x82\xe9\x90\x6c" &&
+                        !updates && !run.saves && !seen && editors==2,"Back did not reopen the guest menu");
+                run.Key(0x40); run.Key(0x2000);
+                run.Until([&]{return run.room.notebook_snapshot().list_ready;},"No guest list after retry",500);
+                const auto card=run.room.notebook_snapshot();
+                Require(card.resource==9 && card.row==601 && card.count==1 && card.written=="A" &&
+                        card.reading=="A","Back changed the visitor list");
+                run.Key(0x2000);
+                ++retries;
+                answered=last=editors=lines=0;
+                continue;
+            }
+            Require(answered<count,"Extra comparison menu");
+            const Menu row=compose?edit[answered]:receive[answered];
+            Require(view.option_count==row.rows,"Wrong comparison menu size");
+            if(compose && answered==1)
+                Require(view.displayed_options.at(3).find("\x81\x9b\x81\x9b\x82\xc6\x81\x7e\x81\x7e")!=std::string::npos,
+                        "Missing two-subject action");
+            if(compose && answered==6)
+                Require(view.displayed_options.at(2).find("\x16" "A\x16")!=std::string::npos &&
+                        view.displayed_options.at(3).find("\x16" "B\x16")!=std::string::npos &&
+                        view.displayed_options.at(4).find(ComparisonLabel())!=std::string::npos,
+                        "Incomplete comparison after both edits");
+            for(unsigned n=1;n<row.selection;++n) run.Key(0x40);
+            run.Key(0x2000);
+            Require(run.room.conversation_snapshot().chosen_option==int(row.selection),"Wrong guest menu choice");
+            ++answered;
+            continue;
+        }
+        if(view.completed) break;
+        run.Step();
+    }
+    Require(run.room.conversation_snapshot().completed && updates==1 && answered==count &&
+            seen==(compose?1:3) && editors==(compose?2:0) && lines==(compose?19u:23u)-(actor==0),
+            "Incomplete comparison");
+    run.Until([&]{return run.room.activity_snapshot().serial>old && run.room.activity_snapshot().started_command.has_value();},
+              "No new activity after comparison");
+    run.Save();
+    const auto fresh=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
+    const auto owners=RoomSaveOwners::FromActorGraph(fresh->actor);
+    if(compose) CheckComparisonCard(owners,0);
+    else {
+        const auto& cleared=owners.questions.children.at(0).children.at(1).children.at(0).children;
+        Require(cleared.size()==7,"Wrong comparison extent after delivery");
+        for(const auto& item:cleared) Require(!item.word && item.text.empty(),"Comparison not cleared");
+    }
+    CheckTemplateNeighbors(before,owners,1);
+    const auto& guest=owners.dictionary.children.at(0).children.at(601).children.at(0).children;
+    Require(guest.at(0).word==0x20000524 && guest.at(20).word==0x20000000u+visit,
+            "Guest comparison did not update the visit count");
+    Require(retries==unsigned(compose) &&
+            owners.contact_count.children.at(0).word==before.contact_count.children.at(0).word+1,
+            "Missing comparison retry or an extra contact");
+    if(compose) std::cout<<"Guest comparison retry actor "<<actor<<" row 601 labels 2 back "<<int(actor!=4)
+                        <<" timeout "<<int(actor==4)<<" contacts 0 saves 0\n";
+    std::cout<<"Guest comparison actor "<<actor<<" row 601 visit "<<visit<<" choices "<<answered
+             <<" lines "<<lines<<" editors "<<editors<<" selected "<<answer<<" shown "<<seen
+             <<" pending "<<compose<<" other rows 19 saved 1\n";
+    return 0;
+}
+
+enum class GuestNotebookMode { read, select, repeat, exchange, comparison };
 
 int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem::path& input,GuestNotebookMode mode) {
     const bool select=mode!=GuestNotebookMode::read;
     const bool preset=mode==GuestNotebookMode::exchange;
-    const bool returning=preset || mode==GuestNotebookMode::repeat;
+    const bool comparison=mode==GuestNotebookMode::comparison;
+    const bool returning=preset || comparison || mode==GuestNotebookMode::repeat;
     using namespace dokodemo::gameplay;
     const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
     const auto actor=saved.profile.ReadProfile().actor;
@@ -494,7 +665,7 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
     clock[2]=repeat?6+2*repeat:6;
     clock[3]=12;
     ResumeDayRoom run(game,saved,clock);
-    if(preset) {
+    if(preset || comparison) {
         run.keyboard=std::make_unique<TitleRenderer>();
         std::string error;
         if(!run.keyboard->LoadSoftkey(game/"assets/game/title",error)) throw std::runtime_error(error);
@@ -525,6 +696,7 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
             const auto other=run.room.notebook_snapshot();
             Require(other.list_ready && other.tab==2 && other.row==601,"Wrong visitor after sorting");
             if(preset) return CheckGuestTemplate(run,game,actor,old,next,repeat,owners);
+            if(comparison) return CheckGuestComparison(run,game,actor,old,next,repeat,owners);
             if(select) return CheckReturningVisit(run,game,owners,actor,old,next,player,repeat);
             run.Key(0x4000);
             continue;
@@ -592,33 +764,39 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
     return 0;
 }
 
-int CheckGuestReply(const std::filesystem::path& game, const std::filesystem::path& input) {
+int CheckGuestReply(const std::filesystem::path& game, const std::filesystem::path& input,unsigned comparison=0) {
     using namespace dokodemo::gameplay;
     const auto request=ReadRetailSlot(input);
     const auto saved=DecodeTestSlot(request);
     const auto actor=saved->profile.ReadProfile().actor;
-    Require(actor>=0 && actor<=4,"Invalid visitor profile");
+    Require(actor>=0 && actor<=4 && comparison<=2,"Invalid visitor profile or reply");
     auto run=std::make_unique<ContinuousRoom>(game,*saved,saved->profile.SavedAt());
     run->keyboard=std::make_unique<TitleRenderer>();
     std::string error;
     Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing SOFTKEY for guest follow-up");
     run->Start(1,1);
     run->Until([&]{return run->room.activity_snapshot().remaining_ticks>3;},"No activity after visit",6400);
-    run->rng.ApplyInitializerTimeT32(20014,1,"Ordinary follow-up after the second visit");
+    run->rng.ApplyInitializerTimeT32(20014,1,"Ordinary follow-up after the guest visit");
     const auto initial=RoomSaveOwners::FromActorGraph(saved->actor);
-
     const auto& guest=initial.dictionary.children.at(0).children.at(601).children.at(0).children;
-    Require(guest.at(20).word==0x20000002,"No saved second visit");
-    CheckTemplateCard(initial,1);
+    Require(guest.at(20).word==(comparison?0x20000003u:0x20000002u),"Wrong guest visit before reply");
+    if(comparison) CheckComparisonCard(initial,0);
+    else CheckTemplateCard(initial,1);
     std::vector<std::pair<unsigned,std::string>> lines;
-    const auto first=run->Contact(false,false,{},&lines);
+    const auto first=run->Contact(false,false,{},&lines,comparison);
     constexpr unsigned gateway[]{0x10b3d,0x1168f,0x10a85,0x11902,0x114f3};
     constexpr unsigned prompt[]{0xb4c8,0xbfbb,0xb3f3,0xc12a,0xbde0};
     constexpr unsigned reply[]{0xb53b,0xc029,0xb463,0xc19e,0xbe56};
+    constexpr unsigned compare_prompt[]{0xb70e,0xc21b,0xb649,0xc380,0xc03b};
+    constexpr unsigned compare_reply[]{0xb762,0xc26e,0xb69c,0xc3dc,0xc092};
     const auto question=std::find_if(lines.begin(),lines.end(),[&](const auto& pair) {
+        if(comparison) return pair.first==compare_prompt[actor] &&
+            pair.second.find(ComparisonPrompt()+ComparisonLabel())==0;
         return pair.first==prompt[actor] && pair.second==GuestQuestion(actor==4);
     });
     const auto answer=std::find_if(question,lines.end(),[&](const auto& pair) {
+        if(comparison) return pair.first==compare_reply[actor] &&
+            pair.second.find(comparison==1?"A\x94\x68":"B\x94\x68")==0;
         return pair.first==reply[actor] && pair.second.find("\x16"+GuestAdjective()+"\x16\n")==0;
     });
     Require(first.topic==gateway[actor] && first.answers==3 && !first.editors &&
@@ -627,12 +805,16 @@ int CheckGuestReply(const std::filesystem::path& game, const std::filesystem::pa
     const auto fresh=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
     const auto owners=RoomSaveOwners::FromActorGraph(fresh->actor);
     const auto& card=owners.dictionary.children.at(0).children.at(601).children.at(0).children;
-    CheckTemplateCard(owners,2);
-    CheckTemplateNeighbors(initial,owners);
+    if(comparison) CheckComparisonCard(owners,comparison);
+    else CheckTemplateCard(owners,2);
+    CheckTemplateNeighbors(initial,owners,comparison?1:0);
     Require(card.at(0).word==0x20000124 && card.at(20).word==guest[20].word,
             "Answer delivery changed the visit count");
-    std::cout<<"Guest reply actor "<<actor<<" row 601 visit 2 lines "<<lines.size()
-             <<" answers "<<first.answers<<" confirmed 1 other rows 19 saved 1\n";
+    if(comparison)
+        std::cout<<"Guest comparison reply actor "<<actor<<" row 601 visit 3 selected "<<comparison;
+    else
+        std::cout<<"Guest reply actor "<<actor<<" row 601 visit 2";
+    std::cout<<" lines "<<lines.size()<<" answers "<<first.answers<<" confirmed 1 other rows 19 saved 1\n";
     return 0;
 }
 

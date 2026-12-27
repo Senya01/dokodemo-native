@@ -775,3 +775,9 @@ Every outing gift test checks both accepted answers at the live delivery event. 
 The audio frame test separately submits the same effect at all five settings while the guide music continues. It checks the music cursor and queue generation before, during and after each voice. Both checks use the null output.
 
 Run `python -B tools/room_away_audio_reference.py <path-to-iso>` from the Windows source directory to reproduce the five PCM hashes directly from the two control sequences and source wave. The calculation uses rational interpolation and writes no audio files. It checks the signal submitted by the port. Mixing on a physical device remains unverified.
+
+## A visitor compares two subjects
+
+The third visit can now offer the fourth question. A visitor enters two subjects in separate editors, chooses a prompt and leaves the question with the companion. Separate copies of the saved question let the player choose either subject. A new process then delivers the chosen answer to the same visitor on the fourth visit. The checks inspect the question's owner, timestamp, both subjects and prompt before delivery, and all seven cleared fields afterwards.
+
+The sixth prompt choice returns to the preceding menu. The fifth choice and the prompt timeout return to visitor identification. An unfinished draft holds the first row until the introduction closes. The completed retry uses the second row, while both the visit and contact counters advance only once. The test checks the 19 other rows after each save. These are local guest visits. No network connection is required.

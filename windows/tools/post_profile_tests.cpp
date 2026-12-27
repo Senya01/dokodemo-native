@@ -2160,8 +2160,12 @@ int main(int argc, char **argv) try {
         return CheckIntroduction(argv[1],argv[3],2,601,argv[4]);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-template")
         return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::exchange);
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-comparison")
+        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::comparison);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-reply")
         return CheckGuestReply(argv[1],argv[3]);
+    if(argc==5 && std::string_view(argv[2])=="--session-visitor-choose")
+        return CheckGuestReply(argv[1],argv[3],unsigned(std::stoul(argv[4])));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-late")
         return CheckFrequentVisitor(argv[1],argv[3]);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-again")

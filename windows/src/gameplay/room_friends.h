@@ -46,6 +46,8 @@ struct IntroductionRoute {
     constexpr unsigned Finish() const { return entry-0x11; }
     constexpr unsigned ClearDrafts() const { return active_rows-0x198; }
     constexpr int MatchFilter() const { return active_filter+8; }
+    constexpr int ComparisonFilter() const { return active_filter+0x28; }
+    constexpr unsigned ComparisonRows() const { return active_rows+0xa4; }
     constexpr int GuestFilter() const { return active_filter-0x22; }
     constexpr int PreferenceFilter() const { return active_filter+0x4e; }
     constexpr unsigned PreferenceRows() const { return active_rows+0x101; }

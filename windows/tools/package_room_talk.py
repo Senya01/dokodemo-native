@@ -13,7 +13,7 @@ from package_room_teaching_category import category_entries, location_lesson_ent
 from package_room_common_topic import (GIFT_SOURCES, collect_named_contacts, gift_entries, introduction_wait, named_contact_labels,
                                        robo_hour_callbacks, script_text_fallback,
                                        room_invitation, room_sleep_check, rumor_callbacks, table,
-                                       visitor_question_phrases, visitor_replies)
+                                       visitor_question_lists, visitor_replies)
 
 
 def project_toro_intro(bits, boot):
@@ -382,8 +382,9 @@ def exchange_entries(bits, h, species):
                 0x20000001,0x20000000,0,0x20000003,0x20000000,0,0x20000005,0x20000000,0),
             "Invalid prepared question filters")
     key = index(presets+5,0x99)
-    prompts = visitor_question_phrases(bits, h, key)
-    return entries, {names:[word & 0xfffffff for word in labels]}, {key:[v&0xfffffff for v in prompts]}
+    prompts = visitor_question_lists(bits, h, key)
+    phrases = {ct: [v & 0xfffffff for v in words] for ct, words in prompts.items()}
+    return entries, {names:[word & 0xfffffff for word in labels]}, phrases
 
 
 def named_room_blocks(bits, instructions, entries):
@@ -407,10 +408,12 @@ def named_room_blocks(bits, instructions, entries):
         # A question can be replaced without exiting its menu. The editor
         # returns to its first item after initializing its local arrays.
         question_retry = entry in (0x112bc,0x106b2,0x1152f,0x11120)
-        edit_retry = entry in (0xdb69,0xcf5f,0xdddc,0xd9cd)
+        editors = (0xdb69,0xcf5f,0xdddc,0xd9cd)
+        edit_retry = entry in editors
+        comparison_retry = entry-0x63a in editors
         identity_retry = entry in (0xbafc,0xaf4d,0xbc46,0xb922)
-        retry = entry+(2 if question_retry else 11)
-        loop = (question_retry or edit_retry or identity_retry) and retry in by_pc and (
+        retry = entry+(2 if question_retry else 7 if comparison_retry else 11)
+        loop = (question_retry or edit_retry or comparison_retry or identity_retry) and retry in by_pc and (
             bits[ending["offset"]:ending["end"]] == b"\x10"+retry.to_bytes(3,"little"))
         require(ending["opcode"] == 0x31 or repeat or dispatch or cancel or loop or
                 (entry in (0x6b88b, 0x6776e, 0x6b943, 0x6b756) and ending["opcode"] == 0x1b),

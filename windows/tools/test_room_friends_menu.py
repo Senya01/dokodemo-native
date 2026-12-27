@@ -78,8 +78,11 @@ def visitors(room, package, root, previous, actor):
             "Missing saved guest reply")
     print(f"Verified actor {actor} discussed a visitor and returned to the room", flush=True)
     exchange = saved
+    second = None
     for visit in (2, 3, 4):
         saved, repeat = launch(f"repeat-{visit}", saved, "visitor-again")
+        if visit == 2:
+            second = saved
         marker = f"Follow-up visit actor {actor} row 601 count {visit} ".encode()
         require(sum(line.startswith(marker) for line in repeat) == 1, "Missing a returning guest")
     _, frequent = launch("frequent", saved, "visitor-late")
@@ -95,6 +98,17 @@ def visitors(room, package, root, previous, actor):
                            (delivered, f"Guest template actor {actor} row 601 visit 3 ")):
         require(sum(line.startswith(marker.encode()) for line in record) == 1, "Missing guest exchange")
     print(f"Verified actor {actor} delivered the answer across three saves", flush=True)
+
+    # Branch from the second visit without changing any of the earlier slots.
+    # Each answer gets its own copy of this exact composed comparison.
+    comparison, _ = launch("visitor-comparison", second, "visitor-comparison")
+    for choice in (1, 2):
+        response, _ = launch(f"visitor-answer-{choice}", comparison, "visitor-choose", str(choice))
+        _, shown = launch(f"visitor-handed-{choice}", response, "visitor-comparison")
+        require(sum(line.startswith(f"Guest comparison actor {actor} row 601 visit 4 ".encode())
+                    and f" selected {choice} ".encode() in line for line in shown) == 1,
+                "The next visit lost the selected alternative")
+    print(f"Verified actor {actor} delivered both comparison answers independently", flush=True)
 
 
 def main():

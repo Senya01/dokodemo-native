@@ -21,7 +21,7 @@ struct ContinuousRoom : ResumeDayRoom {
 
     struct ContactResult { unsigned topic, answers, editors; };
     ContactResult Contact(bool lesson=false,bool sleeping=false,std::optional<unsigned> destination={},
-                 std::vector<std::pair<unsigned,std::string>>* spoken=nullptr) {
+             std::vector<std::pair<unsigned,std::string>>* spoken=nullptr,unsigned comparison=0) {
         const auto activity=room.activity_snapshot().serial;
         const auto next=room.conversation_snapshot().serial+1;
         if (lesson) OpenMenu();
@@ -57,6 +57,11 @@ struct ContinuousRoom : ResumeDayRoom {
                 ++editors;
                 Step(0x8000); Step(); Step(0x8000);
             } else if (state.option_count && !answered) {
+                if(comparison && replies==2) {
+                    Require(comparison<=2 && state.option_count==2 && state.displayed_options.at(0)=="A" &&
+                            state.displayed_options.at(1)=="B","Missing saved comparison choices");
+                    if(comparison==2) Key(0x40);
+                }
                 if (!state.wake_accepted.has_value() && !state.topic_pc && sleeping) {
                     Require(state.option_count==2,"Unexpected wake-up options");
                     ++wake_prompts;
@@ -64,6 +69,8 @@ struct ContinuousRoom : ResumeDayRoom {
                 ++replies;
                 answered=true;
                 Step(0x2000);
+                if(comparison && replies==3)
+                    Require(room.conversation_snapshot().chosen_option==int(comparison),"Wrong comparison reply");
             } else if (!state.option_count) answered=false;
         }
         const auto state=room.conversation_snapshot();

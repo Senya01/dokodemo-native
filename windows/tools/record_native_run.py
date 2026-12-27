@@ -728,7 +728,7 @@ def visitor_measurements(name, output):
          "Name conflict ", "Visitor retry ", "Restored guest ", "Verified actor ",
          "Visitor list ", "Sparse visitor list ", "Second visit ", "Guest question ",
          "Loaded visitor question ", "Guest report ", "Follow-up visit ", "Frequent guest ",
-         "Guest template ", "Guest reply ")))
+         "Guest template ", "Guest reply ", "Guest comparison ")))
     for visit, count in enumerate((4, 1)):
         if visit:
             wait = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
@@ -806,17 +806,34 @@ def visitor_measurements(name, output):
             "editors 0 questions 1 delivered 1 pending 0 other rows 19 saved 1" and
             next(log, "") == f"Verified actor {actor} delivered the answer across three saves",
             f"Missing template question, owner reply or guest delivery in {name}")
+    require(next(log, "") == f"Guest comparison retry actor {actor} row 601 labels 2 back {int(actor!=4)} "
+            f"timeout {int(actor==4)} contacts 0 saves 0", f"Missing comparison recovery in {name}")
+    draft, delivery = composed+1, delivered+1
+    require(next(log, "") == f"Guest comparison actor {actor} row 601 visit 3 choices 11 lines {draft} "
+            "editors 2 selected 0 shown 1 pending 1 other rows 19 saved 1",
+            f"Missing two-subject question in {name}")
+    for choice in (1, 2):
+        require(next(log, "") == f"Guest comparison reply actor {actor} row 601 visit 3 selected {choice} "
+                "lines 11 answers 3 confirmed 1 other rows 19 saved 1" and
+                next(log, "") == f"Guest comparison actor {actor} row 601 visit 4 choices 8 lines {delivery} "
+                f"editors 0 selected {choice} shown 3 pending 0 other rows 19 saved 1",
+                f"Guest did not receive comparison answer {choice} in {name}")
+    require(next(log, "") == f"Verified actor {actor} delivered both comparison answers independently",
+            f"Missing independent guest comparison saves in {name}")
     require(next(log, None) is None, f"Unexpected extra visitor event in {name}")
     return {"registrations": 4, "birthday_dates": 1, "other_replies": 2, "visitor_choices": 31,
             "visitor_lines": lines+int(free[1]), "name_mentions": mentions+int(free[2]),
             "resumed_ticks": waiting+int(free[3]), "automatic_questions": 1, "guest_question_mask": flag,
-            "counted_contacts": 10, "name_retries": 3, "unchanged_cards_after_retry": 300,
+            "counted_contacts": 15, "name_retries": 3, "unchanged_cards_after_retry": 300,
             "guest_reports": 1, "report_lines": 17, "report_answers": 4, "report_contacts": 2,
             "follow_visits": 3, "follow_lines": repeat_lines, "follow_choices": 21, "follow_wait": repeat_wait,
             "fourth_category": frequent, "fourth_lines": report_lines, "fourth_answers": 3,
             "template_visits": 2, "template_choices": 20, "template_lines": composed+11+delivered,
             "template_replies": 1, "template_deliveries": 1, "template_neighbors": 57,
-            "system_saves": 18, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 2,
+            "comparison_back": int(actor!=4), "comparison_timeout": int(actor==4),
+            "comparison_inputs": 2, "comparison_choices": 33, "comparison_replies": 2,
+            "comparison_deliveries": 2, "comparison_lines": draft+2*(11+delivery),
+            "comparison_neighbors": 95, "system_saves": 23, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 2,
             "second_visits": 1, "second_choices": 7, "second_lines": int(second[1]),
             "second_mentions": int(second[2]), "second_wait_ticks": int(second[3]), "cards_checked_after_visit": 100,
             "sparse_selections": 1, "unchanged_cards_after_cancel": 100}

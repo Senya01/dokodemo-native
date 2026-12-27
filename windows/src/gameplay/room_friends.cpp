@@ -180,6 +180,9 @@ void RoomTalkState::PrepareQuestionFilters() {
         // A769 replaces four operands in this five-triple comparison.
         auto match=std::make_shared<std::vector<Value>>(15);
         friends_cells_[route.MatchFilter()]={Kind::array,0,{},0,std::move(match)};
+        // A7BC adds the second displayed alternative to the duplicate key.
+        auto comparison=std::make_shared<std::vector<Value>>(18);
+        friends_cells_[route.ComparisonFilter()]={Kind::array,0,{},0,std::move(comparison)};
         // A658 matches both the current mask and the guest row in field 1.
         auto guest=std::make_shared<std::vector<Value>>(6);
         friends_cells_[route.GuestFilter()]={Kind::array,0,{},0,std::move(guest)};

@@ -8,7 +8,7 @@ from ksc_format import parse_code, parse_header
 from package_room_secondary_topics import project_secondary_topics
 from package_room_activity_event import event_targets
 from package_room_common_topic import (common_topic_exclusions, phrase_entries, project_common_topic,
-                                       table, visitor_question_phrases)
+                                       table, visitor_question_lists)
 from package_room_trait_topic import project_trait_topic
 from package_room_teaching_category import project_teaching_category
 from package_room_word_reuse import project_word_reuse
@@ -112,12 +112,12 @@ def room_activity_topic_media(root):
     predicates={}
     phrase_lists={}
     # CF9D and D1A6 read column 0. D384 also needs columns 1 and 2.
-    prompts = visitor_question_phrases(data, h, 0x2b0c)
-    phrase_lists[0x2b0c] = struct.pack(f"<{1+len(prompts)}I", 0x90000000 | len(prompts), *prompts)
-    for word in prompts:
-        offset=word&0x0fffffff
-        pos=h.pool_start+offset
-        strings[offset]=data[pos:data.index(0,pos,h.pool_end)]
+    for key, prompts in visitor_question_lists(data, h, 0x2b0c).items():
+        phrase_lists[key] = struct.pack(f"<{1+len(prompts)}I", 0x90000000 | len(prompts), *prompts)
+        for word in prompts:
+            offset=word&0x0fffffff
+            pos=h.pool_start+offset
+            strings[offset]=data[pos:data.index(0,pos,h.pool_end)]
     def include_strings(ct):
         entries = phrase_entries(data,h,ct)
         require(entries, "Invalid script string list")

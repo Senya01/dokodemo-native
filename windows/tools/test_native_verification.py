@@ -94,19 +94,31 @@ class JournalTests(unittest.TestCase):
                   "Guest template actor 0 row 601 visit 2 choices 10 lines 17 editors 1 questions 1 delivered 0 pending 1 other rows 19 saved 1",
                   "Guest reply actor 0 row 601 visit 2 lines 11 answers 3 confirmed 1 other rows 19 saved 1",
                   "Guest template actor 0 row 601 visit 3 choices 7 lines 21 editors 0 questions 1 delivered 1 pending 0 other rows 19 saved 1",
-                  "Verified actor 0 delivered the answer across three saves"]
+                  "Verified actor 0 delivered the answer across three saves",
+                  "Guest comparison retry actor 0 row 601 labels 2 back 1 timeout 0 contacts 0 saves 0",
+                  "Guest comparison actor 0 row 601 visit 3 choices 11 lines 18 editors 2 selected 0 shown 1 pending 1 other rows 19 saved 1",
+                  "Guest comparison reply actor 0 row 601 visit 3 selected 1 lines 11 answers 3 confirmed 1 other rows 19 saved 1",
+                  "Guest comparison actor 0 row 601 visit 4 choices 8 lines 22 editors 0 selected 1 shown 3 pending 0 other rows 19 saved 1",
+                  "Guest comparison reply actor 0 row 601 visit 3 selected 2 lines 11 answers 3 confirmed 1 other rows 19 saved 1",
+                  "Guest comparison actor 0 row 601 visit 4 choices 8 lines 22 editors 0 selected 2 shown 3 pending 0 other rows 19 saved 1",
+                  "Verified actor 0 delivered both comparison answers independently"]
         log, name = "\n".join(lines), "game-toro-visitors"
         result = measurements(name, log)
         self.assertEqual((result["registrations"], result["visitor_choices"], result["name_mentions"]), (4, 31, 20))
-        self.assertEqual((result["visitor_lines"], result["resumed_ticks"], result["system_saves"]), (81, 14669, 18))
+        self.assertEqual((result["visitor_lines"], result["resumed_ticks"], result["system_saves"]), (81, 14669, 23))
         self.assertEqual((result["guest_reports"], result["report_contacts"], result["report_answers"]), (1, 2, 4))
         self.assertEqual((result["automatic_questions"], result["guest_question_mask"]), (1, 8))
         self.assertEqual((result["second_visits"], result["second_mentions"], result["second_choices"]), (1, 3, 7))
-        self.assertEqual((result["second_wait_ticks"], result["counted_contacts"]), (3671, 10))
+        self.assertEqual((result["second_wait_ticks"], result["counted_contacts"]), (3671, 15))
         self.assertEqual((result["template_visits"], result["template_choices"], result["template_lines"]),
                          (2, 20, 49))
         self.assertEqual((result["template_replies"], result["template_deliveries"],
-                          result["template_neighbors"], result["counted_contacts"]), (1, 1, 57, 10))
+                          result["template_neighbors"], result["counted_contacts"]), (1, 1, 57, 15))
+        self.assertEqual((result["comparison_back"], result["comparison_timeout"]), (1, 0))
+        self.assertEqual((result["comparison_inputs"], result["comparison_choices"], result["comparison_lines"]),
+                         (2, 33, 84))
+        self.assertEqual((result["comparison_replies"], result["comparison_deliveries"],
+                          result["comparison_neighbors"]), (2, 2, 95))
         self.assertEqual((result["follow_visits"], result["follow_lines"], result["follow_choices"]), (3, 45, 21))
         self.assertEqual((result["fourth_category"], result["fourth_answers"]), (524288, 3))
         self.assertEqual((result["list_cancellations"], result["unchanged_cards_after_cancel"]), (1, 100))
@@ -127,7 +139,13 @@ class JournalTests(unittest.TestCase):
                          ("flags 3364 to 292", "flags 3364 to 3364"), ("contacts 2 save 1", "contacts 1 save 1"),
                          ("cleared 7", "cleared 0"), ("messages 17", "messages 0"), ("Loaded visitor question", ""),
                          ("count 3 choices", "count 4 choices"), ("visits 4 category", "visits 3 category"),
-                         (lines[-7], ""), (lines[-6], lines[-6]+"\n"+lines[-6]),
+                         (lines[-14], ""), (lines[-13], lines[-13]+"\n"+lines[-13]),
+                         (lines[-10], ""), (lines[-9], lines[-9]+"\n"+lines[-9]), (lines[-11], lines[-9]),
+                         (lines[-7], ""), ("back 1 timeout 0", "back 0 timeout 1"),
+                         ("contacts 0 saves 0", "contacts 1 saves 0"),
+                         (lines[-6], ""), (lines[-4], lines[-2]), (lines[-3], lines[-5]),
+                         ("visit 4 choices 8", "visit 3 choices 8"), ("shown 3", "shown 2"),
+                         ("selected 0 shown 1", "selected 0 shown 0"), ("editors 2 selected", "editors 1 selected"),
                          (lines[-3], ""), (lines[-2], lines[-2]+"\n"+lines[-2]), (lines[-4], lines[-2]),
                          ("questions 1 delivered 0", "questions 0 delivered 0"), ("confirmed 1", "confirmed 0"),
                          ("delivered 1 pending 0", "delivered 1 pending 1"), ("category 524288", "category 65536"),

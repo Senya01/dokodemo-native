@@ -928,6 +928,14 @@ def visitor_question_phrases(data, h, key):
     return words
 
 
+def visitor_question_lists(data, h, key):
+    """Keep the original question endings and the comparison labels in separate lists."""
+    comparison = key + 0x1a
+    labels = phrase_entries(data, h, comparison)
+    require(len(labels) == len(set(labels)) == 3, "Invalid visitor comparison labels")
+    return {key: visitor_question_phrases(data, h, key), comparison: labels}
+
+
 def introduction_wait(data, h, root):
     """Resolve the timed local introduction from the selected actor's dispatcher."""
     code = data[28:h.pool_start]
@@ -940,6 +948,10 @@ def introduction_wait(data, h, root):
     def variable(pc, opcode):
         require(code[pc] == opcode, "Missing introduction operand")
         return struct.unpack_from("<H", code, pc+1)[0]
+
+    def builtin(pc, function, argc):
+        require(struct.unpack_from("<3B", code, pc) == (0x8b, function, argc),
+                "Unexpected introduction built-in or argument count")
 
     entry, resume = call(root+0x1a3), call(root+0x26f, 1)
     idle, finish = call(root+0x290), call(resume+0x2e)
@@ -1142,6 +1154,65 @@ def introduction_wait(data, h, root):
     first.update({custom, prompt, deliver, call(prompt+0x29, 2), call(prompt+0x81, 3),
                   call(prompt+0xba), call(prompt+0xc1, 1), call(prompt+0xca), call(prompt+0xd1, 1),
                   call(deliver+0x5e, 3), call(deliver+0x72), call(deliver+0x86), call(deliver+0x94, 2)})
+
+    # The fourth action on visit three and later asks the player to choose
+    # between two subjects. Both subjects use the existing word editor.
+    comparison = call(returning+0x2a2, 2)
+    edit = call(comparison+0x76, 2)
+    duplicate = call(comparison+0xa6, 5)
+    labels, preview = call(edit+0x1ab), call(edit+0x243, 5)
+    clear_row = call(deliver+0x9c, 1)
+    require(variable(returning+0x28f, 0x81) == variable(comparison+0x54, 0x81) == 0x204
+            and variable(comparison+0x6c, 0x81) == 0x202
+            and call(returning+0x292, 1) == call(returning+0x24a, 1)
+            and call(returning+0x2c1, 1) == call(returning+0x279, 1)
+            and call(comparison+0x62, 1) == display
+            and call(comparison+0x83, 1) == call(comparison+0x10a, 1) == clear_row
+            and edit == editor+0x63a and call(edit+0x16b) == call(editor+0xff)
+            and call(edit+0x1de, 3) == call(editor+0x15a, 3)
+            and all(variable(labels+at, 0x99) == presets+0x1a for at in (5, 0x22, 0x40))
+            and variable(edit+0x213, 0x99) == presets+0x1a,
+            f"{species} unexpected visitor comparison editor")
+    builtin(returning+0x1c2, 0x21, 4)
+    builtin(edit+0xdf, 0x21, 5)
+    builtin(edit+0x120, 0x21, 4)
+    builtin(labels+0x82, 0x21, 6)
+    builtin(preview+0x1f, 0x21, 3)
+
+    # A7BC excludes answered rows and matches the guest, both subjects and
+    # the comparison label. Five arguments replace the NIL predicate values.
+    active = search+0xc0
+    predicate = variable(duplicate+7, 0x99)
+    terms = ((0, 6, None), (0, 7, 16), (1, 0, None), (3, 0, None), (4, 0, None), (5, 0, None))
+    expected = tuple(0 if v is None else 0x20000000 | v for term in terms for v in term)
+    require(duplicate == active+0xa4 and predicate == variable(active+7, 0x99)+0x28
+            and table(data, h.constant_start, predicate) == (0x90000012, expected)
+            and variable(duplicate+0x3c, 0x95) == variable(copy+0x19, 0x95)
+            and variable(duplicate+0x42, 0x99) == predicate,
+            f"{species} unexpected visitor comparison predicate")
+    for local, slot in enumerate((2, 8, 11, 14, 17)):
+        at = duplicate+7+10*local
+        require(variable(at, 0x99) == predicate and struct.unpack_from("<3B", code, at+3) == (0x80, slot, 0xf5)
+                and variable(at+6, 0x90) == local and code[at+9] == 0x51,
+                f"{species} unexpected visitor comparison argument")
+    builtin(duplicate+0x45, 0x60, 3)
+
+    # DD6A dispatches an unanswered comparison to DA45 and a saved reply
+    # to DAD2. The two reply labels come from the live question row.
+    respond, report_choice = call(answer+0x154, 2), call(answer+0x94, 2)
+    choose = call(respond+0x75, 2)
+    require(variable(answer+0x146, 0x81) == variable(answer+0x86, 0x81) == 0x200
+            and call(respond+0x59, 1) == call(report_choice+0x50, 1) == display
+            and call(report_choice+0x77) == confirm
+            and call(report_choice+0x94, 1) == call(general+0xd3, 1)
+            and call(report_choice+0x9c, 1) == clear_row,
+            f"{species} unexpected visitor comparison reply")
+    builtin(choose+0x40, 0x21, 2)
+    first.update({comparison, edit, duplicate, labels, preview, call(preview+0xe, 4),
+                  respond, choose, call(choose+0x35, 3), call(choose+0x63, 2),
+                  report_choice, call(report_choice+0x72, 5), call(report_choice+0x86, 2),
+                  call(report_choice+0x8f)})
+
     # After the fourth visit the guest may leave another question. The
     # script chooses a trait or a preference, checks whether this combination
     # is already pending, and stores the result in the twenty live rows.

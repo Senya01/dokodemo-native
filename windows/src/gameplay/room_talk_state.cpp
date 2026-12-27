@@ -654,10 +654,11 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
         const bool cancel=pc==route.meeting-3 && length==3 && body[1]==0 && body[2]==0x1b;
         const auto& question=introductions[actor_number_];
         const bool editor=pc==question.editor && length==0x1e7;
+        const bool comparison=pc==question.editor+0x63a && length==0x26c;
         const bool choose=pc+0x531==question.entry && length==0xfc;
         const bool identify=pc==route.count_cards+0x11 && length==0xe0;
-        const bool retry=(editor || choose || identify) && body[length-4]==0x10 &&
-                         Word(body+length-3,3)==pc+(choose?2:11);
+        const bool retry=(editor || comparison || choose || identify) && body[length-4]==0x10 &&
+                         Word(body+length-3,3)==pc+(choose?2:comparison?7:11);
         Require(pc>=previous_end && pc<=0xffffff && length<=0x1000000-pc && length>=3 && body[0]==0x30 &&
                 (body[length-1]==0x31 || trait_loop || dispatcher || cancel || retry || (pc==0x6b88b && body[length-1]==0x1b) ||
                  (alternate_greeting_ && pc+11==alternate_greeting_->schedule.farewell && body[length-1]==0x1b)),
@@ -2447,7 +2448,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
             // cancellation the script sees an empty answer and asks again.
             const bool reply=(friends_introduction_ || guest_follow_up_) && pc_==intro.editor+0x3c4;
             const bool question=reply || (friends_introduction_ &&
-                (pc_==intro.subject+0x14 || pc_==intro.editor+0x15f));
+                (pc_==intro.subject+0x14 || pc_==intro.editor+0x15f || pc_==intro.editor+0x81d));
             const bool visitor=introduction_phase_==IntroductionPhase::identity && pc_==intro.EnterName()+0x19;
             const bool suffix=actor_number_==0 && ordinary_ && pc_==0x74784 && args[2].data==1;
             Require(args[1].text.empty() && (suffix || (visitor && args[2].data==1) ||
@@ -3454,6 +3455,25 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             }
             // The packer checks all three label tables against the NEKO forms.
             const auto trait_table=unsigned(array.data)-lessons[actor_number_].first_label+lessons[0].first_label;
+            if(friends_introduction_ && introduction_phase_==IntroductionPhase::identity &&
+               site==intro.editor+0x853 && array.kind==Kind::constant_ref &&
+               array.data==intro.presets+0x1a && index.kind==Kind::integer &&
+               (index.data==4 || index.data==-1)) {
+                // CE0A subtracts one even for Back and timeout. F4 fails its
+                // three-element range check here. The local error handler
+                // unwinds to the dispatcher's protected block before the store
+                // or any visit bookkeeping. The guest picker owns input again.
+                const auto& guest=friends_cells_.at(intro.mode);
+                Require(phrase_lists_.at(array.data).size()==3 && !visitor_notebook_open_ &&
+                        !visitor_contact_pending_ && guest.kind==Kind::integer && guest.data>600 &&
+                        guest.data<700 && vocabulary_.HasField(guest.data,1) && !(vocabulary_.FieldInt(guest.data,0)&2),
+                        "Unexpected comparison recovery");
+                stack_.clear(); locals_.clear(); callers_.clear(); blocks_.clear();
+                control_resumes_.clear();
+                result_={}; last_answer_=-1; delay_=0;
+                pc_=friends_routes[actor_number_].dispatcher+0x174;
+                break;
+            }
             if(array.kind==Kind::array) stack_.push_back(array.cells->at(index.data));
             else if(scheduled_room_event_==0 && actor_number_==3 && array.kind==Kind::constant_ref &&
                     (array.data==0x95f7 || array.data==0x95ff) && index.kind==Kind::integer)
@@ -3605,8 +3625,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if((friends_introduction_ || guest_follow_up_) && array.kind==Kind::constant_ref &&
                     array.data==intro.PreferenceFilter() && (index.data==2 || index.data==5 || index.data==8))
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
-            else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.MatchFilter() &&
-                    (index.data==2 || index.data==8 || index.data==11 || index.data==14))
+            else if(friends_introduction_ && array.kind==Kind::constant_ref &&
+                    (array.data==intro.MatchFilter() || array.data==intro.ComparisonFilter()) &&
+                    (index.data==2 || index.data==8 || index.data==11 || index.data==14 ||
+                     (index.data==17 && array.data==intro.ComparisonFilter())))
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
             else if(array.kind==Kind::question_row)
                 stack_.push_back({Kind::question_field,array.data,{},unsigned(index.data)});
@@ -4295,13 +4317,16 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 Require(value.kind==Kind::string || value.kind==Kind::nil,"Invalid KSC text for length");
                 result_={Kind::integer,static_cast<int>(ScriptCharacterCount(value.text))};
             } else if(id==0x60 && argc==3 &&
-                      ((friends_introduction_ && site==intro.matching_rows+0x3b) ||
+                      ((friends_introduction_ && (site==intro.matching_rows+0x3b ||
+                                                  site==intro.ComparisonRows()+0x45)) ||
                        ((friends_introduction_ || guest_follow_up_) && site==intro.PreferenceRows()+0x31))) {
                 const bool preference=site==intro.PreferenceRows()+0x31;
+                const bool comparison=site==intro.ComparisonRows()+0x45;
+                const int predicate=preference?intro.PreferenceFilter():
+                                    comparison?intro.ComparisonFilter():intro.MatchFilter();
                 const auto filter=Pop(),dest=Dereference(Pop()),source=Pop();
                 Require(source.kind==Kind::global_ref && source.data==intro.questions &&
-                        filter.kind==Kind::constant_ref &&
-                        filter.data==(preference?intro.PreferenceFilter():intro.MatchFilter()) &&
+                        filter.kind==Kind::constant_ref && filter.data==predicate &&
                         dest.kind==Kind::array && dest.cells->size()==1,"Invalid question duplicate lookup");
                 const auto& terms=*friends_cells_.at(filter.data).cells;
                 const auto mask=terms[2];
@@ -4314,8 +4339,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                         const auto cell=Dereference({Kind::question_field,int(i),{},field});
                         return cell.kind==expected.kind && cell.data==expected.data && cell.text==expected.text;
                     };
-                    const bool matches=preference ? equal(1,terms[5]) && equal(3,terms[8])
-                                                  : equal(1,terms[8]) && equal(3,terms[11]) && equal(5,terms[14]);
+                    const bool matches=preference ? equal(1,terms[5]) && equal(3,terms[8]) :
+                        equal(1,terms[8]) && equal(3,terms[11]) &&
+                        (!comparison || equal(4,terms[14])) && equal(5,terms[comparison?17:14]);
                     if(matches) {
                         dest.cells->front()={Kind::integer,int(i)};
                         result_.data=1; break;
