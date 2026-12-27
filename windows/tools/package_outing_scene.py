@@ -90,6 +90,46 @@ def verify_solar_tables(boot, text, data):
                 f"Unexpected BOOT 7398 intervals in solar row {row}")
 
 
+def object_commands(boot, text, data, sizes, scene):
+    """Read the selected / interrupted motion pairs and the scene's entry list."""
+    file_size, memory_size = sizes
+    pointer = lambda offset: struct.unpack("<I", boot.read(data + offset + 4*scene, 4))[0]
+    table, initial = pointer(0x2a8), pointer(0x354)
+    if table >= file_size:
+        # A pair of null pointers in the zero-initialized part of the segment.
+        require(table + 8 <= memory_size, "Invalid destination command pointer")
+        names = []
+    else:
+        pairs = []
+        for i in range(5):
+            require(table + 8*i + 8 <= file_size, "Truncated destination command pair")
+            activate, stop = struct.unpack("<II", boot.read(data + table + 8*i, 8))
+            if not activate:
+                require(not stop, "Unpaired destination motion")
+                break
+            require(stop, "Missing destination interruption")
+            pairs.append((activate, stop))
+        require(len(pairs) <= 4, "Too many destination objects")
+        names = []
+        for start, stop in pairs:
+            name, end, _ = boot.read(text + start, 24).partition(b"\0")
+            require(end and name.endswith(b".dak") and name[:-4].replace(b"_", b"").isalnum(),
+                    "Invalid destination object motion")
+            partners = [i for i, (other, _) in enumerate(pairs) if other == stop]
+            require(len(partners) == 1, "Unknown destination object pair")
+            names.append((name.decode("ascii").upper(), partners[0]))
+    require(initial + 4 <= file_size, "Missing destination initial state")
+    default, = struct.unpack("<i", boot.read(data + initial, 4))
+    require(default == (1 if scene == 18 else -1), "Unexpected destination initial command")
+    if default >= 0:
+        require(default < len(names) and initial + 8 <= file_size and
+                struct.unpack("<i", boot.read(data + initial + 4, 4))[0] == -1,
+                "Unrecognized second destination entry command")
+    require(len(names) == {3: 4, 5: 4, 7: 2, 14: 2, 18: 2}.get(scene, 0),
+            "Unexpected destination command count")
+    return names, default
+
+
 def other_outing_media(root, boot, selectors=range(1, 20)):
     ph, = struct.unpack("<I", boot.read(28, 4))
     text, data = [struct.unpack("<I", boot.read(ph + i * 32 + 4, 4))[0] for i in range(2)]
@@ -100,7 +140,8 @@ def other_outing_media(root, boot, selectors=range(1, 20)):
     heading = boot.read(text + 0xd7ee0, 4)
     directory = Path("assets/game/post-profile")
     files = {}
-    controls = bytearray(b"DSC1")
+    sizes = struct.unpack("<2I", boot.read(ph + 32 + 16, 8))
+    controls = bytearray(b"DSC2")
 
     def save(name, raw):
         source = Region(raw)
@@ -110,6 +151,7 @@ def other_outing_media(root, boot, selectors=range(1, 20)):
         if scene == 12:
             continue
         require(1 <= scene < 20, "Unsupported destination selector")
+        actions, default = object_commands(boot, text, data, sizes, scene)
         spawn = boot.read(data + 0x4180 + 16 * scene, 12)
         for variant in range(3):
             index = scene * 3 + variant
@@ -135,6 +177,16 @@ def other_outing_media(root, boot, selectors=range(1, 20)):
                 motions.append(member)
             require(lights or models, "Destination has no background controllers")
             controls.extend(struct.pack("<4B", resource, 7 * lights, models, flags) + spawn + heading)
+            action_flags = 0
+            partners = [255]*4
+            for i, (clip, stop) in enumerate(actions):
+                member = f"{name}/{clip}"
+                header = package.payload(package.by_name(member)).read(0, 20)
+                require(header[:4] == b"DAK\0", "Invalid destination object track")
+                action_flags |= (struct.unpack_from("<I", header, 12)[0] & 1) << i
+                partners[i] = stop
+                motions.append(member)
+            controls.extend(struct.pack("<8B", len(actions), default & 255, action_flags, 0, *partners))
             save(f"destination-{resource}.bin",
                  mesh_blob(package, f"{name}/MODEL01.DVS", motions, f"{name}/GIM"))
     save("destination-controls.bin", controls)

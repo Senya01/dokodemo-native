@@ -1661,7 +1661,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     }
     const auto secondary_pair=secondary_visible ? secondary_actor->scene_pair_requested() : -1;
     const auto pair = secondary_pair >= 0 ? secondary_pair : actor.scene_pair_requested();
-    if (pair>=0) room_objects.Select(unsigned(pair));
+    if (pair>=0 && !ApplySceneControl(scene,unsigned(pair),room_objects,destination))
+        throw std::runtime_error("Invalid destination object command");
     if (!scheduled_camera_held)
         camera.Move(actor.position(), actor.zoom_requested() || conversation.close_camera() || scheduled_camera==1u,
                     return_wide || departure_wide || conversation.wide_camera() || scheduled_camera==0u,

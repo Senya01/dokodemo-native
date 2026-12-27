@@ -914,8 +914,46 @@ def shadow_measurements(output):
             "invalid_records": 3, "depth_patterns": 16, "repeat_casts": 257, "background_frames": 18}
 
 
+def destination_object_measurements(output):
+    rows = [line for line in output.splitlines() if line.startswith("Object ")]
+    require(len(rows) == 42+15+29, "Incomplete destination object observations")
+    it = iter(rows)
+    pixels = 0
+    for scene, count in ((3, 4), (5, 4), (7, 2), (14, 2), (18, 2)):
+        for version in range(3):
+            resource = 30 + 3*scene + version
+            differences = []
+            for key in range(count):
+                track = re.fullmatch(r"Object track (\d+) (\d+) (\d+)", next(it))
+                require(track, "Missing object key")
+                member, selection, delta = map(int, track.groups())
+                require((member, selection) == (resource, key) and 0 < delta <= 480*272,
+                        "Destination object is unbound or invisible")
+                differences.append(delta)
+            require(differences[::2] == differences[1::2], "Unequal paired object comparisons")
+            require(next(it) == f"Object scene={scene} resource={resource} commands={count} "
+                    f"visible={count} pixels={sum(differences)}", "Incorrect destination object total")
+            pixels += sum(differences)
+    for actor in range(5):
+        cases = [(3, 534, 28, 536, "45/1 at=167/0"), (3, 535, 29, 537, "45/3 at=167/2"),
+                 (5, 598, 40, 600, "45/1 at=167/0"), (5, 599, 41, 601, "45/3 at=167/2"),
+                 (7, 655, 59, 656, "45/1 at=167/0")]
+        if actor == 1:
+            cases.extend([(14, 873, 118, 302, "53/0"), (14, 873, 118, 303, "53/1")])
+        if actor in (0, 4):
+            cases.append((18, 987, 140, 988, "83/0 at=466/1"))
+        for scene, prev, owner, activity, events in cases:
+            require(next(it) == f"Object actor={actor} scene={scene} previous={prev} "
+                    f"field58={owner} activity={activity} at={events}", "Incorrect actor object sequence")
+    return {"characters": 5, "activities": 29, "object_events": 56, "scenes": 5, "resources": 15,
+            "object_tracks": 42, "paired_pixel_differences": pixels}
+
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name == "game-destination-objects":
+        return destination_object_measurements(output)
     if name == "game-room-chests":
         rows = [line for line in output.splitlines() if line.startswith("Chest ")]
         require(len(rows) == 3 and rows[2] == "Chest entry=2 controls=6 clocks=2 reset=2",

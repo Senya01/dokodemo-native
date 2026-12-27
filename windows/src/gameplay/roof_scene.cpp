@@ -128,14 +128,16 @@ bool OutingScene::Load(const std::filesystem::path& directory,unsigned selector,
     const unsigned resource=30+3*selector+room_scene_variants[period];
     std::ifstream in(directory/"destination-controls.bin",std::ios::binary);
     std::array<char,4> magic{};
-    if (!in.read(magic.data(),magic.size()) || std::string_view(magic.data(),4)!="DSC1")
+    if (!in.read(magic.data(),magic.size()) || std::string_view(magic.data(),4)!="DSC2")
         throw std::runtime_error("Missing destination registration table");
     OutingScene next;
     for (unsigned i=0;i<54;++i) {
         std::array<std::uint8_t,4> record{};
         std::array<float,4> placement{};
+        std::array<std::uint8_t,8> actions{};
         if (!in.read(reinterpret_cast<char*>(record.data()),record.size()) ||
-            !in.read(reinterpret_cast<char*>(placement.data()),sizeof(float)*placement.size()))
+            !in.read(reinterpret_cast<char*>(placement.data()),sizeof(float)*placement.size()) ||
+            !in.read(reinterpret_cast<char*>(actions.data()),actions.size()))
             throw std::runtime_error("Truncated destination registration table");
         if (record[0]!=resource) continue;
         const unsigned clip_count=record[1]+record[2];
@@ -154,6 +156,19 @@ bool OutingScene::Load(const std::filesystem::path& directory,unsigned selector,
             if (clip>=next.lights_)
                 next.motions_.push_back({0,duration,(record[3]&(1u<<(clip-next.lights_)))!=0});
         }
+        const unsigned count=actions[0], initial=actions[1];
+        if (count>4 || (actions[2]>>count) || actions[3] || (initial!=255 && initial>=count) ||
+            next.background_.Duration(clip_count+count))
+            throw std::runtime_error("Invalid object control table");
+        for (unsigned control=0;control<count;++control) {
+            const auto duration=next.background_.Duration(clip_count+control);
+            unsigned stop=actions[4+control];
+            if (!duration || stop>=count || actions[4+stop]!=control)
+                throw std::runtime_error("Invalid object motion or partner");
+            next.controls_.push_back({{0,duration,(actions[2]&(1u<<control))!=0},stop,false});
+        }
+        if (initial!=255 && !next.SelectControl(initial))
+            throw std::runtime_error("Missing initial object command");
     }
     if (!next.resource_ || in.peek()!=std::char_traits<char>::eof())
         throw std::runtime_error("Unsupported destination registration extent");
@@ -164,15 +179,46 @@ bool OutingScene::Load(const std::filesystem::path& directory,unsigned selector,
     return false;
 }
 
+bool OutingScene::SelectControl(unsigned command) {
+    // 24694 calls 6D6C on the mounted scene. An empty table returns
+    // immediately. Otherwise the stop column is consumed before playback.
+    if (!resource_) return false;
+    if (controls_.empty()) return true;
+    if (command>=controls_.size()) return false;
+    auto& selected=controls_[command];
+    controls_[selected.stop].active=false;
+    selected.motion.time=0;
+    selected.active=true;
+    return true;
+}
+
+bool ApplySceneControl(unsigned scene, unsigned command, RoomObjectMotions& home, OutingScene& destination) {
+    if (scene==0) {
+        home.Select(command);
+        return true;
+    }
+    if (scene==12) return true; // Empty object table on the roof.
+    return destination.resource()/3==scene+10 && destination.SelectControl(command);
+}
+
+std::vector<std::pair<unsigned,std::uint32_t>> OutingScene::ActiveClips(
+        unsigned season,std::uint32_t light_time) const {
+    std::vector<std::pair<unsigned,std::uint32_t>> clips;
+    for (unsigned i=0;i<motions_.size();++i) clips.emplace_back(lights_+i,motions_[i].time);
+    if (lights_) clips.emplace_back(season,light_time);
+    const unsigned start=lights_+unsigned(motions_.size());
+    for (unsigned i=0;i<controls_.size();++i)
+        if (controls_[i].active) clips.emplace_back(start+i,controls_[i].motion.time);
+    return clips;
+}
+
 bool OutingScene::Draw(const std::array<float,16>& camera,unsigned season,std::uint32_t light_time,
                        std::vector<std::uint8_t>& vram,std::size_t offset,RoomLighting& lighting,
                        bool* changed_pixels) {
     if (!resource_ || season>=7 || vram.size()<2*stride*height+stride*height/2 ||
         (offset!=0 && offset!=stride*height))
         return false;
-    std::vector<std::pair<unsigned,std::uint32_t>> clips;
-    for (unsigned i=0;i<motions_.size();++i) clips.emplace_back(lights_+i,motions_[i].time);
-    if (lights_) clips.emplace_back(season,light_time);
+    const auto clips=ActiveClips(season,light_time);
     lighting=background_.Lighting(clips);
     std::vector<std::uint8_t> before;
     if (changed_pixels) before.assign(vram.begin()+offset,vram.begin()+offset+height*stride);
@@ -185,11 +231,17 @@ bool OutingScene::Draw(const std::array<float,16>& camera,unsigned season,std::u
                 *changed_pixels=!std::equal(before.data()+at,before.data()+at+3,vram.data()+offset+at);
             }
     }
-    for (auto& clip:motions_) {
+    Advance();
+    return true;
+}
+
+void OutingScene::Advance() {
+    const auto advance=[](Motion& clip) {
         if (clip.loop && clip.time>=clip.duration) clip.time=0;
         clip.time=std::min(clip.duration,clip.time+160);
-    }
-    return true;
+    };
+    for (auto& clip:motions_) advance(clip);
+    for (auto& control:controls_) if (control.active) advance(control.motion);
 }
 
 } // namespace dokodemo::gameplay

@@ -550,9 +550,10 @@
             "gfx-destinations",
             "room-outing"
           ],
-          "expect": "Load 54 scene registrations in both buffers. Include the roof in the seasonal checks for 19 scenes, six periods and seven light tracks.",
+          "expect": "Load 54 scene registrations in both buffers. Check 42 object tracks across 15 of these resources and 56 control events during companion activities. Include the roof in the seasonal checks for 19 scenes, six periods and seven light tracks.",
           "tests": [
             "game-destination-scenes",
+            "game-destination-objects",
             "game-destination-seasons"
           ]
         },
@@ -575,6 +576,7 @@
           ],
           "tests": [
             "game-destination-scenes",
+            "game-destination-objects",
             "game-destination-seasons",
             "game-toro-location-lesson",
             "game-robo-location-lesson",

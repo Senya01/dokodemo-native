@@ -75,6 +75,12 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Objects during outings
+
+Rebuild your local media for the DSC2 destination records. Each destination now owns its motion pairs, loop settings and initial commands. When the character sends a scene command, the current object starts its selected track and stops the paired one. An outing leaves the home controls alone.
+
+`game-destination-objects` compares the two states of each pair at a common animation time across 15 scene resources. All 42 selections must produce a visible change. In a separate check, five companions perform 29 supported sequences from approach to completion. The test checks the seat or position, 56 control events and their exact animation ticks. Those events include drinks, the crane and the spray. This covers the commands and the corresponding rendered states independently. It does not compare a full outing frame by frame.
+
 ## Home entry and the two chests
 
 The room's initial control list selects 10 and 13 when the room loads and when the player returns. Each chest starts hidden. The six controls in table order show the large chest, open its lid, hide it, then repeat those operations for the small chest. Commands advance the lids independently. The packer checks both columns of the original motion table and the two initial commands on the supplied disc.

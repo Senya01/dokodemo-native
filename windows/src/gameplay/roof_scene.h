@@ -39,6 +39,9 @@ class OutingScene {
 public:
     static constexpr bool Supports(unsigned selector) { return selector>0 && selector<20 && selector!=12; }
     bool Load(const std::filesystem::path& directory,unsigned selector,unsigned period,std::string& error);
+    bool SelectControl(unsigned command);
+    std::vector<std::pair<unsigned,std::uint32_t>> ActiveClips(unsigned season,std::uint32_t light_time) const;
+    void Advance();
     bool Draw(const std::array<float,16>& camera,unsigned season,std::uint32_t light_time,
               std::vector<std::uint8_t>& vram,std::size_t offset,RoomLighting& lighting,
               bool* changed_pixels=nullptr);
@@ -51,6 +54,10 @@ private:
     unsigned resource_=0, lights_=0;
     struct Motion { std::uint32_t time, duration; bool loop; };
     std::vector<Motion> motions_;
+    struct Control { Motion motion; unsigned stop; bool active; };
+    std::vector<Control> controls_;
 };
+
+bool ApplySceneControl(unsigned scene, unsigned command, RoomObjectMotions& home, OutingScene& destination);
 
 } // namespace dokodemo::gameplay

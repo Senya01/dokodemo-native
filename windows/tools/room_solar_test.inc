@@ -48,7 +48,7 @@ struct Tracks {
         }
         const unsigned ordinal=resource-33-(resource>68?3:0);
         std::ifstream input(media/"destination-controls.bin",std::ios::binary);
-        input.seekg(4+20*ordinal);
+        input.seekg(4+28*ordinal);
         Require(input.get()==int(resource),"Unexpected seasonal model order");
         first=input.get();
         count=input.get();

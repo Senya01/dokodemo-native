@@ -229,6 +229,39 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_destination_object_pairs_and_activity_ticks(self):
+        name = "game-destination-objects"
+        rows = []
+        for scene in (3, 5, 7, 14, 18):
+            count = 4 if scene in (3, 5) else 2
+            for member in range(3*scene+30, 3*scene+33):
+                rows.extend(f"Object track {member} {i} 3" for i in range(count))
+                rows.append(f"Object scene={scene} resource={member} commands={count} "
+                            f"visible={count} pixels={3*count}")
+        for actor in range(5):
+            def event(scene, previous, position, current, ticks):
+                rows.append(f"Object actor={actor} scene={scene} previous={previous} "
+                            f"field58={position} activity={current} at={ticks}")
+            for scene, entry, seat in ((3, 534, 28), (5, 598, 40), (7, 655, 59)):
+                for side in range(1 if scene == 7 else 2):
+                    event(scene, entry+side, seat+side, entry+side+(1 if scene == 7 else 2),
+                          f"45/{2*side+1} at=167/{2*side}")
+            if actor == 1:
+                for side in range(2):
+                    event(14, 873, 118, 302+side, f"53/{side}")
+            if actor in (0, 4):
+                event(18, 987, 140, 988, "83/0 at=466/1")
+        log = "\n".join(rows)
+        result = measurements(name, log)
+        self.assertEqual((result["paired_pixel_differences"], result["object_events"]), (126, 56))
+        for before, after in (("39 0 3", "39 0 0"), ("39 1 3", "39 0 3"),
+                              ("39 2 3", "39 2 4"), ("39 3 3", "40 3 3"),
+                              ("pixels=12", "pixels=11"), ("previous=535", "previous=534"),
+                              ("field58=118", "field58=0"), ("53/1", "53/0"), ("466/1", "465/1"),
+                              (rows[0], ""), (rows[-1], rows[-1]+"\n"+rows[-1])):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+
     def test_chests_require_two_independent_lids_and_home_reset(self):
         log = """Chest control=8 visible=731 moving=4 open=1204 hidden=1
 Chest control=11 visible=448 moving=3 open=793 hidden=1
