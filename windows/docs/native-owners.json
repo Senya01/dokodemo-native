@@ -86,5 +86,16 @@
     "program": "post-profile-tests.exe",
     "metric": "stored",
     "minimum": 201
+  },
+  "GAME35": {
+    "title": "Restore the inventory",
+    "scope": "The inventory reads the ten fields of each slot before mounting the live models. Each catalogue placement goes through the save and restore path.",
+    "source": "src/gameplay/room_inventory.cpp",
+    "function": "RoomInventory::RestoreSaveTable",
+    "expression": "const auto& row=RowElements(rows[i],10);",
+    "test": "game-gift-catalogue",
+    "program": "post-profile-tests.exe",
+    "metric": "restored",
+    "minimum": 201
   }
 }
