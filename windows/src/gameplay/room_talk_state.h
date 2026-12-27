@@ -183,6 +183,7 @@ public:
     std::optional<unsigned> ordinary_frontier() const { return frontier_; }
     void ReleaseOrdinaryFrontier();
     bool word_entry_requested() const { return phase_==Phase::word_entry; }
+    bool visitor_phone_requested() const { return word_entry_requested() && phone_keyboard_; }
     void FinishWordEntry(std::string_view written,std::string_view reading);
     bool answer_visible() const { return phase_==Phase::answer; }
     bool answer_closing() const { return answer_close_; }
@@ -360,6 +361,7 @@ private:
     int reserved_word_=-1;
     Value editor_pair_;
     std::optional<std::string> keyboard_initial_reading_;
+    bool phone_keyboard_=false;
     void OpenWordKeyboard(int mode,std::string initial,Value destination);
     void LoadOutings(const std::filesystem::path& dir);
     struct ControlBlock { unsigned close; std::size_t depth,base; bool restored=false; };

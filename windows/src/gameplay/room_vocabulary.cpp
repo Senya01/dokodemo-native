@@ -282,6 +282,15 @@ unsigned RoomVocabulary::IntroduceVisitor(std::string_view name,int minute) {
     return target;
 }
 
+void RoomVocabulary::SetVisitorPhone(unsigned row, std::optional<std::string_view> phone) {
+    Require(started_ && !pending_ && row>600 && row<rows_.size() && HasField(row,1),
+            "No visitor card for phone answer");
+    Require(!phone || (phone->size()<=13 && phone->find_first_not_of("0123456789-")==std::string_view::npos),
+            "Invalid SOFTKEY phone result");
+    // A canceled editor returns an empty string. The privacy reply writes NIL.
+    friend_tails_.at(row-600)[25-19]=phone ? TextValue(*phone) : KscSaveValue{};
+}
+
 KscSaveValue RoomVocabulary::QuestionSaveTable() const {
     auto result=Table(question_slots);
     for(unsigned i=0;i<question_slots;++i) {

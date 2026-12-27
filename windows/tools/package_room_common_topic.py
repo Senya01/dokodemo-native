@@ -1060,6 +1060,34 @@ def introduction_wait(data, h, root):
                 (0x20000008,0x20000006,0x20000020,0x20000007,0x20000000,0x20000004),
                 "Unexpected visitor category predicate")
     first.update({automatic,eligible,call(automatic+0x1c4,1)})
+    # The third prepared question shares its phone prompt with the automatic
+    # visitor topic. The script owns confirmation, re-entry and the choice
+    # between updating the number, clearing it and keeping the previous value.
+    prepare = call(call(call(entry+0x80)+0x5e)+0x1c)
+    phone = call(category+0x3e, 3)
+    phone_input = call(phone+0x5e)
+    require(variable(prepare+0x6d, 0x81) == 0x80a
+            and variable(category+0x2d, 0x81) == variable(phone+0xe3, 0x81) == 0x800
+            and call(automatic+0x202, 3) == phone
+            and code[prepare+0x65:prepare+0x69] == code[phone+0x3a:phone+0x3e] == code[phone+0xe6:phone+0xea]
+            and call(phone+0x3e, 2) == call(birthday+0x3e, 2)
+            and call(phone+0x7c, 1) == call(birthday+0xba, 1)
+            and call(phone+0x8c) == call(birthday+0xed) and call(phone+0xb6) == call(birthday+0x117),
+            f"{species} unexpected visitor phone question")
+    require(variable(phone+0x6b, 0x95) == variable(phone+0x9f, 0x95) == variable(birthday+0xa9, 0x95)
+            and code[phone+0x72:phone+0x75] == code[phone+0xa6:phone+0xa9] == b"\x80\x19\xf5"
+            and code[phone+0xa9] == 0x84 and code[phone+0xd4:phone+0xd8] == b"\x80\x1d\x80\x02"
+            and call(phone+0xd8, 3) == set_flag and call(phone+0xf0, 6) == save_answer,
+            f"{species} unexpected visitor phone update")
+    require(phone_input == entry-0x1d50 and phone == phone_input+0x82
+            and code[phone_input+0x1d:phone_input+0x1f] == b"\x80\x03"
+            and call(phone_input+0x1f, 3) == call(name+0x14, 3)
+            and code[phone_input+0x7e:phone] == b"\x10" + (phone_input+7).to_bytes(3, "little"),
+            f"{species} unexpected visitor phone keyboard")
+    builtin(phone+0x4f, 0x21, 3)
+    builtin(phone_input+0x58, 0x21, 3)
+    first.update({phone, phone_input, call(phone_input+0x44, 1)})
+
     relation, opinion = call(automatic+0x237, 2), call(automatic+0x251, 2)
     select_relation = call(relation+0x1d, 1)
     require(call(relation+0x6c, 3) == call(opinion+0x54, 3) == set_flag

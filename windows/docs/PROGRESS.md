@@ -1045,3 +1045,18 @@ restores an independently assembled graph and compares the 26 live
 values. Each wrong-shaped field and an invalid version must be rejected
 without changing the original state. These tests run in memory. The cold
 save and restart scenarios exercise the disk path separately.
+
+### A guest's phone number
+
+Use Introductions to prepare the third question for a first-time visitor.
+A visitor can use the numeric keypad and confirm the result, or decline to
+answer. The local card stores the text in field 25 and records the question in
+field 29. Declining writes NIL. The value stays in the player's save. There is
+no dialing or external service.
+
+Each of the five visitor-phone tests checks the pending question, opens two
+copies of that save and follows both answers. The test enters an artificial
+string with a leading zero and a hyphen through the editor. Each run compares
+the other 99 cards and all 140 question fields, then reloads the six saved
+files in a fresh process. The journal includes the card number and the
+outcome. It omits the entered text.

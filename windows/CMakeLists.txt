@@ -403,6 +403,11 @@ if(BUILD_TESTING)
             if(actor_id EQUAL 0)
                 list(APPEND contact_options --toro "$<TARGET_FILE:room-contact-tests>")
             endif()
+            add_test(NAME game-${actor}-visitor-phone COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_visitor_phone.py"
+                "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+                "${actor_id}" ${contact_options})
+            set_tests_properties(game-${actor}-visitor-phone PROPERTIES LABELS "extended" TIMEOUT 1800)
             foreach(route IN ITEMS invitations letters night wake)
                 add_test(NAME game-${actor}-room-${route} COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"

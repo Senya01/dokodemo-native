@@ -42,6 +42,8 @@ struct IntroductionRoute {
     constexpr unsigned Choose() const { return notebook+0x16; }
     constexpr int Selection() const { return questions+0x7e5; }
     constexpr unsigned EnterName() const { return entry+0x111; }
+    constexpr unsigned PhoneEditor() const { return entry-0x1d50; }
+    constexpr unsigned PhoneQuestion() const { return PhoneEditor()+0x82; }
     constexpr unsigned Idle() const { return entry+0x40d; }
     constexpr unsigned Finish() const { return entry-0x11; }
     constexpr unsigned ClearDrafts() const { return active_rows-0x198; }

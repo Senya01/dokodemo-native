@@ -2177,6 +2177,8 @@ int main(int argc, char **argv) try {
         return CheckColdHomeVisit(argv[1],argv[3],std::stoul(argv[4]),argv[5],true);
     if(argc==4 && std::string_view(argv[2])=="--session-question")
         return CheckIntroduction(argv[1],argv[3],0);
+    if(argc==4 && std::string_view(argv[2])=="--session-phone-question")
+        return visitor_phone::Prepare(argv[1],argv[3]);
     if(argc==4 && std::string_view(argv[2])=="--session-question-keep")
         return CheckIntroduction(argv[1],argv[3],1);
     if(argc==4 && std::string_view(argv[2])=="--session-question-cleared")

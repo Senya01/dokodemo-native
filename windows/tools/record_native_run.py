@@ -822,6 +822,33 @@ def visitor_retry(log, name, actor, row):
     return messages
 
 
+def phone_measurements(name, output):
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-visitor-phone" for a in actors}, f"Unknown phone actor in {name}")
+    actor = actors.index(name.split("-")[1])
+    log = iter(line for line in output.splitlines() if line.startswith(
+        ("Phone ", "First visitor ", "Guest confirm ", "Name conflict ", "Visitor retry ",
+         "Restored guest ", "Verified actor ")))
+    require(next(log, "") == f"Phone request actor {actor} choices 4 fields 140 unchanged cards 100",
+            f"Missing pending phone request in {name}")
+    lines = 0
+    for reply, count, typed, checked, denied in (("phone", 8, 1, 1, 0), ("phone-private", 7, 0, 0, 1)):
+        require(next(log, "") == f"Phone visit actor {actor} reply {reply} row 601 mask 2 editors {typed} "
+                f"reviews {checked} refusals {denied} fields 140", f"Missing card or phone answer in {name}")
+        first = re.fullmatch(rf"First visitor actor {actor} reply {reply} choices {count} lines ([1-9]\d*) "
+                             r"mentions ([1-9]\d*) updates 1 resumed (\d+) contacts 1 ASC [1-9]\d*", next(log, ""))
+        require(first and 0 < int(first[2]) <= int(first[1]) and 3600 < int(first[3]) < 6000 and
+                next(log, "") == f"Guest confirm actor {actor} reply {reply} delay 1 count 1 volume 128",
+                f"Incomplete phone conversation in {name}")
+        lines += int(first[1])
+        visitor_retry(log, name, actor, 601)
+        require(next(log, "") == f"Restored guest actor {actor} unchanged cards 100" and
+                next(log, "") == f"Verified actor {actor} visitor reply {reply} across three six-file saves",
+                f"Missing saved phone decision in {name}")
+    require(next(log, None) is None, f"Extra phone event in {name}")
+    return {"phone_visits": 2, "phone_shared": 1, "phone_withheld": 1, "phone_reloads": 2, "phone_lines": lines}
+
+
 def visitor_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-visitors" for a in actors}, f"Unknown visitor actor in {name}")
@@ -1999,6 +2026,8 @@ def measurements(name, output):
                             "fields=26 version=2004-11-16")
         require(rows == expected, "Missing save layout or unexpected field order")
         return {"actors": 5, "source_fields": 130, "builders": 5, "save_calls": 5, "restore_calls": 5}
+    if name.endswith("-visitor-phone"):
+        return phone_measurements(name, output)
     if name == "game-audio-frame":
         return audio_frame_measurements(output)
     if name == "game-effect-voices":

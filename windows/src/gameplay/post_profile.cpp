@@ -338,6 +338,7 @@ struct PostProfile::Data {
     int last_menu_result = -1;
     bool friends_destination_pending = false;
     RoomWordEntry word_entry;
+    NicknameEditor phone_editor;
     bool word_open = false;
     bool introduction_done = false;
     bool actor_script_started = false;
@@ -559,7 +560,7 @@ struct PostProfile::Data {
     }
 
     void ReceiveWordEntrySounds() {
-        const auto sounds = word_entry.se_mask();
+        const auto sounds = talk.visitor_phone_requested() ? phone_editor.se_mask() : word_entry.se_mask();
         for (unsigned seq = 0; seq < 12; ++seq)
             if (sounds & (1u << seq)) effects.push_back({5, 0, seq, 128, false});
     }
@@ -1944,7 +1945,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         (!font || !answer_gui.Draw(talk.answer_options(), talk.answer_cursor(), talk.answer_frame(),
                                    talk.answer_closing(), *font, vram, offset, talk.answer_ticks())))
         throw std::runtime_error("Room conversation answers draw failed");
-    if (word_open && (!softkey || !word_entry.Draw(*softkey, vram, offset, font)))
+    if (word_open && (!softkey || !(talk.visitor_phone_requested()
+            ? font && phone_editor.Draw(*softkey, *font, vram, offset)
+            : word_entry.Draw(*softkey, vram, offset, font))))
         throw std::runtime_error("Missing room word-entry SOFTKEY renderer");
     const bool gifts=meeting_mode==MeetingMode::gifts;
     if (font && shiritori) {
@@ -2000,6 +2003,21 @@ void PostProfile::Data::DrawMotionEffects(const std::array<float,16>& view,
 
 void PostProfile::Data::UpdateWordEntry(std::uint32_t buttons, const recovered::PackageView* font) {
     using Phase = RoomWordEntry::Phase;
+    // The guest uses the same direct digit keypad as the profile. Keep
+    // this draft separate from both the player and the word converter.
+    if (talk.visitor_phone_requested()) {
+        if (word_open) phone_editor.Step(buttons);
+        else {
+            phone_editor.OpenPhone({}, buttons);
+            word_open = true;
+        }
+        ReceiveWordEntrySounds();
+        if (const auto& number = phone_editor.result()) {
+            talk.FinishWordEntry(*number, {});
+            word_open = false;
+        }
+        return;
+    }
     if (word_open) {
         word_entry.Step(buttons, font);
     } else {
@@ -2540,7 +2558,8 @@ RoomConversationSnapshot PostProfile::conversation_snapshot() const {
     const bool named_greeting=data_->profile && data_->profile->actor>=1;
     const bool scheduled=talk.scheduled_room_event_active();
     if (status.serial || named_greeting || scheduled) {
-        status.word_entry_interactive = data_->word_open && data_->word_entry.phase() == RoomWordEntry::Phase::editing;
+        status.word_entry_interactive = data_->word_open && (talk.visitor_phone_requested()
+            ? data_->phone_editor.editing() : data_->word_entry.phase() == RoomWordEntry::Phase::editing);
         if (talk.visible()) {
             status.message_pc = talk.message_pc();
             status.indirect_topic = talk.message_indirect_topic();
@@ -2575,6 +2594,14 @@ RoomTeachingSnapshot PostProfile::teaching_snapshot() const {
         result.learned_row = int(*row);
         result.learned_written = talk.learned_word();
         result.learned_reading = talk.learned_reading();
+    }
+    if (talk.visitor_phone_requested()) {
+        result.word_open = data_->word_open;
+        if (result.word_open) {
+            result.written = data_->phone_editor.text();
+            result.written_bytes = unsigned(result.written.size());
+        }
+        return result;
     }
     const auto& editor = data_->word_entry;
     if (editor.is_reading_edit()) return result;

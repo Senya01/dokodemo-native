@@ -411,9 +411,10 @@ def named_room_blocks(bits, instructions, entries):
         editors = (0xdb69,0xcf5f,0xdddc,0xd9cd)
         edit_retry = entry in editors
         comparison_retry = entry-0x63a in editors
+        phone_retry = entry in (0xfa9d,0xee93,0xfd10,0xf901) and ending["code_offset"] == entry+0x7e
         identity_retry = entry in (0xbafc,0xaf4d,0xbc46,0xb922)
-        retry = entry+(2 if question_retry else 7 if comparison_retry else 11)
-        loop = (question_retry or edit_retry or comparison_retry or identity_retry) and retry in by_pc and (
+        retry = entry+(2 if question_retry else 7 if comparison_retry or phone_retry else 11)
+        loop = (question_retry or edit_retry or comparison_retry or phone_retry or identity_retry) and retry in by_pc and (
             bits[ending["offset"]:ending["end"]] == b"\x10"+retry.to_bytes(3,"little"))
         require(ending["opcode"] == 0x31 or repeat or dispatch or cancel or loop or
                 (entry in (0x6b88b, 0x6776e, 0x6b943, 0x6b756) and ending["opcode"] == 0x1b),

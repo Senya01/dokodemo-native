@@ -655,10 +655,11 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
         const auto& question=introductions[actor_number_];
         const bool editor=pc==question.editor && length==0x1e7;
         const bool comparison=pc==question.editor+0x63a && length==0x26c;
+        const bool phone=pc==question.PhoneEditor() && length==0x82;
         const bool choose=pc+0x531==question.entry && length==0xfc;
         const bool identify=pc==route.count_cards+0x11 && length==0xe0;
-        const bool retry=(editor || comparison || choose || identify) && body[length-4]==0x10 &&
-                         Word(body+length-3,3)==pc+(choose?2:comparison?7:11);
+        const bool retry=(editor || comparison || phone || choose || identify) && body[length-4]==0x10 &&
+                         Word(body+length-3,3)==pc+(choose?2:(comparison || phone)?7:11);
         Require(pc>=previous_end && pc<=0xffffff && length<=0x1000000-pc && length>=3 && body[0]==0x30 &&
                 (body[length-1]==0x31 || trait_loop || dispatcher || cancel || retry || (pc==0x6b88b && body[length-1]==0x1b) ||
                  (alternate_greeting_ && pc+11==alternate_greeting_->schedule.farewell && body[length-1]==0x1b)),
@@ -1857,6 +1858,13 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
     else if(ref.kind==Kind::word_field) {
         if(ref.data==600 && ref.depth==26 && value.kind==Kind::string)
             vocabulary_.SetPlayerSaying(value.text);
+        else if(friends_introduction_ && ref.depth==25 && ref.data>600) {
+            const unsigned prompt=introductions[actor_number_].PhoneQuestion();
+            const bool shared=pc_==prompt+0x79 && value.kind==Kind::string;
+            Require(shared || (pc_==prompt+0xab && value.kind==Kind::nil),
+                    "Unexpected visitor phone assignment");
+            vocabulary_.SetVisitorPhone(ref.data,shared ? std::optional<std::string_view>{value.text} : std::nullopt);
+        }
         else if(value.kind==Kind::string) vocabulary_.WriteText(ref.data,unsigned(ref.depth),value.text);
         else if(value.kind==Kind::nil && ref.depth==13) vocabulary_.ClearAlternate(ref.data);
         else {
@@ -2451,7 +2459,8 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
                 (pc_==intro.subject+0x14 || pc_==intro.editor+0x15f || pc_==intro.editor+0x81d));
             const bool visitor=introduction_phase_==IntroductionPhase::identity && pc_==intro.EnterName()+0x19;
             const bool suffix=actor_number_==0 && ordinary_ && pc_==0x74784 && args[2].data==1;
-            Require(args[1].text.empty() && (suffix || (visitor && args[2].data==1) ||
+            const bool phone=friends_introduction_ && pc_==intro.PhoneEditor()+0x24 && args[2].data==3;
+            Require(args[1].text.empty() && (phone || suffix || (visitor && args[2].data==1) ||
                     (args[2].data==0 && (reserved_word_>=0 || question))),
                     "Unsupported word keyboard owner");
         }
@@ -4639,6 +4648,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
 
 void RoomTalkState::OpenWordKeyboard(int mode,std::string initial,Value destination) {
     editor_pair_=std::move(destination);
+    phone_keyboard_=mode==3;
     keyboard_initial_reading_.reset();
     if(mode==2) keyboard_initial_reading_=std::move(initial);
     phase_=Phase::word_entry;
@@ -4658,6 +4668,7 @@ void RoomTalkState::FinishWordEntry(std::string_view written,std::string_view re
         editor_pair_.cells->at(0)={Kind::string,0,std::string(written)};
         editor_pair_.cells->at(1)={Kind::string,0,std::string(reading)};
     }
+    phone_keyboard_=false;
     editor_pair_={}; keyboard_initial_reading_.reset(); phase_=Phase::running;
 }
 

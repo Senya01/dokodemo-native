@@ -21,6 +21,7 @@ public:
     std::optional<unsigned> FriendCardSlot(const KscSaveValue& row) const;
     unsigned ReceiveFriendCard(const KscSaveValue& row);
     unsigned IntroduceVisitor(std::string_view name, int minute);
+    void SetVisitorPhone(unsigned row, std::optional<std::string_view> phone);
     // G59A7 is the next number allocated by 12E7 to column 10 of word rows.
     KscSaveValue RelationGroupCounter() const;
     void RestoreRelationGroupCounter(const KscSaveValue& ref);

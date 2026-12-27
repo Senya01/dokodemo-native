@@ -1,19 +1,27 @@
-// The component clock supplies 12:04. The player can prepare a birthday
+// The component clock supplies 12:04. The player can prepare a birthday or phone
 // question or let the companion ask a first-time guest about the player.
-enum class BirthdayReply { already, date, private_answer, no_request };
+enum class VisitorAnswer { already, date, private_answer, no_request, phone, phone_private };
 
-BirthdayReply VisitorReply(std::string_view value) {
-    if(value=="already") return BirthdayReply::already;
-    if(value=="date") return BirthdayReply::date;
-    if(value=="private") return BirthdayReply::private_answer;
-    if(value=="automatic") return BirthdayReply::no_request;
-    throw std::invalid_argument("Unknown birthday reply");
+VisitorAnswer VisitorReply(std::string_view value) {
+    if(value=="already") return VisitorAnswer::already;
+    if(value=="date") return VisitorAnswer::date;
+    if(value=="private") return VisitorAnswer::private_answer;
+    if(value=="automatic") return VisitorAnswer::no_request;
+    if(value=="phone") return VisitorAnswer::phone;
+    if(value=="phone-private") return VisitorAnswer::phone_private;
+    throw std::invalid_argument("Unknown visitor reply");
 }
 
-void CheckVisitorCard(const dokodemo::gameplay::RoomSaveOwners& state,BirthdayReply reply) {
+bool IsPhoneQuestion(VisitorAnswer reply) {
+    return reply==VisitorAnswer::phone || reply==VisitorAnswer::phone_private;
+}
+
+#include "room_visitor_phone_test.inc"
+
+void CheckVisitorCard(const dokodemo::gameplay::RoomSaveOwners& state,VisitorAnswer reply) {
     const auto& guest=state.dictionary.children.at(0).children.at(601).children.at(0).children;
     const auto minute=state.day_words[1].children.at(0).word+724;
-    const bool dated=reply==BirthdayReply::date;
+    const bool dated=reply==VisitorAnswer::date,phone=IsPhoneQuestion(reply);
     // 10E24 releases bit 0 and marks this as a first visit. The birthday
     // uses 1999 for the unknown year and the leap year 2000 to enter a day.
     Require(guest.size()==30 && guest[0].word==0x20000d24 && guest[1].text=="A" &&
@@ -22,13 +30,20 @@ void CheckVisitorCard(const dokodemo::gameplay::RoomSaveOwners& state,BirthdayRe
             guest[7].word==0x20000004 && guest[8].word==0x20000002 &&
             guest[9].word==0x20000006 && guest[12].word==0x20000002 &&
             guest[18].word==0x20007383 && guest[20].word==0x20000001 &&
-            guest[23].word==(dated?0x29990229u:0u) && guest[29].word==0x20000001,
-            "Missing saved identity, visit count or birthday");
+            guest[23].word==(dated?0x29990229u:0u) && guest[29].word==(phone?0x20000002u:0x20000001u),
+            "Missing saved identity, visit count or question flags");
+    if(phone) {
+        const bool shared=reply==VisitorAnswer::phone;
+        Require(guest[25].word==(shared?0x60000000u:0u) && guest[25].text==(shared?visitor_phone::number:""),
+                "Visitor phone number was lost or saved after refusal");
+        visitor_phone::CheckRows(state,shared?visitor_phone::Phase::shared:visitor_phone::Phase::refused);
+        return;
+    }
     const auto& questions=state.questions.children.at(0).children;
     const auto& answer=questions.at(0).children.at(0).children;
     const auto& next=questions.at(1).children.at(0).children;
     const std::string expected=dated ? "2\x8c\x8e" "29\x93\xfa" :
-        reply==BirthdayReply::already ? "\x82\xe0\x82\xa4 \x82\xa8\x82\xb5\x82\xa6\x82\xbd" :
+        reply==VisitorAnswer::already ? "\x82\xe0\x82\xa4 \x82\xa8\x82\xb5\x82\xa6\x82\xbd" :
                                         "\x83\x71\x83\x7e\x83\x63\x85\x40";
     Require(answer.at(0).word==0x20200414 && answer.at(1).word==0x20000259 &&
             answer.at(2).word==minute && answer.at(3).text=="\x92\x61\x90\xb6\x93\xfa" &&
@@ -72,15 +87,17 @@ void CheckAutomaticQuestion(const dokodemo::gameplay::RoomSaveOwners& state,unsi
 int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::path& input,std::string_view mode) {
     using namespace dokodemo::gameplay;
     const auto reply=VisitorReply(mode);
-    const bool automatic=reply==BirthdayReply::no_request;
+    const bool automatic=reply==VisitorAnswer::no_request,phone=IsPhoneQuestion(reply);
     const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
     const auto actor=saved.profile.ReadProfile().actor;
     const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
     const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
     const auto& prior=owners.dictionary.children.at(0).children;
     Require(!prior.at(601).children.at(0).children.at(0).word &&
-            owners.questions.children.at(0).children.at(0).children.at(0).children.at(0).word==(automatic?0:0x2020040a),
+            owners.questions.children.at(0).children.at(0).children.at(0).children.at(0).word==
+                (automatic?0:phone?0x2020080a:0x2020040a),
             "Unexpected guest or pending question in the starting slot");
+    if(phone) visitor_phone::CheckRows(owners,visitor_phone::Phase::pending);
     auto clock=saved.profile.SavedAt();
     clock[1]=0;
     clock[2]=4;
@@ -108,12 +125,15 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
         if(actor==0) menu.push_back({6,2,"\x83\x67\x83\x82\x83\x5f\x83\x60"});
         else if(actor==4) menu.push_back({4,0,"\x83\x47\x83\x89\x83\x43\x90\x6c"});
         else menu.push_back({8,1,"\x91\xe5\x8d\x44\x82\xab"});
-    } else if(reply==BirthdayReply::date) {
+    } else if(reply==VisitorAnswer::phone) {
+        menu.push_back({3,0,"\x82\xa2\x82\xa2\x82\xe6"});
+        menu.push_back({3,0,"\x82\xbb\x82\xa4"});
+    } else if(reply==VisitorAnswer::date) {
         menu.push_back({3,0,"\x82\xa2\x82\xa2\x82\xe6"});
         menu.push_back({12,1,"2\x8c\x8e"});
         menu.push_back({29,28,"29"});
         menu.push_back({2,0,"\x82\xbb\x82\xa4"});
-    } else if(reply==BirthdayReply::already) {
+    } else if(reply==VisitorAnswer::already) {
         menu.push_back({3,2,"\x82\xe0\x82\xa4 \x82\xa8\x82\xb5\x82\xa6\x82\xbd"});
     } else {
         menu.push_back({3,1,"\x83\x71\x83\x7e\x83\x63\x85\x40"});
@@ -123,6 +143,7 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
     unsigned waiting=0,press=0,editor=0,last=0;
     unsigned press_frame=0,confirm_delay=0,confirms=0,confirm_volume=0;
     unsigned asked=0,lines=0,mentions=0,updates=0,resumed=0;
+    visitor_phone::Dialogue phone_dialogue;
     bool complete=false,visible=false;
     for(unsigned tick=1;tick<=12000;++tick) {
         const auto view=run.room.conversation_snapshot();
@@ -154,6 +175,12 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
                 ++updates;
             }
         if(view.word_entry_interactive) {
+            if(phone && editor) {
+                Require(reply==VisitorAnswer::phone && asked==5 && !view.introduction_navigation && view.introduction_title,
+                        "Unexpected phone editor in the introduction");
+                phone_dialogue.EnterNumber(run);
+                continue;
+            }
             Require(asked==2 && !editor && !view.introduction_navigation && view.introduction_title,
                     "Unexpected name editor for visitor");
             editor=tick;
@@ -178,6 +205,7 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
         }
         if(view.message_revealed && view.message_pc!=last && !view.displayed_lines.empty()) {
             last=view.message_pc;
+            if(phone) phone_dialogue.Observe(actor,view,asked);
             ++lines;
             visible|=SpeechPanelDrawn(run);
             for(const auto& use:view.word_operands)
@@ -219,6 +247,12 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
     const auto after=RoomSaveOwners::FromActorGraph(actual.actor);
     if(automatic) CheckAutomaticQuestion(after,actor,std::string(saved.profile.ReadProfile().player.text()));
     else CheckVisitorCard(after,reply);
+    if(phone) {
+        Require(actual.profile.ReadProfile().actor==actor &&
+                actual.profile.ReadProfile().phone.text()==saved.profile.ReadProfile().phone.text(),
+                "The introduction changed the player's profile");
+        phone_dialogue.Check(actor,reply);
+    }
     Require(after.contact_count.children.at(0).word==owners.contact_count.children.at(0).word+1,
             "First visitor was not one counted contact");
     for(unsigned i=600;i<700;++i)
@@ -682,7 +716,7 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
         const auto& guest=owners.dictionary.children.at(0).children.at(601).children.at(0).children;
         repeat=guest.at(20).word-0x20000000u+1;
         Require(select && repeat>=2 && repeat<=4,"Unexpected guest count");
-    } else CheckVisitorCard(owners,BirthdayReply::date);
+    } else CheckVisitorCard(owners,VisitorAnswer::date);
     if(!select) CheckVisitorListOrder(game,saved.profile.ReadProfile(),owners);
     const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
     auto clock=saved.profile.SavedAt();

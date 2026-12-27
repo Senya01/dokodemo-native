@@ -983,6 +983,34 @@ Save layout Kaeru builder=6AF8B GAME46=6B110 GAME47=6B128 fields=26 version=2004
                 with self.assertRaises(ValueError):
                     measurements(test, bad)
 
+    def test_guest_phone_requires_both_replies_and_restored_cards(self):
+        for actor, key in enumerate(("toro", "robo", "usagi", "inu", "kaeru")):
+            name = f"game-{key}-visitor-phone"
+            lines = [f"Phone request actor {actor} choices 4 fields 140 unchanged cards 100"]
+            messages = 3 if actor in (2, 4) else 2
+            for reply, shared in (("phone", 1), ("phone-private", 0)):
+                lines += [
+                    f"Phone visit actor {actor} reply {reply} row 601 mask 2 editors {shared} "
+                    f"reviews {shared} refusals {1-shared} fields 140",
+                    f"First visitor actor {actor} reply {reply} choices {7+shared} lines 22 mentions 5 "
+                    "updates 1 resumed 3674 contacts 1 ASC 373",
+                    f"Guest confirm actor {actor} reply {reply} delay 1 count 1 volume 128",
+                    f"Name conflict actor {actor} row 601 editor 410 messages {messages} "
+                    f"referrals {messages-1} reopened 518",
+                    f"Visitor retry actor {actor} choices 2 owner mentions 2 ASC 373",
+                    f"Restored guest actor {actor} unchanged cards 100",
+                    f"Verified actor {actor} visitor reply {reply} across three six-file saves"]
+            log = "\n".join(lines)
+            measures = measurements(name, log)
+            self.assertEqual((measures["phone_reloads"], measures["phone_lines"]), (2, 44))
+            for bad in (lines[1:], lines[:-1], lines + lines[-1:], lines[:8] + lines[1:8]):
+                with self.assertRaises(ValueError):
+                    measurements(name, "\n".join(bad))
+            for field in ("actor", "reviews 1", "editors 0", "mask 2", "refusals 1", "unchanged cards 100",
+                          "choices 7", "fields 140", "row 601", "volume 128", "resumed 3674"):
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    measurements(name, log.replace(field, "?"))
+
     def test_archive_requires_save_on_close_and_previous_owner_after_replacement(self):
         name = "game-room-memories"
         log = """Archive write menus 2 copies 3 slots 1 10 refused 1 accepted 1 unchanged 8 bytes 12392 event 9 saves 1
