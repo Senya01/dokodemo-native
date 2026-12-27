@@ -1,6 +1,7 @@
 """Self-tests for the offline report reader. No game files or executables required."""
 from copy import deepcopy
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -982,6 +983,17 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
         name, log = "game-toro-trip-series", "\n".join(lines)
         result = measurements(name, log)
         self.assertEqual((result["live_lessons"], result["live_reuses"], result["live_returns"]), (10,4,14))
+        alternate = lines.copy()
+        for i in range(8, 14):
+            alternate[i] = re.sub(r"editor [01](.*) word \d+ ", rf"editor 0\g<1> word {163+i%8} ",
+                                  alternate[i])
+        second = measurements(name, "\n".join(alternate))
+        self.assertEqual((second["live_lessons"], second["live_reuses"]), (8, 6))
+        for i in range(14):
+            alternate[i] = re.sub(r"editor [01](.*) word \d+ ", rf"editor 1\g<1> word {163+i} ",
+                                  alternate[i])
+        with self.assertRaises(ValueError):
+            measurements(name, "\n".join(alternate))
         for before, after in (("trip 1 editor 1", "trip 1 editor 0"), ("trip 11 editor 0", "trip 11 editor 1"),
                               ("trip 12 ", "trip 13 "), ("word 163", "word 177"), ("word 165", "word 162")):
             with self.assertRaises(ValueError):
