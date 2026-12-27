@@ -10,6 +10,77 @@ from extract_bpar import BparArchive
 from iso_reader import Region
 
 
+def original_questions(data: Path, actor: int):
+    """Count each ASK once, in the resident's own fallback entry order."""
+    import struct
+    from ksc_format import parse_code
+    from package_room_common_topic import project_list
+
+    name = ("NEKO", "ROBO", "USAGI", "INU", "KAERU")[actor]
+    with data.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
+        disc = BparArchive(Region(mapped), alignment=2048)
+        package = BparArchive(disc.payload(disc.by_name("KS" + name + ".BPM")))
+        resource = package.payload(package.by_name(name + ".KSC"))
+        script = resource.read(0, resource.size)
+    roster = project_list(script, name)
+    count = struct.unpack_from("<I", roster, 4)[0] & 0x3fff
+    entries = [v & 0x0fffffff for v in struct.unpack_from(f"<{count}I", roster, 8)]
+    if not count or len(set(entries)) != count:
+        raise ValueError("Invalid fallback entry list")
+    code = parse_code(script)
+    starts = [i for i, row in enumerate(code) if row["opcode"] == 0x30] + [len(code)]
+    groups = {code[i]["code_offset"]: (i, end) for i, end in zip(starts, starts[1:])}
+    questions = {}
+    for rank, entry in enumerate(entries):
+        if entry not in groups:
+            raise ValueError(f"No procedure for fallback entry {rank}")
+        first, end = groups[entry]
+        for op in code[first:end]:
+            if op["opcode"] != 0x8b or script[op["offset"] + 1] != 0x21:
+                continue
+            pc = op["code_offset"] + 3
+            length = script[op["offset"] + 2]
+            if op["end"] != op["offset"] + 3 or pc in questions or not 1 <= length <= 31:
+                raise ValueError(f"Bad question at fallback entry {rank}")
+            questions[pc] = (rank, length)
+    return questions
+
+
+def question_profiles(actor, questions, output):
+    """Join choices by script PC. A retry or a timeout is never a direct answer."""
+    reports = [line.split() for line in output.splitlines() if line.startswith("room_questions")]
+    if len(reports) != 6:
+        raise ValueError("Expected exactly six answer lists")
+    profiles, direct = {}, {}
+    for index, parts in enumerate(reports):
+        if parts[:3] != ["room_questions", f"actor={actor}", f"profile={index}"] or len(parts) < 4:
+            raise ValueError("Wrong question report header")
+        previous = -1
+        for item in parts[3:]:
+            fields = item.split(",")
+            if len(fields) != 3 or not all(v.isascii() and v.isdecimal() and str(int(v)) == v for v in fields):
+                raise ValueError("Invalid question report")
+            pc, length, mask = map(int, fields)
+            if not (pc > previous and pc in questions and length == questions[pc][1] and 0 <= mask < 1 << length):
+                raise ValueError(f"Wrong question or label count at {pc}")
+            profiles[pc] = profiles.get(pc, 0) | 1 << index
+            direct[pc] = direct.get(pc, 0) | mask
+            previous = pc
+    return [(rank, n, profiles.get(pc, 0), direct.get(pc, 0).bit_count()) for pc, (rank, n) in questions.items()]
+
+
+def report_questions(actor, rows):
+    """Emit observed profile flags per ordinal, without dialogue text or script offsets."""
+    masks = bytes(flags | (64 if direct == n else 0) for _, n, flags, direct in rows)
+    sites = sum(bool(v) for v in masks)
+    labels = sum(n for _, n, _, _ in rows)
+    seen = sum(n for _, n, flags, _ in rows if flags)
+    direct = sum(answers for _, _, _, answers in rows)
+    full = sum(d == n for _, n, _, d in rows)
+    return (f"question_map actor={actor} sites={sites}/{len(rows)} answers={seen}/{labels} "
+            f"direct_sites={full} direct_answers={direct} flags={masks.hex()}")
+
+
 def check(game: Path, executable: Path, inventory: bool, title=False, fallback_all=False, answers=None, quiz=None,
           catalog=None, invitation=None, sleep=None, categories=None, readings=None, rumors=None,
           outing_gifts=False, home_offers=None, actor_gifts=None, earned_trips=None, trip_series=None,
@@ -77,6 +148,13 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         sys.stdout.buffer.write(result.stdout)
         sys.stdout.buffer.flush()
         result.check_returncode()
+        if roster_sweep is not None and ":" not in roster_sweep:
+            actor = int(roster_sweep)
+            if not 0 <= actor < 5:
+                raise ValueError("Unexpected companion")
+            sites = original_questions(data, actor)
+            rows = question_profiles(actor, sites, result.stdout.decode("utf-8", errors="replace"))
+            print(report_questions(actor, rows))
 
 
 if __name__ == "__main__":

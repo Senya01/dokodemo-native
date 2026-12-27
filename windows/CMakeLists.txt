@@ -436,6 +436,7 @@ if(BUILD_TESTING)
             add_test(NAME game-${actor}-roster-sweep COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --roster-sweep ${actor_id})
+            set_tests_properties(game-${actor}-roster-sweep PROPERTIES LABELS "extended" TIMEOUT 2400)
             add_test(NAME game-${actor}-vm-branches COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --vm-branches ${actor_id})

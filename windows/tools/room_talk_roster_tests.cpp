@@ -605,16 +605,104 @@ void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRo
 #include "room_talk_sweep_test.inc"
 #include "room_talk_history_test.inc"
 
-// Start the two taught profiles independently. Each sweep forks each
-// conversation from the same resident, without carrying edits into a sibling.
-roster_sweep::Counts TaughtSweep(const recovered::PackageView& font,unsigned species,
-                                 const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
-                                 const gameplay::RoomFallbackList& roster,roster_sweep::Profile profile) {
-    auto talk=base;
-    auto body=base_actor;
-    unsigned questions=0;
+// Re-teach each spelling through the editor. The game's selector
+// excludes three questions according to the word's relationship flags.
+void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+                     const recovered::PackageView& font,unsigned actor,unsigned per_group,unsigned groups) {
+    constexpr unsigned question[]{0xabe9,0xb6cb,0xab1c,0xb815,0xb4f1};
+    const auto& words=talk.vocabulary();
+    const auto serial=talk.learned_word_serial();
+    unsigned accepted=0,declined=0;
+    for(unsigned i=0;i<groups*per_group;++i) {
+        const unsigned row=163+i;
+        const auto written=std::string(words.FieldText(row,1));
+        const auto reading=std::string(words.FieldText(row,2));
+        const auto category=words.FieldInt(row,7),detail=words.FieldInt(row,8),relation=words.FieldInt(row,12);
+        // Keep both polarities among liked and disliked words.
+        const unsigned group=i/per_group;
+        const bool positive=group==0 || group==3 || (group==2 && (i%per_group)%2==0);
+        const auto eligible=gameplay::RoomWordTraits::Unasked(row,relation,0);
+        Check(eligible.size()==19 && !written.empty() && !reading.empty(),"Invalid trait lesson input");
+        for(unsigned trait:eligible) {
+            // The question script exchanges the labels and their recorded
+            // meanings for traits 6 through 12 on disliked words.
+            const bool reversed=(relation & 0x18)!=0 && trait>=6 && trait<=12;
+            const unsigned pick=(positive!=reversed)?1:2;
+            const int bit=1<<trait;
+            const int known=words.FieldInt(row,15),properties=words.FieldInt(row,14);
+            if(known&bit) continue;
+            const auto open=gameplay::RoomWordTraits::Unasked(row,relation,known);
+            Check(!open.empty() && open.front()==trait && talk.BeginTeaching(),"Unable to repeat lesson");
+            bool answered=false;
+            unsigned previous=0,editors=0,last=0;
+            for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
+                if(!body.Advance()) throw std::runtime_error(body.error());
+                if(auto bound=talk.random_requested()) {
+                    Check(*bound>0,"Invalid repeat lesson draw");
+                    talk.SupplyRandom(0);
+                }
+                if(talk.word_entry_requested()) {
+                    Check(++editors==1,"Word was not recognized");
+                    talk.FinishWordEntry(written,reading);
+                }
+                unsigned buttons=0;
+                if(talk.answer_interactive() && !previous && !answered) {
+                    Check(last==question[actor] && talk.answer_options().size()==3,"Missing trait prompt");
+                    buttons=talk.answer_cursor()+1==pick ? 0x2000u : 0x40u;
+                    answered=buttons==0x2000u;
+                }
+                talk.Step(buttons,true,body.command_ready(),&font);
+                previous=buttons;
+                if(!talk.error().empty()) throw std::runtime_error(talk.error());
+                if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Unhandled trait PC "+std::to_string(*pc));
+                if(buttons==0x2000u) Check(unsigned(talk.last_answer())==pick,"Wrong trait answer");
+                if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported trait motion");
+                body.SetMood(talk.mood());
+                last=talk.message_pc();
+            }
+            if(!(talk.finished() && !talk.ordinary_active() && talk.ordinary_source_return() &&
+                 !talk.counted_contact() && editors==1 && answered && talk.learned_word_serial()==serial &&
+                 words.FieldInt(row,15)==(known|bit) &&
+                 words.FieldInt(row,14)==(positive ? properties|bit : properties&~bit))) {
+                std::cerr<<"Trait mismatch actor "<<actor<<" row "<<row<<" index "<<trait
+                         <<" known "<<known<<" after "<<words.FieldInt(row,15)
+                         <<" before "<<properties<<" after "<<words.FieldInt(row,14)<<std::endl;
+                throw std::runtime_error("Wrong trait record or missing source return");
+            }
+            ++(positive?accepted:declined);
+        }
+        Check(words.FieldText(row,1)==written && words.FieldText(row,2)==reading &&
+              words.FindWritten(written)==int(row) && words.FieldInt(row,7)==category &&
+              words.FieldInt(row,8)==detail && words.FieldInt(row,12)==relation &&
+              gameplay::RoomWordTraits::Unasked(row,relation,words.FieldInt(row,15)).empty(),
+              "A trait answer changed the word or left a property unanswered");
+    }
+    Check(accepted+declined==19*groups*per_group,"Not all repeat lessons were counted");
+    std::cout<<"Trait lessons actor "<<actor<<" subtypes "<<per_group<<" groups "<<groups<<" positive "<<accepted
+             <<" negative "<<declined<<" serial "<<serial<<std::endl;
+}
+
+// Each trial runs a copy of the resident. Keep the actual lesson output
+// across sweeps of the same words, resetting to the initial resident for
+// each new set. A completed trial cannot supply a word to its sibling.
+void SweepProfiles(const recovered::PackageView& font,unsigned species,
+                   const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
+                   const gameplay::RoomFallbackList& roster) {
     using roster_sweep::Profile;
-    if(profile==Profile::categories) {
+    auto first=roster_sweep::Verify(font,species,base,base_actor,roster,{});
+    const auto sweep=[&](const auto& talk,const auto& body,Profile profile) {
+        const auto snapshot=[&] {
+            return gameplay::EncodeKscSaveGraph(talk.vocabulary().DictionarySaveTable().children.at(0));
+        };
+        const auto prior=snapshot();
+        const auto counts=roster_sweep::Verify(font,species,talk,body,roster,{},profile);
+        Check(prior==snapshot(),"Replaying a contact changed the starting dictionary");
+        roster_sweep::Compare(first,counts,species,profile);
+    };
+    {
+        auto talk=base;
+        auto body=base_actor;
+        unsigned questions=0;
         // Use the ordinary lesson controller for all eighteen categories. Choice
         // nineteen is the restart action, already exercised by the lesson test.
         constexpr int classes[]{1,4,8,8,2,32,64,128,512,1024,2048,4096,8192,8192,16384,32768,65536,131072};
@@ -630,11 +718,15 @@ roster_sweep::Counts TaughtSweep(const recovered::PackageView& font,unsigned spe
         }
         std::cout<<"Warm roster actor "<<species<<" lessons "<<std::size(classes)<<" questions "<<questions
                  <<" first 163 last 180"<<std::endl;
-    } else {
-        // Find subtypes by final dictionary values after successful lessons.
-        // Two different spellings let scripts ask about two of the same kind.
-        TeachingPaths paths;
-        CheckLessonChoices(base,base_actor,font,species,&paths);
+        sweep(talk,body,Profile::categories);
+    }
+
+    TeachingPaths paths,before;
+    CheckLessonChoices(base,base_actor,font,species,&paths,&before);
+    {
+        auto talk=base;
+        auto body=base_actor;
+        unsigned questions=0;
         Check(paths.size()==81,"Unexpected number of distinct lesson subtypes");
         unsigned index=0;
         for(unsigned pass=0;pass<2;++pass) for(const auto& [kind,path]:paths) {
@@ -651,14 +743,49 @@ roster_sweep::Counts TaughtSweep(const recovered::PackageView& font,unsigned spe
         }
         std::cout<<"Subtype roster actor "<<species<<" pairs "<<paths.size()<<" lessons "<<index
                  <<" answers "<<questions<<" first 163 last "<<162+index<<std::endl;
+        sweep(talk,body,Profile::pairs);
+        RepeatForTraits(talk,body,font,species,81,2);
+        sweep(talk,body,Profile::traits);
     }
-    const auto snapshot=[&] {
-        return gameplay::EncodeKscSaveGraph(talk.vocabulary().DictionarySaveTable().children.at(0));
-    };
-    const auto prior=snapshot();
-    auto counts=roster_sweep::Verify(font,species,talk,body,roster,{},profile);
-    Check(prior==snapshot(),"Replaying a contact changed the starting dictionary");
-    return counts;
+    {
+        auto talk=base;
+        auto body=base_actor;
+        unsigned questions=0;
+        // Use the last five-way question of each complete path. Repeat all
+        // five choices, including the neutral answer, for every subtype.
+        Check(before.size()==81 && paths.size()==81,"Missing a preference question");
+        unsigned index=0;
+        std::map<unsigned,int> preferences;
+        for(unsigned option=0;option<5;++option) for(const auto& [kind,route]:before) {
+            auto path=route;
+            path.push_back(option);
+            const unsigned row=163+index;
+            questions+=capacity_test::Lesson(talk,body,font,index,row,false,path.front()+1,&path);
+            const auto& words=talk.vocabulary();
+            int value=words.FieldInt(row,12)&0x1e;
+            const auto entry=preferences.try_emplace(option,value).first;
+            if(words.FieldInt(row,7)!=kind.first || words.FieldInt(row,8)!=kind.second ||
+               entry->second!=value) {
+                std::cerr<<"Expected type "<<kind.first<<' '<<kind.second<<" choice "<<option<<" row "<<row
+                         <<" received "<<words.FieldInt(row,7)<<' '<<words.FieldInt(row,8)
+                         <<' '<<words.FieldInt(row,12)<<" path";
+                for(auto n:path) std::cerr<<' '<<n+1;
+                throw std::runtime_error("Mismatched learned preference");
+            }
+            ++index;
+        }
+        std::set<int> unique;
+        std::cout<<"Ratings actor "<<species<<" recipes "<<before.size()<<" lessons "<<index<<" answers "<<questions;
+        for(const auto& [option,value]:preferences) {
+            std::cout<<' '<<option<<'='<<value;
+            unique.insert(value);
+        }
+        std::cout<<std::endl;
+        Check(unique==std::set<int>{0,2,4,8,16} && index==405,"Incomplete preferences");
+        sweep(talk,body,Profile::ratings);
+        RepeatForTraits(talk,body,font,species,81,5);
+        sweep(talk,body,Profile::rated_traits);
+    }
 }
 } // namespace
 
@@ -710,12 +837,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");
     if(mode=="history") return roster_history::Verify(dir,font,species,base,base_actor,roster);
     if(mode=="sweep") {
-        using roster_sweep::Profile;
-        auto first=roster_sweep::Verify(font,species,base,base_actor,roster,{});
-        const auto taught=TaughtSweep(font,species,base,base_actor,roster,Profile::categories);
-        roster_sweep::Compare(first,taught,species,Profile::categories);
-        const auto pairs=TaughtSweep(font,species,base,base_actor,roster,Profile::pairs);
-        roster_sweep::Compare(first,pairs,species,Profile::pairs);
+        SweepProfiles(font,species,base,base_actor,roster);
         return;
     }
     if(mode.substr(0,5)=="sweep") {

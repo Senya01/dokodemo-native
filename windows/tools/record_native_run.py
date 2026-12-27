@@ -2052,20 +2052,89 @@ SUBTYPE_SITES = (
 )
 
 
-def add_sweep_profile(actor, result, stats, sites, *, pairs):
-    """Merge PCs in their actor's script. Paths and retries stay separate."""
-    label = "subtype" if pairs else "taught"
-    prefix = "subtype" if pairs else "after_lessons"
-    shared_name = "subtype_shared" if pairs else "shared"
-    union_name = "all_profiles" if pairs else "combined"
-    overlap = [f"subtype_overlap actor={actor} order=prior/both/pairs" if pairs else
-               f"room_overlap actor={actor} order=initial/both/learned"]
+# The last three profiles add answers to repeat lessons, all five preference
+# choices and the two combined. Each tuple has the same layout as SUBTYPE_COUNTS
+# or SUBTYPE_SITES above. Digests bind the per-companion ordered question map.
+TRAIT_COUNTS = (
+    (138980, 570, 0, 7642, 17710, 178, 82345, 45559, 1767, 103456, 158, 9, 6997, 50),
+    (103973, 279, 0, 3412, 9082, 162, 79108, 21493, 746, 74565, 20001, 3, 4197, 46),
+    (43603, 0, 2, 1188, 3690, 89, 30589, 12907, 497, 29517, 401, 0, 4039, 64),
+    (37318, 51, 0, 1269, 3782, 95, 24532, 13124, 425, 20882, 501, 0, 5382, 44),
+    (44909, 549, 0, 866, 2343, 104, 34022, 11853, 332, 26913, 10001, 0, 5002, 54),
+)
+TRAIT_SITES = (
+    ((1130, 1099, 2284, 2220), (14, 13, 139, 136), (117, 114, 575, 559), (28, 27, 84, 81)),
+    ((478, 427, 1098, 971), (208, 195, 788, 743), (693, 623, 5533, 4969), (0, 0, 0, 0)),
+    ((497, 492, 1089, 1078), (162, 161, 550, 548), (248, 243, 1381, 1353), (0, 0, 0, 0)),
+    ((369, 347, 789, 743), (63, 63, 333, 333), (8, 8, 52, 52), (0, 0, 0, 0)),
+    ((453, 444, 952, 934), (83, 81, 373, 367), (129, 112, 770, 668), (0, 0, 0, 0)),
+)
+
+RATINGS_COUNTS = (
+    (177321, 366, 0, 11913, 26412, 170, 82542, 74951, 2102, 137023, 395, 9, 7016, 50),
+    (116481, 432, 0, 4469, 11930, 198, 77084, 33018, 835, 86030, 20001, 3, 3937, 46),
+    (55077, 0, 2, 1398, 4306, 95, 30659, 23715, 620, 38941, 401, 0, 3993, 64),
+    (52710, 63, 0, 2230, 6973, 133, 25289, 24663, 541, 31008, 501, 0, 5141, 44),
+    (60777, 576, 0, 1069, 2951, 137, 34309, 26916, 702, 41610, 10001, 0, 4760, 54),
+)
+RATINGS_SITES = (
+    ((1131, 1102, 2284, 2226), (13, 13, 136, 136), (115, 114, 564, 559), (27, 27, 81, 81)),
+    ((441, 427, 1006, 971), (198, 195, 751, 743), (636, 623, 5065, 4969), (0, 0, 0, 0)),
+    ((494, 492, 1082, 1078), (161, 161, 548, 548), (245, 243, 1364, 1353), (0, 0, 0, 0)),
+    ((348, 347, 746, 743), (63, 63, 333, 333), (8, 8, 52, 52), (0, 0, 0, 0)),
+    ((444, 444, 934, 934), (81, 81, 367, 367), (112, 112, 668, 668), (0, 0, 0, 0)),
+)
+
+RATED_TRAITS_COUNTS = (
+    (188549, 660, 0, 12137, 26021, 130, 81647, 87389, 2133, 138246, 395, 9, 7172, 50),
+    (137236, 522, 0, 4974, 12597, 142, 79439, 50992, 1047, 101008, 20001, 3, 4298, 46),
+    (56234, 0, 2, 1317, 3964, 81, 30476, 25397, 669, 40480, 401, 0, 4073, 64),
+    (52968, 63, 0, 1980, 5934, 86, 24419, 26768, 577, 32535, 501, 0, 5442, 44),
+    (61521, 576, 0, 904, 2390, 97, 33925, 28602, 739, 42844, 10001, 0, 5042, 54),
+)
+RATED_TRAITS_SITES = (
+    ((1159, 1159, 2342, 2342), (14, 14, 139, 139), (118, 118, 580, 580), (28, 28, 84, 84)),
+    ((493, 491, 1135, 1130), (211, 211, 796, 796), (708, 705, 5642, 5620), (0, 0, 0, 0)),
+    ((500, 499, 1095, 1093), (162, 162, 550, 550), (253, 250, 1410, 1392), (0, 0, 0, 0)),
+    ((370, 370, 792, 792), (63, 63, 333, 333), (8, 8, 52, 52), (0, 0, 0, 0)),
+    ((454, 453, 954, 952), (84, 83, 383, 373), (130, 129, 776, 770), (0, 0, 0, 0)),
+)
+
+QUESTION_DIGESTS = (
+    "b5c3963fa29f1b80f7c7117490424e0b694a0c085d0d453d6ce04f60fb4ba637",
+    "559ff85c5fa760cff9174523761f6d49c400439c88dac63daa9224f73aec5c1c",
+    "a9c2dfc61f3973c8ac82d9a6a57a993ef7a2b96654438c19d8bc82aa56dc4d48",
+    "0bc26acd6e2692f00b3a4d8c1e495a9badef95671c57553edd81301b733178cb",
+    "caafe70ebabb3f73cc55cb8a2141ecfffc15e9a753aad84ecb78c7eb6d93bb77",
+)
+
+
+# Each step compares the next dictionary against the union of all earlier
+# ones for this companion. Do not equate root visits with successful replies.
+SWEEP_STEPS = (
+    ("taught", "after_lessons", "shared", "combined", TAUGHT_COUNTS, TAUGHT_SITES),
+    ("subtype", "subtype", "subtype_shared", "three_profiles", SUBTYPE_COUNTS, SUBTYPE_SITES),
+    ("trait", "traits", "traits_shared", "four_profiles", TRAIT_COUNTS, TRAIT_SITES),
+    ("ratings", "ratings", "ratings_shared", "five_profiles", RATINGS_COUNTS, RATINGS_SITES),
+    ("rated_traits", "rated_traits", "rated_traits_shared", "all_profiles", RATED_TRAITS_COUNTS, RATED_TRAITS_SITES),
+)
+
+
+def add_sweep_profile(actor, result, index):
+    """Merge PCs in their actor's script. Keep the per-profile path counts."""
+    label, prefix, shared_name, union_name, stats, sites = SWEEP_STEPS[index]
+    previous = SWEEP_STEPS[index - 1][3] + "_" if index else ""
+    if not index:
+        overlap = [f"room_overlap actor={actor} order=initial/both/learned"]
+    else:
+        last_name = "pairs" if label == "subtype" else "current"
+        overlap = [f"{label}_overlap actor={actor} order=prior/both/{last_name}"]
     observed = []
-    for family, keys, shared in zip(("ask", "random", "phrase", "call"), SWEEP_DIRECT[actor], sites):
+    for family, keys, shared in zip(("ask", "random", "phrase", "call"), SWEEP_DIRECT[actor], sites[actor]):
         values = []
         for unit, total, (now, both) in (("sites", keys[1], shared[:2]), ("edges", keys[3], shared[2:])):
             key = f"{family}_{unit}"
-            prior = result[f"combined_{key}" if pairs else key]
+            prior = result[previous + key]
             require(0 <= both <= min(prior, now) and prior + now - both <= total, "Inconsistent choice totals")
             values.extend((now, total))
             overlap.append(f"{key}={prior-both}/{both}/{now-both}")
@@ -2073,10 +2142,37 @@ def add_sweep_profile(actor, result, stats, sites, *, pairs):
             result[f"{shared_name}_{key}"] = both
             result[f"{union_name}_{key}"] = prior + now - both
         observed.append(values)
-    last, learned = sweep_line(actor, stats, observed, label + "_sweep")
+    last, learned = sweep_line(actor, stats[actor], observed, label + "_sweep")
     for field in ("paths", "direct", "retry", "recovered", "menus", "labels", "messages", "planned"):
         result[f"{prefix}_{field}"] = learned[field]
     return [last, " ".join(overlap)]
+
+
+def check_question_map(actor, result, line):
+    """Only store the per-question status bits, in the order of the fallback list."""
+    sites = result["all_profiles_ask_sites"]
+    size = result["ask_sites_total"]
+    answers = result["all_profiles_ask_edges"]
+    total = result["ask_edges_total"]
+    header = (f"question_map actor={actor} sites={sites}/{size} answers={answers}/{total} "
+              f"direct_sites={sites} direct_answers={answers} flags=")
+    require(line.startswith(header) and re.fullmatch("[0-9a-f]+", line[len(header):])
+            and len(line) == len(header) + 2 * size, "Malformed question report")
+    masks = bytes.fromhex(line[len(header):])
+    require(hashlib.sha256(masks).hexdigest() == QUESTION_DIGESTS[actor]
+            and all(m == 0 or 64 < m < 128 for m in masks), "Changed question outcomes")
+    combined = 0
+    profiles = [("", "")] + [(p + "_", u + "_") for _, p, _, u, _, _ in SWEEP_STEPS]
+    for index, (prefix, union) in enumerate(profiles):
+        bit = 1 << index
+        combined |= bit
+        require(sum(bool(m & bit) for m in masks) == result[prefix + "ask_sites"]
+                and sum(bool(m & combined) for m in masks) == result[union + "ask_sites"],
+                "Question identities disagree with profile totals")
+    result.update(direct_questions=sites, direct_answers=answers)
+    # Six one-byte status flags per counter stay exact in JavaScript.
+    for i in range(0, size, 6):
+        result[f"question_cells_{i // 6}"] = int.from_bytes(masks[i:i + 6], "little")
 
 
 def sweep_measurements(name, output):
@@ -2084,20 +2180,31 @@ def sweep_measurements(name, output):
     require(match and match[1] in TALK_ACTORS, f"Unknown sweep {name}")
     actor = TALK_ACTORS.index(match[1])
     first, result = sweep_line(actor, SWEEP_COUNTS[actor], SWEEP_DIRECT[actor], "roster_sweep")
-    warm = add_sweep_profile(actor, result, TAUGHT_COUNTS[actor], TAUGHT_SITES[actor], pairs=False)
-    pairs = add_sweep_profile(actor, result, SUBTYPE_COUNTS[actor], SUBTYPE_SITES[actor], pairs=True)
-    prefixes = ("roster_sweep", "roster_failure", "Warm roster", "taught_sweep", "room_overlap", "room_dispatch",
-                "Subtype roster", "subtype_sweep", "subtype_overlap", "Actor ", "Lesson ")
+    warm, pairs, traits, ratings, rated_traits = [add_sweep_profile(actor, result, i)
+                                                 for i in range(len(SWEEP_STEPS))]
+    prefixes = ("roster_sweep", "roster_failure", "Warm roster", "room_overlap", "room_dispatch",
+                "Subtype roster", "Actor ", "Lesson ", "Trait lessons", "Ratings actor", "Answer replay",
+                "question_map") + tuple(step[0] + "_" for step in SWEEP_STEPS)
     events = [s for s in output.splitlines() if s.startswith(prefixes)]
-    require(len(events) == 10 and events[1].startswith("room_dispatch ") and
-            events == [first, events[1], f"Warm roster actor {actor} lessons 18 questions 82 first 163 last 180",
-                       *warm, f"Actor {actor} completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0",
-                       f"Actor {actor} repeat lessons 76 homophones 19",
-                       f"Subtype roster actor {actor} pairs 81 lessons 162 answers 822 first 163 last 324", *pairs],
-            f"Missing or incomplete conversation sweep in {name}")
+    replay = ["Answer replay actor 2 rank 153 resume 256958 answer 2 direct 1"] if actor == 2 else []
+    require(len(events) >= 3 and events[1].startswith("room_dispatch ") and
+            events[:-1] == [
+                first, events[1], f"Warm roster actor {actor} lessons 18 questions 82 first 163 last 180", *warm,
+                f"Actor {actor} completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0",
+                f"Actor {actor} repeat lessons 76 homophones 19",
+                f"Subtype roster actor {actor} pairs 81 lessons 162 answers 822 first 163 last 324", *pairs,
+                f"Trait lessons actor {actor} subtypes 81 groups 2 positive 1539 negative 1539 serial 162", *traits,
+                f"Ratings actor {actor} recipes 81 lessons 405 answers 2052 0=4 1=2 2=0 3=8 4=16", *ratings,
+                f"Trait lessons actor {actor} subtypes 81 groups 5 positive 3857 negative 3838 serial 405",
+                *replay, *rated_traits,
+            ], f"Missing or incomplete conversation sweep in {name}")
+    check_question_map(actor, result, events[-1])
     result.update(dispatch_measurements(actor, result['direct'], output))
     return {**result, "preparation_lessons": 18, "preparation_answers": 82,
-            "subtype_pairs": 81, "subtype_lessons": 162, "subtype_answers": 822}
+            "subtype_pairs": 81, "subtype_lessons": 162, "subtype_answers": 822,
+            "traits_positive": 1539, "traits_negative": 1539, "ratings_lessons": 405,
+            "ratings_answers": 2052, "rated_traits_positive": 3857, "rated_traits_negative": 3838,
+            "replayed_replies": len(replay)}
 
 
 def first_roster(lines, actor):

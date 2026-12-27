@@ -31,6 +31,7 @@ using Path=std::vector<Decision>;
 
 struct Counts {
     gameplay::RoomScriptVisits direct_visits;
+    std::set<std::pair<unsigned,unsigned>> direct_answers;
     unsigned trials{},direct{},retried{},refused{},retry_steps{},errors{},unreached{};
     unsigned planned{},unstarted{},recovered{};
     unsigned wide_sites{},wide_values{},max_bound{};
@@ -52,6 +53,32 @@ struct Plan {
     struct Family { Path before; Sites::value_type* site; unsigned next; };
     std::vector<Family> queue;
     std::size_t next_family{};
+    std::map<unsigned,Path> returned;
+
+    // A prompt reached after an expired earlier question can also be
+    // reached after a word has been supplied. Keep one returning prefix
+    // per question for a second pass over labels seen only on a retry
+    // or a protected transfer. Never change the game's dictionary here.
+    void Capture(const Path& played) {
+        for(auto step=played.begin();step!=played.end();++step) {
+            const auto& p=step->site->first.p;
+            if(p.block==root && p.kind==Kind::ask && step->value && !returned.count(p.resume))
+                returned.emplace(p.resume,Path(played.begin(),step+1));
+        }
+    }
+
+    std::vector<Path> Missing(const Counts& counts) const {
+        std::vector<Path> todo;
+        for(const auto& [pc,path]:returned) {
+            for(unsigned label=1;label<=path.back().site->first.bound;++label) {
+                if(!counts.direct_answers.count({pc,label})) {
+                    todo.push_back(path);
+                    todo.back().back().value=label;
+                }
+            }
+        }
+        return todo;
+    }
 
     bool Next(Path& out) {
         if (next_family==queue.size()) return false;
@@ -309,9 +336,15 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
         // Include only contacts that returned on their first attempt.
         // Leave out recovery, repeat speech probes and later contacts.
         if (attempts==1 && talk.ordinary_source_return()) {
+            plan.Capture(played);
             counts.direct_visits.opcodes|=visits->opcodes;
             counts.direct_visits.builtins|=visits->builtins;
             counts.direct_visits.services|=visits->services;
+            for (const auto& decision:played) {
+                const auto& p=decision.site->first.p;
+                if(p.block==plan.root && p.kind==Kind::ask && decision.value)
+                    counts.direct_answers.emplace(p.resume,decision.value);
+            }
         }
         counts.messages.insert(messages.begin(),messages.end());
         counts.commands.insert(commands.begin(),commands.end());
@@ -363,7 +396,31 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
     }
 }
 
-enum class Profile { initial, categories, pairs };
+enum class Profile { initial, categories, pairs, traits, ratings, rated_traits };
+
+// Report only completed labels of a question in the selected entry. A label
+// followed by a retry can be observed without ever ending in a direct return.
+void WriteQuestions(const Counts& counts,unsigned actor,Profile profile) {
+    std::cout<<"room_questions actor="<<actor<<" profile="<<static_cast<unsigned>(profile);
+    auto label=counts.choices[0].begin();
+    unsigned direct=0;
+    for(const auto resume:counts.sites[0]) {
+        unsigned length=0,mask=0;
+        while(label!=counts.choices[0].end() && label->first==resume) {
+            Check(label->second==length+1 && length<31,"Unexpected question label sequence");
+            if(counts.direct_answers.count(*label)) {
+                mask|=1u<<length;
+                ++direct;
+            }
+            ++length;
+            ++label;
+        }
+        Check(length!=0,"Missing response to a question");
+        std::cout<<' '<<resume<<','<<length<<','<<mask;
+    }
+    Check(label==counts.choices[0].end() && direct==counts.direct_answers.size(),"Orphaned question");
+    std::cout<<std::endl;
+}
 
 Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,const Actor& body,
             const gameplay::RoomFallbackList& roster,std::string_view suffix,Profile profile=Profile::initial) {
@@ -385,6 +442,20 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
         do {
             Trial(font,actor,rank,base,body,roster,plan,prefix,counts);
         } while (plan.Next(prefix));
+        if(profile==Profile::rated_traits && !counts.errors) {
+            // This pass is separate from the first three profiles. A decision
+            // discovered here still has to exercise all of its alternatives.
+            for(auto extra:plan.Missing(counts)) {
+                const auto pc=extra.back().site->first.p.resume;
+                const auto label=extra.back().value;
+                if(counts.direct_answers.count({pc,label})) continue;
+                do {
+                    Trial(font,actor,rank,base,body,roster,plan,extra,counts);
+                } while(plan.Next(extra));
+                std::cout<<"Answer replay actor "<<actor<<" rank "<<rank<<" resume "<<pc
+                         <<" answer "<<label<<" direct "<<counts.direct_answers.count({pc,label})<<std::endl;
+            }
+        }
         plan.Count(counts);
     }
     // Per-script counts include sites that this profile may never expose.
@@ -397,7 +468,9 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
         {{466,978},{84,383},{131,782},{0,0}},
     };
     constexpr const char* names[]{"ask","random","phrase","call"};
-    const auto label=profile==Profile::initial ? "roster" : profile==Profile::categories ? "taught" : "subtype";
+    const auto label=profile==Profile::initial ? "roster" : profile==Profile::categories ? "taught" :
+                     profile==Profile::pairs ? "subtype" : profile==Profile::traits ? "trait" :
+                     profile==Profile::ratings ? "ratings" : "rated_traits";
     std::cout<<label<<"_sweep actor="<<actor<<" first="<<first<<" roots="<<roots.size()<<" paths="<<counts.trials
              <<" direct="<<counts.direct<<" retry="<<counts.retried<<" retry_steps="<<counts.retry_steps
              <<" refused="<<counts.refused<<" recovered="<<counts.recovered
@@ -441,6 +514,7 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
                  <<" services="<<DispatchIds(v.services)<<std::endl;
     }
 
+    if(suffix.empty()) WriteQuestions(counts,actor,profile);
     return counts;
 }
 
@@ -455,8 +529,12 @@ void Compare(Counts& prior,const Counts& taught,unsigned actor,Profile profile) 
     };
     if(profile==Profile::categories)
         std::cout<<"room_overlap actor="<<actor<<" order=initial/both/learned";
-    else
+    else if(profile==Profile::pairs)
         std::cout<<"subtype_overlap actor="<<actor<<" order=prior/both/pairs";
+    else {
+        const auto label=profile==Profile::traits ? "trait" : profile==Profile::ratings ? "ratings" : "rated_traits";
+        std::cout<<label<<"_overlap actor="<<actor<<" order=prior/both/current";
+    }
     for(unsigned k=0;k<4;++k) {
         report(names[k],"sites",prior.sites[k],taught.sites[k]);
         report(names[k],"edges",prior.choices[k],taught.choices[k]);

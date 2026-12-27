@@ -77,7 +77,7 @@ void RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
 // A repeated menu falls back to its first choice so redo paths terminate.
 using TeachingPaths=std::map<std::pair<int,int>,Answers>;
 void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
-                        const recovered::PackageView& font,unsigned species,TeachingPaths* paths=nullptr) {
+                        const recovered::PackageView& font,unsigned species,TeachingPaths* paths=nullptr,TeachingPaths* routes=nullptr) {
     // Primary class, subtype and accepted answers for the first path of each
     // category. Redo restarts the editor and then takes the first category.
     struct Expected { int kind,detail; unsigned answers; };
@@ -100,6 +100,7 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
             const std::string kana="\x82\xc8";
             unsigned previous=0,editors=0,selected=0,last=0;
             Answers played;
+            Answers prior;
             bool answered=false;
             try {
                 Check(talk.BeginTeaching() && !talk.BeginTeaching(),"Free lesson did not own the room");
@@ -129,6 +130,7 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
                                     pending.push_back(std::move(path));
                                 }
                             }
+                            if(routes && labels.size()==5) prior=played;
                             played.push_back(index);
                             buttons=0x2000;
                             answered=true;
@@ -151,6 +153,10 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
                       words.FieldInt(*row,7)>0,"Missing learned word or return");
                 if (paths && editors==1 && selected==1 && choice<=18) {
                     const auto type=std::pair{words.FieldInt(*row,7),words.FieldInt(*row,8)};
+                    if(routes && !prior.empty()) {
+                        auto [found,fresh]=routes->try_emplace(type,prior);
+                        if(!fresh && found->second.size()>prior.size()) found->second=prior;
+                    }
                     auto path=played;
                     while(path.size()>1 && !path.back()) path.pop_back();
                     auto [it,inserted]=paths->try_emplace(type,path);

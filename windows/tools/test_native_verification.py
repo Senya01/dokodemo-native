@@ -2802,13 +2802,60 @@ class DialogueTests(unittest.TestCase):
                   "\nsubtype_overlap actor=2 order=prior/both/pairs ask_sites=0/454/38 ask_edges=0/999/79"
                   " random_sites=0/147/14 random_edges=0/481/67 phrase_sites=0/214/29 phrase_edges=0/1182/171"
                   " call_sites=0/0/0 call_edges=0/0/0")
+        extended = ("\nTrait lessons actor 2 subtypes 81 groups 2 positive 1539 negative 1539 serial 162"
+                    "\ntrait_sweep actor=2 first=0 roots=490 paths=43603 direct=43601 retry=0 retry_steps=0"
+                    " refused=0 recovered=2 handlers=2 suffix_nil=0 suffix_preset=0 suffix_editor=0 menus=1188"
+                    " labels=3690 timeout=1188 submitted=89 cancelled=89 draws=30589 lookups=12907 sampled_out=0"
+                    " wide_sites=497 wide_values=29517 max_bound=401 targets=0 messages=4039 commands=64"
+                    " planned=48552 unstarted=0 unreached=0 errors=0 ask_sites=497/512 ask_edges=1089/1119"
+                    " random_sites=162/167 random_edges=550/565 phrase_sites=248/256 phrase_edges=1381/1428"
+                    " call_sites=0/0 call_edges=0/0"
+                    "\ntrait_overlap actor=2 order=prior/both/current ask_sites=0/492/5 ask_edges=0/1078/11"
+                    " random_sites=0/161/1 random_edges=0/548/2 phrase_sites=0/243/5 phrase_edges=0/1353/28"
+                    " call_sites=0/0/0 call_edges=0/0/0"
+                    "\nRatings actor 2 recipes 81 lessons 405 answers 2052 0=4 1=2 2=0 3=8 4=16"
+                    "\nratings_sweep actor=2 first=0 roots=490 paths=55077 direct=55075 retry=0 retry_steps=0"
+                    " refused=0 recovered=2 handlers=2 suffix_nil=0 suffix_preset=0 suffix_editor=0 menus=1398"
+                    " labels=4306 timeout=1398 submitted=95 cancelled=95 draws=30659 lookups=23715 sampled_out=0"
+                    " wide_sites=620 wide_values=38941 max_bound=401 targets=0 messages=3993 commands=64"
+                    " planned=60268 unstarted=0 unreached=0 errors=0 ask_sites=494/512 ask_edges=1082/1119"
+                    " random_sites=161/167 random_edges=548/565 phrase_sites=245/256 phrase_edges=1364/1428"
+                    " call_sites=0/0 call_edges=0/0"
+                    "\nratings_overlap actor=2 order=prior/both/current ask_sites=5/492/2 ask_edges=11/1078/4"
+                    " random_sites=1/161/0 random_edges=2/548/0 phrase_sites=5/243/2 phrase_edges=28/1353/11"
+                    " call_sites=0/0/0 call_edges=0/0/0"
+                    "\nTrait lessons actor 2 subtypes 81 groups 5 positive 3857 negative 3838 serial 405"
+                    "\nAnswer replay actor 2 rank 153 resume 256958 answer 2 direct 1"
+                    "\nrated_traits_sweep actor=2 first=0 roots=490 paths=56234 direct=56232 retry=0"
+                    " retry_steps=0 refused=0 recovered=2 handlers=2 suffix_nil=0 suffix_preset=0"
+                    " suffix_editor=0 menus=1317 labels=3964 timeout=1317 submitted=81 cancelled=81 draws=30476"
+                    " lookups=25397 sampled_out=0 wide_sites=669 wide_values=40480 max_bound=401 targets=0"
+                    " messages=4073 commands=64 planned=61316 unstarted=0 unreached=0 errors=0 ask_sites=500/512"
+                    " ask_edges=1095/1119 random_sites=162/167 random_edges=550/565 phrase_sites=253/256"
+                    " phrase_edges=1410/1428 call_sites=0/0 call_edges=0/0"
+                    "\nrated_traits_overlap actor=2 order=prior/both/current ask_sites=0/499/1 ask_edges=0/1093/2"
+                    " random_sites=0/162/0 random_edges=0/550/0 phrase_sites=0/250/3 phrase_edges=0/1392/18"
+                    " call_sites=0/0/0 call_edges=0/0/0"
+                    "\nquestion_map actor=2 sites=500/512 answers=1095/1119 direct_sites=500 direct_answers=1095"
+                    " flags=7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f70707f7e7f7f7f68687e7e7e7f7f7c7f7f7f7f7f7e7e7e7e7e7e7"
+                    "e7f7e7e7e7e7f7f7f7f7f7f7f7f7f7e7e0000007e7f7f7f7f7f7f7f7f7f7f7f7f7f7e7e7e7e7e7e7e7f7c7c7e7e7"
+                    "e7e7f7e607e7e7e7e7f7f7f7f7e7f7f687f7e7f7f7e7e7f00007f7f7f7f7f7f7f7f7f7f7e7f7f007f7f7e007e7f7"
+                    "f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7e7f7f7f7e7e7f7f7f7e7f7e7e7e7e7e7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7"
+                    "f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7"
+                    "e7f7f7f7f7c7c7f7f7f7f7f7f7f7f7c7c7e7f7f7f7f7c7e7f7f7f7f7f7f687c7e7c7c7c7c7c7c7f7f00007f7f7f7"
+                    "c7f7f7f7c7c7c7e7e7f7f7e7e7f7f7f7f7f7f7f007f7f7c7c7e7e7e7e7f7f7f7f7f7f7f7e7f7f7e7e7e7f7c7c7f7"
+                    "f7f7f7e7e7e7e7e7c7e7c7e7e7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7e7e7f7f7e7e7e7f7e7e7e7"
+                    "e7e7e7e7e7f7c7c7c7c7c7c7c7c7c7f7f7f7f7f7f7f7f00007e7e7f7f7f7f7f7f7f7f7e7e7f7e7e7f7e7e7e7e7f7"
+                    "f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f687f7f7f7f7f7f7e7e7f7f7"
+                    "f7f7e7e7f7f7e7e7c7c7f7f7f7f7c7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7e7e7e7"
+                    "c7f7f7f7f7f7f7f7f7f")
         for bad in ("", dispatch + "\n" + dispatch, dispatch.replace("16,17", "17,16"),
                     dispatch.replace("80,81", "188,81"), dispatch.replace("=2 ", "=4 "),
                     dispatch.replace("43807", "43809"), dispatch.replace("21,22", "21,22,23"),
                     dispatch.replace("4,9,10", "4,4,10")):
             with self.assertRaises(ValueError):
-                measurements(name, log + "\n" + bad + learned + paired)
-        log += "\n" + dispatch + learned + paired
+                measurements(name, log + "\n" + bad + learned + paired + extended)
+        log += "\n" + dispatch + learned + paired + extended
         counts = measurements(name, log)
         self.assertEqual((counts["distinct_opcodes"], counts["distinct_builtins"],
                           counts["distinct_game_services"]), (64, 11, 2))
@@ -2828,13 +2875,34 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual((counts["subtype_pairs"], counts["subtype_lessons"], counts["subtype_answers"]),
                          (81, 162, 822))
         self.assertEqual((counts["subtype_direct"], counts["subtype_recovered"],
-                          counts["subtype_shared_ask_sites"], counts["all_profiles_ask_sites"],
-                          counts["all_profiles_ask_edges"]), (43289, 2, 454, 492, 1078))
+                          counts["subtype_shared_ask_sites"], counts["three_profiles_ask_sites"],
+                          counts["three_profiles_ask_edges"]), (43289, 2, 454, 492, 1078))
         self.reject_changes(name, log, (paired, ""), (paired, paired + paired),
                             ("pairs 81", "pairs 80"), ("last 324", "last 323"), ("162 answers 822", "162 answers 821"),
                             ("19 alternatives 614", "19 alternatives 612"), ("homophones 19", "homophones 18"),
                             ("direct=43289", "direct=43291"), ("0/454/38", "1/453/39"),
                             ("0/999/79", "0/999/78"), ("0/1182/171", "0/1182/0"))
+        self.assertEqual((counts["traits_positive"], counts["traits_negative"], counts["traits_direct"],
+                          counts["four_profiles_ask_sites"], counts["four_profiles_ask_edges"]),
+                         (1539, 1539, 43601, 497, 1089))
+        self.assertEqual((counts["ratings_lessons"], counts["ratings_answers"], counts["ratings_direct"],
+                          counts["five_profiles_ask_sites"], counts["five_profiles_ask_edges"]),
+                         (405, 2052, 55075, 499, 1093))
+        self.assertEqual((counts["rated_traits_positive"], counts["rated_traits_negative"],
+                          counts["rated_traits_direct"], counts["rated_traits_recovered"], counts["replayed_replies"]),
+                         (3857, 3838, 56232, 2, 1))
+        self.assertEqual((counts["all_profiles_ask_sites"], counts["all_profiles_ask_edges"],
+                          counts["direct_questions"], counts["direct_answers"]), (500, 1095, 500, 1095))
+        self.assertEqual(counts["question_cells_0"], int.from_bytes(b"\x7f" * 6, "little"))
+        self.assertTrue(all(0 <= n < 1 << 48 for k, n in counts.items() if k.startswith("question_cells_")))
+        self.reject_changes(name, log, (extended, ""), (extended, extended + extended),
+                            ("positive 1539", "positive 1538"), ("negative 3838", "negative 3839"),
+                            ("0=4 1=2", "0=2 1=4"), ("405 answers 2052", "405 answers 2053"),
+                            ("direct=56232", "direct=56234"), ("0/499/1", "1/498/2"),
+                            ("rank 153 resume", "rank 154 resume"), ("answer 2 direct 1", "answer 2 direct 0"),
+                            ("sites=500/512 answers", "sites=499/512 answers"), ("direct_answers=1095", "direct_answers=1094"),
+                            ("flags=7f", "flags=ff"), ("flags=7f", "flags=3f"), ("flags=7f", "flags=7e"),
+                            ("flags=7f", "flags=7"), ("flags=7f", "flags=7f7f"))
         self.assertEqual((counts["direct"], counts["recovered"], counts["ask_sites"],
                           counts["ask_sites_total"]), (43807, 2, 348, 512))
         self.reject_changes(name, log, ("direct=43807", "direct=43809"), ("handlers=2", "handlers=1"),
@@ -2848,6 +2916,25 @@ class DialogueTests(unittest.TestCase):
         for other in ("game-robo-roster-sweep", "game-unknown-roster-sweep"):
             with self.assertRaises(ValueError):
                 measurements(other, log)
+
+    def test_questions_join_by_actor_and_location_and_require_direct_return_per_answer(self):
+        from test_room_text import question_profiles, report_questions
+
+        questions = {17: (0, 3), 9: (1, 2), 50: (1, 2)}
+        receipts = ["9,2,1 17,3,1", "9,2,0 17,3,2", "9,2,1", "9,2,1", "9,2,0", "17,3,4"]
+        rows = [f"room_questions actor=1 profile={i} {entry}" for i, entry in enumerate(receipts)]
+        log = "\n".join(rows)
+        merged = question_profiles(1, questions, log)
+        self.assertEqual(merged, [(0, 3, 35, 3), (1, 2, 31, 1), (1, 2, 0, 0)])
+        self.assertEqual(report_questions(1, merged), "question_map actor=1 sites=2/3 answers=5/7 "
+                         "direct_sites=1 direct_answers=4 flags=631f00")
+        for before, after in (("actor=1", "actor=2"), ("profile=0", "profile=2"),
+                              ("9,2,1", "10,2,1"), ("9,2,1", "9,2,1 9,2,1"), ("9,2,1", "9,2,4"),
+                              ("9,2,1", "9,3,1"), ("9,2,1", "09,2,1"), ("9,2,1", "9,2,1,1"),
+                              ("9,2,1", "9,2,-1"), ("9,2,1 17,3,1", "17,3,1 9,2,1"),
+                              (rows[4], ""), (rows[0], rows[0] + "\n" + rows[0])):
+            with self.subTest(replacement=after), self.assertRaises(ValueError):
+                question_profiles(1, questions, log.replace(before, after, 1))
 
     def test_alternate_answers_bind_both_policies_to_their_own_actor(self):
         name = "game-robo-answers"
