@@ -153,6 +153,17 @@
     "metric": "visited_game_services_22",
     "minimum": 1
   },
+  "GAME23": {
+    "title": "Read the actor pose",
+    "scope": "The conversation VM returns the actor state at field 50. Only the Toro sample reaches this service among the five first-attempt sweeps.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "else if(service.data==23) result_={Kind::integer,actor_field50_};",
+    "test": "game-toro-roster-sweep",
+    "program": "room-talk-state-tests.exe",
+    "metric": "visited_game_services_23",
+    "minimum": 1
+  },
   "GAME24": {
     "title": "Read the previous location",
     "scope": "The activity selector filters on the preceding location. The test checks the first draw against all 1,523 Toro rows. Some predecessor values come from separate setups.",
