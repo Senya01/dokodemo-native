@@ -176,6 +176,8 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --gift-clock)
         add_test(NAME game-room-emission COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --room-emission)
+        add_test(NAME game-room-culling COMMAND post-profile-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --room-culling)
         add_test(NAME game-gift-catalogue COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --gift-catalogue)
         add_test(NAME game-room-menu-matrix COMMAND post-profile-tests

@@ -677,7 +677,9 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
         unsigned repeat_axes = 0;
         if (pose[i].material >= 0) {
             const auto &m = actor.model.materials.at(pose[i].material);
-            two_sided = (m.flags & 128) != 0;
+            // 8D2B8 disables back-face culling for flag 0x10. The 0x80
+            // flag selects an environment mapping path on other materials.
+            two_sided = (m.flags & 0x10) != 0;
             repeat_axes = actor.materials.at(pose[i].material).repeat_axes;
             if (glyphs) {
                 texture = &glyphs->at(i);

@@ -899,3 +899,13 @@ colour supplied by their script. No extra light source is created.
 ten materials on nine gifts, five parts of the room and five unlit
 controls. Each comparison covers an eight by eight area. The checks
 exercise 1,280 pixels with the source material and texture values.
+
+## Front and back faces
+
+The native room renderer uses DVS flag 0x10 to disable back-face culling.
+Flag 0x80 belongs to the environment path. The earlier renderer used it as
+the two-sided switch. The first failing control used item 77.
+
+`game-room-culling` checks both orientations of five double-sided and
+four single-sided surfaces. It checks which triangles actually reach the
+depth buffer as well as which colours appear on screen.

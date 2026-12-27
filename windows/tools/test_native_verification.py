@@ -1396,6 +1396,15 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_room_culling_needs_all_probes(self):
+        name = "game-room-culling"
+        text = "DVS culling double-sided=5 controls=4 views=18"
+        self.assertEqual(measurements(name, text), {"double_sided": 5, "controls": 4, "views": 18})
+        for bad in ["", text + "\n" + text] + [text.replace(t, t.split("=")[0] + "=0")
+                                            for t in text.split() if "=" in t]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_catalogue_requires_every_position_and_rebind(self):
         name = "game-gift-catalogue"
         log = ("Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "

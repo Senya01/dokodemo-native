@@ -181,6 +181,7 @@
           "tests": [
             "game-scene-layers",
             "game-room-emission",
+            "game-room-culling",
             "game-room-curves",
             "game-mesh-overlap",
             "game-destination-shadows",
