@@ -164,6 +164,17 @@
     "metric": "slot_transfers",
     "minimum": 24
   },
+  "GAME49": {
+    "title": "Choose a meeting activity",
+    "scope": "A selected activity and venue open the Windows meeting request. The test observes the transfer, three cancellations and cold inventory checks in local processes.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "meeting_request_=MeetingPlace{MeetingMode(v.data),std::uint8_t(venue.data)};",
+    "test": "game-peer-gift",
+    "program": "post-profile-tests.exe",
+    "metric": "offers",
+    "minimum": 5
+  },
   "GAME55": {
     "title": "Release a gift exchange",
     "scope": "After the two-party transfer, the script supplies a false release flag. Both partners must finish the wheel, receive the item and return before the checks pass.",
