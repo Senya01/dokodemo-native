@@ -34,7 +34,8 @@ public:
     void SetCalendarMinute(std::uint32_t minute) { calendar_minute_=minute; }
     const std::string& player_saying() const { return player_saying_; } // row600[26]
     void BeginConversation(); // 0FD1
-    unsigned Candidates(unsigned primary_ct, unsigned secondary_ct, bool mark);
+    unsigned Candidates(unsigned primary_ct, unsigned secondary_ct, bool mark,
+                        std::optional<unsigned> outing_word = {});
     unsigned CountMatches(unsigned ct) const;
     bool MatchesPredicate(unsigned row,unsigned ct) const;
     bool HasPredicate(unsigned ct) const { return conditions_.count(ct)!=0; }
@@ -94,7 +95,7 @@ private:
     std::uint32_t CurrentMinute() const;
     std::optional<std::uint32_t> calendar_minute_;
     void Mark(unsigned ct, unsigned mask, bool honor_repeat);
-    void Collect(unsigned mask);
+    void Collect(unsigned mask, std::optional<unsigned> outing_word);
     std::vector<Row> rows_;
     unsigned next_relation_group_=0;
     // G3151 has 30 fields per row, compared with 19 in G0018.

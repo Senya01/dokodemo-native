@@ -519,6 +519,27 @@
           ]
         },
         {
+          "id": "calendar-diary",
+          "title": "Evening diary after a new day",
+          "tiles": [
+            "words-diary"
+          ],
+          "expect": "Check diary selection for all five companions. After ten conversations on day two, save and reload six files in a new process. Verify the evening entry, turn to yesterday and back, and return to the room without writing the slot.",
+          "tests": [
+            "game-calendar-diary",
+            "game-toro-diary-evening",
+            "game-robo-diary-evening",
+            "game-usagi-diary-evening",
+            "game-inu-diary-evening",
+            "game-kaeru-diary-evening"
+          ],
+          "requires": [
+            "notebook-diary",
+            "save-game",
+            "clock-scheduler"
+          ]
+        },
+        {
           "id": "diary-archive",
           "title": "Archive after departure",
           "tiles": [

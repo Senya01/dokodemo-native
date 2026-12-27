@@ -4009,6 +4009,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     ordinary_=false; phase_=Phase::done; return;
                 }
                 if(farewell_) { ReturnFromGreeting(); return; }
+                // 899FB enters 0FD1 before the branch, including a skipped
+                // farewell. A496 later sees any words used by the farewell.
+                vocabulary_.BeginConversation();
                 // 89590 sets ctx28[2873]=2 if the new gift had no slot.
                 // In that case 89A08..89A19 bypass the farewell entirely.
                 if(skip_farewell_) {
@@ -4022,7 +4025,6 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 }
                 // 8942E indirect return, 899F9 -> 89A1D normal farewell.
                 // GAME21/22 carries this encounter's changed actor field.
-                vocabulary_.BeginConversation(); // 899FB enters 0FD1 before 89A1D
                 farewell_=true;
                 pc_=alternate_greeting_?alternate_greeting_->farewell:robo_greeting_?0x5be76u:0x7d548u;
                 locals_.clear();

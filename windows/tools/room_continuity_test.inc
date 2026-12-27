@@ -190,6 +190,59 @@ int CheckRoomInvitation(const std::filesystem::path& game,const std::filesystem:
     return 0;
 }
 
+int CheckSecondDiary(const std::filesystem::path& game,const std::filesystem::path& slot) {
+    using namespace dokodemo::gameplay;
+    const auto request=ReadRetailSlot(slot);
+    const auto stored=DecodeRetailUtilityRequest(request,RetailSaveProfile{});
+    const auto owners=RoomSaveOwners::FromActorGraph(stored.actor);
+    const auto actor=stored.profile.ReadProfile().actor;
+    const auto& saved=owners.diary_staging.children.at(0).children;
+    const auto& flags=owners.used_diaries.children.at(0).children;
+    Require(actor<5 && saved.size()==7 && saved[1].word>>28==2 && saved[2].word>>28==6 &&
+            !saved[2].text.empty() && flags.size()==5 && stored.profile.MainDiaryCount()==2,
+            "The calendar entry did not reach both the script and resident diary");
+    const unsigned id=saved[1].word&0x0fffffffu;
+    Require(id<140 && id!=12 && (flags.at(id/28).word&(1u<<(id%28))) &&
+            (flags.at(0).word&(1u<<12)),"Missing the first or second diary flag");
+    auto calendar=stored.profile.SavedAt();
+    Require(calendar[3]<19,"The second-day slot must predate the reveal");
+    calendar[3]=19;
+    calendar[2]=0;
+    ResumeDayRoom run(game,stored,calendar);
+    run.Start(2,2);
+    run.OpenSection(2,12);
+    const auto current=run.room.notebook_snapshot();
+    Require(current.list_ready && current.detail && current.count==2 && current.selection==1 &&
+            current.row==1 && current.archive_photo==int(id) && current.written==saved[2].text,
+            "The diary did not reopen on the saved script entry");
+    const auto pixels=Visible(run.frame,((run.frames-1)%2)*surface);
+    run.Key(0x80);
+    run.Until([&]{
+        const auto first=run.room.notebook_snapshot();
+        return first.list_ready && first.detail && first.selection==0 && first.row==0 &&
+               first.archive_photo==12 && !first.written.empty();
+    },"The previous page no longer belongs to the first day");
+    Require(Visible(run.frame,((run.frames-1)%2)*surface).hash!=pixels.hash,
+            "The page turned without updating the frame");
+    run.Key(0x20);
+    run.Until([&]{
+        const auto next=run.room.notebook_snapshot();
+        return next.list_ready && next.detail && next.selection==1 && next.written==current.written &&
+               next.archive_photo==current.archive_photo;
+    },"Could not return to the second day");
+    const auto before=run.room.activity_snapshot().serial;
+    run.CloseSection();
+    run.Until([&]{
+        const auto next=run.room.activity_snapshot();
+        return next.serial>before && next.started_command.has_value();
+    },"The room did not resume after diary inspection");
+    Require(!run.saves && !std::filesystem::exists(game/"savedata") && ReadRetailSlot(slot)==request,
+            "Opening the second page changed storage");
+    std::cout<<"Evening diary actor "<<actor<<" row 1 descriptor "<<id
+             <<" bytes "<<current.written.size()<<" pages 2 turns 2 resumed 1 writes 0\n";
+    return 0;
+}
+
 int CheckRoomSequence(const std::filesystem::path& game,const std::filesystem::path& slot,
                       unsigned attempts,int override_count,int elapsed,bool next_day,bool live_day) {
     using namespace dokodemo::gameplay;
@@ -298,6 +351,14 @@ int CheckRoomSequence(const std::filesystem::path& game,const std::filesystem::p
     const auto after=RoomSaveOwners::FromActorGraph(stored.actor);
     const auto total=after.contact_count.children.at(0).word;
     const auto& saved_timer=after.message_counter.children.at(0).children;
+    if(next_day && attempts==10 && elapsed==10) {
+        const auto row=EncodeKscSaveGraph(after.diary_staging.children.at(0));
+        Require(resets==1 && stored.profile.MainDiaryCount()==2 &&
+                run->calendar_diaries.size()==1 && run->calendar_diaries.front()==row &&
+                after.diary_staging.children.at(0).children.at(1).word>>28==2,
+                "The contact timer did not stage a unique second-day entry");
+        std::cout<<"Timed diary actor "<<actor<<" day 2 contacts 10 elapsed 10 rows 2 staged 1\n";
+    }
     std::cout<<"After save day "<<(after.day_words[0].children.at(0).word&mask)<<" contacts "<<(total&mask)
              <<" diary "<<(saved_timer.at(0).word&mask)<<" expected "<<diary_count
              <<" resets "<<resets<<std::endl;

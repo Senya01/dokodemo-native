@@ -21,7 +21,7 @@ def case_layout(tests):
         ("Talk", "resume-talk"), ("Lesson", "resume-lesson"), ("Types", "lesson-categories"),
         ("Full", "vocabulary-capacity"), ("Edit", "reading-confirmation"),
         ("Load", "reading-resume"), ("Place", "location-lesson"),
-        ("Series", "room-continuity"), ("Dates", "catalog"), ("Rumor", "rumors"),
+        ("Series", "room-continuity"), ("Diary", "diary-evening"), ("Dates", "catalog"), ("Rumor", "rumors"),
         ("Night", "room-night"), ("Wake", "room-wake"), ("Invites", "room-invitations"),
         ("Letters", "room-letters"), ("Ending", "ending"), ("Answers", "answers"),
         ("Replies", "invitation-answers"), ("Dreams", "sleep-replies"), ("Trip", "home-offers"),

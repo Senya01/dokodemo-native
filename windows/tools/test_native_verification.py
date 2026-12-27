@@ -454,6 +454,46 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(tag, bad)
 
+    def test_calendar_descriptor_coverage_needs_each_actor_and_all_lookups(self):
+        lines = [f"Calendar diary actor {actor}, descriptors {count}, priority, timer and leap day verified"
+                 for actor, count in enumerate([124, 125, 125, 127, 124])]
+        lines.append("Calendar diary 5 actors, 625 descriptors, dates 35, meetings 170, months 30, "
+                     "ordinary 390, preferred 419, dropped 148, words 378, fallback 189, unprinted lookups 6")
+        name, log = "game-calendar-diary", "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["descriptors"], result["words"] + result["fallback"]), (625, 567))
+        for bad in (lines[1:], [*lines, lines[0]], [lines[0], lines[2], lines[1], *lines[3:]]):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(bad))
+        for field in ("unprinted lookups 6", "meetings 170", "dropped 148", "actor 3, descriptors 127"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                measurements(name, log.replace(field, "0"))
+
+    def test_evening_diary_requires_ten_contacts_and_a_separate_read(self):
+        events = ["Actor 2 day 1 contacts 2 hour 11 minute 37"]
+        for n in range(1, 12):
+            if n == 6:
+                events.extend(["Selection 6 site 63d9c topic 4e74 row -1", "Rejected 6 topic 4e74"])
+            topic = "8e05" if n == 11 else "6206e"
+            events.extend([f"Selection {n} site 63dc1 topic {topic} row -1",
+                           f"Contact {n} topic {topic} last 7 messages 1 answers 0 editors 1 completed 1 frame {n}",
+                           f"After contact {n} activity {n+1} command 300"])
+        events.extend(["Timed diary actor 2 day 2 contacts 10 elapsed 10 rows 2 staged 1",
+                       "After save day 2 contacts 12 diary 0 expected 0 resets 1",
+                       "Evening diary actor 2 row 1 descriptor 51 bytes 81 pages 2 turns 2 resumed 1 writes 0",
+                       "Diary transfer actor 2 day 2 files 6 unchanged 6"])
+        name, log = "game-usagi-diary-evening", "\n".join(events)
+        result = measurements(name, log)
+        self.assertEqual((result["turns"], result["contacts"], result["transferred"]), (2, 10, 6))
+        for field in ("Selection 4", "After contact 7", "Rejected 6", "staged 1", "completed 1",
+                      "rows 2", "resets 1", "descriptor 51", "bytes 81", "turns 2", "writes 0", "unchanged 6"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                measurements(name, log.replace(field, "--", 1))
+        with self.assertRaises(ValueError):
+            measurements(name, log + "\n" + events[-1])
+        with self.assertRaises(ValueError):
+            measurements("game-inu-diary-evening", log)
+
     def test_diary_layouts_and_caption_samples_belong_to_each_actor(self):
         samples = (
             (135, "72 58", "39747f019adaf392924ea12962824676862926b42fb3f6a2affdd46e36666834"),

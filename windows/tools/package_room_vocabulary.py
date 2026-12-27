@@ -5,6 +5,7 @@ from pathlib import Path
 from extract_bpar import BparArchive
 from iso_reader import Region, require
 from ksc_format import parse_code, parse_dic, parse_header
+from package_room_diary import project_diary
 from package_room_teaching_category import category_predicates
 from package_room_common_topic import (GIFT_SOURCES, OUTING_ACTORS, collect_named_contacts, common_topic_vocabulary,
                                        contact_predicate_terms, outing_details, outing_gifts, outing_rows, room_invitation, room_sleep_check,
@@ -30,7 +31,7 @@ ALTERNATE_INTRO_FILTERS = {
 }
 
 
-def project(script, dictionary, *, robo=False, alternate=None):
+def project(script, dictionary, *, robo=False, alternate=None, diary_filters=()):
     h = parse_header(script)
     out = bytearray(b'RVC4' if alternate else b'RVC3')
     normal_rows, friend_rows, questions, sayings, saying_count, alternate_filters = alternate or (
@@ -109,7 +110,7 @@ def project(script, dictionary, *, robo=False, alternate=None):
         exclusions=sorted(set(exclusions)|generic_phrases.keys())
     _, invite_filters, _ = room_invitation(script,h,species,instructions)
     _, sleep_filters, sleep_lists = room_sleep_check(script,h,species,instructions)
-    filters = sorted(set(filters) | invite_filters | sleep_filters | visitor_filters(script,h,species))
+    filters = sorted(set(filters) | invite_filters | sleep_filters | visitor_filters(script,h,species) | set(diary_filters))
     exclusions = sorted(set(exclusions) | {ct for ct, cells in sleep_lists.items() if cells[0]>>28 == 5})
     out.extend(struct.pack('<H', len(filters)))
     extension_filter = 0x291e if robo else {0x251c: 0x257e, 0x23fa: 0x2464, 0x2498: 0x24fa}.get(sayings, 0x286a)
@@ -174,7 +175,11 @@ def room_vocabulary_media(root):
             region = archive.payload(archive.by_name(name))
             return region.read(0, region.size)
 
-        region = Region(project(member(species+".KSC"), member(species+".DIC"),
+        script = member(species+".KSC")
+        descriptors, filters = project_diary(script, species)
+        diary = Region(descriptors)
+        files[Path(f"assets/game/post-profile/{species.lower()}-diary.bin")] = diary,diary.sha256()
+        region = Region(project(script, member(species+".DIC"), diary_filters=filters,
                                 robo=species=="ROBO", alternate=ALTERNATE_LAYOUTS.get(species)))
         files[Path(f"assets/game/post-profile/{species.lower()}-vocabulary.bin")] = region,region.sha256()
     return files

@@ -333,12 +333,13 @@ void RoomActivityEvent::OutingGiftReturned(bool handled) {
     if(!named) stage_=Stage::terminal;
 }
 
-unsigned RoomActivityEvent::FinishConversation(std::uint32_t minute, bool count_contact) {
+unsigned RoomActivityEvent::FinishConversation(std::uint32_t minute, bool count_contact,
+                                               recovered::RngNativeOwner* rng) {
     if (stage_ == Stage::direct_menu) {
         // All direct menu scripts return to 8E023. Meeting cleanup also
         // calls 899F9(0,true) before that return, including venue cancel.
         pending_topic_.reset();
-        return CompleteContact(minute,count_contact);
+        return CompleteContact(minute,count_contact,rng);
     }
     if (!pending_topic_ && !awaiting_cleanup_)
         throw std::logic_error("No completed ordinary or teaching callback to retire");
@@ -347,22 +348,24 @@ unsigned RoomActivityEvent::FinishConversation(std::uint32_t minute, bool count_
     pending_topic_.reset();
     awaiting_cleanup_ = false;
     hourly_topic_ = false;
-    return CompleteContact(minute,count_contact);
+    return CompleteContact(minute,count_contact,rng);
 }
 
-unsigned RoomActivityEvent::FinishExternalContact(std::uint32_t minute, bool count_contact) {
+unsigned RoomActivityEvent::FinishExternalContact(std::uint32_t minute, bool count_contact,
+                                                 recovered::RngNativeOwner* rng) {
     if (stage_ != Stage::idle || pending_topic_ || awaiting_cleanup_)
         throw std::logic_error("External contact cannot retire a different conversation");
-    return CompleteContact(minute,count_contact);
+    return CompleteContact(minute,count_contact,rng);
 }
 
-unsigned RoomActivityEvent::RecordVisitorContact(std::uint32_t minute) {
+unsigned RoomActivityEvent::RecordVisitorContact(std::uint32_t minute, recovered::RngNativeOwner* rng) {
     if(stage_!=Stage::idle && stage_!=Stage::direct_menu)
         throw std::logic_error("A visitor cannot retire an active topic");
-    return CompleteContact(minute,true,false);
+    return CompleteContact(minute,true,rng,false);
 }
 
-unsigned RoomActivityEvent::CompleteContact(std::uint32_t minute, bool count_contact, bool leave_menu) {
+unsigned RoomActivityEvent::CompleteContact(std::uint32_t minute, bool count_contact,
+                                            recovered::RngNativeOwner* rng, bool leave_menu) {
     if (count_contact) {
         CountContact();
         if (counted_contacts_>=message_threshold && !message_timer_start_) {
@@ -377,9 +380,13 @@ unsigned RoomActivityEvent::CompleteContact(std::uint32_t minute, bool count_con
             counted_contacts_=0;
             message_timer_start_=minute;
             if (messages_.NeedsCalendarSelection()) {
-                constexpr unsigned selector[]{0xa366,0xae44,0xa2a2,0xaf9d,0xac6e};
-                stage_=Stage::terminal;
-                return selector[unsigned(actor_)];
+                if (!diary_selection_ || !rng) {
+                    constexpr unsigned selector[]{0xa366,0xae44,0xa2a2,0xaf9d,0xac6e};
+                    stage_=Stage::terminal;
+                    return selector[unsigned(actor_)];
+                }
+                // 89A5F ignores A496's return, including an exhausted catalog.
+                diary_selection_(minute,*rng);
             }
         }
     }

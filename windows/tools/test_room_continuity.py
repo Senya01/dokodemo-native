@@ -15,13 +15,13 @@ from test_room_return_letters import run_letter
 from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
-def session(test, install, previous, next_day, minutes, actor=None, live=False, extended=False):
+def session(test, install, previous, next_day, minutes, actor=None, live=False, extended=False, diary=False):
     source = previous / "savedata" / SLOT
     saved = snapshot(source)
     require(saved.keys() == set(FILES), "Missing a file in the source slot")
     donor = install / "input" / SLOT
     shutil.copytree(source, donor)
-    number = 30 if extended else 1 if next_day else 12
+    number = 10 if diary else 30 if extended else 1 if next_day else 12
     mode = "--session-next-day" if next_day else "--session-repeat"
     if live:
         require(next_day and not minutes, "Live rollover requires the next-day route")
@@ -108,6 +108,7 @@ def main():
     parser.add_argument("actor", type=int, choices=range(5))
     parser.add_argument("--toro", type=Path, help="Toro's separate title and room test executable")
     route = parser.add_mutually_exclusive_group()
+    route.add_argument("--diary", action="store_true", help="Write a second-day entry and read both pages")
     route.add_argument("--long-session", action="store_true", help="Continue for 30 contacts and reload the saved slot")
     route.add_argument("--invitations", action="store_true", help="Check prompted, timed contacts")
     route.add_argument("--letters", action="store_true", help="Check cold and live return letters")
@@ -121,7 +122,7 @@ def main():
     test, package = (p.resolve(strict=True) for p in (args.test, args.package))
     with TemporaryDirectory(prefix="room-continuity-", dir=package.parent) as temp:
         start, same, later, boot, live = [Path(temp) / phase for phase in ("start", "same", "later", "boot", "live")]
-        installs = (start, same, boot) if args.long_session else (start, same, later, boot, live)
+        installs = (start, same, boot) if args.long_session or args.diary else (start, same, later, boot, live)
         if args.invitations or args.letters or args.night or args.wake:
             installs = (start,)
         for install in installs:
@@ -131,6 +132,24 @@ def main():
                            creationflags=subprocess.CREATE_NO_WINDOW)
         else:
             word = check(test, start, "--contact-save-write", b"saved_contact_word", args.actor)
+        if args.diary:
+            session(test, same, start, True, 10, actor=args.actor, diary=True)
+            source = same / "savedata" / SLOT
+            before = snapshot(source)
+            donor = boot / "input" / SLOT
+            shutil.copytree(source, donor)
+            require(snapshot(donor) == before, "The evening load needs the original six files")
+            result = subprocess.run([test, boot, "--session-diary-open", donor],
+                                    creationflags=subprocess.CREATE_NO_WINDOW, timeout=600,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            sys.stdout.buffer.write(result.stdout)
+            sys.stdout.buffer.flush()
+            require(result.returncode == 0 and result.stdout.count(b"Evening diary actor %d " % args.actor) == 1,
+                    "The second day did not survive the evening reload")
+            require(snapshot(source) == snapshot(donor) == before and not (boot / "savedata").exists(),
+                    "Diary inspection changed the source or wrote another slot")
+            print(f"Diary transfer actor {args.actor} day 2 files 6 unchanged 6")
+            return
         if args.night or args.wake:
             return night(test, package, temp, start, args.actor, args.wake)
         if args.letters:

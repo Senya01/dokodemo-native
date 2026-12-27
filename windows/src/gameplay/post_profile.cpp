@@ -292,6 +292,9 @@ struct PostProfile::Data {
     void StartRoomEvent();
     bool StageDiary(const std::vector<RoomTalkState::ScheduledDiary>& requests, recovered::RngNativeOwner& rng,
                     const char* event);
+    RoomMessages::DiaryContext DiaryInputs(recovered::RngNativeOwner& rng);
+    void StageCalendarDiary(std::uint32_t minute, recovered::RngNativeOwner& rng);
+    void CommitDiary(unsigned descriptor, const char* event);
     void EnterDepartedRoom(int previous_day, recovered::RngNativeOwner& rng);
     enum class View { room, inventory, notebook, friends, diary, memories, options };
     View current_view = View::room, next_view = View::room;
@@ -701,6 +704,8 @@ bool PostProfile::Load(const std::filesystem::path &game_directory, const Accept
         !room.memories_renderer.Load(game_directory,error) ||
         !room.diary.Load(game_directory / "assets/game/notebook",error,profile.actor) ||
         !room.talk.Load(room.media, profile, error) ||
+        !room.topics.messages().LoadDiary(room.media,profile.actor,profile.packed_birthday,
+                                         room.talk.vocabulary(),error) ||
         !room.talk_gui.Load(game_directory / "assets/game", error) ||
         !room.inventory.Load(game_directory / "assets/game", error) ||
         !room.inventory_gui.Load(game_directory / "assets/game/inventory", error)) {
@@ -726,6 +731,9 @@ bool PostProfile::Load(const std::filesystem::path &game_directory, const Accept
     }
     room.talk.BindHomeInvitationReturn([owner=&room] { owner->topics.HomeInvitationReturned(); });
     room.talk.BindOutingGiftReturn([owner=&room](bool handled) { owner->topics.OutingGiftReturned(handled); });
+    room.topics.BindDiarySelection([owner=&room](std::uint32_t minute, recovered::RngNativeOwner& rng) {
+        owner->StageCalendarDiary(minute,rng);
+    });
     room.save_profile.EnterFirstDayRoom(profile.actor);
     room.profile = room.save_profile.ReadProfile();
     return true;
@@ -1286,6 +1294,37 @@ void PostProfile::Data::StartRoomEvent() {
     DepartureEvent("scheduled-room-event", {{"event",int(event)},{"day",activity.day_number()}});
 }
 
+RoomMessages::DiaryContext PostProfile::Data::DiaryInputs(recovered::RngNativeOwner& rng) {
+    std::optional<unsigned> word;
+    const auto location=talk.contact_location();
+    if(location.descriptor_id) {
+        const auto& trip=talk.outing_descriptor();
+        if(!trip || trip->destination!=location.descriptor_id)
+            throw std::logic_error("Missing active diary destination word");
+        word=trip->word;
+    }
+    return {talk.vocabulary(),rng,profile->nickname.text(),profile->player.text(),word};
+}
+
+void PostProfile::Data::CommitDiary(unsigned descriptor, const char* event) {
+    auto& messages=topics.messages();
+    // A19F commits G44C8 before GAME71 tests the dated row's reveal flag.
+    if(diary.RecordToday(descriptor,messages.DiaryText(),clock[6],clock[5],clock[4])) {
+        messages.DiaryCommitted();
+        StageDiaryRows();
+    }
+    RecordTable(event,messages.SaveTable(),{{"root",26}});
+}
+
+void PostProfile::Data::StageCalendarDiary(std::uint32_t minute, recovered::RngNativeOwner& rng) {
+    // 899FB has already cleared the vocabulary flags before the farewell.
+    // Keep the farewell's own word marks while A496 chooses the diary words.
+    const auto date=recovered::CalendarBcdDate68FE0(SignedTimeOperand(minute));
+    talk.vocabulary().SetCalendarMinute(minute);
+    if(const auto id=topics.messages().SelectCalendarDiary(date,DiaryInputs(rng)))
+        CommitDiary(*id,"calendar-diary-staged");
+}
+
 bool PostProfile::Data::StageDiary(const std::vector<RoomTalkState::ScheduledDiary>& requests,
                                  recovered::RngNativeOwner& rng, const char* event) {
     auto& messages=topics.messages();
@@ -1295,33 +1334,14 @@ bool PostProfile::Data::StageDiary(const std::vector<RoomTalkState::ScheduledDia
     if (available.empty()) return false;
 
     const auto& request=*available[rng.NextC3234()%available.size()];
-    auto text=request.text;
+    auto context=DiaryInputs(rng);
     const auto sender=save_profile.ReadLetterSender();
-    for (std::size_t at=0; (at=text.find("$_",at))!=std::string::npos;) {
-        if (text.compare(at,5,"$_YOU")==0) {
-            const auto name=profile->player.text();
-            text.replace(at,5,name);
-            at+=name.size();
-        } else if (text.compare(at,4,"$_ME")==0) {
-            const auto name=profile->nickname.text();
-            text.replace(at,4,name);
-            at+=name.size();
-        } else if (sender && text.compare(at,6,"$_OYOU")==0) {
-            text.replace(at,6,sender->player);
-            at+=sender->player.size();
-        } else if (sender && text.compare(at,5,"$_OME")==0) {
-            text.replace(at,5,sender->nickname);
-            at+=sender->nickname.size();
-        } else {
-            at+=2;
-        }
+    if(sender) {
+        context.sender_nickname=sender->nickname;
+        context.sender_player=sender->player;
     }
-    const bool recorded=messages.RecordDiary(request.descriptor,text,request.priority);
-    if (recorded) {
-        diary.RecordToday(request.descriptor,text,clock[6],clock[5],clock[4]);
-        StageDiaryRows();
-        RecordTable(event,messages.SaveTable(),{{"root",26}});
-    }
+    const bool recorded=messages.RecordScheduledDiary(request.descriptor,request.text,request.priority,context);
+    if (recorded) CommitDiary(request.descriptor,event);
     return recorded;
 }
 
@@ -1513,7 +1533,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                       ? std::nullopt : std::optional<bool>(pending_input == RoomInputEvent::during_action), rng,
                   secondary_actor && secondary_actor->command_ready());
         if (talk.TakeVisitorContact()) {
-            if (const auto boundary=topics.RecordVisitorContact(minute))
+            if (const auto boundary=topics.RecordVisitorContact(minute,rng))
                 conversation.Boundary(boundary);
             else DepartureEvent("visitor-contact",{{"contacts",int(topics.total_contacts())}});
         }
@@ -1653,7 +1673,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (!rng) return false;
         const auto period=RoomPeriod(season,clock[3],clock[2]);
         if (const auto counted=talk.TakeScheduledReturn()) {
-            if (const auto boundary=topics.FinishExternalContact(minute,*counted))
+            if (const auto boundary=topics.FinishExternalContact(minute,*counted,rng))
                 throw std::runtime_error("Unsupported scheduled cleanup procedure "+std::to_string(boundary));
             named_cleanup_minute=minute;
             input_gate.FinishAction();
@@ -1678,7 +1698,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             activity.ReturnToRoom(minute,talk.mood(),*rng);
         } else if (talk.ordinary_source_return()) {
             const bool counted=conversation.snapshot().argument==0 || talk.counted_contact();
-            if (const auto boundary=topics.FinishExternalContact(minute,counted))
+            if (const auto boundary=topics.FinishExternalContact(minute,counted,rng))
                 throw std::runtime_error("Unsupported named contact cleanup "+std::to_string(boundary));
             // Re-arm from the selector's original minute after an accepted reply.
             if (named_hour_topic) named_next_hour_topic=SignedTimeOperand(*named_hour_topic+180);
@@ -1718,7 +1738,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         const auto period = RoomPeriod(season, clock[3], clock[2]);
         HandleTravel(period, *rng);
         if (const auto scheduled_return=talk.TakeScheduledReturn()) {
-            const auto boundary=topics.FinishExternalContact(minute,*scheduled_return);
+            const auto boundary=topics.FinishExternalContact(minute,*scheduled_return,rng);
             if (boundary)
                 throw std::runtime_error("Unsupported scheduled cleanup procedure "+std::to_string(boundary));
             input_gate.FinishAction();
@@ -1742,7 +1762,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                         throw std::logic_error("Outing caller returned before its scene was adopted");
                     report_control = true;
                 }
-                boundary = topics.FinishConversation(minute, argument == 0 || talk.counted_contact());
+                boundary = topics.FinishConversation(minute, argument == 0 || talk.counted_contact(), rng);
                 if (boundary) conversation.Boundary(boundary);
                 else conversation.Finish();
             } else {

@@ -1,6 +1,10 @@
 #include "room_messages.h"
+#include "room_vocabulary.h"
+#include "core_hash.h"
+#include "recovered/rng_native.h"
 
 #include <algorithm>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -10,6 +14,135 @@ namespace {
 constexpr std::uint32_t integer = 0x20000000u;
 constexpr std::uint32_t string = 0x60000000u;
 constexpr std::uint32_t mask = 0x0fffffffu;
+constexpr unsigned priority_mask = 0xf00000;
+
+void Replace(std::string& value, std::string_view token, std::string_view replacement) {
+    for (std::size_t at=0; (at=value.find(token,at))!=value.npos; at+=replacement.size())
+        value.replace(at,token.size(),replacement);
+}
+}
+
+bool RoomMessages::LoadDiary(const std::filesystem::path& directory, unsigned actor,
+                             std::uint32_t packed_birthday, const RoomVocabulary& words, std::string& error) try {
+    struct Source { const char* filename; unsigned count, length; const char* digest; };
+    constexpr Source sources[]{
+        {"neko-diary.bin",135,19117,"ee420ca5d96410d4991a88292595815737a530fac1f202d46db6e44b13cb5952"},
+        {"robo-diary.bin",136,17603,"432153d7f478e09e7894ed41f47807ab264ef0b01349bb78a83e04694514a957"},
+        {"usagi-diary.bin",136,18297,"ccdb0b348c2e3e692cd5b31843bf90811af83eba913bef37d0e6033b9818109c"},
+        {"inu-diary.bin",138,19712,"85345b1cc806d12c895b4041fe5b008c7c9e03128ac9e834a9cc05cf2af014d7"},
+        {"kaeru-diary.bin",135,18900,"d4021c1c1ce7e02d0bb5685ab98280df07069e14e1fffe9b190d9ce9b9d92792"}
+    };
+    if (actor>=std::size(sources)) throw std::invalid_argument("Invalid diary actor");
+    const auto& source=sources[actor];
+    std::ifstream input(directory/source.filename,std::ios::binary);
+    std::vector<std::uint8_t> bytes(source.length);
+    if (!input.read(reinterpret_cast<char*>(bytes.data()),source.length) || input.peek()!=std::char_traits<char>::eof() ||
+        core::sha256_hex(bytes.data(),bytes.size())!=source.digest)
+        throw std::runtime_error(std::string("Missing or incorrect diary table: ")+source.filename);
+    std::size_t at=0;
+    const auto read=[&](unsigned width) {
+        unsigned value=0;
+        for(unsigned i=0;i<width;++i) value|=unsigned(bytes.at(at++))<<(8*i);
+        return value;
+    };
+    const auto text=[&]() {
+        const auto size=read(2);
+        if (size>bytes.size()-at) throw std::runtime_error("Truncated diary string");
+        const auto* start=reinterpret_cast<const char*>(bytes.data()+at);
+        at+=size;
+        return std::string(start,size);
+    };
+    const auto filter=[&]() {
+        const auto value=read(2);
+        if (value && !words.HasPredicate(value)) throw std::runtime_error("Missing diary dictionary predicate");
+        return value;
+    };
+    if(read(4)!=0x314d4452 || read(2)!=actor || read(2)!=source.count)
+        throw std::runtime_error("Invalid diary table header");
+    const std::array<unsigned,2> preferred{filter(),filter()};
+    std::vector<Descriptor> rows;
+    rows.reserve(source.count);
+    for(unsigned i=0;i<source.count;++i)
+        rows.push_back({read(4),{filter(),filter()},{text(),text()},text()});
+    if(at!=bytes.size()) throw std::runtime_error("Trailing diary data");
+    // 1A27 -> 18E6 -> A129 adds the profile's BCD month and day to row 6.
+    rows[6].key|=packed_birthday & 0xffff;
+    actor_=actor;
+    descriptors_=std::move(rows);
+    secondary_=preferred;
+    error.clear();
+    return true;
+} catch(const std::exception& e) {
+    error=e.what();
+    return false;
+}
+
+std::optional<unsigned> RoomMessages::SelectDescriptor(unsigned key, recovered::RngNativeOwner& rng) const {
+    // A366 uses equality on column zero. A0BD and A19F exclude used rows
+    // by setting bit 24 of the key. BI60 retains physical descriptor order.
+    std::array<unsigned,descriptor_limit> matches{};
+    unsigned count=0;
+    for(unsigned id=0;id<descriptors_.size();++id)
+        if(!used_[id] && descriptors_[id].key==key) matches[count++]=id;
+    if(!count) return {};
+    return matches[rng.NextC3234()%count]; // A391 also draws for a single match.
+}
+
+bool RoomMessages::FormatDiary(unsigned id, const DiaryContext& context) {
+    const auto& row=descriptors_.at(id);
+    const unsigned priority=row.key & priority_mask;
+    if(!AdmitsPriority(priority)) return false; // A202 checks before either dictionary call.
+    auto text=row.text;
+    for(unsigned i=0;i<2;++i) {
+        if(!row.filter[i]) continue;
+        // 128C drops the preferred group on 25 of the 100 outcomes. Both
+        // lookups run when present, even if the script omitted a text marker.
+        const unsigned preferred=context.rng.NextC3234()%100<25 ? 0 : secondary_[i];
+        const unsigned count=context.words.Candidates(row.filter[i],preferred,true,context.outing_word);
+        const int word=context.words.FinishLookup(count ? context.rng.NextC3234()%count : 0);
+        const auto value=context.words.Word(word,row.fallback[i],0,true);
+        Replace(text,i?"$_W2":"$_W1",value);
+    }
+    // A2A9 reads G15 and G16. G9[1] owns the actor nickname, G9[0] the player.
+    Replace(text,"$_ME",context.nickname);
+    Replace(text,"$_YOU",context.player);
+    if(priority==0x500000) {
+        Replace(text,"$_OME",context.sender_nickname);
+        Replace(text,"$_OYOU",context.sender_player);
+    }
+    if(priority==0x300000) {
+        Replace(text,"$_FME",fields_[6].text);
+        Replace(text,"$_FYOU",fields_[5].text);
+    }
+    return RecordDiary(id,text,priority);
+}
+
+std::optional<unsigned> RoomMessages::SelectCalendarDiary(unsigned bcd_date, const DiaryContext& context) {
+    if(!NeedsCalendarSelection()) return {};
+    if(descriptors_.empty()) throw std::logic_error("Diary selector has no actor table");
+    // A496 -> A39C. Higher-priority rows block all lower passes, including
+    // random draws. A birthday can coincide with a fixed date in rows 0..5.
+    const unsigned date=bcd_date & 0xffff;
+    auto id=SelectDescriptor(0x400000 | date,context.rng);
+    if(!id && AdmitsPriority(0x300000) && fields_[4].word) {
+        // A356 combines the local actor and friend actor, including tagged zero.
+        const unsigned other=fields_[4].word & mask;
+        if(other<5) id=SelectDescriptor(0x300000 | (actor_<<4) | other,context.rng);
+    }
+    if(!id && AdmitsPriority(0x200000)) id=SelectDescriptor(0x200000 | (date>>8),context.rng);
+    if(!id && AdmitsPriority(0x100000)) id=SelectDescriptor(0x100000,context.rng);
+    if(!id || !FormatDiary(*id,context)) return {};
+    return id;
+}
+
+bool RoomMessages::RecordScheduledDiary(unsigned descriptor, std::string_view source, unsigned priority,
+                                        const DiaryContext& context) {
+    // A519/A4D2 already selected this descriptor. Use A202 for substitutions
+    // here too, including the first word of ROBO's extension entry (row 10).
+    const auto& row=descriptors_.at(descriptor);
+    if((row.key & priority_mask)!=priority || source!=row.text)
+        throw std::invalid_argument("Scheduled diary descriptor does not match the actor table");
+    return !DescriptorUsed(descriptor) && FormatDiary(descriptor,context);
 }
 
 void RoomMessages::Clear() { fields_ = {}; } // A145: assign NIL to every field.

@@ -415,9 +415,19 @@ void RoomVocabulary::Mark(unsigned ct, unsigned mask, bool honor_repeat) {
     }
 }
 
-void RoomVocabulary::Collect(unsigned mask) {
-    // Cold 8E166 sets CT243F[0] to zero. 1113 prefers usage <5,
-    // then all flagged rows in the order visited by builtin96.
+void RoomVocabulary::Collect(unsigned mask,std::optional<unsigned> outing_word) {
+    // At a destination 1113 first tests CT24B3 against CT243F[2]'s relation
+    // group. Compare the tagged field, including the distinction between NIL and 0.
+    if(outing_word) {
+        const auto group=rows_.at(*outing_word).fields[10];
+        for(unsigned i=0;i<rows_.size();++i) {
+            const auto& f=rows_[i].fields;
+            if(f[10]==group && (unsigned(Number(f[17])) & mask)==mask)
+                matches_.push_back(int(i));
+        }
+        if(!matches_.empty()) return;
+    }
+    // CT24C1 prefers usage <5, then CT249B collects all flagged rows.
     for (bool low_usage : {true,false}) {
         for (unsigned i=0; i<rows_.size(); ++i) {
             const auto& f=rows_[i].fields;
@@ -428,13 +438,14 @@ void RoomVocabulary::Collect(unsigned mask) {
     }
 }
 
-unsigned RoomVocabulary::Candidates(unsigned primary_ct, unsigned secondary_ct, bool mark) {
+unsigned RoomVocabulary::Candidates(unsigned primary_ct, unsigned secondary_ct, bool mark,
+                                    std::optional<unsigned> outing_word) {
     Require(!rows_.empty() && !pending_, "Dictionary lookup unavailable");
     matches_.clear();
     if (primary_ct) {
         Mark(primary_ct,1,mark);
-        if (secondary_ct) { Mark(secondary_ct,2,true); Collect(3); }
-        if (matches_.empty()) Collect(1);
+        if (secondary_ct) { Mark(secondary_ct,2,true); Collect(3,outing_word); }
+        if (matches_.empty()) Collect(1,outing_word);
     }
     mark_=mark;
     pending_=true;

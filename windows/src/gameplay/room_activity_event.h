@@ -8,6 +8,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace dokodemo::recovered { class RngNativeOwner; }
@@ -93,6 +94,8 @@ class RoomActivityEvent {
     void RestoreMessageCounter(const KscSaveValue& table);
     RoomMessages& messages() { return messages_; }
     const RoomMessages& messages() const { return messages_; }
+    using DiarySelection=std::function<void(std::uint32_t,recovered::RngNativeOwner&)>;
+    void BindDiarySelection(DiarySelection select) { diary_selection_=std::move(select); }
     void ResetMessageDay(std::uint32_t minute);
     void StartActorScript(std::uint32_t minute);
     void ResumeDay(std::uint32_t registered_minute);
@@ -101,10 +104,11 @@ class RoomActivityEvent {
     void Enqueue(std::optional<unsigned> current_topic) { pending_callbacks_.Enqueue(current_topic); }
     void HomeInvitationReturned();
     void OutingGiftReturned(bool handled);
-    unsigned FinishConversation(std::uint32_t minute, bool count_contact = true);
+    unsigned FinishConversation(std::uint32_t minute, bool count_contact = true,
+                                recovered::RngNativeOwner* rng = nullptr);
     // Scheduled events and the other actors have their own topic dispatchers.
-    unsigned FinishExternalContact(std::uint32_t minute, bool count_contact);
-    unsigned RecordVisitorContact(std::uint32_t minute);
+    unsigned FinishExternalContact(std::uint32_t minute, bool count_contact, recovered::RngNativeOwner* rng = nullptr);
+    unsigned RecordVisitorContact(std::uint32_t minute, recovered::RngNativeOwner* rng = nullptr);
     RoomEventSelection SelectConversation(unsigned month, unsigned day, std::uint32_t minute,
                                                recovered::RngNativeOwner& rng,
                                                const std::function<std::optional<bool>()>& first_contact_special = {},
@@ -137,11 +141,13 @@ class RoomActivityEvent {
     unsigned home_count_=0, home_interval_=10;
     unsigned outing_count_=0,outing_interval_=30,location_check_=0;
     RoomMessages messages_;
+    DiarySelection diary_selection_;
     std::optional<std::uint32_t> message_timer_start_;
     unsigned counted_contacts_ = 0; // current G59C7 trigger count
     unsigned total_contacts_ = 0;   // G59CC, accumulated across timer resets
     void CountContact();
-    unsigned CompleteContact(std::uint32_t minute, bool count_contact, bool leave_menu=true);
+    unsigned CompleteContact(std::uint32_t minute, bool count_contact, recovered::RngNativeOwner* rng,
+                             bool leave_menu=true);
     std::optional<unsigned> home_offer_mode_;
     RoomEventSelection CheckOutingGift(recovered::RngNativeOwner& rng);
     RoomEventSelection CheckHomeOffers(recovered::RngNativeOwner& rng);

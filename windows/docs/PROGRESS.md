@@ -741,3 +741,9 @@ For each of 680 picture descriptors, a fresh page is rendered at stride 512. The
 Run `game-room-menu-matrix` on local media. The packer checks the two navigation tables and both result tables in BOOT. The test drives the room menu through the 16 combinations of location, archive availability, storage availability and resident presence. It checks every selection, skips disabled rows in both directions, verifies wraparound, backs out of popups, compares the highlighted frames and dispatches the returned codes to the room controller. There are 104 selections in the full menu and 68 in the restricted menu.
 
 The 16 reachable results include all four local friends commands. Neither table selects result 12. The test covers the handoff to the next owner. Actions inside those owners, including external meetings, need separate checks.
+
+## Selecting the evening diary
+
+Run `game-calendar-diary` against the packed tables. It checks the calendar filters, priority, word substitutions and fallback entries on 625 ordinary descriptors across all five companions. Scheduled events have separate conditions. Script selection uses the contact count and daily room state. The room writes the selected entry into the active diary bank before saving.
+
+Each `game-*-diary-evening` case starts with a private first-day slot. Use the game calendar input to resume on day two, finish ten contacts, and save through the system menu. A second process receives only the six files in the new slot. At 19:00 it must recover the same entry, open the second page, turn to the previous day and back, then resume a room activity. Reading must leave the six files untouched. These checks cover one controlled day change per companion. Other dates and all possible diary messages have separate coverage.

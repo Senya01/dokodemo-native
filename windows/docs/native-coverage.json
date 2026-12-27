@@ -743,13 +743,15 @@
           "id": "words-diary",
           "status": "basic",
           "title": "Diary",
-          "detail": "View and turn dated pages through all 28 entries. Earlier pages remain visible after restoring a save. The three layouts cover 680 photographs, including the 25 special captions.",
+          "detail": "Use contact history and the calendar to select a diary entry. Open it in the evening, turn through up to 28 dated pages and see earlier entries after loading. Three layouts cover 680 photographs and 25 special captions.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_notebook_diary.cpp",
             "src/gameplay/room_memories_renderer.cpp",
             "src/gameplay/room_notebook_renderer.cpp",
-            "src/gameplay/room_messages.cpp"
+            "src/gameplay/room_messages.cpp",
+            "src/gameplay/room_activity_event.cpp",
+            "src/gameplay/post_profile.cpp"
           ]
         },
         {

@@ -172,6 +172,8 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --diary-pages)
         add_test(NAME game-room-menu-matrix COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --room-menu-matrix)
+        add_test(NAME game-calendar-diary COMMAND post-profile-tests
+            "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --calendar-diary)
         add_test(NAME game-scene-layers COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --scene-layers)
         add_executable(room-television-tests tools/room_television_tests.cpp)
@@ -452,6 +454,11 @@ if(BUILD_TESTING)
                 "$<TARGET_FILE:post-profile-tests>" "$<TARGET_FILE:room-talk-state-tests>"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}" --visitors ${contact_options})
             set_tests_properties(game-${actor}-visitors PROPERTIES LABELS "extended" TIMEOUT 3600 COST 8)
+            add_test(NAME game-${actor}-diary-evening COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
+                "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+                "${actor_id}" --diary ${contact_options})
+            set_tests_properties(game-${actor}-diary-evening PROPERTIES LABELS "extended" TIMEOUT 3600 COST 4)
             add_test(NAME game-${actor}-long-session COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"

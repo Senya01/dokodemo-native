@@ -923,6 +923,64 @@ def solar_measurements(output):
             "periods": 6, "solar_rows": 7, "frames": 1596, "frames_without_light_track": fixed}
 
 
+def calendar_descriptors(output):
+    rows = [line for line in output.splitlines() if line.startswith("Calendar diary ")]
+    counts = (124, 125, 125, 127, 124)
+    expected = [f"Calendar diary actor {actor}, descriptors {count}, priority, timer and leap day verified"
+                for actor, count in enumerate(counts)]
+    expected.append("Calendar diary 5 actors, 625 descriptors, dates 35, meetings 170, months 30, "
+                    "ordinary 390, preferred 419, dropped 148, words 378, fallback 189, unprinted lookups 6")
+    require(rows == expected, "Missing actor, calendar category or dictionary branch")
+    return {"actors": len(counts), "descriptors": sum(counts), "dates": 35, "meetings": 170,
+            "months": 30, "ordinary": 390, "preferred": 419, "dropped": 148,
+            "words": 378, "fallback": 189, "unprinted": 6}
+
+
+def evening_diary(name, output):
+    actors = ("toro", "robo", "usagi", "inu", "kaeru")
+    require(name in {f"game-{a}-diary-evening" for a in actors}, "Unknown diary route")
+    actor = actors.index(name.split("-")[1])
+    rows = iter(line for line in output.splitlines() if line.startswith(
+        ("Selection ", "Rejected ", "Contact ", "After contact ", "After save day ", "Timed diary ",
+         "Evening diary ", "Diary transfer ")) or re.match(r"^Actor \d+ day ", line))
+
+    def take(expression):
+        match = re.fullmatch(expression, next(rows, ""))
+        require(match, f"Missing diary event in {name}, expected {expression}")
+        return match.groups()
+
+    initial = 2 if actor else 1
+    take(rf"Actor {actor} day 1 contacts {initial} hour \d+ minute \d+")
+    previous_frame = previous_activity = 0
+    for n in range(1, 12):
+        if (actor, n) in ((2, 6), (3, 3)):
+            candidate = "4e74" if actor == 2 else "4d85"
+            take(rf"Selection {n} site [0-9a-f]+ topic {candidate} row -1")
+            take(rf"Rejected {n} topic {candidate}")
+        if actor:
+            chosen, = take(rf"Selection {n} site [0-9a-f]+ topic ([0-9a-f]+) row -?\d+")
+        topic, editors, frame = take(
+            rf"Contact {n} topic ([0-9a-f]+) last [0-9a-f]+ messages [1-9]\d* answers \d+ "
+            r"editors (\d+) completed 1 frame (\d+)")
+        activity, = take(rf"After contact {n} activity (\d+) command [1-9]\d*")
+        require(int(frame) > previous_frame and int(activity) > previous_activity and
+                (not actor or topic == chosen), "Diary contact did not finish in a new activity")
+        if n == 11:
+            require(editors == "1" and topic == ("8dba", "8e05", "8e05", "8da4", "8d2d")[actor],
+                    "Missing lesson cancellation")
+        previous_frame, previous_activity = int(frame), int(activity)
+    take(rf"Timed diary actor {actor} day 2 contacts 10 elapsed 10 rows 2 staged 1")
+    take(rf"After save day 2 contacts {initial + 10} diary 0 expected 0 resets 1")
+    photo, length = take(rf"Evening diary actor {actor} row 1 descriptor (\d+) bytes (\d+) "
+                         "pages 2 turns 2 resumed 1 writes 0")
+    require(int(photo) == (51 if actor else 100) and int(length) == (129, 92, 81, 129, 112)[actor],
+            "Unexpected calendar picture or message length")
+    take(rf"Diary transfer actor {actor} day 2 files 6 unchanged 6")
+    require(next(rows, None) is None, "Duplicate diary session")
+    return {"contacts": 10, "lessons_cancelled": 1, "staged": 1, "pages": 2, "turns": 2,
+            "resumed": 1, "system_saves": 1, "transferred": 6, "inspection_writes": 0}
+
+
 def diary_measurements(output):
     # Descriptor counts, layout counts and the hashes of the original
     # 110 by 80 pixel samples in actor and descriptor order.
@@ -1513,6 +1571,10 @@ def measurements(name, output):
                          "Room menu dispatch 8 4 4 16 16 16 16 12 8 8 8 8 0 16 8 16 8"],
                 "Incomplete menu selection or dispatch matrix")
         return {"contexts": 16, "selections": 172, "full": 104, "restricted": 68, "results": 16}
+    if name == "game-calendar-diary":
+        return calendar_descriptors(output)
+    if name.endswith("-diary-evening"):
+        return evening_diary(name, output)
     if name == "game-diary-pages":
         return diary_measurements(output)
     if name == "game-room-memories":

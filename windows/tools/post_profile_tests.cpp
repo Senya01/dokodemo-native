@@ -2100,6 +2100,7 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_destination_sign_test.inc"
 #include "room_curve_test.inc"
 #include "scene_layers_test.inc"
+#include "room_calendar_diary_test.inc"
 #include "room_menu_matrix_test.inc"
 #include "room_diary_pages_test.inc"
 
@@ -2108,6 +2109,8 @@ int main(int argc, char **argv) try {
         return diary_pages::Test(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--room-menu-matrix")
         return RoomMenuMatrixTests(argv[1]);
+    if(argc==3 && std::string_view(argv[2])=="--calendar-diary")
+        { CalendarDiaryTests(argv[1]); return 0; }
     if(argc==3 && std::string_view(argv[2])=="--scene-layers")
         return scene_layers::Verify(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--room-curves")
@@ -2185,6 +2188,8 @@ int main(int argc, char **argv) try {
         Require(mode=="talk" || mode=="lesson","Unknown wake-up route");
         return CheckRoomNight(argv[1],argv[3],mode=="talk"?NightRoute::talk:NightRoute::lesson);
     }
+    if (argc==4 && std::string_view(argv[2])=="--session-diary-open")
+        return CheckSecondDiary(argv[1],argv[3]);
     if (argc==6 && std::string_view(argv[2])=="--session-invitation")
         return CheckRoomInvitation(argv[1],argv[3],std::stoul(argv[4])!=0,std::stoul(argv[5]));
     if (argc==7 && (std::string_view(argv[2])=="--session-repeat" ||
