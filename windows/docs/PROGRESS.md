@@ -81,6 +81,12 @@ The Full column exercises 439 accepted lessons and one cancellation for each com
 
 When the table is full, the script reserves a row before opening the keyboard. Cancelling clears that reservation. The next lesson reuses the vacancy. These tests use private in-memory tables and leave player saves untouched.
 
+## Music programs
+
+The packer checks the name of each music bank against the 25 pointers at BOOT 0xEA388. The music test compares decoded stereo PCM with independent reference hashes for all 51,610,909 sample frames. The first 18 packaged tracks keep their contents. The seven additions cover farewell, ending, communication and the last alternate in each time group.
+
+Run `ctest -C Release -R '^game-music-banks$' --output-on-failure` in the test build. The null queue receives each track. Five volume settings cover unmodified gain, a lowered level during speech, recovery and both fade levels. The test checks the loop offset, a boundary 113 frames before the end and every rendered sample. It also checks suspension across voice replacement, an explicitly resumed final 50 ms of the ending and a request at its end. These direct requests do not show that every scene has issued the cue during play.
+
 ## Prediction history after a restart
 
 The five reading tests use the same keyboard route. A free lesson selects the tenth of 24 spellings. A second process edits the notebook reading during a conversation and saves again. A third process gets only the six files from the second save. It reopens the lesson keyboard, enters the original syllable, selects the first of 23 predictions, cancels and verifies the corrected notebook entry again.

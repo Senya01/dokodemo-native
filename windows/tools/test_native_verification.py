@@ -515,6 +515,45 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before,after,1))
 
+    def test_music_banks_require_every_original_index_and_its_frames(self):
+        name = "game-music-banks"
+        log = """Bank 0 BGM_TITLE frames 8921024
+Bank 1 BGM_GUIDE frames 1607043
+Bank 2 BGM_DAYORI frames 1713431
+Bank 3 BGM_BYE frames 1327428
+Bank 4 BGM_ENDING frames 9416482
+Bank 5 BGM_TSUSHIN frames 1432640
+Bank 6 asa1 frames 1368419
+Bank 7 asa2 frames 1305549
+Bank 8 asa3 frames 1211886
+Bank 9 hiru1 frames 1372984
+Bank 10 hiru2 frames 1304239
+Bank 11 hiru3 frames 1513704
+Bank 12 hiru4 frames 1295383
+Bank 13 hiru5 frames 1274440
+Bank 14 hiru6 frames 1584603
+Bank 15 yuu1 frames 1392550
+Bank 16 yuu2 frames 1355904
+Bank 17 yuu3 frames 1314457
+Bank 18 yoru1 frames 1474305
+Bank 19 yoru2 frames 1675076
+Bank 20 yoru3 frames 1360269
+Bank 21 yoru4 frames 1710832
+Bank 22 yoru5 frames 1444075
+Bank 23 yoru6 frames 1562103
+Bank 24 yoru7 frames 1672083
+Music banks 25 loops 24 ending 1 settings 5 streams 625 frames 51610909 samples 1362978774"""
+        self.assertEqual(measurements(name, log)["banks"], 25)
+        for before, after in (("3 BGM_BYE", "4 BGM_BYE"), ("asa3", "asa1"), ("9416482", "9416481"),
+                              ("loops 24", "loops 25"), ("ending 1", "ending 0"),
+                              ("settings 5", "settings 4"), ("625", "624"), ("1362978774", "1362978773")):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+        lines = log.splitlines()
+        for bad in (lines[1:], lines[:-1], lines[:2] + [lines[1]] + lines[2:], lines[:2][::-1] + lines[2:]):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(bad))
+
     def test_effect_catalog_requires_all_notes_and_completed_channels(self):
         name = "game-effect-voices"
         log = """Effect bank 0 dry 42 samples 543284 absent 1

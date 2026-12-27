@@ -1172,6 +1172,16 @@ def measurements(name, output):
                 "changed_pixels": visible, "lid_pixels": opened}
     if name == "game-room-shadows":
         return shadow_measurements(output)
+    if name == "game-music-banks":
+        lines = [line for line in output.splitlines() if line.startswith(("Bank ", "Music banks "))]
+        require(len(lines) == 26 and lines[-1] == (
+            "Music banks 25 loops 24 ending 1 settings 5 streams 625 frames 51610909 samples 1362978774"
+        ), "Missing music envelope or completion check")
+        # Digest of the ordered BOOT names, indices and reference PCM frame counts.
+        require(hashlib.sha256("\n".join(lines[:-1]).encode()).hexdigest() ==
+                "d952a2e935e2f6e819a9d5594c54005fbc06df1c2b455b9e096b184f973e7cbe", "Missing or out-of-order music bank")
+        return {"banks": 25, "loops": 24, "ending": 1, "settings": 5, "streams": 625,
+                "frames": 51610909, "samples": 1362978774}
     if name == "game-effect-voices":
         return effect_measurements(output)
     if name == "game-destination-seasons":

@@ -247,7 +247,7 @@
           "id": "audio-bgm",
           "status": "basic",
           "title": "Background music",
-          "detail": "Native Windows voices, event-triggered BGM and track changes. Tests run with a null audio sink.",
+          "detail": "All 25 music banks, 24 loops, a finite ending, title events, gain transitions and suspension. Tests inspect PCM before device output.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/title_bgm.cpp",

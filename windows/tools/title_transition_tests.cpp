@@ -87,12 +87,14 @@ void test_transition(StartupCoordinator& session, BootToDisplay& boot, const Pat
 }
 
 #include "room_effect_voice_test.inc"
+#include "room_music_bank_test.inc"
 
 int wmain(int argc, wchar_t** argv) try {
     using namespace dokodemo;
     using namespace std::chrono_literals;
     const bool voices = argc == 3 && std::wstring_view(argv[2]) == L"--effect-voices";
-    check((argc == 2 || voices) && audio::Win32Player::UsesNullOutput(),
+    const bool music = argc == 3 && std::wstring_view(argv[2]) == L"--music-banks";
+    check((argc == 2 || voices || music) && audio::Win32Player::UsesNullOutput(),
           "Need the null audio backend and game directory");
     const Path root = std::filesystem::canonical(argv[1]);
     check(!std::filesystem::exists(root / "savedata"), "Use a fresh install for the title test");
@@ -113,7 +115,8 @@ int wmain(int argc, wchar_t** argv) try {
         std::this_thread::sleep_for(2ms);
     auto boot = session->BootDisplay();
     check(bool(boot), "Boot timeout");
-    test_transition(*session, *boot, root);
+    if (music) gameplay::TitleMusicTests::Run(*session, root / "assets/audio");
+    else test_transition(*session, *boot, root);
     check(bool(session->Close()) && !std::filesystem::exists(root / "savedata"), "Shutdown");
     return 0;
 } catch (const std::exception& e) {

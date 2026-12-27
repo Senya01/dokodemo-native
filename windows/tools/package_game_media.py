@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import tempfile
 
-from audio_prepare import inspect_sgd
 from extract_bpar import BparArchive
 from extract_game import BP_PATH, ROOT, hash_file, reference_iso
 from graphics_gim import decode_gim
@@ -57,16 +56,6 @@ def game_media(iso: Iso9660, modules: list[dict]) -> dict[Path, tuple[Region, st
         region = iso.read_file(relative.as_posix())
         require(region.size == module["size_bytes"], f"Unexpected module size: {filename}")
         files[target] = region, module["sha256"]
-
-    for name, digest in (
-        ("BGM_TITLE", "56f5c34d4ce23281978241c72ac5e88bc64f548a7c6d7da69c9d2355019c397b"),
-        ("BGM_GUIDE", "f156f5f2a0a115aa58f9d68de6c690b826986bf02540c3f7e2e59c476bf536de"),
-    ):
-        music = iso.read_file(f"PSP_GAME/USRDIR/data/sound/bgm/{name}.sgd")
-        waves = inspect_sgd(music.read(0, music.size))["waves"]
-        require(len(waves) == 1 and waves[0]["name"] == name, f"Unexpected {name} bank")
-        wave = waves[0]
-        files[Path(f"assets/audio/{name}.at3")] = music.subregion(wave["data_offset"], wave["data_size"]), digest
 
     files.update(title_effects(iso.read_file("PSP_GAME/USRDIR/data/sound/se/SE_SYS.sgd")))
     boot = iso.read_file("PSP_GAME/SYSDIR/BOOT.BIN")

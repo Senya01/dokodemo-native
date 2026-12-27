@@ -3,6 +3,7 @@
 #include "audio_catalog.h"
 #include "startup_runtime_win32.h"
 #include <algorithm>
+#include <cstdlib>
 #include <fstream>
 #include <stdexcept>
 #include <utility>
@@ -10,14 +11,13 @@
 namespace dokodemo::gameplay {
 
 namespace {
-// BOOT's original indices, with entries for the music requests reached
-// during startup, the first visit to the room and the belongings screen.
+// BOOT EA388. The packaging step verifies every name against its slot.
 constexpr const char* bank_names[] = {
-    "BGM_TITLE", "BGM_GUIDE", "BGM_DAYORI", nullptr, nullptr, nullptr,
-    "asa1", "asa2", nullptr,
-    "hiru1", "hiru2", "hiru3", "hiru4", "hiru5", nullptr,
-    "yuu1", "yuu2", nullptr,
-    "yoru1", "yoru2", "yoru3", "yoru4", "yoru5", "yoru6", nullptr,
+    "BGM_TITLE", "BGM_GUIDE", "BGM_DAYORI", "BGM_BYE", "BGM_ENDING", "BGM_TSUSHIN",
+    "asa1", "asa2", "asa3",
+    "hiru1", "hiru2", "hiru3", "hiru4", "hiru5", "hiru6",
+    "yuu1", "yuu2", "yuu3",
+    "yoru1", "yoru2", "yoru3", "yoru4", "yoru5", "yoru6", "yoru7",
 };
 // Cold BGM setting 3 (BOOT 24A78). 14834 selects entry 3+5 = 105,
 // with gain units of 1/128 at 56E74. The voice's step is 4 at 4B0B0.
@@ -25,7 +25,8 @@ constexpr std::array<int,5> bgm_gains{0,35,70,105,128};
 constexpr int fade_step = 4;
 
 std::uint64_t SourceFrame(std::uint64_t frame, std::uint64_t begin, std::uint64_t end) {
-    return frame < end ? frame : begin + (frame - begin) % (end - begin);
+    if (frame < end) return frame;
+    return begin == end ? end : begin + (frame - begin) % (end - begin);
 }
 }
 
@@ -38,14 +39,21 @@ const audio::PcmClip* TitleBgm::PreparedClip(int index) const noexcept {
 
 bool TitleBgm::Prepare(int index) {
     error_.clear();
-    if (index < 0 || static_cast<size_t>(index) >= clips_.size() || !bank_names[index]) {
+    static_assert(std::size(bank_names) == std::tuple_size_v<decltype(clips_)>);
+    if (index < 0 || static_cast<size_t>(index) >= clips_.size()) {
         error_ = "Unsupported music bank";
         return false;
     }
     if (clips_[index]) return true;
     int32_t id = -1;
     try {
-        const auto& bank = *audio::FindOriginalClip(bank_names[index]);
+        const auto* entry = audio::FindOriginalClip(bank_names[index]);
+        if (!entry || !entry->frames ||
+            (index == 4 ? entry->loop_begin != -1 || entry->loop_end != -1 :
+             entry->loop_begin < 0 || entry->loop_end <= entry->loop_begin ||
+             static_cast<std::uint64_t>(entry->loop_end) > entry->frames))
+            throw std::runtime_error("Invalid music loop");
+        const auto& bank = *entry;
         const auto riff_path = directory_ / (std::string(bank.id) + ".at3");
         std::ifstream in(riff_path, std::ios::binary | std::ios::ate);
         const auto bytes = in.tellg();
@@ -83,20 +91,80 @@ bool TitleBgm::Prepare(int index) {
     }
 }
 
+// The same PCM program feeds WinMM and the headless queue. A loop has
+// a once-only lead-in and a complete repeated cycle. For a finite track
+// the only legal tail is the unplayed remainder of the source.
+TitleBgm::Stream TitleBgm::Render(int index, std::uint64_t position,
+                                  bool duck, Envelope envelope) const {
+    const auto& source = *clips_[index];
+    const auto& bank = *audio::FindOriginalClip(bank_names[index]);
+    const bool looping = bank.loop_begin >= 0;
+    const auto end = looping ? static_cast<std::uint64_t>(bank.loop_end) : source.FrameCount();
+    const auto begin = looping ? static_cast<std::uint64_t>(bank.loop_begin) : end;
+    const auto first = SourceFrame(position, begin, end);
+    if (first == end) return {};
+
+    // 4B350 halves the music during character SE. 4B374 restores it
+    // four units per 1001/30000 second update. 4B714 fades to silence.
+    const std::uint64_t tick = std::uint64_t(source.sample_rate) * 1001;
+    const int level = duck ? gain_ / 2 : gain_;
+    const int initial = envelope == Envelope::recover ? gain_ / 2 : level;
+    const int target = envelope == Envelope::fade ? 0 : level;
+    const auto steps = (std::abs(target - initial) + fade_step - 1) / fade_step;
+    const auto ramp = (tick * steps + 29999) / 30000;
+    std::uint64_t frames = end - first;
+    Stream stream;
+    stream.first = first;
+    if (envelope == Envelope::fade) {
+        frames = looping ? ramp : std::min(frames, ramp);
+    } else if (looping) {
+        const auto intro = std::max(ramp, first < begin ? begin - first : std::uint64_t(0));
+        frames = intro + end - begin;
+        stream.loop = audio::SampleLoop{intro, frames};
+    }
+    if (!frames) return {};
+
+    auto clip = std::make_shared<audio::PcmClip>();
+    clip->sample_rate = source.sample_rate;
+    clip->channels = source.channels;
+    clip->samples.resize(static_cast<size_t>(frames * clip->channels));
+    for (std::uint64_t i = 0; i < frames; ++i) {
+        auto src = SourceFrame(first + i, begin, end);
+        int gain = target;
+        if (i < ramp) {
+            const int delta = fade_step * static_cast<int>(i * 30000 / tick);
+            gain = initial < target ? std::min(target, initial + delta) : std::max(target, initial - delta);
+        }
+        for (unsigned ch = 0; ch < clip->channels; ++ch)
+            clip->samples[i * clip->channels + ch] =
+                static_cast<std::int16_t>(source.samples[src * clip->channels + ch] * gain / 128);
+    }
+    stream.clip = std::move(clip);
+    return stream;
+}
+
+bool TitleBgm::Submit(Stream stream) {
+    if (!stream.clip) { Stop(); return true; }
+    if (!player_.Play(std::move(stream.clip), stream.loop, error_) ||
+        (suspended_ && !player_.SetSuspended(true, error_))) {
+        Stop();
+        return false;
+    }
+    start_frame_ = stream.first;
+    return true;
+}
+
+bool TitleBgm::SetSuspended(bool suspended) {
+    if (!player_.SetSuspended(suspended, error_)) return false;
+    suspended_ = suspended;
+    return true;
+}
+
 bool TitleBgm::Start(int index) try {
     if (!Prepare(index)) return false;
     if (playing_bank_ == index && Playing()) return true;
-    const auto& bank = *audio::FindOriginalClip(bank_names[index]);
-    audio::SampleLoop loop{static_cast<uint64_t>(bank.loop_begin), static_cast<uint64_t>(bank.loop_end)};
-    auto scaled = std::make_shared<audio::PcmClip>(*clips_[index]);
-    for (auto& sample : scaled->samples)
-        sample = static_cast<std::int16_t>(sample * gain_ / 128);
-    if (!player_.Play(std::move(scaled), loop, error_)) {
-        playing_bank_ = -1;
-        return false;
-    }
+    if (!Submit(Render(index, 0, false, Envelope::steady))) return false;
     playing_bank_ = index;
-    start_frame_ = 0;
     ducked_ = false;
     return true;
 } catch (const std::exception& e) {
@@ -106,35 +174,14 @@ bool TitleBgm::Start(int index) try {
 
 bool TitleBgm::FadeOut() try {
     if (playing_bank_ < 0 || !Playing()) return true;
-    // The sound-manager tick runs once per title update. 4B5EC enters
-    // phase 2 at the current gain; 4B714 subtracts four on each update.
-    // Render the remaining tail in software so attenuation stays per voice.
-    const auto source = clips_[playing_bank_];
-    const auto& bank = *audio::FindOriginalClip(bank_names[playing_bank_]);
-    if (!gain_) { Stop(); return true; }
-    const unsigned ticks = (gain_ + fade_step - 1) / fade_step;
-    const auto tick_numerator = std::uint64_t(source->sample_rate) * 1001;
-    const auto frames = (tick_numerator * ticks + 29999) / 30000;
-    auto tail = std::make_shared<audio::PcmClip>();
-    tail->sample_rate = source->sample_rate;
-    tail->channels = source->channels;
-    tail->samples.resize(static_cast<size_t>(frames * tail->channels));
     if (!player_.Pause(error_)) return false;
     std::uint32_t position = 0;
     if (!player_.ElapsedPcmFrames(position, error_)) { Stop(); return false; }
-    const auto begin = static_cast<std::uint64_t>(bank.loop_begin);
-    const auto end = static_cast<std::uint64_t>(bank.loop_end);
-    for (std::uint64_t i = 0; i < frames; ++i) {
-        const auto frame = SourceFrame(start_frame_ + position + i, begin, end);
-        const int gain = std::max(0, (ducked_ ? gain_ / 2 : gain_) -
-                                     fade_step * static_cast<int>(i * 30000 / tick_numerator));
-        for (unsigned ch = 0; ch < tail->channels; ++ch)
-            tail->samples[i * tail->channels + ch] =
-                static_cast<std::int16_t>(source->samples[frame * tail->channels + ch] * gain / 128);
-    }
+    auto tail = Render(playing_bank_, start_frame_ + position, ducked_, Envelope::fade);
     playing_bank_ = -1;
-    return player_.Play(std::move(tail), std::nullopt, error_);
+    return Submit(std::move(tail));
 } catch (const std::exception& e) {
+    Stop();
     error_ = e.what();
     return false;
 }
@@ -153,35 +200,11 @@ bool TitleBgm::DuckForCharacter(bool active) {
 
 bool TitleBgm::RefreshGain(bool active, bool ramp) try {
     if (playing_bank_ < 0 || !Playing()) return true;
-    const auto& bank = *audio::FindOriginalClip(bank_names[playing_bank_]);
-    const auto source = clips_[playing_bank_];
-    const auto begin = static_cast<std::uint64_t>(bank.loop_begin);
-    const auto end = static_cast<std::uint64_t>(bank.loop_end);
     if (!player_.Pause(error_)) return false;
     std::uint32_t elapsed = 0;
     if (!player_.ElapsedPcmFrames(elapsed, error_)) { Stop(); return false; }
-    const auto first = SourceFrame(start_frame_ + elapsed, begin, end);
-    // 4B350 halves the current BGM setting while the SE is active. On its
-    // completion 4B374 starts phase 1 from half (+4 per sound-manager tick).
-    const int half = gain_ / 2;
-    const std::uint64_t tick = std::uint64_t(source->sample_rate) * 1001;
-    const auto ramp_frames = !ramp ? 0 : (tick * ((gain_ - half + fade_step - 1) / fade_step) + 29999) / 30000;
-    const auto intro = std::max<std::uint64_t>(ramp_frames, first < begin ? begin - first : 0);
-    const auto frames = intro + end - begin;
-    auto clip = std::make_shared<audio::PcmClip>();
-    clip->sample_rate = source->sample_rate;
-    clip->channels = source->channels;
-    clip->samples.resize(static_cast<size_t>(frames * clip->channels));
-    for (std::uint64_t i = 0; i < frames; ++i) {
-        const auto src = SourceFrame(first + i, begin, end);
-        int gain = active ? half : gain_;
-        if (ramp && i < ramp_frames) gain = std::min(gain_, half + fade_step * static_cast<int>(i * 30000 / tick));
-        for (unsigned ch = 0; ch < clip->channels; ++ch)
-            clip->samples[i * clip->channels + ch] =
-                static_cast<std::int16_t>(source->samples[src * clip->channels + ch] * gain / 128);
-    }
-    if (!player_.Play(std::move(clip), audio::SampleLoop{intro, frames}, error_)) { Stop(); return false; }
-    start_frame_ = first;
+    if (!Submit(Render(playing_bank_, start_frame_ + elapsed, active,
+                       ramp ? Envelope::recover : Envelope::steady))) return false;
     ducked_ = active;
     return true;
 } catch (const std::exception& e) {
@@ -193,6 +216,8 @@ bool TitleBgm::RefreshGain(bool active, bool ramp) try {
 void TitleBgm::Stop() noexcept {
     player_.Stop();
     playing_bank_ = -1;
+    ducked_ = false;
+    start_frame_ = 0;
 }
 
 } // namespace dokodemo::gameplay

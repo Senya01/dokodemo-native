@@ -10,7 +10,7 @@ class StartupCoordinator;
 
 namespace dokodemo::gameplay {
 
-// The title, guide, room and belongings banks each have a single wave.
+// Each BOOT music bank has one wave. The ending plays only once.
 // Preparation is silent; the current scene's music event starts playback.
 class TitleBgm {
 public:
@@ -20,13 +20,22 @@ public:
     bool SetVolumeSetting(unsigned setting);
     bool FadeOut();
     bool DuckForCharacter(bool active);
-    bool SetSuspended(bool suspended) { return player_.SetSuspended(suspended, error_); }
+    bool SetSuspended(bool suspended);
     void Stop() noexcept;
     const std::string& Error() const noexcept { return error_; }
     const audio::PcmClip* PreparedClip(int bank_index = 0) const noexcept;
     bool Playing() const noexcept { return player_.IsPlaying(); }
 
 private:
+    friend struct TitleMusicTests;
+    enum class Envelope { steady, recover, fade };
+    struct Stream {
+        std::shared_ptr<const audio::PcmClip> clip;
+        std::optional<audio::SampleLoop> loop;
+        std::uint64_t first = 0;
+    };
+    Stream Render(int index, std::uint64_t position, bool duck, Envelope envelope) const;
+    bool Submit(Stream stream);
     StartupCoordinator& startup_;
     std::filesystem::path directory_;
     std::array<std::shared_ptr<const audio::PcmClip>, 25> clips_;
@@ -35,6 +44,7 @@ private:
     int playing_bank_ = -1;
     std::uint64_t start_frame_ = 0;
     bool ducked_ = false;
+    bool suspended_ = false;
     audio::Win32Player player_;
     std::string error_;
 };

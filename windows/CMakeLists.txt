@@ -124,6 +124,8 @@ if(BUILD_TESTING)
             add_test(NAME game-title-transition COMMAND title-transition-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
             add_test(NAME game-effect-voices COMMAND title-transition-tests
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --effect-voices)
+            add_test(NAME game-music-banks COMMAND title-transition-tests
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --music-banks)
             add_test(NAME game-startup-to-room COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_windows_startup.py"
                 "$<TARGET_FILE:dokodemo-game>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
