@@ -175,6 +175,17 @@
     "metric": "gift_returns",
     "minimum": 10
   },
+  "GAME56": {
+    "title": "Open the gift wheel",
+    "scope": "Two local rooms show the offered items before the selection starts. Each of the five actors can occupy either seat.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "OpenGiftLabels();",
+    "test": "game-room-talk-state",
+    "program": "room-talk-state-tests.exe",
+    "metric": "gift_actors",
+    "minimum": 5
+  },
   "GAME58": {
     "title": "Count accepted words",
     "scope": "The word board reads the accepted count. Pixel checks in two rooms follow the counter through the initial word, reply and score screen.",
