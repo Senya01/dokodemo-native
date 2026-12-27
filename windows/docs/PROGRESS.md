@@ -2047,3 +2047,9 @@ The static map in the main README uses the same switches, order and four states 
 ## Script and outcome totals in the main badge
 
 Scripts counts distinct executed positions in the five companion scripts. Outcomes counts two possibilities per conditional jump and one per switch case including the default. The five scripts have 528,619 positions and 31,146 possible outcomes by structure. Repeated observations of the same position or choice count once across all test groups. The percentages describe the exercised script paths. Device support, full playthroughs and fidelity need separate evidence. A stale record supplies neither percentage.
+
+## Disc reference for the Windows effect banks
+
+Run `python -B tools/room_bank_audio_reference.py path/to/game.iso` from the Windows source directory. It reads the local disc and prints six checksums without writing or playing audio. The reader shares the SGXD layout parser with packaging. It separately decodes the ADPCM and derives the pitch, mix and gain. Each bank covers the sequence key, rate, region level, dry samples and both channels at SE setting 3 with event volume 127 (gain 93).
+
+`game-effect-voices` verifies these checksums in addition to the volume matrix. The 283 clips include the two-port delivery mix. They contain 3,716,288 frames and preserve the original samples even in 27 zero-gain entries. The two timed port cues and 14 stop commands have separate tests. The output ends at the silent Windows queue. Trigger coverage and a physical device mix remain open.

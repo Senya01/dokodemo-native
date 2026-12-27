@@ -1510,6 +1510,8 @@ def effect_measurements(output):
                 "Effect DAK commands 1723 keys 198 dry_variants 521 absent 4 scaled 2605 stereo 24278940"]
     expected.extend(f"Effect bank {i} dry {count} samples {size} absent {skipped}"
                     for i, (count, size, skipped) in enumerate(roster))
+    reference_frames = sum(row[1] for row in roster)
+    expected.append(f"Effect reference banks 6 dry {notes} stereo {notes} frames {reference_frames} gain 93")
     expected.append("Effect motion 4/5 completed 5 frames 159880")
     expected.append("Effect catalogue extra 71 frames 914424 zero_gain 27 zero_frames 268884")
     expected.append("Effect CComCap sequence 1 second 3925 stops 70075 73162 frames 76249 ended 5 muted 1")
@@ -1521,6 +1523,8 @@ def effect_measurements(output):
              if line.startswith(("Null queue ", "Effect ", "Effects banks "))]
     require(found == expected, "Missing or inconsistent effect PCM checks")
     return {"banks": 6, "notes": notes, "absent_keys": absent, "se_settings": 5, "menu_clips": 75,
+            "reference_banks": 6, "reference_clips": notes, "reference_frames": reference_frames,
+            "reference_gain": 93,
             "dak_commands": 1723, "dak_keys": 198, "dak_dry_variants": 521, "dak_scaled_clips": 2605,
             "dak_stereo_frames": 24278940, "catalogue_extra": 71, "catalogue_extra_frames": 914424,
             "motion_45_completions": 5, "motion_45_frames": 159880,

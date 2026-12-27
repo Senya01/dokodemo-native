@@ -419,11 +419,52 @@ struct TitleEffectTests {
               "Finished voice did not return to the queue");
     }
 
+    // tools/room_bank_audio_reference.py reads the source ISO independently.
+    // Key order comes from room_notes_. The reference encodes little-endian
+    // metadata followed by mono PCM and the centered SE 3, volume 127 output.
+    struct BankReference {
+        std::array<core::Sha256,6> banks;
+        unsigned entries = 0;
+        std::uint64_t frames = 0;
+
+        void Add(const Key& key, const Effects::Note& note, const Voice& prepared) {
+            const std::uint32_t fields[]{key[0],key[1],key[2],note.rate,note.level,
+                                         static_cast<std::uint32_t>(note.samples.size())};
+            auto& hash = banks.at(key[0]);
+            hash.update(reinterpret_cast<const std::uint8_t*>(fields),sizeof(fields));
+            hash.update(reinterpret_cast<const std::uint8_t*>(note.samples.data()),
+                        note.samples.size() * sizeof(std::int16_t));
+            const auto& stereo = prepared.clip->samples;
+            hash.update(reinterpret_cast<const std::uint8_t*>(stereo.data()),
+                        stereo.size() * sizeof(std::int16_t));
+            frames += note.samples.size();
+            ++entries;
+        }
+
+        void Verify() const {
+            constexpr const char* expected[]{
+                "56ef9493b985d418dabdba9f261dd594488f90425a1726fc7c8cf6fb5800add6",
+                "afe06db2d743923bacc6e2dfbd27747c04a9e2ab766f733011ef8da50ef96284",
+                "f69b6f2b9b7cf9884855f514d612cbcaf48a56e3109c5ff3b22c70a4ce99294c",
+                "92bb002d415cfb10945ee81a3927e3bea3df68c6a56addc72f0733dd11dd1520",
+                "e42d7943c33be49db7a985fb02403ac533c8d16a885b98081a211a7c8cff16d9",
+                "cdf805318fdf9fd64de7feb79a557971141ed7d9075f6dd0acdde0d4964d21c1",
+            };
+            for (std::size_t index = 0; index < banks.size(); ++index) {
+                if (core::hex_digest(banks[index].digest()) != expected[index])
+                    throw std::runtime_error("Effect source reference mismatch in bank " + std::to_string(index));
+            }
+            std::cout << "Effect reference banks " << banks.size() << " dry " << entries
+                      << " stereo " << entries << " frames " << frames << " gain 93\n";
+        }
+    };
+
     static void Run(const std::filesystem::path& directory) {
         check(audio::Win32Player::UsesNullOutput() && !audio::Win32Player::DeviceCount(), "Null audio required");
         Effects effects(directory);
         effects.LoadRoomNotes();
         const auto motions = CheckMotions(effects,directory);
+        BankReference reference;
         std::array<unsigned,6> banks{};
         std::array<unsigned,6> samples{}, absent{};
         unsigned missing = 0, dry = 0, menu = 0;
@@ -454,6 +495,7 @@ struct TitleEffectTests {
                     request.volume = v;
                     check(effects.Prepare(request,voice) && !voice.character, "Wrong scaled effect route");
                     CheckPcm(*entry.second,voice,std::min(128u, setting * (v >> 2)));
+                    if (setting == 3 && v == 127) reference.Add(entry.first,*entry.second,voice);
                     frames += voice.clip->FrameCount();
                     ++dry;
                 }
@@ -474,6 +516,7 @@ struct TitleEffectTests {
         for (size_t i = 0; i < banks.size(); ++i)
             std::cout << "Effect bank " << i << " dry " << banks[i] << " samples " << samples[i]
                       << " absent " << absent[i] << '\n';
+        reference.Verify();
         bool invalid = false;
         try { effects.SetVolumeSetting(5); } catch (const std::out_of_range&) { invalid = true; }
         check(invalid && !effects.Play(-1) && !effects.Play(15) && !effects.Play({0,0,0,256,true}) &&

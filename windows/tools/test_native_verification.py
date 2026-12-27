@@ -2227,6 +2227,7 @@ Effect bank 2 dry 48 samples 594524 absent 0
 Effect bank 3 dry 47 samples 638344 absent 1
 Effect bank 4 dry 51 samples 649012 absent 0
 Effect bank 5 dry 36 samples 472740 absent 1
+Effect reference banks 6 dry 283 stereo 283 frames 3716288 gain 93
 Effect motion 4/5 completed 5 frames 159880
 Effect catalogue extra 71 frames 914424 zero_gain 27 zero_frames 268884
 Effect CComCap sequence 1 second 3925 stops 70075 73162 frames 76249 ended 5 muted 1
@@ -2238,6 +2239,8 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
                          (186970660, 4, 5))
         self.assertEqual((result["dak_keys"], result["dak_dry_variants"], result["dak_stereo_frames"]),
                          (198, 521, 24278940))
+        self.assertEqual((result["reference_banks"], result["reference_clips"], result["reference_frames"],
+                          result["reference_gain"]), (6, 283, 3716288, 93))
         self.assertEqual((result["motion_45_completions"], result["motion_45_frames"]), (5, 159880))
         self.assertEqual((result["catalogue_extra"], result["zero_gain_notes"], result["zero_gain_frames"]),
                          (71, 27, 268884))
@@ -2253,6 +2256,8 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
                               ("186970660", "186970658"), ("ended 4", "ended 3"), ("reused 1", "reused 0"),
                               ("menu 75", "menu 74"), ("scaled 14150", "scaled 283"),
                               ("dry 36 samples 472740", "dry 23 samples 382916"),
+                              ("reference banks 6", "reference banks 5"), ("dry 283", "dry 282"),
+                              ("stereo 283", "stereo 282"), ("3716288", "3716287"), ("gain 93", "gain 92"),
                               ("commands 1723", "commands 1719"), ("dry_variants 521", "dry_variants 517"),
                               ("scaled 2605", "scaled 2604"), ("24278940", "24278939"),
                               ("volume 80", "volume 100"), ("1280 1600", "1600 1280"),

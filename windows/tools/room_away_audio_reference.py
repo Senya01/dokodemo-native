@@ -37,10 +37,11 @@ def decode_blocks(data):
     raise ValueError("Missing end of delivery sample")
 
 
-def read_port(data, bank, commands):
+def read_port(data, bank, commands, *, catalogue=False, emit=print):
     play, gain, pan = ([field.get("value") for field in op["operands"]] for op in commands)
     port, program, key, velocity = play
-    require(velocity == 4096 and gain == [port, 0, 3200, None, None, None] and
+    levels = (3200, 3520, 3840) if catalogue else (3200,)
+    require(velocity == 4096 and gain[2] in levels and gain == [port, 0, gain[2], None, None, None] and
             pan == [port, 1, 0, None, None, None], "Unexpected delivery port controls")
     region, = (r for r in bank["regions"] if r["group"] == program and r["note_min"] <= key <= r["note_max"])
     wave = bank["waves"][region["wave_index"]]
@@ -52,9 +53,10 @@ def read_port(data, bank, commands):
     hz = round(wave["sample_rate"] * Decimal(2) ** pitch)
     left, right = region["volume_l"], region["volume_r"]
     level = left * gain[2] // 4096
-    require(0 < hz <= RATE and level > 0 and any(pcm), "Empty or invalid delivery note")
-    print(f"port {port} program {program} key {key} wave {wave['index']} Hz {hz} frames {len(pcm)} "
-          f"levels {left} {right} gain {level}")
+    require(0 < hz <= RATE and (level >= 0 if catalogue else level > 0) and any(pcm),
+            "Empty or invalid effect note")
+    emit(f"port {port} program {program} key {key} wave {wave['index']} Hz {hz} frames {len(pcm)} "
+         f"levels {left} {right} gain {level}")
     return port, level, hz, pcm
 
 
@@ -69,7 +71,7 @@ def resample(hz, pcm):
         yield pcm[i] + (padded[i + 1] - pcm[i]) * (position - i)
 
 
-def reference(data):
+def reference(data, *, emit=print):
     require(hashlib.sha256(data).hexdigest() == SOURCE, "Unexpected SE_SYS bank")
     # Only the ISO reader and structural SGXD disassembler are shared with packaging.
     bank = inspect_sgd(data)
@@ -77,7 +79,7 @@ def reference(data):
     commands = sequence["disassembly"]["commands"]
     require([c["operation"] for c in commands] == ["play_region_note", "control", "control"] * 2 + ["end"],
             "Expected simultaneous delivery notes without waits or loops")
-    ports = [read_port(data, bank, commands[i:i+3]) for i in (0, 3)]
+    ports = [read_port(data, bank, commands[i:i+3], emit=emit) for i in (0, 3)]
     require(ports[0][0] != ports[1][0] and ports[0][2] != ports[1][2], "Missing distinct delivery ports or pitches")
     level = sum(p[1] for p in ports)
     require(max(p[2] for p in ports) == RATE and 0 < level <= 4096, "Unexpected delivery mix format")
@@ -88,7 +90,7 @@ def reference(data):
     # The Windows bank quantizes the weighted mono signal before live SE gain.
     dry = [(x + y) // level for x, y in zip(a, b)]
     digest = hashlib.sha256(struct.pack(f"<{frames}h", *dry)).hexdigest()
-    print(f"dry Hz {RATE} frames {frames} level {level} sha256 {digest}")
+    emit(f"dry Hz {RATE} frames {frames} level {level} sha256 {digest}")
     stereo = struct.Struct("<hh")
     for setting in range(5):
         gain = (96 // 4) * setting
@@ -101,7 +103,8 @@ def reference(data):
             different[0] += v != (y // level) * scale // 4096
             different[1] += v != (x // level) * scale // 4096
         require(all(bool(n) == bool(setting) for n in different), "A delivery port made no audible PCM contribution")
-        print(f"SE {setting} gain {gain} changed_without_port {different[0]} {different[1]} sha256 {digest.hexdigest()}")
+        emit(f"SE {setting} gain {gain} changed_without_port {different[0]} {different[1]} sha256 {digest.hexdigest()}")
+    return dry, RATE, level
 
 
 if __name__ == "__main__":
