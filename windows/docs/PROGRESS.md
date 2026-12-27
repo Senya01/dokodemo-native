@@ -75,6 +75,12 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Animation curves
+
+The room renderer now uses both tangents of each type 15 interval for position, opacity, light colour, intensity, ambient light and texture movement. It holds a component until the next key when the outgoing tangent specifies a step. Packed movements, rotations and procedural noise use separate paths.
+
+`game-room-curves` checks the native sampler against an independent double-precision Hermite basis. The 72 bundles cover home, 54 travel backgrounds, three roof models and their auxiliaries, five effects and six actor banks. The checks include all 133,643 component values at keys and five interior samples per interval. They also compare 2,806 ambient samples with the actual scene lighting path. These numeric checks do not establish pixel identity with a handheld.
+
 ## Shared mesh edges
 
 `game-mesh-overlap` draws a square as two independently submitted triangles. It varies the diagonal, vertex winding, submission order, texture alpha and render target. Two placements test pixel centres and half pixels. Four more clip each side of the screen. Every layer is compared against a rectangular fill, including the depth surface, the other buffer, retained alpha and row padding.

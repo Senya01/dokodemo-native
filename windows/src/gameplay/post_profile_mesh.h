@@ -7,7 +7,10 @@
 #include <utility>
 #include <vector>
 
+namespace dokodemo::model { struct DakSection; }
 namespace dokodemo::gameplay {
+std::array<float,3> SampleRoomCurve(const model::DakSection& track,std::uint32_t time);
+
 struct PokepiTexture;
 class RoomShadows;
 struct RoomLight {

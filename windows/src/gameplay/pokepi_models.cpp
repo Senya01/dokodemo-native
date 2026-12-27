@@ -152,10 +152,7 @@ GameVector4 Slerp(GameVector4 a, GameVector4 b, float t) {
 GameVector4 KeyValue(const model::DakSection &s, size_t key) {
     const auto at = key * size_t(s.components);
     GameVector4 out{{0, 0, 0, 1}};
-    if (s.type == 1 && s.subtype == 15) {
-        for (unsigned j = 0; j < 3; ++j)
-            out[j] = FloatWord(s.keyWords.at(at + 1 + j));
-    } else if (s.type == 1) {
+    if (s.type == 1) {
         for (unsigned j = 0; j < 3; ++j) {
             const auto word = s.keyWords.at(at + 1 + j / 2);
             out[j] = float(uint16_t(word >> (16 * (j % 2)))) / 65535.0f;
@@ -336,18 +333,38 @@ std::vector<GameMatrix> WorldMatrices(const Actor &actor, const std::vector<Pose
     return matrices;
 }
 
-std::array<float,3> SampleCurve(const model::DakSection& track, size_t key, unsigned dims, uint32_t time) {
-    const auto i = key * size_t(track.components);
-    const auto next = i + size_t(track.components);
+} // namespace
+std::array<float,3> SampleRoomCurve(const model::DakSection& track,uint32_t time) {
+    Need(track.subtype==15 && (track.components==4 || track.components==10) &&
+         track.count>0 && track.keyWords.size()==size_t(track.components)*track.count,
+         "Invalid room curve");
+    // 8AE40 and 89120 select the last key whose time has arrived. Each key
+    // stores value, incoming tangent and outgoing tangent in separate groups.
+    const auto stride=size_t(track.components);
+    const unsigned dims=track.components==4 ? 1u : 3u;
     const auto& words=track.keyWords;
+    size_t i=0;
+    while(i+stride<words.size() && words[i+stride]<=time) i+=stride;
     std::array<float,3> value{};
-    for (unsigned c=0;c<dims;++c) value[c]=FloatWord(words.at(i+c+1));
-    if (key+1<size_t(track.count) && time>words.at(i) && !(dims==1 && words.at(i+3)==0x7fc00000)) {
-        const float t=float(time-words.at(i))/float(words.at(next)-words.at(i));
-        for (unsigned c=0;c<dims;++c) value[c]+=(FloatWord(words.at(next+c+1))-value[c])*t;
+    for(unsigned c=0;c<dims;++c) value[c]=FloatWord(words[i+1+c]);
+    const auto next=i+stride;
+    if(next==words.size() || time<=words[i]) return value;
+
+    // 88E0C / 88E80 use Hermite tangents already scaled to this interval.
+    // The hold marker applies to one component, including on 3D tracks.
+    const float t=float(time-words[i])/float(words[next]-words[i]);
+    const float t2=t*t,t3=t2*t;
+    for(unsigned c=0;c<dims;++c) {
+        const auto outgoing=words[i+1+2*dims+c];
+        if(outgoing==0x7fc00000) continue;
+        const float out=FloatWord(outgoing),in=FloatWord(words[next+1+dims+c]);
+        const float a=value[c],b=FloatWord(words[next+1+c]);
+        value[c]=((2*a-2*b+out+in)*t3+(-3*a+3*b-2*out-in)*t2)+out*t+a;
     }
     return value;
 }
+
+namespace {
 std::array<float,3> SampleTransformNoise(uint32_t time, uint32_t flags, float spacing,
                                          const std::array<float,3>& amplitude) {
     // BOOT 87BC8 seeds the vector sampler by source key index. Use the
@@ -434,42 +451,36 @@ void Animate(std::vector<Pose> &pose, const Motion &clip, uint32_t time, std::ar
             // BOOT 8A13C dispatches timed callbacks separately from pose tracks.
             if (!track.count || track.type == 0x40 || track.type == 0x41)
                 continue;
+            if (track.subtype==15) {
+                if (obj.targetNodeIndex<0 && track.type!=0xf1) continue;
+                const auto curve=SampleRoomCurve(track,time);
+                switch (track.type) {
+                case 1: {
+                    const auto offset=track.prefix.offset;
+                    const float scale=FloatWord(Word(clip.bytes,offset+12));
+                    for(unsigned axis=0;axis<3;++axis)
+                        p.position[axis]=FloatWord(Word(clip.bytes,offset+4*axis))+scale*curve[axis];
+                    break;
+                }
+                case 0x20: p.texture_offset_u=curve[0]; break;
+                case 0x21: p.texture_offset_v=curve[0]; break;
+                case 0x50: p.opacity=std::clamp(curve[0],0.f,1.f); break;
+                case 0x60: p.light_level=curve[0]; break;
+                case 0x61: p.light_color=curve; break;
+                case 0xf1:
+                    Need(obj.targetNodeIndex<0 && ambient,"Invalid ambient light binding");
+                    *ambient=curve;
+                    for(auto& c:*ambient) c=std::floor(c*255.f);
+                    break;
+                default: Need(false,"unsupported room curve");
+                }
+                continue;
+            }
+            if (obj.targetNodeIndex < 0) continue;
             const auto stride = size_t(track.components), count = size_t(track.count);
             size_t key = 0;
             while (key + 1 < count && track.keyWords.at((key + 1) * stride) <= time)
                 ++key;
-            if (obj.targetNodeIndex < 0) {
-                if (track.type == 0xf1) {
-                    *ambient=SampleCurve(track,key,3,time);
-                    for (auto& c : *ambient) c=std::floor(c*255.f);
-                }
-                continue;
-            }
-            if (track.type == 0x20 || track.type == 0x21) {
-                // BOOT 8A054/8A06C use the same curve for node+1F4/+1F0.
-                // 8D494/8D4A0 submit these as the texture U and V offsets.
-                Need(track.subtype == 15 && stride == 4, "unsupported texture offset curve");
-                auto& texture_offset = track.type==0x20 ? p.texture_offset_u : p.texture_offset_v;
-                const auto at = key * stride;
-                const auto& words = track.keyWords;
-                const float start = FloatWord(words.at(at+1));
-                texture_offset = start;
-                if (key+1 < count && time > words[at] && words.at(at+3) != 0x7fc00000) {
-                    const auto next = at + stride;
-                    const float end = FloatWord(words.at(next+1));
-                    const float out = FloatWord(words.at(at+3)), in = FloatWord(words.at(next+2));
-                    const float t = float(time-words[at]) / float(words[next]-words[at]);
-                    texture_offset += t * (out + t * (3.f*(end-start) - 2.f*out - in
-                                                   + t * (2.f*(start-end) + out + in)));
-                }
-                continue;
-            }
-            if (track.type == 0x50) {
-                p.opacity=std::clamp(SampleCurve(track,key,1,time)[0],0.f,1.f);
-                continue;
-            }
-            if (track.type == 0x60) { p.light_level=SampleCurve(track,key,1,time)[0]; continue; }
-            if (track.type == 0x61) { p.light_color=SampleCurve(track,key,3,time); continue; }
             if (track.type == 0x30) {
                 auto index = track.keyWords.at(key * stride + 1);
                 p.material = index == 255 ? -1 : int(index);

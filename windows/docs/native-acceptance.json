@@ -115,9 +115,10 @@
             "gfx-world",
             "room-tv"
           ],
-          "expect": "Render the home scene with changing TV light and both chest animations. Check visibility on entry and return. Test a known shadow on a depth plane and three moving poses per character. Verify visible traveller shadows, depth and frame stability in all 57 destination resources.",
+          "expect": "Render the home scene with changing TV light and both chest animations. Check visibility on entry and return. Test a known shadow on a depth plane and three moving poses per character. Verify visible traveller shadows, depth and frame stability in all 57 destination resources. Compare cubic light curves with the actual light inputs to the scene.",
           "tests": [
             "game-room-television",
+            "game-room-curves",
             "game-room-shadows",
             "game-destination-shadows",
             "game-room-chests",
@@ -134,6 +135,7 @@
           "expect": "All five actors load, select every activity row under matching conditions, execute its command, report readiness and accept a repeat. From each finish, turn in place or reach the conversation point on every scene variant without crossing an obstacle.",
           "tests": [
             "game-room-actor",
+            "game-room-curves",
             "game-toro-scene-jobs",
             "game-robo-scene-jobs",
             "game-usagi-scene-jobs",

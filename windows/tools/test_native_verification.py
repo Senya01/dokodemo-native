@@ -305,6 +305,31 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_motion_curves_bind_each_bank_and_hold_count(self):
+        rows = [
+            ("home", 1, 81, 684, 541, 21, 248, 56),
+            ("places", 54, 2433, 26994, 22375, 609, 10871, 2585),
+            ("roof", 6, 227, 2673, 2080, 3, 1385, 165),
+            ("effects", 5, 19, 128, 85, 3, 37, 0),
+        ]
+        for i, (n, k, active) in enumerate(((1512,16566,11539), (1663,17625,12117),
+                                           (1435,28314,23458), (1563,17676,11636), (2042,21606,14648))):
+            rows.append((f"actor-{i}", 1, n, k, k-3*n, 0, active, 0))
+        rows.append(("actor-5", 1, 143, 1377, 1008, 0, 977, 0))
+        name = "game-room-curves"
+        lines = [f"Curves {g} models {m} tracks {t} keys {k} spans {s} holds {h} "
+                 f"active {a} probes {s*5} lighting {l}" for g,m,t,k,s,h,a,l in rows]
+        log = "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["intermediate_samples"], result["ambient_samples"], result["held_values"]),
+                         (516155, 2806, 636))
+        for source in ("models 54", "tracks 1512", "keys 2673", "holds 21", "active 977",
+                       "probes 60150", "lighting 2585", "actor-3", lines[-1]):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(source, "", 1))
+        with self.assertRaises(ValueError):
+            measurements(name, log+"\n"+lines[0])
+
     def test_mesh_overlap_binds_every_clipped_area_and_layer(self):
         sizes = (1179648, 1179648, 940032, 571392, 645120, 423936)
         rows = [f"Mesh overlap region {i} pixels {n}" for i, n in enumerate(sizes)]

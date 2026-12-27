@@ -1013,6 +1013,31 @@ def measurements(name, output):
         return destination_shadow_measurements(output)
     if name == "game-destination-objects":
         return destination_object_measurements(output)
+    if name == "game-room-curves":
+        # Separate counts from the packaged motion tables. Count components
+        # of vector keys and intervals individually, including a held axis.
+        expected = (
+            ("home", 1, 81, 684, 541, 21, 248, 56),
+            ("places", 54, 2433, 26994, 22375, 609, 10871, 2585),
+            ("roof", 6, 227, 2673, 2080, 3, 1385, 165),
+            ("effects", 5, 19, 128, 85, 3, 37, 0),
+            ("actor-0", 1, 1512, 16566, 12030, 0, 11539, 0),
+            ("actor-1", 1, 1663, 17625, 12636, 0, 12117, 0),
+            ("actor-2", 1, 1435, 28314, 24009, 0, 23458, 0),
+            ("actor-3", 1, 1563, 17676, 12987, 0, 11636, 0),
+            ("actor-4", 1, 2042, 21606, 15480, 0, 14648, 0),
+            ("actor-5", 1, 143, 1377, 1008, 0, 977, 0),
+        )
+        records = [line for line in output.splitlines() if line.startswith("Curves ")]
+        require(len(records) == len(expected), "Missing or duplicate motion groups")
+        for record, (group, models, tracks, keys, spans, steps, active, light) in zip(records, expected):
+            require(record == (f"Curves {group} models {models} tracks {tracks} keys {keys} spans {spans} "
+                               f"holds {steps} active {active} probes {5*spans} lighting {light}"),
+                    f"Incomplete motion samples for {group}")
+        counts = dict(zip(("models", "tracks", "key_values", "intervals", "held_values",
+                           "changing_values", "ambient_samples"), map(sum, tuple(zip(*expected))[1:])))
+        counts["intermediate_samples"] = 5 * counts["intervals"]
+        return counts
     if name == "game-mesh-overlap":
         rows = [line for line in output.splitlines() if line.startswith("Mesh overlap ")]
         # Two buffers, nine opacities, two diagonals, four winding pairs and two submission orders.

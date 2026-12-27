@@ -37,6 +37,7 @@
 #include <fstream>
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <memory>
@@ -2078,8 +2079,11 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_destination_objects_test.inc"
 #include "room_travel_shadow_test.inc"
 #include "room_destination_sign_test.inc"
+#include "room_curve_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==3 && std::string_view(argv[2])=="--room-curves")
+        return curve_checks::Verify(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--destination-signs")
         return travel_signs::Verify(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--destination-shadows")
