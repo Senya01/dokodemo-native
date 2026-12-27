@@ -362,6 +362,17 @@
     "metric": "card_frames",
     "minimum": 4
   },
+  "GAME64": {
+    "title": "Send a staged record",
+    "scope": "The two-player Windows protocol sends an offer and retries a blocked send without publishing a change. The test checks both legacy and extended exchanges.",
+    "source": "src/gameplay/room_record_exchange.cpp",
+    "function": "RoomRecordExchange::Poll",
+    "expression": "if (sending_==Phase::primary && channel_->Send(offer_)) sending_=next;",
+    "test": "game-record-stage",
+    "program": "post-profile-tests.exe",
+    "metric": "legacy",
+    "minimum": 1
+  },
   "GAME67": {
     "title": "Open a gift viewer",
     "scope": "Show a gift from the live slot, then return to the exchange. This covers both seat positions for five actors and two nonzero receipt slots.",
