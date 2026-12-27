@@ -240,5 +240,16 @@
     "program": "post-profile-tests.exe",
     "metric": "boards",
     "minimum": 2
+  },
+  "GAME80": {
+    "title": "Toggle the tracking camera",
+    "scope": "After a departure the next two residents can follow their partner with the shoulder button. The first resident keeps the original view. The camera test compares rendered frames and the return to wide view.",
+    "source": "src/gameplay/post_profile.cpp",
+    "function": "SetFollow",
+    "expression": "mode = active ? Mode::following : Mode::wide;",
+    "test": "game-toro-ending",
+    "program": "post-profile-tests.exe",
+    "metric": "follow_views",
+    "minimum": 2
   }
 }

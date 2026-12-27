@@ -558,7 +558,7 @@
 <g data-layer="test" data-status="passed"><title>retail_savedata_envelope · passed</title><rect x="683" y="768" width="9" height="9" fill="#39b873"/></g>
 <g data-layer="test" data-status="passed"><title>room_input_gate · passed</title><rect x="694" y="768" width="9" height="9" fill="#39b873"/></g>
 <g data-layer="test" data-status="passed"><title>room_word_reading · passed</title><rect x="705" y="768" width="9" height="9" fill="#39b873"/></g>
-<text x="14" y="839" font-size="15" fill="#edf3f8">Code links · 232/253 IDs · 22/66 GAME controllers tested</text>
+<text x="14" y="839" font-size="15" fill="#edf3f8">Code links · 233/253 IDs · 23/66 GAME controllers tested</text>
 <rect x="14" y="849" width="9" height="9" fill="#39b873"/>
 <text x="28" y="857" font-size="11" fill="#edf3f8">Tested controller</text>
 <rect x="232" y="849" width="9" height="9" fill="#efbe60"/>
@@ -762,7 +762,7 @@
 <g data-layer="dispatch" data-status="present"><title>0xF0</title><rect x="465" y="900" width="8" height="8" fill="#efbe60"/></g>
 <rect x="620" y="866" width="294" height="94" fill="#1b242c"/>
 <text x="628" y="883" font-size="12" fill="#edf3f8">GAME selectors</text>
-<text x="906" y="883" font-size="11" fill="#a9bdce" text-anchor="end">45/66</text>
+<text x="906" y="883" font-size="11" fill="#a9bdce" text-anchor="end">46/66</text>
 <g data-layer="dispatch" data-status="absent"><title>GAME0</title><rect x="628" y="890" width="8" height="8" fill="#738292"/></g>
 <g data-layer="dispatch" data-status="present"><title>GAME3</title><rect x="638" y="890" width="8" height="8" fill="#efbe60"/></g>
 <g data-layer="dispatch" data-status="present"><title>GAME6</title><rect x="648" y="890" width="8" height="8" fill="#efbe60"/></g>
@@ -828,7 +828,7 @@
 <g data-layer="dispatch" data-status="tested"><title>GAME77 · Move the turn marker</title><rect x="708" y="910" width="8" height="8" fill="#39b873"/></g>
 <g data-layer="dispatch" data-status="absent"><title>GAME78</title><rect x="718" y="910" width="8" height="8" fill="#738292"/></g>
 <g data-layer="dispatch" data-status="tested"><title>GAME79 · Mark the local player</title><rect x="728" y="910" width="8" height="8" fill="#39b873"/></g>
-<g data-layer="dispatch" data-status="absent"><title>GAME80</title><rect x="738" y="910" width="8" height="8" fill="#738292"/></g>
+<g data-layer="dispatch" data-status="tested"><title>GAME80 · Toggle the tracking camera</title><rect x="738" y="910" width="8" height="8" fill="#39b873"/></g>
 <rect x="14" y="969" width="218" height="70" fill="#1b242c"/>
 <text x="22" y="986" font-size="12" fill="#edf3f8">dokodemo-core / core</text>
 <text x="224" y="986" font-size="11" fill="#a9bdce" text-anchor="end">1</text>
