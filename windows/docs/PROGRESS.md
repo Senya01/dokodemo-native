@@ -81,6 +81,12 @@ The Full column exercises 439 accepted lessons and one cancellation for each com
 
 When the table is full, the script reserves a row before opening the keyboard. Cancelling clears that reservation. The next lesson reuses the vacancy. These tests use private in-memory tables and leave player saves untouched.
 
+## Multi-kana conversion
+
+`game-word-long-stems` derives 29,177 distinct readings of three to eight characters from the three word banks. It compares all 108,357 candidates in order with the original 98B8C lookup in an empty session. The digest includes the input key, list length, reading, spelling and both grammatical classes. Only the digest and a reader for the player's own dictionary ship with the test.
+
+The first analysis ranks paths with two phrases of lookahead, retaining the best spelling for a boundary and outgoing class. The next pass tries the winning head with a literal ending. Full enumeration keeps 48 pending grammatical endings and respects the 100-result ceiling. Compound words and words absent from those banks can still follow other paths. Selections made earlier in a session are checked separately.
+
 ## Every one-key and two-key reading
 
 `game-word-phonetic-input` compares the original converter's complete ordered output with the native result for all 81 hiragana keys, their 6,561 ordered pairs and 81 readings ending in the prolonged sound mark. These 6,723 cold queries yield 34,640 candidates. The comparison includes the two grammatical classes and the original 100-result limit. The keyboard test moves to the hundredth candidate, accepts it, saves and reloads the history, then selects the same word at the head of the new list.

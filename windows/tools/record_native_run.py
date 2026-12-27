@@ -1060,6 +1060,11 @@ def measurements(name, output):
         ]
         require(rows == expected, "Missing or inconsistent mixed keyboard lists")
         return {"queries": 13608 + 13527, "candidates": 19572 + 20482}
+    if name == "game-word-long-stems":
+        records = [s for s in output.splitlines() if s.startswith("Long stems ")]
+        require(records == ["Long stems lists=29177 candidates=108357 sha256=22c4c06be661ad29f720eb1c56b2d5d1d407817559d304b3f2961ff35bf88a9a"],
+                "Missing or inconsistent long-stem output")
+        return {"queries": 29177, "candidates": 108357}
     if name == "game-word-phonetic-input":
         rows = [s for s in output.splitlines() if s.startswith("Kana ")]
         expected = [

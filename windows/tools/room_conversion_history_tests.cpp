@@ -83,8 +83,10 @@ void learn(const RoomWordConversion& cold, unsigned index, unsigned alternative,
 
 #include "room_long_history_test.inc"
 #include "room_keyboard_spans_test.inc"
+#include "room_grammar_test.inc"
 
 int main(int argc, char** argv) try {
+    if(argc==3 && Text(argv[2])=="--stems") return grammar_test::Stems(argv[1]);
     if(argc==3 && Text(argv[2])=="--spans") return keyboard_spans::Run(argv[1]);
     if(argc==3 && Text(argv[2])=="--mixed") return keyboard_spans::Mixed(argv[1]);
     if(argc==3 && Text(argv[2])=="--phonetic") return keyboard_spans::Phonetic(argv[1]);

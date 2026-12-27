@@ -330,99 +330,259 @@ const RoomWordConversion::Stem* RoomWordConversion::Lexicon::FirstBase(
     return best;
 }
 
-RoomWordConversion::Candidate RoomWordConversion::Lexicon::InitialKana(std::string_view key) const {
-    if(const auto* head=FirstBase(key)) return head->form;
-    const auto* suffix=Suffix(key,raw_right);
-    return {std::string(key),std::string(key),raw_left,suffix?suffix->right_pos:raw_right};
-}
+// BOOT A14D8 chooses the first conversion with a two-phrase lookahead.
+// This pass and the later enumeration use different limits and tie rules.
+struct RoomWordConversion::Lexicon::KanaSearch {
+    static constexpr std::size_t limit=8;
+    const Lexicon& dict;
+    const std::string_view text;
+    const std::size_t length;
 
-void RoomWordConversion::Lexicon::FirstPair(std::string_view reading,std::vector<Candidate>& forms) const {
-    const auto head=reading.substr(0,2),tail=reading.substr(2);
-    const std::string raw(reading);
-    const auto* whole=FirstBase(reading);
-    const auto* prefix=FirstBase(head,tail);
-    if(whole && (!prefix || whole->grade>=prefix->grade)) {
-        forms.push_back(whole->form);
-        return;
-    }
-    if(prefix) {
-        const auto* suffix=Suffix(tail,prefix->form.right_pos);
-        forms.push_back({raw,prefix->form.written+suffix->written,prefix->form.left_pos,suffix->right_pos});
-        return;
-    }
+    KanaSearch(const Lexicon& lexicon,std::string_view reading)
+        : dict(lexicon),text(reading),length(reading.size()/2) {}
 
-    // A path reaching the end without a terminal connection still takes
-    // precedence over splitting the reading into two independent words.
-    bool spans=Suffix(reading,raw_right,false)!=nullptr;
-    const Candidate* ending=Suffix(reading,raw_right);
-    for(const auto& item:Entries(reading))
-        if(item.IsBase() && Allows(item.form.left_pos,initial_class)) spans=true;
-    unsigned slots=0;
-    for(const auto& item:Entries(head)) {
-        const auto& form=item.form;
-        if(item.IsSuffix() && Allows(form.left_pos,raw_right)) {
-            if(!ending) ending=Suffix(tail,form.right_pos);
-            if(Suffix(tail,form.right_pos,false)) spans=true;
+    struct Phrase {
+        Candidate form;
+        int grade;
+        std::size_t Size() const { return form.reading.size()/2; }
+    };
+    struct Path {
+        std::optional<Phrase> head;
+        Phrase last;
+        int Score() const { return last.grade-100+(head ? head->grade-100 : 0); }
+        const Phrase& First() const { return head ? *head : last; }
+    };
+    using Bucket=std::vector<Path>;
+    std::array<Bucket,limit+1> paths;
+
+    std::string_view Slice(std::size_t i,std::size_t j) const {
+        return text.substr(2*i,2*(j-i));
+    }
+    Phrase Literal(std::size_t i,std::size_t j) const {
+        const std::string raw(Slice(i,j));
+        return {{raw,raw,dict.raw_left,dict.raw_right},-100*static_cast<int>(j-i)};
+    }
+    bool Terminal(const Path& path) const {
+        return dict.Allows(dict.terminal_class,path.last.form.right_pos);
+    }
+    const Path* Leading() const {
+        for(auto i=length;i>0;--i)
+            if(!paths[i].empty()) return &paths[i].front();
+        return nullptr;
+    }
+    // A2C64 keeps the best analysis per end position and outgoing class.
+    // On a tied score a longer final phrase can take over the same slot.
+    void Put(std::size_t end,Path entry) {
+        const auto bytes=entry.last.form.written.size()+(entry.head ? entry.head->form.written.size() : 0);
+        if(bytes>RoomWordHistory::field_bytes) return;
+        auto& list=paths[end];
+        const auto same=std::find_if(list.begin(),list.end(),[&](const auto& prev) {
+            return prev.last.form.right_pos==entry.last.form.right_pos;
+        });
+        if(same!=list.end()) {
+            if(same->Score()==entry.Score()) {
+                if(entry.last.Size()>same->last.Size()) *same=std::move(entry);
+                return;
+            }
+            if(same->Score()>entry.Score()) return;
+            list.erase(same);
         }
-        if(item.IsBase() && Allows(form.left_pos,initial_class) && ++slots<=5 &&
-           Suffix(tail,form.right_pos,false)) spans=true;
+        const auto where=std::upper_bound(list.begin(),list.end(),entry.Score(),
+            [](int score,const Path& prev){ return score>prev.Score(); });
+        list.insert(where,std::move(entry));
     }
-    if(spans) {
-        forms.push_back({raw,raw,raw_left,ending?ending->right_pos:raw_right});
-        return;
-    }
-    const auto first=InitialKana(head);
-    if(first.left_pos==raw_left && first.right_pos==raw_right) {
-        if(const auto* suffix=Suffix(tail,raw_right)) {
-            forms.push_back({raw,raw,raw_left,suffix->right_pos});
-            return;
-        }
-    }
-    forms.push_back({raw,first.written+InitialKana(tail).written,first.left_pos,first.right_pos});
-    if(!Suffix(tail,first.right_pos,false))
-        forms.push_back({raw,first.written+std::string(tail),first.left_pos,first.right_pos});
-}
-
-std::vector<RoomWordConversion::Candidate> RoomWordConversion::Lexicon::ShortKanaForms(
-        std::string_view reading) const {
-    std::vector<Candidate> forms;
-    const std::string raw(reading);
-    const bool pair=reading.size()==4;
-    if(pair) FirstPair(reading,forms);
-    else forms.push_back(InitialKana(reading));
-
-    // The full enumeration keeps the bank order on ties. In a join the
-    // suffix is the outer loop, so competing endings can share a spelling
-    // while offering different outgoing classes to a future selection.
-    std::vector<Stem> ranked;
-    for(const auto& item:Entries(reading))
-        if(!item.IsSuffix() && Allows(item.form.left_pos,initial_class) &&
-           Allows(terminal_class,item.form.right_pos)) ranked.push_back(item);
-    const auto head=reading.substr(0,2),tail=reading.substr(2);
-    if(pair) {
-        for(const auto& ending:Entries(tail)) {
-            const auto& suffix=ending.form;
-            if(!ending.IsSuffix() || !Allows(terminal_class,suffix.right_pos)) continue;
-            for(const auto& item:Entries(head)) {
-                const auto& root=item.form;
-                if(!item.IsBase() || !Allows(root.left_pos,initial_class) ||
-                   !Allows(suffix.left_pos,root.right_pos)) continue;
-                ranked.push_back({{raw,root.written+suffix.written,root.left_pos,suffix.right_pos},
-                                  item.grade+unsigned(ending.grade!=0)});
+    void Bases(std::size_t start,const std::optional<Phrase>& head) {
+        for(std::size_t end=start+1;end<=length;++end) {
+            unsigned slots=0;
+            for(const auto& item:dict.Entries(Slice(start,end))) {
+                if(!item.IsBase() || !dict.Allows(item.form.left_pos,dict.initial_class)) continue;
+                Put(end,{head,{item.form,static_cast<int>(item.grade)}});
+                if(++slots==5) break;
             }
         }
     }
-    std::stable_sort(ranked.begin(),ranked.end(),[](const Stem& a,const Stem& b) {
-        return a.grade>b.grade;
-    });
-    for(auto& row:ranked) forms.push_back(std::move(row.form));
-    if(pair)
-        if(const auto* suffix=Suffix(tail,raw_right))
-            forms.push_back({raw,Katakana(head)+std::string(tail),raw_left,suffix->right_pos});
-    forms.push_back({raw,raw,raw_left,raw_right});
-    forms.push_back({raw,Katakana(raw),raw_left,raw_right});
-    return forms;
-}
+    void Suffixes() {
+        for(std::size_t i=0;i<length;++i) {
+            for(const auto& path:paths[i]) {
+                for(std::size_t j=i+1;j<=length;++j) {
+                    for(const auto& item:dict.Entries(Slice(i,j))) {
+                        const auto& suffix=item.form;
+                        if(!item.IsSuffix() || !dict.Allows(suffix.left_pos,path.last.form.right_pos))
+                            continue;
+                        auto next=path;
+                        next.last.form.reading+=suffix.reading;
+                        next.last.form.written+=suffix.written;
+                        next.last.form.right_pos=suffix.right_pos;
+                        Put(j,std::move(next));
+                    }
+                }
+            }
+        }
+    }
+    // A2360 starts one search per boundary. A3A18 extends an unknown
+    // reading by one glyph at a time when no complete path is available.
+    void Extend() {
+        for(std::size_t width=1;width<=length+1;++width) {
+            if(const auto* leading=Leading(); leading && leading->head) return;
+            if(width==1 && !paths[length].empty()) return;
+            for(auto i=length-1;i>0;--i) {
+                for(const auto& path:paths[i]) {
+                    if(!Terminal(path)) continue;
+                    if(!path.head) Bases(i,path.last);
+                    break;
+                }
+            }
+            Suffixes();
+            if(width>length || !paths[length].empty()) return;
+            if(const auto* leading=Leading(); leading && leading->head) return;
+            for(auto i=length-width;i>0;--i)
+                for(const auto& path:paths[i])
+                    if(!path.head && path.last.grade>=0 && Terminal(path))
+                        Put(i+width,{path.last,Literal(i,i+width)});
+            if(paths[length].empty()) Put(width,{{},Literal(0,width)});
+            Suffixes();
+        }
+    }
+    Candidate First(std::vector<Candidate>* alternatives) {
+        if(!Leading()) {
+            Put(0,{{},Literal(0,0)});
+            Bases(0,{});
+            Suffixes();
+        }
+        Extend();
+        const auto* leading=Leading();
+        if(!leading) return Literal(0,length).form;
+        if(alternatives && leading->head) {
+            // A0B94 retains the highest scoring head with a literal tail,
+            // even if another path wins after the terminal check.
+            auto form=leading->head->form;
+            form.written+=text.substr(form.reading.size());
+            form.reading=text;
+            alternatives->push_back(std::move(form));
+        }
+        for(const auto& path:paths[length]) {
+            if(!Terminal(path)) continue;
+            auto form=path.First().form;
+            if(path.head) form.written+=path.last.form.written;
+            form.reading=text;
+            return form;
+        }
+        if(!leading->head) return Literal(0,length).form;
+
+        // A16AC consumes the head and carries the compatible leading
+        // continuations forward. Each step consumes at least one glyph.
+        const auto split=leading->head->Size();
+        if(!split || split>=length) return Literal(0,length).form;
+        KanaSearch tail(dict,text.substr(2*split));
+        bool same=true;
+        for(auto j=length;j>0 && same;--j) {
+            for(const auto& path:paths[j]) {
+                if(!path.head) continue;
+                if(path.head->Size()!=split) { same=false; break; }
+                tail.Put(path.last.Size(),{{},path.last});
+            }
+        }
+        auto form=leading->head->form;
+        form.written+=tail.First(nullptr).written;
+        if(form.written.size()>RoomWordHistory::field_bytes) return Literal(0,length).form;
+        form.reading=text;
+        return form;
+    }
+
+    struct Ending {
+        std::size_t end,base;
+        unsigned left,right,grade;
+    };
+    // A4680 grows the endings in a 48-entry queue. Eviction changes
+    // which boundary the next ordinal selects (A501C).
+    std::vector<Ending> Endings() const {
+        std::vector<Ending> queue;
+        queue.reserve(49);
+        for(auto i=length;i>0;--i) queue.push_back({i,i,0,0,0});
+        for(std::size_t ordinal=0;ordinal+1<length;++ordinal) {
+            std::size_t at=queue.size();
+            for(std::size_t n=0;n<=ordinal && at;++n) {
+                const auto group=queue[at-1].end;
+                do { --at; } while(at && queue[at-1].end==group);
+            }
+            if(!at) break;
+            const auto start=queue[at].end;
+            for(auto end=start+1;end<=length;++end) {
+                for(auto i=at;i<queue.size() && queue[i].end==start;++i) {
+                    const auto path=queue[i];
+                    for(const auto& part:dict.Entries(Slice(start,end))) {
+                        const auto& f=part.form;
+                        if(!part.IsSuffix() || (path.right && !dict.Allows(f.left_pos,path.right))) continue;
+                        const Ending next{end,path.base,path.left ? path.left : f.left_pos,
+                                          f.right_pos,path.grade+part.grade};
+                        const auto same=std::find_if(queue.begin(),queue.end(),[&](const Ending& old) {
+                            return next.end==old.end && next.base==old.base &&
+                                   next.left==old.left && next.right==old.right;
+                        });
+                        if(same!=queue.end()) {
+                            if(same->grade>=next.grade) continue;
+                            queue.erase(same);
+                        } else {
+                            ++at;
+                            ++i;
+                        }
+                        auto pos=std::upper_bound(queue.begin(),queue.end(),next,
+                            [](const Ending& a,const Ending& b) {
+                                return a.end!=b.end ? a.end>b.end : a.grade>b.grade;
+                            });
+                        queue.insert(pos,next);
+                        if(queue.size()>48) queue.pop_back();
+                        if(i>=queue.size()) break;
+                    }
+                }
+            }
+        }
+        queue.erase(std::remove_if(queue.begin(),queue.end(),[&](const Ending& e) {
+            return e.end!=length || (e.right && !dict.Allows(dict.terminal_class,e.right));
+        }),queue.end());
+        return queue;
+    }
+    std::vector<Candidate> Forms() {
+        std::vector<Candidate> forms;
+        auto initial=First(&forms);
+        forms.insert(forms.begin(),std::move(initial));
+        auto endings=Endings();
+        std::vector<Stem> ranked;
+        const std::string raw(text);
+        // Keep the dictionary ordering of equal grades. Each ending is
+        // tried against all compatible heads, in the order of the queue.
+        for(const auto& ending:endings) {
+            for(const auto& item:dict.Entries(text.substr(0,2*ending.base))) {
+                if(item.IsSuffix() || !dict.Allows(item.form.left_pos,dict.initial_class)) continue;
+                if(!ending.left) {
+                    if(dict.Allows(dict.terminal_class,item.form.right_pos)) ranked.push_back(item);
+                    continue;
+                }
+                if(!item.IsBase() || !dict.Allows(ending.left,item.form.right_pos)) continue;
+                auto form=item.form;
+                form.written+=text.substr(2*ending.base);
+                if(form.written.size()>RoomWordHistory::field_bytes) continue;
+                form.reading=raw;
+                form.right_pos=ending.right;
+                ranked.push_back({std::move(form),item.grade});
+            }
+        }
+        std::stable_sort(ranked.begin(),ranked.end(),[](const auto& a,const auto& b) {
+            return a.grade>b.grade;
+        });
+        for(auto& row:ranked) forms.push_back(std::move(row.form));
+        std::stable_sort(endings.begin(),endings.end(),[](const auto& a,const auto& b) {
+            return a.base<b.base;
+        });
+        for(const auto& ending:endings)
+            if(ending.left && dict.Allows(ending.left,dict.raw_right))
+                forms.push_back({raw,Katakana(text.substr(0,2*ending.base))+raw.substr(2*ending.base),
+                                 dict.raw_left,ending.right});
+        forms.push_back({raw,raw,dict.raw_left,dict.raw_right});
+        forms.push_back({raw,Katakana(raw),dict.raw_left,dict.raw_right});
+        return forms;
+    }
+};
 
 std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::LookupMixed(
         std::string_view query) const {
@@ -518,90 +678,13 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
 
 std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::LookupKana(
         std::string_view query) const {
-    constexpr unsigned max_units=8;
-    if(lexicon_.stems.empty() || query.size()>2*max_units || !IsKanaReading(query)) return std::nullopt;
+    if(lexicon_.stems.empty() || query.size()>2*Lexicon::KanaSearch::limit || !IsKanaReading(query))
+        return std::nullopt;
     std::vector<Candidate> predictions;
     for(const auto& row:lexicon_.predictions)
         if(row.reading.compare(0,query.size(),query)==0) predictions.push_back(row);
-    if(query.size()<=4) {
-        auto choices=history_.Compose(query,predictions,lexicon_.ShortKanaForms(query));
-        if(choices.size()>100) choices.resize(100);
-        return choices;
-    }
-
-    struct Path {
-        std::string written;
-        unsigned first_class=0, parts=0, grade=0, clause_breaks=0;
-    };
-    const auto better=[](const Path& a,const Path& b) {
-        if(a.clause_breaks!=b.clause_breaks) return a.clause_breaks<b.clause_breaks;
-        if(a.parts!=b.parts) return a.parts<b.parts;
-        return a.grade>b.grade;
-    };
-    // Keep a bounded set for each position and outgoing class. Subsequent
-    // connections depend on that class, so one busy class cannot crowd out
-    // every path that could legally finish the reading.
-    const auto keep_best=[&](std::vector<Path>& paths,Path candidate,std::size_t limit) {
-        const auto same=std::find_if(paths.begin(),paths.end(),[&](const Path& path) {
-            return path.written==candidate.written && path.first_class==candidate.first_class;
-        });
-        if(same!=paths.end()) {
-            if(!better(candidate,*same)) return;
-            paths.erase(same);
-        }
-        const auto where=std::upper_bound(paths.begin(),paths.end(),candidate,better);
-        if(std::size_t(where-paths.begin())>=limit) return;
-        paths.insert(where,std::move(candidate));
-        if(paths.size()>limit) paths.pop_back();
-    };
-    const std::size_t count=query.size()/2;
-    std::array<std::map<unsigned,std::vector<Path>>,max_units+1> ending_at;
-    ending_at[0][lexicon_.initial_class].emplace_back();
-    std::vector<Candidate> forms;
-    for(std::size_t start=0;start<count;++start) {
-        for(std::size_t end=start+1;end<=count;++end) {
-            const auto group=lexicon_.stems.find(query.substr(start*2,(end-start)*2));
-            if(group==lexicon_.stems.end()) continue;
-            for(const auto& stem:group->second) {
-                const auto& form=stem.form;
-                if(end==count && !lexicon_.Allows(lexicon_.terminal_class,form.right_pos)) continue;
-                for(const auto& [previous,paths]:ending_at[start]) {
-                    const bool direct=lexicon_.Allows(form.left_pos,previous);
-                    if(!direct && (!lexicon_.Allows(lexicon_.terminal_class,previous) ||
-                                   !lexicon_.Allows(form.left_pos,lexicon_.initial_class))) continue;
-                    for(const auto& path:paths) {
-                        const auto length=path.written.size()+form.written.size();
-                        if(length>RoomWordHistory::field_bytes) continue;
-                        const unsigned first=start ? path.first_class : form.left_pos;
-                        keep_best(ending_at[end][form.right_pos],
-                                  {path.written+form.written,first,path.parts+1,path.grade+stem.grade,
-                                   path.clause_breaks+unsigned(!direct)},16);
-                    }
-                }
-            }
-        }
-    }
-    struct RankedForm {
-        Path path;
-        unsigned last;
-    };
-    std::vector<RankedForm> final;
-    for(auto& [last,paths]:ending_at[count])
-        for(auto& path:paths) final.push_back({std::move(path),last});
-    std::stable_sort(final.begin(),final.end(),[&](const RankedForm& a,const RankedForm& b) {
-        return better(a.path,b.path);
-    });
-    for(auto& entry:final) {
-        if(forms.size()==62) break;
-        if(std::none_of(forms.begin(),forms.end(),[&](const Candidate& form) {
-            return form.written==entry.path.written;
-        })) forms.push_back({std::string(query),std::move(entry.path.written),entry.path.first_class,entry.last});
-    }
-    forms.push_back({std::string(query),std::string(query),lexicon_.raw_left,lexicon_.raw_right});
-    forms.push_back({std::string(query),Katakana(query),lexicon_.raw_left,lexicon_.raw_right});
-
-    auto choices=history_.Compose(query,predictions,forms);
-    if(choices.size()>64) choices.resize(64);
+    auto choices=history_.Compose(query,predictions,Lexicon::KanaSearch(lexicon_,query).Forms());
+    if(choices.size()>100) choices.resize(100);
     return choices;
 }
 

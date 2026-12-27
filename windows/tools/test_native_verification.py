@@ -361,6 +361,15 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(fragment, "000", 1))
 
+    def test_long_stems_require_the_complete_ordered_list_digest(self):
+        name = "game-word-long-stems"
+        row = "Long stems lists=29177 candidates=108357 sha256=22c4c06be661ad29f720eb1c56b2d5d1d407817559d304b3f2961ff35bf88a9a"
+        self.assertEqual(measurements(name, row), {"queries": 29177, "candidates": 108357})
+        for bad in ("", row + "\n" + row, row[:-1], row.replace("29177", "29176"),
+                    row.replace("108357", "108356"), row.replace("22c4", "0000")):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_long_history_requires_all_pages_and_native_confirmations(self):
         rows = ["Input ABC 2 cancel 1 committed 1 prefix 1 restored 1 ink 98 98",
                 "Input mixed 2 options 2 cancel 1 committed 1 prefix 1 restored 1 ink 107 103",
