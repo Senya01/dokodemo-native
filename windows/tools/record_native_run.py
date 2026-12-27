@@ -2507,8 +2507,12 @@ def dialogue_measurements(name, output):
                     moves += answers
                     entries += editor
                     replies += bool(reply)
+                require(next(lines, "") == (
+                    "Toro endings changed 4 revisits 40 initial 4 answers 120 cancel 4 retry 4 returned 48"),
+                    f"Incomplete repeat speech checks in {name}")
                 extra = {"chain_rounds": len(rounds), "chain_answers": moves, "chain_editors": entries,
-                         "chain_replies": replies}
+                         "chain_replies": replies, "ending_choices": 4, "ending_revisits": 40,
+                         "ending_resets": 4, "ending_answers": 120, "ending_returns": 48}
             elif actor == 1:
                 require(next(lines, "") == (
                     "Robo news returned 248 selected 246 stories 63 phrases 216 previous 124 fallback 2"),

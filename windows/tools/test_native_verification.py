@@ -3676,8 +3676,14 @@ class DialogueTests(unittest.TestCase):
                 games = [f"Local chain {mode} answers {count} editor {int(count>2)} opening {int(count>2)} "
                          f"reply {reply} outcome {site} restored 1 returned 1"
                          for mode, count, reply, site in rounds]
-                log = "\n".join([*games, log])
-                expected.update(chain_rounds=9, chain_answers=75, chain_editors=8, chain_replies=2)
+                endings = "Toro endings changed 4 revisits 40 initial 4 answers 120 cancel 4 retry 4 returned 48"
+                log = "\n".join([*games, endings, log])
+                expected.update(chain_rounds=9, chain_answers=75, chain_editors=8, chain_replies=2,
+                                ending_choices=4, ending_revisits=40, ending_resets=4, ending_answers=120,
+                                ending_returns=48)
+                self.reject_changes(name, log, (endings, ""), ("revisits 40", "revisits 39"),
+                                    ("answers 120", "answers 119"), ("initial 4", "initial 3"),
+                                    ("returned 48", "returned 47"), ("retry 4", "retry 3"))
                 self.reject_changes(name, log, (games[1], games[2]), ("reply 164", "reply 163"),
                                     ("outcome 891a4", "outcome 88cee"), ("restored 1", "restored 0"),
                                     ("editor 0", "editor 1"), ("returned 1", "returned 0"))
@@ -3796,6 +3802,15 @@ class MapTests(unittest.TestCase):
         tests = {test for module in self.plan["modules"] for part in module["parts"]
                  if news["id"] in part["tiles"] for test in part.get("tests", ())}
         self.assertIn("game-robo-invitation-answers", tests)
+
+    def test_speech_ending_tile_checks_repeated_visits_with_both_companions(self):
+        items = {item["id"]: item for group in self.features["groups"] for item in group["items"]}
+        ending = items["room-speech-ending"]
+        self.assertIn("src/gameplay/room_talk_state.cpp", ending["sources"])
+        tests = {test for module in self.plan["modules"] for part in module["parts"]
+                 if ending["id"] in part["tiles"] for test in part.get("tests", ())}
+        self.assertIn("game-toro-invitation-answers", tests)
+        self.assertIn("game-robo-roster-sweep", tests)
 
     def test_missing_proof_never_preserves_passes(self):
         view = verification(ROOT, self.features, self.plan)

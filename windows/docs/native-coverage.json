@@ -697,6 +697,16 @@
           ]
         },
         {
+          "id": "room-speech-ending",
+          "status": "basic",
+          "title": "Changing a speech ending",
+          "detail": "Toro uses three presets or a custom ending. Return to keep it, replace it or restore the original. Tests check the preview, rejection, cancellation and another visit after a reset. Robo also revisits the choice after a preset, an edit or a timeout.",
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_talk_state.cpp"
+          ]
+        },
+        {
           "id": "room-outing",
           "status": "basic",
           "title": "Outings and invitations",

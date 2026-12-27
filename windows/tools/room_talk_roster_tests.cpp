@@ -407,6 +407,54 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
         std::cerr << outcome << '\n';
     }
 }
+// Start from the first speech question. A changed G17 takes a different
+// three-answer question on the next visit. Resume the returned talk and actor
+// in each branch, without substituting a value for the speech global.
+void CheckToroEndings(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                      const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x74a19;
+    const auto& pool=talk_sweep::ReadSpeech(base).pool;
+    const std::string endings[]{pool.at(0xfd2a),pool.at(0xfd2f),pool.at(0xfd38),pool.at(0),"\x82\xc9"};
+    Check(std::set<std::string>(std::begin(endings),std::end(endings)).size()==5,
+          "The suffix test needs five distinct endings");
+    Counts counts;
+    auto visit=[&](gameplay::RoomTalkState talk,const gameplay::ColdRoomActor& body,
+                   const Answers& choices,unsigned expected,Draws draw=Draws::seeded) {
+        Paths path{draw,false,true};
+        ReturnedVisit next;
+        const auto before=counts.accepted;
+        const auto trace=talk_sweep::Track(talk,true);
+        RunPath(std::move(talk),body,font,0,0,0,topic,path,choices,counts,nullptr,&next);
+        const auto speech=talk_sweep::ReadSpeech(next.talk);
+        Check(counts.accepted-before==choices.size() && next.talk.ordinary_source_return() &&
+              !speech.nil && speech.suffix==endings[expected],
+              "Toro lost the returned suffix or asked the wrong follow-up question");
+        RecordProgram(seen,*trace);
+        return next;
+    };
+    for (unsigned first:{0u,1u,2u,4u}) {
+        // Indices here are zero based. Editor output is supplied at the same
+        // boundary as the existing catalog cases, including empty cancellation.
+        const auto changed=visit(base,actor,{1,first,0},first);
+        const auto& t=changed.talk;
+        const auto& b=changed.body;
+        visit(t,b,{0},first);                  // keep it
+        auto reset=visit(t,b,{2},3);          // return to the original
+        visit(reset.talk,reset.body,{0},3);   // back to the initial prompt
+        visit(t,b,{1,3},3);                   // default from the menu
+        for (unsigned second:{0u,1u,2u,4u}) visit(t,b,{1,second,0},second);
+        visit(t,b,{1,4},first,Draws::zero);   // cancel the editor
+        visit(t,b,{1,0,2},first);             // decline the preview
+        visit(t,b,{1,0,1,1,0},1);             // repeat the offer
+    }
+    Check(counts.runs==48 && counts.direct==48 && counts.suffix_cancels==4 &&
+          counts.suffix_retries==4 && counts.suffix_outputs==std::set<unsigned>{1,2,3,5},
+          "Missing returned Toro speech options");
+    std::cout<<"Toro endings changed 4 revisits 40 initial 4 answers "<<counts.accepted
+             <<" cancel "<<counts.suffix_cancels<<" retry "<<counts.suffix_retries
+             <<" returned "<<counts.direct<<'\n';
+}
+
 // These two entries compare the day counter before reading elapsed time
 // from the adoption clock. Use independent copies of the untouched room.
 void CheckElapsedQuestions(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
@@ -547,7 +595,10 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
                       const recovered::PackageView& font,unsigned actor,ObservedProgram& seen) {
     const auto now=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0}));
-    if(!actor) CheckLocalWordChain(base,base_actor,font,now,seen);
+    if(!actor) {
+        CheckLocalWordChain(base,base_actor,font,now,seen);
+        CheckToroEndings(base,base_actor,font,seen);
+    }
     if(actor==4) CheckBattleMoves(base,base_actor,font,now,seen);
     unsigned answers=0,cases=0,editors=0,errors=0;
     std::set<unsigned> messages;
