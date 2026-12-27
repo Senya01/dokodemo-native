@@ -41,6 +41,8 @@ public:
     };
     std::optional<DiaryPage> FirstDayDiary() const;
     unsigned MainDiaryCount() const noexcept;
+    void BindDiaryOwner() noexcept;
+    void ArchiveCurrentDiary(unsigned bank);
     const std::array<std::uint8_t, kSize>& bytes() const noexcept { return bytes_; }
 
 private:

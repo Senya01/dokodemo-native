@@ -34,6 +34,7 @@ from package_room_options import room_options_media
 from package_room_notebook import room_notebook_media
 from package_notebook_extra import room_notebook_extra_media
 from package_notebook_diary import room_notebook_diary_media
+from package_room_memories import room_memories_media
 from package_retail_slot import retail_slot_files
 from package_room_word_conversion import room_word_conversion_media
 from package_room_inventory_gui import room_inventory_gui_media
@@ -130,6 +131,7 @@ def game_media(iso: Iso9660, modules: list[dict]) -> dict[Path, tuple[Region, st
     files.update(room_notebook_media(root))
     files.update(room_notebook_extra_media(root))
     files.update(room_notebook_diary_media(root, boot))
+    files.update(room_memories_media(root, boot))
     files.update(retail_slot_files(iso))
     files.update(room_word_conversion_media(common))
     files[Path("assets/game/title/pokepi-models.bin")] = pokepi_models(title)

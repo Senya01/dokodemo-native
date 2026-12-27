@@ -56,7 +56,9 @@ std::optional<int> RoomMenu::Step(std::uint32_t buttons) {
     if(direction) {
         int& sel=sub_?column_:row_;
         // 12E4C/12F20: the ordinary local friends menu has no GAME49 session.
-        const int submenu_last=(sub_==2 || (sub_==1 && others_)) ? 3 : 2;
+        // 13468 and 1353C keep the fourth row in the restricted notebook
+        // even with ten empty archives. Only the full menu gates it on 3E35C.
+        const int submenu_last=(sub_==2 || (sub_==1 && (restricted_ || others_))) ? 3 : 2;
         const int last=sub_?submenu_last:(restricted_?3:6);
         int next=sel+direction;
         if(next<0 || next>last) {

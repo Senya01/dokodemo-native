@@ -518,6 +518,22 @@
           ]
         },
         {
+          "id": "diary-archive",
+          "title": "Archive after departure",
+          "tiles": [
+            "words-memories"
+          ],
+          "expect": "Open the empty archive after departure. Copy the diary into slots 1 and 10. Decline an overwrite, then confirm one. Save only on close and preserve the other eight slots. Check both copies after a six-file transfer and reopen the first diary from the new resident's menu.",
+          "tests": [
+            "game-room-memories"
+          ],
+          "requires": [
+            "notebook-diary",
+            "re-adopt",
+            "save-game"
+          ]
+        },
+        {
           "id": "language-matrix",
           "title": "Vocabulary categories and limits",
           "tiles": [
@@ -1198,7 +1214,7 @@
             "save-all"
           ],
           "expect": "Compare the requirements against the original scene, command, transition, module and menu tables. Every player-accessible route has a test or an expected outcome.",
-          "gap": "The current 68-feature inventory describes known coverage. The full graph of player-accessible routes is still unverified."
+          "gap": "The feature inventory describes the routes identified so far. The full graph of player-accessible routes is still unverified."
         }
       ]
     }

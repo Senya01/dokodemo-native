@@ -667,6 +667,25 @@ Music banks 25 loops 24 ending 1 settings 5 streams 625 frames 51610909 samples 
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(bad))
 
+    def test_archive_requires_save_on_close_and_previous_owner_after_replacement(self):
+        name = "game-room-memories"
+        log = """Archive write menus 2 copies 3 slots 1 10 refused 1 accepted 1 unchanged 8 bytes 12392 event 9 saves 1
+Archive cold menus 2 slots 1 10 pages 2 retained 2 copies 0 saves 0
+Archive replacement actor 1 owner 0 retained 10 bytes 61960 slot 1 photo 12 writes 0
+Archive installations 3 transferred 6 preserved 6"""
+        result = measurements(name, log)
+        self.assertEqual((result["copied_banks"], result["saves"], result["cold_pages"],
+                          result["retained_bytes"], result["transferred"]), (2, 1, 2, 61960, 6))
+        self.assertEqual(measurements(name, log.replace("pages 2", "pages 56"))["cold_pages"], 56)
+        for before, after in (("copies 3", "copies 2"), ("1 10", "1 1"), ("refused 1", "refused 0"),
+                              ("unchanged 8", "unchanged 7"), ("event 9", "event 8"), ("pages 2", "pages 0"),
+                              ("pages 2", "pages 3"), ("pages 2", "pages 58"), ("saves 0", "saves 1"),
+                              ("owner 0", "owner 1"), ("retained 10", "retained 9"), ("61960", "61959"),
+                              ("transferred 6", "transferred 5"), ("preserved 6", "preserved 0"),
+                              (log, log+"\n"+log), (log, log.partition("\n")[2])):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+
     def test_frame_audio_matches_dispatch_and_null_voice_timing(self):
         name = "game-audio-frame"
         log = """Audio title silence 356 title 393 confirm 512 cues 4 0 fade 27 guide 585 voice 621 pose 62

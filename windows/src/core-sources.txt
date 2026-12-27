@@ -81,6 +81,8 @@ src/gameplay/room_options_renderer.cpp
 src/gameplay/room_notebook.cpp
 src/gameplay/room_notebook_extra.cpp
 src/gameplay/room_notebook_diary.cpp
+src/gameplay/room_memories.cpp
+src/gameplay/room_memories_renderer.cpp
 src/gameplay/room_notebook_renderer.cpp
 src/gameplay/room_word_conversion.cpp
 src/gameplay/room_word_reading.cpp

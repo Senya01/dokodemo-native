@@ -10,7 +10,7 @@
     "coverage_inventory": "windows/docs/native-coverage.json",
     "coverage_counts": {
       "missing": 0,
-      "basic": 67,
+      "basic": 68,
       "exact": 1
     },
     "ordinary_ksc_roster": {

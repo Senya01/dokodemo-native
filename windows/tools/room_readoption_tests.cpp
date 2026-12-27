@@ -4,6 +4,7 @@
 #include "gameplay/retail_save_slot.h"
 #include "gameplay/retail_slot_files.h"
 #include "gameplay/room_save_owners.h"
+#include "gameplay/room_memories.h"
 
 #include <algorithm>
 #include <array>
@@ -22,6 +23,7 @@ void Require(bool value, const char* message) {
 }
 
 #include "room_departed_check.inc"
+#include "room_memories_test.inc"
 
 int CheckReplacementSlot(const std::filesystem::path& install,const std::filesystem::path& source) {
     using namespace dokodemo::gameplay;
@@ -255,6 +257,46 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
             "New slot did not boot independently, or the input fixture was modified");
     std::cout<<"Independent cold room started ASC "<<*cold.RoomActivity().started_command<<'\n';
     const auto cold_key=[&](unsigned buttons) { step(cold,buttons); step(cold); };
+    constexpr unsigned archive_offset=0x114+0x1834;
+    const auto& prior_profile=original.profile.bytes();
+    Require(std::equal(prior_profile.begin()+archive_offset,prior_profile.end(),
+                       replacement.profile.bytes().begin()+archive_offset),
+            "Replacement changed an archived diary");
+    if (RoomMemories::HasArchive(original.profile)) {
+        // This is the ordinary, occupied room. The fourth notebook entry
+        // belongs to the previous resident even after a new local adoption.
+        open_home_menu(cold);
+        cold_key(down); cold_key(down);
+        Require(cold.RoomTeaching().menu_cursor==3,"Missing full notebook");
+        cold_key(circle);
+        for (unsigned j=0;j<30;++j) step(cold);
+        cold_key(0x10);
+        Require(cold.Notebook().menu_column==3,"Full notebook hid the archived diary");
+        cold_key(circle);
+        const auto ready=[&]{return cold.Notebook().resource==13 && cold.Notebook().list_ready;};
+        const auto wait_for_page=[&] {
+            for (unsigned j=0;j<150 && !ready();++j) step(cold);
+            Require(ready(),"The new resident could not open the old archive");
+        };
+        wait_for_page();
+        Require(cold.Notebook().archive_actor==0 && cold.Notebook().archive_slot==1 &&
+                !cold.Notebook().archive_write && !cold.Notebook().detail &&
+                cold.Notebook().written==old_profile.nickname.text(),"Archive changed owners");
+        cold_key(circle);
+        wait_for_page();
+        Require(cold.Notebook().detail && cold.Notebook().archive_photo==12 &&
+                cold.Notebook().written==original.profile.FirstDayDiary()->text,
+                "The old diary did not survive the new resident");
+        cold_key(cross);
+        wait_for_page();
+        Require(!cold.Notebook().detail,"Archive page did not close");
+        cold_key(cross);
+        for (unsigned j=0;j<80;++j) step(cold);
+        Require(!cold.Notebook().visible && ReadRetailSlot(slot)==replacement_bytes,
+                "Reading the previous diary rewrote the new save");
+        std::cout<<"Archive replacement actor 1 owner 0 retained 10 bytes "<<(10*0x1834)
+                 <<" slot 1 photo 12 writes 0\n";
+    }
     open_notebook(cold,true);
     cold_key(0x80);
     const auto cold_word=cold.Notebook();
@@ -326,6 +368,8 @@ int main(int argc, char** argv) try {
     Require(!getenv_s(&length,audio,sizeof(audio),"DOKODEMO_TEST_AUDIO") &&
             length==sizeof(audio) && std::string_view(audio)=="null","Tests require null audio");
     Require(argc==3,"Usage: room-readoption-tests install completed-slot");
+    if (std::string_view(argv[2])=="--archive-write") return CheckMemorySlot(argv[1],true);
+    if (std::string_view(argv[2])=="--archive-cold") return CheckMemorySlot(argv[1],false);
     return CheckReplacementSlot(argv[1],argv[2]);
 } catch (const std::exception& error) {
     std::cerr<<error.what()<<'\n';

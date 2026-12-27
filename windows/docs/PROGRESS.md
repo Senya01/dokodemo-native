@@ -708,3 +708,24 @@ commands. It pauses six active channels together and checks five one-shot
 completions, two music loop boundaries and simulated device unavailability.
 The stress timing is artificial. Speaker output and the Windows mixer are
 outside these measurements.
+
+### Diary archive after departure
+
+The restricted menu opens the archive even when all ten slots are empty.
+Choose its first command to copy the current diary. Empty slots accept a copy
+directly. Occupied slots ask for confirmation. Closing the list after one or
+more copies requests a single save. The notebook opens the read-only list,
+and the full room menu shows this entry once an archive exists.
+
+Run game-room-memories against the private completed Toro slot. The first
+process browses an empty list, copies the diary into slots 1 and 10, declines
+an overwrite and accepts another. It compares all ten banks and the current
+dictionary. The second process receives the six saved files, reads both
+copies and declines another overwrite. A third installation uses the same
+controlled friend card and settings as game-readoption. After adopting Robo
+and reloading, it checks the archived Toro diary in the full notebook.
+
+The image index records offsets and digests for 680 entries. Pictures are
+read as needed from the local data archive. These checks cover one change of
+resident and two saved positions. They do not establish that all ten diaries
+have been filled through ordinary play.

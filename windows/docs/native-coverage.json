@@ -752,6 +752,20 @@
           ]
         },
         {
+          "id": "words-memories",
+          "status": "basic",
+          "title": "Diary archive",
+          "detail": "Save a departed character's diary, inspect an older diary and decline or accept an overwrite. Two archive slots are exercised across the change from Toro to Robo.",
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_memories.cpp",
+            "src/gameplay/room_memories_renderer.cpp",
+            "src/gameplay/room_menu.cpp",
+            "src/gameplay/post_profile.cpp",
+            "src/gameplay/retail_save_profile.cpp"
+          ]
+        },
+        {
           "id": "save-slot",
           "status": "basic",
           "title": "Protected saving and Continue",

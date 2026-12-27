@@ -126,6 +126,25 @@ unsigned RetailSaveProfile::MainDiaryCount() const noexcept {
     return count;
 }
 
+void RetailSaveProfile::BindDiaryOwner() noexcept {
+    // LoadMan 1A490 -> 3E0D4 -> 3A1E4. Both strings have fixed 16-byte fields.
+    auto* main = bytes_.data() + diary_base;
+    std::copy_n(bytes_.data() + 0x28, 32, main + 0x1810);
+    WriteWord(main + 0x1830, ReadWord(bytes_.data() + 0x24));
+}
+
+void RetailSaveProfile::ArchiveCurrentDiary(unsigned bank) {
+    if (bank < 1 || bank > 10) throw std::out_of_range("Invalid diary archive number");
+    // 3E2FC reveals the occupied main rows in place (3A360), then 39C60 and
+    // 39BFC transfer the entire bank, including its names and actor index.
+    auto* main = bytes_.data() + diary_base;
+    for (unsigned i = 0; i < 28; ++i) {
+        auto* row = main + row_size * i;
+        if (ReadWord(row + 4) != UINT32_MAX) row[0] = 1;
+    }
+    std::copy_n(main, bank_size, main + bank * bank_size);
+}
+
 bool RetailSaveProfile::SetFirstDayDiary(std::string_view text, const std::array<unsigned, 3>& date,
                                          bool revealed) noexcept {
     if (text.empty() || text.size() >= 200 || text.find('\0') != text.npos) return false;

@@ -36,7 +36,9 @@ public:
     void SaveCompleted() { if (phase_ == Phase::save) phase_ = Phase::room; }
     bool shows_save_notice() const { return phase_ == Phase::save; }
     void FinishOptions() { if (phase_ == Phase::options) phase_ = Phase::room; }
-    void FinishNotebook() { if (phase_ == Phase::notebook) phase_ = Phase::room; }
+    void FinishNotebook(bool save = false) {
+        if (phase_ == Phase::notebook) phase_ = save ? Phase::save : Phase::room;
+    }
 
     // One invocation of main-flow, including frames occupied by other input
     // owners. A held Circle cannot become a new press when the owner changes.

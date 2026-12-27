@@ -32,6 +32,9 @@ struct MemoReadingEditSnapshot {
 };
 
 struct RoomNotebookSnapshot {
+    bool archive_write = false;
+    int archive_slot = -1, archive_actor = -1, archive_photo = -1, overwrite_choice = -1;
+    unsigned archive_entries = 0;
     MemoReadingEditSnapshot edit;
     int menu_column = -1;
     bool visible = false, list_ready = false;

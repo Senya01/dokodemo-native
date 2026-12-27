@@ -31,6 +31,8 @@
 #include "room_notebook_renderer.h"
 #include "room_notebook_extra.h"
 #include "room_notebook_diary.h"
+#include "room_memories.h"
+#include "room_memories_renderer.h"
 #include "room_conversation_flow.h"
 #include "room_activity_phase.h"
 #include "room_activity_selector.h"
@@ -291,7 +293,7 @@ struct PostProfile::Data {
     bool StageDiary(const std::vector<RoomTalkState::ScheduledDiary>& requests, recovered::RngNativeOwner& rng,
                     const char* event);
     void EnterDepartedRoom(int previous_day, recovered::RngNativeOwner& rng);
-    enum class View { room, inventory, notebook, friends, diary, options };
+    enum class View { room, inventory, notebook, friends, diary, memories, options };
     View current_view = View::room, next_view = View::room;
     bool switching = false, view_changed = false;
     unsigned prompt_frame = 0;
@@ -358,6 +360,8 @@ struct PostProfile::Data {
     RoomNotebookRenderer notebook_gui;
     RoomFriendNotebook friends;
     RoomNotebookDiary diary;
+    RoomMemories memories;
+    RoomMemoriesRenderer memories_renderer;
     RoomCalendarItems calendar_items;
     RoomSceneRows scene_rows;
     RoomSceneModels scene_models;
@@ -398,11 +402,15 @@ struct PostProfile::Data {
         BindHomeModels();
     }
 
-    void StageSaveHeader() {
-        save_profile.SetOptions(options.values());
+    void StageDiaryRows() {
         if (diary.has_entry() && !save_profile.SetFirstDayDiary(
                 diary.entry_text(), diary.entry_date(), diary.entry_revealed()))
             throw std::logic_error("Cannot stage the current first-day diary row");
+    }
+
+    void StageSaveHeader() {
+        save_profile.SetOptions(options.values());
+        StageDiaryRows();
         save_profile.StampForSave(clock);
     }
 
@@ -427,6 +435,31 @@ struct PostProfile::Data {
         const auto length=request.size();
         if (extend) extension=std::move(request);
         return length;
+    }
+
+    void SubmitSlot() {
+        constexpr unsigned save_site[]{0x8d382,0x6b247,0x67128,0x6b2ff,0x6b110};
+        const bool to_title = last_menu_result == 15;
+        // The diary owner requests event 9 once on exit (18790..1882C).
+        // System Save and Return to Title still request events 8 and 7.
+        const bool archive = last_menu_result == 16;
+        DepartureEvent(archive ? "archive-save-request" :
+                       to_title ? "system-title-request" : "system-save-request",
+                       {{"result",last_menu_result},{"event",archive ? 9 : to_title ? 7 : 8}});
+        try {
+            const auto size = WriteCurrentSlot();
+            DepartureEvent(archive ? "archive-save-written" : "system-save-written",
+                           {{"result",last_menu_result},{"bytes",int(size)}});
+            input_gate.SaveCompleted();
+            return_to_title = to_title;
+        } catch (const std::exception& ex) {
+            if (archive)
+                DepartureEvent("archive-save-unavailable",{{"result",16},{"event",9}});
+            else
+                DepartureEvent(to_title ? "system-title-save-unavailable" : "system-save-unavailable",
+                               {{"result",last_menu_result},{"game",46},{"script_site",int(save_site[profile->actor])}});
+            departure_events.back().text.emplace_back(ex.what());
+        }
     }
 
     void SwitchTo(View target) {
@@ -473,6 +506,18 @@ struct PostProfile::Data {
                         RecordMenuDestination("diary-open");
                     }
                     ReceiveSystemSounds(diary.TakeEffects());
+                } else if (current_view == View::memories) {
+                    if (previous == View::memories) memories.FinishPageTurn(buttons);
+                    else {
+                        StageDiaryRows();
+                        memories.Open(save_profile,last_menu_result==16,buttons);
+                        RecordMenuDestination("memories-open");
+                    }
+                    ReceiveSystemSounds(memories.TakeEffects());
+                } else if (previous == View::memories) {
+                    input_gate.FinishNotebook(memories.changed());
+                    if (memories.changed()) SubmitSlot();
+                    RecordMenuDestination("memories-return");
                 } else if (previous == View::diary) {
                     diary.Step(buttons, true);
                     input_gate.FinishNotebook();
@@ -564,6 +609,22 @@ struct PostProfile::Data {
         if (friends.closing()) SwitchTo(View::room);
         return friends.Draw(*profile, talk.vocabulary().player_saying(), *font, vram, offset);
     }
+    bool DrawMemories(std::vector<std::uint8_t>& vram, std::size_t offset, std::uint32_t buttons,
+                      const recovered::PackageView* font) {
+        if (!font) return false;
+        const auto copied=memories.Step(save_profile,buttons,!switching && radius==std::hypot(240.5f,136.5f));
+        ReceiveSystemSounds(memories.TakeEffects());
+        if (copied) {
+            // 3A360 made occupied pages in the main diary visible as well.
+            if (const auto page=save_profile.FirstDayDiary())
+                diary.RestoreFirstDay(page->text,page->date,page->revealed);
+            DepartureEvent("memories-copied",{{"bank",int(*copied)}});
+        }
+        if (memories.closing()) SwitchTo(View::room);
+        else if (memories.turning_page() && !switching) SwitchTo(View::memories);
+        return memories_renderer.Draw(memories,*font,vram,offset);
+    }
+
     bool DrawDiary(std::vector<std::uint8_t>& vram, std::size_t offset, std::uint32_t buttons,
                    const recovered::PackageView* font) {
         if (!font) return false;
@@ -638,6 +699,7 @@ bool PostProfile::Load(const std::filesystem::path &game_directory, const Accept
         !room.word_entry.Load(game_directory / "assets/game/title",error) ||
         !room.answer_gui.Load(game_directory / "assets/game",error) ||
         !room.topics.Load(room.media,profile.packed_birthday,error,RoomTopicTable::Actor(profile.actor)) ||
+        !room.memories_renderer.Load(game_directory,error) ||
         !room.diary.Load(game_directory / "assets/game/notebook",error,profile.actor) ||
         !room.talk.Load(room.media, profile, error) ||
         !room.talk_gui.Load(game_directory / "assets/game", error) ||
@@ -888,13 +950,13 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
     case Data::View::inventory: ok = room.DrawBag(vram, offset, buttons, common_font, rng); break;
     case Data::View::notebook: ok = room.DrawNotebook(vram, offset, buttons, common_font, softkey); break;
     case Data::View::friends: ok = room.DrawFriends(vram, offset, buttons, common_font, rng); break;
+    case Data::View::memories: ok = room.DrawMemories(vram, offset, buttons, common_font); break;
     case Data::View::diary: ok = room.DrawDiary(vram, offset, buttons, common_font); break;
     }
     if (!ok)
         return false;
     if (room.profile) {
         const bool named_actor = room.profile->actor>=1;
-        constexpr unsigned save_site[]{0x8d382,0x6b247,0x67128,0x6b2ff,0x6b110};
         const bool active = room.current_view == Data::View::room && !room.switching;
         const bool open = room.radius == std::hypot(240.5f, 136.5f);
         // Manager posts at the end of this update. The queued event is
@@ -927,29 +989,16 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
         if (room.pending_input == RoomInputEvent::menu) {
             // This owner opens the full MMENU (13B28, mode from 2508C).
             if (!room.actor_departed) room.save_profile.SetFullMenuMode();
-            room.menu.Open(buttons,room.scene!=0,false,true,room.actor_departed);
+            room.menu.Open(buttons,room.scene!=0,RoomMemories::HasArchive(room.save_profile),
+                           true,room.actor_departed);
             if (room.actor_departed) room.DepartureEvent("departed-menu",{});
             room.last_menu_result = -1;
         } else if (room.pending_input == RoomInputEvent::inventory) {
             room.SwitchTo(Data::View::inventory);
         } else if (room.pending_input == RoomInputEvent::save_request) {
-            const bool return_to_title = room.last_menu_result == 15;
-            // 2384C and 2388C enter different manager phases. Both require
-            // the current actor data before their utility write can complete.
-            room.DepartureEvent(return_to_title ? "system-title-request" : "system-save-request",
-                                {{"result",room.last_menu_result},{"event",return_to_title ? 7 : 8}});
-            try {
-                const auto size = room.WriteCurrentSlot();
-                room.DepartureEvent("system-save-written", {{"result",room.last_menu_result},{"bytes",int(size)}});
-                room.input_gate.SaveCompleted();
-                room.return_to_title=return_to_title;
-            } catch (const std::exception& ex) {
-                room.DepartureEvent(return_to_title ? "system-title-save-unavailable" : "system-save-unavailable",
-                                    {{"result",room.last_menu_result},{"game",46},{"script_site",int(save_site[room.profile->actor])}});
-                room.departure_events.back().text.emplace_back(ex.what());
-            }
+            room.SubmitSlot();
         } else if (room.pending_input == RoomInputEvent::departed_action) {
-            room.DepartureEvent("departed-action-frontier",{{"result",16},{"site",0x23898}});
+            room.SwitchTo(Data::View::memories); // 2389C, 3E350(1)
         } else if (room.pending_input == RoomInputEvent::dismiss_save_notice) {
             room.DepartureEvent("system-save-dismissed", {});
         } else if (room.pending_input == RoomInputEvent::options) {
@@ -959,6 +1008,7 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
             case 3: room.SwitchTo(Data::View::friends); break;
             case 4: room.SwitchTo(Data::View::notebook); break;
             case 6: room.SwitchTo(Data::View::diary); break;
+            case 7: room.SwitchTo(Data::View::memories); break; // 23814, 3E350(0)
             }
         } else if (named_actor && (unavailable_travel ||
                    (room.pending_input==RoomInputEvent::friends_action &&
@@ -2349,6 +2399,25 @@ RoomNotebookSnapshot PostProfile::notebook_snapshot() const {
     RoomNotebookSnapshot result;
     if (!data_) return result;
     result.menu_column = data_->menu.notebook_column();
+    if (data_->current_view == Data::View::memories) {
+        const auto& book=data_->memories;
+        const auto& state=book.snapshot();
+        const auto& slot=state.banks.at(state.selection);
+        result.resource=13;
+        result.visible=true;
+        result.list_ready=state.ready;
+        result.detail=state.detail;
+        result.count=state.detail?state.page_count:unsigned(state.banks.size());
+        result.selection=int(state.detail?state.page_index:state.selection);
+        result.archive_write=state.archive;
+        result.archive_slot=int(state.selection)+1;
+        result.archive_actor=slot.actor;
+        result.archive_photo=state.page.photo;
+        result.archive_entries=slot.count;
+        if (book.confirming() && book.prompt().active()) result.overwrite_choice=int(book.prompt().cursor());
+        result.written=state.detail?state.page.text:slot.nickname;
+        return result;
+    }
     if (data_->current_view == Data::View::diary) {
         result.resource = 12;
         result.visible = data_->diary.visible();

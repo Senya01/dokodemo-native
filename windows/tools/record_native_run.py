@@ -923,6 +923,20 @@ def solar_measurements(output):
             "periods": 6, "solar_rows": 7, "frames": 1596, "frames_without_light_track": fixed}
 
 
+def archive_measurements(output):
+    rows = [line for line in output.splitlines() if line.startswith("Archive ")]
+    require(len(rows) == 4 and
+            rows[0] == "Archive write menus 2 copies 3 slots 1 10 refused 1 accepted 1 unchanged 8 bytes 12392 event 9 saves 1" and
+            rows[2] == "Archive replacement actor 1 owner 0 retained 10 bytes 61960 slot 1 photo 12 writes 0" and
+            rows[3] == "Archive installations 3 transferred 6 preserved 6",
+            "Missing diary write, replacement or slot transfer")
+    cold = re.fullmatch(r"Archive cold menus 2 slots 1 10 pages ([1-9][0-9]?) retained 2 copies 0 saves 0", rows[1])
+    require(cold and int(cold[1]) in range(2, 57, 2), "Incomplete cold diary read")
+    return {"archive_banks": 10, "copied_banks": 2, "unchanged_banks": 8, "overwrites": 1,
+            "refused": 2, "saves": 1, "cold_pages": int(cold[1]), "transferred": 6,
+            "retained_bytes": 61960, "previous_resident": 0, "new_resident": 1}
+
+
 def audio_frame_measurements(output):
     expected = [
         "Audio title silence 356 title 393 confirm 512 cues 4 0 fade 27 guide 585 voice 621 pose 62",
@@ -1470,6 +1484,8 @@ def measurements(name, output):
         return ending_measurements(name, output)
     if name == "game-room-shadows":
         return shadow_measurements(output)
+    if name == "game-room-memories":
+        return archive_measurements(output)
     if name == "game-readoption":
         stages = (("empty", 2, 3, 3), ("mounted", 3, 2, 1), ("cold", 3, 2, 1),
                   ("replacement", 3, 2, 1), ("cancel", 3, 2, 1), ("apply", 3, 0, 0),

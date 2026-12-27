@@ -57,8 +57,9 @@ RoomInputEvent RoomInputGate::Step(std::uint32_t buttons, const RoomInputFrame& 
                 menu_action_ = *closed_menu_result;
                 phase_ = Phase::post_menu_action;
             }
-            else if (*closed_menu_result == 3 || *closed_menu_result == 4 || *closed_menu_result == 6) {
-                // D9818: friend notebook (9), word memo (8), picture diary (12).
+            else if (*closed_menu_result == 3 || *closed_menu_result == 4 ||
+                     *closed_menu_result == 6 || *closed_menu_result == 7) {
+                // D9818: friend notebook (9), word memo (8), diary (12), archive (13).
                 phase_ = Phase::notebook;
                 return RoomInputEvent::notebook;
             }
@@ -76,7 +77,7 @@ RoomInputEvent RoomInputGate::Step(std::uint32_t buttons, const RoomInputFrame& 
                 return RoomInputEvent::save_request;
             }
             else if (*closed_menu_result == 16 && !frame.actor_present) {
-                phase_ = Phase::cancel_menu;
+                phase_ = Phase::notebook;
                 return RoomInputEvent::departed_action;
             } else if (*closed_menu_result == -1) phase_ = Phase::cancel_menu;
             else phase_ = Phase::other_menu;
