@@ -1084,3 +1084,18 @@ The headless card check reads the default and selected options back from
 the framebuffer. Two separate installations on loopback use different
 choices, reload their notebooks and check that the original profiles still
 have their own numbers. A third installation cancels while waiting.
+
+### Robo uses a local guest's answer
+
+The shared and private replies come from two branches of the same prepared
+phone question. The guest is registered in the room. No test writes the
+phone, eligibility flags or relationship into the saved card. Robo first
+reports the visit through 1168F. The next ordinary contact uses dispatcher
+5BDB8. A shared reply lets 35023 display the field 25 text from row 601 at
+350DE. With the private reply, the predicate fails and the dispatcher tries
+3A142. The test checks the visible message, the reply order, the pending
+report and the usage counter after another save and restart on each branch.
+
+The test controls the calendar at noon and initializes the normal random
+generator for each contact. The two paths, including the initial adoption
+and the pending question, use eight headless processes.

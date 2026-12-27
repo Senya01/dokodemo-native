@@ -196,6 +196,10 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --calendar-diary)
         add_test(NAME game-actor-script-index COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_script_index.py" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+        add_test(NAME game-robo-visitor-35023 COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_robo_visitor.py"
+            "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+        set_tests_properties(game-robo-visitor-35023 PROPERTIES LABELS "extended" TIMEOUT 1800)
         add_test(NAME game-card-diary COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --card-diary)
         add_test(NAME game-scene-layers COMMAND post-profile-tests

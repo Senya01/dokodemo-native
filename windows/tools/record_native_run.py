@@ -2041,6 +2041,24 @@ def measurements(name, output):
         return {"actors": 5, "source_fields": 130, "builders": 5, "save_calls": 5, "restore_calls": 5}
     if name.endswith(("-visitor-phone", "-visitor-phone-revise")):
         return phone_measurements(name, output)
+    if name == "game-robo-visitor-35023":
+        events = [line for line in output.splitlines() if line.startswith(
+            ("Phone request ", "Phone visit ", "Robo visitor ", "Selection ", "Verified ROBO "))]
+        expected = ["Phone request actor 1 choices 4 fields 140 unchanged cards 100"]
+        for reply, allowed, message in (("phone", 1, "350de"), ("phone-private", 0, "3a21e")):
+            expected += [
+                f"Phone visit actor 1 reply {reply} row 601 mask 2 editors {allowed} reviews {allowed} "
+                f"refusals {1-allowed} fields 140",
+                "Selection 1 site 67d80 topic 1168f row -1",
+                "Selection 2 site 67e98 topic 5bdb8 row -1",
+                f"Robo visitor reply {reply} row 601 eligible {allowed} report 1168f dispatcher 5bdb8 "
+                f"topic 35023 message {message} answers {2*allowed} attempts {2-allowed} usage {1+allowed} "
+                "contacts 2 save 1",
+                f"Robo visitor reload reply {reply} cards 100 questions 20 contacts 0 save 1"]
+        expected.append("Verified ROBO 35023 after shared and withheld local phone replies in eight processes")
+        require(events == expected, "Missing visitor contact, retry or saved decision for Robo")
+        return {"phone_routes": 2, "phone_direct": 1, "phone_retry": 1, "phone_contacts": 4,
+                "phone_processes": 8, "phone_cold_checks": 2}
     if name == "game-audio-frame":
         return audio_frame_measurements(output)
     if name == "game-effect-voices":

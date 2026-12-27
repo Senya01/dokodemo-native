@@ -17,6 +17,7 @@
 #include "gameplay/retail_slot_files.h"
 #include "gameplay/room_save_owners.h"
 #include "gameplay/room_fallback.h"
+#include "gameplay/room_talk_state.h"
 #include "gameplay/room_vocabulary.h"
 #include "gameplay/room_notebook_extra.h"
 #include "gameplay/room_messages.h"
@@ -44,6 +45,7 @@
 #include <cstring>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <set>
 #include <sstream>
@@ -144,6 +146,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_earned_stay_test.inc"
 #include "room_toro_stay_test.inc"
 #include "room_visitor_test.inc"
+#include "room_visitor_robo_test.inc"
 #include "room_meeting_test.inc"
 void FirstActivityPhase() {
     using namespace dokodemo::gameplay;
@@ -2179,6 +2182,9 @@ int main(int argc, char **argv) try {
         return CheckIntroduction(argv[1],argv[3],0);
     if(argc==4 && std::string_view(argv[2])=="--session-phone-question")
         return visitor_phone::Prepare(argv[1],argv[3]);
+    if(argc==5 && (std::string_view(argv[2])=="--session-robo-visitor" ||
+                   std::string_view(argv[2])=="--session-robo-visitor-cold"))
+        return visitor_robo::Verify(argv[1],argv[3],argv[4],std::string_view(argv[2])=="--session-robo-visitor-cold");
     if(argc==4 && std::string_view(argv[2])=="--session-question-keep")
         return CheckIntroduction(argv[1],argv[3],1);
     if(argc==4 && std::string_view(argv[2])=="--session-question-cleared")

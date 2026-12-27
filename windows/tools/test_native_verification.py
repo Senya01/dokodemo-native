@@ -1042,6 +1042,26 @@ Save layout Kaeru builder=6AF8B GAME46=6B110 GAME47=6B128 fields=26 version=2004
                 with self.subTest(field=field), self.assertRaises(ValueError):
                     measurements(name, log.replace(field, "?"))
 
+    def test_robo_needs_the_local_visit_before_the_phone_topic(self):
+        name = "game-robo-visitor-35023"
+        log = """Phone request actor 1 choices 4 fields 140 unchanged cards 100
+Phone visit actor 1 reply phone row 601 mask 2 editors 1 reviews 1 refusals 0 fields 140
+Selection 1 site 67d80 topic 1168f row -1
+Selection 2 site 67e98 topic 5bdb8 row -1
+Robo visitor reply phone row 601 eligible 1 report 1168f dispatcher 5bdb8 topic 35023 message 350de answers 2 attempts 1 usage 2 contacts 2 save 1
+Robo visitor reload reply phone cards 100 questions 20 contacts 0 save 1
+Phone visit actor 1 reply phone-private row 601 mask 2 editors 0 reviews 0 refusals 1 fields 140
+Selection 1 site 67d80 topic 1168f row -1
+Selection 2 site 67e98 topic 5bdb8 row -1
+Robo visitor reply phone-private row 601 eligible 0 report 1168f dispatcher 5bdb8 topic 35023 message 3a21e answers 0 attempts 2 usage 1 contacts 2 save 1
+Robo visitor reload reply phone-private cards 100 questions 20 contacts 0 save 1
+Verified ROBO 35023 after shared and withheld local phone replies in eight processes"""
+        self.assertEqual(measurements(name, log)["phone_contacts"], 4)
+        for key in ("reply phone-private", "Selection 2", "attempts 2", "usage 2", "350de", "3a21e",
+                    "actor 1", "questions 20", "eligible 0", "save 1", "5bdb8"):
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                measurements(name, log.replace(key, "?", 1))
+
     def test_archive_requires_save_on_close_and_previous_owner_after_replacement(self):
         name = "game-room-memories"
         log = """Archive write menus 2 copies 3 slots 1 10 refused 1 accepted 1 unchanged 8 bytes 12392 event 9 saves 1
