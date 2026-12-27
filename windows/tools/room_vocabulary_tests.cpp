@@ -1,4 +1,8 @@
 #include "gameplay/room_vocabulary.h"
+#include "gameplay/boot_to_display.h"
+#include "script_vm.h"
+#include <array>
+#include <utility>
 #include <fstream>
 #include <iterator>
 #include <iostream>
@@ -9,6 +13,57 @@ using namespace dokodemo::gameplay;
 namespace {
 void Check(bool ok, const char* message) {
     if (!ok) throw std::runtime_error(message);
+}
+
+// Compare the values read by the room before the saying search can mark rows.
+// The source reader checks the five original DIC files inside the mounted archive.
+// The production reader sees only the packaged vocabulary and its live profile.
+void CheckInitialDictionaries(const std::filesystem::path& game,AcceptedProfile profile) {
+    BootToDisplay boot;
+    Check(boot.Initialize() && boot.InitializeClock({},168) &&
+          boot.MountDataArchive(game/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP"),"Cannot mount dictionary archive");
+    constexpr std::array names{"NEKO","ROBO","USAGI","INU","KAERU"};
+    unsigned rows=0, numbers=0, texts=0, vacant=0;
+    for(unsigned actor=0;actor<names.size();++actor) {
+        const auto source=std::string("KS")+names[actor]+".BPM/"+names[actor]+".DIC";
+        std::vector<std::uint8_t> bytes;
+        Check(boot.ReadScriptMember(source,bytes),"Missing mounted actor dictionary");
+        dokodemo::script::Dictionary original;
+        dokodemo::script::Diagnostic diagnostic;
+        if(!original.load_original_bytes(std::move(bytes),source,diagnostic))
+            throw std::runtime_error(diagnostic.reason);
+        profile.actor=actor;
+        RoomVocabulary words;
+        std::string error;
+        if(!words.Load(game/"assets/game/post-profile",profile,error)) throw std::runtime_error(error);
+        Check(original.records().size()==162,"Unexpected number of initial words");
+        for(const auto& record:original.records()) {
+            const unsigned id=record.index+1;
+            for(unsigned j=0;j<19;++j) {
+                const auto raw=record.words[j+1];
+                Check(words.HasField(id,j)==(raw!=0),"Cold field presence differs from the original");
+                if(j==1 || j==2 || j==13) {
+                    const auto& text=j==1?record.written_cp932:j==2?record.reading_cp932:record.alternate_cp932;
+                    Check(words.FieldText(id,j)==text,"Cold text differs from the original");
+                    ++texts;
+                } else {
+                    const auto signed_value=int(raw&0x07ffffffu)-int(raw&0x08000000u);
+                    Check(words.FieldInt(id,j)==signed_value,"Cold integer differs from the original");
+                    ++numbers;
+                }
+            }
+            ++rows;
+        }
+        Check(words.FieldText(0,1)==profile.nickname.text() && words.FieldText(600,1)==profile.player.text(),
+              "Cold import overwrote a profile row");
+        for(unsigned id=163;id<600;++id) {
+            for(unsigned field=0;field<19;++field)
+                Check(!words.HasField(id,field),"Import left an occupied lesson slot");
+            ++vacant;
+        }
+    }
+    std::cout<<"GAME48 dictionaries "<<names.size()<<" rows "<<rows<<" numbers "<<numbers
+             <<" texts "<<texts<<" vacant "<<vacant<<'\n';
 }
 
 void CheckSavedVocabulary(RoomVocabulary& words,const std::filesystem::path& dir,
@@ -124,6 +179,7 @@ int main(int argc, char** argv) try {
     AcceptedProfile profile{};
     profile.player.Assign("AKI");
     profile.nickname.Assign("Toro");
+    CheckInitialDictionaries(argv[1],profile);
     RoomVocabulary words;
     std::string error;
     if (!words.Load(dir,profile,error)) throw std::runtime_error(error);

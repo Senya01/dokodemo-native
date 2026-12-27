@@ -2547,6 +2547,13 @@ def measurements(name, output):
                 "post_card_contacts": 2, "post_card_returns": 2,
                 "card_phone_shared": 1, "card_phone_private": 1, "transferred_fields": 18,
                 **card_interviews(output, False)}
+    if name == "game-room-vocabulary":
+        require(output.strip().splitlines() == [
+            "GAME48 dictionaries 5 rows 810 numbers 12960 texts 2430 vacant 2185",
+            "Toro word import, filters, repeat, display, cold special-contact and reservation passed",
+        ], "Incomplete cold dictionary comparison")
+        return {"dictionaries": 5, "initial_words": 810, "numeric_fields": 12960,
+                "text_fields": 2430, "vacant_rows": 2185}
     if name == "room_input_gate":
         require(output.strip().splitlines() == [
             "GAME78 default 0 enabled 1 held 0 independent 1 retained 1 fallthrough 1 empty 1",

@@ -922,6 +922,16 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_dictionary_initialization_covers_the_five_sources(self):
+        log = ("GAME48 dictionaries 5 rows 810 numbers 12960 texts 2430 vacant 2185\n"
+               "Toro word import, filters, repeat, display, cold special-contact and reservation passed")
+        self.assertEqual(measurements("game-room-vocabulary", log)["initial_words"], 810)
+        for token in ("5 rows", "810", "12960", "2430", "2185", "reservation passed"):
+            with self.assertRaises(ValueError):
+                measurements("game-room-vocabulary", log.replace(token, "?"))
+        with self.assertRaises(ValueError):
+            measurements("game-room-vocabulary", log + "\n" + log)
+
     def test_room_menu_permissions_are_per_owner(self):
         log = ("GAME78 default 0 enabled 1 held 0 independent 1 retained 1 fallthrough 1 empty 1\n"
                "Room event (0,0), (12,5), GAME0/3 ordering, modal edges and Right priority passed")

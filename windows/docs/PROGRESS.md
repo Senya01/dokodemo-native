@@ -1765,3 +1765,14 @@ clear the four identity fields and publish a numeric zero status. These
 are two-player Windows connections tested over loopback. The original
 eight-way radio service and movement in the waiting area remain open.
 Neither the gift nor the word protocol adds an installation ID.
+
+## Initial dictionary import
+
+Before any saying search changes a word, `game-room-vocabulary` compares the
+Windows dictionary with the five original DIC members mounted from DATA.BP.
+It checks all 162 starting words per companion, including field presence,
+signed integer values and all three text fields. Across five imports that
+covers 12,960 numeric and 2,430 string fields. The profile keeps its own
+rows at 0 and 600. Rows 163 through 599 remain free for lessons. This
+checks the data consumed by the Windows GAME48 client. It does not measure
+the PSP lifetime of the import buffer.
