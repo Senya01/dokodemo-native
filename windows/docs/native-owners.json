@@ -131,6 +131,17 @@
     "metric": "restored",
     "minimum": 201
   },
+  "GAME43": {
+    "title": "Control the navigation prompt",
+    "scope": "Every scheduled Toro invitation in the answer test shows the prompt, consumes a confirmation and hides the prompt before returning.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "scheduled_navigation_=v.data!=0;",
+    "test": "game-toro-invitation-answers",
+    "program": "room-talk-state-tests.exe",
+    "metric": "paths",
+    "minimum": 16
+  },
   "GAME46": {
     "title": "Save the current room",
     "scope": "The room exports its owners, profile and word history into a save request. Toro's departure test checks the scripted site, the write and a later restart.",
