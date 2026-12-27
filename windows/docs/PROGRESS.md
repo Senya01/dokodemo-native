@@ -2077,3 +2077,7 @@ The ordinary room dispatcher selects entry 384 for a resident adopted on the nin
 ## The two subjects in Usagi's comparison
 
 Entry 374 follows the player profile and a two-way draw. The tests compare the pronoun, job or name in the question, all three controller answers and both possible follow-up lines on the last answer. The first 16 conversations use the original fallback when a name is missing. In the next 16, one successful nine-answer lesson per profile supplies a matching name. Eight questions use the alternate spelling of row 163 from field 13 and the other eight use the literal. Each earned visit must return through the ordinary dispatcher.
+
+## Inu checks the player's age
+
+The room clock stays at noon on 19 November 2026 while the profile form supplies birthdays on the 18th, 19th and 20th. The years span ages 9 to 100. The first decade uses a fixed guess. A teenager gets a higher guess, and an older player gets a lower one. Each variable case checks all six offsets, both displayed numbers and both follow-up answers. A separate refusal skips the guess. Twelve profiles produced 67 guesses, 280 accepted answers and 146 returns. The test uses private profile values and leaves the system clock alone.

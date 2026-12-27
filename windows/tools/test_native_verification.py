@@ -3741,6 +3741,17 @@ class DialogueTests(unittest.TestCase):
                 self.reject_changes(name, log, (rankings[0], rankings[1]), ("player 60", "player 59"),
                                     ("places 32767", "places 32766"), ("answers 162", "answers 155"),
                                     ("lessons 40", "lessons 0"), ("returned 102", "returned 96"))
+            elif actor == 3:
+                ages = []
+                for year in (2016, 2006, 1980, 1926):
+                    for day in (20, 19, 18):
+                        years = 2026-year-int(day > 19)
+                        suffix = "1 answers 5 refused 1 returned 3" if years < 10 else "6 answers 25 refused 1 returned 13"
+                        ages.append(f"Inu birthday {year}-11-{day} age {years} guesses {suffix}")
+                log = "\n".join([*ages, log])
+                expected.update(age_profiles=12, age_guesses=67, age_answers=280, age_refusals=12, age_returns=146)
+                self.reject_changes(name, log, (ages[0], ages[1]), ("age 19", "age 20"), ("age 100", "age 0"),
+                                    ("guesses 6", "guesses 5"), ("refused 1 returned 3", "refused 0 returned 2"))
             elif actor == 4:
                 games = [
                     "Battle win match 1 answers 12 editors 1 repeated 0 row 163 reused 0 guard 1 returned 1",

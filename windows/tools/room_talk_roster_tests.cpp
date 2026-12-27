@@ -1173,6 +1173,17 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 RecordProgram(seen,*trace);
             }
         }
+        if(species==3) {
+            const auto prior=profile;
+            for(int year:{2016,2006,1980,1926}) for(int day:{20,19,18}) {
+                profile=gameplay::AdoptProfile(species,prior.nickname,prior.player,prior.gender,
+                                               year,11,day,prior.blood,prior.phone,prior.adopted_at);
+                auto state=std::make_unique<ReturnedVisit>();
+                initialize(state->talk,state->body,2,12);
+                CheckAgeQuestion(state->talk,state->body,font,year,day,seen);
+            }
+            profile=prior;
+        }
         if(species==1) CheckBulletins(base,base_actor,font,dir,seen);
         CheckInvitations(base,base_actor,font,species,seen);
         return roster_sweep::WriteCommands(seen,species,Route::invite);

@@ -98,3 +98,36 @@ void CheckUsagiComparison(const gameplay::RoomTalkState& talk,const gameplay::Co
     std::cout<<"Usagi comparison profile "<<profile<<" word "<<row
              <<" answers "<<visits<<" returned "<<visits<<'\n';
 }
+
+void CheckAgeQuestion(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+                      const recovered::PackageView& font,int year,int day,ObservedProgram& seen) {
+    // The test room is at noon on 19 November 2026.
+    const unsigned age=unsigned(2026-year-(day>19));
+    constexpr unsigned topic=0x22202;
+    const unsigned span=age<10?1u:6u,decade=age<10?1u:age<20?2u:3u;
+    unsigned visits=0;
+    for(unsigned draw=0;draw<span;++draw) for(unsigned reply:{0u,1u}) {
+        TopicProbe probe;
+        if(age>=10) probe.draws[0x2954]={6,draw};
+        CheckProfileTopic(talk,actor,font,3,375,topic,{0,reply},probe,
+                          {{0x22257,1},{0x2230e,decade}},seen);
+        const auto expected=age<10 ? 20u : age<20 ? age+5+draw : age-5-draw;
+        const auto& line=probe.messages.at(0x22381);
+        const auto number=std::to_string(age);
+        // Both numbers replace integer locals. Compare the complete decimal
+        // fields so that a one-digit prefix cannot match a longer age.
+        const auto second=number.size()+9;
+        const auto guess=std::to_string(expected);
+        Check(line.substr(0,number.size())==number && line.substr(second,guess.size())==guess &&
+              static_cast<unsigned char>(line.at(number.size()))>=0x80 &&
+              static_cast<unsigned char>(line.at(second+guess.size()))>=0x80 &&
+              probe.messages.count(0x223c6),"Wrong age or follow-up");
+        ++visits;
+    }
+    TopicProbe decline;
+    CheckProfileTopic(talk,actor,font,3,375,topic,{1},decline,{{0x22257,2}},seen);
+    Check(!decline.messages.count(0x22381) && decline.messages.count(0x2255c),
+          "Wrong refusal of the age question");
+    std::cout<<"Inu birthday "<<year<<"-11-"<<day<<" age "<<age<<" guesses "<<span<<" answers "<<(2*visits+1)
+             <<" refused 1 returned "<<(visits+1)<<'\n';
+}

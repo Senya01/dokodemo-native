@@ -2556,6 +2556,17 @@ def dialogue_measurements(name, output):
                             f"Wrong profile, name or reply in {name}")
                 extra.update(comparison_profiles=2, comparison_lessons=2, comparison_lesson_answers=18,
                              comparison_returns=32, comparison_names=8)
+            elif actor == 3:
+                for year, ages in ((2016, (9, 10, 10)), (2006, (19, 20, 20)),
+                                   (1980, (45, 46, 46)), (1926, (99, 100, 100))):
+                    for day, age in zip((20, 19, 18), ages):
+                        guesses = 1 if age < 10 else 6
+                        require(next(lines, "") == (
+                            f"Inu birthday {year}-11-{day} age {age} guesses {guesses} "
+                            f"answers {4*guesses+1} refused 1 returned {2*guesses+1}"),
+                            f"Missing birthday or age comparison in {name}")
+                extra = {"age_profiles": 12, "age_guesses": 67, "age_answers": 280,
+                         "age_refusals": 12, "age_returns": 146}
             elif actor == 4:
                 # The second invitation uses the first match's new move before
                 # the repeated name is rejected. Each pair owns one vocabulary.
