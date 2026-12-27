@@ -936,11 +936,14 @@ def effect_measurements(output):
                 for i, (count, size, skipped) in enumerate(roster)]
     expected.append(f"Effects banks 6 notes {notes} absent {absent} scaled {notes*50} menu 75 "
                     f"stereo {frames} concurrent 4 ended 4 reused 1")
-    found = [line for line in output.splitlines() if line.startswith(("Effect bank ", "Effects banks "))]
+    expected.insert(0, "Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1")
+    found = [line for line in output.splitlines()
+             if line.startswith(("Null queue ", "Effect bank ", "Effects banks "))]
     require(found == expected, "Missing or inconsistent effect PCM checks")
     return {"banks": 6, "notes": notes, "absent_keys": absent, "se_settings": 5, "menu_clips": 75,
             "scaled_clips": 50*notes, "stereo_frames": frames, "overlapping_voices": 4,
-            "completed_voices": 4, "reused_voices": 1}
+            "completed_voices": 4, "reused_voices": 1, "unavailable_devices": 3,
+            "refused_opens": 5, "queue_generations": 5, "pause_resumes": 1}
 
 
 def shadow_measurements(output):

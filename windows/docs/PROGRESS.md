@@ -680,3 +680,17 @@ pending card. Each save preserves the other 19 cards.
 
 Run the five `visitors$` checks with the rebuilt media and silent test settings.
 The exchanges are local. Network visits remain unverified.
+
+### Missing Windows playback device
+
+If WinMM reports no driver, an unavailable device ID or an allocated device,
+the voice keeps its PCM duration on a monotonic clock. Characters can finish
+speaking and a one-shot can release its channel even with no sound card.
+A failed open for a format, driver synchrony, memory, parameter or generic
+error still reaches the owner as an error.
+
+The effect voice test uses the null backend before opening any output.
+It injects the three unavailable codes and five failures, then checks the
+cursor, loop boundaries, pause, release and reuse across five playbacks.
+The manual clock is scoped to the silent test and has no access to the
+desktop audio device. Physical playback remains a separate check.

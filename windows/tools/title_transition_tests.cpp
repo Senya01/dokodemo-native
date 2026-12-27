@@ -88,6 +88,7 @@ void test_transition(StartupCoordinator& session, BootToDisplay& boot, const Pat
 
 #include "room_effect_voice_test.inc"
 #include "room_music_bank_test.inc"
+#include "room_null_queue_test.inc"
 
 int wmain(int argc, wchar_t** argv) try {
     using namespace dokodemo;
@@ -99,6 +100,8 @@ int wmain(int argc, wchar_t** argv) try {
     const Path root = std::filesystem::canonical(argv[1]);
     check(!std::filesystem::exists(root / "savedata"), "Use a fresh install for the title test");
     if (voices) {
+        CheckNullQueue();
+        std::cout << "Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1\n";
         gameplay::TitleEffectTests::Run(root / "assets/audio");
         return 0;
     }

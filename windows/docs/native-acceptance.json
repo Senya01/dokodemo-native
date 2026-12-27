@@ -276,7 +276,7 @@
             "audio-null",
             "prx-sas"
           ],
-          "expect": "Verify PCM at five gain settings for 207 effects and 15 menu cues. Check silent keys, overlapping voices, pause, looping, completion and reuse on the null sink.",
+          "expect": "Verify PCM at five gain settings for 207 effects and 15 menu cues. Check silent keys, overlapping voices, pause, looping, completion and reuse on the null sink. Require timed playback after each of three simulated unavailable-device errors and a visible failure for each of five other open errors.",
           "tests": [
             "game-null-pcm",
             "game-effect-voices",

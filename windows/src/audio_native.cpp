@@ -17,6 +17,8 @@
 #include <cstring>
 #include <fstream>
 #include <limits>
+#include <stdexcept>
+#include <utility>
 
 #pragma comment(lib, "winmm.lib")
 
@@ -34,13 +36,48 @@ std::uint32_t U32(const unsigned char* p) {
 
 bool MmResult(MMRESULT result, const char* operation, std::string& error) {
     if (result == MMSYSERR_NOERROR) return true;
+    if (Win32Player::UsesNullOutput()) {
+        // Even a simulated error must not query the driver for a description.
+        error = std::string(operation) + " (" + std::to_string(result) + ")";
+        return false;
+    }
     std::array<char, MAXERRORLENGTH> detail{};
     waveOutGetErrorTextA(result, detail.data(), static_cast<UINT>(detail.size()));
     error = std::string(operation) + ": " + detail.data() + " (" + std::to_string(result) + ")";
     return false;
 }
 
+bool DeviceUnavailable(MMRESULT result) noexcept {
+    // The only device ID we ever ask to open is WAVE_MAPPER.
+    return result == MMSYSERR_NODRIVER || result == MMSYSERR_BADDEVICEID ||
+           result == MMSYSERR_ALLOCATED;
+}
+
+// Accessed only by the explicit null backend on the submitting thread.
+std::shared_ptr<const std::uint64_t>& ActiveNullClock() noexcept {
+    static thread_local std::shared_ptr<const std::uint64_t> current;
+    return current;
+}
+
 } // namespace
+
+ScopedNullClock::ScopedNullClock() {
+    if (!Win32Player::UsesNullOutput()) throw std::logic_error("Null audio required for a controlled clock");
+    auto& current = ActiveNullClock();
+    if (current) throw std::logic_error("A null audio clock is already active");
+    time_ = std::make_shared<std::uint64_t>(0);
+    current = time_;
+}
+
+ScopedNullClock::~ScopedNullClock() {
+    ActiveNullClock().reset();
+}
+
+bool ScopedNullClock::SetMicroseconds(std::uint64_t absolute) noexcept {
+    if (!Win32Player::UsesNullOutput() || ActiveNullClock() != time_ || absolute < *time_) return false;
+    *time_ = absolute;
+    return true;
+}
 
 std::uint64_t PcmClip::FrameCount() const noexcept {
     return channels ? samples.size() / channels : 0;
@@ -117,13 +154,30 @@ struct Win32Player::Impl {
     std::array<WAVEHDR, 2> headers{};
     std::size_t count = 0;
     bool paused = false;
-    ULONGLONG resumed_at = 0;
-    ULONGLONG played_ms = 0;
+    bool device_unavailable = false;
+    std::uint64_t resumed_at = 0;
+    std::uint64_t played_us = 0;
     std::uint64_t total_frames = 0;
+    std::shared_ptr<const std::uint64_t> clock;
+    std::uint64_t generation = 0;
+    float volume = 1.0f;
+    MMRESULT next_open_result = MMSYSERR_NOERROR;
 
-    std::uint64_t NullPosition() const noexcept {
-        const auto ms = played_ms + (paused ? 0 : GetTickCount64() - resumed_at);
-        return std::min<std::uint64_t>(total_frames, ms * clip->sample_rate / 1000);
+    bool Timed() const noexcept { return Win32Player::UsesNullOutput() || device_unavailable; }
+
+    std::uint64_t Now() const noexcept {
+        return clock ? *clock : GetTickCount64() * 1000;
+    }
+
+    std::uint64_t TimedPosition() const noexcept {
+        const auto us = played_us + (paused ? 0 : Now() - resumed_at);
+        const auto frames = (us / 1000000) * clip->sample_rate +
+                            (us % 1000000) * clip->sample_rate / 1000000;
+        return std::min(total_frames, frames);
+    }
+
+    std::uint64_t BufferFrames(const WAVEHDR& header) const noexcept {
+        return header.dwBufferLength / (sizeof(std::int16_t) * clip->channels);
     }
 };
 
@@ -141,6 +195,38 @@ bool Win32Player::UsesNullOutput() noexcept {
 Win32Player::Win32Player() : impl_(std::make_unique<Impl>()) {}
 Win32Player::~Win32Player() { Stop(); }
 
+bool Win32Player::SetNullOpenResult(std::uint32_t result) noexcept {
+    if (!UsesNullOutput()) return false;
+    impl_->next_open_result = result;
+    return true;
+}
+
+std::optional<NullQueueSnapshot> Win32Player::InspectNullQueue() const noexcept {
+    if (!UsesNullOutput()) return {};
+    NullQueueSnapshot state;
+    state.generation = impl_->generation;
+    if (!impl_->clip) return state;
+    state.clip = impl_->clip;
+    state.volume = impl_->volume;
+    state.paused = impl_->paused;
+    state.device_unavailable = impl_->device_unavailable;
+    state.elapsed_frames = impl_->TimedPosition();
+    state.playing = state.elapsed_frames < impl_->total_frames;
+    state.cursor_frame = state.elapsed_frames;
+    // Inspect the submitted buffers, including any one-time intro.
+    const auto& last = impl_->headers[impl_->count - 1];
+    constexpr DWORD loop_flags = WHDR_BEGINLOOP | WHDR_ENDLOOP;
+    if ((last.dwFlags & loop_flags) == loop_flags) {
+        const auto* samples = reinterpret_cast<const std::int16_t*>(last.lpData);
+        const auto begin = static_cast<std::uint64_t>(samples - state.clip->samples.data()) / state.clip->channels;
+        const auto length = impl_->BufferFrames(last);
+        state.loop = SampleLoop{begin, begin + length};
+        if (state.elapsed_frames >= begin + length)
+            state.cursor_frame = state.playing ? begin + (state.elapsed_frames - begin) % length : begin + length;
+    }
+    return state;
+}
+
 void Win32Player::Stop() noexcept {
     if (impl_->output) {
         waveOutReset(impl_->output);
@@ -154,7 +240,10 @@ void Win32Player::Stop() noexcept {
     impl_->clip.reset();
     impl_->count = 0;
     impl_->paused = false;
-    impl_->played_ms = 0;
+    impl_->clock.reset();
+    impl_->played_us = impl_->resumed_at = impl_->total_frames = 0;
+    impl_->device_unavailable = false;
+    impl_->volume = 1.0f;
     impl_->headers = {};
 }
 
@@ -177,9 +266,15 @@ bool Win32Player::Play(std::shared_ptr<const PcmClip> clip,
     format.wBitsPerSample = 16;
     format.nBlockAlign = static_cast<WORD>(clip->channels * 2);
     format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
-    if (!UsesNullOutput() && !MmResult(waveOutOpen(&impl_->output, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL), "waveOutOpen", error)) {
+    const bool null_output = UsesNullOutput();
+    const MMRESULT opened = null_output
+        ? std::exchange(impl_->next_open_result, MMSYSERR_NOERROR)
+        : waveOutOpen(&impl_->output, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL);
+    if (opened != MMSYSERR_NOERROR) {
         impl_->output = nullptr;
-        return false;
+        if (!DeviceUnavailable(opened)) return MmResult(opened, "waveOutOpen", error);
+        // Keep this voice's timing. The next Play retries the real device.
+        impl_->device_unavailable = true;
     }
     impl_->clip = std::move(clip);
     const auto add = [&](std::uint64_t begin, std::uint64_t end, bool repeat) {
@@ -197,10 +292,17 @@ bool Win32Player::Play(std::shared_ptr<const PcmClip> clip,
     } else {
         add(0, impl_->clip->FrameCount(), false);
     }
-    if (UsesNullOutput()) {
-        impl_->resumed_at = GetTickCount64();
-        impl_->total_frames = loop ? loop->begin_frame +
-            (loop->end_frame - loop->begin_frame) * std::numeric_limits<DWORD>::max() : impl_->clip->FrameCount();
+    if (impl_->Timed()) {
+        if (null_output) {
+            impl_->clock = ActiveNullClock();
+            ++impl_->generation;
+        }
+        for (std::size_t i = 0; i < impl_->count; ++i) {
+            const auto& header = impl_->headers[i];
+            const auto repeats = (header.dwFlags & WHDR_BEGINLOOP) ? header.dwLoops : 1u;
+            impl_->total_frames += impl_->BufferFrames(header) * repeats;
+        }
+        impl_->resumed_at = impl_->Now();
         return true;
     }
     // Pause before queuing both buffers so a short intro cannot finish before
@@ -218,8 +320,8 @@ bool Win32Player::Play(std::shared_ptr<const PcmClip> clip,
 
 bool Win32Player::Pause(std::string& error) {
     error.clear();
-    if (UsesNullOutput() && impl_->clip) {
-        if (!impl_->paused) impl_->played_ms += GetTickCount64() - impl_->resumed_at;
+    if (impl_->Timed() && impl_->clip) {
+        if (!impl_->paused) impl_->played_us += impl_->Now() - impl_->resumed_at;
         impl_->paused = true;
         return true;
     }
@@ -231,8 +333,8 @@ bool Win32Player::Pause(std::string& error) {
 
 bool Win32Player::Resume(std::string& error) {
     error.clear();
-    if (UsesNullOutput() && impl_->clip) {
-        if (impl_->paused) impl_->resumed_at = GetTickCount64();
+    if (impl_->Timed() && impl_->clip) {
+        if (impl_->paused) impl_->resumed_at = impl_->Now();
         impl_->paused = false;
         return true;
     }
@@ -254,21 +356,24 @@ bool Win32Player::SetVolume(float gain, std::string& error) {
     error.clear();
     if (!impl_->clip) { error = "No active PCM output"; return false; }
     if (!std::isfinite(gain) || gain < 0.0f || gain > 1.0f) { error = "Volume outside 0..1"; return false; }
-    if (UsesNullOutput()) return true;
+    if (impl_->Timed()) {
+        impl_->volume = gain;
+        return true;
+    }
     const DWORD level = static_cast<DWORD>(gain * 65535.0f + 0.5f);
     return MmResult(waveOutSetVolume(impl_->output, level | (level << 16)), "waveOutSetVolume", error);
 }
 
 bool Win32Player::IsPlaying() const noexcept {
-    if (UsesNullOutput()) return impl_->clip && impl_->NullPosition() < impl_->total_frames;
+    if (impl_->Timed()) return impl_->clip && impl_->TimedPosition() < impl_->total_frames;
     return impl_->output && impl_->count && !(impl_->headers[impl_->count - 1].dwFlags & WHDR_DONE);
 }
 
 bool Win32Player::IsPaused() const noexcept { return impl_->paused; }
 
 bool Win32Player::ElapsedPcmFrames(std::uint32_t& frames, std::string& error) const {
-    if (UsesNullOutput() && impl_->clip) {
-        frames = static_cast<std::uint32_t>(impl_->NullPosition());
+    if (impl_->Timed() && impl_->clip) {
+        frames = static_cast<std::uint32_t>(impl_->TimedPosition());
         return true;
     }
     if (!impl_->output) { error = "No active PCM output"; return false; }
