@@ -515,8 +515,8 @@ dialog #close {display:block}
         detail.append(el("h3","Decoded sites by companion"),
           definitionList(Object.entries(data.sites).map(([name,value])=>[name,value.toLocaleString("en-US")])));
         const total=Object.values(data.sites).reduce((a,b)=>a+b,0);
-        const note=data.fallback?"The BOOT default slot also appears in the decoded stream. These rows can include padding."
-          :data.scope||(!total?"This slot does not occur in the five indexed scripts."
+        const note=data.scope||(data.fallback?"The BOOT default slot also appears in the decoded stream. These rows can include padding."
+          :!total?"This slot does not occur in the five indexed scripts."
           :data.lines.length?"The room dispatcher names this ID. Each branch has its own conditions."
           :"No direct ID comparison in the room dispatcher. Other controllers may handle this route.");
         detail.append(el("p",note,"readout"));

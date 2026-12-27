@@ -760,6 +760,16 @@ Run `game-card-diary` to check all 25 sender and recipient combinations. It comp
 
 Run `game-audio-frame` with the packaged assets and a private empty save directory. The test continues the same title session through profile entry, character adoption, the first gift, the inventory and the return to autonomous activity. The game selects one of five midday banks. The test requires the inventory track between two starts of that same bank, the cue order of all eight bag events, and the original gains for confirmation and menu effects. It compares the queued samples and completion times on the silent sink. The platform mixer and an actual output device remain unverified.
 
+## Single-byte KSC dispatch
+
+BOOT reads a byte at 6B95C and sends the default entries to 6B9B8. The
+native interpreter accepts 0x08 explicitly and continues without a stack
+operation. The script-index check finds one such byte after a referenced
+three-local prologue in each actor file. The next instruction reads local
+zero. An isolated command and a spawned task test both paths through the
+room dispatcher. Unregistered opcodes still fail, including 0x01. The
+default entries on the map do not add active BOOT targets.
+
 ## Full actor script index
 
 Run `ctest -C Release -R "^game-actor-script-index$"` in the configured build directory. The reader opens the five original scripts in the local DATA.BP. It validates reference boundaries and checks the published instruction, built-in and service histograms in [native-actor-scripts.json](native-actor-scripts.json). It also checks a digest of every ordered service site with its argument count and selector. The index contains counts and hashes only.

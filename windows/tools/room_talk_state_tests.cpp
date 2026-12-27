@@ -94,6 +94,35 @@ struct RoomTalkOpcodeTests {
             throw std::runtime_error("Unexpected KSC value for opcode "+std::to_string(opcode));
     }
 
+    static void CheckDefaultSlot(unsigned char op) {
+        // Keep both a stack value and a local live over the one-byte slot.
+        const auto vm=Execute({0x30,3,op,0x90,0,0},31,{{Kind::integer,53}});
+        if(vm.locals_.size()!=3 || vm.stack_.size()!=2 || !vm.callers_.empty())
+            throw std::runtime_error("KSC default slot changed its frame");
+        CheckValue(vm.locals_[0],Kind::integer,31,op);
+        CheckValue(vm.locals_[1],Kind::nil,0,op);
+        CheckValue(vm.stack_[0],Kind::integer,53,op);
+        CheckValue(vm.stack_[1],Kind::integer,31,op);
+
+        RoomTalkState pair;
+        pair.phase_=RoomTalkState::Phase::running;
+        pair.ordinary_=true;
+        pair.script_locals_.resize(1);
+        pair.code_.emplace(0,std::vector<unsigned char>{0x29,0x40,0,0,0x43});
+        pair.code_.emplace(0x40,std::vector<unsigned char>{0x30,0,op,0x93,0,0,0x80,11,0x51,0x38});
+        pair.Step(0,true,true,nullptr,false);
+        if(!pair.error_.empty() || pair.executing_child_ || pair.pc_!=5)
+            throw std::runtime_error("KSC default slot in spawned script: "+pair.error_);
+        CheckValue(pair.script_locals_[0],Kind::integer,11,op);
+        bool refused=false;
+        try { (void)Execute(0x01,0,{}); }
+        catch(const std::runtime_error& ex) {
+            refused=std::string(ex.what()).find("Unsupported opcode")!=std::string::npos;
+        }
+        if(!refused) throw std::runtime_error("KSC default slot accepted an unrelated opcode");
+        std::cout<<"KSC default slot "<<unsigned(op)<<" next byte, frame and child dispatch verified\n";
+    }
+
     static void ScalarOrder() {
         const Value operands[]{{}, {Kind::truth,0}, {Kind::truth,1}, {Kind::integer,-1},
                                {Kind::integer,0}, {Kind::integer,1}, {Kind::integer,4}};
@@ -1154,6 +1183,7 @@ struct RoomTalkOpcodeTests {
     }
 
     static void Run() {
+        CheckDefaultSlot(0x08);
         ScalarOrder();
         ScriptModuleLoad();
         ScriptMapRegistration();

@@ -137,8 +137,18 @@ def compilation_groups(root):
     return groups
 
 
+# These bytes occupy the default BOOT target. Keep the active jump-table
+# census separate from bytes decoded by the five actor scripts.
+DEFAULT_BYTES = {
+    0x08: "One byte after the three-local prologue in each script. BOOT continues at the first local load. The native test checks the next byte, parent frame and spawned script.",
+    0x03: "One byte after the single-local prologue in each script. BOOT continues at the integer literal. The test verifies both isolated and spawned execution.",
+    0x00: "Alignment after the terminating instruction in all five scripts. The dispatcher has a one-byte default path. The native test deliberately feeds this byte. There is no evidence that normal play executes the padding.",
+}
+
+
 def collect_code(root: Path, boot_path: Path | None = None):
     opcodes, builtins, game = room_handlers(root)
+    defaults = {k: opcodes.pop(k) for k in DEFAULT_BYTES if k in opcodes}
     groups = []
     boot_path = boot_path or root / "assets/iso/PSP_GAME/SYSDIR/BOOT.BIN"
     if boot_path.is_file():
@@ -165,8 +175,17 @@ def collect_code(root: Path, boot_path: Path | None = None):
         observed = set().union(*(row[field] for row in scripts.values()))
         # The default BOOT handler also occurs in the decoded stream. These
         # bytes include alignment at the end and are not extra active handlers.
+        if field == "opcodes" and observed - present != {f"0x{k:02X}" for k in DEFAULT_BYTES}:
+            raise ValueError("Unexpected default byte or active dispatch collision")
         for key in sorted(observed - present):
-            items.append({"label": key, "source": ROOM, "lines": [], "fallback": True})
+            row = {"label": key, "source": ROOM, "lines": [], "fallback": True}
+            if field == "opcodes":
+                slot = int(key, 16)
+                if slot in defaults:
+                    row.update(lines=defaults[slot], checks=["game-room-talk-state"], scope=DEFAULT_BYTES[slot])
+                else:
+                    row["scope"] = DEFAULT_BYTES[slot].partition(". ")[0] + ". No native handler yet."
+            items.append(row)
         for item in items:
             item["sites"] = {name: scripts[name][field].get(item["label"], 0) for name in ACTORS}
     services = {int(k) for row in scripts.values() for k in row["game_services"]}

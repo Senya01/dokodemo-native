@@ -12,7 +12,7 @@ from room_game_inventory import inventory
 
 def verify_layout(data):
     # Independently recount the original command boundaries and switch payloads.
-    header, rows, _ = validate(data)
+    header, rows, references = validate(data)
     at = HEADER_SIZE
     for row in rows:
         if row["offset"] != at or row["code_offset"] != at - HEADER_SIZE or row["end"] <= at:
@@ -20,6 +20,23 @@ def verify_layout(data):
         at = row["end"]
     if at != header.pool_start or at - HEADER_SIZE != header.code_size:
         raise ValueError("Actor code range mismatch")
+
+    targets = {ref["target"] for ref in references if ref["kind"].startswith("code")}
+    for op, locals_count, following in ((0x08, 3, 0x90), (0x03, 1, 0x85)):
+        sites = [i for i, row in enumerate(rows) if row["opcode"] == op]
+        if len(sites) != 1 or not 0 < sites[0] < len(rows) - 1:
+            raise ValueError("Unexpected number or position of default bytes")
+        i = sites[0]
+        before, slot, after = rows[i-1:i+2]
+        if (before["opcode"] != 0x30 or data[before["offset"] + 1] != locals_count or
+                before["code_offset"] not in targets or slot["code_offset"] in targets or
+                slot["end"] != slot["offset"] + 1 or after["opcode"] != following):
+            raise ValueError("Default byte no longer follows the referenced prologue")
+    padding = [i for i, row in enumerate(rows) if row["opcode"] == 0]
+    if (len(padding) not in (1, 2) or padding != list(range(len(rows) - len(padding), len(rows))) or
+            rows[padding[0] - 1]["opcode"] != 0x38 or header.pool_start % 4 or
+            any(rows[i]["code_offset"] in targets or rows[i]["end"] != rows[i]["offset"] + 1 for i in padding)):
+        raise ValueError("Expected unreferenced zero alignment after the final stop")
 
 
 def main():
