@@ -85,7 +85,7 @@ def visit_lesson(room, package, parent, before, job):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("room", type=Path)
-    parser.add_argument("talk", type=Path)
+    parser.add_argument("talk", type=Path, nargs="?", help="component runner for the combined checks")
     parser.add_argument("package", type=Path)
     parser.add_argument("actor", type=int, choices=range(5))
     routes = parser.add_mutually_exclusive_group()
@@ -97,9 +97,11 @@ def main():
         parser.error("Windows and DOKODEMO_TEST_AUDIO=null are required")
     if (args.actor == 0) != bool(args.toro):
         parser.error("--toro applies exactly to actor 0")
-    room, talk, package = (p.resolve(strict=True) for p in (args.room, args.talk, args.package))
+    room, package = args.room.resolve(strict=True), args.package.resolve(strict=True)
     if not args.revisit and not args.day_places:
-        check(package, talk, False, home_offers=args.actor)
+        if args.talk is None:
+            parser.error("The combined check requires the component runner")
+        check(package, args.talk.resolve(strict=True), False, home_offers=args.actor)
     with TemporaryDirectory(prefix="home-offers-", dir=package.parent) as directory:
         root = Path(directory)
         initial = root / "initial"

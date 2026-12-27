@@ -2899,7 +2899,13 @@ class DialogueTests(unittest.TestCase):
                      prefix.replace("frame", "ignored") + body):
             with self.assertRaises(ValueError):
                 checked_trace(name, text, runner)
-        for task, binding in ((name, {}), ("game-robo-visitors", runner)):
+        for suffix in ("visitors", "place-revisits", "guest-lessons", "day-places"):
+            task = "game-robo-" + suffix
+            with self.assertRaises(ValueError):
+                checked_trace(task, prefix + body, runner)
+            with self.assertRaises(ValueError):
+                checked_trace(task, body, runner)
+        for task, binding in ((name, {}), ("game-robo-visitors", {"programs": ["post-profile-tests.exe"]})):
             self.assertEqual(checked_trace(task, body, binding), body)
             with self.assertRaises(ValueError):
                 checked_trace(task, prefix + body, binding)

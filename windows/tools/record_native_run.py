@@ -3493,9 +3493,9 @@ def checked_trace(name, output, command):
     prefix = "KSC default slot "
     positions = [pos for pos, row in enumerate(rows) if row.startswith(prefix)]
     runner = "room-talk-state-tests.exe" in command.get("programs", ())
-    # The visits wrappers register the room tester as a possible helper, but
-    # their selected paths run the profile driver without the room tester.
-    if not runner or name.endswith(("-place-revisits", "-visitors")):
+    if name.endswith(("-place-revisits", "-visitors", "-guest-lessons", "-day-places")):
+        require(not runner, f"Unexpected component runner in profile-only test {name}")
+    if not runner:
         require(not positions, f"Unexpected slot checks in {name}")
         return output
     first = int(name.endswith("-outing-gifts"))

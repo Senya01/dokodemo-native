@@ -130,7 +130,7 @@ def visitors(room, package, root, previous, actor, lessons=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("room", type=Path)
-    parser.add_argument("talk", type=Path)
+    parser.add_argument("talk", type=Path, nargs="?", help="component runner for the combined checks")
     parser.add_argument("package", type=Path)
     parser.add_argument("actor", type=int, choices=range(5))
     parser.add_argument("--toro", type=Path)
@@ -143,9 +143,11 @@ def main():
         parser.error("Windows and DOKODEMO_TEST_AUDIO=null are required")
     if (args.actor == 0) != bool(args.toro):
         parser.error("--toro applies exactly to actor 0")
-    room, talk, package = (p.resolve(strict=True) for p in (args.room, args.talk, args.package))
+    room, package = args.room.resolve(strict=True), args.package.resolve(strict=True)
     if not args.visitors and not args.lessons:
-        check(package, talk, False, meetings=args.actor)
+        if args.talk is None:
+            parser.error("The combined check requires the component runner")
+        check(package, args.talk.resolve(strict=True), False, meetings=args.actor)
     with TemporaryDirectory(prefix="friends-menu-", dir=package.parent) as directory:
         root = Path(directory)
         first, second = root/"first", root/"second"
