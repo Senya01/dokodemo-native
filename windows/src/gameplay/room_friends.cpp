@@ -71,14 +71,14 @@ bool RoomTalkState::CallIntroduction(unsigned target, const std::vector<Value>& 
         pc_=menu.resume+0x1b;
         return true;
     }
-    if(introduction_phase_==IntroductionPhase::menu) return false;
-    if(introduction_phase_==IntroductionPhase::identity && pc_==intro.notebook+0x11 &&
+    if(VisitorMenuActive() && pc_==intro.notebook+0x11 &&
        target==(alternate_greeting_?alternate_greeting_->modal_wait:robo_greeting_?0x1c5cu:0x1c5bu)) {
         if(!args.empty() || !visitor_notebook_open_ || visitor_selection_)
             throw std::runtime_error("No open visitor notebook at the modal wait");
         phase_=Phase::visitor;
         return true;
     }
+    if(introduction_phase_==IntroductionPhase::menu) return false;
     if(introduction_phase_==IntroductionPhase::identity && target==intro.EnterName()-0x6a) {
         if(pc_!=intro.entry+0x343 || args.size()!=1 || args.front().kind!=Kind::string || !calendar_minute_)
             throw std::runtime_error("Invalid first visitor entry");

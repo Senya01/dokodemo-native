@@ -164,6 +164,22 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_addressed_questions_need_a_pick_and_restore_for_each_actor(self):
+        test = "game-room-talk-state"
+        rows = [f"Actor {actor} directed questions row 601 picks 2 asks 21 editors 3"
+                " template 1 comparison 1 cancellations 2 restored 2" for actor in range(5)]
+        output = "\n".join(rows)
+        self.assertEqual(measurements(test, output), {
+            "actors": 5, "recipient_picks": 10, "question_asks": 105,
+            "question_editors": 15, "restored_questions": 10})
+        for token in ("Actor 2", "row 601", "picks 2", "asks 21", "editors 3", "template 1",
+                      "comparison 1", "cancellations 2", "restored 2"):
+            with self.assertRaises(ValueError):
+                measurements(test, output.replace(token, "-", 1))
+        for bad in (rows[1:], rows[::-1], rows + rows[:1]):
+            with self.assertRaises(ValueError):
+                measurements(test, "\n".join(bad))
+
     def test_questions_require_the_old_card_and_two_empty_saves(self):
         lines = ["Timed script ticks 3679 draws 28 boundary 0 motions 17",
                  "Timed script ticks 3754 draws 28 boundary 1 motions 17",

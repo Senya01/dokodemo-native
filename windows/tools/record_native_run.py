@@ -1807,6 +1807,14 @@ def measurements(name, output):
         require(rows == [*corner, done, *corner, "Command 539 stopped at 2600,2300", done],
                 "Missing obstacle detour at the corner or after the following activity")
         return {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539}
+    if name == "game-room-talk-state":
+        rows = [s for s in output.splitlines() if "directed questions" in s]
+        require(rows == [
+            f"Actor {actor} directed questions row 601 picks 2 asks 21 editors 3"
+            " template 1 comparison 1 cancellations 2 restored 2" for actor in range(5)],
+            "Missing a recipient, question preview, editor result or restored queue")
+        return {"actors": len(rows), "recipient_picks": 2 * len(rows), "question_asks": 21 * len(rows),
+                "question_editors": 3 * len(rows), "restored_questions": 2 * len(rows)}
     if name == "game-word-keyboard-spans":
         expected = (
             ("singles", 170, 171, "aa422951b7111b994c07ccdd35855fbeafdbf49ccf1b2a9aacd62797dd4fddbf"),

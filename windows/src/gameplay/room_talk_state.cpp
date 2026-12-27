@@ -661,11 +661,13 @@ bool RoomTalkState::LoadNamedGreeting(const std::filesystem::path& dir,const Acc
         const bool comparison=pc==question.editor+0x63a && length==0x26c;
         const bool phone=pc==question.PhoneEditor() && length==0x82;
         const bool choose=pc+0x531==question.entry && length==0xfc;
+        const bool directed=pc+0x6e8==question.entry && length==0x1b7 &&
+                            body[length-4]==0x10 && Word(body+length-3,3)==pc+0x19;
         const bool identify=pc==route.count_cards+0x11 && length==0xe0;
         const bool retry=(editor || comparison || phone || choose || identify) && body[length-4]==0x10 &&
                          Word(body+length-3,3)==pc+(choose?2:(comparison || phone)?7:11);
         Require(pc>=previous_end && pc<=0xffffff && length<=0x1000000-pc && length>=3 && body[0]==0x30 &&
-                (body[length-1]==0x31 || trait_loop || dispatcher || cancel || retry || (pc==0x6b88b && body[length-1]==0x1b) ||
+                (body[length-1]==0x31 || trait_loop || dispatcher || cancel || retry || directed || (pc==0x6b88b && body[length-1]==0x1b) ||
                  (alternate_greeting_ && pc+11==alternate_greeting_->schedule.farewell && body[length-1]==0x1b)),
                 "Invalid named room procedure");
         code_[pc].assign(body,body+length);
@@ -4685,13 +4687,13 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     Require(!meeting_request_,"Meeting socket was not closed before cancellation");
                     friends_cells_[friends.Pending()]={Kind::truth,0}; // Native socket close has completed.
                 }
-                else if(introduction_phase_==IntroductionPhase::identity && service.data==38 &&
+                else if(VisitorMenuActive() && service.data==38 &&
                         site==intro.notebook+0xa) {
                     Require(v.kind==Kind::nil && !visitor_notebook_open_ && !visitor_selection_,
                             "Invalid GAME38 visitor list request");
                     visitor_notebook_open_=true;
                 }
-                else if(introduction_phase_==IntroductionPhase::identity && service.data==42 &&
+                else if(VisitorMenuActive() && service.data==42 &&
                         (site==intro.Choose()+0xb || site==intro.Choose()+0x1b)) {
                     Require(v.kind==Kind::integer && v.data==int(site==intro.Choose()+0x1b),
                             "Invalid visitor title visibility");

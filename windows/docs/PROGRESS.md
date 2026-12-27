@@ -1289,3 +1289,19 @@ alone says nothing about when a scene requests it.
 
 Two multi-note sequences and fourteen stop-only commands remain outside
 the dry catalogue. Their timing and port ownership need separate checks.
+
+## Questions for a specific friend
+
+With at least one friend on file, choose the second recipient option in the
+introduction menu. The notebook picker hands its selected row back to the
+script. The question can end with a preset or compare two names. Each
+completed question stores the target, game minute and typed fields. The
+test picks the second card in descending order, so accepting the default
+card by mistake would address the wrong friend.
+
+All five companions exercised both forms with the keyboard, including
+three edits and two visits per actor. The test restores the dictionary
+and question tables, picks the same friend again and leaves without
+editing. It checks all 140 question fields and both contacts after the
+normal farewell. This covers preparation and in-memory restoration.
+Delivery at a subsequent card meeting is a separate step.

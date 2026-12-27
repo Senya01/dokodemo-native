@@ -304,6 +304,10 @@ private:
     bool guest_follow_up_=false;
     void PrepareQuestionFilters();
     void InterruptIntroduction();
+    bool VisitorMenuActive() const {
+        return friends_introduction_ && (introduction_phase_==IntroductionPhase::identity ||
+                                         introduction_phase_==IntroductionPhase::menu);
+    }
     bool CallIntroduction(unsigned target, const std::vector<Value>& args);
     bool AdvanceIntroduction();
     int ClearQuestionDrafts();

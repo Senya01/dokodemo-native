@@ -416,7 +416,9 @@ def named_room_blocks(bits, instructions, entries):
         retry = entry+(2 if question_retry else 7 if comparison_retry or phone_retry else 11)
         loop = (question_retry or edit_retry or comparison_retry or phone_retry or identity_retry) and retry in by_pc and (
             bits[ending["offset"]:ending["end"]] == b"\x10"+retry.to_bytes(3,"little"))
-        require(ending["opcode"] == 0x31 or repeat or dispatch or cancel or loop or
+        directed = (entry in (0x11105,0x104fb,0x11378,0x10f69) and ending["code_offset"] == entry+0x1b3
+                    and bits[ending["offset"]:ending["end"]] == b"\x10"+(entry+0x19).to_bytes(3, "little"))
+        require(ending["opcode"] == 0x31 or repeat or dispatch or cancel or loop or directed or
                 (entry in (0x6b88b, 0x6776e, 0x6b943, 0x6b756) and ending["opcode"] == 0x1b),
                 "Unterminated named room routine")
         blocks[entry] = bits[instructions[i]["offset"]:instructions[j-1]["end"]]

@@ -1068,7 +1068,8 @@ def introduction_wait(data, h, root):
     # The third prepared question shares its phone prompt with the automatic
     # visitor topic. The script owns confirmation, re-entry and the choice
     # between updating the number, clearing it and keeping the previous value.
-    prepare = call(call(call(entry+0x80)+0x5e)+0x1c)
+    preparation = call(entry+0x80)
+    prepare = call(call(preparation+0x5e)+0x1c)
     phone = call(category+0x3e, 3)
     phone_input = call(phone+0x5e)
     require(variable(prepare+0x6d, 0x81) == 0x80a
@@ -1187,6 +1188,80 @@ def introduction_wait(data, h, root):
             and code[locate+0x2b:locate+0x2f] == b"\x81\x58\x02\xe0",
             f"{species} unexpected exchanged card lookup")
     builtin(locate+0x1a, 0x60, 3)
+
+    # Both transfer orders run the same sender. Its third envelope slot
+    # holds a separate message. The fourth aliases a saved question until
+    # the native transport takes a snapshot, including the in-flight bit.
+    send, receive = call(transfer+0x99, 4), call(transfer+0xc0, 1)
+    outgoing, incoming = variable(send+2, 0x95), variable(receive+2, 0x95)
+    questions = variable(copy+0x19, 0x95)
+    blank, received = variable(send+0x77, 0x95), variable(receive+0x3c, 0x95)
+    slots = table(data, h.global_start, questions)[1]
+    require(len(slots) == len(set(slots)) == 20 and all(
+        ref >> 16 == 0xb004 and table(data, h.global_start, ref & 0xffff)[1] == (0,)*7 for ref in slots),
+        f"{species} unexpected saved question table")
+    require(send == call(transfer+0xae, 4) == card+0xa1a and receive == card+0xac8
+            and code[transfer+0x7b:transfer+0x7f] == b"\x90\0\0\xb8"
+            and jumps_to(transfer+0x7f, transfer+0xa2) and jumps_to(transfer+0x9e, transfer+0xbd, 0x10)
+            and call(transfer+0x83) == call(transfer+0xb3)
+            and code[transfer+0x8d:transfer+0x99] == code[transfer+0xa2:transfer+0xae]
+            == bytes.fromhex("900000900100900200900300")
+            and variable(transfer+0xbd, 0x90) == 1
+            and outgoing == variable(meeting+0x2b, 0x95)+0x58
+            and variable(send+0x17, 0x95) == outgoing and code[send+0x1a:send+0x1e] == b"\x80\x02\xf5\x21"
+            and incoming == variable(transfer+0x155, 0x95) == outgoing+0x2c
+            and blank == outgoing-8 and received == incoming-8
+            and table(data, h.global_start, outgoing)[1] == (0,)*4
+            and table(data, h.global_start, incoming)[1] ==
+                (0xb0040000 | variable(receive+0xc, 0x95), 0, 0, 0xb0040000 | received)
+            and table(data, h.global_start, blank)[1] == table(data, h.global_start, received)[1] == (0,)*7,
+            f"{species} unexpected card question envelopes")
+    require(code[send+0x23:send+0x29] == bytes.fromhex("910400900300") and call(send+0x29, 1) == locate
+            and code[send+0x30:send+0x36] == bytes.fromhex("90040080ffc1")
+            and jumps_to(send+0x36, send+0x71)
+            and code[send+0x3a:send+0x42] == bytes.fromhex("9105008002900400") and call(send+0x42, 2) == search
+            and code[send+0x49:send+0x4f] == bytes.fromhex("90050080ffc1")
+            and jumps_to(send+0x4f, send+0x6d) and jumps_to(send+0x6d, send+0x7b, 0x10)
+            and variable(send+0x53, 0x95) == variable(send+0x71, 0x95) == variable(send+0x83, 0x95) == outgoing
+            and code[send+0x56:send+0x59] == code[send+0x74:send+0x77] == b"\x80\x03\xf5"
+            and variable(send+0x59, 0x95) == variable(send+0x61, 0x95) == questions
+            and code[send+0x5c:send+0x61] == bytes.fromhex("900500f451")
+            and code[send+0x64:send+0x6d] == bytes.fromhex("900500f485f5800167")
+            and call(send+0x86, 4) == call(send+0x8b)+0x12,
+            f"{species} unexpected outgoing card question")
+    builtin(search+0x41, 0x11, 1)
+    builtin(search+0x51, 9, 0)
+
+    # ROBO 6A42C registers the peer before handing its local absolute row
+    # and the seven received fields to 68FFC. Keep the allocator's own
+    # timestamp. Never import the sender's dictionary index or clock.
+    import_question = call(receive+0x3f, 2)
+    allocate, finalize = call(returning+0x24a, 1), call(returning+0x279, 1)
+    require(variable(receive+0x2f, 0x95) == variable(receive+0xc, 0x95)
+            and call(call(receive+0x32, 1)+0x17, 1) == locate
+            and code[receive+0x37:receive+0x3c] == bytes.fromhex("8951900200")
+            and import_question+0xb1 == locate and import_question == call(root+0x20b)+0x7e
+            and code[import_question+2:import_question+9] == bytes.fromhex("9001008001f4b3")
+            and jumps_to(import_question+9, import_question+0x11)
+            and code[import_question+0xd:import_question+0x16] == bytes.fromhex("80ff70319102008004")
+            and call(import_question+0x16, 1) == allocate == search-0xba
+            and call(import_question+0xa7, 1) == finalize == allocate-0xf
+            and code[finalize+0xb:finalize+0xf] == bytes.fromhex("80fe6531"),
+            f"{species} unexpected card question import")
+    builtin(allocate+0x90, 9, 0)
+    require(all(variable(import_question+at, 0x95) == questions for at in (0x2b, 0x3a, 0x46, 0x52))
+            and code[import_question+0x2e:import_question+0x3a] == bytes.fromhex("900200f485f590010085f451")
+            and code[import_question+0x3d:import_question+0x46] == bytes.fromhex("900200f485f580fd65")
+            and code[import_question+0x49:import_question+0x52] == bytes.fromhex("900200f485f5800467")
+            and code[import_question+0x55:import_question+0x60] == bytes.fromhex("900200f48001f590000051"),
+            f"{species} unexpected imported question routing")
+    for field in range(3, 7):
+        at = import_question+0x60+(field-3)*0x11
+        require(variable(at, 0x95) == questions and variable(at+3, 0x90) == 2
+                and code[at+6:at+10] == bytes((0xf4, 0x80, field, 0xf5))
+                and variable(at+10, 0x90) == 1 and code[at+13:at+17] == bytes((0x80, field, 0xf4, 0x51)),
+                f"{species} unexpected imported question field {field}")
+    first.update({send, receive, import_question, allocate, finalize})
 
     # The lookup returns an absolute dictionary row in L3. A first
     # meeting reads the original name into L5. It asks for recognition,
@@ -1414,6 +1489,68 @@ def introduction_wait(data, h, root):
                   respond, choose, call(choose+0x35, 3), call(choose+0x63, 2),
                   report_choice, call(report_choice+0x72, 5), call(report_choice+0x86, 2),
                   call(report_choice+0x8f)})
+
+    # With a nonempty notebook the second preparation choice opens the
+    # actual card picker. A pending report runs before the card is checked
+    # again. The unaddressed choice still enters its separate editor.
+    directed = call(preparation+0x6d)
+    menu = call(directed+0x58, 1)
+    require(preparation == entry-0x38c and directed == entry-0x435 and menu == entry-0x6e8
+            and call(preparation+0xb) == call(entry+0x15)
+            and code[preparation+0x66:preparation+0x6d] == b"\x02\0\0\x20"+(preparation+0x75).to_bytes(3, "little")
+            and call(directed+5) == pick and code[directed+0xb:directed+0x11] == bytes.fromhex("90000080ffc0")
+            and jumps_to(directed+0x11, directed+0x19) and code[directed+0x15:directed+0x19] == b"\x80\xff\x70\x31"
+            and call(directed+0x1f, 1) == display and call(directed+0x29, 1) == helper
+            and code[directed+0x33:directed+0x36] == b"\x80\x3c\x44" and variable(directed+0x3a, 0x95) == dictionary
+            and code[directed+0x3d:directed+0x45] == bytes.fromhex("900000f48001f4b3")
+            and variable(directed+0x55, 0x90) == 0,
+            f"{species} unexpected addressed question notebook")
+    builtin(preparation+0x4e, 0x21, 3)
+    builtin(menu+0x34, 0x21, 6)
+    require(all(code[menu+at] == 0x88 for at in range(0x1c, 0x34, 4))
+            and code[menu+0x3c:menu+0x41] == b"\x13\x01\0\0\x20" and code[menu+0x44] == 0x31
+            and variable(compose+0x47, 0x81) == 0x10a and call(compose+0x55, 1) == display
+            and call(compose+0x79, 1) == call(compose+0xc4, 1) == clear_row,
+            f"{species} unexpected addressed question options")
+    # Items 5 and 6 pass the absolute partner and a new row to the two
+    # existing editors. Cancellation and duplicate detection are scripted.
+    for item, at, flags, editor_pc, operand in ((5, 0xa6, 0x102, compose, 0x5f),
+                                                (6, 0xe7, 0x202, comparison, 0x6c)):
+        base = menu+at
+        require(code[base:base+7] == bytes((item, 0, 0, 0x20))+(base+0x41).to_bytes(3, "little")
+                and variable(base+0xf, 0x81) == variable(editor_pc+operand, 0x81) == flags
+                and call(base+0x12, 1) == allocate
+                and code[base+0x19:base+0x22] == bytes.fromhex("910100900000900100")
+                and call(base+0x22, 2) == editor_pc
+                and code[base+0x29:base+0x2f] == bytes.fromhex("90010080ffc0")
+                and jumps_to(base+0x2f, base+0x3d) and jumps_to(base+0x39, menu+0x19, 0x10)
+                and jumps_to(base+0x3d, menu+0x12c, 0x10),
+                f"{species} unexpected addressed question action {item}")
+    require(jumps_to(menu+0x139, menu+0x18b) and call(menu+0x198, 1) == call(prepare+0xd8, 1)
+            and variable(menu+0x19d, 0x95) == questions
+            and code[menu+0x1a0:menu+0x1ae] == bytes.fromhex("900100f48001f590000051900100")
+            and call(menu+0x1ae, 1) == finalize and jumps_to(menu+0x1b3, menu+0x19, 0x10)
+            and menu+0x1b7 == prepare,
+            f"{species} unexpected addressed question commit or retry")
+    first.update({directed, menu, call(directed+0x36), call(directed+0x50, 1)})
+
+    # On a repeat the card lookup clears the in-flight row first. The
+    # generic dispatcher then sees the local question owner and false for
+    # the visitor-only prompt. A reply reverses direction and sets 0x10.
+    require(code[card+0x24:card+0x29] == bytes.fromhex("8001900300")
+            and call(card_reply+0x27, 1) == display and variable(card_reply+0xbd, 0x95) == questions
+            and code[card_reply+0xc0:card_reply+0xcb] == bytes.fromhex("900200f48001f490020086")
+            and call(card_reply+0xcb, 3) == answer and jumps_to(answer+0xf7, answer+0x113)
+            and variable(answer+0x67, 0x81) == variable(answer+0x127, 0x81) == 0x100
+            and jumps_to(card+0x1ab, card+0x1ba) and jumps_to(card+0x1ba, card+0x1dc, 0x10),
+            f"{species} unexpected repeat card question handoff")
+    for handler, store, answered in ((custom, 0xad, 0xde), (respond, 0x65, 0x7c)):
+        require(all(variable(handler+at, 0x95) == questions for at in (0x12, 0x1e, store, answered))
+                and code[handler+0x15:handler+0x1e] == bytes.fromhex("900100f485f580fb65")
+                and code[handler+0x21:handler+0x2a] == bytes.fromhex("900100f485f5800267")
+                and code[handler+store+3:handler+store+10] == bytes.fromhex("900100f48006f5")
+                and code[handler+answered+3:handler+answered+12] == bytes.fromhex("900100f485f5801067"),
+                f"{species} unexpected card reply direction or value")
 
     # After the fourth visit the guest may leave another question. The
     # script chooses a trait or a preference, checks whether this combination
