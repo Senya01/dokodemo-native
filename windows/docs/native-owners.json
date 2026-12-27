@@ -241,6 +241,17 @@
     "metric": "card_previews",
     "minimum": 2
   },
+  "GAME62": {
+    "title": "Close the received card",
+    "scope": "Both received cards go through the closing animation before the local interview resumes. The checks include frames four and nine and events 32 and 33.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "card_phase_=CardPhase::closing;",
+    "test": "game-peer-card",
+    "program": "post-profile-tests.exe",
+    "metric": "card_frames",
+    "minimum": 4
+  },
   "GAME67": {
     "title": "Open a gift viewer",
     "scope": "Show a gift from the live slot, then return to the exchange. This covers both seat positions for five actors and two nonzero receipt slots.",
