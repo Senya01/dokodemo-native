@@ -36,7 +36,7 @@ std::string EditCardSuffix(const std::filesystem::path& dir,const recovered::Pac
 
 void CheckCardInterview(const std::filesystem::path& dir,const recovered::PackageView& font,
                         unsigned actor,gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
-                        const gameplay::RoomInventory& bag) {
+                        gameplay::RoomInventory& bag) {
     // One choice per actor covers all five replies. ROBO 7619 and 751B
     // store the selected direction and its reciprocal on a fresh card.
     struct Path { unsigned prompt,reaction,relation,address; };

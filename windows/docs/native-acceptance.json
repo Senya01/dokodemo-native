@@ -1049,14 +1049,14 @@
             "meet-cards",
             "words-diary"
           ],
-          "expect": "Start with phone sharing off on both sides. Share on one side and withhold on the other. Complete a card exchange in two processes and reload both notebooks. Match the three saved diary fields to each received card. Complete the first meeting interview on both sides. Check all 25 companion pairs and ten subsequent decisions per pair. For each pair, verify eleven registration updates, a rejected missing ID and a fresh load. Keep the 100 card slots separate from the 600 word slots. Reverse consent in a second meeting, reuse both card IDs and decline the session if either local record is invalid. Check protected cards, one-sided removal, both saved lists and another exchange.",
+          "expect": "Start with phone sharing off on both sides. Share on one side and withhold on the other. Complete a card exchange in two processes and reload both notebooks. Match the three saved diary fields to each received card. Complete the first meeting interview on both sides. Check all 25 companion pairs and ten subsequent decisions per pair. For each pair, verify eleven registration updates, a rejected missing ID and a fresh load. Keep the 100 card slots separate from the 600 word slots. Reverse consent in a second meeting, reuse both card IDs and decline the session if either local record is invalid. Check protected cards, one-sided removal, both saved lists and another exchange. Claim four friendship gifts per companion, then revisit the same counts.",
           "tests": [
             "game-peer-card",
             "game-peer-card-repeat",
             "game-peer-card-removal",
             "game-card-diary"
           ],
-          "evidence": "Each local peer chose whether to include a number, answered the recognition, relationship and nickname questions and reopened the saved card and diary. Only the accepting side sent a phone number. With their choices reversed, both peers retained a single card and the new disclosure. Cancellation and four invalid files opened no channel. The player who removed a card started a new relationship. The other player kept the alias and recorded a second visit. A separate check supplies all five sender cards to each recipient and validates diary selection after each exchange."
+          "evidence": "Each local peer chose whether to include a number, answered the recognition, relationship and nickname questions and reopened the saved card and diary. Only the accepting side sent a phone number. With their choices reversed, both peers retained a single card and the new disclosure. Cancellation and four invalid files opened no channel. The player who removed a card started a new relationship. The other player kept the alias and recorded a second visit. In 70 controlled local meetings, 20 gifts opened the new inventory slot and 20 already claimed thresholds paid nothing. A separate check supplies all five sender cards to each recipient and validates diary selection after each exchange."
         },
         {
           "id": "peer-gift",

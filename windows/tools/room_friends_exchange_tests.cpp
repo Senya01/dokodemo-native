@@ -49,7 +49,7 @@ const char* ActivityName(unsigned argument) {
     }
 }
 
-ExchangeResult Exchange(gameplay::RoomTalkState& talk,const gameplay::RoomInventory& bag,
+ExchangeResult Exchange(gameplay::RoomTalkState& talk,gameplay::RoomInventory& bag,
         const recovered::PackageView& font,unsigned argument,std::optional<unsigned> cursor) {
     Check(talk.BeginFriendsExchange(argument,bag),"Fresh local exchange did not start");
     Check(!talk.BeginFriendsExchange(argument,bag),"Local exchange was reentered");
@@ -113,6 +113,7 @@ ExchangeResult Exchange(gameplay::RoomTalkState& talk,const gameplay::RoomInvent
 }
 
 #include "room_card_interview_test.inc"
+#include "room_friend_award_test.inc"
 }
 
 void CheckFriendsExchange(const std::filesystem::path& media,const recovered::PackageView& font) {
@@ -252,6 +253,7 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
         for(int venue=0;venue<4;++venue) visit(arg,venue);
     }
     CheckCardInterview(dir,font,actor,talk,body,bag);
+    CheckCardAwards(dir,font,actor);
     for(unsigned row=602;row<700;++row) words.WriteText(row,1,"Card");
     visit(7,-1);
     Check(gameplay::CountIntroductionFriends(words)==99 && bag.slot_item(slot) &&

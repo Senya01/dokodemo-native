@@ -138,6 +138,8 @@ constexpr OutingGiftScript gift_scripts[]{
     {0x131e0,0x2eec,0x13312,0x44f1,0x259b,0x2436},
 };
 static_assert(std::size(gift_scripts)==outing_gift_entries.size());
+constexpr unsigned notebook_gifts[]{0xe47a,0xefcc,0xe3c2,0xf23f,0xee30};
+static_assert(std::size(notebook_gifts)==std::size(gift_scripts));
 constexpr int sign_tables[]{0x2df7,0x2ec9,0x2b91,0x2af2,0x2d09};
 static_assert(std::size(sign_tables)==std::size(gift_scripts));
 
@@ -1778,9 +1780,9 @@ void RoomTalkState::EndCardInterview() {
             vocabulary_.HasField(row,13) && locals_[5].text==vocabulary_.FieldText(row,13),
             "Unbalanced first card interview");
 
-    // Stop at ROBO 69A47 before EFCC (notebook milestone gifts) and the
-    // optional peer remark. The host can record the meeting before the
-    // original protected-block close and single contact cleanup run.
+    // The notebook gift and any associated inventory wakeup finish under
+    // the same meeting frame. Return to the protected contact cleanup.
+    outing_inventory_=nullptr;
     auto parent=std::move(callers_.back()); callers_.pop_back();
     pc_=parent.resume; locals_=std::move(parent.locals); indirect_topic_=parent.indirect_topic;
     card_interview_return_=std::exchange(card_interview_row_,std::nullopt);
@@ -2551,7 +2553,14 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         learned_reading_=vocabulary_.FieldText(reserved_word_,2);
         reserved_word_=-1; return;
     }
-    if(target==contact.accept_again && !friends_introduction_) {
+    if(card_interview_row_ && target==notebook_gifts[actor_number_]) {
+        Require(exchange_inventory_ && !outing_inventory_ && argc==1 &&
+                args[0].kind==Kind::integer && args[0].data==int(*card_interview_row_) &&
+                pc_==CardInterviewPc(friends)+0xeb,"Invalid notebook award request");
+        outing_inventory_=exchange_inventory_;
+    }
+    if(target==contact.accept_again && !friends_introduction_ &&
+       !(card_interview_row_ && pc_==notebook_gifts[actor_number_]+0x11d)) {
         Require(argc==3 && args[1].data==0 && args[2].data==32,"Wrong existing word update");
         const int row=args[0].data;
         vocabulary_.WriteNumber(row,0,vocabulary_.FieldInt(row,0)|32); return;
@@ -3158,6 +3167,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
     const auto& friends=friends_routes[actor_number_];
     const auto& intro=introductions[actor_number_];
     const auto& delivery=gift_scripts[actor_number_];
+    const auto choose_gift=delivery.vacancy+0x2bc;
     const auto* named=alternate_greeting_? &alternate_greeting_->schedule : nullptr;
     for(unsigned budget=0;budget<script_instruction_limit;++budget) {
         if(executing_child_) {
@@ -3165,7 +3175,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             --child_budget_;
         }
         if(friends_introduction_ && !executing_child_ && AdvanceIntroduction()) return;
-        if(card_interview_row_ && !executing_child_ && pc_==CardInterviewPc(friends)+0xe3) {
+        if(card_interview_row_ && !executing_child_ && pc_==CardInterviewPc(friends)+0x1df) {
             EndCardInterview();
             return;
         }
@@ -3577,6 +3587,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 }
                 stack_.push_back({Kind::array,0,{},0,std::move(row)});
             }
+            else if(card_interview_row_ && site==choose_gift+0x21 && array.kind==Kind::global_ref &&
+                    array.data==delivery.records && index.kind==Kind::integer &&
+                    index.data==int(global_arrays_.at(array.data).size())) {
+                // The next row has a NIL primary condition. Only read the
+                // packed terminator at the selector's explicit [2] test.
+                Require(Read(1)==0x80 && Read(1)==2 && Read(1)==0xf4,"Wrong gift table terminator");
+                stack_.push_back({});
+            }
             else if(array.kind==Kind::global_ref && global_arrays_.count(array.data) && index.kind==Kind::integer)
                 stack_.push_back(global_arrays_.at(array.data).at(index.data));
             else if(array.kind==Kind::constant_ref && array.data==0x28f6 && index.kind==Kind::integer)
@@ -3730,6 +3748,12 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         case 0x14: {
             auto array=Pop(),slot=Pop();
+            if(card_interview_row_ && site==choose_gift+0x3b) {
+                Require(array.kind==Kind::constant_ref && vocabulary_.PredicateGroupCount(array.data) &&
+                        slot.kind==Kind::frame_ref && slot.data==172,"Invalid gift group iteration");
+                array.depth=0;
+                Assign(slot,std::move(array)); break;
+            }
             Require(site==0x2db2 && array.kind==Kind::global_ref && array.data==0x5f92 &&
                     slot.kind==Kind::frame_ref && slot.data==7,"Unknown outing iteration");
             outing_index_=0;
@@ -3737,6 +3761,12 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         case 0x15: {
             const auto loop=Read(3);
+            if(card_interview_row_ && site==choose_gift+0x5d) {
+                auto& group=locals_.at(172);
+                Require(loop==choose_gift+0x3c && group.kind==Kind::constant_ref,"Invalid gift group loop");
+                if(++group.depth<vocabulary_.PredicateGroupCount(group.data)) pc_=loop;
+                break;
+            }
             Require(site==0x2e37 && loop==0x2db3,"Unknown outing loop");
             const auto& order=global_arrays_.at(0x5f92);
             if(++outing_index_<order.size()) { locals_.at(7)=order[outing_index_]; pc_=loop; }
@@ -4382,7 +4412,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 }
                 value.word_operands=std::move(kept);
                 result_=std::move(value);
-            } else if(id==0x51 && argc==3 && excursion_) {
+            } else if(id==0x51 && argc==3 && (excursion_ || (card_interview_row_ &&
+                      (site==delivery.vacancy+0x1d0 || site==delivery.vacancy+0x1ec)))) {
                 const auto substitution=ScriptText(Pop());
                 const auto token=ScriptText(Pop());
                 auto text=ScriptText(Pop());
@@ -4453,13 +4484,15 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                         dest.cells->at(count++)={Kind::integer,int(i)};
                 }
                 result_={Kind::integer,int(count)};
-            } else if(id==0x60 && argc==3 && outing_inventory_ && site==delivery.vacancy+0x13) {
+            } else if(id==0x60 && argc==3 && outing_inventory_ &&
+                      (site==delivery.vacancy+0x13 || (card_interview_row_ && site==delivery.vacancy+0x3e))) {
+                const bool occupied=site==delivery.vacancy+0x3e;
                 const auto filter=Pop(),dest=Pop(),source=Pop(),matches=Dereference(dest);
                 Require(source.kind==Kind::global_ref && source.data==delivery.global(0x4fad) &&
-                        filter.kind==Kind::constant_ref && filter.data==delivery.empty &&
-                        matches.kind==Kind::array && matches.cells->size()==1,"Invalid vacant inventory lookup");
+                        filter.kind==Kind::constant_ref && filter.data==delivery.empty+(occupied?8:0) &&
+                        matches.kind==Kind::array && matches.cells->size()==1,"Invalid inventory lookup");
                 result_={Kind::integer,0};
-                for(int i=0;i<RoomInventory::slot_count;++i) if(!outing_inventory_->slot_item(i)) {
+                for(int i=0;i<RoomInventory::slot_count;++i) if(bool(outing_inventory_->slot_item(i))==occupied) {
                     matches.cells->front()={Kind::integer,i};
                     result_.data=1;
                     break;
@@ -4523,7 +4556,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             } else if(id==0x63 && argc==2) {
                 const auto filter=Pop(),row=Pop();
                 Require(filter.kind==Kind::constant_ref && row.kind==Kind::word_row,"Invalid word predicate");
-                if(robo_greeting_ || alternate_greeting_)
+                if(card_interview_row_ && site==choose_gift+0x46) {
+                    Require(row.data==int(*card_interview_row_),"Invalid gift recipient");
+                    result_={Kind::truth,vocabulary_.MatchesPredicate(row.data,filter.data,unsigned(filter.depth))};
+                } else if(robo_greeting_ || alternate_greeting_)
                     result_={Kind::truth,vocabulary_.MatchesPredicate(row.data,filter.data)};
                 else {
                     const auto& p=predicates_.at(filter.data);
@@ -4558,7 +4594,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             } else if(id==0x22 && argc==2) {
                 Require(Pop().kind==Kind::nil,"Missing default KSC actor");
                 const auto command=static_cast<unsigned>(Pop().data);
-                if(scheduled_room_event_ || outing_inventory_)
+                if(scheduled_room_event_ || (outing_inventory_ && !card_interview_row_))
                     scheduled_actor_commands_[scheduled_secondary_]=command;
                 else actor_command_=command;
             } else if(id==0x23 && argc==0) {

@@ -136,7 +136,7 @@ public:
     bool resuming_introduction() const { return introduction_phase_==IntroductionPhase::approach; }
     bool has_introduction_script() const;
     bool has_exchange_script() const;
-    bool BeginFriendsExchange(unsigned argument,const RoomInventory& inventory);
+    bool BeginFriendsExchange(unsigned argument,RoomInventory& inventory);
     void EnablePeerMeetings() { peer_meetings_enabled_=true; }
     std::optional<MeetingPlace> meeting_request() const { return meeting_request_; }
     void FinishPeerMeeting(bool completed,std::optional<unsigned> received_card=std::nullopt);
@@ -306,7 +306,7 @@ private:
     bool CallIntroduction(unsigned target, const std::vector<Value>& args);
     bool AdvanceIntroduction();
     int ClearQuestionDrafts();
-    const RoomInventory* exchange_inventory_=nullptr;
+    RoomInventory* exchange_inventory_=nullptr;
     unsigned meeting_event_depth_=0;
     bool peer_meetings_enabled_=false;
     std::optional<MeetingPlace> meeting_request_;

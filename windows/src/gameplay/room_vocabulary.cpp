@@ -128,7 +128,8 @@ bool RoomVocabulary::Load(const std::filesystem::path& dir, const AcceptedProfil
                 auto& group=groups.emplace_back();
                 for (unsigned k=0; k<terms; ++k) {
                     const unsigned field=Read(in,1), op=Read(in,1), arg=Read(in,4);
-                    Require(field < (profile.actor==0?19u:30u) && op <= 8 && (arg>>28 == 2 || (arg==0 && op<=1)),
+                    // 16F4 joins 19-column words and 30-column cards for every actor.
+                    Require(field < 30 && op <= 8 && (arg>>28 == 2 || (arg==0 && op<=1)),
                             "Invalid dictionary term");
                     group.push_back({field,op,arg});
                 }
@@ -504,6 +505,7 @@ void RoomVocabulary::BeginConversation() {
 
 std::uint32_t RoomVocabulary::PredicateWord(unsigned row,unsigned field) const {
     if(field<rows_.at(row).fields.size()) return rows_[row].fields[field];
+    if(row==600 && field==26) return 0x50000000u; // DictionarySaveRow uses the live player saying.
     return row>=600 ? friend_tails_.at(row-600).at(field-19).word : 0;
 }
 
@@ -563,10 +565,18 @@ unsigned RoomVocabulary::Candidates(unsigned primary_ct, unsigned secondary_ct, 
 }
 
 bool RoomVocabulary::MatchesPredicate(unsigned row,unsigned ct) const {
-    const auto& group=conditions_.at(ct).at(0);
-    return std::all_of(group.begin(),group.end(),[&](const Term& term) {
+    return MatchesPredicate(row,ct,0);
+}
+
+bool RoomVocabulary::MatchesPredicate(unsigned row,unsigned ct,unsigned group) const {
+    const auto& terms=conditions_.at(ct).at(group);
+    return std::all_of(terms.begin(),terms.end(),[&](const Term& term) {
         return Predicate(PredicateWord(row,term.field),term.op,term.arg);
     });
+}
+
+unsigned RoomVocabulary::PredicateGroupCount(unsigned ct) const {
+    return unsigned(conditions_.at(ct).size());
 }
 
 unsigned RoomVocabulary::CountMatches(unsigned ct) const {
@@ -654,29 +664,35 @@ RoomVocabulary::WordForm RoomVocabulary::ResolveDisplayName(unsigned id) const {
 }
 
 int RoomVocabulary::FieldInt(unsigned id, unsigned field) const {
-    // These are the projected scalar columns. String references have no portable address.
-    Require(field!=1 && field!=2 && field!=13, "String dictionary field requested as integer");
-    return Number(rows_.at(id).fields.at(field));
+    Require(field!=1 && field!=2 && field!=13 && field!=21 && field!=25 && field!=26,
+            "String dictionary field requested as integer");
+    Require(field<19 || id>=600,"Extended integer requested on an ordinary word");
+    return Number(PredicateWord(id,field));
 }
 
 bool RoomVocabulary::HasField(unsigned id,unsigned field) const {
-    const Row& row=rows_.at(id);
-    if(field==1) return !row.written.empty() || row.fields[1];
-    return row.fields.at(field)!=0;
+    if(field==1 && !rows_.at(id).written.empty()) return true;
+    Require(field<30,"Invalid vocabulary column");
+    return PredicateWord(id,field)!=0;
 }
 
 std::string_view RoomVocabulary::FieldText(unsigned id,unsigned field) const {
     const Row& row=rows_.at(id);
     if(field==1) return row.written;
     if(field==2) return row.reading;
-    Require(field==13,"Invalid vocabulary string column");
-    return row.alternate;
+    if(field==13) return row.alternate;
+    Require(id>=600 && (field==21 || field==25 || field==26),"Invalid vocabulary string column");
+    if(id==600 && field==26) return player_saying_;
+    return friend_tails_.at(id-600).at(field-19).text;
 }
 
 void RoomVocabulary::WriteNumber(unsigned id,unsigned field,std::optional<int> value) {
     Require(!pending_ && field!=1 && field!=2 && field!=13,"Invalid vocabulary numeric write");
-    // F2CB stores the visitor's opinion of the player in column 27.
-    if(id>600 && (field==20 || field==23 || field==27 || field==29)) {
+    if(field>=19) {
+        // ROBO F0C7..F0E4 tests and sets milestone bits on the player's
+        // own card via 18CA/18A5. Visitor writes never supply the peer ID.
+        Require((id>=600 && field==29) || (id>600 && (field==20 || field==23 || field==27)),
+                "Invalid extended vocabulary write");
         friend_tails_.at(id-600).at(field-19)={value?Integer(*value):0,{},{}};
         return;
     }

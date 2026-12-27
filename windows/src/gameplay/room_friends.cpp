@@ -221,7 +221,7 @@ bool RoomTalkState::has_exchange_script() const {
     return code_.count(route.dispatcher) && code_.count(route.meeting) && global_arrays_.count(route.labels);
 }
 
-bool RoomTalkState::BeginFriendsExchange(unsigned argument,const RoomInventory& inventory) {
+bool RoomTalkState::BeginFriendsExchange(unsigned argument,RoomInventory& inventory) {
     const auto& route=friends_routes[actor_number_];
     if(phase_!=Phase::done || ordinary_ || argument<7 || argument>9 ||
        !has_exchange_script() || !code_.count(route.Exchange(argument))) return false;

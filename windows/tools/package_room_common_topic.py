@@ -1213,6 +1213,72 @@ def introduction_wait(data, h, root):
         builtin(response+4, 0x11, 1)
         first.add(response)
 
+    # A first card interview calls the notebook milestone check before
+    # forwarding an optional message. It needs both an item and a free slot.
+    # The occupied-slot filter differs from the one used by the outing.
+    gift = GIFT_SOURCES[species]
+    reward = call(card+0xe6, 1)
+    empty_bag = call(reward+0xf)
+    occupied = variable(empty_bag+0x10, 0x99)
+    require(variable(card+0xe3, 0x90) == 3 and empty_bag == gift.vacancy+0x2b
+            and call(reward+0x1b) == gift.vacancy and call(reward+0x2d) == call(entry+0x15)
+            and variable(empty_bag+0xa, 0x95) == variable(gift.vacancy+0xa, 0x95)
+            == variable(reward+0x147, 0x95)
+            and occupied == gift.empty+8
+            and table(data, h.constant_start, occupied)[1] == (0x20000000, 0x20000001, 0)
+            and code[empty_bag+0x1b:empty_bag+0x1d] == b"\xb8\x11",
+            f"{species} unexpected notebook gift eligibility")
+    builtin(empty_bag+0x13, 0x60, 3)
+
+    # The current count selects one tier. The script tests and sets its
+    # bit in the player's column 29 before attempting to create the gift.
+    claimed, mark = call(reward+0x103, 3), call(reward+0x118, 3)
+    tiers = ((10, 0x36, 0x43, 0x54), (30, 0x49, 0x6a, 0x7b),
+             (50, 0x70, 0x91, 0xa2), (99, 0x97, 0xb8, 0xc2))
+    for i, (count, below, reached, mask) in enumerate(tiers):
+        width = 2 if i < 3 else 3
+        require(code[reward+below:reward+below+3] == bytes((0x80, count, 0xc2))
+                and code[reward+reached:reward+reached+3] == bytes((0x80, count, 0xc5))
+                and code[reward+mask:reward+mask+1+width] == bytes((0x7f+width,)) + (0x1000 << i).to_bytes(width, "little"),
+                f"{species} unexpected notebook gift tier")
+    require(all(code[reward+at:reward+at+8] == bytes.fromhex("815802801d900300") for at in (0xfb, 0x110))
+            and variable(claimed+2, 0x95) == variable(mark+2, 0x95) == dictionary
+            and code[claimed+0x10:claimed+0x12] == b"\xd4\xb9" and code[mark+0x10] == 0x67,
+            f"{species} unexpected notebook gift marker")
+
+    # The chooser visits every group of each primary predicate in source
+    # order. The outing catalogue already provides these 170 records and
+    # their full predicate lists. The next record ends the scan at field 2.
+    award = call(reward+0x123, 1)
+    chooser = call(award+8, 1)
+    catalogue = table(data, h.global_start, gift.records)[1]
+    require(award == gift.vacancy+0x387 and chooser == gift.vacancy+0x2bc
+            and code[chooser+2:chooser+7] == bytes.fromhex("4e0100aa00")
+            and variable(chooser+0x13, 0x81) == len(catalogue) == 208
+            and not table(data, h.global_start, catalogue[170] & 0xffff)[1][2]
+            and variable(chooser+0x1b, 0x95) == variable(chooser+0x31, 0x95) == gift.records
+            and code[chooser+0x38:chooser+0x3c] == b"\x80\x02\xf4\x14"
+            and variable(chooser+0x3c, 0x95) == variable(award+0x33, 0x95) == dictionary
+            and code[chooser+0x5d:chooser+0x61] == b"\x15"+(chooser+0x3c).to_bytes(3, "little"),
+            f"{species} unexpected notebook gift selection")
+    builtin(chooser+0x46, 0x63, 2)
+    builtin(chooser+0x7b, 0x11, 1)
+
+    # Delivery uses the existing outing helpers. The announcement addresses
+    # the friend by alias, but the item template takes the original name.
+    announce = call(reward+0x15f, 3)
+    require(call(award+0x28, 2) == gift.vacancy+0x164 and call(award+0x3d, 3) == gift.vacancy+0x1b8
+            and code[award+0x39:award+0x3d] == b"\xf4\x80\x01\xf4"
+            and call(award+0x45, 1) == gift.vacancy+0x51 and call(reward+0x13d, 1) == display
+            and call(reward+0x152) == 0x4e and call(reward+0x164) == 0x46
+            and call(reward+0x175) == call(call(gift.start+8, 1)+0x24b)
+            and code[reward+0x179:reward+0x17c] == b"\x85\x80\x03"
+            and call(reward+0x17c, 2) == gift.transfer
+            and call(reward+0x184, 1) == gift.inventory+0x50
+            and call(reward+0x190, 1) == gift.inventory,
+            f"{species} unexpected notebook gift delivery")
+    first.update({reward, empty_bag, claimed, mark, award, chooser, announce})
+
     # A returning visitor can leave a question for the player. D479 matches
     # the saved ending, D384 asks for the reply, and D568 delivers it on a
     # later visit before the script releases the question row.

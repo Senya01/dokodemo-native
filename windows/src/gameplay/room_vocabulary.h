@@ -41,7 +41,11 @@ public:
     unsigned Candidates(unsigned primary_ct, unsigned secondary_ct, bool mark,
                         std::optional<unsigned> outing_word = {});
     unsigned CountMatches(unsigned ct) const;
+    // The two-argument form checks only the first group. The gift picker
+    // visits each group separately, including multiple matches for one item.
     bool MatchesPredicate(unsigned row,unsigned ct) const;
+    bool MatchesPredicate(unsigned row,unsigned ct,unsigned group) const;
+    unsigned PredicateGroupCount(unsigned ct) const;
     bool HasPredicate(unsigned ct) const { return conditions_.count(ct)!=0; }
     std::vector<int> PredicateGroup(unsigned ct,unsigned group) const;
     int FirstOutingMatch(unsigned ct) const; // 0F30, builtin96 without marking or a random draw

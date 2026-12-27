@@ -1206,3 +1206,19 @@ One then deletes the contact. Fresh processes inspect the different
 notebooks. When they next exchange cards, the first player registers a
 new friend and the other keeps the alias and increments the count.
 These are independent Windows processes on loopback.
+
+## Notebook gifts during a card exchange
+
+A first meeting now continues from the choice of nickname to the gift
+decision. The game checks the current bag and counts registered friends.
+At 10, 30, 50 and 99 it checks the corresponding bit in the player's
+notebook record. It records that bit before drawing a matching gift.
+The catalogue has 170 entries. A matching condition group contributes
+one candidate, so a later group can supply the selected item. Item text
+uses the stored name. The announcement uses the chosen form of address.
+
+Each companion's friends-menu check runs fourteen local script continuations.
+Four deliver a gift and open the inventory at the new slot. Four restore the
+records and reach an already claimed threshold again. The others cover
+counts just below each threshold and an empty or full bag. These checks use
+controlled cards and random draws at home. They do not require 99 peers.

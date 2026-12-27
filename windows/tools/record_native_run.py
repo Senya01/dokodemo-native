@@ -769,6 +769,29 @@ def card_interviews(output, returning):
     return {"first_interviews": 2, "card_answers": 6, "retained_aliases": 2 if returning else 0}
 
 
+def notebook_gifts(actor, output):
+    rows = [line for line in output.splitlines() if re.match(r"^Actor \d+ notebook ", line)]
+    expected = []
+    flags = 0
+
+    def outcome(count, stage, bound=0, item=-1, slot=-1):
+        expected.append(f"Actor {actor} notebook friends {count} outcome {stage} flags {flags} "
+                        f"candidates {bound} gift {item} slot {slot} asks {5 if item >= 0 else 4}")
+
+    for index, (limit, matches, gift) in enumerate(((10, 31, 106), (30, 15, 49), (50, 5, 116), (99, 4, 120))):
+        outcome(limit - 1, "below")
+        if not index:
+            outcome(limit, "empty")
+            outcome(limit, "full")
+        flags |= 4096 << index
+        outcome(limit, "awarded", matches, gift, index + 1)
+        outcome(limit, "claimed")
+    expected.append(f"Actor {actor} notebook awards 4 returns 14 flags 61440 items 5")
+    require(rows == expected, "Missing notebook gift, duplicate award or incomplete meeting")
+    return {"notebook_awards": 4, "notebook_preconditions": 6, "notebook_repeat_refusals": 4,
+            "notebook_returns": 14}
+
+
 def meeting_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-friends-menu" for a in actors}, f"Unknown meeting actor in {name}")
@@ -805,7 +828,7 @@ def meeting_measurements(name, output):
     return {"script_cases": len(cases), "refusals": 5, "menu_cancels": 3, "withdrawn_requests": 12,
             "messages": lines, "commands": commands, "room_actions": 3, "room_messages": balloons,
             "activity_returns": 3, "saved_contacts": 2, "save_files": 6, "card_interviews": 1,
-            "card_dialogues": count - 1, "card_editors": int(address == 7)}
+            "card_dialogues": count - 1, "card_editors": int(address == 7), **notebook_gifts(actor, output)}
 
 
 def guest_topic_measurements(name, output):
