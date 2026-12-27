@@ -164,6 +164,17 @@
     "metric": "slot_transfers",
     "minimum": 24
   },
+  "GAME58": {
+    "title": "Count accepted words",
+    "scope": "The word board reads the accepted count. Pixel checks in two rooms follow the counter through the initial word, reply and score screen.",
+    "source": "src/gameplay/room_shiritori_board.cpp",
+    "function": "ShiritoriBoard::Observe",
+    "expression": "count_=match.displayed_count();",
+    "test": "game-shiritori-board",
+    "program": "post-profile-tests.exe",
+    "metric": "boards",
+    "minimum": 2
+  },
   "GAME71": {
     "title": "Write the current diary page",
     "scope": "The diary writes the selected illustration and caption to the dated row. The evening test checks the stored page and a second process under controlled dates.",
