@@ -53,5 +53,16 @@
     "program": "post-profile-tests.exe",
     "metric": "staged",
     "minimum": 1
+  },
+  "GAME30": {
+    "title": "Count occupied diary pages",
+    "scope": "The stay decision counts illustrations stored in the main diary bank. The 24-day Toro test checks the page count before and after the extension.",
+    "source": "src/gameplay/retail_save_profile.cpp",
+    "function": "RetailSaveProfile::MainDiaryCount",
+    "expression": "count+=ReadWord(bytes_.data()+diary_base+row_size*row+4)!=UINT32_MAX;",
+    "test": "game-toro-earned-stay",
+    "program": "post-profile-tests.exe",
+    "metric": "diary_pages",
+    "minimum": 6
   }
 }
