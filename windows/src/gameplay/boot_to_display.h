@@ -13,6 +13,7 @@
 #include "room_activity_phase.h"
 #include "room_conversation_flow.h"
 #include "room_sound.h"
+#include "room_music.h"
 #include "retail_save_slot.h"
 #include "recovered/package_storage_native.h"
 #include "recovered/rng_native.h"
@@ -35,23 +36,38 @@ public:
     bool ReadMember(const std::string& name, std::vector<std::uint8_t>& bytes);
     bool ReadScriptMember(const std::string& name, std::vector<std::uint8_t>& bytes);
     bool PrepareTitle();
-    bool AdvanceTitle(std::uint32_t buttons = 0, bool character_voice_playing = false);
+    struct MusicState { bool playing, prepared; };
+    bool AdvanceTitle(std::uint32_t buttons = 0, bool character_voice_playing = false,
+                      MusicState music = {});
+    int PendingMusic() const { return music_timer_.NextBank(); }
+    void MusicStarted(int bank);
+    void CancelRotation() { music_timer_.Clear(); rotation_ = MusicCue::none; }
+    bool RotatingMusic() const { return rotation_ != MusicCue::none; }
     void BindMeetingOpener(OpenRoomMeeting open) { open_meeting_=std::move(open); }
-    int RequestedMusic() const { return room_request_ ? view_bank_ : title_.bgm_bank(); }
-    int PreloadMusic() const { return room_preload_ ? view_bank_ : -1; }
+    int RequestedMusic() const {
+        if (rotation_ == MusicCue::start) return PendingMusic();
+        return room_request_ ? view_bank_ : title_.bgm_bank();
+    }
+    int PreloadMusic() const {
+        if (rotation_ == MusicCue::preload) return PendingMusic();
+        return room_preload_ ? view_bank_ : -1;
+    }
     unsigned RequestedEffects() const { return title_.se_mask() | editor_sounds_; }
     const std::vector<RoomSound>& RoomEffects() const { return next_scene_.requested_effects(); }
     RoomActivitySnapshot RoomActivity() const { return next_scene_.activity_snapshot(); }
     RoomConversationSnapshot RoomConversation() const { return next_scene_.conversation_snapshot(); }
     const std::vector<RoomDepartureEvent>& DepartureEvents() const { return next_scene_.departure_events(); }
-    bool SceneMusicFade() const { return room_fade_; }
+    bool SceneMusicFade() const { return room_fade_ || rotation_ == MusicCue::fade; }
     RoomTeachingSnapshot RoomTeaching() const { return next_scene_.teaching_snapshot(); }
     RoomOptionsSnapshot Options() const {
         return next_scene_ready_ ? next_scene_.options_snapshot() : title_options_;
     }
     RoomInventorySnapshot RoomBag() const { return next_scene_.inventory_snapshot(); }
     RoomNotebookSnapshot Notebook() const { return next_scene_.notebook_snapshot(); }
-    void SetUpdateCalendar(const std::array<std::uint32_t,7>& calendar) { calendar_ = calendar; }
+    void SetUpdateCalendar(const std::array<std::uint32_t,7>& calendar, std::uint32_t fraction_us = 0) {
+        calendar_ = calendar;
+        fraction_us_ = fraction_us;
+    }
     const GuiTitleState& Title() const { return title_; }
     bool CommitNickname(std::string_view cp932) {
         return nickname_.AppendCommitted(cp932);
@@ -118,6 +134,11 @@ private:
     PostProfile next_scene_;
     OpenRoomMeeting open_meeting_;
     bool next_scene_ready_ = false;
+    using MusicCue = RoomMusicTimer::Cue;
+    RoomMusicTimer music_timer_;
+    MusicCue rotation_ = MusicCue::none;
+    std::uint64_t MusicTime() const;
+    std::uint32_t fraction_us_ = 0;
     int room_bank_ = -1;
     int view_bank_ = -1;
     bool room_request_ = false, room_preload_ = false, room_fade_ = false;

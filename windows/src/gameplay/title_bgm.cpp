@@ -108,14 +108,20 @@ TitleBgm::Stream TitleBgm::Render(int index, std::uint64_t position,
     // four units per 1001/30000 second update. 4B714 fades to silence.
     const std::uint64_t tick = std::uint64_t(source.sample_rate) * 1001;
     const int level = duck ? gain_ / 2 : gain_;
-    const int initial = envelope == Envelope::recover ? gain_ / 2 : level;
-    const int target = envelope == Envelope::fade ? 0 : level;
-    const auto steps = (std::abs(target - initial) + fade_step - 1) / fade_step;
+    // At 4A7D4 the outgoing voice uses -2 until its actual end.
+    // 4C3A0 restores the usual step for the new voice. 4AE90 submits
+    // the configured level before the first +4 control update at 4B690.
+    const bool incoming = envelope == Envelope::rotation_in;
+    const bool fading = envelope == Envelope::fade || envelope == Envelope::rotation_out;
+    const int step = envelope == Envelope::rotation_out ? 2 : fade_step;
+    const int initial = incoming ? 0 : envelope == Envelope::recover ? gain_ / 2 : level;
+    const int target = fading ? 0 : level;
+    const auto steps = (std::abs(target - initial) + step - 1) / step;
     const auto ramp = (tick * steps + 29999) / 30000;
     std::uint64_t frames = end - first;
     Stream stream;
     stream.first = first;
-    if (envelope == Envelope::fade) {
+    if (fading) {
         frames = looping ? ramp : std::min(frames, ramp);
     } else if (looping) {
         const auto intro = std::max(ramp, first < begin ? begin - first : std::uint64_t(0));
@@ -132,8 +138,9 @@ TitleBgm::Stream TitleBgm::Render(int index, std::uint64_t position,
         auto src = SourceFrame(first + i, begin, end);
         int gain = target;
         if (i < ramp) {
-            const int delta = fade_step * static_cast<int>(i * 30000 / tick);
-            gain = initial < target ? std::min(target, initial + delta) : std::max(target, initial - delta);
+            const int delta = step * static_cast<int>(i * 30000 / tick);
+            if (!incoming || delta)
+                gain = initial < target ? std::min(target, initial + delta) : std::max(target, initial - delta);
         }
         for (unsigned ch = 0; ch < clip->channels; ++ch)
             clip->samples[i * clip->channels + ch] =
@@ -160,10 +167,11 @@ bool TitleBgm::SetSuspended(bool suspended) {
     return true;
 }
 
-bool TitleBgm::Start(int index) try {
+bool TitleBgm::Start(int index, Change change) try {
     if (!Prepare(index)) return false;
     if (playing_bank_ == index && Playing()) return true;
-    if (!Submit(Render(index, 0, false, Envelope::steady))) return false;
+    const auto mode = change == Change::rotation ? Envelope::rotation_in : Envelope::steady;
+    if (!Submit(Render(index, 0, false, mode))) return false;
     playing_bank_ = index;
     ducked_ = false;
     return true;
@@ -172,12 +180,13 @@ bool TitleBgm::Start(int index) try {
     return false;
 }
 
-bool TitleBgm::FadeOut() try {
+bool TitleBgm::FadeOut(Change change) try {
     if (playing_bank_ < 0 || !Playing()) return true;
     if (!player_.Pause(error_)) return false;
     std::uint32_t position = 0;
     if (!player_.ElapsedPcmFrames(position, error_)) { Stop(); return false; }
-    auto tail = Render(playing_bank_, start_frame_ + position, ducked_, Envelope::fade);
+    const auto mode = change == Change::rotation ? Envelope::rotation_out : Envelope::fade;
+    auto tail = Render(playing_bank_, start_frame_ + position, ducked_, mode);
     playing_bank_ = -1;
     return Submit(std::move(tail));
 } catch (const std::exception& e) {

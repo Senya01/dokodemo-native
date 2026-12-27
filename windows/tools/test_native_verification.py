@@ -920,6 +920,24 @@ Music banks 25 loops 24 ending 1 settings 5 streams 625 frames 51610909 samples 
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(bad))
 
+    def test_timed_room_banks_wait_for_menu_and_retirement(self):
+        name = "game-music-rotation"
+        log = """Music picker groups 4 current 19 cases 84 draws 84 alternates 8 14 17 24
+Audio arrival banks 13 2 13 starts 3 music_queues 9 editor_voices 35 room_voices 49 silent_keys 0
+Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
+Music rotation banks 13 14 13 waits 600 180 600 outgoing 53 incoming 27 frames 77988 queues 11"""
+        result = measurements(name, log)
+        self.assertEqual((result["music_choices"], result["next_bank"], result["tail_frames"]), (84, 14, 77988))
+        for before, after in (("84 draws", "83 draws"), ("17 24", "17 23"), ("13 2 13", "12 2 12"),
+                              ("13 14 13", "13 13 13"), ("13 14 13", "13 14 14"), ("13 14 13", "13 15 13"),
+                              ("600 180 600", "600 120 600"), ("53 incoming", "27 incoming"),
+                              ("77988", "77987"), ("queues 11", "queues 10")):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
+        for bad in (log + "\n" + log, "\n".join(log.splitlines()[1:])):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_archive_requires_save_on_close_and_previous_owner_after_replacement(self):
         name = "game-room-memories"
         log = """Archive write menus 2 copies 3 slots 1 10 refused 1 accepted 1 unchanged 8 bytes 12392 event 9 saves 1

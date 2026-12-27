@@ -21,7 +21,7 @@ struct RoomAudioFrameTests {
     static U64 Due(U64 frames, unsigned rate) { return (frames * 1000000 + rate - 1) / rate; }
 
     static void Step(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects, unsigned buttons = 0) {
-        check(boot.AdvanceTitle(buttons, effects.CharacterVoicePlaying()), "Audio scene update failed");
+        check(boot.AdvanceTitle(buttons, effects.CharacterVoicePlaying(), RoomPlayback(boot, music)), "Audio scene update failed");
         const auto report = [](const char* format, auto... args) {
             std::fprintf(stderr, format, args...);
             throw std::runtime_error("Unexpected game audio diagnostic");
@@ -70,7 +70,7 @@ struct RoomAudioFrameTests {
     // Use the original bank and the expected source cursor, never a second
     // rendering of the submitted program. Advance gain at integer tick edges.
     static void Music(const TitleBgm& music, int bank, U64 first, int gain, int target,
-                      audio::SampleLoop bounds = {}) {
+                      audio::SampleLoop bounds = {}, int step = 4, bool first_at_target = false) {
         const auto state = Inspect(music.player_);
         const auto* source = music.PreparedClip(bank);
         if (bank == 0) bounds = {151170, 8921024};
@@ -80,7 +80,7 @@ struct RoomAudioFrameTests {
               state.clip && state.clip->channels == 2 && state.clip->sample_rate == 44100 &&
               music.start_frame_ == first && first < end, "Wrong music bank, format or source cursor");
         const auto boundary = [](unsigned ticks) { return (44100ULL * 1001 * ticks + 29999) / 30000; };
-        const U64 ramp = boundary((std::abs(target - gain) + 3) / 4);
+        const U64 ramp = boundary((std::abs(target - gain) + step - 1) / step);
         if (target == 0) {
             check(!state.loop && state.clip->FrameCount() == ramp, "Wrong fade extent");
         } else {
@@ -93,13 +93,14 @@ struct RoomAudioFrameTests {
         auto pos = first;
         for (U64 i = 0; i < state.clip->FrameCount(); ++i) {
             if (i == next) {
-                gain = gain > target ? std::max(target, gain - 4) : std::min(target, gain + 4);
+                gain = gain > target ? std::max(target, gain - step) : std::min(target, gain + step);
                 next = boundary(++tick);
             }
             if (pos == end) pos = begin;
             for (unsigned ch = 0; ch < 2; ++ch) {
                 const int raw = source->samples[2 * pos + ch];
-                const int scaled = (std::abs(raw) * gain) >> 7;
+                const int level = first_at_target && i < boundary(1) ? target : gain;
+                const int scaled = (std::abs(raw) * level) >> 7;
                 if (state.clip->samples[2 * i + ch] != (raw < 0 ? -scaled : scaled))
                     throw std::runtime_error("Queued music differs from the original bank at the expected gain");
             }
@@ -108,13 +109,15 @@ struct RoomAudioFrameTests {
     }
 
     static void Arrival(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects, const TitleEffects& reference,
-                        audio::ScopedNullClock& clock, unsigned display, unsigned release);
+                        audio::ScopedNullClock& clock, unsigned display, unsigned release, bool rotation);
+
+#include "room_music_rotation_test.inc"
 
 #include "room_away_audio_test.inc"
 #include "room_absent_notes_test.inc"
 
     static void Natural(StartupCoordinator& session, BootToDisplay& boot, const std::filesystem::path& directory,
-                        const TitleEffects& reference) {
+                        const TitleEffects& reference, bool rotation = false) {
         audio::ScopedNullClock clock;
         TitleBgm music(session, directory);
         TitleEffects effects(directory);
@@ -175,7 +178,7 @@ struct RoomAudioFrameTests {
               "Missing nickname panel after the character voice");
         std::cout << "Audio title silence " << silent << " title 393 confirm 512 cues 4 0 fade 27 guide 585 voice 621 pose 62\n"
                   << "Audio title gains 105 52 105 recovery 14 voice_ends 1 music_queues 5\n";
-        Arrival(boot, music, effects, reference, clock, close + 36, release);
+        Arrival(boot, music, effects, reference, clock, close + 36, release, rotation);
     }
 
     // Deliberately hold the audio clock while the game processes a backlog.

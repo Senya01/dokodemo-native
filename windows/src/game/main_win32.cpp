@@ -501,8 +501,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
                 DestroyWindow(window);
                 return 0;
             }
-            state->boot->SetUpdateCalendar(state->clock.Snapshot().calendar_words);
-            if (!state->boot->AdvanceTitle(buttons, state->effects.CharacterVoicePlaying())) {
+            const auto time = state->clock.Snapshot();
+            state->boot->SetUpdateCalendar(time.calendar_words, std::uint32_t(time.cached_psp_tick_us % 1000000));
+            if (!state->boot->AdvanceTitle(buttons, state->effects.CharacterVoicePlaying(),
+                                           gameplay::RoomPlayback(*state->boot, state->music))) {
                 std::fprintf(stderr, "GuiTitle stopped at BOOT+%05x on title frame %u\n",
                              state->boot->FrontierPc(), state->boot->TitleFrame());
                 if (const char* save_boundary = state->boot->SaveReadBoundary())

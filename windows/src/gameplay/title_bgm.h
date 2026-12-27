@@ -16,9 +16,10 @@ class TitleBgm {
 public:
     TitleBgm(StartupCoordinator& startup, std::filesystem::path audio_directory);
     bool Prepare(int bank_index = 0);
-    bool Start(int bank_index);
+    enum class Change { scene, rotation };
+    bool Start(int bank_index, Change change = Change::scene);
     bool SetVolumeSetting(unsigned setting);
-    bool FadeOut();
+    bool FadeOut(Change change = Change::scene);
     bool DuckForCharacter(bool active);
     bool SetSuspended(bool suspended);
     void Stop() noexcept;
@@ -29,7 +30,7 @@ public:
 private:
     friend struct TitleMusicTests;
     friend struct RoomAudioFrameTests;
-    enum class Envelope { steady, recover, fade };
+    enum class Envelope { steady, recover, fade, rotation_in, rotation_out };
     struct Stream {
         std::shared_ptr<const audio::PcmClip> clip;
         std::optional<audio::SampleLoop> loop;

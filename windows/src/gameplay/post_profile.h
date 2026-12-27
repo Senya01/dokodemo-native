@@ -102,6 +102,8 @@ class PostProfile {
     void BindScriptModuleReader(std::function<bool(const std::string&,std::vector<std::uint8_t>&)> reader);
     bool return_to_title_requested() const;
     bool music_requested() const;
+    bool home_music_owner() const;
+    bool room_controller_free() const;
     const std::string &last_error() const;
     bool changed_view() const;
     bool introduction_finished() const;

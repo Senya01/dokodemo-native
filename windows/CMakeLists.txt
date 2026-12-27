@@ -124,6 +124,8 @@ if(BUILD_TESTING)
             add_test(NAME game-title-transition COMMAND title-transition-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
             add_test(NAME game-audio-frame COMMAND title-transition-tests
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --audio-frame)
+            add_test(NAME game-music-rotation COMMAND title-transition-tests
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --music-rotation)
             add_test(NAME game-effect-voices COMMAND title-transition-tests
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --effect-voices)
             add_test(NAME game-music-banks COMMAND title-transition-tests

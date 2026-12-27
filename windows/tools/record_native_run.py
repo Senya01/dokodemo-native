@@ -1899,6 +1899,21 @@ def measurements(name, output):
                 "d952a2e935e2f6e819a9d5594c54005fbc06df1c2b455b9e096b184f973e7cbe", "Missing or out-of-order music bank")
         return {"banks": 25, "loops": 24, "ending": 1, "settings": 5, "streams": 625,
                 "frames": 51610909, "samples": 1362978774}
+    if name == "game-music-rotation":
+        rows = [line for line in output.splitlines() if line.startswith(
+            ("Music picker ", "Audio arrival ", "Audio gift ", "Music rotation "))]
+        require(len(rows) == 4 and rows[0] == "Music picker groups 4 current 19 cases 84 draws 84 alternates 8 14 17 24"
+                and rows[2] == "Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1",
+                "Missing music picker matrix or first activity")
+        arrival = re.fullmatch(r"Audio arrival banks (9|1[0-3]) 2 \1 starts 3 music_queues 9 editor_voices [1-9]\d* "
+                               r"room_voices (\d+) silent_keys \d+", rows[1])
+        banks = re.fullmatch(r"Music rotation banks (9|1[0-3]) (9|1[0-4]) (9|1[0-4]) waits 600 180 600 "
+                             r"outgoing 53 incoming 27 frames 77988 queues 11", rows[3])
+        require(arrival and int(arrival[2]) >= 9 and banks and banks[1] == arrival[1] and
+                banks[1] != banks[2] and banks[2] != banks[3], "Missing or premature home music transition")
+        return {"music_groups": 4, "music_choices": 84, "room_bank": int(banks[1]), "next_bank": int(banks[2]),
+                "rearmed_bank": int(banks[3]), "deadline_seconds": 600, "retry_seconds": 180,
+                "fade_out_ticks": 53, "fade_in_ticks": 27, "tail_frames": 77988, "music_queues": 11}
     if name == "game-audio-frame":
         return audio_frame_measurements(output)
     if name == "game-effect-voices":

@@ -266,10 +266,11 @@
           "tiles": [
             "audio-bgm"
           ],
-          "expect": "Start music at the title event and change tracks. Check the original PCM and queue envelopes for all 25 music banks, including the finite ending. Verify title dispatch, voice ducking, the transition to the first room, the gift menu and the return to the same midday track.",
+          "expect": "Start music at the title event and change tracks. Check the original PCM and queue envelopes for all 25 music banks, including the finite ending. Verify title dispatch, voice ducking, the transition to the first room, the gift menu and the return to the same midday track. Check the home timer, menu postponement and the next two selections.",
           "tests": [
             "game-title-transition",
             "game-music-banks",
+            "game-music-rotation",
             "game-audio-frame"
           ]
         },
@@ -300,7 +301,7 @@
             "prx-codec"
           ],
           "expect": "Compare reference PCM across game event groups, voice completion and concurrent audio channels.",
-          "gap": "The title, first room, gift menu, two-note deliveries for all five characters, a six-channel overlap and four motion cues without samples run through the null sink. Later scene combinations, full event coverage and the mix delivered by the operating system still need comparison."
+          "gap": "The title, first room, gift menu, timed music, two-note deliveries for all five characters, a six-channel overlap and four motion cues without samples run through the null sink. Later scene combinations, full event coverage and the mix delivered by the operating system still need comparison."
         }
       ]
     },

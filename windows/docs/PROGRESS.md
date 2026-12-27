@@ -979,3 +979,21 @@ update at source volume 128, with effects gain enabled. The mixer must
 accept the request without occupying a character voice. Each actor has
 three answers to a prepared question and a fourth visit with no question
 prepared. The test uses the null output only.
+
+## Ten-minute home music changes
+
+A successful start in the home room arms the timer. The room keeps the
+music group it selected on scene entry. If the controller is occupied at
+the deadline, it retries three minutes from the observed time without
+drawing a song. The next selection skips the current bank on a tie. This
+reaches banks 8, 14, 17 and 24, which the first draw cannot select.
+
+The headless check uses the real title, adoption, gift and first activity.
+It opens the menu before the deadline, exits it and follows the old queue
+until the final sample. At the default gain the old track takes 53 ticks
+to fade, the incoming track receives its initial level and then 27 gain
+updates. A new ten-minute interval starts at the actual handoff. A menu
+press on that exact update comes after the selection. The test compares
+both channels against the dry bank samples and checks all 84 combinations
+of current bank and draw index across the four music groups. It advances
+only its own calendar and null clock. Hardware timing remains unverified.

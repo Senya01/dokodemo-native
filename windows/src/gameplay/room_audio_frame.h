@@ -7,16 +7,23 @@
 
 namespace dokodemo::gameplay {
 
+inline BootToDisplay::MusicState RoomPlayback(const BootToDisplay& boot, const TitleBgm& music) {
+    return {music.Playing(), music.PreparedClip(boot.PendingMusic()) != nullptr};
+}
+
 // Submit once after a successful AdvanceTitle. The caller samples
 // CharacterVoicePlaying before advancing and handles diagnostics immediately.
 // Only a failed title voice request (sequence 3) interrupts the frame.
 template<class ReportError>
-[[nodiscard]] bool SubmitRoomAudioFrame(const BootToDisplay& boot, TitleBgm& music,
+[[nodiscard]] bool SubmitRoomAudioFrame(BootToDisplay& boot, TitleBgm& music,
                                         TitleEffects& effects, ReportError&& report_error) {
     const int bank = boot.RequestedMusic();
     const int preload = boot.PreloadMusic();
-    if (preload >= 0 && !music.Prepare(preload))
+    const auto change = boot.RotatingMusic() ? TitleBgm::Change::rotation : TitleBgm::Change::scene;
+    if (preload >= 0 && !music.Prepare(preload)) {
+        boot.CancelRotation();
         report_error("Room audio: %s\n", music.Error().c_str());
+    }
     const auto settings = boot.Options().values;
     effects.SetVolumeSetting(settings[1]);
     if (!music.SetVolumeSetting(settings[2]))
@@ -30,14 +37,21 @@ template<class ReportError>
             if (sequence == 3) return false;
         }
     }
-    if ((boot.Title().bgm_fade_requested() || boot.SceneMusicFade()) && !music.FadeOut())
+    if ((boot.Title().bgm_fade_requested() || boot.SceneMusicFade()) && !music.FadeOut(change)) {
+        boot.CancelRotation();
         report_error("Title fade: %s\n", music.Error().c_str());
+    }
     for (const auto& sound : boot.RoomEffects())
         if (!effects.Play(sound))
             report_error("Room effect %u/%u/%u: %s\n", sound.bank, sound.group,
                          sound.sequence, effects.Error().c_str());
-    if (bank >= 0 && !music.Start(bank))
-        report_error("Title audio: %s\n", music.Error().c_str());
+    if (bank >= 0) {
+        if (music.Start(bank, change)) boot.MusicStarted(bank);
+        else {
+            boot.CancelRotation();
+            report_error("Title audio: %s\n", music.Error().c_str());
+        }
+    }
     if (!music.DuckForCharacter(boot.Title().duck_bgm()))
         report_error("Character voice mix: %s\n", music.Error().c_str());
     return true;

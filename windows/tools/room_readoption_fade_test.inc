@@ -59,7 +59,7 @@ static int CheckReturnFade(const std::filesystem::path& install, const std::file
     audio::NullQueueSnapshot room;
     const auto step = [&](unsigned buttons = 0) {
         Require(clock.SetMicroseconds(++frame * 1001000 / 30), "Return clock reversed");
-        if (!boot->AdvanceTitle(buttons, effects.CharacterVoicePlaying()))
+        if (!boot->AdvanceTitle(buttons, effects.CharacterVoicePlaying(), RoomPlayback(*boot, music)))
             throw std::runtime_error(boot->SaveReadBoundary() ? boot->SaveReadBoundary() : "Return frame failed");
         Require(SubmitRoomAudioFrame(*boot, music, effects, error), "Return audio dispatch failed");
         if (room.clip && boot->Title().title_complete()) {

@@ -97,7 +97,8 @@ int wmain(int argc, wchar_t** argv) try {
     const bool voices = argc == 3 && std::wstring_view(argv[2]) == L"--effect-voices";
     const bool music = argc == 3 && std::wstring_view(argv[2]) == L"--music-banks";
     const bool frame = argc == 3 && std::wstring_view(argv[2]) == L"--audio-frame";
-    check((argc == 2 || voices || music || frame) && audio::Win32Player::UsesNullOutput(),
+    const bool rotation = argc == 3 && std::wstring_view(argv[2]) == L"--music-rotation";
+    check((argc == 2 || voices || music || frame || rotation) && audio::Win32Player::UsesNullOutput(),
           "Need the null audio backend and game directory");
     const Path root = std::filesystem::canonical(argv[1]);
     check(!std::filesystem::exists(root / "savedata"), "Use a fresh install for the title test");
@@ -120,7 +121,8 @@ int wmain(int argc, wchar_t** argv) try {
         std::this_thread::sleep_for(2ms);
     auto boot = session->BootDisplay();
     check(bool(boot), "Boot timeout");
-    if (frame) CheckRoomAudioFrame(*session, *boot, root);
+    if (rotation) gameplay::RoomAudioFrameTests::Rotate(*session, *boot, root);
+    else if (frame) CheckRoomAudioFrame(*session, *boot, root);
     else if (music) gameplay::TitleMusicTests::Run(*session, root / "assets/audio");
     else test_transition(*session, *boot, root);
     check(bool(session->Close()) && !std::filesystem::exists(root / "savedata"), "Shutdown");

@@ -2620,4 +2620,16 @@ const std::string &PostProfile::last_error() const {
 
 bool PostProfile::music_requested() const { return data_ && data_->music; }
 
+// The room must own the scene and the current view at 4AEA0. A trip
+// or a full-screen menu has a different music owner.
+bool PostProfile::home_music_owner() const {
+    return data_ && !data_->scene && data_->current_view == Data::View::room &&
+        !data_->switching && data_->travel_cover == Data::TravelCover::inactive &&
+        !data_->return_to_title && !(data_->credits && data_->credits->active());
+}
+
+bool PostProfile::room_controller_free() const {
+    return data_ && data_->input_gate.room_controls_ready();
+}
+
 } // namespace dokodemo::gameplay

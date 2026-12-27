@@ -1,0 +1,138 @@
+// Included in RoomAudioFrameTests. Follow the actual room voice after
+// the gift screen has restored it. Only the test's clocks advance.
+    static void Rotate(StartupCoordinator& session, BootToDisplay& boot, const std::filesystem::path& game) {
+        check(Player::UsesNullOutput() && !Player::DeviceCount(), "Rotation requires null output");
+        const auto directory = game / "assets/audio";
+        TitleEffects reference(directory);
+        reference.LoadRoomNotes();
+        CheckPicker();
+        Natural(session, boot, directory, reference, true);
+    }
+
+    static void Rotation(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects,
+                         audio::ScopedNullClock& clock, unsigned display, int previous, unsigned since) {
+        auto calendar = boot.Calendar();
+        const auto initial = Inspect(music.player_);
+        const auto base = Time(display);
+        U64 now = base;
+        const auto step = [&](unsigned seconds, unsigned buttons = 0) {
+            now += 33367;
+            check(clock.SetMicroseconds(now), "Rotation audio clock reversed");
+            calendar[1] = seconds % 60;
+            calendar[2] = seconds / 60;
+            boot.SetUpdateCalendar(calendar);
+            Step(boot, music, effects, buttons);
+        };
+        const auto unchanged = [&] {
+            check(boot.RequestedMusic() == -1 && boot.PreloadMusic() == -1 &&
+                  music.playing_bank_ == previous && music.Playing() &&
+                  Inspect(music.player_).generation == initial.generation,
+                  "Room music changed early or during a busy deadline");
+        };
+        step(599);
+        unchanged();
+        step(599, 0x20);
+        for (unsigned i = 0; i < 30; ++i) step(599);
+        check(boot.RoomTeaching().menu_open, "Cannot exercise a busy music deadline");
+        step(600);
+        unchanged();
+        step(600, 0x4000);
+        for (unsigned i = 0; i < 60 && boot.RoomTeaching().menu_open; ++i) step(600);
+        check(!boot.RoomTeaching().menu_open, "Room menu did not close");
+        step(779);
+        unchanged();
+        step(780);
+        const int next = boot.PreloadMusic();
+        check(next >= 9 && next <= 14 && next != previous && music.PreparedClip(next),
+              "Missing room music preload after 10 minutes and the busy retry");
+        check(boot.PendingMusic() == next && boot.RequestedMusic() == -1 && music.Playing() &&
+              Inspect(music.player_).generation == initial.generation, "Preload changed the playing voice");
+        step(780);
+        unchanged();
+        step(780);
+        check(boot.SceneMusicFade() && boot.RequestedMusic() == -1 && boot.PreloadMusic() == -1,
+              "Music did not fade on the update after preparation");
+        constexpr audio::SampleLoop noon[]{
+            {778,1372984}, {21677,1304239}, {1647,1513704}, {2210,1295383}, {711,1274440}, {1558,1584603}
+        };
+        auto first = Frames(now - Time(since), 44100);
+        const auto [begin,end] = noon[previous - 9];
+        while (first >= end) first -= end - begin;
+        Music(music, previous, first, 105, 0, noon[previous - 9], 2);
+        const auto tail = Inspect(music.player_);
+        const auto length = (44100ULL * 1001 * 53 + 29999) / 30000;
+        check(tail.generation == initial.generation + 1 && tail.clip->FrameCount() == length,
+              "Timed tail must take 53 steps at gain 105");
+        const auto drained = now + Due(length, 44100);
+        check(clock.SetMicroseconds(drained - 1), "Cannot approach retirement");
+        calendar[1] = 1;
+        boot.SetUpdateCalendar(calendar);
+        Step(boot, music, effects);
+        check(music.Playing() && boot.RequestedMusic() == -1 && !boot.SceneMusicFade() &&
+              Inspect(music.player_).generation == tail.generation, "Next song replaced a live tail");
+        check(clock.SetMicroseconds(drained), "Cannot reach retirement");
+        boot.SetUpdateCalendar(calendar, 456789);
+        Step(boot, music, effects);
+        check(boot.RequestedMusic() == next && boot.PendingMusic() == -1 && music.playing_bank_ == next &&
+              Inspect(music.player_).generation == tail.generation + 1, "Next song never started");
+        Music(music, next, 0, 0, 105, noon[next - 9], 4, true);
+
+        // A new 10-minute interval begins at the actual start, including
+        // its fractional second. Slot 0 sees the old input phase first.
+        calendar[2] = 23;
+        check(clock.SetMicroseconds(drained + 599999999), "Cannot approach next selection");
+        boot.SetUpdateCalendar(calendar, 456788);
+        Step(boot, music, effects);
+        check(boot.PreloadMusic() == -1 && music.playing_bank_ == next, "Rearmed timer fired early");
+        check(clock.SetMicroseconds(drained + 600000000), "Cannot reach next selection");
+        boot.SetUpdateCalendar(calendar, 456789);
+        Step(boot, music, effects, 0x20);
+        const int third = boot.PreloadMusic();
+        check(boot.RoomTeaching().menu_open && third >= 9 && third <= 14 && third != next &&
+              music.PreparedClip(third) && !boot.SceneMusicFade() && music.playing_bank_ == next,
+              "Menu press on the deadline suppressed the earlier music owner");
+        std::cout << "Music rotation banks " << previous << ' ' << next << ' ' << third
+                  << " waits 600 180 600 outgoing 53 incoming 27 frames " << length
+                  << " queues " << tail.generation + 1 << '\n';
+    }
+
+    static void CheckPicker() {
+        using Cue = RoomMusicTimer::Cue;
+        unsigned cases = 0, draws = 0;
+        constexpr int edges[]{6, 9, 15, 18, 25};
+        for (int group = 0; group < 4; ++group) {
+            const int lo = edges[group], hi = edges[group + 1];
+            for (int current = lo; current < hi; ++current) {
+                for (int desired = lo; desired < hi - 1; ++desired) {
+                    const auto draw = [&] { ++draws; return unsigned(desired - lo); };
+                    const unsigned before = draws;
+                    RoomMusicTimer timer;
+                    timer.Arm(111);
+                    const auto tick = [&](U64 now, bool free, bool playing, bool ready = true) {
+                        return timer.Advance(now, current, free, playing, ready, draw);
+                    };
+                    constexpr U64 late = 612345678, retry = late + 180000000;
+                    check(tick(600000110, true, true) == Cue::none &&
+                          tick(late, false, true) == Cue::none &&
+                          tick(retry-1, true, true) == Cue::none && draws == before,
+                          "Late busy retry consumed a draw or reused the old deadline");
+                    check(tick(retry, true, true) == Cue::preload &&
+                          timer.NextBank() == desired + int(desired == current), "Wrong group or repeated bank");
+                    check(tick(retry, false, true, false) == Cue::none &&
+                          tick(retry, false, true, false) == Cue::none &&
+                          tick(retry, false, true) == Cue::none &&
+                          tick(retry, false, true) == Cue::fade &&
+                          tick(retry, false, true) == Cue::none &&
+                          tick(retry, false, false) == Cue::start && draws == before + 1,
+                          "Preparation or retirement polled the controller or redrew");
+                    timer.Clear();
+                    check(timer.NextBank() == -1 && tick(retry, true, true) == Cue::none,
+                          "The old request survived a scene change");
+                    ++cases;
+                }
+            }
+        }
+        check(cases == 84 && draws == cases, "Incomplete room music selection matrix");
+        std::cout << "Music picker groups 4 current 19 cases " << cases << " draws " << draws
+                  << " alternates 8 14 17 24\n";
+    }

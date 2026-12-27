@@ -3,7 +3,7 @@
 #include "retail_slot_files.h"
 #include "core_hash.h"
 #include "radial_wipe.h"
-#include "room_music.h"
+#include "recovered/calendar_native.h"
 #include "room_options.h"
 
 #include <algorithm>
@@ -289,9 +289,32 @@ bool BootToDisplay::PrepareTitle() {
     }
 }
 
-bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_playing) {
+std::uint64_t BootToDisplay::MusicTime() const {
+    const auto minutes = recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({
+        int(calendar_[6]), int(calendar_[5]), int(calendar_[4]), int(calendar_[3]), int(calendar_[2])}));
+    return (std::uint64_t(minutes) * 60 + calendar_[1]) * 1000000 + fraction_us_;
+}
+
+void BootToDisplay::MusicStarted(int bank) {
+    if (rotation_ == MusicCue::start) {
+        room_bank_ = view_bank_ = bank;
+        room_request_ = true;
+    }
+    CancelRotation();
+    if (next_scene_ready_ && next_scene_.home_music_owner() && bank == room_bank_ && bank >= 6 && bank <= 24)
+        music_timer_.Arm(MusicTime());
+}
+
+bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_playing, MusicState music) {
     if (!title_ready_) return false;
     room_request_ = room_preload_ = room_fade_ = false;
+    rotation_ = MusicCue::none;
+    // The audio owner runs in slot 0 before input in slot 6. A menu
+    // opening on this very update cannot postpone a due selection.
+    if (next_scene_ready_ && next_scene_.home_music_owner()) {
+        rotation_ = music_timer_.Advance(MusicTime(), room_bank_, next_scene_.room_controller_free(),
+                                        music.playing, music.prepared, [this] { return rng_.NextC3234(); });
+    }
     const unsigned old_panel = title_.panel();
     title_.Advance(buttons, character_voice_playing);
     if (old_panel != 0 && title_.panel() == 0) {
@@ -373,6 +396,9 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
         room_request_ = next_scene_.music_requested();
         // Keep the System exit fade for this audio update even after the room is released.
         room_fade_ = next_scene_.fade_scene_music();
+        // 4B468 cancels pending rotation on an external scene fade.
+        if (room_fade_ || room_preload_ || room_request_ || next_scene_.return_to_title_requested())
+            CancelRotation();
         if (next_scene_.return_to_title_requested()) {
             // Both System and the credits drop the room before this frame's audio update.
             title_options_.values = next_scene_.options_snapshot().values;
