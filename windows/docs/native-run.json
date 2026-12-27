@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "source_revision": "778dfc6772a2675cf4bb208a67b3042a24cdb911",
-  "completed_utc": "2026-12-27T01:03:21+00:00",
+  "source_revision": "9109abc64ba47180961a5a2c619c3d555fdcad76",
+  "completed_utc": "2026-12-27T01:59:18+00:00",
   "platform": "Windows x64",
   "configuration": "Release",
   "audio": "null",
   "windows": false,
   "source": {
-    "files": 397,
-    "sha256": "8c5353a44311e1a433e45c3731307e515d620df0ebe3342e6ddacb928a70f519"
+    "files": 398,
+    "sha256": "303bf6f2f4e1da82caf5841d0c216b9d4a6b913c29c8dbcddcb9472f6ad993d7"
   },
-  "plan_sha256": "6b505912359e28553b81b638a4f26b12e11acaa4b77cce683b23aa22e05c8e15",
+  "plan_sha256": "46afc83fd73da0a69b804d2c1b1ca726a32eea9d5faff9dd630fddbe14f21d55",
   "inputs": {
     "media": {
       "files": 337,
-      "sha256": "bd129ff505e52fe28ee4d18fa3e2478046726c8a536852e315e092deb81f8ebd"
+      "sha256": "f3bcbe6e885e270761074311856275b1e3da4f0e0fb2c008fbf4f7d9b17f59f3"
     },
     "tables": {
       "files": 2,
@@ -42,32 +42,32 @@
     }
   },
   "binaries": {
-    "audio-null-queue-tests.exe": "e04e5f1af7d6b74af1a4f351e8191c8dd36475b03373402fcf4c2025b61187c1",
-    "cold-room-actor-tests.exe": "f6a2ab1c16a53b2b6863dac98adf514ae98f7c2bf7dca2184ba3f8d569b76792",
-    "controller-input-tests.exe": "971498538ef022e01c7989395163ed9a6d3a7622d38ef111fc56ea35273dab21",
-    "dokodemo-game.exe": "058295b44ff83f8308e8a80ef7112290ef456a0749598313f8cb7cb7d3ac62af",
-    "framebuffer-memory-tests.exe": "65e8db1208f9d100192f2226ed278111402857c44cabd5302a0a926340806892",
-    "ksc_save_graph-tests.exe": "c31e340f3ebc2b84e47c3cc51191e0a43252751f788512afe7aa8b8922011c71",
-    "post-profile-tests.exe": "4ba83cee90f3ae28258d7f9cab345a6cb56561413e97b470d850cd4e64b6107b",
-    "profile_date-tests.exe": "c21fbd87da29926d6ba6c7373a72123c3a57f4f5ad17f918af17e88d0531b808",
-    "radial_wipe-tests.exe": "00a467147cdeaff7cc7a437ed397d9eb1b447008708fd366ff425534ee43b7ff",
-    "reading-editor-tests.exe": "54e20ba212813a7c37ff0a0c7e407e6622c7836f715ed64ad586796f9e8b5cf4",
-    "retail-slot-recovery-tests.exe": "08c20bce507f5591ecc0411b1286e163dab87dade150854d431289d3807edc5f",
-    "retail_savedata_envelope-tests.exe": "cdf6be357b8fb46d2133d137342671652750b0d423ca258d02286a720eba1e99",
-    "room-contact-tests.exe": "2a6371b6a463b03fcc404cd51db464b66b2fe926654cf3a32208441e738d652c",
-    "room-conversion-history-tests.exe": "7afdefbaa23123baa6191b0330d9bc96458ec6e715df1a39fd4714c678e61420",
-    "room-inventory-routes-tests.exe": "7336bd6381c53506f65a0b5cbd116a9cc30603046fe7631e23af9771d3fd2087",
-    "room-meeting-channel-tests.exe": "edd7470d7696d1f680f24d6a6d5867ed9cf4e0b1298f825b63413b2aad06eba8",
-    "room-readoption-tests.exe": "8d1c0e52afe5b366da58ac09130db9ed93de9872df32f37e7cac261977d93d0c",
-    "room-talk-state-tests.exe": "cc09192ad6dc6cad75e2428719d317979c71bd19af081cb7e6d6d26d1e43a9ec",
-    "room-television-tests.exe": "4d886c41657d207f8ce148a68f053ba5d669200618c19f9d5c2b9d03c34590e3",
-    "room-vocabulary-tests.exe": "3cd9db04aaa0b27103064901cf5075c0a49f176955d33b44d60fb15ddaa40f42",
-    "room_input_gate-tests.exe": "dd11f60d5d38f95a088192f1da02cd48c9857111a1e7601e03dc9a681a9f98d1",
-    "room_word_reading-tests.exe": "d0a8b64d8da5f9d3ef37f6543c789c7ac9dc22d9d27b1c2a7605afa377808d1b",
-    "startup-logo-sequence-tests.exe": "1b987bbbf05508fff722f953918e043166c5ddf8058bfb02c8bdaa8f20400262",
-    "title-transition-tests.exe": "bbee1e1fe5badd34e6c6efcfc2354f028fd206de854458495d17312d3b450f94"
+    "audio-null-queue-tests.exe": "ebc6eacf701ccb8091c25dc68ccf3dbbf2b20bd0aba745ab4a337d4683d0c138",
+    "cold-room-actor-tests.exe": "8bc58a110f50d863a1e57e9a9409e17a926fa9750a35684801cba40c0577985a",
+    "controller-input-tests.exe": "627963b48b98246f3c285cf123c4b6210dd45ed2a193715a3386a5ae6471ac93",
+    "dokodemo-game.exe": "be9fbafc3fd4a2d919917f25dc1f9ebcb49f04872cc1021de2175b3a61762f66",
+    "framebuffer-memory-tests.exe": "29f90a550557b1257eaa5ce7c7b2f9761b3c93f0623d5ab40ee7f50b7d692ee7",
+    "ksc_save_graph-tests.exe": "e2ed421ed71037e8982e673682da0d36c8faad5da764d52ae8761f5469d31cf9",
+    "post-profile-tests.exe": "ad9aece626931382b42505504f53fb47482d7c61d71bc2aa654a364848e48921",
+    "profile_date-tests.exe": "f497ee9148bc0fa218eae3ef444302283da19d5181d15e903711b7d26fc0e665",
+    "radial_wipe-tests.exe": "11f2e175f3ffd5b39af977d9e8b6827091161dffb61bee5cfdd7c281935adaf5",
+    "reading-editor-tests.exe": "93990a6fd500d878ec4719afec189bf6d0971d82bae019c908dcd61d115a7ba1",
+    "retail-slot-recovery-tests.exe": "e604e37f19eb504860988011914e7f5c6bd7909d5977ff9f35e3bea16d3692f9",
+    "retail_savedata_envelope-tests.exe": "dd939b4df358415059e555228f9d6a1de89e85a73a8d41ff8d44a837f0ca2c89",
+    "room-contact-tests.exe": "842b5fab2dfaab3c79b5c629ff182b4e2a9abd506b4048d579c0cb6e8448cf68",
+    "room-conversion-history-tests.exe": "48a916f1ad62075f7f22319e0d5f0789cfe5c31ae4884cab22862ce904333e30",
+    "room-inventory-routes-tests.exe": "6a5890b8414db878d24b7f26bad6551316e8d338e7fa5d7598a9e3473bedfa11",
+    "room-meeting-channel-tests.exe": "49bbbe01cba541799d89c553d51279345bf72b61928aac974fd1630d5140c9d5",
+    "room-readoption-tests.exe": "40295bd1cb129314997f17edcd970fc9456de000173bce9ae4fed8e71815b43c",
+    "room-talk-state-tests.exe": "02cefc6249db36d33cea9c978a27d2dd8475bbbdce093068c82a7daba19c8617",
+    "room-television-tests.exe": "712e9e409cd99be2aafd2a6443ce5ea093ea02b5decdc19736634ec0b8421d72",
+    "room-vocabulary-tests.exe": "bfcc26b4b0dc0a0cb18ab41206db02bb53142a3e29a48e39dc86e2c400d91539",
+    "room_input_gate-tests.exe": "def5d71d55a509003f10532941200a3c7605819601c2771c85c06ff461cf7ebf",
+    "room_word_reading-tests.exe": "68b431c50c5d850a72ebc823b30b77cf7bc6d56b468dad97618edcd1f6af66e8",
+    "startup-logo-sequence-tests.exe": "867ef6c8c6cc009f699bedd1be83ee1a8318e6296cadfdaf802f2ff423bc2296",
+    "title-transition-tests.exe": "eae6cd418b975811d87acc3a6efc762c193522b0942642acc120b991c29ab0ea"
   },
-  "registration_sha256": "59184008c8977efbb608f4dbe1de8bed6cd43401dd0d5c0816fbf510eabb7b68",
+  "registration_sha256": "7e7fc3f490814211c9d440799911a996863cbff658e5a18e18ab0ce07ad8f85f",
   "tests": {
     "native-map-targets": {
       "programs": [],
@@ -86,7 +86,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 18,
+      "duration_ms": 20,
       "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "observations": {},
       "cmake_line": 79
@@ -97,7 +97,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 17,
+      "duration_ms": 16,
       "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "observations": {},
       "cmake_line": 79
@@ -108,7 +108,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 20,
+      "duration_ms": 15,
       "output_sha256": "ac73eeff5919141e66cfe708ac0aa5c9b8d0938b87a14dff7e7de1737087c793",
       "observations": {},
       "cmake_line": 79
@@ -130,7 +130,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 21,
+      "duration_ms": 23,
       "output_sha256": "fcc19fd16bad72e01a948594f30559a816d63b6a68adbdfc1063a2859bdd65ba",
       "observations": {},
       "cmake_line": 79
@@ -152,7 +152,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 19,
+      "duration_ms": 20,
       "output_sha256": "3fb4ccdec5ecaae987408318892e3cb8120bb49606f95180eceb4cade7cc7ae0",
       "observations": {},
       "cmake_line": 85
@@ -163,7 +163,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 45,
+      "duration_ms": 46,
       "output_sha256": "846e2fa3d1e330c7a732ebd99884ff244669a52c6f09ebf2871fd8014f3238ce",
       "observations": {},
       "cmake_line": 90
@@ -174,7 +174,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 695,
+      "duration_ms": 704,
       "output_sha256": "b52cb480875a52eb1f646a27ce3a2b95585c6e926defb9727820ed621cf6b9bd",
       "observations": {},
       "cmake_line": 95
@@ -187,7 +187,7 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 2889,
+      "duration_ms": 3142,
       "output_sha256": "6d24ad7d7c397b5619c037a760dfbb8a4b764945f5a1c842efe508045f7ef755",
       "observations": {},
       "cmake_line": 101
@@ -198,7 +198,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 378,
+      "duration_ms": 380,
       "output_sha256": "6eb4fed0c8a81a1f4c8b82929f410cf9d6822f747200e4e4617bacb9ecf1fa1b",
       "observations": {},
       "cmake_line": 116
@@ -209,7 +209,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 1808,
+      "duration_ms": 1833,
       "output_sha256": "78d6c6c07fe166f406e2d18a4fab8df71a648db003655b33251590a7eb8e58e1",
       "observations": {},
       "cmake_line": 123
@@ -220,7 +220,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 3384,
+      "duration_ms": 3394,
       "output_sha256": "9eca9219e94955ff0a6708021348587ff44c929cb38858c50f2c9b97a4a70f43",
       "observations": {
         "banks": 6,
@@ -244,8 +244,8 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 21867,
-      "output_sha256": "0a27796570678880f097dd468b26dcbc8341af69a793d69a3af6e99a4374d433",
+      "duration_ms": 20225,
+      "output_sha256": "773a8e5ecef114fa334b8ec213c55a220ba25524951fcf85285103baa55d5c23",
       "observations": {},
       "cmake_line": 126
     },
@@ -257,7 +257,7 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 643,
+      "duration_ms": 528,
       "output_sha256": "d8a24dc3f11965209d71b270dcf764d9bb180ada0d542e145fd595b3ab1e38b8",
       "observations": {},
       "cmake_line": 129
@@ -270,7 +270,7 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 489,
+      "duration_ms": 484,
       "output_sha256": "6e21bd26c303377a0ac7eac0f995ab88b5d670a18aa25f6e6dcff75bfee2542b",
       "observations": {},
       "cmake_line": 132
@@ -283,8 +283,8 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 1433,
-      "output_sha256": "69c0149703348dc93faf74581383a2a7e14478a33937c7524ddd007b04ab4c71",
+      "duration_ms": 1253,
+      "output_sha256": "bacdf275c438db54d55a5e7e0634db1373e691eb8be1189d167e0246deeba68d",
       "observations": {},
       "cmake_line": 135
     },
@@ -294,7 +294,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 94503,
+      "duration_ms": 95285,
       "output_sha256": "31adb6b159d62d89dae2f5a184fd1bf0968ae550fd006a4b0166f389113eacc4",
       "observations": {},
       "cmake_line": 143
@@ -305,7 +305,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 1149,
+      "duration_ms": 1320,
       "output_sha256": "75c3573b6a74cacdbf90f0a072f6aeb008f44616cc69a406752338d6221ee4d0",
       "observations": {},
       "cmake_line": 144
@@ -316,7 +316,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 17808,
+      "duration_ms": 17226,
       "output_sha256": "cb80b096d8bfd8ae99640224925492ff6d79d6a0503686d19f17b439bab93f81",
       "observations": {
         "month_changes": 12,
@@ -336,7 +336,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 77,
+      "duration_ms": 86,
       "output_sha256": "f0352132a4b76bdcd647a6e4a07ef78f725dc5b2b255f1855aebc2900fefa4aa",
       "observations": {},
       "cmake_line": 148
@@ -347,7 +347,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 228,
+      "duration_ms": 255,
       "output_sha256": "6fce50a8ce9fef2d276d50d5ebb52c6b4dc241413eb95b6521228881f2bbd799",
       "observations": {
         "characters": 5,
@@ -388,7 +388,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 5408,
+      "duration_ms": 5418,
       "output_sha256": "0b61c405dafc4419074398c493f7b52c494f7a5c2e5b8a09321e501f20c4502c",
       "observations": {
         "characters": 5,
@@ -407,7 +407,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 7075,
+      "duration_ms": 7080,
       "output_sha256": "e041c94f45c2e57a0b2305dff3f602bf306d126d99efc8f0ea2d4aca039f816a",
       "observations": {
         "characters": 5,
@@ -420,16 +420,35 @@
       },
       "cmake_line": 156
     },
+    "game-destination-signs": {
+      "programs": [
+        "post-profile-tests.exe"
+      ],
+      "scripts": [],
+      "state": "passed",
+      "duration_ms": 2978,
+      "output_sha256": "67c296f263b98b27449cbdea24e8a0f254a0b5ec6a9b92029b7de47232db8f67",
+      "observations": {
+        "scenes": 19,
+        "resources": 57,
+        "boards": 300,
+        "letter_attachments": 57,
+        "views": 171,
+        "drawn_pixels": 416872,
+        "changed_pixels": 444346
+      },
+      "cmake_line": 158
+    },
     "game-room-television": {
       "programs": [
         "room-television-tests.exe"
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 31,
+      "duration_ms": 35,
       "output_sha256": "83ebd652ad5c32eb08b60d17451235fe42705eac2eb5b9d3c287036d110a7d82",
       "observations": {},
-      "cmake_line": 161
+      "cmake_line": 163
     },
     "game-inventory-actions": {
       "programs": [
@@ -439,10 +458,10 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 146,
+      "duration_ms": 169,
       "output_sha256": "cb66c29035ab23b1b033018c1107ff2a0313068006c4fafbf1173a82f5d07525",
       "observations": {},
-      "cmake_line": 165
+      "cmake_line": 167
     },
     "game-toro-resume-talk": {
       "programs": [
@@ -452,7 +471,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 76261,
+      "duration_ms": 77318,
       "output_sha256": "97c19114b09ae790b11827a3f3733e0276e3d1c4541c26e007494aefdbce635e",
       "observations": {
         "contacts": 3,
@@ -461,7 +480,7 @@
         "answers": 6,
         "editors": 1
       },
-      "cmake_line": 172
+      "cmake_line": 174
     },
     "game-toro-resume-lesson": {
       "programs": [
@@ -471,7 +490,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 62086,
+      "duration_ms": 62832,
       "output_sha256": "2457ae31441a145b71d28d8b24f81b6d8cfa9dfd5b7fb4fe0765174ae072b517",
       "observations": {
         "contacts": 3,
@@ -480,7 +499,7 @@
         "answers": 0,
         "editors": 3
       },
-      "cmake_line": 172
+      "cmake_line": 174
     },
     "game-toro-room-continuity": {
       "programs": [
@@ -491,14 +510,14 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 245940,
+      "duration_ms": 242338,
       "output_sha256": "e7888258cc9a879987280894592bcc606ada4eab3816f84ba240058950a20850",
       "observations": {
         "consecutive_contacts": 12,
         "first_session_activities": 13,
         "live_midnights": 1
       },
-      "cmake_line": 176
+      "cmake_line": 178
     },
     "game-toro-ending": {
       "programs": [
@@ -508,10 +527,10 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 271685,
+      "duration_ms": 272866,
       "output_sha256": "e1289a561eb73a39af7186c928a0cc9e55218ea27d3e2ac256b66349bd8d537d",
       "observations": {},
-      "cmake_line": 181
+      "cmake_line": 183
     },
     "game-seam-calendar": {
       "programs": [
@@ -521,10 +540,10 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 141470,
+      "duration_ms": 148378,
       "output_sha256": "baaa12bada388553f0fe66bb13d5a7462ac18aace6ec25d70b681f2e5aa83a0f",
       "observations": {},
-      "cmake_line": 184
+      "cmake_line": 186
     },
     "game-save-recovery": {
       "programs": [
@@ -534,10 +553,10 @@
         "test_slot_recovery.py"
       ],
       "state": "passed",
-      "duration_ms": 3188,
+      "duration_ms": 3569,
       "output_sha256": "d17bb47930d2beef27c40e9cf79437a0dbea765ab0875efae5d60e8e2e01d4bf",
       "observations": {},
-      "cmake_line": 193
+      "cmake_line": 195
     },
     "game-contact-to-save": {
       "programs": [
@@ -547,10 +566,10 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 57179,
+      "duration_ms": 62410,
       "output_sha256": "0e64760ae53e8e2a8455e67eaaa58f251cef81c62a5a0f8b48bdfce86a81faba",
       "observations": {},
-      "cmake_line": 197
+      "cmake_line": 199
     },
     "game-peer-card": {
       "programs": [
@@ -560,10 +579,10 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 22773,
+      "duration_ms": 22376,
       "output_sha256": "03ba43180bc27f45cecee5193d2bce232d5c0b1d54e6ff00f04fd7b8bf881e09",
       "observations": {},
-      "cmake_line": 202
+      "cmake_line": 204
     },
     "game-peer-gift": {
       "programs": [
@@ -573,10 +592,10 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 42232,
+      "duration_ms": 46503,
       "output_sha256": "de02448cca0bb4b3ee35f6956fab376926b96728c97b144baebe63096aee82f3",
       "observations": {},
-      "cmake_line": 205
+      "cmake_line": 207
     },
     "game-peer-shiritori": {
       "programs": [
@@ -586,10 +605,10 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 27272,
+      "duration_ms": 28030,
       "output_sha256": "59094fe9347327dcde51268a09e3a11aaa1f1b9d0244657e4734c0ccc63c9f2e",
       "observations": {},
-      "cmake_line": 208
+      "cmake_line": 210
     },
     "game-seam-links": {
       "programs": [
@@ -599,10 +618,10 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 78622,
-      "output_sha256": "8a3982afc8c276450a5070d28773b4b0d4e297325790e5bbc4e2b5584afad2f7",
+      "duration_ms": 87829,
+      "output_sha256": "a28d6fd94f4d0774cf164fa855fe5e6e990ece9a02d2fd1416b9c07a6eac3946",
       "observations": {},
-      "cmake_line": 211
+      "cmake_line": 213
     },
     "game-readoption": {
       "programs": [
@@ -612,10 +631,10 @@
         "test_room_readoption.py"
       ],
       "state": "passed",
-      "duration_ms": 43224,
+      "duration_ms": 52359,
       "output_sha256": "19186724ac6b93313b30aedd2d7d21cefc50b9150270d8672d9f10b11d43e542",
       "observations": {},
-      "cmake_line": 220
+      "cmake_line": 222
     },
     "game-out-and-back": {
       "programs": [
@@ -625,10 +644,10 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 124963,
-      "output_sha256": "bc30db2309aee2fa7784aff03017e63873c2d9757b9d7f5e2c9630201251bc7f",
+      "duration_ms": 128389,
+      "output_sha256": "a8ebc36c469cf040abe4c07d82e76e3e2d73f7c9bf7d59ad284490bc7dcb545c",
       "observations": {},
-      "cmake_line": 227
+      "cmake_line": 229
     },
     "game-named-outings": {
       "programs": [
@@ -638,10 +657,10 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 170170,
-      "output_sha256": "a91fbf5b09fa65fd6ebfa38f5d83a4674a5af46060ff619d84627b24972575dd",
+      "duration_ms": 173228,
+      "output_sha256": "3ec88606af27a19e10f0cd79f20b8608f00ea4f6ca5b1eb2d5c67b92ab180716",
       "observations": {},
-      "cmake_line": 233
+      "cmake_line": 235
     },
     "game-named-outing-roofs": {
       "programs": [
@@ -651,10 +670,10 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 165621,
-      "output_sha256": "5985a91de45fd6eb268da112383598581f8b7b41bb26ab4503b5e16e536cb28d",
+      "duration_ms": 168766,
+      "output_sha256": "581b0168ed5f48cafc6ff9859429a205dee4e52da3e695936c6f631bfaf01e4a",
       "observations": {},
-      "cmake_line": 236
+      "cmake_line": 238
     },
     "game-starting-outings": {
       "programs": [
@@ -664,10 +683,10 @@
         "test_actor_outing_masks.py"
       ],
       "state": "passed",
-      "duration_ms": 93822,
+      "duration_ms": 96514,
       "output_sha256": "6f6f0fe1cbe0ba209c496af7eccc3abf47abfb478a866515236565cafdeba505",
       "observations": {},
-      "cmake_line": 240
+      "cmake_line": 242
     },
     "game-robo-introduction": {
       "programs": [
@@ -675,10 +694,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 41841,
+      "duration_ms": 45632,
       "output_sha256": "2af923fca63eaf0722c6cc110b35ffb75fffa5a8b6222c76cee6fc9f1d5b4cca",
       "observations": {},
-      "cmake_line": 243
+      "cmake_line": 245
     },
     "game-room-menus": {
       "programs": [
@@ -686,10 +705,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 52198,
+      "duration_ms": 53413,
       "output_sha256": "2022206b6d2c0c9037f1e6e9f21924df3e51614d05964bf842fccda9bbd1f01d",
       "observations": {},
-      "cmake_line": 244
+      "cmake_line": 246
     },
     "game-usagi-introduction": {
       "programs": [
@@ -697,10 +716,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 23437,
+      "duration_ms": 25549,
       "output_sha256": "4737131b8c56948559cf10397b45003c719ea032e6ddf3790668b8a172bd2090",
       "observations": {},
-      "cmake_line": 246
+      "cmake_line": 248
     },
     "game-inu-introduction": {
       "programs": [
@@ -708,10 +727,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 23279,
+      "duration_ms": 25007,
       "output_sha256": "ee9efce1f7e55ddfc1fe4fcc4a63fdc4b6e64ab87a693c6de84b62e8d77b68cc",
       "observations": {},
-      "cmake_line": 246
+      "cmake_line": 248
     },
     "game-kaeru-introduction": {
       "programs": [
@@ -719,10 +738,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 24741,
+      "duration_ms": 26515,
       "output_sha256": "69c5edcd840179fe96db5ec6be76c7d947513073b929cde7ae584470ebb184cd",
       "observations": {},
-      "cmake_line": 246
+      "cmake_line": 248
     },
     "game-robo-resume-talk": {
       "programs": [
@@ -732,7 +751,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 121071,
+      "duration_ms": 121719,
       "output_sha256": "4f1cdb907a114a3730f192f739a0daa5bf0b654349888bd11557a03a15c7e50c",
       "observations": {
         "contacts": 3,
@@ -741,7 +760,7 @@
         "answers": 4,
         "editors": 2
       },
-      "cmake_line": 253
+      "cmake_line": 255
     },
     "game-robo-resume-lesson": {
       "programs": [
@@ -751,7 +770,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 103178,
+      "duration_ms": 102477,
       "output_sha256": "d47804279a4b7db6fb30b7ef838d3e251f378792bc15cb8713c4820ee1c8c4a1",
       "observations": {
         "contacts": 3,
@@ -760,7 +779,7 @@
         "answers": 0,
         "editors": 3
       },
-      "cmake_line": 253
+      "cmake_line": 255
     },
     "game-robo-ending": {
       "programs": [
@@ -770,10 +789,10 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 199463,
+      "duration_ms": 186880,
       "output_sha256": "6c0d5376f7e20f7453505982a76a7cd4f9525084a4dfe2aaa3c696919a9a7e43",
       "observations": {},
-      "cmake_line": 259
+      "cmake_line": 261
     },
     "game-robo-menu-save": {
       "programs": [
@@ -783,10 +802,10 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 60452,
+      "duration_ms": 59880,
       "output_sha256": "906689fcce9ec57430e7167ba95257132e44f59ce0af8d7d4e9bfd479b439e0e",
       "observations": {},
-      "cmake_line": 263
+      "cmake_line": 265
     },
     "game-robo-room-continuity": {
       "programs": [
@@ -796,7 +815,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 302244,
+      "duration_ms": 288944,
       "output_sha256": "f77d6c1a76036f0144fc837fa1790b583a6587e818203029f81dd26b2f4c3278",
       "observations": {
         "consecutive_contacts": 12,
@@ -806,7 +825,7 @@
         "reading_skips": 0,
         "live_midnights": 1
       },
-      "cmake_line": 266
+      "cmake_line": 268
     },
     "game-robo-additional-outings": {
       "programs": [
@@ -816,8 +835,8 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 521899,
-      "output_sha256": "6eddf7e21297b45927018afaf6a3c41fe4a74e69b2a884fec449dbb5e0153eb8",
+      "duration_ms": 485910,
+      "output_sha256": "83359aa4f35010ebdcb8b05f4d2035a02ab7ebbad48bff0604469a7df413713f",
       "observations": {
         "lessons": 2,
         "destinations": 13,
@@ -825,7 +844,7 @@
         "cold_menus": 13,
         "refusals": 3
       },
-      "cmake_line": 270
+      "cmake_line": 272
     },
     "game-robo-lesson-cancel": {
       "programs": [
@@ -833,10 +852,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 37755,
+      "duration_ms": 37943,
       "output_sha256": "9fc2467c53f2335b58eae0bcccf394b6e9518735ed497a64c4572674613932d2",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-robo-lesson-film": {
       "programs": [
@@ -844,10 +863,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 47776,
+      "duration_ms": 47109,
       "output_sha256": "988cc3c6317460994ab0b18b55ded856d049259fcce3bb07ef89870a5fd1af25",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-robo-lesson-robot": {
       "programs": [
@@ -855,10 +874,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 45997,
+      "duration_ms": 45453,
       "output_sha256": "de79f5e4c459d0e960baf81aeb5ffe9a745ea0ae9ce21c5cde863435e08831ef",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-usagi-resume-talk": {
       "programs": [
@@ -868,7 +887,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 89381,
+      "duration_ms": 86851,
       "output_sha256": "4667308e33bfad591d4e7e76a0cc23f0aab0fb2e27e78cc32d36807fb541d81e",
       "observations": {
         "contacts": 3,
@@ -877,7 +896,7 @@
         "answers": 2,
         "editors": 2
       },
-      "cmake_line": 253
+      "cmake_line": 255
     },
     "game-usagi-resume-lesson": {
       "programs": [
@@ -887,7 +906,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 83878,
+      "duration_ms": 79943,
       "output_sha256": "d938dd1148c3a28affede1511fbd3b1dc4e40bee4a75f252debfa52a8d9545b7",
       "observations": {
         "contacts": 3,
@@ -896,7 +915,7 @@
         "answers": 0,
         "editors": 3
       },
-      "cmake_line": 253
+      "cmake_line": 255
     },
     "game-usagi-ending": {
       "programs": [
@@ -906,10 +925,10 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 110565,
+      "duration_ms": 98980,
       "output_sha256": "13a4aa27ae90955102b36cd93726ec5078a82a0978b32060c2ffbf24fc902838",
       "observations": {},
-      "cmake_line": 259
+      "cmake_line": 261
     },
     "game-usagi-menu-save": {
       "programs": [
@@ -919,10 +938,10 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 48134,
+      "duration_ms": 45730,
       "output_sha256": "772e933557fc6ef08516b299ca114300c7437c4aca5c59d02c30a69dd29df566",
       "observations": {},
-      "cmake_line": 263
+      "cmake_line": 265
     },
     "game-usagi-room-continuity": {
       "programs": [
@@ -932,7 +951,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 265436,
+      "duration_ms": 259061,
       "output_sha256": "61fe0f2f6a966ad010b26e19024028b6b1e1338437776f1ae6dfdb263f515340",
       "observations": {
         "consecutive_contacts": 12,
@@ -942,7 +961,7 @@
         "reading_skips": 0,
         "live_midnights": 1
       },
-      "cmake_line": 266
+      "cmake_line": 268
     },
     "game-usagi-additional-outings": {
       "programs": [
@@ -952,8 +971,8 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 509678,
-      "output_sha256": "f5b1dde27a25882d6df1446313c87889401d288b62b61db1892d6840757f05c7",
+      "duration_ms": 483223,
+      "output_sha256": "060307394bcddd6bdd520fe856653f9e1c7a99c856626423dd8ef9dfbb8f17d9",
       "observations": {
         "lessons": 2,
         "destinations": 13,
@@ -961,7 +980,7 @@
         "cold_menus": 13,
         "refusals": 2
       },
-      "cmake_line": 270
+      "cmake_line": 272
     },
     "game-usagi-lesson-cancel": {
       "programs": [
@@ -969,10 +988,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 28432,
+      "duration_ms": 27001,
       "output_sha256": "8eac3a7cb74b6206ef1e7e06b079c8f16f4df9071c8cbeff758433133eb86e15",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-usagi-lesson-film": {
       "programs": [
@@ -980,10 +999,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 35925,
+      "duration_ms": 33458,
       "output_sha256": "429637a9c35b0fb8621c8aed2666724946180c8132fad76ab1216e1ab469494f",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-usagi-lesson-robot": {
       "programs": [
@@ -991,10 +1010,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 33759,
+      "duration_ms": 32733,
       "output_sha256": "d80990557a153e382bd67d4b21ef707cf8c046aed8fe671da036df0172d54a15",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-inu-resume-talk": {
       "programs": [
@@ -1004,7 +1023,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 76740,
+      "duration_ms": 75209,
       "output_sha256": "a571c5bc66242dda35d790cfd3f360bdbca229d1f0c4c1d231d6ea7fb183a3a9",
       "observations": {
         "contacts": 3,
@@ -1013,7 +1032,7 @@
         "answers": 2,
         "editors": 2
       },
-      "cmake_line": 253
+      "cmake_line": 255
     },
     "game-inu-resume-lesson": {
       "programs": [
@@ -1023,7 +1042,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 68968,
+      "duration_ms": 66325,
       "output_sha256": "69cff13dc13eb8336bdd43ef8d75b313619834774523aca0dadf7d1f56e87aee",
       "observations": {
         "contacts": 3,
@@ -1032,7 +1051,7 @@
         "answers": 0,
         "editors": 3
       },
-      "cmake_line": 253
+      "cmake_line": 255
     },
     "game-inu-ending": {
       "programs": [
@@ -1042,10 +1061,10 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 100856,
+      "duration_ms": 94376,
       "output_sha256": "9ef6b316894eca7bdcbca6ffa2ad3fef9a59cc724ced699267179106813b5fe0",
       "observations": {},
-      "cmake_line": 259
+      "cmake_line": 261
     },
     "game-inu-menu-save": {
       "programs": [
@@ -1055,10 +1074,10 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 51193,
+      "duration_ms": 48958,
       "output_sha256": "e519a50ff0277a260c3f1f1f28f139166c9f306f3bad6bc997378989e1c63e1e",
       "observations": {},
-      "cmake_line": 263
+      "cmake_line": 265
     },
     "game-inu-room-continuity": {
       "programs": [
@@ -1068,7 +1087,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 294564,
+      "duration_ms": 284531,
       "output_sha256": "6fde4b005117fcc6955058128d9114585b435bac34253a9ba048a2233db56715",
       "observations": {
         "consecutive_contacts": 12,
@@ -1078,7 +1097,7 @@
         "reading_skips": 1,
         "live_midnights": 1
       },
-      "cmake_line": 266
+      "cmake_line": 268
     },
     "game-inu-additional-outings": {
       "programs": [
@@ -1088,8 +1107,8 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 454298,
-      "output_sha256": "e4761be148aa1b369944fdbb4f24ca81de0cad7540cf9c5e74256b15498b6327",
+      "duration_ms": 446915,
+      "output_sha256": "cfed117d53f6f3305bbda23b0beaddab0d68f3d8e781bcaefd8bcdd2f83c6cc1",
       "observations": {
         "lessons": 2,
         "destinations": 13,
@@ -1097,7 +1116,7 @@
         "cold_menus": 13,
         "refusals": 1
       },
-      "cmake_line": 270
+      "cmake_line": 272
     },
     "game-inu-lesson-cancel": {
       "programs": [
@@ -1105,10 +1124,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 27935,
+      "duration_ms": 26187,
       "output_sha256": "27665bba3224e4abeed164de531e34171f0c147c1e6c01185a3b39832e3ee005",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-inu-lesson-film": {
       "programs": [
@@ -1116,10 +1135,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 38481,
+      "duration_ms": 35626,
       "output_sha256": "a1b611d30e5bcd268f49dde738d49ecdb110e2c69ac9c584c363f22f346ce474",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-inu-lesson-robot": {
       "programs": [
@@ -1127,10 +1146,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 35481,
+      "duration_ms": 33943,
       "output_sha256": "96f0ae612bd6965cdf685bd2d297edc7ae3671ebb40cdafa68d5bbd2d425117b",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-kaeru-resume-talk": {
       "programs": [
@@ -1140,7 +1159,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 75557,
+      "duration_ms": 73162,
       "output_sha256": "35a5aec2f91e4bfa68a181c0e8bfc452fa76eeb64f319936e302240e3c733ebf",
       "observations": {
         "contacts": 3,
@@ -1149,7 +1168,7 @@
         "answers": 2,
         "editors": 1
       },
-      "cmake_line": 253
+      "cmake_line": 255
     },
     "game-kaeru-resume-lesson": {
       "programs": [
@@ -1159,7 +1178,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 64017,
+      "duration_ms": 59973,
       "output_sha256": "d463461ea41b40eca4a7e08d4490ad5ead852b8aab6886bcfaf2d0bacf13472b",
       "observations": {
         "contacts": 3,
@@ -1168,7 +1187,7 @@
         "answers": 0,
         "editors": 3
       },
-      "cmake_line": 253
+      "cmake_line": 255
     },
     "game-kaeru-ending": {
       "programs": [
@@ -1178,10 +1197,10 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 93092,
+      "duration_ms": 82910,
       "output_sha256": "014321e4a6bd494c49633461f17aa1421bbc80bf3bf1804de962cd1076a1ba38",
       "observations": {},
-      "cmake_line": 259
+      "cmake_line": 261
     },
     "game-kaeru-menu-save": {
       "programs": [
@@ -1191,10 +1210,10 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 43831,
+      "duration_ms": 42666,
       "output_sha256": "33266aced2f2f0451e158298b60fec8b6b8fb3d79409604f59ff2e5c15f63f61",
       "observations": {},
-      "cmake_line": 263
+      "cmake_line": 265
     },
     "game-kaeru-room-continuity": {
       "programs": [
@@ -1204,7 +1223,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 310362,
+      "duration_ms": 293888,
       "output_sha256": "da0f917d9dd26847be0306974598d14096995b596e660b3c0c826eda1c54bd4c",
       "observations": {
         "consecutive_contacts": 12,
@@ -1214,7 +1233,7 @@
         "reading_skips": 0,
         "live_midnights": 1
       },
-      "cmake_line": 266
+      "cmake_line": 268
     },
     "game-kaeru-additional-outings": {
       "programs": [
@@ -1224,8 +1243,8 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 489621,
-      "output_sha256": "966ccdc7e61eaf42475f681444dde572b59e642de983da7d8993de0e64a56f19",
+      "duration_ms": 449389,
+      "output_sha256": "543b142251c607e9026356e5881843327ef6345b3528c87a5e57a7fcc475e42e",
       "observations": {
         "lessons": 2,
         "destinations": 13,
@@ -1233,7 +1252,7 @@
         "cold_menus": 13,
         "refusals": 2
       },
-      "cmake_line": 270
+      "cmake_line": 272
     },
     "game-kaeru-lesson-cancel": {
       "programs": [
@@ -1241,10 +1260,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 26461,
+      "duration_ms": 25025,
       "output_sha256": "9b9e5832a77f3f1960fc3e6279c1285c5aea6b28bf4827ae1a933704155b1b0d",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-kaeru-lesson-film": {
       "programs": [
@@ -1252,10 +1271,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 33592,
+      "duration_ms": 31393,
       "output_sha256": "88bc1d3d2e8a53ecbf2e8d407c5776c24d4605a03eee43af383ed5be623bda77",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-kaeru-lesson-robot": {
       "programs": [
@@ -1263,10 +1282,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 31265,
+      "duration_ms": 30985,
       "output_sha256": "9018e30bab0588952e044ca8b3a89739bb85da12fe2596d73a5acce3887bc0fe",
       "observations": {},
-      "cmake_line": 275
+      "cmake_line": 277
     },
     "game-room-actor": {
       "programs": [
@@ -1274,10 +1293,14 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 176,
-      "output_sha256": "d9d43106dbcf207861f702de8c49233689fe2555a2b22d31ebb6c98b8c8d4024",
-      "observations": {},
-      "cmake_line": 283
+      "duration_ms": 216,
+      "output_sha256": "dcd6bfa84147b23d04da05fecb9c4c1a223dd945152428573c56ca7c25729867",
+      "observations": {
+        "corner_approaches": 2,
+        "corner_steps": 178,
+        "followup_command": 539
+      },
+      "cmake_line": 285
     },
     "game-motion-effects": {
       "programs": [
@@ -1285,10 +1308,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 207,
+      "duration_ms": 217,
       "output_sha256": "bb310dd87b59153d86cf4c7f8d907c07a1f9537bec90ec423a0a19862824158c",
       "observations": {},
-      "cmake_line": 289
+      "cmake_line": 291
     },
     "game-room-vocabulary": {
       "programs": [
@@ -1296,10 +1319,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 43,
+      "duration_ms": 34,
       "output_sha256": "4c8917e44fe1a7a389e8d3aad766bc9e485fe3adebd23a88ec2b463be248f677",
       "observations": {},
-      "cmake_line": 296
+      "cmake_line": 298
     },
     "game-reading-editor": {
       "programs": [
@@ -1309,10 +1332,10 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 156,
+      "duration_ms": 173,
       "output_sha256": "19d1cad81a96191c23eae2296190fb23a0fb2c94e15e6e53e80e9ead5d7fd293",
       "observations": {},
-      "cmake_line": 300
+      "cmake_line": 302
     },
     "game-word-conversion-history": {
       "programs": [
@@ -1320,10 +1343,10 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 498,
+      "duration_ms": 456,
       "output_sha256": "cce2a72cfb52d089994bfe969665e2e9f810975f31f9a7e0663d2d8ba8be142c",
       "observations": {},
-      "cmake_line": 306
+      "cmake_line": 308
     },
     "game-room-talk-state": {
       "programs": [
@@ -1333,10 +1356,10 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 989,
+      "duration_ms": 1005,
       "output_sha256": "376f981dbe8cea5d6d3f93ac9e48789c2dddf784747901988f2a83e635157e5f",
       "observations": {},
-      "cmake_line": 313
+      "cmake_line": 315
     },
     "game-room-talk-roster": {
       "programs": [
@@ -1346,7 +1369,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2555,
+      "duration_ms": 3242,
       "output_sha256": "08fb36504ad8ddc32c5d9555f15fb5c0fe0ac17f77a8afd61bfba894a6e77a22",
       "observations": {
         "paths": 3118,
@@ -1356,7 +1379,7 @@
         "answers": 3176,
         "non_first": 0
       },
-      "cmake_line": 316
+      "cmake_line": 318
     },
     "game-toro-scene-jobs": {
       "programs": [
@@ -1364,7 +1387,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 914,
+      "duration_ms": 1062,
       "output_sha256": "76a1c8c7ca2b4ea497149c54d6d638e8e61f1946a226ade7e2502c8fc78e3ee4",
       "observations": {
         "scenes": 20,
@@ -1380,7 +1403,7 @@
         "seated_setups": 19,
         "isolated_commands_by_row": 19
       },
-      "cmake_line": 321
+      "cmake_line": 323
     },
     "game-toro-room-invitations": {
       "programs": [
@@ -1391,10 +1414,10 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 97638,
+      "duration_ms": 95961,
       "output_sha256": "eae2ebaf8296ba5f4a433f6a257598bd40317e2598b9487b8129f4e23368fafc",
       "observations": {},
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-toro-room-letters": {
       "programs": [
@@ -1405,10 +1428,10 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 68156,
+      "duration_ms": 64148,
       "output_sha256": "1446bc9f00d39419a02f1d4d2e9aef071bee9c00b448309ca180ed409edc0271",
       "observations": {},
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-toro-room-night": {
       "programs": [
@@ -1419,14 +1442,14 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 90804,
+      "duration_ms": 87613,
       "output_sha256": "35af3614c9e1b7c7370d6749d58bbc318d58bed7d652e4499f966fa3d9514603",
       "observations": {
         "activities": 6,
         "wake_action": 150,
         "saved_day": 2
       },
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-toro-room-wake": {
       "programs": [
@@ -1437,14 +1460,14 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 88983,
+      "duration_ms": 87865,
       "output_sha256": "b64f8386a777f168a2fa67fcfd9ccb15fe1b7cd046701dd01e605951a655f71f",
       "observations": {
         "declined": 2,
         "woken": 2,
         "saved_contacts": 1
       },
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-toro-invitation-answers": {
       "programs": [
@@ -1454,7 +1477,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 150,
+      "duration_ms": 142,
       "output_sha256": "5d9505feeee8943b4c6a7d52af571444238237a2d38f13c9d5fa076ca0911063",
       "observations": {
         "paths": 16,
@@ -1462,7 +1485,7 @@
         "messages": 10,
         "editors": 0
       },
-      "cmake_line": 334
+      "cmake_line": 336
     },
     "game-toro-sleep-replies": {
       "programs": [
@@ -1472,14 +1495,14 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 300,
+      "duration_ms": 364,
       "output_sha256": "00a095d543cc93ca85e0c61fad6c131d887cdc189d0b97fa504c8a6ea03a35e0",
       "observations": {
         "responses": 70,
         "paths": 145,
         "extra_answers": 2
       },
-      "cmake_line": 338
+      "cmake_line": 340
     },
     "game-toro-lesson-categories": {
       "programs": [
@@ -1489,7 +1512,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1576,
+      "duration_ms": 1236,
       "output_sha256": "cd37933e1b81b6f3023fed86a53abc1f481dee6f5779600a42777813d42b2f74",
       "observations": {
         "categories": 18,
@@ -1500,7 +1523,7 @@
         "repeats": 76,
         "homophones": 19
       },
-      "cmake_line": 342
+      "cmake_line": 344
     },
     "game-toro-reading-confirmation": {
       "programs": [
@@ -1510,14 +1533,14 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 158,
+      "duration_ms": 194,
       "output_sha256": "8f5340d4282cd48a3a123e577ed671789cd227c3d53f1358a6b07f36ed2c4e00",
       "observations": {
         "paths": 5,
         "answers_on_edit": 3,
         "editors_on_edit": 1
       },
-      "cmake_line": 346
+      "cmake_line": 348
     },
     "game-toro-reading-resume": {
       "programs": [
@@ -1528,7 +1551,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 68287,
+      "duration_ms": 67014,
       "output_sha256": "8d0f42b0bcf61b20572abeea75fb326fadabf6376f76fd643411838f1f849993",
       "observations": {
         "lessons": 1,
@@ -1540,7 +1563,7 @@
         "saved_slots": 2,
         "cold_memos": 1
       },
-      "cmake_line": 350
+      "cmake_line": 352
     },
     "game-toro-rumors": {
       "programs": [
@@ -1552,7 +1575,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 44165,
+      "duration_ms": 42524,
       "output_sha256": "3997641b723f951f35a611fa31cfb3795970c6bfd1a5e8940ab28e76546f68a3",
       "observations": {
         "paths": 288,
@@ -1563,7 +1586,7 @@
         "cold_fallbacks": 1,
         "saved_slots": 2
       },
-      "cmake_line": 355
+      "cmake_line": 357
     },
     "game-toro-location-lesson": {
       "programs": [
@@ -1574,7 +1597,7 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 143519,
+      "duration_ms": 134241,
       "output_sha256": "5ec0ad9927a6ba2ccedf7c69396c10e2ac9892d5d7e7684a2da21bd6e993d213",
       "observations": {
         "site": 12,
@@ -1589,7 +1612,7 @@
         "repeat_row": 163,
         "trait_mask": 16384
       },
-      "cmake_line": 360
+      "cmake_line": 362
     },
     "game-toro-home-offers": {
       "programs": [
@@ -1601,7 +1624,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 132021,
+      "duration_ms": 127182,
       "output_sha256": "037da97e46020bca74121432f1692fb6bf29ae2ad41e3484ba73ba28f402984b",
       "observations": {
         "dialogue_paths": 6,
@@ -1617,7 +1640,7 @@
         "departures": 2,
         "covered_frames": 48
       },
-      "cmake_line": 365
+      "cmake_line": 367
     },
     "game-toro-earned-trips": {
       "programs": [
@@ -1627,7 +1650,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 373,
+      "duration_ms": 435,
       "output_sha256": "53029829ac285565cc744d39d06014b4496c594d68e3f5204150416199cb4ce1",
       "observations": {
         "places": 14,
@@ -1639,7 +1662,7 @@
         "trip_lines": 168,
         "first_visit_phrases": 3
       },
-      "cmake_line": 370
+      "cmake_line": 372
     },
     "game-toro-trip-series": {
       "programs": [
@@ -1649,7 +1672,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 145,
+      "duration_ms": 170,
       "output_sha256": "482f525491a36f0ec3f45fa5fe67d9013f976e62bda23ff7ee921c174a0fcc05",
       "observations": {
         "lessons": 14,
@@ -1659,7 +1682,7 @@
         "cancelled_menus": 20,
         "known_options_across_periods": 375
       },
-      "cmake_line": 374
+      "cmake_line": 376
     },
     "game-toro-familiar-trips": {
       "programs": [
@@ -1669,7 +1692,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 4077,
+      "duration_ms": 4179,
       "output_sha256": "d7b5d0a1a59139c1aa95f7bcecc9df764e22e263e8be15d1ef8d74eb79fb42d7",
       "observations": {
         "offers": 77,
@@ -1679,7 +1702,7 @@
         "reused_words": 21,
         "second_editors": 56
       },
-      "cmake_line": 378
+      "cmake_line": 380
     },
     "game-toro-guest-topics": {
       "programs": [
@@ -1689,7 +1712,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 726,
+      "duration_ms": 816,
       "output_sha256": "31783e76a3b5fe2706ae9cd06531b4282f3bdb50346076de5de44f49b86792bc",
       "observations": {
         "guest_topics": 5,
@@ -1701,7 +1724,7 @@
         "trait_draws": 304,
         "clarifications": 152
       },
-      "cmake_line": 382
+      "cmake_line": 384
     },
     "game-toro-travel-periods": {
       "programs": [
@@ -1711,8 +1734,8 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1261,
-      "output_sha256": "244dd33fe8ed946db14671534154639e532b99b4c996e0073fe1ecbdc6f5266a",
+      "duration_ms": 1217,
+      "output_sha256": "0067172aca120cf421e7870d86b35613c5688db69fe6f0e89d561fb4dd96a7c6",
       "observations": {
         "lessons": 14,
         "period_edges": 84,
@@ -1720,9 +1743,10 @@
         "menu_draws": 1943,
         "cancelled_menus": 921,
         "offered_places": 5829,
-        "pool_visits": 19
+        "pool_visits": 19,
+        "destination_labels": 5432
       },
-      "cmake_line": 386
+      "cmake_line": 388
     },
     "game-toro-place-revisits": {
       "programs": [
@@ -1734,7 +1758,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1272470,
+      "duration_ms": 1240700,
       "output_sha256": "88c818de06a19424e4231c02221c593b7cf4936ae65a655af464ecafc5349840",
       "observations": {
         "places": 14,
@@ -1754,7 +1778,7 @@
         "departures": 29,
         "covered_frames": 656
       },
-      "cmake_line": 390
+      "cmake_line": 392
     },
     "game-toro-friends-menu": {
       "programs": [
@@ -1766,7 +1790,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 50088,
+      "duration_ms": 48696,
       "output_sha256": "dfa2de0b4d5d0e07d802fff94364c6decef8198bfa5d42e47ef4812322409657",
       "observations": {
         "script_cases": 20,
@@ -1781,7 +1805,7 @@
         "saved_contacts": 2,
         "save_files": 6
       },
-      "cmake_line": 395
+      "cmake_line": 397
     },
     "game-toro-first-questions": {
       "programs": [
@@ -1793,7 +1817,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 148645,
+      "duration_ms": 144186,
       "output_sha256": "9a33a43f1a39bd33f79e4a80c37fa4eabe15e575fb82801387c6a8d235ea4e45",
       "observations": {
         "custom_questions": 1,
@@ -1814,7 +1838,7 @@
         "system_saves": 3,
         "cold_restarts": 2
       },
-      "cmake_line": 400
+      "cmake_line": 402
     },
     "game-toro-visitors": {
       "programs": [
@@ -1826,7 +1850,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 433350,
+      "duration_ms": 411546,
       "output_sha256": "86a6659f9c697533bb4f225f1cbb8d510903af7a431b2caebee204b965a809eb",
       "observations": {
         "registrations": 4,
@@ -1854,7 +1878,7 @@
         "sparse_selections": 1,
         "unchanged_cards_after_cancel": 100
       },
-      "cmake_line": 405
+      "cmake_line": 407
     },
     "game-toro-long-session": {
       "programs": [
@@ -1865,7 +1889,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 499041,
+      "duration_ms": 487168,
       "output_sha256": "896828a02c649121b709ba5f8502d1290fc0e59325551b3d50485c3bed828d70",
       "observations": {
         "consecutive_contacts": 30,
@@ -1880,7 +1904,7 @@
         "diary_resets": 3,
         "cold_resumes": 1
       },
-      "cmake_line": 410
+      "cmake_line": 412
     },
     "game-toro-outing-gifts": {
       "programs": [
@@ -1892,7 +1916,7 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 237339,
+      "duration_ms": 231225,
       "output_sha256": "6fc179f8687df43710529434359b07dc2635075c7fad57c59f9f9686d36dee48",
       "observations": {
         "script_cases": 10,
@@ -1902,9 +1926,11 @@
         "visitor_commands": 18,
         "speaker_panels": 12,
         "two_note_frames": 50416,
-        "cold_visits": 2
+        "cold_visits": 2,
+        "first_gift": 112,
+        "second_gift": 117
       },
-      "cmake_line": 415
+      "cmake_line": 417
     },
     "game-toro-catalog": {
       "programs": [
@@ -1914,7 +1940,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1638,
+      "duration_ms": 1906,
       "output_sha256": "18287e526c8ef77b1b051d81c93e8e66372e4fecc4b7429f56a3bd28bd04b116",
       "observations": {
         "paths": 1382,
@@ -1927,7 +1953,7 @@
         "calendar_checks": 4864,
         "penultimate_returns": 21
       },
-      "cmake_line": 420
+      "cmake_line": 422
     },
     "game-toro-answers": {
       "programs": [
@@ -1937,7 +1963,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 8698,
+      "duration_ms": 9191,
       "output_sha256": "746785d625ea88ad18a5c528e7d55d97a2ec1cf145bf7e9d5a932e2384189410",
       "observations": {
         "paths": 7372,
@@ -1947,7 +1973,7 @@
         "answers": 11100,
         "non_first": 6883
       },
-      "cmake_line": 423
+      "cmake_line": 425
     },
     "game-robo-scene-jobs": {
       "programs": [
@@ -1955,7 +1981,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 790,
+      "duration_ms": 921,
       "output_sha256": "43635177a632ff0153b690ad5529976113ca367f6df7b346cf07d8383f7950a2",
       "observations": {
         "scenes": 20,
@@ -1971,7 +1997,7 @@
         "seated_setups": 19,
         "isolated_commands_by_row": 21
       },
-      "cmake_line": 321
+      "cmake_line": 323
     },
     "game-robo-room-invitations": {
       "programs": [
@@ -1981,10 +2007,10 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 156153,
+      "duration_ms": 158491,
       "output_sha256": "ed4b8c655ace1446f0169ccebc7b05cdfe700412f0952f9d4880550934143ecf",
       "observations": {},
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-robo-room-letters": {
       "programs": [
@@ -1994,10 +2020,10 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 83422,
+      "duration_ms": 85808,
       "output_sha256": "cfb50794c60bc073aaa778a361a086c8488fbc380f10e059c19c539525eac5e8",
       "observations": {},
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-robo-room-night": {
       "programs": [
@@ -2007,14 +2033,14 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 141678,
+      "duration_ms": 143471,
       "output_sha256": "3975d56db52922513d787818beaf9b26ccfa707ad0da32fedd995afd1f719e9d",
       "observations": {
         "activities": 6,
         "wake_action": 146,
         "saved_day": 2
       },
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-robo-room-wake": {
       "programs": [
@@ -2024,14 +2050,14 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 133491,
+      "duration_ms": 135789,
       "output_sha256": "b90513a66da84f775e6f6118ef856468ec0476727d4f673d3641ddc5c814ee11",
       "observations": {
         "declined": 2,
         "woken": 2,
         "saved_contacts": 1
       },
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-robo-invitation-answers": {
       "programs": [
@@ -2041,7 +2067,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 155,
+      "duration_ms": 171,
       "output_sha256": "bc1720fea2d26491e19fde181a7b1ca3e719d7623d256963cf82f5c2776246d5",
       "observations": {
         "paths": 24,
@@ -2049,7 +2075,7 @@
         "messages": 27,
         "editors": 0
       },
-      "cmake_line": 334
+      "cmake_line": 336
     },
     "game-robo-sleep-replies": {
       "programs": [
@@ -2059,14 +2085,14 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 189,
+      "duration_ms": 235,
       "output_sha256": "b01078d4d2a780b8c82da172783e980768d4be574739b77f08f9ed80b4250204",
       "observations": {
         "responses": 33,
         "paths": 71,
         "extra_answers": 0
       },
-      "cmake_line": 338
+      "cmake_line": 340
     },
     "game-robo-lesson-categories": {
       "programs": [
@@ -2076,7 +2102,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 775,
+      "duration_ms": 1021,
       "output_sha256": "1200d96f54c834462eeddb9c56969250f3a58b4d33e62360cce0bad684638b9a",
       "observations": {
         "categories": 18,
@@ -2087,7 +2113,7 @@
         "repeats": 76,
         "homophones": 19
       },
-      "cmake_line": 342
+      "cmake_line": 344
     },
     "game-robo-reading-confirmation": {
       "programs": [
@@ -2097,14 +2123,14 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 168,
+      "duration_ms": 186,
       "output_sha256": "1d15035beffd23af9ef650e72765e77b133387d9b3baa6daffc3e229c9a048cc",
       "observations": {
         "paths": 5,
         "answers_on_edit": 3,
         "editors_on_edit": 1
       },
-      "cmake_line": 346
+      "cmake_line": 348
     },
     "game-robo-reading-resume": {
       "programs": [
@@ -2114,7 +2140,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 69465,
+      "duration_ms": 70576,
       "output_sha256": "b2bd8bd543a68cbad551dd580b50e24ffa6a1da0ebea5bf33daeb0313fe8dea3",
       "observations": {
         "lessons": 1,
@@ -2126,7 +2152,7 @@
         "saved_slots": 2,
         "cold_memos": 1
       },
-      "cmake_line": 350
+      "cmake_line": 352
     },
     "game-robo-rumors": {
       "programs": [
@@ -2137,7 +2163,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 62697,
+      "duration_ms": 61962,
       "output_sha256": "1c39fa1c6102fff7d0e5e05a4757c193f7a5ee5d20b9eac2af7f2e8c794bf536",
       "observations": {
         "paths": 288,
@@ -2148,7 +2174,7 @@
         "cold_fallbacks": 1,
         "saved_slots": 2
       },
-      "cmake_line": 355
+      "cmake_line": 357
     },
     "game-robo-location-lesson": {
       "programs": [
@@ -2158,8 +2184,8 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 170853,
-      "output_sha256": "c62c0e83d9350ae9d103ac741e84a08b112e4484f9ea541f45f4cd3c38160035",
+      "duration_ms": 168713,
+      "output_sha256": "d12fe600a3afae8015eba37e151f044e69412496ece256f420e62cbbfd58e2d5",
       "observations": {
         "site": 19,
         "location_row": 10,
@@ -2171,9 +2197,9 @@
         "local_notebooks": 1,
         "repeat_place": 10,
         "repeat_row": 163,
-        "trait_mask": 16384
+        "trait_mask": 1
       },
-      "cmake_line": 360
+      "cmake_line": 362
     },
     "game-robo-home-offers": {
       "programs": [
@@ -2184,8 +2210,8 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 166005,
-      "output_sha256": "03891e7981c162e6c5560d11b7eb91e60dca7c5418799d6d9e5b1e5ebd444727",
+      "duration_ms": 147848,
+      "output_sha256": "c8e2db5a5d35703b810db3ad7df80513ca09f0b2c4fce0508d9e10a966482a8e",
       "observations": {
         "dialogue_paths": 6,
         "cancelled_edits": 1,
@@ -2200,7 +2226,7 @@
         "departures": 2,
         "covered_frames": 114
       },
-      "cmake_line": 365
+      "cmake_line": 367
     },
     "game-robo-earned-trips": {
       "programs": [
@@ -2210,7 +2236,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 377,
+      "duration_ms": 409,
       "output_sha256": "e7e230bc9f0d69716d603a5b119178c62f44212df2256f035f47a60b6686dd7e",
       "observations": {
         "places": 14,
@@ -2222,7 +2248,7 @@
         "trip_lines": 168,
         "first_visit_phrases": 3
       },
-      "cmake_line": 370
+      "cmake_line": 372
     },
     "game-robo-trip-series": {
       "programs": [
@@ -2232,17 +2258,17 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 164,
-      "output_sha256": "516ecb9109684b8f3660d144face2ff5f7ded7999e88d1ced3eb8c4e9d5e28c4",
+      "duration_ms": 151,
+      "output_sha256": "f5ae94ed54b44107448731036336ffdf115f6e5b87ec8993c233a55c41807b0c",
       "observations": {
         "lessons": 14,
         "retained_words": 14,
         "returns": 28,
         "menu_revisits": 14,
-        "cancelled_menus": 15,
+        "cancelled_menus": 14,
         "known_options_across_periods": 386
       },
-      "cmake_line": 374
+      "cmake_line": 376
     },
     "game-robo-familiar-trips": {
       "programs": [
@@ -2252,8 +2278,8 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3299,
-      "output_sha256": "57bd9193a9b92f9c65567fdda3b97d0534b8343f55bfe413ea5712a3077cbaa5",
+      "duration_ms": 3995,
+      "output_sha256": "06f240ae228574f8058821ad93db8c33093233b132a9e0bf7afc7d6502ad2524",
       "observations": {
         "offers": 76,
         "paths": 415,
@@ -2262,7 +2288,7 @@
         "reused_words": 16,
         "second_editors": 60
       },
-      "cmake_line": 378
+      "cmake_line": 380
     },
     "game-robo-guest-topics": {
       "programs": [
@@ -2272,7 +2298,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 601,
+      "duration_ms": 872,
       "output_sha256": "96af1b6fe2d83f7f653b5e8a1764796501f079a4d871a8db1d04c5f8e74c328c",
       "observations": {
         "guest_topics": 5,
@@ -2284,7 +2310,7 @@
         "trait_draws": 304,
         "clarifications": 152
       },
-      "cmake_line": 382
+      "cmake_line": 384
     },
     "game-robo-travel-periods": {
       "programs": [
@@ -2294,18 +2320,19 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 955,
-      "output_sha256": "1b7e9b661d46be25405da9553c0775dd84e9e7f1a9cd995b88926bce5fcfb359",
+      "duration_ms": 1051,
+      "output_sha256": "fd7d8bc91fd70b6731e0a78770cdc176054ec9a16dd96b76e80bdee975ac5546",
       "observations": {
         "lessons": 14,
         "period_edges": 84,
         "round_trips": 1064,
-        "menu_draws": 1958,
-        "cancelled_menus": 894,
-        "offered_places": 5874,
-        "pool_visits": 21
+        "menu_draws": 1875,
+        "cancelled_menus": 811,
+        "offered_places": 5625,
+        "pool_visits": 20,
+        "destination_labels": 5194
       },
-      "cmake_line": 386
+      "cmake_line": 388
     },
     "game-robo-place-revisits": {
       "programs": [
@@ -2316,8 +2343,8 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1475070,
-      "output_sha256": "036230bdcffef8dd834c858245e39402220acf8eeb2afcd1aaee86462d6294b7",
+      "duration_ms": 1458510,
+      "output_sha256": "5910eb987b975373fd7b9ca20f2f8cd19c956fc9eff07bba7cb4b54fcf17e18b",
       "observations": {
         "places": 14,
         "earned_visits": 14,
@@ -2327,16 +2354,16 @@
         "available_after_change": 1,
         "local_notebooks": 15,
         "away_conversations": 15,
-        "messages": 91,
-        "answers": 15,
-        "editors": 2,
+        "messages": 149,
+        "answers": 22,
+        "editors": 6,
         "daytime_places": 13,
         "evening_places": 1,
         "visible_lines": 87,
         "departures": 29,
         "covered_frames": 1652
       },
-      "cmake_line": 390
+      "cmake_line": 392
     },
     "game-robo-friends-menu": {
       "programs": [
@@ -2347,7 +2374,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 70658,
+      "duration_ms": 70569,
       "output_sha256": "fd90a6a2b56542a0492b8fd15a1a97c298378a62ec4b14b43bb1fc2fced0b0d7",
       "observations": {
         "script_cases": 20,
@@ -2362,7 +2389,7 @@
         "saved_contacts": 2,
         "save_files": 6
       },
-      "cmake_line": 395
+      "cmake_line": 397
     },
     "game-robo-first-questions": {
       "programs": [
@@ -2373,7 +2400,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 177742,
+      "duration_ms": 173526,
       "output_sha256": "20ccbb8a2a83d1b820fbae4e1e159ff96c33843bec678a2fe731799545ec4bc8",
       "observations": {
         "custom_questions": 1,
@@ -2394,7 +2421,7 @@
         "system_saves": 3,
         "cold_restarts": 2
       },
-      "cmake_line": 400
+      "cmake_line": 402
     },
     "game-robo-visitors": {
       "programs": [
@@ -2405,7 +2432,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 481157,
+      "duration_ms": 466927,
       "output_sha256": "25642064b3370ddfc1f42267c01807b064fbf81ac8c3f3d2a56b884084897b04",
       "observations": {
         "registrations": 4,
@@ -2433,7 +2460,7 @@
         "sparse_selections": 1,
         "unchanged_cards_after_cancel": 100
       },
-      "cmake_line": 405
+      "cmake_line": 407
     },
     "game-robo-long-session": {
       "programs": [
@@ -2443,7 +2470,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 549939,
+      "duration_ms": 532948,
       "output_sha256": "ff01b35b7c8a95a680ac2e78a4e43415b3c9be090934733245ccc4972cefc619",
       "observations": {
         "consecutive_contacts": 30,
@@ -2458,7 +2485,7 @@
         "diary_resets": 3,
         "cold_resumes": 1
       },
-      "cmake_line": 410
+      "cmake_line": 412
     },
     "game-robo-outing-gifts": {
       "programs": [
@@ -2469,8 +2496,8 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 252725,
-      "output_sha256": "00e36ef4db80005fb359bb45806feda8bbc543b6a03ca737370167a5aaac644c",
+      "duration_ms": 250016,
+      "output_sha256": "b416a3316920cbd7cf4cdf8a784d880d410e478c64cff907f6164d3cdf345f75",
       "observations": {
         "script_cases": 6,
         "linked_paths": 0,
@@ -2479,9 +2506,11 @@
         "visitor_commands": 18,
         "speaker_panels": 12,
         "two_note_frames": 50416,
-        "cold_visits": 2
+        "cold_visits": 2,
+        "first_gift": 160,
+        "second_gift": 157
       },
-      "cmake_line": 415
+      "cmake_line": 417
     },
     "game-robo-catalog": {
       "programs": [
@@ -2491,7 +2520,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 869,
+      "duration_ms": 1028,
       "output_sha256": "740ded13c911188bbd0065dc2095480085bb1628445c6b2c74af08ddab017d06",
       "observations": {
         "paths": 808,
@@ -2504,7 +2533,7 @@
         "calendar_checks": 4864,
         "penultimate_returns": 20
       },
-      "cmake_line": 420
+      "cmake_line": 422
     },
     "game-robo-answers": {
       "programs": [
@@ -2514,7 +2543,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2980,
+      "duration_ms": 3722,
       "output_sha256": "e8912d18641829eab641ac4c7f9eded40d07ec2b6a0996059a448406ea3bdee0",
       "observations": {
         "paths": 3597,
@@ -2524,7 +2553,7 @@
         "answers": 5833,
         "non_first": 3538
       },
-      "cmake_line": 423
+      "cmake_line": 425
     },
     "game-usagi-scene-jobs": {
       "programs": [
@@ -2532,7 +2561,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 891,
+      "duration_ms": 936,
       "output_sha256": "408c967992fbbc3cd0b1abe4e553fc1ff3fb1b1c12c12b857e62b59f4a3b9653",
       "observations": {
         "scenes": 20,
@@ -2548,7 +2577,7 @@
         "seated_setups": 19,
         "isolated_commands_by_row": 19
       },
-      "cmake_line": 321
+      "cmake_line": 323
     },
     "game-usagi-room-invitations": {
       "programs": [
@@ -2558,10 +2587,10 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 132056,
+      "duration_ms": 137191,
       "output_sha256": "c82791d6a613d58eb3c25e3fa7bb809106640ed0047af48b992df93c42b99a6b",
       "observations": {},
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-usagi-room-letters": {
       "programs": [
@@ -2571,10 +2600,10 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 78588,
+      "duration_ms": 81600,
       "output_sha256": "562c8e1cd125af9be612d37101e7e05e3b5b6672cc4415295d6b78d1085a4c91",
       "observations": {},
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-usagi-room-night": {
       "programs": [
@@ -2584,14 +2613,14 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 136276,
+      "duration_ms": 140101,
       "output_sha256": "59cd2e5690c63eb0bb790f84065b60b8649fa32851eaa72228b6e1832f6f5734",
       "observations": {
         "activities": 6,
         "wake_action": 146,
         "saved_day": 2
       },
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-usagi-room-wake": {
       "programs": [
@@ -2601,14 +2630,14 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 98932,
+      "duration_ms": 102448,
       "output_sha256": "f8e36732f8a16b5bf96b50695eb3441e77e6c5d54aedcbc320755a373a755a17",
       "observations": {
         "declined": 2,
         "woken": 2,
         "saved_contacts": 1
       },
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-usagi-invitation-answers": {
       "programs": [
@@ -2618,7 +2647,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 137,
+      "duration_ms": 159,
       "output_sha256": "c98652e9f1f9664b8258083389e19efc01d985c3f299c6cb7a43e490dc30c26b",
       "observations": {
         "paths": 22,
@@ -2626,7 +2655,7 @@
         "messages": 18,
         "editors": 0
       },
-      "cmake_line": 334
+      "cmake_line": 336
     },
     "game-usagi-sleep-replies": {
       "programs": [
@@ -2636,14 +2665,14 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 342,
+      "duration_ms": 413,
       "output_sha256": "17ceec7d0acfe405019d401143c68b0e5d4bdf761ac6c86ad09cc6c9f4580d92",
       "observations": {
         "responses": 144,
         "paths": 293,
         "extra_answers": 0
       },
-      "cmake_line": 338
+      "cmake_line": 340
     },
     "game-usagi-lesson-categories": {
       "programs": [
@@ -2653,7 +2682,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 694,
+      "duration_ms": 792,
       "output_sha256": "557550b26937e590f19499158dd6f9d014160b938e1c9addc3c19486bd89baf5",
       "observations": {
         "categories": 18,
@@ -2664,7 +2693,7 @@
         "repeats": 76,
         "homophones": 19
       },
-      "cmake_line": 342
+      "cmake_line": 344
     },
     "game-usagi-reading-confirmation": {
       "programs": [
@@ -2674,14 +2703,14 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 148,
+      "duration_ms": 162,
       "output_sha256": "8429f7cdd3fcfb5e586292ae0907a390d41f9d0e32799aaee25e86649fcc820b",
       "observations": {
         "paths": 5,
         "answers_on_edit": 3,
         "editors_on_edit": 1
       },
-      "cmake_line": 346
+      "cmake_line": 348
     },
     "game-usagi-reading-resume": {
       "programs": [
@@ -2691,7 +2720,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 62580,
+      "duration_ms": 65697,
       "output_sha256": "8833c373c736544a36056a2b4e3edcb4416fdbfc801d3db5ed866cde8ff985f9",
       "observations": {
         "lessons": 1,
@@ -2703,7 +2732,7 @@
         "saved_slots": 2,
         "cold_memos": 1
       },
-      "cmake_line": 350
+      "cmake_line": 352
     },
     "game-usagi-rumors": {
       "programs": [
@@ -2714,7 +2743,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 52182,
+      "duration_ms": 52681,
       "output_sha256": "71cae6d9f29bbf5d65256bca44a53b54456064dcac54533271d36ecc12831754",
       "observations": {
         "paths": 288,
@@ -2725,7 +2754,7 @@
         "cold_fallbacks": 1,
         "saved_slots": 2
       },
-      "cmake_line": 355
+      "cmake_line": 357
     },
     "game-usagi-location-lesson": {
       "programs": [
@@ -2735,8 +2764,8 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 156387,
-      "output_sha256": "f5619bc435142bbee368484f01904da414d7a79f7f0e12888ea02339271e5f91",
+      "duration_ms": 153732,
+      "output_sha256": "f1c74fe8961fb688c07d0b9c8229f3427bffdf84d9cf4b33c920273304347ff3",
       "observations": {
         "site": 3,
         "location_row": 10,
@@ -2750,7 +2779,7 @@
         "repeat_row": 163,
         "trait_mask": 16384
       },
-      "cmake_line": 360
+      "cmake_line": 362
     },
     "game-usagi-home-offers": {
       "programs": [
@@ -2761,8 +2790,8 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 136155,
-      "output_sha256": "f3a7d8835435528f632c9297f2dbd25e51a8dbce3e8686fbe155de61e3ba9336",
+      "duration_ms": 148731,
+      "output_sha256": "c687b32bd3a466705baeb92820d6f29efdc3b40f272bf37b9ee5855e1fafdc76",
       "observations": {
         "dialogue_paths": 6,
         "cancelled_edits": 1,
@@ -2777,7 +2806,7 @@
         "departures": 2,
         "covered_frames": 130
       },
-      "cmake_line": 365
+      "cmake_line": 367
     },
     "game-usagi-earned-trips": {
       "programs": [
@@ -2787,7 +2816,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 300,
+      "duration_ms": 383,
       "output_sha256": "21904d5cd96c418c7b4c9f4f802e5b7e5d01f65329f3b75dfdd5421efb36286f",
       "observations": {
         "places": 14,
@@ -2799,7 +2828,7 @@
         "trip_lines": 168,
         "first_visit_phrases": 3
       },
-      "cmake_line": 370
+      "cmake_line": 372
     },
     "game-usagi-trip-series": {
       "programs": [
@@ -2809,17 +2838,17 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 132,
-      "output_sha256": "d7874a81026a85ea46899e7a9b491022549659d1708bc96e2fbfb878d0542fc0",
+      "duration_ms": 160,
+      "output_sha256": "5a59f85a506883d05372d1158971fab5c76a9697d4285fda802fffd48c7787f6",
       "observations": {
         "lessons": 14,
         "retained_words": 14,
         "returns": 28,
         "menu_revisits": 14,
-        "cancelled_menus": 15,
+        "cancelled_menus": 24,
         "known_options_across_periods": 380
       },
-      "cmake_line": 374
+      "cmake_line": 376
     },
     "game-usagi-familiar-trips": {
       "programs": [
@@ -2829,8 +2858,8 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2878,
-      "output_sha256": "8b4e4a85d4e3281bb3777134a792c1b0b55864ad94c65c42bd3e26a33affda48",
+      "duration_ms": 3465,
+      "output_sha256": "64553bcfe0769abf85cb4e87e8fb7670f036ecc4b772d7607bfbb0ba4d241fe5",
       "observations": {
         "offers": 77,
         "paths": 423,
@@ -2839,7 +2868,7 @@
         "reused_words": 14,
         "second_editors": 63
       },
-      "cmake_line": 378
+      "cmake_line": 380
     },
     "game-usagi-guest-topics": {
       "programs": [
@@ -2849,7 +2878,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 584,
+      "duration_ms": 782,
       "output_sha256": "c474bc7bace0c43921cff5d04a5ac9fb42571b577cee65d0bd4a5d0d02697844",
       "observations": {
         "guest_topics": 5,
@@ -2861,7 +2890,7 @@
         "trait_draws": 304,
         "clarifications": 152
       },
-      "cmake_line": 382
+      "cmake_line": 384
     },
     "game-usagi-travel-periods": {
       "programs": [
@@ -2871,18 +2900,19 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 805,
-      "output_sha256": "2b0a1cb92371899bf1360607454132d3efb214c0781bdbec83f40349a223a166",
+      "duration_ms": 962,
+      "output_sha256": "ff88bc32a44c3c0d86aaeb699b29cd0498a8c6856f54db7e49b39e21622d06d3",
       "observations": {
         "lessons": 14,
         "period_edges": 84,
         "round_trips": 1036,
-        "menu_draws": 1837,
-        "cancelled_menus": 801,
-        "offered_places": 5511,
-        "pool_visits": 28
+        "menu_draws": 1880,
+        "cancelled_menus": 844,
+        "offered_places": 5640,
+        "pool_visits": 18,
+        "destination_labels": 5222
       },
-      "cmake_line": 386
+      "cmake_line": 388
     },
     "game-usagi-place-revisits": {
       "programs": [
@@ -2893,8 +2923,8 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1235570,
-      "output_sha256": "c41f49546db79d57f0e123ebc5689a9817ae8b329e7b990113f54bbd46e3487b",
+      "duration_ms": 1254340,
+      "output_sha256": "18e6f4e1b35014d46e8c61efe1ec272578e6d77d1ed53bd2af61a47a9724528b",
       "observations": {
         "places": 14,
         "earned_visits": 14,
@@ -2904,16 +2934,16 @@
         "available_after_change": 0,
         "local_notebooks": 15,
         "away_conversations": 15,
-        "messages": 80,
-        "answers": 2,
-        "editors": 2,
+        "messages": 117,
+        "answers": 15,
+        "editors": 5,
         "daytime_places": 13,
         "evening_places": 1,
         "visible_lines": 87,
         "departures": 29,
         "covered_frames": 1884
       },
-      "cmake_line": 390
+      "cmake_line": 392
     },
     "game-usagi-friends-menu": {
       "programs": [
@@ -2924,7 +2954,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 59195,
+      "duration_ms": 60897,
       "output_sha256": "f4c74af83cfddbe7f33fbe566a4935ce96bdd60f99f80a6baa634e607c1d58b2",
       "observations": {
         "script_cases": 20,
@@ -2939,7 +2969,7 @@
         "saved_contacts": 2,
         "save_files": 6
       },
-      "cmake_line": 395
+      "cmake_line": 397
     },
     "game-usagi-first-questions": {
       "programs": [
@@ -2950,7 +2980,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 158240,
+      "duration_ms": 154647,
       "output_sha256": "8f6f4fb7541d8466e0c3a2533d62c15d54f66d8381ad12feb42a88c7d37927d9",
       "observations": {
         "custom_questions": 1,
@@ -2971,7 +3001,7 @@
         "system_saves": 3,
         "cold_restarts": 2
       },
-      "cmake_line": 400
+      "cmake_line": 402
     },
     "game-usagi-visitors": {
       "programs": [
@@ -2982,7 +3012,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 451880,
+      "duration_ms": 432409,
       "output_sha256": "b1c1b68edbef90199397df6371b86423d1642e1575afa9f714a6b9f03f5499a5",
       "observations": {
         "registrations": 4,
@@ -3010,7 +3040,7 @@
         "sparse_selections": 1,
         "unchanged_cards_after_cancel": 100
       },
-      "cmake_line": 405
+      "cmake_line": 407
     },
     "game-usagi-long-session": {
       "programs": [
@@ -3020,7 +3050,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 442514,
+      "duration_ms": 429773,
       "output_sha256": "f0c35e68e1536601de02c4e1f6c2e447bec95e59fca5e21167ce0270f180fae2",
       "observations": {
         "consecutive_contacts": 30,
@@ -3035,7 +3065,7 @@
         "diary_resets": 3,
         "cold_resumes": 1
       },
-      "cmake_line": 410
+      "cmake_line": 412
     },
     "game-usagi-outing-gifts": {
       "programs": [
@@ -3046,8 +3076,8 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 239992,
-      "output_sha256": "f24fc5888f7ee3896a2e7424c6e7914866a3f9a3f21d5245fd0a60698bcb7be4",
+      "duration_ms": 239766,
+      "output_sha256": "6d10cea2df932441489d7e963a2f20b1808443cc2574b1ededeb731e77f9c326",
       "observations": {
         "script_cases": 6,
         "linked_paths": 0,
@@ -3056,9 +3086,11 @@
         "visitor_commands": 18,
         "speaker_panels": 12,
         "two_note_frames": 50416,
-        "cold_visits": 2
+        "cold_visits": 2,
+        "first_gift": 53,
+        "second_gift": 61
       },
-      "cmake_line": 415
+      "cmake_line": 417
     },
     "game-usagi-catalog": {
       "programs": [
@@ -3068,7 +3100,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 968,
+      "duration_ms": 1065,
       "output_sha256": "486b9884aae0a186f3af5b60458e616240b6a1a16dea7307a413459dae111338",
       "observations": {
         "paths": 998,
@@ -3081,7 +3113,7 @@
         "calendar_checks": 4864,
         "penultimate_returns": 24
       },
-      "cmake_line": 420
+      "cmake_line": 422
     },
     "game-usagi-answers": {
       "programs": [
@@ -3091,7 +3123,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 6150,
+      "duration_ms": 7351,
       "output_sha256": "6e9a27a46b6a5af8b69930d119e6a8d9decb12fa0e00a80f00fa5097186574c5",
       "observations": {
         "paths": 6644,
@@ -3101,7 +3133,7 @@
         "answers": 58282,
         "non_first": 12499
       },
-      "cmake_line": 423
+      "cmake_line": 425
     },
     "game-inu-scene-jobs": {
       "programs": [
@@ -3109,7 +3141,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 940,
+      "duration_ms": 900,
       "output_sha256": "a77658c7254f70e058c2a5f243e5e65f82232ca5c542d184838c8d1fe84875ba",
       "observations": {
         "scenes": 20,
@@ -3125,7 +3157,7 @@
         "seated_setups": 19,
         "isolated_commands_by_row": 19
       },
-      "cmake_line": 321
+      "cmake_line": 323
     },
     "game-inu-room-invitations": {
       "programs": [
@@ -3135,10 +3167,10 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 158159,
+      "duration_ms": 155178,
       "output_sha256": "8dfc4c62d8c593005737c7838c0e3a1e4432a798fee148a97fc80f02033b90ca",
       "observations": {},
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-inu-room-letters": {
       "programs": [
@@ -3148,10 +3180,10 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 74577,
+      "duration_ms": 76470,
       "output_sha256": "0195a0825e656c3be43fa342dfc8de27d45602e1cfe3a9fc4e0a5e08db4f1088",
       "observations": {},
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-inu-room-night": {
       "programs": [
@@ -3161,14 +3193,14 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 93799,
+      "duration_ms": 97751,
       "output_sha256": "724fa3cb6692b5b5d7b528e05940ee3c41b79a134d6d5ed2ec46238ab5b12a63",
       "observations": {
         "activities": 6,
         "wake_action": 146,
         "saved_day": 2
       },
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-inu-room-wake": {
       "programs": [
@@ -3178,14 +3210,14 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 108712,
+      "duration_ms": 112955,
       "output_sha256": "7289038f112ef3314509ead9db7cd57065cde2736a9092c860c948f48639f5ed",
       "observations": {
         "declined": 2,
         "woken": 2,
         "saved_contacts": 1
       },
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-inu-invitation-answers": {
       "programs": [
@@ -3195,7 +3227,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 187,
+      "duration_ms": 202,
       "output_sha256": "1d110c038b622992312f034057ac0de429948c7dce8bebf583034f165389d22e",
       "observations": {
         "paths": 50,
@@ -3203,7 +3235,7 @@
         "messages": 104,
         "editors": 0
       },
-      "cmake_line": 334
+      "cmake_line": 336
     },
     "game-inu-sleep-replies": {
       "programs": [
@@ -3213,14 +3245,14 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 274,
+      "duration_ms": 297,
       "output_sha256": "b651499b7dd2bc37880afd0a3720969047fb17a15dfa15858185d30a9fe147a7",
       "observations": {
         "responses": 69,
         "paths": 143,
         "extra_answers": 0
       },
-      "cmake_line": 338
+      "cmake_line": 340
     },
     "game-inu-lesson-categories": {
       "programs": [
@@ -3230,7 +3262,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 711,
+      "duration_ms": 808,
       "output_sha256": "26f3b62c08e412038e83e89f192b7a612c90542593e278c5b3b3e714b591b15b",
       "observations": {
         "categories": 18,
@@ -3241,7 +3273,7 @@
         "repeats": 76,
         "homophones": 19
       },
-      "cmake_line": 342
+      "cmake_line": 344
     },
     "game-inu-reading-confirmation": {
       "programs": [
@@ -3251,14 +3283,14 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 160,
+      "duration_ms": 162,
       "output_sha256": "40f8146e361d20c1cfea6388c2a2b457d1d31d3e57708870d23ac78093545ac3",
       "observations": {
         "paths": 5,
         "answers_on_edit": 3,
         "editors_on_edit": 1
       },
-      "cmake_line": 346
+      "cmake_line": 348
     },
     "game-inu-reading-resume": {
       "programs": [
@@ -3268,7 +3300,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 65767,
+      "duration_ms": 67386,
       "output_sha256": "8504889c34c522d2964e8275f901718d0b6d89b00bb517e158e703ab1c252162",
       "observations": {
         "lessons": 1,
@@ -3280,7 +3312,7 @@
         "saved_slots": 2,
         "cold_memos": 1
       },
-      "cmake_line": 350
+      "cmake_line": 352
     },
     "game-inu-rumors": {
       "programs": [
@@ -3291,7 +3323,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 57525,
+      "duration_ms": 59613,
       "output_sha256": "f4206ace3290889dcc56848edeb290021cbe3390aeebf082922c6990c1c7c9ff",
       "observations": {
         "paths": 960,
@@ -3302,7 +3334,7 @@
         "cold_fallbacks": 1,
         "saved_slots": 2
       },
-      "cmake_line": 355
+      "cmake_line": 357
     },
     "game-inu-location-lesson": {
       "programs": [
@@ -3312,8 +3344,8 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 147899,
-      "output_sha256": "67c1eed7b460d6a888e00cd844124935bfcb0d8a32247c774aab0509e882bc04",
+      "duration_ms": 154818,
+      "output_sha256": "94c558991ad3374ade3e06d5bd67d3bc844404563b0990a8e91fe528b792334d",
       "observations": {
         "site": 16,
         "location_row": 4,
@@ -3325,9 +3357,9 @@
         "local_notebooks": 1,
         "repeat_place": 4,
         "repeat_row": 163,
-        "trait_mask": 32768
+        "trait_mask": 1
       },
-      "cmake_line": 360
+      "cmake_line": 362
     },
     "game-inu-home-offers": {
       "programs": [
@@ -3338,8 +3370,8 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 150162,
-      "output_sha256": "e4c47a09c6a68e48df86a761699235bde16c0df74adc6129623b9716a086c8c5",
+      "duration_ms": 156934,
+      "output_sha256": "0e99a16744055d0150c40c1d149d34e49bc190977845dbddc2ddac58f12e1f95",
       "observations": {
         "dialogue_paths": 6,
         "cancelled_edits": 1,
@@ -3354,7 +3386,7 @@
         "departures": 2,
         "covered_frames": 130
       },
-      "cmake_line": 365
+      "cmake_line": 367
     },
     "game-inu-earned-trips": {
       "programs": [
@@ -3364,7 +3396,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 305,
+      "duration_ms": 396,
       "output_sha256": "ec1b7a3070ef51100aae3a0944c26987354c377bc046304f6c844af7f43c518b",
       "observations": {
         "places": 14,
@@ -3376,7 +3408,7 @@
         "trip_lines": 168,
         "first_visit_phrases": 3
       },
-      "cmake_line": 370
+      "cmake_line": 372
     },
     "game-inu-trip-series": {
       "programs": [
@@ -3386,17 +3418,17 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 132,
-      "output_sha256": "ffc262f5dfa8d46196bc71198043673b28f5932010b3418c85b735cc02a95355",
+      "duration_ms": 151,
+      "output_sha256": "8bf1c2d733c32e442f8971c4c7900aa633aa2841430c1e3c3bb0a248469afb68",
       "observations": {
         "lessons": 14,
         "retained_words": 14,
         "returns": 28,
         "menu_revisits": 14,
-        "cancelled_menus": 15,
+        "cancelled_menus": 31,
         "known_options_across_periods": 386
       },
-      "cmake_line": 374
+      "cmake_line": 376
     },
     "game-inu-familiar-trips": {
       "programs": [
@@ -3406,8 +3438,8 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2608,
-      "output_sha256": "19206d265f4b7e7d1ebccab903d429a788162d577d9042fd695484b8bb69a79b",
+      "duration_ms": 3167,
+      "output_sha256": "726fc0688e9868cf94eae38a2f79b0d60159b247d1ad1d3c2693139484618e0b",
       "observations": {
         "offers": 76,
         "paths": 414,
@@ -3416,7 +3448,7 @@
         "reused_words": 16,
         "second_editors": 60
       },
-      "cmake_line": 378
+      "cmake_line": 380
     },
     "game-inu-guest-topics": {
       "programs": [
@@ -3426,7 +3458,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 530,
+      "duration_ms": 606,
       "output_sha256": "285b51ebc2e2d8667d8054fbc068416fdb32ff44211ecf91ccd43cc41a3d6028",
       "observations": {
         "guest_topics": 5,
@@ -3438,7 +3470,7 @@
         "trait_draws": 304,
         "clarifications": 152
       },
-      "cmake_line": 382
+      "cmake_line": 384
     },
     "game-inu-travel-periods": {
       "programs": [
@@ -3448,18 +3480,19 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 794,
-      "output_sha256": "9c618648a952064ec3b45b09ef6a7ca52ee14594ae82d627f668eb310fa034da",
+      "duration_ms": 914,
+      "output_sha256": "95327da24f63d22108bf2d91536578c3c0be5a182ebc6eb60c1dce5ac97cf8c5",
       "observations": {
         "lessons": 14,
         "period_edges": 84,
         "round_trips": 1064,
-        "menu_draws": 1860,
-        "cancelled_menus": 796,
-        "offered_places": 5580,
-        "pool_visits": 22
+        "menu_draws": 2030,
+        "cancelled_menus": 966,
+        "offered_places": 6090,
+        "pool_visits": 21,
+        "destination_labels": 5446
       },
-      "cmake_line": 386
+      "cmake_line": 388
     },
     "game-inu-place-revisits": {
       "programs": [
@@ -3470,8 +3503,8 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1401440,
-      "output_sha256": "b77544b2a948e42e868ee48f937416cbdb1cc917f5085363af4ebfc61be4b553",
+      "duration_ms": 1422980,
+      "output_sha256": "894e05e2a51bf8e3ab233ee05600d722e35e5a81d00961b546e5173c06ef7a14",
       "observations": {
         "places": 14,
         "earned_visits": 14,
@@ -3481,16 +3514,16 @@
         "available_after_change": 1,
         "local_notebooks": 15,
         "away_conversations": 15,
-        "messages": 160,
-        "answers": 28,
-        "editors": 1,
+        "messages": 183,
+        "answers": 11,
+        "editors": 4,
         "daytime_places": 13,
         "evening_places": 1,
         "visible_lines": 87,
         "departures": 29,
         "covered_frames": 1884
       },
-      "cmake_line": 390
+      "cmake_line": 392
     },
     "game-inu-friends-menu": {
       "programs": [
@@ -3501,7 +3534,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 65676,
+      "duration_ms": 68798,
       "output_sha256": "ec3f39414b2a1df4c50f3f1f2c017fdf492b83514aa795f5be9ed1a08bac5f31",
       "observations": {
         "script_cases": 20,
@@ -3516,7 +3549,7 @@
         "saved_contacts": 2,
         "save_files": 6
       },
-      "cmake_line": 395
+      "cmake_line": 397
     },
     "game-inu-first-questions": {
       "programs": [
@@ -3527,7 +3560,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 175712,
+      "duration_ms": 163464,
       "output_sha256": "1358ee1404dc96771982396d0c90330e5fcd6a27ac2fee5d6b66753de07bf836",
       "observations": {
         "custom_questions": 1,
@@ -3548,7 +3581,7 @@
         "system_saves": 3,
         "cold_restarts": 2
       },
-      "cmake_line": 400
+      "cmake_line": 402
     },
     "game-inu-visitors": {
       "programs": [
@@ -3559,7 +3592,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 479926,
+      "duration_ms": 454658,
       "output_sha256": "4a89d1fd4740dd1766cb666510b4cad361a267053005e973ea9145045708cd42",
       "observations": {
         "registrations": 4,
@@ -3587,7 +3620,7 @@
         "sparse_selections": 1,
         "unchanged_cards_after_cancel": 100
       },
-      "cmake_line": 405
+      "cmake_line": 407
     },
     "game-inu-long-session": {
       "programs": [
@@ -3597,7 +3630,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 472644,
+      "duration_ms": 459484,
       "output_sha256": "3be6248aeadc25a91c66bd359563978fc1b72857e8660a9d51127ac3496bfc4d",
       "observations": {
         "consecutive_contacts": 30,
@@ -3612,7 +3645,7 @@
         "diary_resets": 3,
         "cold_resumes": 1
       },
-      "cmake_line": 410
+      "cmake_line": 412
     },
     "game-inu-outing-gifts": {
       "programs": [
@@ -3623,8 +3656,8 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 233712,
-      "output_sha256": "a691c84e6f614f4a5051c4116c6708befb96759f1629b77348ffffecdc630d10",
+      "duration_ms": 229263,
+      "output_sha256": "a101b638810318728fb82e884e7916508c6de003466fbb78305522d43d72048f",
       "observations": {
         "script_cases": 6,
         "linked_paths": 0,
@@ -3633,9 +3666,11 @@
         "visitor_commands": 18,
         "speaker_panels": 12,
         "two_note_frames": 50416,
-        "cold_visits": 2
+        "cold_visits": 2,
+        "first_gift": 133,
+        "second_gift": 132
       },
-      "cmake_line": 415
+      "cmake_line": 417
     },
     "game-inu-catalog": {
       "programs": [
@@ -3645,7 +3680,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 772,
+      "duration_ms": 805,
       "output_sha256": "6c6ad08f6c889a0f79286e5d944058d336c4d780966140e7a79bf6c2f7831c60",
       "observations": {
         "paths": 732,
@@ -3658,7 +3693,7 @@
         "calendar_checks": 4864,
         "penultimate_returns": 33
       },
-      "cmake_line": 420
+      "cmake_line": 422
     },
     "game-inu-answers": {
       "programs": [
@@ -3668,7 +3703,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1877,
+      "duration_ms": 2298,
       "output_sha256": "347e783616fc11f7b7e3d9e904490a14b68449a8339f33038a2bff2ecfc17e17",
       "observations": {
         "paths": 2692,
@@ -3678,7 +3713,7 @@
         "answers": 3836,
         "non_first": 2203
       },
-      "cmake_line": 423
+      "cmake_line": 425
     },
     "game-kaeru-scene-jobs": {
       "programs": [
@@ -3686,7 +3721,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 844,
+      "duration_ms": 909,
       "output_sha256": "b6da3c26f496332f0399f0313a18e6f2fb127bcad7a7b9d3a6d84183c8f33a1c",
       "observations": {
         "scenes": 20,
@@ -3702,7 +3737,7 @@
         "seated_setups": 19,
         "isolated_commands_by_row": 21
       },
-      "cmake_line": 321
+      "cmake_line": 323
     },
     "game-kaeru-room-invitations": {
       "programs": [
@@ -3712,10 +3747,10 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 126729,
+      "duration_ms": 124675,
       "output_sha256": "ef7e54afa02f2676bc3cdf988ff4ab3c74370d9303c0d7c2e3e1cf4b6213910a",
       "observations": {},
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-kaeru-room-letters": {
       "programs": [
@@ -3725,10 +3760,10 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 71972,
+      "duration_ms": 74484,
       "output_sha256": "f164e906a262b4512b266c4929fbe8afbea678b0b05eafb23288628b9dec202f",
       "observations": {},
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-kaeru-room-night": {
       "programs": [
@@ -3738,14 +3773,14 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 97709,
+      "duration_ms": 93861,
       "output_sha256": "577bd6c53121110c99e782ae1deb60432f05f7562a1741e3655833a088716087",
       "observations": {
         "activities": 6,
         "wake_action": 146,
         "saved_day": 2
       },
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-kaeru-room-wake": {
       "programs": [
@@ -3755,14 +3790,14 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 100429,
+      "duration_ms": 97054,
       "output_sha256": "3200b052802d8d21bfe5b85111e1f7d49fa047aee284cd21a256f496bf65be47",
       "observations": {
         "declined": 2,
         "woken": 2,
         "saved_contacts": 1
       },
-      "cmake_line": 328
+      "cmake_line": 330
     },
     "game-kaeru-invitation-answers": {
       "programs": [
@@ -3772,7 +3807,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 103717,
+      "duration_ms": 100453,
       "output_sha256": "721dfdecb2dc01e837a2b72b2834fff611c5ad23e0af73f00c77931325a155b6",
       "observations": {
         "paths": 63200,
@@ -3780,7 +3815,7 @@
         "messages": 62,
         "editors": 24300
       },
-      "cmake_line": 334
+      "cmake_line": 336
     },
     "game-kaeru-sleep-replies": {
       "programs": [
@@ -3790,14 +3825,14 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 289,
+      "duration_ms": 370,
       "output_sha256": "e59cff8c6a98936eb9f619f36b7f0c7ff96f2e7de87f41596285d12aad81211e",
       "observations": {
         "responses": 69,
         "paths": 143,
         "extra_answers": 0
       },
-      "cmake_line": 338
+      "cmake_line": 340
     },
     "game-kaeru-lesson-categories": {
       "programs": [
@@ -3807,7 +3842,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 720,
+      "duration_ms": 1115,
       "output_sha256": "09c25938d62b67dea9f3c9d1469a4266b44b52ed2aa1ef817a21958615720a96",
       "observations": {
         "categories": 18,
@@ -3818,7 +3853,7 @@
         "repeats": 76,
         "homophones": 19
       },
-      "cmake_line": 342
+      "cmake_line": 344
     },
     "game-kaeru-reading-confirmation": {
       "programs": [
@@ -3828,14 +3863,14 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 163,
+      "duration_ms": 204,
       "output_sha256": "006ad9239bd6d9772c4a44b969e794d25bd20cc7a8ec4bd313b038af7a773545",
       "observations": {
         "paths": 5,
         "answers_on_edit": 3,
         "editors_on_edit": 1
       },
-      "cmake_line": 346
+      "cmake_line": 348
     },
     "game-kaeru-reading-resume": {
       "programs": [
@@ -3845,7 +3880,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 58048,
+      "duration_ms": 57510,
       "output_sha256": "3291bb86d7dfb01c3b93ba06f61c6468090e31c51ebdb84f67f27d63314cf2fe",
       "observations": {
         "lessons": 1,
@@ -3857,7 +3892,7 @@
         "saved_slots": 2,
         "cold_memos": 1
       },
-      "cmake_line": 350
+      "cmake_line": 352
     },
     "game-kaeru-rumors": {
       "programs": [
@@ -3868,7 +3903,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 50028,
+      "duration_ms": 51259,
       "output_sha256": "1ba7834145abc91a0be3d4b3c31be889f041e1df8edae068405399b2b3e4684f",
       "observations": {
         "paths": 288,
@@ -3879,7 +3914,7 @@
         "cold_fallbacks": 1,
         "saved_slots": 2
       },
-      "cmake_line": 355
+      "cmake_line": 357
     },
     "game-kaeru-location-lesson": {
       "programs": [
@@ -3889,8 +3924,8 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 197618,
-      "output_sha256": "7a101c3c19b22c72b17ce14fbc7d229cfebd00f45c518aa836e784d811ec58e5",
+      "duration_ms": 225418,
+      "output_sha256": "1b35a621cc4a9b5225c9380c3a6bc902e415a3e92870c765efa5e5e4b4b89a53",
       "observations": {
         "site": 11,
         "location_row": 20,
@@ -3902,9 +3937,9 @@
         "local_notebooks": 1,
         "repeat_place": 26,
         "repeat_row": 163,
-        "trait_mask": 2
+        "trait_mask": 1
       },
-      "cmake_line": 360
+      "cmake_line": 362
     },
     "game-kaeru-home-offers": {
       "programs": [
@@ -3915,8 +3950,8 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 142066,
-      "output_sha256": "17e98609c29db497a25fda4fb90a0609d017077ec443cb12ae1bc024bf2abbe3",
+      "duration_ms": 143235,
+      "output_sha256": "4c1e538ec809ce3bf63cc521a54341a32e8b4de26e915bc0c51b0bb5cde3a24b",
       "observations": {
         "dialogue_paths": 6,
         "cancelled_edits": 1,
@@ -3931,7 +3966,7 @@
         "departures": 2,
         "covered_frames": 130
       },
-      "cmake_line": 365
+      "cmake_line": 367
     },
     "game-kaeru-earned-trips": {
       "programs": [
@@ -3941,7 +3976,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 332,
+      "duration_ms": 447,
       "output_sha256": "b785aa83292f3821e4296c8de2f061a77aa72ade4a0b287fd26fa4d905b998fb",
       "observations": {
         "places": 14,
@@ -3953,7 +3988,7 @@
         "trip_lines": 168,
         "first_visit_phrases": 3
       },
-      "cmake_line": 370
+      "cmake_line": 372
     },
     "game-kaeru-trip-series": {
       "programs": [
@@ -3963,17 +3998,17 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 135,
-      "output_sha256": "6e7e8a5ed002d4351379fc0010de02ce6deadc32e3f7c71031f2ad5e9be3cf40",
+      "duration_ms": 179,
+      "output_sha256": "7031ab4faf383ec766e6d79b6a03641cba8363420e94f5b00151151913abf3fd",
       "observations": {
         "lessons": 14,
         "retained_words": 14,
         "returns": 28,
         "menu_revisits": 14,
-        "cancelled_menus": 15,
+        "cancelled_menus": 26,
         "known_options_across_periods": 375
       },
-      "cmake_line": 374
+      "cmake_line": 376
     },
     "game-kaeru-familiar-trips": {
       "programs": [
@@ -3983,8 +4018,8 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3551,
-      "output_sha256": "332bb277ba29f4df92541c3552e423ab44ed6c0fdcdba3cef55bed66d552c000",
+      "duration_ms": 4229,
+      "output_sha256": "e50f75db982a71c8b265f4047efb9a9683284b92a8714d50ba58082d3796324f",
       "observations": {
         "offers": 77,
         "paths": 422,
@@ -3993,7 +4028,7 @@
         "reused_words": 18,
         "second_editors": 59
       },
-      "cmake_line": 378
+      "cmake_line": 380
     },
     "game-kaeru-guest-topics": {
       "programs": [
@@ -4003,7 +4038,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 677,
+      "duration_ms": 850,
       "output_sha256": "03268ead4561e8420c0f95d1a56ce30a7d8e06a579ef931873349046e611e001",
       "observations": {
         "guest_topics": 5,
@@ -4015,7 +4050,7 @@
         "trait_draws": 304,
         "clarifications": 152
       },
-      "cmake_line": 382
+      "cmake_line": 384
     },
     "game-kaeru-travel-periods": {
       "programs": [
@@ -4025,18 +4060,19 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 856,
-      "output_sha256": "e327cca9efbec92bbf2bb40272e0d56ccc0ac623548bfe09f9c65b92731eb327",
+      "duration_ms": 965,
+      "output_sha256": "abfede79094ebd61206e117f14f47f9d75ec5b003d0f34bc6013e2caa1a97cb1",
       "observations": {
         "lessons": 14,
         "period_edges": 84,
         "round_trips": 1022,
-        "menu_draws": 2498,
-        "cancelled_menus": 1476,
-        "offered_places": 7494,
-        "pool_visits": 29
+        "menu_draws": 2097,
+        "cancelled_menus": 1075,
+        "offered_places": 6291,
+        "pool_visits": 24,
+        "destination_labels": 5180
       },
-      "cmake_line": 386
+      "cmake_line": 388
     },
     "game-kaeru-place-revisits": {
       "programs": [
@@ -4047,8 +4083,8 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1450050,
-      "output_sha256": "b76779804a282571229def77732e1211b581e15d40e117f2182896781a7a9fd0",
+      "duration_ms": 1354270,
+      "output_sha256": "33196de6e1d0cc6fedf98ff980377eb717ae0bd7705f982f613d044bece3ce33",
       "observations": {
         "places": 14,
         "earned_visits": 14,
@@ -4058,16 +4094,16 @@
         "available_after_change": 1,
         "local_notebooks": 15,
         "away_conversations": 15,
-        "messages": 167,
-        "answers": 1,
-        "editors": 0,
+        "messages": 94,
+        "answers": 15,
+        "editors": 12,
         "daytime_places": 13,
         "evening_places": 1,
         "visible_lines": 87,
         "departures": 29,
         "covered_frames": 1884
       },
-      "cmake_line": 390
+      "cmake_line": 392
     },
     "game-kaeru-friends-menu": {
       "programs": [
@@ -4078,7 +4114,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 57210,
+      "duration_ms": 55907,
       "output_sha256": "ff441f378e0add797a575c5de262692e56d54c1d5714e6143a4b48b9ad597077",
       "observations": {
         "script_cases": 20,
@@ -4093,7 +4129,7 @@
         "saved_contacts": 2,
         "save_files": 6
       },
-      "cmake_line": 395
+      "cmake_line": 397
     },
     "game-kaeru-first-questions": {
       "programs": [
@@ -4104,7 +4140,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 171110,
+      "duration_ms": 155678,
       "output_sha256": "c5e24238f50c857d2092dd6cfd600b028f4993c893cbae864df4f77027411098",
       "observations": {
         "custom_questions": 1,
@@ -4125,7 +4161,7 @@
         "system_saves": 3,
         "cold_restarts": 2
       },
-      "cmake_line": 400
+      "cmake_line": 402
     },
     "game-kaeru-visitors": {
       "programs": [
@@ -4136,7 +4172,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 467092,
+      "duration_ms": 445149,
       "output_sha256": "a40459e8ab226f3ff0a3dc4f8d205a52a94c3c0eeb6bbcc7d18b194f41d662fe",
       "observations": {
         "registrations": 4,
@@ -4164,7 +4200,7 @@
         "sparse_selections": 1,
         "unchanged_cards_after_cancel": 100
       },
-      "cmake_line": 405
+      "cmake_line": 407
     },
     "game-kaeru-long-session": {
       "programs": [
@@ -4174,22 +4210,22 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 532488,
-      "output_sha256": "ab58626654cad23bdc57c1d9ac405a0aaf760f57a68ff7d3c040914d1a4114a5",
+      "duration_ms": 546040,
+      "output_sha256": "f130a58e527d5e7b38e730a5dfb9b2ccf0a581b77444290b7a753b4c5633610b",
       "observations": {
         "consecutive_contacts": 30,
         "resumed_activities": 31,
         "away_contacts": 10,
         "idle_pauses": 0,
         "automatic_returns": 1,
-        "messages": 220,
-        "answers": 31,
-        "editors": 12,
+        "messages": 249,
+        "answers": 30,
+        "editors": 8,
         "cancelled_lessons": 1,
         "diary_resets": 3,
         "cold_resumes": 1
       },
-      "cmake_line": 410
+      "cmake_line": 412
     },
     "game-kaeru-outing-gifts": {
       "programs": [
@@ -4200,8 +4236,8 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 265608,
-      "output_sha256": "31054ade8be97033e895fb98d8d4ad8e340f439ee9b4e3ec8dbb76627c3c10c7",
+      "duration_ms": 240224,
+      "output_sha256": "cc9b364858a8f10400bc66d9e555b80cfecd4c3a3d98f14969dce0456bba5858",
       "observations": {
         "script_cases": 6,
         "linked_paths": 0,
@@ -4210,9 +4246,11 @@
         "visitor_commands": 18,
         "speaker_panels": 12,
         "two_note_frames": 50416,
-        "cold_visits": 2
+        "cold_visits": 2,
+        "first_gift": 109,
+        "second_gift": 108
       },
-      "cmake_line": 415
+      "cmake_line": 417
     },
     "game-kaeru-catalog": {
       "programs": [
@@ -4222,7 +4260,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 686,
+      "duration_ms": 926,
       "output_sha256": "45b76b6feab86c974253d7e25c722932f1ad1788ededb11913fae9c9a2d260b2",
       "observations": {
         "paths": 660,
@@ -4235,7 +4273,7 @@
         "calendar_checks": 4864,
         "penultimate_returns": 25
       },
-      "cmake_line": 420
+      "cmake_line": 422
     },
     "game-kaeru-answers": {
       "programs": [
@@ -4245,7 +4283,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2085,
+      "duration_ms": 2822,
       "output_sha256": "6f171c909beaa490710c4ad2cc4a2ebd06cc00892f3ed73db3ec22b1749c9475",
       "observations": {
         "paths": 2948,
@@ -4255,7 +4293,7 @@
         "answers": 4336,
         "non_first": 2460
       },
-      "cmake_line": 423
+      "cmake_line": 425
     },
     "game-usagi-quiz-zero": {
       "programs": [
@@ -4265,7 +4303,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 357827,
+      "duration_ms": 361207,
       "output_sha256": "587daa3b9182bc9b2e655fb23f94b92bcbf199f2f5f015f16883372c47c8a011",
       "observations": {
         "paths": 301058,
@@ -4275,7 +4313,7 @@
         "answers": 5093378,
         "non_first": 2569218
       },
-      "cmake_line": 430
+      "cmake_line": 432
     },
     "game-usagi-quiz-seeded": {
       "programs": [
@@ -4285,7 +4323,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 359577,
+      "duration_ms": 370143,
       "output_sha256": "130a4f0733e14e6d40d4c4a4e1ac14d2c3b08620dac23e321871ff9bb7da312b",
       "observations": {
         "paths": 301058,
@@ -4295,11 +4333,11 @@
         "answers": 5093378,
         "non_first": 2569218
       },
-      "cmake_line": 430
+      "cmake_line": 432
     }
   },
-  "duration_ms": 1475000,
-  "junit_sha256": "ec61860bf98aa6981484dfaed84a848117299f998613fc73c2ef3acc32df7658",
-  "log_sha256": "20d840cdb1fd43c79b075d2f539e9eebd78249e02a58d028da2c773264f5ef47",
-  "record_sha256": "f4543e9cd78ada00556655defaa8d692a55fea7e5b913f3bca221973e56e2d50"
+  "duration_ms": 1458000,
+  "junit_sha256": "3ba4a8d899eef09614ac7c4fa09d53ad4d5b8d2715e95cd265e28de5b80562c5",
+  "log_sha256": "653fc5a8bf346256d431f030eed966f74c74a72a0c7f60e08c80a3f752f384a7",
+  "record_sha256": "87931af1edea6faeef9339c315b44f6f6253545e86ef844af133fe3c713c7d4a"
 }
