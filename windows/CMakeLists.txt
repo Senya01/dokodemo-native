@@ -268,6 +268,8 @@ if(BUILD_TESTING)
             add_test(NAME game-peer-gift COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_meetings.py" gifts "$<TARGET_FILE:post-profile-tests>"
                 --package "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --source "${DOKODEMO_GAME_MEETING_TEST_SLOT}")
+            add_test(NAME game-shiritori-rank COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+                --shiritori-rank)
             add_test(NAME game-shiritori-cues COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
                 --shiritori-cues "${DOKODEMO_GAME_MEETING_TEST_SLOT}")
             add_test(NAME game-peer-shiritori COMMAND "${Python3_EXECUTABLE}" -B

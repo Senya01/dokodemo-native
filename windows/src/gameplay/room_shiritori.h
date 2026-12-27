@@ -8,6 +8,8 @@
 namespace dokodemo::gameplay {
 
 class RoomVocabulary;
+class RoomExchangeSave;
+class RoomSceneModels;
 enum class ShiritoriState { waiting, playing, won, lost, draw, failed };
 
 class RoomShiritori {
@@ -19,6 +21,8 @@ public:
     };
     RoomShiritori(std::unique_ptr<RoomMeetingChannel> channel,const RoomVocabulary& vocabulary);
     ShiritoriState Poll(std::vector<RoomSound>& effects);
+    // Commit a resolved pair once. True requests the promotion action at home.
+    bool CommitScore(RoomExchangeSave& progress, RoomSceneModels& models, std::uint32_t bcd_date);
     ShiritoriState state() const {
         // The last word still owns the notice after the transport has finished.
         return state_==ShiritoriState::draw && count_ticks_ ? ShiritoriState::playing : state_;
@@ -38,6 +42,7 @@ private:
     ShiritoriState state_=ShiritoriState::waiting;
     unsigned delay_=36, count_ticks_=0;
     bool turn_=false, last_local_=false, passed_=false, peer_passed_=false, acknowledged_=false;
+    bool score_committed_=false;
 };
 
 } // namespace dokodemo::gameplay

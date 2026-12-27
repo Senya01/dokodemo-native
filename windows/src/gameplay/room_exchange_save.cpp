@@ -21,6 +21,26 @@ int RoomExchangeSave::rank() const {
     constexpr std::array thresholds{20, 50, 100, 250, 500, 1000};
     return int(std::upper_bound(thresholds.begin(), thresholds.end(), points_) - thresholds.begin()) - 1;
 }
+RoomExchangeSave RoomExchangeSave::WithShiritoriAward(unsigned award, std::uint32_t date) const {
+    // 8BE51 projects the rank before 8BE98 commits G59CD. Both comparisons
+    // give the top rank above 1000, so cap the prospective total up front.
+    auto next = *this;
+    next.points_ += int(std::min(award, unsigned(1000 - points_)));
+    const int promoted = next.rank();
+    if (promoted <= rank()) return next;
+
+    // 3C45 reads G4FA6 in descending resource order in all five scripts.
+    // A matching display survives even if its independent points were lower.
+    const auto item = integer + 202u - unsigned(promoted);
+    if (item != item_[0]) {
+        // 31EF -> 3161 keeps [1,2], uses BI10(BI9()) and the definition's
+        // zero property. 3441 takes bit 5 of mask 0x20, whose anchor is NIL.
+        next.item_ = {item, item_[1], item_[2], integer, integer | (date & 0x0fffffffu),
+                      integer, 0, integer + 5, 0, integer};
+    }
+    return next;
+}
+
 void RoomExchangeSave::ClearModelHandle() { item_[6] = 0; }
 void RoomExchangeSave::SetModelHandle(int handle) {
     item_[6] = integer | (std::uint32_t(handle) & 0x0fffffffu);

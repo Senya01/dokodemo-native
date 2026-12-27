@@ -372,7 +372,7 @@ struct PostProfile::Data {
     MeetingMode meeting_mode=MeetingMode::cards;
     void UpdateMeeting(MeetingPlace request,std::uint32_t buttons,std::uint32_t minute,
                        recovered::RngNativeOwner* rng);
-    void UpdateShiritori(MeetingPlace request);
+    void UpdateShiritori(MeetingPlace request,std::uint32_t minute);
     void FinishMeeting(bool cancelled);
     RoomOptions options;
     RoomOptionsRenderer options_gui;
@@ -856,7 +856,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
     // A final count can still be on screen after both peers have committed a draw.
     if ((edges&0x4000) && (!shiritori || shiritori->can_cancel())) { FinishMeeting(true); return; }
 
-    if (request.mode==MeetingMode::shiritori) { UpdateShiritori(request); return; }
+    if (request.mode==MeetingMode::shiritori) { UpdateShiritori(request,minute); return; }
 
     if (!record_exchange) {
         if (request.mode==MeetingMode::gifts) {
@@ -934,7 +934,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         FinishMeeting(false);
 }
 
-void PostProfile::Data::UpdateShiritori(MeetingPlace request) {
+void PostProfile::Data::UpdateShiritori(MeetingPlace request,std::uint32_t minute) {
     if (!shiritori) {
         shiritori.emplace(open_meeting(request),talk.vocabulary());
         DepartureEvent("meeting-open",{{"mode",int(request.mode)},{"venue",int(request.venue)}});
@@ -946,8 +946,13 @@ void PostProfile::Data::UpdateShiritori(MeetingPlace request) {
         DepartureEvent("meeting-shiritori-word",{{"turn",int(shiritori->turns())},{"local",int(shiritori->last_word_local())}});
         departure_events.back().text={word.text,word.reading};
     }
-    if (shiritori_result!=ShiritoriState::waiting && shiritori_result!=ShiritoriState::playing)
-        FinishMeeting(false);
+    if (shiritori_result==ShiritoriState::waiting || shiritori_result==ShiritoriState::playing) return;
+    if (shiritori_result==ShiritoriState::won || shiritori_result==ShiritoriState::lost) {
+        const auto date=recovered::CalendarBcdDate68FE0(SignedTimeOperand(minute));
+        if (shiritori->CommitScore(scene_rows.exchange(),scene_models,date))
+            activity.QueueShiritoriPromotion();
+    }
+    FinishMeeting(false);
 }
 
 void PostProfile::Data::FinishMeeting(bool cancelled) {
@@ -970,7 +975,10 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
         auto& words=talk.vocabulary();
         for (const auto used : shiritori->used_rows()) words.WriteNumber(used,11,words.FieldInt(used,11)|8);
         const int result=shiritori_result==ShiritoriState::won ? 1 : shiritori_result==ShiritoriState::lost ? -1 : 0;
-        DepartureEvent("meeting-shiritori-finished",{{"result",result},{"turns",int(shiritori->turns())}});
+        const auto& score=scene_rows.exchange();
+        const auto item=score.item_row()[0];
+        DepartureEvent("meeting-shiritori-finished",{{"result",result},{"turns",int(shiritori->turns())},
+            {"points",score.points()},{"rank",score.rank()},{"model",item ? int(item&0x0fffffffu) : -1}});
     } else {
         DepartureEvent("meeting-closed",{{"cancelled",int(cancelled)}});
     }

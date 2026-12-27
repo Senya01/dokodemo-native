@@ -52,6 +52,7 @@ public:
     void Enter(std::uint32_t minute, recovered::RngNativeOwner& rng);
     void EnterUnscheduledLoop();
     void SetAmbientDeadline(std::uint32_t minute) { next_event_=minute; }
+    void QueueShiritoriPromotion() { promotion_pending_=true; } // 8BF19, session-local G5994
     bool BeginOrdinary();
     // An admitted action owns the registered date until its caller returns.
     std::optional<std::uint32_t> contact_midnight() const {
@@ -84,10 +85,12 @@ private:
     std::optional<std::uint32_t> registered_midnight_;
     std::uint32_t next_event_ = 0, sleep_ = 0, dream_ = 0, quiet_ = 0, long_action_ = 0, short_action_ = 0;
     unsigned entry_delay_ = 0, alternate_pc_ = 0;
-    enum class Control { light, long_action, short_action, tv_off, lamp_off, sleep_place, sleep_heading, lie_down, wake };
+    enum class Control { light, long_action, short_action, tv_off, lamp_off, sleep_place, sleep_heading, lie_down, wake,
+                         promotion };
     Control control_=Control::light;
     RoomPosture posture_;
     bool first_after_cleanup_=false, wanted_lamp_=false, control_started_=false, interrupt_=false;
+    bool promotion_pending_=false;
     std::uint32_t rest_sample_=0;
     unsigned control_actor_=0, control_site_=0;
     std::optional<unsigned> control_request_;
@@ -98,7 +101,7 @@ private:
     void PrepareControl(std::uint32_t now, const RoomActivityFrame& frame, recovered::RngNativeOwner& rng);
     void RequestControl(unsigned command, unsigned site);
     void CheckRest(std::uint32_t now, const RoomActivityFrame& frame, recovered::RngNativeOwner& rng);
-    void FinishRest(int mood, unsigned mood_age);
+    void FinishRest(int mood, unsigned mood_age, unsigned scene);
     void SetSleepDeadline(std::uint32_t minute, recovered::RngNativeOwner& rng);
     void StartPause(recovered::RngNativeOwner& rng);
     void ResetRestTimes(std::uint32_t minute, int mood, recovered::RngNativeOwner& rng);

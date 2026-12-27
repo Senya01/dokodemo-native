@@ -227,6 +227,11 @@ void RoomActivityPhase::Advance(std::uint32_t now, const RoomActivityFrame& fram
         if (control_started_ && frame.ready) state_=State::resume_control;
         return;
     case State::resume_control:
+        if (control_==Control::promotion) {
+            // 13877 waited for ASC 288. Resume at 138A5 without repeating the rest check.
+            state_=State::select;
+            return;
+        }
         // 1379B waits separately for both switches, the position and the
         // heading. The second random choice is made after the first return.
         if (control_==Control::tv_off) return StartControl(Control::lamp_off,now,frame,rng);
@@ -241,7 +246,7 @@ void RoomActivityPhase::Advance(std::uint32_t now, const RoomActivityFrame& fram
         // deadline, in contrast, is relative to the actual return time.
         if (control_==Control::long_action && rest_sample_>=short_action_)
             return StartControl(Control::short_action,now,frame,rng);
-        return FinishRest(frame.mood,frame.mood_age);
+        return FinishRest(frame.mood,frame.mood_age,frame.scene);
     case State::pause:
         if (--current_.remaining_ticks) return;
         // 13856 -> 138A9 -> 8DEEA -> 8E067 restores the loop frame.
@@ -317,11 +322,12 @@ void RoomActivityPhase::PrepareControl(std::uint32_t now, const RoomActivityFram
         return RequestControl(154,0x8d85d);
     case Control::sleep_place:
     case Control::sleep_heading:
-        throw std::logic_error("Unexpected posture wait for a sleep movement");
+    case Control::promotion:
+        throw std::logic_error("Unexpected posture wait for a direct room command");
     case Control::lie_down:
         mood_write_=4;
         dream_=now+Between(5,10,rng); // 1363C, measured from the actual return
-        return FinishRest(4,0);
+        return FinishRest(4,0,f.scene);
     case Control::wake:
         mood_write_=3;
         SetSleepDeadline(now,rng);
@@ -381,14 +387,19 @@ void RoomActivityPhase::CheckRest(std::uint32_t now, const RoomActivityFrame& fr
         return StartControl(Control::short_action,now,frame,rng);
     }
 
-    FinishRest(mood,frame.mood_age);
+    FinishRest(mood,frame.mood_age,frame.scene);
 }
 
-void RoomActivityPhase::FinishRest(int mood, unsigned mood_age) {
+void RoomActivityPhase::FinishRest(int mood, unsigned mood_age, unsigned scene) {
     if ((mood == 1 || mood == 2) && mood_age > 600)
         mood_write_ = 0; // 1357E -> 2151(0)
-    // 13857's 5994 starts false. The cold introduction does not call
-    // 8BF19 (the writer in the separate event script).
+    // 13857 runs after 1357E. An outing leaves G5994 set until the first
+    // ordinary home turn. Clear it at dispatch, before waiting for the actor.
+    if (!scene && promotion_pending_) {
+        promotion_pending_=false;
+        control_=Control::promotion;
+        return RequestControl(288,0x1386d);
+    }
     state_ = State::select;
 }
 

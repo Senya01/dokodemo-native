@@ -152,8 +152,10 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_visitor_test.inc"
 #include "room_visitor_robo_test.inc"
 #include "room_record_stage_test.inc"
+#include "room_shiritori_cold_test.inc"
 #include "room_meeting_test.inc"
 #include "room_shiritori_cues_test.inc"
+#include "room_shiritori_rank_test.inc"
 void FirstActivityPhase() {
     using namespace dokodemo::gameplay;
     using State = RoomActivityPhase::State;
@@ -2138,6 +2140,7 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_midnight_contact_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==3 && std::string_view(argv[2])=="--shiritori-rank") return CheckShiritoriRank(argv[1]);
     if(argc==4 && std::string_view(argv[2])=="--shiritori-cues") {
         CheckShiritoriCues(argv[1],argv[3]);
         return 0;

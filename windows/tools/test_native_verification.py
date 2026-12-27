@@ -651,6 +651,36 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, receipt.replace(old, new, 1))
 
+    def test_shiritori_rank_and_cold_awards(self):
+        name = "game-shiritori-rank"
+        proof = ("Shiritori score pair 2/4 thresholds 6 models 6 reloads 6 away 1 cap 1000 "
+                 "repeat 6 rejected 3 retry 1 ASC288 5")
+        self.assertEqual(measurements(name, proof)["promotions"], 5)
+        for token in ("2/4", "thresholds", "models", "reloads", "away 1", "1000", "repeat 6", "retry", "ASC288"):
+            with self.assertRaises(ValueError):
+                measurements(name, proof.replace(token, "-"))
+        for name, start in (("game-peer-shiritori", 19), ("game-seam-links", 0)):
+            for moves in (5, 6):
+                tier = "0 model 202" if start else "-1 model -1"
+                rows = [f"Shiritori finished, result -1, {moves} accepted words",
+                        f"Shiritori cold side 1 accepted {moves} award {moves} points {start}->{start+moves} rank {tier}",
+                        f"Shiritori finished, result 1, {moves} accepted words",
+                        f"Shiritori cold side 2 accepted {moves} award {moves+2} points {start}->{start+moves+2} rank {tier}"]
+                if start:
+                    rows.extend(["Shiritori cold side 0 accepted 0 award 0 points 19->19 rank -1 model -1",
+                                 "Shiritori cancelled waiting and returned without marking words"])
+                    for i in range(1, 4):
+                        rows.extend(["Shiritori cold side 1 accepted 1 award 0 points 19->19 rank -1 model -1",
+                                     f"Shiritori rejected reply {i} and returned without marking words"])
+                sample = "\n".join(rows)
+                self.assertEqual(measurements(name, sample)["winning_points"], moves+2)
+                for bad in (rows[::-1], rows + rows[:1], *(rows[:n]+rows[n+1:] for n in range(len(rows)))):
+                    with self.assertRaises(ValueError):
+                        measurements(name, "\n".join(bad))
+                for token in ("points", f"award {moves+2}", "model", "result -1", "side 2"):
+                    with self.assertRaises(ValueError):
+                        measurements(name, sample.replace(token, "-", 1))
+
     def test_shiritori_cues_require_count_order_and_draw(self):
         name = "game-shiritori-cues"
         output = ("DOKODEMO_NULL_PCM_V1\nShiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "

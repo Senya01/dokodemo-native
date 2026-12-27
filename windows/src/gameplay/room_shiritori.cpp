@@ -1,5 +1,7 @@
 #include "room_shiritori.h"
+#include "room_exchange_save.h"
 #include "room_learned_word.h"
+#include "room_scene_models.h"
 #include "room_vocabulary.h"
 #include "recovered/game_primitives.h"
 #include <algorithm>
@@ -57,6 +59,19 @@ void RoomShiritori::Accept(Word word,bool local) {
     last_local_=local;
     turn_=!local;
     delay_=word_ticks;
+}
+
+bool RoomShiritori::CommitScore(RoomExchangeSave& progress, RoomSceneModels& models, std::uint32_t date) {
+    // 8CE9A snapshots the accepted count at elimination. In a pair this is
+    // also the survivor's final count. 8BCD8 adds 2 * (players - place).
+    // The local 30-word draw has no corresponding elimination in 8CC66.
+    if (score_committed_ || (state_!=ShiritoriState::won && state_!=ShiritoriState::lost)) return false;
+    auto next=progress.WithShiritoriAward(turns()+(state_==ShiritoriState::won ? 2u : 0u),date);
+    const bool promoted=next.rank()>progress.rank();
+    if (promoted) models.ReplaceShiritori(progress,next); // 8CFDB -> 8BE51 -> 3C45
+    progress=next; // 8D01F -> 8BF70 -> 8BE98
+    score_committed_=true;
+    return promoted;
 }
 
 ShiritoriState RoomShiritori::Poll(std::vector<RoomSound>& effects) {

@@ -11,6 +11,7 @@ public:
     const Row& item_row() const { return item_; }
     int points() const { return points_; }
     int rank() const;
+    RoomExchangeSave WithShiritoriAward(unsigned award, std::uint32_t bcd_date) const;
     void ClearModelHandle();
     void SetModelHandle(int handle);
     KscSaveValue ItemSaveTable() const;

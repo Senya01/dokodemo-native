@@ -34,8 +34,11 @@ int RoomSceneModels::Free() const {
     return -1;
 }
 
-int RoomSceneModels::LoadModel(const std::array<uint32_t,10>& row) {
-    const int slot = Free();
+int RoomSceneModels::LoadModel(const std::array<uint32_t,10>& row, int released) {
+    // 3405 frees the old display before 33D1 searches for the first free
+    // slot. Keep it intact until the replacement mesh has actually loaded.
+    const int free_slot = Free();
+    const int slot = released >= 0 && (free_slot < 0 || released < free_slot) ? released : free_slot;
     if (slot < 0) return -1;
     Model model;
     model.item = Value(row[0]);
@@ -47,7 +50,20 @@ int RoomSceneModels::LoadModel(const std::array<uint32_t,10>& row) {
     if (!model.mesh.Load(directory_ / (ModelName(model.item) + ".bin"), error))
         throw std::runtime_error(error);
     slots_[slot] = std::move(model);
+    if (released >= 0 && released != slot) slots_[released] = {};
     return slot;
+}
+
+void RoomSceneModels::ReplaceShiritori(const RoomExchangeSave& current, RoomExchangeSave& next) {
+    const auto& row = current.item_row();
+    if (!bound_ || row[0] == next.item_row()[0]) return; // 33D1 defers registration away from home.
+    const int previous = row[6] ? Value(row[6]) : -1;
+    if (previous >= 0) {
+        const auto& old = slots_.at(previous);
+        if (old.item != Value(row[0]) || old.inventory_slot >= 0)
+            throw std::runtime_error("Wrong room model for a Shiritori promotion");
+    }
+    next.SetModelHandle(LoadModel(next.item_row(), previous));
 }
 
 namespace {

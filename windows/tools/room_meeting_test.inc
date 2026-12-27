@@ -680,6 +680,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
             rows.at(163+index)=std::move(row);
         }
     }
+    if (words && !linked) shiritori_cold_checks::Seed(owners);
     if (!reuse) {
         saved.actor=owners.ToActorGraph();
         WriteRetailSlot(slot,install,BuildRetailUtilityRequest(saved.profile,saved.actor,saved.word_history));
@@ -870,6 +871,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         run.Save();
         const auto stored=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
         const auto after=RoomSaveOwners::FromActorGraph(stored.actor);
+        shiritori_cold_checks::Check(owners,after,side,exchanges,played.size(),calendar);
         const auto& dictionary=after.dictionary.children.front().children;
         for (unsigned index=0;index<learned.size();++index) {
             const auto& fields=dictionary.at(163+index).children.front().children;

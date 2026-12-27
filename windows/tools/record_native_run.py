@@ -2115,6 +2115,35 @@ def measurements(name, output):
                 "protected_menus": 5, "sorted_removals": 5, "erased_rows": 15, "erased_links": 75,
                 "erased_questions": 45, "erased_round_trips": 15,
                 "registration_steps": 275, "id_refusals": 25, "card_round_trips": 25}
+    if name == "game-shiritori-rank":
+        require(output.strip() == "Shiritori score pair 2/4 thresholds 6 models 6 reloads 6 away 1 cap 1000 "
+                "repeat 6 rejected 3 retry 1 ASC288 5", "Incomplete rank, mesh or actor checks")
+        return {"thresholds": 6, "models": 6, "rank_loads": 6, "rank_limit": 1000,
+                "away_awards": 1, "promotions": 5, "invalid_inputs": 3, "mesh_retries": 1}
+    if name in ("game-peer-shiritori", "game-seam-links"):
+        paired = name == "game-peer-shiritori"
+        rows = [s for s in output.splitlines() if s.startswith(("Shiritori cold ", "Shiritori finished,"))]
+        require(len(rows) == (8 if paired else 4), "Missing independent scores or abort checks")
+        match = re.fullmatch(r"Shiritori finished, result -1, ([56]) accepted words", rows[0])
+        require(match, "Missing first participant's word count")
+        moves = int(match[1])
+        start = 19 if paired else 0
+        tier = "rank 0 model 202" if paired else "rank -1 model -1"
+        expected = []
+        for side, result in ((1, -1), (2, 1)):
+            award = moves + (2 if side == 2 else 0)
+            expected += [f"Shiritori finished, result {result}, {moves} accepted words",
+                         f"Shiritori cold side {side} accepted {moves} award {award} points {start}->{start+award} {tier}"]
+        if paired:
+            expected += ["Shiritori cold side 0 accepted 0 award 0 points 19->19 rank -1 model -1"]
+            expected += ["Shiritori cold side 1 accepted 1 award 0 points 19->19 rank -1 model -1"] * 3
+            require([s for s in output.splitlines() if s.startswith("Shiritori rejected reply ")] ==
+                    [f"Shiritori rejected reply {k} and returned without marking words" for k in (1, 2, 3)] and
+                    output.splitlines().count("Shiritori cancelled waiting and returned without marking words") == 1,
+                    "Missing a cancelled or rejected turn")
+        require(rows == expected, "Both cold scores must match the game result and the starting tier")
+        return {"accepted_words": moves, "winning_points": moves + 2, "other_points": moves,
+                "scored_slots": 2, "cold_awards": 2 if paired else 0, "no_award_cases": 4 if paired else 0}
     if name == "game-shiritori-cues":
         require(output.strip() == "DOKODEMO_NULL_PCM_V1\nShiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
                 "two 30-word draws, five invalid replies, pass retries, disconnect, null SE",

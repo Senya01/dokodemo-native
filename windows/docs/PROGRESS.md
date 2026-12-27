@@ -1477,3 +1477,24 @@ toggle. The original newly adopted Toro has no previous resident and
 keeps the same view. The two replacement rooms use Toro and Robo. Their
 System saves remain byte-identical throughout the camera checks. This
 tests the controller mask. It makes no claim about physical controllers.
+
+## Shiritori points and trophies
+
+A completed two-player word chain awards both players the number of
+accepted words. The winner also receives two points. The room applies
+the result once, after the peer confirms the outcome. Disconnect,
+cancellation and rejected moves leave the previous rank unchanged.
+Tests include a refused acknowledgement, pending transmission and a
+failed model load followed by a retry.
+
+The award owner clamps at 1,000. The six thresholds are 20, 50, 100,
+250, 500 and 1,000. Tests check the rank row, date, mesh and placement
+for models 202 through 197, including a deferred attachment away from
+home. All five companions start action 288 once on promotion and return
+to ordinary activity. Two private loopback players start at 19 points.
+They cross the first threshold, save through System and read back their
+own trophy fields. The linked route keeps its actual starting points.
+
+The Windows exchange commits the rank and score together. Intermediate
+multiplayer reports, learning from an opponent, and original timing
+between the two writes remain outside the check.

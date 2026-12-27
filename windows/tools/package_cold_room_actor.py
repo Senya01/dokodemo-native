@@ -94,6 +94,15 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             commands = [global_word(pair+i) for i in range(3)]
             require(commands == [0x90000002, 0x200000a8, 0x200000ab], "Unknown timed action alternatives")
             requests.update((script[long_pc+1], commands[1] & 0x0fffffff, commands[2] & 0x0fffffff))
+            # 13857 consumes the Shiritori promotion flag before the usual
+            # activity selector. This ASC is absent from the random table.
+            promotion = long_pc + 0x6c
+            require(at(promotion-7, "94") and at(promotion-4, "11") and at(promotion, "81 20 01")
+                    and script[promotion+3:promotion+8] == script[walk+3:walk+8]
+                    and at(promotion+8, "95") and at(promotion+11, "86 51 8b 23 00")
+                    and script[promotion-6:promotion-4] == script[promotion+9:promotion+11],
+                    "Unknown Shiritori promotion command")
+            requests.add(struct.unpack_from("<H", script, promotion+1)[0])
             # 137A7 and 137B9 draw separately, waiting for the first ASC
             # before consuming the second draw. Use each companion's own globals.
             for site, count, first in ((long_pc-0x57, 5, 157), (long_pc-0x45, 8, 178)):
