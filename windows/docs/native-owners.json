@@ -296,6 +296,17 @@
     "metric": "gift_game_37",
     "minimum": 6
   },
+  "GAME38": {
+    "title": "Open the visitor list",
+    "scope": "All five companions enter the recipient picker and select a contact. The same owner opens the picker again after restoring two outstanding questions.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "visitor_notebook_open_=true;",
+    "test": "game-room-talk-state",
+    "program": "room-talk-state-tests.exe",
+    "metric": "question_pickers",
+    "minimum": 10
+  },
   "GAME39": {
     "title": "Normalize word readings",
     "scope": "The editor runs the recovered converter before registration and filters the secondary reading when needed. The test covers kana, full-width letters and digits, marks and the registration arguments.",
