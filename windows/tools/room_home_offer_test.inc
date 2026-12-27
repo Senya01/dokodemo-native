@@ -175,10 +175,15 @@ void CheckHomeOffers(const gameplay::RoomTalkState& room, const gameplay::ColdRo
     for(unsigned mode:{0u,1u}) for(unsigned branch=0;branch<3;++branch) {
         auto talk=room;
         recovered::RngNativeOwner rng;
+        const auto visits=talk_sweep::Track(talk);
         rng.ApplyInitializerTimeT32(0,2,"component first outing invitation");
         const auto id=talk.SelectHomeInvitation(mode,0,rng);
         auto body=actor;
         const auto [answers,editors,row,arrived,last]=DriveHomeOffer(talk,body,font,rng,id,branch,species);
+        std::cout<<"Trip dispatch actor "<<species<<" mode "<<mode<<" branch "<<branch<<" services";
+        for(unsigned n=0;n<visits->services.size();++n)
+            if(visits->services[n]) std::cout<<' '<<n;
+        std::cout<<'\n';
         std::cout<<"Offer actor "<<species<<" mode "<<mode<<" branch "<<branch<<" destination "<<id
                  <<" answers "<<answers<<" editors "<<editors<<" visited "<<arrived<<" word "<<row<<std::endl;
     }

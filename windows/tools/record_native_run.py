@@ -515,7 +515,7 @@ def offer_measurements(name, output):
     start, scene, entry = ((12, 17, 100), (19, 4, 21), (3, 9, 51), (16, 4, 20), (11, 19, 112))[actor]
     # The fixture has a fixed save, clock and draw stream. No text from either
     # the invitation or the displayed choices goes into the public proof.
-    prefixes = ("Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
+    prefixes = ("Trip dispatch ", "Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
                 "Offer save actor ", "Restored invite actor ", "Invitation list actor ",
                 "Visible trip panels actor ", "Visible repeat panels actor ",
                 "Return visit actor ", "Evening actor ", "Planned visit actor ", "Verified actor ",
@@ -562,9 +562,18 @@ def offer_measurements(name, output):
                 "departures": len(durations), "covered_frames": sum(durations)}
 
     first = []
+    calls = {}
     for mode in range(2):
         for branch in range(3):
             entered = int(branch == 2)
+            # Toro dispatches GAME12 here. The other four room controllers
+            # consume the destination at NamedOutingStage::enter.
+            route = ("6 7 12 " if actor == 0 else "6 7 ") + "21 22 28 36 40"
+            dispatch = take(rf"Trip dispatch actor {actor} mode {mode} branch {branch} services ([0-9 ]+)")
+            require(dispatch[1] == (route if entered else "22"), f"Unexpected trip services in {name}")
+            for service in dispatch[1].split():
+                key = "invitation_game_" + service
+                calls[key] = calls.get(key, 0) + 1
             result = take(rf"Offer actor {actor} mode {mode} branch {branch} destination ([1-9]\d*) "
                           rf"answers ([1-9]\d*) editors {int(branch > 0)} visited {entered} word {163*entered}")
             place = int(result[1])
@@ -581,7 +590,7 @@ def offer_measurements(name, output):
     answers, manual, count, frames, _ = accepted_visit(take, name, actor, start, scene, entry)
     take(f"Actor {actor} home offers verified with cancellation, acceptance and a cold return visit")
     require(not lines, f"Repeated home invitation event for {name}")
-    return {"dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
+    return {**calls, "dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
             "new_scene": scene, "invitation_descriptor": entry, "answers": answers,
             "manual_descriptor": manual, "cold_revisits": 1, "menu_places": count, "visible_lines": 6,
             "departures": len(frames), "covered_frames": sum(frames)}

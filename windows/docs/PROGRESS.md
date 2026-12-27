@@ -1823,3 +1823,7 @@ expectation and refer to IDs actually indexed in that actor's script.
 Counts describe execution in this set of conversations. Other commands run
 in the intro, outings, the editor, meetings, departures and native room
 controllers. Observing an opcode does not establish all operand cases.
+
+## Invitation dispatch
+
+All five companions exercised two home invitations each, with refusal, input cancellation and acceptance. All 30 cases dispatched GAME22. The ten acceptances also dispatched GAME6, 7, 21, 28, 36 and 40. Only the two accepted Toro invitations used GAME12 here. The other four companions entered the destination through their own controller.

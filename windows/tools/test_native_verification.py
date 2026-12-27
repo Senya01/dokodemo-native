@@ -2068,6 +2068,7 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
 
     def test_invitations_bind_both_pools_cancellation_and_the_return_visit(self):
         lines = [
+            f"Trip dispatch actor 2 mode {mode} branch {b} services {'6 7 21 22 28 36 40' if b==2 else '22'}\n"
             f"Offer actor 2 mode {mode} branch {b} destination {13 if mode else 1} "
             f"answers {6 if b==2 else 1} editors {int(b>0)} visited {int(b==2)} word {163 if b==2 else 0}"
             for mode in range(2) for b in range(3)]
@@ -2090,6 +2091,13 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
         self.assertEqual((result["new_scene"], result["cold_revisits"]), (9, 1))
         self.assertEqual(result["visible_lines"], 6)
         self.assertEqual((result["departures"], result["covered_frames"]), (2, 94))
+        self.assertEqual(result["invitation_game_6"], 2)
+        self.assertEqual(result["invitation_game_22"], 6)
+        self.assertNotIn("invitation_game_12", result)
+        for before, after in (("6 7 21", "6 7 12 21"), ("6 7 21", "7 21"), ("services 22", "services 7 22"),
+                              ("28 36 40", "28 40"), ("36 40", "36 36 40"), ("Trip dispatch", "Omitted")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         self.assertNotIn("4142", str(result))
         for before, after in (("destination 13", "destination 1"), ("branch 2", "branch 1"),
                               ("walk 60", "walk 65"), ("wipe 40", "wipe 0"), (" covered 48", ""),
