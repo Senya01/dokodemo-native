@@ -21,6 +21,17 @@
     "metric": "busy_polls",
     "minimum": 68
   },
+  "GAME6": {
+    "title": "Uncover the new scene",
+    "scope": "Both accepted Toro invitations reach GAME6. The test only allows the screen to reopen after the destination adopts the new scene.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "outing_wipe_=service.data==6;",
+    "test": "game-toro-home-offers",
+    "program": "room-talk-state-tests.exe",
+    "metric": "invitation_game_6",
+    "minimum": 2
+  },
   "GAME10": {
     "title": "Read word memo rows",
     "scope": "The memo reads only the 600 word slots. After each restored card registration the test scans all 13 tabs and rejects any friend row in the word list.",
