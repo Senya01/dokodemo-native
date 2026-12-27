@@ -1275,7 +1275,7 @@ class JournalTests(unittest.TestCase):
                 ((0, 0x30), (2, -1), (6, 0x31), (7, 0x30), (12, 0x31))]
         logs, results = {}, {}
         cases = list(route_tests("toro"))
-        self.assertEqual(sorted(case[2] for case in cases), list(range(25, 36)))
+        self.assertEqual(sorted(case[2] for case in cases), list(range(25, 37)))
         for group, name, profile, programs, script in cases:
             # One shared instruction, plus different replies on two visits.
             tail = {25: "00000631", 27: "00000730", 31: "00000c31"}.get(profile, "")
@@ -1308,6 +1308,19 @@ class JournalTests(unittest.TestCase):
             join_procedures([3074, 2], 4, 3, 0, 0, 0, [0, 0], masks)
         with self.assertRaises(ValueError):
             procedure_states(packed[:-1], 8)
+        from native_verification import route_observations
+        rumor = "game-toro-rumors"
+        older = {name: result for name, result in results.items()
+                 if result["observations"]["route_profile"] < 36}
+        self.assertEqual(len(list(route_observations(older, "toro", decisions=False))), 11)
+        with self.assertRaises(ValueError):
+            list(route_observations(older, "toro"))
+        self.assertEqual(results[rumor]["programs"],
+                         ["post-profile-tests.exe", "room-talk-state-tests.exe", "room-contact-tests.exe"])
+        self.assertEqual(results[rumor]["scripts"], ["test_room_rumors.py"])
+        self.assertEqual(results[rumor]["observations"]["route_profile"], 36)
+        with self.assertRaises(ValueError):
+            route_map(results, {**logs, rumor: logs["game-toro-invitation-answers"]}, "Toro", 0, 4, 3)
         bad = "game-toro-home-offers"
         for fields in ({"programs": ["room-talk-state-tests.exe"]}, {"state": "failed"},
                        {"scripts": ["test_room_text.py"]}):

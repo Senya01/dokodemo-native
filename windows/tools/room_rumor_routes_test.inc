@@ -1,7 +1,7 @@
 // Consume a pair from the actual three-slot owner. The middle slot is
 // incomplete so the second eligible index must resolve to physical slot 2.
 void CheckRumors(const gameplay::RoomTalkState& base, const gameplay::ColdRoomActor& initial,
-                 const recovered::PackageView& font, unsigned actor) {
+                 const recovered::PackageView& font, unsigned actor,std::vector<unsigned short>& seen) {
     using namespace gameplay;
     struct Site { unsigned entry, last[6]; };
     static constexpr Site sites[]{
@@ -34,6 +34,7 @@ void CheckRumors(const gameplay::RoomTalkState& base, const gameplay::ColdRoomAc
     for(unsigned variant=0;variant<2;++variant) for(unsigned reply=0;reply<6;++reply)
     for(unsigned answers=0;answers<4;++answers) {
         auto talk=base;
+        const auto trace=talk_sweep::Track(talk,true);
         auto body=initial;
         Check(talk.rumors().Remember(first) && talk.rumors().Remember(partial) &&
               talk.rumors().Remember(second) && talk.rumors().candidates()==2,"Wrong initial rumor table");
@@ -102,6 +103,7 @@ void CheckRumors(const gameplay::RoomTalkState& base, const gameplay::ColdRoomAc
         restored.RestoreSaveTable(exported);
         Check(restored.candidates()==1 && restored.Take(0)==other && !restored.candidates(),
               "Lost the remaining complete pair during export");
+        RecordProgram(seen,*trace);
         ++paths;
     }
     std::cout<<"Actor "<<actor<<" rumors "<<std::hex<<site.entry<<std::dec<<" paths "<<paths

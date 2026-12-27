@@ -1946,7 +1946,7 @@ A previously opened location can have several descriptors. On the entries for th
 
 In **Companion programs**, choose Guests, Trips, Lessons or Invitations and sleep. Each view filters the procedures by the checks that reached them. The colors count commands across all groups that reached the selected procedure. The detail line lists those groups. Each position counts once per companion even if a loop, replay or another group executes it again.
 
-These four groups cover 55 tests, eleven for each companion. The runner includes guest interviews and a guest teaching a word, earned destinations and manual trips, period changes, lessons and corrected readings, vocabulary capacity, invitations and sleep. It records the actual command position before dispatch. A guest who declines or cancels an action can still execute commands. Only the resident program contributes to this map. The registered child scripts have their own address spaces.
+These four groups cover 60 tests, twelve for each companion. The runner includes guest interviews and a guest teaching a word, earned destinations and manual trips, period changes, lessons and corrected readings, vocabulary capacity, invitations, sleep and room rumors. It records the actual command position before dispatch. A guest who declines or cancels an action can still execute commands. Only the resident program contributes to this map. The registered child scripts have their own address spaces.
 
 The local wrapper checks each recorded position and operation against the original script. The report checks which program and scenario produced it, rejects repeated or foreign traces and joins it to the procedure boundaries. A complete tile can combine different answers. It does not show that every sequence of answers or every game mode was tested.
 
@@ -2023,3 +2023,7 @@ Two player profiles exercise 204 completed invitations, including ten runs with 
 A Robo room with a card from another Robo now loads the six story procedures selected by the bulletin. The package builder collects the procedure table, text options and word filters from the local game. The Windows loader checks the selector size and targets. Rebuild the local game media to refresh the room events and Robo vocabulary together.
 
 The scheduled event test receives a card using the ordinary card code. It checks the player and companion fields in each report, both date labels, three closing reactions and each of the nine phrase choices where applicable. A card for a different companion and a removed card exercise the fallback. The check completes 246 guest stories and two fallbacks. It controls the draws and uses local cards without a network connection.
+
+## Rumors on the procedure map
+
+The Replies layer includes the dispatches in 2,112 completed conversations about a rumor. Its five tests check every response, consume the eligible pair and verify the cold fallback after copying the save. Only the completed conversation traces contribute. An incomplete pair with no response and the separate cold-room checks carry no command credit. The reader still accepts earlier maps that predate the decision grid.

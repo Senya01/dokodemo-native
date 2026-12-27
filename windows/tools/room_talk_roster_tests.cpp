@@ -40,8 +40,6 @@ void CheckReadingRoutes(gameplay::RoomTalkState&, const gameplay::ColdRoomActor&
 namespace {
 void Check(bool ok,const char* why) { if (!ok) throw std::runtime_error(why); }
 
-#include "room_rumor_routes_test.inc"
-
 using Answers=std::vector<unsigned>;
 enum class Draws { first, zero, seeded };
 
@@ -57,6 +55,8 @@ void RecordProgram(std::vector<unsigned short>& sites,const gameplay::RoomScript
         slot|=static_cast<unsigned short>(value|(outcome<<9));
     }
 }
+
+#include "room_rumor_routes_test.inc"
 
 struct Counts {
     std::vector<unsigned short> commands_seen;
@@ -1097,7 +1097,10 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckPlaceVisits(font,species,tracked);
         CheckHomeOffers(base,base_actor,font,species,seen);
     });
-    if(mode=="rumors") return CheckRumors(base,base_actor,font,species);
+    if(mode=="rumors") {
+        CheckRumors(base,base_actor,font,species,seen);
+        return roster_sweep::WriteCommands(seen,species,Route::rumors);
+    }
     if(mode=="meetings") return CheckCompanionExchange(dir,font,species,base,base_actor);
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);

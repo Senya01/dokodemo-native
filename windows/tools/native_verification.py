@@ -147,7 +147,7 @@ ROUTE_PROFILES = (
     (("earned-trips", 26), ("trip-series", 27), ("familiar-trips", 28),
      ("travel-periods", 29), ("home-offers", 35)),
     (("lesson-categories", 32), ("reading-confirmation", 33), ("vocabulary-capacity", 34)),
-    (("invitation-answers", 30), ("sleep-replies", 31)),
+    (("invitation-answers", 30), ("sleep-replies", 31), ("rumors", 36)),
 )
 
 
@@ -156,16 +156,19 @@ def route_tests(actor):
         for suffix, profile in routes:
             programs = ["room-talk-state-tests.exe"]
             script = "test_room_text.py"
-            if suffix == "home-offers":
+            if suffix in ("home-offers", "rumors"):
                 programs.insert(0, "post-profile-tests.exe")
                 if actor == "toro":
                     programs.append("room-contact-tests.exe")
-                script = "test_room_home_offers.py"
+                script = "test_room_home_offers.py" if suffix == "home-offers" else "test_room_rumors.py"
             yield group, f"game-{actor}-{suffix}", profile, programs, script
 
 
-def route_observations(tests, actor):
+def route_observations(tests, actor, *, decisions=True):
     for group, name, profile, programs, script in route_tests(actor):
+        # The previous eight-digit map predates profiles 36 and above.
+        if profile >= 36 and not decisions:
+            continue
         t = tests.get(name, {})
         require(t.get("state") == "passed" and t.get("programs") == programs and t.get("scripts") == [script],
                 f"Unexpected or missing route test {name}")
@@ -266,7 +269,7 @@ def program_summary(tests, maps):
         if digits >= 8:
             combined = [0] * len(ROUTE_PROFILES)
             added = [0] * len(ROUTE_PROFILES)
-            for n, label, profile, obs in route_observations(tests, name):
+            for n, label, profile, obs in route_observations(tests, name, decisions=has_decisions):
                 hits, gain = obs.get("route_commands"), obs.get("additional_commands")
                 require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
