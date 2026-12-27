@@ -363,8 +363,8 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
     }
 }
 
-void Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,const Actor& body,
-            const gameplay::RoomFallbackList& roster,std::string_view suffix) {
+Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,const Actor& body,
+            const gameplay::RoomFallbackList& roster,std::string_view suffix,bool taught=false) {
     unsigned first=0,limit=roster.CandidateCount();
     if (!suffix.empty()) {
         Check(suffix.front()==':' && suffix.size()>1 && suffix.size()<=5 &&
@@ -395,7 +395,7 @@ void Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,c
         {{466,978},{84,383},{131,782},{0,0}},
     };
     constexpr const char* names[]{"ask","random","phrase","call"};
-    std::cout<<"roster_sweep actor="<<actor<<" first="<<first<<" roots="<<roots.size()<<" paths="<<counts.trials
+    std::cout<<(taught?"taught_sweep actor=":"roster_sweep actor=")<<actor<<" first="<<first<<" roots="<<roots.size()<<" paths="<<counts.trials
              <<" direct="<<counts.direct<<" retry="<<counts.retried<<" retry_steps="<<counts.retry_steps
              <<" refused="<<counts.refused<<" recovered="<<counts.recovered
              <<" handlers="<<counts.recovered_sites.size()
@@ -429,7 +429,7 @@ void Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,c
               "Both first writes after the Usagi timeout must hit the protected transfer");
     if (suffix.empty()) Check(counts.menus && counts.labels && counts.draws && counts.messages.size() &&
                               counts.commands.size(),"Empty branch evidence");
-    if (suffix.empty()) {
+    if (suffix.empty() && !taught) {
         using talk_sweep::DispatchIds;
         const auto& v=counts.direct_visits;
         Check(counts.direct && v.opcodes[0x8b] && v.builtins.any(),"Missing direct dispatch visits");
@@ -437,5 +437,24 @@ void Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,c
                  <<" opcodes="<<DispatchIds(v.opcodes)<<" builtins="<<DispatchIds(v.builtins)
                  <<" services="<<DispatchIds(v.services)<<std::endl;
     }
+
+    return counts;
+}
+
+// Count an instruction only once across the two profiles. Each pair is
+// (script resume PC, response). The caller keeps each companion independent.
+void Compare(const Counts& fresh,const Counts& taught,unsigned actor) {
+    constexpr const char* names[]{"ask","random","phrase","call"};
+    const auto report=[](const char* family,const char* unit,const auto& first,const auto& next) {
+        const auto both=std::count_if(first.begin(),first.end(),[&](const auto& k){return next.count(k);});
+        const auto shared=static_cast<std::size_t>(both);
+        std::cout<<' '<<family<<'_'<<unit<<'='<<first.size()-shared<<'/'<<shared<<'/'<<next.size()-shared;
+    };
+    std::cout<<"room_overlap actor="<<actor<<" order=initial/both/learned";
+    for(unsigned k=0;k<4;++k) {
+        report(names[k],"sites",fresh.sites[k],taught.sites[k]);
+        report(names[k],"edges",fresh.choices[k],taught.choices[k]);
+    }
+    std::cout<<std::endl;
 }
 } // namespace roster_sweep

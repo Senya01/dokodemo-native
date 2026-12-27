@@ -653,7 +653,39 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");
     if(mode=="history") return roster_history::Verify(dir,font,species,base,base_actor,roster);
-    if(mode.substr(0,5)=="sweep") return roster_sweep::Verify(font,species,base,base_actor,roster,mode.substr(5));
+    if(mode=="sweep") {
+        const auto initial=roster_sweep::Verify(font,species,base,base_actor,roster,{});
+        // Use the ordinary lesson controller for all eighteen categories. Choice
+        // nineteen is the restart action, already exercised by the lesson test.
+        auto talk=base;
+        auto body=base_actor;
+        constexpr int classes[]{1,4,8,8,2,32,64,128,512,1024,2048,4096,8192,8192,16384,32768,65536,131072};
+        constexpr int details[]{18,6,4,26,2,18,32,2,2,4,2,10,2,8,0,24,0,0};
+        unsigned questions=0;
+        for(unsigned n=0;n<std::size(classes);++n) {
+            questions+=capacity_test::Lesson(talk,body,font,n,163+n,false,n+1);
+            const auto& words=talk.vocabulary();
+            if(words.FieldInt(163+n,7)!=classes[n] || words.FieldInt(163+n,8)!=details[n]) {
+                std::cerr<<"Lesson class "<<n+1<<" fields "<<words.FieldInt(163+n,7)
+                         <<" "<<words.FieldInt(163+n,8)<<std::endl;
+                throw std::runtime_error("Mismatched taught class");
+            }
+        }
+        const auto snapshot=[&] {
+            return gameplay::EncodeKscSaveGraph(talk.vocabulary().DictionarySaveTable().children.at(0));
+        };
+        const auto prior=snapshot();
+        std::cout<<"Warm roster actor "<<species<<" lessons "<<std::size(classes)<<" questions "<<questions
+                 <<" first 163 last 180"<<std::endl;
+        const auto learned=roster_sweep::Verify(font,species,talk,body,roster,{},true);
+        Check(prior==snapshot(),"Replaying a contact changed the starting dictionary");
+        roster_sweep::Compare(initial,learned,species);
+        return;
+    }
+    if(mode.substr(0,5)=="sweep") {
+        roster_sweep::Verify(font,species,base,base_actor,roster,mode.substr(5));
+        return;
+    }
     if(mode=="branches") return vm_branches::Verify(dir,font,species,base,base_actor,roster);
     if(mode=="situations") return vm_situations::Verify(dir,font,species,base,base_actor,roster,initialize);
     const bool catalog=mode=="catalog";

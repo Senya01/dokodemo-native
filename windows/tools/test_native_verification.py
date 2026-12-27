@@ -2717,18 +2717,40 @@ class DialogueTests(unittest.TestCase):
                     "148,149,152,153,177,178,179,180,184,185,192,193,194,195,196,197,200,201,208,209,"
                     "210,212,224,225,226,227,240,244,245,246 builtins=4,9,10,12,17,33,34,35,83,99,240 "
                     "services=21,22")
+        learned = ("\nWarm roster actor 2 lessons 18 questions 82 first 163 last 180"
+                   "\ntaught_sweep actor=2 first=0 roots=490 paths=35339 direct=35337 retry=0 retry_steps=0"
+                   " refused=0 recovered=2 handlers=2 suffix_nil=0 suffix_preset=0 suffix_editor=0 menus=1350"
+                   " labels=4417 timeout=1350 submitted=151 cancelled=151 draws=30919 lookups=2972"
+                   " sampled_out=0 wide_sites=255 wide_values=23108 max_bound=401 targets=0 messages=3657"
+                   " commands=64 planned=39960 unstarted=0 unreached=0 errors=0 ask_sites=454/512"
+                   " ask_edges=999/1119 random_sites=147/167 random_edges=481/565 phrase_sites=214/256"
+                   " phrase_edges=1182/1428 call_sites=0/0 call_edges=0/0"
+                   "\nroom_overlap actor=2 order=initial/both/learned ask_sites=0/348/106 ask_edges=0/775/224"
+                   " random_sites=0/123/24 random_edges=0/382/99 phrase_sites=0/162/52 phrase_edges=0/873/309"
+                   " call_sites=0/0/0 call_edges=0/0/0")
         for bad in ("", dispatch + "\n" + dispatch, dispatch.replace("16,17", "17,16"),
                     dispatch.replace("80,81", "188,81"), dispatch.replace("=2 ", "=4 "),
                     dispatch.replace("43807", "43809"), dispatch.replace("21,22", "21,22,23"),
                     dispatch.replace("4,9,10", "4,4,10")):
             with self.assertRaises(ValueError):
-                measurements(name, log + "\n" + bad)
-        log += "\n" + dispatch
+                measurements(name, log + "\n" + bad + learned)
+        log += "\n" + dispatch + learned
         counts = measurements(name, log)
         self.assertEqual((counts["distinct_opcodes"], counts["distinct_builtins"],
                           counts["distinct_game_services"]), (64, 11, 2))
         self.assertEqual(counts["visited_opcodes_80"], 1)
         self.assertNotIn("visited_game_services_23", counts)
+        self.assertEqual((counts["preparation_lessons"], counts["preparation_answers"],
+                          counts["after_lessons_direct"], counts["after_lessons_recovered"]),
+                         (18, 82, 35337, 2))
+        self.assertEqual((counts["after_lessons_ask_sites"], counts["shared_ask_sites"],
+                          counts["combined_ask_sites"], counts["combined_ask_edges"]), (454, 348, 454, 999))
+        self.reject_changes(name, log, (learned, ""), (learned, learned + learned),
+                            ("18 questions 82", "18 questions 81"), ("last 180", "last 179"),
+                            ("first 163", "first 164"), ("taught_sweep actor=2", "taught_sweep actor=1"),
+                            ("direct=35337", "direct=35339"), ("0/348/106", "1/347/107"),
+                            ("0/775/224", "0/775/225"), ("0/873/309", "0/873/0"),
+                            ("0/382/99", "99/382/0"))
         self.assertEqual((counts["direct"], counts["recovered"], counts["ask_sites"],
                           counts["ask_sites_total"]), (43807, 2, 348, 512))
         self.reject_changes(name, log, ("direct=43807", "direct=43809"), ("handlers=2", "handlers=1"),

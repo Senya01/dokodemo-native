@@ -15,8 +15,9 @@ std::string Word(unsigned index) {
     return text;
 }
 
-void Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
-            const recovered::PackageView& font,unsigned index,unsigned expected,bool cancel=false) {
+unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+            const recovered::PackageView& font,unsigned index,unsigned expected,bool cancel=false,
+            unsigned category=0) {
     const auto reading=Word(index);
     const auto name=std::string("\x96\xbc")+reading.substr(2);
     Check(talk.BeginTeaching(),"Could not start the next lesson");
@@ -45,7 +46,7 @@ void Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
         unsigned buttons=0;
         if(talk.answer_interactive() && !answered && !previous) {
             if(!questions) Check(talk.answer_options().size()==19,"No lesson menu");
-            const auto option=questions ? 0u : 16u;
+            const auto option=questions ? 0u : category ? category-1 : 16u;
             if(talk.answer_cursor()==option) {
                 ++questions;
                 answered=true;
@@ -63,12 +64,14 @@ void Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
           "Capacity lesson did not return");
     if(cancel) {
         Check(questions==0,"Unexpected question after cancellation");
-        return;
+        return 0;
     }
     const auto id=talk.learned_word_row();
     const auto& v=talk.vocabulary();
-    Check(questions==(index?3u:5u) && id && *id==expected && v.FieldText(*id,1)==name &&
-          v.FieldText(*id,2)==reading && v.FieldInt(*id,7)==65536,"Missing capacity word or return");
+    Check(questions && id && *id==expected && v.FieldText(*id,1)==name &&
+          v.FieldText(*id,2)==reading,"Missing capacity word or return");
+    if(!category) Check(questions==(index?3u:5u) && v.FieldInt(*id,7)==65536,"Missing capacity lesson type");
+    return questions;
 }
 }
 

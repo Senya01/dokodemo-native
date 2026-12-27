@@ -1991,12 +1991,29 @@ def history_measurements(output):
     return dict(counts, companions=len(expected), controlled_questions=3 * len(expected))
 
 
-def sweep_measurements(name, output):
-    match = re.fullmatch(r"game-([a-z]+)-roster-sweep", name)
-    require(match and match[1] in TALK_ACTORS, f"Unknown sweep {name}")
-    actor = TALK_ACTORS.index(match[1])
+# Repeat the sweep after 18 independent free lessons for each actor.
+# Field order follows SWEEP_COUNTS. For each family below, keep the
+# learned and common counts separately for sites, then choice edges.
+TAUGHT_COUNTS = (
+    (96218, 318, 0, 3734, 11192, 298, 84254, 7466, 793, 72206, 101, 9, 6511, 49),
+    (79349, 144, 0, 2500, 7503, 278, 73848, 2962, 395, 55897, 20001, 3, 3419, 46),
+    (35339, 0, 2, 1350, 4417, 151, 30919, 2972, 255, 23108, 401, 0, 3657, 64),
+    (29565, 31, 0, 1350, 4282, 163, 25771, 3033, 206, 13973, 501, 0, 4958, 43),
+    (42228, 270, 0, 1011, 2913, 161, 39250, 3162, 150, 22588, 10001, 0, 4555, 54),
+)
+
+TAUGHT_SITES = (
+    ((1040, 635, 2100, 1288), (12, 9, 112, 101), (107, 66, 526, 329), (26, 14, 78, 42)),
+    ((368, 340, 840, 778), (168, 165, 649, 638), (495, 470, 3969, 3768), (0, 0, 0, 0)),
+    ((454, 348, 999, 775), (147, 123, 481, 382), (214, 162, 1182, 873), (0, 0, 0, 0)),
+    ((342, 322, 733, 692), (61, 59, 307, 302), (8, 6, 52, 36), (0, 0, 0, 0)),
+    ((431, 415, 907, 874), (78, 77, 357, 354), (109, 97, 650, 579), (0, 0, 0, 0)),
+)
+
+
+def sweep_line(actor, sweep, direct_sites, label):
     (paths, retry, recovered, menus, labels, editors, draws, lookups, wide_sites, wide_values,
-     max_bound, targets, messages, commands) = SWEEP_COUNTS[actor]
+     max_bound, targets, messages, commands) = sweep
     suffix = int(actor == 1)
     result = dict(roots=FIRST_ROSTER[actor][0], paths=paths, direct=paths - retry - recovered,
                   retry=retry, retry_steps=retry, refused=0, recovered=recovered, handlers=recovered,
@@ -2006,17 +2023,45 @@ def sweep_measurements(name, output):
                   wide_values=wide_values, max_bound=max_bound, targets=targets,
                   messages=messages, commands=commands, planned=labels + menus + 2 * editors + draws + lookups,
                   unstarted=0, unreached=0, errors=0)
-    expected = [f"roster_sweep actor={actor} first=0", *(f"{k}={v}" for k, v in result.items())]
-    for key, counts in zip(("ask", "random", "phrase", "call"), SWEEP_DIRECT[actor]):
+    expected = [f"{label} actor={actor} first=0", *(f"{k}={v}" for k, v in result.items())]
+    for key, counts in zip(("ask", "random", "phrase", "call"), direct_sites):
         for kind, reached, total in (("sites", *counts[:2]), ("edges", *counts[2:])):
             metric = f"{key}_{kind}"
             expected.append(f"{metric}={reached}/{total}")
             result[metric] = reached
             result[metric + "_total"] = total
-    rows = [s for s in output.splitlines() if s.startswith(("roster_sweep", "roster_failure"))]
-    require(rows == [" ".join(expected)], f"Missing or incomplete conversation sweep in {name}")
+    return " ".join(expected), result
+
+
+def sweep_measurements(name, output):
+    match = re.fullmatch(r"game-([a-z]+)-roster-sweep", name)
+    require(match and match[1] in TALK_ACTORS, f"Unknown sweep {name}")
+    actor = TALK_ACTORS.index(match[1])
+    first, result = sweep_line(actor, SWEEP_COUNTS[actor], SWEEP_DIRECT[actor], "roster_sweep")
+    overlap = [f"room_overlap actor={actor} order=initial/both/learned"]
+    taught = []
+    for family, keys, shared in zip(("ask", "random", "phrase", "call"), SWEEP_DIRECT[actor], TAUGHT_SITES[actor]):
+        values = []
+        for unit, total, (now, both) in (("sites", keys[1], shared[:2]), ("edges", keys[3], shared[2:])):
+            key = f"{family}_{unit}"
+            prior = result[key]
+            require(0 <= both <= min(prior, now) and prior + now - both <= total, "Inconsistent choice totals")
+            values.extend((now, total))
+            overlap.append(f"{key}={prior-both}/{both}/{now-both}")
+            result[f"after_lessons_{key}"] = now
+            result[f"shared_{key}"] = both
+            result[f"combined_{key}"] = prior + now - both
+        taught.append(values)
+    last, learned = sweep_line(actor, TAUGHT_COUNTS[actor], taught, "taught_sweep")
+    events = [s for s in output.splitlines() if s.startswith(("roster_sweep", "roster_failure", "Warm roster",
+                                                             "taught_sweep", "room_overlap", "room_dispatch"))]
+    require(len(events) == 5 and events[1].startswith("room_dispatch ") and
+            events == [first, events[1], f"Warm roster actor {actor} lessons 18 questions 82 first 163 last 180",
+                       last, " ".join(overlap)], f"Missing or incomplete paired conversation sweep in {name}")
     result.update(dispatch_measurements(actor, result['direct'], output))
-    return result
+    for field in ("paths", "direct", "retry", "recovered", "menus", "labels", "messages", "planned"):
+        result[f"after_lessons_{field}"] = learned[field]
+    return {**result, "preparation_lessons": 18, "preparation_answers": 82}
 
 
 def first_roster(lines, actor):
