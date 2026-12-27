@@ -250,11 +250,12 @@ void CheckVisitorListOrder(const std::filesystem::path& game,
 // Continue with the selected guest after sorting the list. Choose the second
 // visit greeting, open a custom question, back out at the preset list, ask
 // about the player and keep the answer private before saying goodbye.
-int CheckSecondVisit(ResumeDayRoom& run,const std::filesystem::path& game,
+int CheckReturningVisit(ResumeDayRoom& run,const std::filesystem::path& game,
                      const dokodemo::gameplay::RoomSaveOwners& owners,unsigned actor,unsigned old,
-                     unsigned serial,const std::string& player) {
+                     unsigned serial,const std::string& player,unsigned repeat) {
     using namespace dokodemo::gameplay;
-    constexpr unsigned counts[]{2,3,3,7,2,2,2};
+    const unsigned visit=repeat?repeat:2;
+    const unsigned counts[]{2,visit>2?4u:3u,3,7,2,2,2};
     constexpr unsigned closing[]{0xe975,0xf4c7,0xe8bd,0xf73a,0xf32b};
     unsigned answers=0,lines=0,mentions=0,last=0,updates=0,resumed=0,replies=0;
     bool visible=false,complete=false;
@@ -266,7 +267,7 @@ int CheckSecondVisit(ResumeDayRoom& run,const std::filesystem::path& game,
                 "Returning guest opened a name editor or lost the introduction");
         for(const auto& event:run.room.departure_events())
             if(std::string_view(event.name)=="visitor-contact") {
-                Require(answers==std::size(counts) && !updates,"Unexpected second visit update");
+                Require(answers==std::size(counts) && !updates,"Unexpected repeat visit update");
                 ++updates;
             }
         if(view.introduction_navigation && !view.message_pc && updates) ++resumed;
@@ -276,27 +277,31 @@ int CheckSecondVisit(ResumeDayRoom& run,const std::filesystem::path& game,
             visible|=SpeechPanelDrawn(run);
             if(last==closing[actor]) ++replies;
             for(const auto& use:view.word_operands)
-                if(use.row==601 && use.field==1 && use.length==1) {
-                    Require(view.message.find("A\x82\xb3\x82\xf1")!=std::string::npos,"Wrong returning guest");
+                if(use.row==601 && use.field==(repeat?13:1) && use.length==1) {
+                    Require(view.message.find(repeat?"A":"A\x82\xb3\x82\xf1")!=std::string::npos,"Wrong returning guest");
                     ++mentions;
                 }
         }
         if(view.option_count) {
             Require(answers<std::size(counts) && view.option_count==counts[answers],
-                    "Unrecognized second visit menu");
+                    "Unrecognized repeat visit menu");
             if(!answers)
-                Require(view.displayed_options.at(1)=="\x89\xef\x82\xc1\x82\xbd\x82\xcc" "2\x89\xf1\x96\xda\x82\xbe\x82\xcb",
-                        "Missing second visit greeting");
+                Require(view.displayed_options.at(1)==
+                        "\x89\xef\x82\xc1\x82\xbd\x82\xcc"+std::to_string(visit)+"\x89\xf1\x96\xda\x82\xbe\x82\xcb",
+                        "Wrong visit number in the greeting");
             if(answers==1) Require(view.displayed_options.at(2).find(player)!=std::string::npos,
                                    "Wrong player in the custom question");
             if(answers==4) Require(view.displayed_options.front()==player+"\x82\xcc\x97\x6c\x8e\x71\x81\x48",
                                    "Missing follow-up about the player");
             if(answers==6) Require(view.displayed_options.at(1)=="\x83\x6f\x83\x43\x83\x6f\x83\x43",
                                    "Missing goodbye option");
-            for(unsigned n=1;n<view.option_count;++n) run.Key(0x40);
+            // Ask the same question in each visit and back out before saving it.
+            // From visit three onward a fourth, unrelated action is available.
+            const auto choice=answers==1?3u:view.option_count;
+            for(unsigned n=1;n<choice;++n) run.Key(0x40);
             run.Key(0x2000);
-            Require(run.room.conversation_snapshot().chosen_option==int(view.option_count),
-                    "The second visit did not accept the requested option");
+            Require(run.room.conversation_snapshot().chosen_option==int(choice),
+                    "The repeat visit did not accept the requested option");
             ++answers;
             continue;
         }
@@ -308,11 +313,11 @@ int CheckSecondVisit(ResumeDayRoom& run,const std::filesystem::path& game,
     }
     Require(complete && visible && answers==std::size(counts) && lines>=15 && mentions && replies==1 &&
             updates==1 && resumed>3600 && !run.room.conversation_snapshot().introduction_title,
-            "The second meeting did not finish and release the invitation");
+            "The repeat meeting did not finish and release the invitation");
     run.Until([&]{
         const auto current=run.room.activity_snapshot();
         return current.serial>old && current.started_command.has_value();
-    },"Room activity did not resume after the second visit");
+    },"Room activity did not resume after the repeat visit");
     const auto command=*run.room.activity_snapshot().started_command;
     run.Save();
     const auto actual=DecodeRetailUtilityRequest(ReadRetailSlot(game/"savedata"/"UCJS10002000"),RetailSaveProfile{});
@@ -326,33 +331,42 @@ int CheckSecondVisit(ResumeDayRoom& run,const std::filesystem::path& game,
         auto expected=prior.at(i).children.at(0);
         auto& fields=expected.children;
         if(i==601) {
-            // Guest timestamps both advance from 12:04 to 12:06.
-            fields.at(5).word+=2;
-            fields.at(6).word+=2;
-            fields.at(20).word=0x20000002;
+            // 10E24 stamps the visit minute in both fields. An intervening
+            // conversation can have changed the last-use field to a date.
+            Require(fields.at(20).word==0x20000000u+visit-1,"Unexpected prior visit count");
+            fields.at(0).word|=0x400;
+            fields.at(5).word+=(repeat==2?6:2);
+            fields.at(6).word=fields.at(5).word;
+            fields.at(20).word+=1;
         }
         // A successful word draw clears scratch marks on every row, including empty cards.
         if(actor>=2) fields.at(17).word=0x20000000;
         Require(EncodeKscSaveGraph(expected)==EncodeKscSaveGraph(cards.at(i).children.at(0)),
-                "Unexpected field changed during second visit");
+                "Unexpected field changed during repeat visit");
     }
-    std::cout<<"Second visit actor "<<actor<<" row 601 count 2 choices "<<answers<<" lines "<<lines
+    std::cout<<(repeat?"Follow-up visit actor ":"Second visit actor ")<<actor<<" row 601 count "<<visit
+             <<" choices "<<answers<<" lines "<<lines
              <<" mentions "<<mentions<<" replies "<<replies<<" updates "<<updates<<" resumed "<<resumed
              <<" cards 100 ASC "<<command<<std::endl;
     return 0;
 }
 
-int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem::path& input,bool select) {
+int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem::path& input,bool select,bool returning=false) {
     using namespace dokodemo::gameplay;
     const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
     const auto actor=saved.profile.ReadProfile().actor;
     const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
-    CheckVisitorCard(owners,BirthdayReply::date);
+    unsigned repeat=0;
+    if(returning) {
+        const auto& guest=owners.dictionary.children.at(0).children.at(601).children.at(0).children;
+        repeat=guest.at(20).word-0x20000000u+1;
+        Require(select && repeat>=2 && repeat<=4,"Unexpected guest count");
+    } else CheckVisitorCard(owners,BirthdayReply::date);
     if(!select) CheckVisitorListOrder(game,saved.profile.ReadProfile(),owners);
     const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
     auto clock=saved.profile.SavedAt();
     clock[1]=0;
-    clock[2]=6;
+    clock[2]=repeat?6+2*repeat:6;
     clock[3]=12;
     ResumeDayRoom run(game,saved,clock);
     run.Start(day,day);
@@ -380,7 +394,7 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
             run.Key(0x20);
             const auto other=run.room.notebook_snapshot();
             Require(other.list_ready && other.tab==2 && other.row==601,"Wrong visitor after sorting");
-            if(select) return CheckSecondVisit(run,game,owners,actor,old,next,player);
+            if(select) return CheckReturningVisit(run,game,owners,actor,old,next,player,repeat);
             run.Key(0x4000);
             continue;
         }
@@ -444,6 +458,63 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
     std::cout<<"Sparse visitor list actor "<<actor<<" chose 699 cancelled -1 browsed 601"<<std::endl;
     std::cout<<"Visitor list actor "<<actor<<" row 601 tabs 2 opened "<<open<<" feedback "<<feedback
              <<" resumed "<<resume<<" player "<<again<<" unchanged cards 100 ASC "<<command<<std::endl;
+    return 0;
+}
+
+int CheckFrequentVisitor(const std::filesystem::path& game, const std::filesystem::path& input) {
+    using namespace dokodemo::gameplay;
+    const auto request=ReadRetailSlot(input);
+    const auto saved=DecodeTestSlot(request);
+    const auto actor=saved->profile.ReadProfile().actor;
+    Require(actor>=0 && actor<=4,"Invalid visitor profile");
+    auto run=std::make_unique<ContinuousRoom>(game,*saved,saved->profile.SavedAt());
+    run->keyboard=std::make_unique<TitleRenderer>();
+    std::string error;
+    Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing SOFTKEY for guest follow-up");
+    run->Start(1,1);
+    run->Until([&]{return run->room.activity_snapshot().remaining_ticks>3;},"No activity after visit",6400);
+    run->rng.ApplyInitializerTimeT32(20014,1,"Ordinary follow-up after the fourth visit");
+    const auto initial=RoomSaveOwners::FromActorGraph(saved->actor);
+
+    const auto& guest=initial.dictionary.children.at(0).children.at(601).children.at(0).children;
+    Require(guest.at(0).word==0x20000524 && guest.at(20).word==0x20000004,"Fourth guest missing");
+    std::vector<std::pair<unsigned,std::string>> lines;
+    const auto first=run->Contact(false,false,{},&lines);
+    constexpr unsigned gateway[]{0x10b3d,0x1168f,0x10a85,0x11902,0x114f3};
+    constexpr unsigned messages[]{11,11,10,12,11};
+    constexpr unsigned prompts[]{0xf830,0x10382,0xf778,0xb815,0xb4f1};
+    const auto prompt=std::find_if(lines.begin(),lines.end(),[&](const auto& pair){
+        return pair.first==prompts[actor];
+    });
+    Require(first.topic==gateway[actor] && first.answers==3 && !first.editors && lines.size()==messages[actor] &&
+            lines[3].second.find(guest[1].text)!=std::string::npos && prompt!=lines.end(),
+            "Missing saved guest or new question after the fourth visit");
+    run->Save();
+    const auto fresh=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
+    const auto owners=RoomSaveOwners::FromActorGraph(fresh->actor);
+    const auto& card=owners.dictionary.children.at(0).children.at(601).children.at(0).children;
+    const auto& rows=owners.questions.children.at(0).children;
+    const auto& answer=rows.at(0).children.at(0).children;
+    const bool preference=actor<3;
+    const unsigned category=preference?0x80000:0x10000;
+    auto displayed=prompt->second;
+    if(preference) {
+        Require(displayed.size()>=2 && displayed.front()=='\x16' && displayed.back()=='\x16',
+                "Missing question emphasis");
+        displayed=displayed.substr(1,displayed.size()-2);
+    } else displayed.erase(std::remove(displayed.begin(),displayed.end(),'\x16'),displayed.end());
+    Require(card.at(0).word==(guest[0].word&~0x400u) && card[20].word==guest[20].word &&
+            answer.size()==7 && answer[0].word==(0x20000012u|category) && answer[1].word==0x20000259 &&
+            answer[2].word==(guest[5].word|0x10000000) && answer[3].text==displayed &&
+            answer[4].text==(preference?"\x82\xe6\x82\xeb\x82\xb1\x82\xf1\x82\xc5":"\x8b\xad\x82\xa2") &&
+            !answer[5].word && !answer[6].word,"The new question and recorded reply do not match");
+    Require(rows.size()==20,"Missing guest questions");
+    for(unsigned i=1;i<rows.size();++i)
+        Require(EncodeKscSaveGraph(rows[i].children.at(0))==
+                EncodeKscSaveGraph(initial.questions.children[0].children[i].children.at(0)),
+                "Follow-up changed an unrelated question");
+    std::cout<<"Frequent guest actor "<<actor<<" row 601 visits 4 category "<<category
+             <<" lines "<<lines.size()<<" replies "<<first.answers<<" saved 1 other rows 19\n";
     return 0;
 }
 

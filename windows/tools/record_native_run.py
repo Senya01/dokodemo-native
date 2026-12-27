@@ -703,7 +703,7 @@ def visitor_measurements(name, output):
         ("Question actor ", "Question slot actor ", "Timed introduction ", "First visitor ",
          "Name conflict ", "Visitor retry ", "Restored guest ", "Verified actor ",
          "Visitor list ", "Sparse visitor list ", "Second visit ", "Guest question ",
-         "Loaded visitor question ", "Guest report ")))
+         "Loaded visitor question ", "Guest report ", "Follow-up visit ", "Frequent guest ")))
     for visit, count in enumerate((4, 1)):
         if visit:
             wait = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
@@ -757,13 +757,30 @@ def visitor_measurements(name, output):
             "answers 4 cleared 7 contacts 2 save 1" and
             next(log, "") == f"Verified actor {actor} discussed a visitor and returned to the room",
             f"Missing guest report, second contact or save in {name}")
+    repeat_lines = repeat_wait = 0
+    for visit in (2, 3, 4):
+        summary = re.fullmatch(rf"Follow-up visit actor {actor} row 601 count {visit} choices 7 lines ([1-9]\d*) "
+                               r"mentions ([1-9]\d*) replies 1 updates 1 resumed (\d+) cards 100 ASC [1-9]\d*",
+                               next(log, ""))
+        require(summary and int(summary[1]) >= 15 and int(summary[2]) <= int(summary[1]) and
+                3600 < int(summary[3]) < 10000, f"Invalid follow-up visit {visit} in {name}")
+        repeat_lines += int(summary[1])
+        repeat_wait += int(summary[3])
+    frequent = 524288 if actor < 3 else 65536
+    report_lines = (11, 11, 10, 12, 11)[actor]
+    require(next(log, "") == f"Frequent guest actor {actor} row 601 visits 4 category {frequent} "
+            f"lines {report_lines} replies 3 saved 1 other rows 19" and
+            next(log, "") == f"Verified actor {actor} saved an answer after four visits",
+            f"Missing follow-up question or saved answer in {name}")
     require(next(log, None) is None, f"Unexpected extra visitor event in {name}")
     return {"registrations": 4, "birthday_dates": 1, "other_replies": 2, "visitor_choices": 31,
             "visitor_lines": lines+int(free[1]), "name_mentions": mentions+int(free[2]),
             "resumed_ticks": waiting+int(free[3]), "automatic_questions": 1, "guest_question_mask": flag,
-            "counted_contacts": 5, "name_retries": 3, "unchanged_cards_after_retry": 300,
+            "counted_contacts": 8, "name_retries": 3, "unchanged_cards_after_retry": 300,
             "guest_reports": 1, "report_lines": 17, "report_answers": 4, "report_contacts": 2,
-            "system_saves": 11, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 2,
+            "follow_visits": 3, "follow_lines": repeat_lines, "follow_choices": 21, "follow_wait": repeat_wait,
+            "fourth_category": frequent, "fourth_lines": report_lines, "fourth_answers": 3,
+            "system_saves": 15, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 2,
             "second_visits": 1, "second_choices": 7, "second_lines": int(second[1]),
             "second_mentions": int(second[2]), "second_wait_ticks": int(second[3]), "cards_checked_after_visit": 100,
             "sparse_selections": 1, "unchanged_cards_after_cancel": 100}

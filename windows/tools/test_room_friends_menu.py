@@ -73,10 +73,18 @@ def visitors(room, package, root, previous, actor):
     require(sum(line.startswith(f"Guest question actor {actor} ".encode()) for line in automatic) == 1,
             "Missing guest question without a request")
     print(f"Verified actor {actor} asked a guest without a pending question", flush=True)
-    _, report = launch("visitor-contact", saved, "visitor-contact")
+    saved, report = launch("visitor-contact", saved, "visitor-contact")
     require(sum(line.startswith(f"Guest report actor {actor} ".encode()) for line in report) == 1,
             "Missing saved guest reply")
     print(f"Verified actor {actor} discussed a visitor and returned to the room", flush=True)
+    for visit in (2, 3, 4):
+        saved, repeat = launch(f"repeat-{visit}", saved, "visitor-again")
+        marker = f"Follow-up visit actor {actor} row 601 count {visit} ".encode()
+        require(sum(line.startswith(marker) for line in repeat) == 1, "Missing a returning guest")
+    _, frequent = launch("frequent", saved, "visitor-late")
+    require(sum(line.startswith(f"Frequent guest actor {actor} ".encode()) for line in frequent) == 1,
+            "Missing a new question after the fourth visit")
+    print(f"Verified actor {actor} saved an answer after four visits", flush=True)
 
 
 def main():

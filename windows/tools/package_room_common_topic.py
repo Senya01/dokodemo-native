@@ -910,6 +910,7 @@ def visitor_filters(data, h, species):
                 f"{species} unexpected visitor remark lookup")
         filters.update(struct.unpack_from("<H", code, entry+i)[0] for i in (6, 9))
     _, base = _VISITOR_REPLIES[species]
+    filters.update(base+offset for offset in (0x17, 0x1d, 0x2c, 0x32, 0x41, 0x47))
     # Toro reads flat BI63 predicates from his topic data.
     return filters if species == "NEKO" else filters | {base+0x49, base+0x50}
 
@@ -1108,6 +1109,29 @@ def introduction_wait(data, h, root):
     first.update({report, select, answer, call(answer+0x5a), general, call(general+0xb8, 3),
                   confirm, call(confirm+0x47), call(confirm+0x4e), call(general+0xc6),
                   call(general+0xce), call(general+0xd3, 1), call(general+0x159, 1)})
+    # After the fourth visit the guest may leave another question. The
+    # script chooses a trait or a preference, checks whether this combination
+    # is already pending, and stores the result in the twenty live rows.
+    regular = call(guest+0x113, 1)
+    preference = call(regular+0x4e, 2)
+    same_question = call(preference+0x1a1, 3)
+    predicate = variable(same_question+7, 0x99)
+    require(call(regular+0x35, 2) == trait and call(preference+0x216, 6) == save_answer
+            and same_question == search+0x1c1 and predicate == variable(search+0xc7, 0x99)+0x4e
+            and table(data, h.constant_start, predicate)[1] ==
+            (0x20000000, 0x20000006, 0, 0x20000001, 0x20000000, 0, 0x20000003, 0x20000000, 0)
+            and all(variable(same_question+at, 0x99) == predicate for at in (0x11, 0x1b, 0x2e))
+            and code[same_question+0x31:same_question+0x34] == b"\x8b\x60\x03",
+            f"{species} unexpected visitor question history check")
+    for lookup_site, displacement in ((0x22, 0x17), (0x49, 0x2c), (0x70, 0x41)):
+        index = _VISITOR_REPLIES[species][1]+displacement
+        require(variable(preference+lookup_site, 0x99) == index
+                and variable(preference+lookup_site+3, 0x99) == index+6
+                and call(preference+lookup_site+10, 6) == 0x128c,
+                f"{species} unexpected visitor preference filters")
+    first.update({regular, call(regular+0x78, 1), preference, same_question,
+                  call(preference+0x1be), call(preference+0x1f0, 1), call(preference+0x201)})
+
     return first | {lookup, conflict, call(entry+0x9a), resume, idle, finish, clear, visit, greeting, call(greeting+0xb, 1),
             identity, choices, owner, name, call(identity+2), call(owner+7), call(owner+0x1a),
             call(identity+0x6b), call(name+7), call(identity+0x42)}

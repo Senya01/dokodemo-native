@@ -556,6 +556,8 @@ In the five controlled first visits, Toro asks about the relationship, Robo, Usa
 
 For each companion, a new process loads the six saved files and starts a regular conversation. The companion discusses the recorded answer for visitor 601. The test checks the speaker and the response, accepts four choices and verifies that the game clears all seven fields in the pending report. A second conversation must also finish, with a new activity and a successful System save. The controlled visits exercise the local dialogue and card data without a second device.
 
+Three more processes load the same guest in succession. They check the visit number in the greeting, back out of composing a question and write a System save. The notebook and all 100 visitor records are checked at each handoff. After visit four, the companion can ask a new question. In the controlled test, three companions suggest an outing and two ask about a personal trait. The test compares the displayed question and selected reply with the stored text, checks the guest reference and preserves the other 19 rows. The fourth action in the visit menu is a separate route.
+
 Run `ctest -C Release -R 'visitors$' --output-on-failure` with the rebuilt media and silent test settings.
 
 ### Questions without a prior request

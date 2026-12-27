@@ -3585,6 +3585,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     array.data==intro.GuestFilter() &&
                     (index.data==2 || index.data==5))
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
+            else if((friends_introduction_ || guest_follow_up_) && array.kind==Kind::constant_ref &&
+                    array.data==intro.PreferenceFilter() && (index.data==2 || index.data==5 || index.data==8))
+                stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
             else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.MatchFilter() &&
                     (index.data==2 || index.data==8 || index.data==11 || index.data==14))
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
@@ -4272,10 +4275,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 const auto value=Pop();
                 Require(value.kind==Kind::string || value.kind==Kind::nil,"Invalid KSC text for length");
                 result_={Kind::integer,static_cast<int>(ScriptCharacterCount(value.text))};
-            } else if(id==0x60 && argc==3 && friends_introduction_ && site==intro.matching_rows+0x3b) {
+            } else if(id==0x60 && argc==3 &&
+                      ((friends_introduction_ && site==intro.matching_rows+0x3b) ||
+                       ((friends_introduction_ || guest_follow_up_) && site==intro.PreferenceRows()+0x31))) {
+                const bool preference=site==intro.PreferenceRows()+0x31;
                 const auto filter=Pop(),dest=Dereference(Pop()),source=Pop();
                 Require(source.kind==Kind::global_ref && source.data==intro.questions &&
-                        filter.kind==Kind::constant_ref && filter.data==intro.MatchFilter() &&
+                        filter.kind==Kind::constant_ref &&
+                        filter.data==(preference?intro.PreferenceFilter():intro.MatchFilter()) &&
                         dest.kind==Kind::array && dest.cells->size()==1,"Invalid question duplicate lookup");
                 const auto& terms=*friends_cells_.at(filter.data).cells;
                 const auto mask=terms[2];
@@ -4283,12 +4290,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 result_={Kind::integer,0};
                 for(unsigned i=0;i<RoomVocabulary::question_slots;++i) {
                     const auto flags=vocabulary_.QuestionField(i,0);
-                    if((flags&unsigned(mask.data))!=unsigned(mask.data) || (flags&16)) continue;
+                    if((flags&unsigned(mask.data))!=unsigned(mask.data) || (!preference && (flags&16))) continue;
                     auto equal=[&](unsigned field,const Value& expected) {
                         const auto cell=Dereference({Kind::question_field,int(i),{},field});
                         return cell.kind==expected.kind && cell.data==expected.data && cell.text==expected.text;
                     };
-                    if(equal(1,terms[8]) && equal(3,terms[11]) && equal(5,terms[14])) {
+                    const bool matches=preference ? equal(1,terms[5]) && equal(3,terms[8])
+                                                  : equal(1,terms[8]) && equal(3,terms[11]) && equal(5,terms[14]);
+                    if(matches) {
                         dest.cells->front()={Kind::integer,int(i)};
                         result_.data=1; break;
                     }
