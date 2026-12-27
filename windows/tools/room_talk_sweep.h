@@ -13,6 +13,16 @@ struct Pause {
     unsigned resume, block, topic, caller;
 };
 
+template<class Bits>
+std::string DispatchIds(const Bits& seen, char separator=',') {
+    std::string ids;
+    for (unsigned i=0;i<seen.size();++i) if (seen[i]) {
+        if (!ids.empty()) ids+=separator;
+        ids+=std::to_string(i);
+    }
+    return ids.empty() ? std::string("-") : ids;
+}
+
 struct Speech {
     const std::string& suffix;
     bool nil;

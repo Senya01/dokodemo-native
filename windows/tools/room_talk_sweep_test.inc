@@ -415,19 +415,12 @@ void Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,c
     if (suffix.empty()) Check(counts.menus && counts.labels && counts.draws && counts.messages.size() &&
                               counts.commands.size(),"Empty branch evidence");
     if (suffix.empty()) {
-        const auto report=[](const auto& seen) {
-            std::string ids;
-            for (unsigned i=0;i<seen.size();++i) if (seen[i]) {
-                if (!ids.empty()) ids+=',';
-                ids+=std::to_string(i);
-            }
-            return ids.empty() ? std::string("-") : ids;
-        };
+        using talk_sweep::DispatchIds;
         const auto& v=counts.direct_visits;
         Check(counts.direct && v.opcodes[0x8b] && v.builtins.any(),"Missing direct dispatch visits");
         std::cout<<"room_dispatch actor="<<actor<<" direct="<<counts.direct
-                 <<" opcodes="<<report(v.opcodes)<<" builtins="<<report(v.builtins)
-                 <<" services="<<report(v.services)<<std::endl;
+                 <<" opcodes="<<DispatchIds(v.opcodes)<<" builtins="<<DispatchIds(v.builtins)
+                 <<" services="<<DispatchIds(v.services)<<std::endl;
     }
 }
 } // namespace roster_sweep

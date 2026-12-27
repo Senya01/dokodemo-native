@@ -686,11 +686,21 @@ def gift_measurements(name, output):
                  (69, 2, 0, 1, 2, 117), (35, 2, 0, 2, 0, 117), (69, 1, 0, 2, 0, 112),
                  (70, 1, 0, 2, 0, 112), (99, 2, 0, 2, 0, 117),
                  (0, 1, 1, 1, 0, -1), (70, 1, 0, 2, 0, 18))
+    dispatch = {}
     for draw, answer, editors, options, linked, item in cases:
         if actor:
             take(f"Actor {actor} scene {scene} draw {draw} answer {answer}")
-        take(f"Gift draw {draw} answer {answer} editors {editors} choices {options} "
-             f"linked {linked} returns 1 item {item}")
+        services = take(f"Gift draw {draw} answer {answer} editors {editors} choices {options} "
+                        f"linked {linked} returns 1 item {item} services ([0-9,]+)")[1]
+        # The declined word editor and the full bag both end before the visitor arrives.
+        if item == -1 or item == 18:
+            expected = "22,36" if item == -1 else "22"
+        else:
+            expected = ("6," if actor else "6,12,") + "22,23,27,36,37,41,44,45,73"
+        require(services == expected, f"Unexpected gift services for {name}, draw {draw}, answer {answer}")
+        for value in services.split(","):
+            key = "gift_game_" + value
+            dispatch[key] = dispatch.get(key, 0) + 1
     # The script test requests the first eligible item. In the actual room,
     # selecting sign text consumes draws before the school gift is selected.
     eligible = ((50, 52, 53, 57, 58, 60), (49, 51, 54, 55, 59, 61)) if actor == 2 else ((unit[0],), (unit[1],))
@@ -756,7 +766,7 @@ def gift_measurements(name, output):
                 trips += 1
     take(f"{who} outing gift completed both answers, two cold inventory visits and one declined lesson")
     require(next(lines, None) is None, "Duplicate outing observations")
-    return {"script_cases": len(cases), "linked_paths": sum(bool(c[4]) for c in cases),
+    return {**dispatch, "script_cases": len(cases), "linked_paths": sum(bool(c[4]) for c in cases),
             "cancelled_lessons": 1, "deliveries": 2, "visitor_commands": 18, "speaker_panels": 12,
             "two_note_frames": 50416, "second_note_tail": 1192, "delivery_events": 2,
             "delivery_renders": 10, "muted_renders": 2, "channel_reuses": 8, "cold_visits": 2,

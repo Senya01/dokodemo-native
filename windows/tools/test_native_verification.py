@@ -2229,7 +2229,7 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
             for answer, item in enumerate((50, 49), 1):
                 lines.extend([f"Actor 2 scene 3 draw {draw} answer {answer}",
                               f"Gift draw {draw} answer {answer} editors {int(draw==0)} choices 2 "
-                              f"linked 0 returns 1 item {item}"])
+                              f"linked 0 returns 1 item {item} services 6,22,23,27,36,37,41,44,45,73"])
         start = "Input outing count 19 clock 420 interval 5 places 8"
         lines.extend([start, "Away scene 3",
                       "Contact 3 topic 13281 last 96c4 messages 4 answers 1 editors 1 completed 1 frame 2997",
@@ -2257,6 +2257,10 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
         result = measurements(name, log)
         self.assertEqual((result["script_cases"], result["linked_paths"], result["cold_visits"]), (6, 0, 2))
         self.assertEqual((result["live_changes"], result["paired_side_views"]), (2, 2))
+        self.assertEqual(result["gift_game_37"], 6)
+        self.assertNotIn("gift_game_12", result)
+        with self.assertRaises(ValueError):
+            measurements(name, log.replace("services 6,22,", "services 6,12,22,", 1))
         for twist in ("right 1 left 330", "right 0 left 331", "right 0 left 0"):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace("right 0 left 330", twist, 1))
@@ -2301,8 +2305,9 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
             linked = 2 if n in (2, 3) else 0
             choices = 1 if linked or n == 8 else 2
             item = (-1 if n == 8 else 18) if n >= 8 else (112 if choice == 1 else 117)
+            services = ("6,12,22,23,27,36,37,41,44,45,73" if n < 8 else "22,36" if n == 8 else "22")
             lines.append(f"Gift draw {draw} answer {choice} editors {editors} choices {choices} "
-                         f"linked {linked} returns 1 item {item}")
+                         f"linked {linked} returns 1 item {item} services {services}")
         start = "Input outing count 19 clock 420 interval 5 places 4096"
         lines.extend([start, "Away scene 12",
                       "Contact 3 topic 12c61 last 7d5fa messages 4 answers 1 editors 1 completed 1 frame 3000",
@@ -2332,6 +2337,13 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
         name = "game-toro-outing-gifts"
         self.assertEqual(measurements(name, log)["cold_visits"], 2)
         seen = measurements(name, log)
+        self.assertEqual([seen["gift_game_" + str(service)] for service in (12, 22, 27, 36, 37, 41, 44, 45, 73)],
+                         [8, 10, 8, 9, 8, 8, 8, 8, 8])
+        for before, after in (("45,73", "45"), ("37,41,44", "37,44"),
+                              ("item -1 services 22,36", "item -1 services 22,36,41"),
+                              ("item 18 services 22", "item 18 services 22,37")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         self.assertEqual((seen["delivery_events"], seen["delivery_renders"], seen["muted_renders"],
                           seen["second_note_tail"], seen["channel_reuses"]), (2, 10, 2, 1192, 8))
         self.assertEqual((seen["roof_bag_visits"], seen["roof_bag_changes"], seen["roof_bag_reloads"]), (6, 4, 6))

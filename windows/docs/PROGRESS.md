@@ -1827,3 +1827,7 @@ controllers. Observing an opcode does not establish all operand cases.
 ## Invitation dispatch
 
 All five companions exercised two home invitations each, with refusal, input cancellation and acceptance. All 30 cases dispatched GAME22. The ten acceptances also dispatched GAME6, 7, 21, 28, 36 and 40. Only the two accepted Toro invitations used GAME12 here. The other four companions entered the destination through their own controller.
+
+## Souvenir script dispatch
+
+The souvenir tests distinguish 32 deliveries from a cancelled lesson and a full bag. GAME27, 37, 41, 44, 45 and 73 occurred on each delivery and neither refusal. The host and visitor took turns, the received slot opened once and the room resumed. Only Toro dispatched GAME12 in this path. Each list describes distinct services per case, without inferring the call count.

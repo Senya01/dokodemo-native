@@ -55,6 +55,7 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         PrepareOutingGift(talk,font,true,true);
     }
     unsigned returns=0;
+    const auto visits=talk_sweep::Track(talk);
     talk.BindOutingGiftReturn([&](bool handled){if(handled) ++returns;});
     Check(talk.BeginOutingGift(*inventory) && !talk.BeginOutingGift(*inventory),"Missing gift owner");
     unsigned last=0,editors=0,answers=0,buttons=0,scenes=0,inventory_visits=0,gift_choices=0,preludes=0;
@@ -124,7 +125,7 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
     const auto item=inventory->slot_item(1);
     std::cout<<"Gift draw "<<route.draw<<" answer "<<route.answer<<" editors "<<editors
              <<" choices "<<answers<<" linked "<<count(0x12129)<<" returns "<<returns<<" item "
-             <<(item?item->id:-1)<<std::endl;
+             <<(item?item->id:-1)<<" services "<<talk_sweep::DispatchIds(visits->services)<<std::endl;
     Check(talk.finished() && talk.ordinary_source_return() && returns==1,"Outing gift did not return");
     if(actor) {
         const auto delta=route.answer-1;

@@ -180,10 +180,8 @@ void CheckHomeOffers(const gameplay::RoomTalkState& room, const gameplay::ColdRo
         const auto id=talk.SelectHomeInvitation(mode,0,rng);
         auto body=actor;
         const auto [answers,editors,row,arrived,last]=DriveHomeOffer(talk,body,font,rng,id,branch,species);
-        std::cout<<"Trip dispatch actor "<<species<<" mode "<<mode<<" branch "<<branch<<" services";
-        for(unsigned n=0;n<visits->services.size();++n)
-            if(visits->services[n]) std::cout<<' '<<n;
-        std::cout<<'\n';
+        std::cout<<"Trip dispatch actor "<<species<<" mode "<<mode<<" branch "<<branch
+                 <<" services "<<talk_sweep::DispatchIds(visits->services,' ')<<'\n';
         std::cout<<"Offer actor "<<species<<" mode "<<mode<<" branch "<<branch<<" destination "<<id
                  <<" answers "<<answers<<" editors "<<editors<<" visited "<<arrived<<" word "<<row<<std::endl;
     }
