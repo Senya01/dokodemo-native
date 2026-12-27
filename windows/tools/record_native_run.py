@@ -2292,6 +2292,28 @@ def first_roster(lines, actor):
     return count, seen_retries, seen_answers
 
 
+def resident_calendar(actor, lines):
+    """Match the real interview, three lessons and all later callback replies."""
+    answer, relation, address, keyboard, asks = (
+        (1, 132, 1, "none", 4), (2, 66, 3, "none", 4), (1, 132, 5, "none", 4),
+        (4, 264, 7, "manual", 5), (5, 528, 7, "cancel", 4))[actor]
+    require(next(lines, "") == (f"Actor {actor} first card interview row 601 answer {answer} "
+                                f"relation {relation} address {address} keyboard {keyboard} asks {asks} returns 1"),
+            "Missing registered friend in the calendar check")
+    count = CALENDAR_ROSTER[actor][0]
+    paths, submitted, alternate = ((668, 1651, 1076), (404, 803, 441), (503, 1132, 621),
+                                   (364, 576, 320), (327, 596, 323))[actor]
+    require(next(lines, "") == (f"calendar_resident actor={actor} lessons=3 lesson_answers=20 entries={count} "
+                                f"paths={paths} direct={paths} refused=0 answers={submitted} alternate={alternate}"),
+            "Unexpected calendar outcome after teaching")
+    mask, cells = next(lines, ""), next(lines, "")
+    require(mask.startswith(f"direct_commands actor={actor} reports=3 ") and
+            cells.startswith(f"callback_outcomes actor={actor} rows={count} cells="),
+            "Missing direct calendar command trace")
+    return dict(resident_lessons=3, resident_answers=submitted, resident_direct=paths,
+                resident_alternate=alternate, resident_callbacks=count)
+
+
 def dialogue_measurements(name, output):
     """Require the full ordered transcript of each room-talk-state test."""
     lines = iter(s for s in output.splitlines() if s)
@@ -2364,6 +2386,12 @@ def dialogue_measurements(name, output):
                     suffix = ("Suffix outputs 3, cancelled 20, retry menus 120, split words 0" if policy == "zero" else
                               "Suffix outputs 4, cancelled 0, retry menus 180, split words 4")
                     require(next(lines, "") == suffix, f"Missing Toro suffix checks for {policy}")
+            # Keep older two-policy transcripts readable. Joining the
+            # procedure grid additionally requires the resident transcript.
+            trailing = list(lines)
+            if trailing:
+                lines = iter(trailing)
+                extra.update(resident_calendar(actor, lines))
     require(next(lines, None) is None, f"Unexpected or repeated dialogue result for {name}")
     keys = ("paths", "direct", "retries", "declined", "answers", "non_first")
     return {**dict(zip(keys, map(sum, zip(*rows)))), **extra}
@@ -3253,36 +3281,43 @@ def trace_members(records, actor, number, expected, size):
     return seen
 
 
-def join_procedures(layout, size, primary, later, conditions):
-    """Combine the three visit flags and count each visited instruction once."""
+def join_procedures(layout, size, primary, later, conditions, calendar, callbacks):
+    """Combine the four visit flags and count each visited instruction once."""
     cells = []
-    for group in layout:
+    for group, callback in zip(layout, callbacks, strict=True):
         width = group & 1023
         loaded, ordinary = bool(group & 1024), bool(group & 2048)
         mask = (1 << width) - 1
         a, b = primary & mask, later & mask
         c = conditions & mask
-        count = (a | b | c).bit_count()
+        d = calendar & mask
+        require(callback in (0, 1, 2, 3) and (not callback or (not ordinary and d & 1)),
+                "Missing callback dispatch or overlapping roster entry")
+        count = (a | b | c | d).bit_count()
         require(0 < group < 4096 and width and (loaded or not (count or ordinary)),
                 "Procedure outside the loaded conversation image")
         cells.append(group | (count << 12) | (bool(a) << 22)
-                     | (bool(b) << 23) | (bool(c) << 24))
+                     | (bool(b) << 23) | (bool(c) << 24) | (bool(d) << 25) | (callback << 26))
         primary >>= width
         later >>= width
         conditions >>= width
+        calendar >>= width
         size -= width
-    require(not size and not primary and not later and not conditions, "Different script and trace lengths")
+    require(not size and not primary and not later and not conditions and not calendar,
+            "Different script and trace lengths")
     return "".join(f"{cell:07x}" for cell in cells)
 
 
 def program_map(results, lines):
-    """Join the script index and three direct-return masks from the same CTest run."""
+    """Join the script index and four direct-return masks from the same CTest run."""
     index = "game-actor-script-index"
     names = [f"game-{a.lower()}-roster-{m}" for a in ACTORS for m in ("sweep", "revisit")]
     guided = "game-topic-conditions"
-    if any(results.get(name, {}).get("state") != "passed" for name in [index, guided, *names]):
+    calendars = [f"game-{a.lower()}-catalog" for a in ACTORS]
+    needed = [index, guided, *names, *calendars]
+    if any(results.get(name, {}).get("state") != "passed" for name in needed):
         return {}
-    for name in [index, guided, *names]:
+    for name in needed:
         record = results[name]
         script = "test_room_script_index.py" if name == index else "test_room_text.py"
         require(record["programs"] == ["room-talk-state-tests.exe"] and record["scripts"] == [script],
@@ -3312,7 +3347,22 @@ def program_map(results, lines):
         initial = trace_members(lines[a], actor, i, 6, size)
         repeat = trace_members(lines[b], actor, i, (11, 13, 9, 9, 7)[i], size)
         extra = trace_members([scenarios[i]], actor, i, 1, size)
-        cells[actor] = join_procedures(layout, size, initial, repeat, extra)
+        catalog = calendars[i]
+        calendar = trace_members(lines[catalog], actor, i, 3, size)
+        events = [s for s in lines[catalog] if s.startswith("callback_outcomes")]
+        require(len(events) == 1, f"Missing callback list for {actor}")
+        measured = results[catalog]["observations"]
+        count = CALENDAR_ROSTER[i][0]
+        record = re.fullmatch(rf"callback_outcomes actor={i} rows={count} cells=([0-3]{{{entries}}})", events[0])
+        require(record and measured.get("resident_callbacks") == count, f"Wrong calendar trace for {actor}")
+        outcomes = list(map(int, record[1]))
+        classes = tuple(outcomes.count(x) for x in (1, 2, 3))
+        require(classes == ((131, 5, 1), (113, 0, 0), (115, 1, 0), (133, 0, 0), (113, 0, 0))[i],
+                f"Unexpected cold callback returns for {actor}")
+        measured.update(direct_commands=calendar.bit_count(), callbacks=sum(classes),
+                        additional_commands=(calendar & ~(initial | repeat | extra)).bit_count(),
+                        trained_only=classes[1], mixed=classes[2])
+        cells[actor] = join_procedures(layout, size, initial, repeat, extra, calendar, outcomes)
         controls[actor.lower()+"_direct_commands"] = extra.bit_count()
         controls[actor.lower()+"_additional_commands"] = (extra & ~(initial | repeat)).bit_count()
         for tag, count in (("loaded_commands", compiled), ("loaded_procedures", groups),

@@ -1103,15 +1103,15 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 trace_members(bad, "Toro", 0, 6, 2)
         # One shared site, one extra on the return visit and a procedure outside this loader.
-        self.assertEqual(join_procedures([3075, 1], 4, 3, 6, 0), "0c03c030000001")
-        self.assertEqual(join_procedures([3075, 1], 4, 1, 2, 5), "1c03c030000001")
+        self.assertEqual(join_procedures([3075, 1], 4, 3, 6, 0, 0, [0, 0]), "0c03c030000001")
+        self.assertEqual(join_procedures([3075, 1], 4, 1, 2, 5, 0, [0, 0]), "1c03c030000001")
         for size, first, later in ((5, 3, 6), (4, 8, 0), (4, 0, 8), (4, 16, 0)):
             with self.assertRaises(ValueError):
-                join_procedures([3075, 1], size, first, later, 0)
+                join_procedures([3075, 1], size, first, later, 0, 0, [0, 0])
 
         for broken in (8, 16):
             with self.assertRaises(ValueError):
-                join_procedures([3075, 1], 4, 0, 0, broken)
+                join_procedures([3075, 1], 4, 0, 0, broken, 0, [0, 0])
         single = trace_masks(0, code, [b"room_trace 0 21 00000631"], conditions=True)
         self.assertEqual(trace_members([single], "Toro", 0, 1, 2), 2)
         with self.assertRaises(ValueError):
@@ -1144,6 +1144,38 @@ class JournalTests(unittest.TestCase):
                     log.replace("state=5", "state=4"), log.replace("state=7", "state=6"), log[:-1]):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
+
+    def test_calendar_programs_match_the_same_source_entries(self):
+        from test_room_text import catalog_outcomes
+        from record_native_run import join_procedures, resident_calendar
+
+        outcomes = [b"room_callbacks 0 22 17 42 17", b"room_callbacks 0 23 17 42 18",
+                    b"room_callbacks 0 24 17 41 17"]
+
+        def evidence(rows):
+            return catalog_outcomes(0, [4, 10, 4], [2, 4, 10], rows)
+
+        self.assertEqual(evidence(outcomes), "032")
+        for bad in (outcomes[:2], outcomes[::-1], outcomes[1:] + outcomes[:1],
+                    [*outcomes[:2], b"room_callbacks 0 24 17 42 17"],
+                    [b"room_callbacks 0 22 17 42 41", *outcomes[1:]],
+                    [b"room_callbacks 0 22 17 42 16", *outcomes[1:]]):
+            with self.assertRaises(ValueError):
+                evidence(bad)
+        self.assertEqual(join_procedures([1027], 3, 1, 2, 0, 5, [2]), "ac03403")
+        for layout, hits, kinds in (([3075], 5, [1]), ([1027], 2, [2]), ([1027], 5, [4]),
+                                    ([3], 5, [3]), ([1027], 9, [2]), ([1027], 1, [])):
+            with self.assertRaises(ValueError):
+                join_procedures(layout, 3, 0, 0, 0, hits, kinds)
+        record = ["Actor 2 first card interview row 601 answer 1 relation 132 address 5 keyboard none asks 4 returns 1",
+                  "calendar_resident actor=2 lessons=3 lesson_answers=20 entries=124 paths=503 direct=503 "
+                  "refused=0 answers=1132 alternate=621",
+                  "direct_commands actor=2 reports=3 total=2 seen=1 mask=01", "callback_outcomes actor=2 rows=124 cells=1"]
+        self.assertEqual(resident_calendar(2, iter(record))["resident_callbacks"], 124)
+        for before, after in (("actor=2", "actor=1"), ("row 601", "row 600"), ("lessons=3", "lessons=0"),
+                              ("direct=503", "direct=502"), ("relation 132", "relation 33"), ("reports=3", "reports=1")):
+            with self.assertRaises(ValueError):
+                resident_calendar(2, iter(line.replace(before, after) for line in record))
     def test_script_inventory_keeps_coverage_separate_from_dispatch(self):
         from native_code_inventory import ACTORS, collect_code, read_script_index
         from room_game_inventory import _literal_service

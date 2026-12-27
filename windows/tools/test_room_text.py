@@ -10,18 +10,60 @@ from extract_bpar import BparArchive
 from iso_reader import Region
 
 
-def original_questions(data: Path, actor: int):
-    """Count each ASK once, in the resident's own fallback entry order."""
-    import struct
-    from ksc_format import parse_code
-    from package_room_common_topic import project_list
-
+def original_script(data: Path, actor: int):
     name = ("NEKO", "ROBO", "USAGI", "INU", "KAERU")[actor]
     with data.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
         disc = BparArchive(Region(mapped), alignment=2048)
         package = BparArchive(disc.payload(disc.by_name("KS" + name + ".BPM")))
         resource = package.payload(package.by_name(name + ".KSC"))
         script = resource.read(0, resource.size)
+    return name, script
+
+
+def catalog_outcomes(actor, entries, procedures, returns):
+    """Mark cold returns, refusals or both. Every trained callback must return."""
+    if (len(returns) != 3 or not entries or not set(entries) <= set(procedures)
+            or len(procedures) != len(set(procedures))):
+        raise ValueError("Invalid calendar procedure list")
+    result = {}
+    for profile, row in zip((22, 23, 24), returns, strict=True):
+        prefix = f"room_callbacks {actor} {profile} ".encode()
+        if not row.startswith(prefix):
+            raise ValueError("Wrong callback manifest")
+        for pc, field in zip(entries, row[len(prefix):].split(b" "), strict=True):
+            flags = int(field)
+            outcome = flags & 3
+            if flags >> 2 != pc or not outcome or str(flags).encode() != field:
+                raise ValueError("Callback order or outcome changed")
+            if profile == 24:
+                if outcome != 1:
+                    raise ValueError("Missing calendar return after lessons")
+            else:
+                result[pc] = result.get(pc, 0) | outcome
+    return "".join(str(result.get(pc, 0)) for pc in procedures)
+
+
+def measured_catalog(data, actor, traces, returns):
+    from ksc_format import parse_code
+    from package_room_activity_event import ACTORS, event_rows
+
+    name, script = original_script(data, actor)
+    spec = next(spec for spec in ACTORS if spec[0] == name)
+    entries = [pc for _, choices in event_rows(script, name, *spec[2:]) for pc in choices]
+    code = parse_code(script)
+    procedures = [row["code_offset"] for row in code if row["opcode"] == 0x30]
+    cells = catalog_outcomes(actor, entries, procedures, returns)
+    print(trace_masks(actor, code, traces, catalog=True))
+    print(f"callback_outcomes actor={actor} rows={len(entries)} cells={cells}")
+
+
+def original_questions(data: Path, actor: int):
+    """Count each ASK once, in the resident's own fallback entry order."""
+    import struct
+    from ksc_format import parse_code
+    from package_room_common_topic import project_list
+
+    name, script = original_script(data, actor)
     roster = project_list(script, name)
     count = struct.unpack_from("<I", roster, 4)[0] & 0x3fff
     entries = [v & 0x0fffffff for v in struct.unpack_from(f"<{count}I", roster, 8)]
@@ -46,9 +88,11 @@ def original_questions(data: Path, actor: int):
     return questions, code
 
 
-def trace_masks(actor, code, traces, *, revisit=False, conditions=False):
+def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog=False):
     """Match the native dispatch PCs to decoded commands. Exclude switch data."""
     expected = (21,) if conditions else revisit_profiles(actor) if revisit else range(6)
+    if catalog:
+        expected = (22, 23, 24)
     if len(traces) != len(expected):
         raise ValueError("Missing or repeated program trace")
     instructions = [r for r in code if r["opcode"] >= 0]
@@ -197,14 +241,20 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         result = subprocess.run([executable, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 creationflags=flags)
-        traces = []
+        traces, returns = [], []
         for line in result.stdout.splitlines(keepends=True):
-            if line.startswith(b"room_trace "):
+            if line.startswith(b"room_callbacks "):
+                returns.append(line.rstrip(b"\r\n"))
+            elif line.startswith(b"room_trace "):
                 traces.append(line.rstrip(b"\r\n"))
             else:
                 sys.stdout.buffer.write(line)
         sys.stdout.buffer.flush()
         result.check_returncode()
+        if catalog is not None:
+            measured_catalog(data, catalog, traces, returns)
+        elif returns:
+            raise ValueError("Unrequested callback traces")
         if conditions:
             for actor, line in zip(range(5), traces, strict=True):
                 _, code = original_questions(data, actor)

@@ -1905,3 +1905,9 @@ Select Questions on the offline map for one square per question. Starting words,
 The Procedures panel groups commands by the original procedure that contains them. Each actor has a separate address space. The native tests report locations only for a selection that returned without retry. A shared helper can be reached from several topics. Each visited command contributes once to the total, even if the tests reached it in different ways.
 
 The Sweep and Revisit tests use multiple dictionaries and histories. The Conditions test checks a local interview, a remembered conversation, day five and the boundaries of two seasons. Its controls check that an ineligible topic still defers. The panel separates all procedures from those listed as ordinary topics. An unvisited procedure may run in another game mode or have a separate Windows controller. A fully visited procedure can still have an untested branch combination.
+
+## Lessons and calendar dialogue
+
+The five tables contain 626 references to 612 different procedures. The calendar tests check both the order of the references and that the native dispatcher actually entered the selected procedure. Two passes use the starting vocabulary. The third follows lessons about two people and an activity, then an in-game card interview. It runs each callback from a copy of the resulting state.
+
+Five Toro procedures and one Usagi procedure declined on both initial passes. All six returned after the lessons and interview. One additional Toro procedure both returned and declined on the initial passes. Use Calendar events in the Procedures panel to select these groups. These tests invoke calendar procedures directly. They do not prove every possible date selects the right event during free play.

@@ -374,13 +374,7 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
             counts.direct_visits.opcodes|=visits->opcodes;
             counts.direct_visits.builtins|=visits->builtins;
             counts.direct_visits.services|=visits->services;
-            for(const auto item:visits->program) {
-                const auto pc=item>>8, value=(item&255)+1;
-                if(counts.commands_seen.size()<=pc) counts.commands_seen.resize(pc+1);
-                auto& slot=counts.commands_seen[pc];
-                Check(!slot || slot==value,"Different bytecodes at the same program position");
-                slot=static_cast<unsigned short>(value);
-            }
+            RecordProgram(counts.commands_seen,*visits);
             for (const auto& decision:played) {
                 const auto& p=decision.site->first.p;
                 if(p.block==plan.root && p.kind==Kind::ask && decision.value)
@@ -439,7 +433,7 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
 
 enum class Profile { initial, categories, pairs, traits, ratings, rated_traits,
                      roles, after_roles, mixed, after_mixed, pending, fifth, after_fifth, evening, after_evening, card,
-                     words, after_words, first_words, calendar, alternate, conditions };
+                     words, after_words, first_words, calendar, alternate, conditions, catalog_first, catalog_seeded, catalog_resident };
 
 // Branch only at observed decisions. If requested, also replay any label
 // that currently has a witness only on a retry or on a protected transfer.
@@ -468,10 +462,9 @@ void Exercise(const recovered::PackageView& font,unsigned actor,unsigned rank,
 }
 
 
-void WriteCommands(const Counts& counts,unsigned actor,Profile profile) {
+void WriteCommands(const std::vector<unsigned short>& sites,unsigned actor,Profile profile) {
     // The test wrapper consumes these lines over a pipe. Keep raw positions
     // out of the CTest log and publish only counts joined to the script index.
-    const auto& sites=counts.commands_seen;
     std::string packed;
     constexpr char hex[]="0123456789abcdef";
     for(unsigned pc=0;pc<sites.size();++pc) {
@@ -485,7 +478,7 @@ void WriteCommands(const Counts& counts,unsigned actor,Profile profile) {
 // Report only completed labels of a question in the selected entry. A label
 // followed by a retry can be observed without ever ending in a direct return.
 void WriteQuestions(const Counts& counts,unsigned actor,Profile profile) {
-    WriteCommands(counts,actor,profile);
+    WriteCommands(counts.commands_seen,actor,profile);
     std::cout<<"room_questions actor="<<actor<<" profile="<<static_cast<unsigned>(profile);
     auto label=counts.choices[0].begin();
     unsigned direct=0;

@@ -288,7 +288,7 @@ dialog #close {display:block}
 </section>
 <section id="procedures" aria-labelledby="ph" hidden>
   <div class="header-line"><h2 id="ph">Companion programs</h2><span id="procedure-total" class="muted"></span></div>
-  <p class="description" id="procedure-help">Each square is a procedure in script order. Color shows how many of its commands ran in ordinary conversations that returned on the first attempt. Select a square or use the arrow keys to inspect it.</p>
+  <p class="description" id="procedure-help">Each square is a procedure in script order. Color shows how many commands ran in conversations and calendar events with a direct return. Select a square or use the arrow keys to inspect it.</p>
   <div class="legend" aria-label="Commands reached in each procedure">
     <span><i class="swatch" data-reach="all"></i>All commands</span>
     <span><i class="swatch" data-reach="some"></i>Some commands</span>
@@ -298,6 +298,7 @@ dialog #close {display:block}
   <div id="scope-buttons" role="group" aria-label="Procedure selection">
     <button data-scope="all" aria-pressed="true">All procedures</button>
     <button data-scope="topics" aria-pressed="false">Ordinary topics</button>
+    <button data-scope="calendar" aria-pressed="false">Calendar events</button>
     <button data-scope="other" aria-pressed="false">Other procedures</button>
   </div>
   <div id="procedure-grid"></div>
@@ -306,10 +307,11 @@ dialog #close {display:block}
     <button class="link" id="procedure-back">Previous</button>
     <button class="link" id="procedure-next">Next</button>
     <button class="link" id="procedure-gap">Find loaded only</button>
+    <button class="link" id="procedure-trained" hidden>Find a later return</button>
   </div>
   <p id="procedure-source"></p>
   <p class="description" id="procedure-notes"></p>
-  <p class="description">Each instruction counts once across Sweep, Revisit and Conditions. Conditions covers calendar changes, local cards and a previous conversation. A full tile can combine visits. Other combinations of branches and other game modes remain open. Separate Windows controllers can implement behavior outside this runner.</p>
+  <p class="description">Each instruction counts once across all tests. Calendar uses the starting dictionary, then three lessons and a local card interview. Several events can call the same procedure. A full tile can combine visits. Other combinations of branches and other game modes remain open. Separate Windows controllers can implement behavior outside this runner.</p>
 </section>
 <section id="code" aria-labelledby="sh">
   <div class="header-line"><h2 id="sh">Code links</h2><div class="legend code-legend"></div></div>
@@ -518,15 +520,17 @@ dialog #close {display:block}
     const count=(a,b)=>ratio(number(a),number(b));
     const grid=$("#procedure-grid"), gap=$("#procedure-gap");
     const controls=document.querySelectorAll("#scope-buttons button");
-    const reports=["No direct dispatch","Sweep","Revisit","Sweep and Revisit",
-      "Conditions","Sweep and Conditions","Revisit and Conditions","All three tests"];
+    const reports=["Sweep","Revisit","Conditions","Calendar"];
+    const situations=["","Returned on first visits","Returned only after lessons and a card",
+      "Returned or declined on first visits"];
+    const trained=$("#procedure-trained");
     const sections=[];
     for(const actor of Object.keys(v.programs)) {
       const packed=run.script_coverage[actor], list=[];
       for(let pos=0;pos<packed.length;pos+=7) {
         const word=parseInt(packed.slice(pos,pos+7),16);
         const size=word&1023, hit=(word>>12)&1023, loaded=!!(word&1024);
-        list.push({size,hit,loaded,topic:!!(word&2048),ordinal:list.length+1,source:word>>22,
+        list.push({size,hit,loaded,topic:!!(word&2048),ordinal:list.length+1,source:(word>>22)&15,calendar:word>>26,
           reach:hit===size?"all":hit?"some":loaded?"loaded":"outside"});
       }
       sections.push({actor,list});
@@ -534,10 +538,12 @@ dialog #close {display:block}
     const display=scope=>{
       for(const button of controls) button.setAttribute("aria-pressed",button.dataset.scope===scope);
       grid.replaceChildren();
-      const jumps=[], waiting=[];
+      const jumps=[], waiting=[], later=[];
+      let nextTrained=0;
       let selected=-1, nextGap=0, shown=0, loaded=0, commands=0, points=0, visits=0;
       for(const {actor,list} of sections) {
-        const cells=list.filter(row=>scope==="all" || row.topic===(scope==="topics"));
+        const cells=list.filter(row=>scope==="all" || (scope==="topics" && row.topic)
+          || (scope==="calendar" && row.calendar) || (scope==="other" && !row.topic && !row.calendar));
         const group=el("div",undefined,"program-group");
         const field=el("div",undefined,"program-field");
         const title=el("h3",actor);
@@ -560,8 +566,9 @@ dialog #close {display:block}
         const choose=(i,mark=true)=>{
           const c=cells[i];
           const text=actor+" · Procedure "+number(c.ordinal)+" · "+count(c.hit,c.size)+" commands";
-          const source=(c.topic?"Ordinary topic":"Other procedure")+" · "+
-            (c.loaded?"Loaded · "+reports[c.source]:"Outside the conversation runner");
+          const route=c.calendar?"Calendar · "+situations[c.calendar]:c.topic?"Ordinary topic":"Other procedure";
+          const paths=reports.filter((_,k)=>c.source&(1<<k)).join(", ");
+          const source=route+" · "+(c.loaded?"Loaded · "+(paths||"No direct dispatch"):"Outside the conversation runner");
           field.setAttribute("aria-valuenow",i+1);
           field.setAttribute("aria-valuetext",text+" · "+source);
           if(!mark) return;
@@ -579,6 +586,8 @@ dialog #close {display:block}
           node.dataset.index=i;
           node.setAttribute("aria-hidden","true");
           c.node=node;
+          if(c.calendar) node.dataset.calendar=c.calendar;
+          if(c.calendar===2) later.push(jumps.length);
           c.index=jumps.length;
           jumps.push({node,select:()=>choose(i)});
           if(c.reach==="loaded") waiting.push(c.index);
@@ -592,6 +601,10 @@ dialog #close {display:block}
         +count(visits,shown)+" reached · "+number(waiting.length)+" loaded without a direct visit.";
       $("#procedure-back").onclick=()=>jumps[Math.max(0,selected-1)].select();
       $("#procedure-next").onclick=()=>jumps[Math.min(jumps.length-1,selected+1)].select();
+      trained.hidden=scope!=="calendar" || !later.length;
+      trained.onclick=()=>{ if(later.length) jumps[later[nextTrained++%later.length]].select(); };
+      if(scope==="calendar") $("#procedure-notes").textContent+=" "+number(later.length)
+        +" returned only after lessons and a card interview.";
       gap.hidden=!waiting.length;
       gap.onclick=()=>{
         const jump=jumps[waiting[nextGap++%waiting.length]];

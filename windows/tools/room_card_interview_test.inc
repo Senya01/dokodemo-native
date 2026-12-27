@@ -36,7 +36,7 @@ std::string EditCardSuffix(const std::filesystem::path& dir,const recovered::Pac
 
 void CheckCardInterview(const std::filesystem::path& dir,const recovered::PackageView& font,
                         unsigned actor,gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
-                        gameplay::RoomInventory& bag,bool disclose=false) {
+                        gameplay::RoomInventory& bag,bool disclose=false,bool close_friend=false) {
     // One choice per actor covers all five replies. ROBO 7619 and 751B
     // store the selected direction and its reciprocal on a fresh card.
     struct Path { unsigned prompt,reaction,relation,address; };
@@ -45,9 +45,13 @@ void CheckCardInterview(const std::filesystem::path& dir,const recovered::Packag
         {0x772d,0xc76d,264,7}, {0x76ba,0xc423,528,7}
     };
     Check(actor<5,"Unknown card interview actor");
-    const auto route=routes[actor];
+    auto route=routes[actor];
+    if(close_friend) {
+        Check(actor==2,"Unexpected alternate card interview");
+        route.relation=132;
+    }
     const bool manual=actor==3,cancel=actor==4;
-    const unsigned counts[]{5,2,5,7,2}, choices[]{0,actor%2,actor,route.address-1,0};
+    const unsigned counts[]{5,2,5,7,2}, choices[]{0,actor%2,close_friend ? 0u : actor,route.address-1,0};
     const unsigned expected_asks=manual?5:4;
     gameplay::ProfileText nick,name,phone;
     Check(nick.Assign("KUMA") && name.Assign("MINA"),"Cannot name the incoming card");
@@ -145,7 +149,7 @@ void CheckCardInterview(const std::filesystem::path& dir,const recovered::Packag
           !talk.TakeCardInterviewReturn() && !talk.TakeVisitorContact() && gameplay::CountIntroductionFriends(words)==1 &&
           words.FieldInt(row,12)==int(route.relation) && words.FieldText(row,13)==address,
           "Card interview lost its parent or its recorded answer");
-    std::cout<<"Actor "<<actor<<" first card interview row "<<row<<" answer "<<actor+1
+    std::cout<<"Actor "<<actor<<" first card interview row "<<row<<" answer "<<choices[2]+1
              <<" relation "<<words.FieldInt(row,12)<<" address "<<route.address
              <<" keyboard "<<(manual?"manual":cancel?"cancel":"none")
              <<" asks "<<asks<<" returns "<<returns<<std::endl;

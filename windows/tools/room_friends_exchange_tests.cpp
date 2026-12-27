@@ -120,11 +120,11 @@ ExchangeResult Exchange(gameplay::RoomTalkState& talk,gameplay::RoomInventory& b
 
 void PrepareDisclosedCard(const std::filesystem::path& dir,const recovered::PackageView& font,
                           unsigned actor,gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
-                          gameplay::RoomInventory& inventory) {
+                          gameplay::RoomInventory& inventory,bool close_friend) {
     std::string error;
     if(!inventory.Load(dir.parent_path(),error)) throw std::runtime_error(error);
     talk.EnablePeerMeetings();
-    CheckCardInterview(dir,font,actor,talk,body,inventory,true);
+    CheckCardInterview(dir,font,actor,talk,body,inventory,true,close_friend);
 }
 
 void CheckFriendsExchange(const std::filesystem::path& media,const recovered::PackageView& font) {

@@ -141,7 +141,7 @@ def valid_stamp(stamp):
 
 
 def program_summary(tests, maps):
-    """Check all twelve observations before showing the compact per-procedure map."""
+    """Check all seventeen observations before showing the compact per-procedure map."""
     if not maps:
         return {}
     from native_code_inventory import ACTORS, read_script_index
@@ -167,14 +167,21 @@ def program_summary(tests, maps):
                 f"Incomplete procedures for {actor}")
         original = counters(f"game-{name}-roster-sweep", "test_room_text.py")
         later = counters(f"game-{name}-roster-revisit", "test_room_text.py")
+        calendar = counters(f"game-{name}-catalog", "test_room_text.py")
+        callbacks = trained = mixed = 0
         total = loaded = live = ordinary = seen = reached = full = roots = 0
         for start in range(0, len(packed), 7):
             # Ordered, switch-free command count, membership flags,
-            # unique dispatch count and the three contributing test groups.
+            # unique dispatch count and the contributing groups and cold calendar outcome.
             word = int(packed[start:start+7], 16)
             size, count = word & 1023, (word >> 12) & 1023
             present, topic = bool(word & 1024), bool(word & 2048)
-            require(word < (1 << 25) and size and count <= size and bool(count) == bool(word >> 22)
+            origin, event = (word >> 22) & 15, word >> 26
+            require(not event or (not topic and origin & 8), f"Invalid calendar callback for {actor}")
+            callbacks += bool(event)
+            trained += event == 2
+            mixed += event == 3
+            require(size and count <= size and bool(count) == bool(origin)
                     and (present or not (count or topic)), f"Invalid procedure for {actor}")
             total += size
             loaded += size * present
@@ -189,14 +196,20 @@ def program_summary(tests, maps):
         second = later.get("additional_commands")
         third = scenarios.get(name+"_direct_commands")
         extra = scenarios.get(name+"_additional_commands")
+        fourth = calendar.get("direct_commands")
+        new_commands = calendar.get("additional_commands")
+        require(callbacks == calendar.get("callbacks") and trained == calendar.get("trained_only")
+                and mixed == calendar.get("mixed"), f"Wrong calendar totals for {actor}")
         require(total == info["instructions"] and live == index.get(name+"_loaded_procedures")
                 and loaded == index.get(name+"_loaded_commands") and ordinary == index.get(name+"_ordinary_entries")
-                and all(type(n) is int for n in (initial, repeat, second, third, extra))
-                and 0 <= second <= repeat <= initial+second and 0 <= extra <= third <= seen
-                and initial >= 0 and initial+second+extra == seen, f"Different totals for {actor}")
+                and all(type(n) is int for n in (initial, repeat, second, third, extra, fourth, new_commands))
+                and 0 <= second <= repeat <= initial+second and 0 <= extra <= third <= initial+second+extra
+                and 0 <= new_commands <= fourth <= seen and initial >= 0
+                and initial+second+extra+new_commands == seen, f"Different totals for {actor}")
         summary[actor] = dict(total=total, loaded=loaded, seen=seen, entries=entries, live=live, topics=ordinary,
                               reached=reached, full=full, reached_topics=roots, initial=initial,
-                              gain=second+extra, conditions=extra)
+                              gain=second+extra+new_commands, conditions=extra, calendar=callbacks,
+                              trained=trained, mixed=mixed, calendar_gain=new_commands)
     return summary
 
 

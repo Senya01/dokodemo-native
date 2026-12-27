@@ -30,7 +30,7 @@
 using namespace dokodemo;
 
 void PrepareDisclosedCard(const std::filesystem::path&,const recovered::PackageView&,unsigned,
-                          gameplay::RoomTalkState&,gameplay::ColdRoomActor&,gameplay::RoomInventory&);
+                          gameplay::RoomTalkState&,gameplay::ColdRoomActor&,gameplay::RoomInventory&,bool close_friend=false);
 void CheckInuAddress(const gameplay::RoomTalkState&,std::string_view);
 void CheckCompanionExchange(const std::filesystem::path&, const recovered::PackageView&,
                             unsigned, gameplay::RoomTalkState&, gameplay::ColdRoomActor&);
@@ -45,7 +45,19 @@ void Check(bool ok,const char* why) { if (!ok) throw std::runtime_error(why); }
 using Answers=std::vector<unsigned>;
 enum class Draws { first, zero, seeded };
 
+void RecordProgram(std::vector<unsigned short>& sites,const gameplay::RoomScriptVisits& visits) {
+    for(const auto item:visits.program) {
+        const auto pc=item>>8, value=(item&255)+1;
+        if(sites.size()<=pc) sites.resize(pc+1);
+        auto& slot=sites[pc];
+        Check(!slot || slot==value,"Different bytecodes at the same program position");
+        slot=static_cast<unsigned short>(value);
+    }
+}
+
 struct Counts {
+    std::vector<unsigned short> commands_seen;
+    std::vector<unsigned char> catalog_outcomes;
     unsigned direct{}, refused{}, retried{}, runs{}, accepted{}, alternate{}, quizzes{};
     std::set<unsigned> toro_reactions, robo_prompts;
     std::set<unsigned> suffix_outputs;
@@ -225,6 +237,7 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
              unsigned rank,unsigned selected,Paths& paths,Answers prefix,Counts& counts,
              const gameplay::RoomEventSelection* visit=nullptr,ReturnedVisit* next=nullptr) {
     ++counts.runs;
+    const auto visit_log=counts.catalog_outcomes.empty() ? nullptr : talk_sweep::Track(talk,true);
     unsigned message=0,lines=0,editors=0,action=0,previous_buttons=0;
     bool first_draw=!paths.catalog,answered=false;
     Answers played;
@@ -376,10 +389,20 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
         Check(attempts && (entries.front().word&0x0fffffffu)==selected,
               "The actual fallback selector did not draw the expected source entry");
     } else if (outcome=="original refusal") {
+        if(visit_log) counts.catalog_outcomes.at(rank)|=2u;
         ++counts.refused;
         return;
     }
-    if (outcome=="returned" && attempts==1) ++counts.direct;
+    if (outcome=="returned" && attempts==1) {
+        if(visit_log) {
+            Check(paths.catalog && !visit && !next,"Expected an isolated calendar call");
+            Check(std::find(visit_log->program.begin(),visit_log->program.end(),(selected<<8)|0x30u)
+                  !=visit_log->program.end(),"Calendar did not enter the selected procedure");
+            counts.catalog_outcomes.at(rank)|=1u;
+            RecordProgram(counts.commands_seen,*visit_log);
+        }
+        ++counts.direct;
+    }
     else if (outcome=="returned") ++counts.retried;
     if (paths.draws==Draws::first) {
         std::cout << rank << '\t' << std::hex << selected << '\t' << message << std::dec
@@ -705,6 +728,61 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
 
 #include "room_talk_revisit_test.inc"
 
+void WriteCalendar(const Counts& totals,const std::vector<unsigned>& entries,
+                   unsigned species,roster_sweep::Profile group) {
+    roster_sweep::WriteCommands(totals.commands_seen,species,group);
+    std::cout<<"room_callbacks "<<species<<' '<<static_cast<unsigned>(group);
+    for(unsigned i=0;i<entries.size();++i)
+        std::cout<<' '<<((entries[i]<<2)|totals.catalog_outcomes.at(i));
+    std::cout<<std::endl;
+}
+
+void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::PackageView& font,
+                          unsigned species,const gameplay::RoomTalkState& original,
+                          const gameplay::ColdRoomActor& actor,const std::vector<unsigned>& entries) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    auto& talk=state->talk;
+    auto& body=state->body;
+    // Two different people and one action, each with a positive preference.
+    const std::array<Answers,3> routes{Answers{1,0,2,0,0,0},Answers{1,0,3,1,2,0},Answers{5,1,2}};
+    unsigned answers=0;
+    for(unsigned i=0;i<routes.size();++i)
+        answers+=capacity_test::Lesson(talk,body,font,i,163+i,false,routes[i][0]+1,&routes[i]);
+    gameplay::RoomInventory inventory;
+    PrepareDisclosedCard(dir,font,species,talk,body,inventory,species==2);
+    auto& words=talk.vocabulary();
+    words.BeginConversation();
+    for(unsigned i:{163u,164u,165u})
+        Check((words.FieldInt(i,0)&0x24)==0x24 && words.FieldInt(i,7)==(i==165 ? 16 : 4) &&
+              words.FieldInt(i,8)==(i==163 ? 18 : 34) && words.FieldInt(i,12)==132,
+              "Calendar lesson did not reach its intended role");
+    if(!species) {
+        for(auto key:{0xe003,0xe012,0xe108,0xe117,0xe126})
+            Check(words.CountMatches(key)==3 && words.MatchesPredicate(163,key) && words.MatchesPredicate(164,key),
+                  "Missing two distinct people for Toro's calendar");
+        for(auto key:{0xe0ab,0xe0b7,0xe192,0xe1a4})
+            Check(words.CountMatches(key)==4 && words.MatchesPredicate(165,key),
+                  "Missing the learned activity for Toro's calendar");
+    } else if(species==2)
+        Check(words.MatchesPredicate(601,0x8469),"Missing disclosed relationship for Usagi's calendar");
+    Counts totals;
+    totals.catalog_outcomes.resize(entries.size());
+    for(unsigned rank=0;rank<entries.size();++rank) {
+        const auto before=totals.direct;
+        Paths paths{Draws::zero,false,true};
+        for(size_t trial=0;trial<paths.pending.size();++trial)
+            RunPath(talk,body,font,species,unsigned(entries.size()),rank,entries[rank],
+                    paths,paths.pending[trial],totals);
+        Check(totals.direct>before && totals.catalog_outcomes.at(rank)==1,
+              "A resident calendar entry failed to return directly");
+    }
+    std::cout<<"calendar_resident actor="<<species<<" lessons=3 lesson_answers="<<answers<<" entries="<<entries.size()
+             <<" paths="<<totals.runs<<" direct="<<totals.direct<<" refused="<<totals.refused
+             <<" answers="<<totals.accepted<<" alternate="<<totals.alternate<<std::endl;
+    WriteCalendar(totals,entries,species,roster_sweep::Profile::catalog_resident);
+    Check(totals.direct==totals.runs && totals.alternate,"Unresolved resident calendar");
+}
+
 // Run ordinary calls using a resident dictionary, a local card interview,
 // or calendar. A drawn question that immediately retries cannot meet a positive case.
 template<class SetUp>
@@ -802,7 +880,7 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
         }
     }
     Check(tested && calls.direct && !calls.errors && !calls.unreached && !calls.sampled_out,"Incomplete conditions");
-    roster_sweep::WriteCommands(calls,actor,roster_sweep::Profile::conditions);
+    roster_sweep::WriteCommands(calls.commands_seen,actor,roster_sweep::Profile::conditions);
 }
 
 
@@ -1020,6 +1098,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         if (answers ? draws==Draws::first : draws!=Draws::first) continue;
         if (full_quiz && (draws==Draws::zero)!=(mode=="zero")) continue;
         Counts totals;
+        if(catalog) totals.catalog_outcomes.resize(count);
         for (unsigned rank=0;rank<count;++rank) {
             auto reference=roster;
             const unsigned selected=catalog ? entries[rank] : reference.Consume(rank);
@@ -1056,6 +1135,10 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             }
             for (size_t trial=0;trial<paths.pending.size();++trial)
                 RunPath(base,base_actor,font,species,count,rank,selected,paths,paths.pending[trial],totals);
+        }
+        if(catalog) {
+            using roster_sweep::Profile;
+            WriteCalendar(totals,entries,species,draws==Draws::zero ? Profile::catalog_first : Profile::catalog_seeded);
         }
         std::cerr << "Actor " << species << " "
                   << (answers ? (draws==Draws::zero ? "zero" : "seeded") : "first")
@@ -1095,4 +1178,5 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             (!answers || (totals.alternate && totals.runs>count)) && totals.quizzes==(!catalog && species==2?2u:0u);
     }
     Check(complete,"Incomplete conversation suite");
+    if(catalog) CalendarAfterLessons(dir,font,species,base,base_actor,entries);
 }
