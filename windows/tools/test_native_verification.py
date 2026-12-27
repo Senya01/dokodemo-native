@@ -632,6 +632,17 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, receipt.replace(old, new, 1))
 
+    def test_shiritori_cues_require_count_order_and_draw(self):
+        name = "game-shiritori-cues"
+        output = ("DOKODEMO_NULL_PCM_V1\nShiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
+                  "two 30-word draws, five invalid replies, pass retries, disconnect, null SE")
+        self.assertEqual(measurements(name, output)["cancel_counts"], 1)
+        for part in ("DOKODEMO_NULL_PCM_V1", "3/2", "2/1", "wait 30", "two", "five", "retries", "disconnect", "null SE"):
+            with self.assertRaises(ValueError):
+                measurements(name, output.replace(part, "-"))
+        with self.assertRaises(ValueError):
+            measurements(name, output + "\n" + output)
+
     def test_questions_travel_in_both_directions_and_survive_four_restarts(self):
         name = "game-peer-mail"
         log = []

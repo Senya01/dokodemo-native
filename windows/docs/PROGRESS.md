@@ -1374,3 +1374,16 @@ the visible questions and responses, and checks the 140 saved fields
 after a restart on each side at each of four stages. Both participants
 need a version with the extended card record. This local protocol does
 not authenticate a remote player or test a physical network link.
+
+## Word game sound timing
+
+In Shiritori, accepting a word queues the slot sound. The count follows
+the displayed word, with 30 extra updates for an answer to the local
+player's previous word. A pass has a slot sound but no count. The room
+now lets the last count finish after both players commit a draw.
+
+The test covers a loss and cancellation through the room and the digital
+sound player. It also checks two 30-word draws, invalid replies, a blocked
+send and a disconnect with a controlled channel. In this Windows view the
+word appears in one update. The original delivery animation and physical
+speaker timing are outside this comparison.

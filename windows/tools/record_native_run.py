@@ -2036,6 +2036,12 @@ def measurements(name, output):
                 "protected_menus": 5, "sorted_removals": 5, "erased_rows": 15, "erased_links": 75,
                 "erased_questions": 45, "erased_round_trips": 15,
                 "registration_steps": 275, "id_refusals": 25, "card_round_trips": 25}
+    if name == "game-shiritori-cues":
+        require(output.strip() == "DOKODEMO_NULL_PCM_V1\nShiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
+                "two 30-word draws, five invalid replies, pass retries, disconnect, null SE",
+                "Incomplete Shiritori notice, delay or count checks")
+        return {"slots": 3, "counts": 2, "cancel_slots": 2, "cancel_counts": 1, "reply_delay": 30,
+                "draws": 2, "words_per_draw": 30, "invalid_replies": 5}
     if name == "game-peer-mail":
         # A receipt is only useful together with both independently
         # reopened notebooks after every step. Never publish card data.

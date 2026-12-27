@@ -814,7 +814,8 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         }
     }
     const auto edges=buttons&~std::exchange(meeting_buttons,buttons);
-    if (edges&0x4000) { FinishMeeting(true); return; }
+    // A final count can still be on screen after both peers have committed a draw.
+    if ((edges&0x4000) && (!shiritori || shiritori->can_cancel())) { FinishMeeting(true); return; }
 
     if (request.mode==MeetingMode::shiritori) { UpdateShiritori(request); return; }
 
@@ -900,7 +901,7 @@ void PostProfile::Data::UpdateShiritori(MeetingPlace request) {
         DepartureEvent("meeting-open",{{"mode",int(request.mode)},{"venue",int(request.venue)}});
     }
     const auto previous=shiritori->turns();
-    shiritori_result=shiritori->Poll();
+    shiritori_result=shiritori->Poll(effects);
     if (shiritori->turns()!=previous) {
         const auto& word=shiritori->last_word();
         DepartureEvent("meeting-shiritori-word",{{"turn",int(shiritori->turns())},{"local",int(shiritori->last_word_local())}});
@@ -2026,7 +2027,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     if (font && shiritori) {
         const auto text=shiritori->turns() ? std::string_view(shiritori->last_word().text) : std::string_view{};
         DrawRoomNotice(*font,vram,offset,{shiritori->state()==ShiritoriState::waiting ?
-                       "Waiting for another player" : "Shiritori",text,"Esc: return to room"});
+                       "Waiting for another player" : "Shiritori",text,shiritori->can_cancel() ? "Esc: return to room" : ""});
     } else if (font && record_exchange) {
         const bool waiting=record_exchange->state()==RecordExchangeState::waiting;
         DrawRoomNotice(*font,vram,offset,{waiting ? "Waiting for another player" :

@@ -8,7 +8,7 @@
 namespace dokodemo::gameplay {
 namespace {
 constexpr std::uint8_t play=1, pass=2, pass_received=3;
-constexpr unsigned max_turns=30, word_ticks=36;
+constexpr unsigned max_turns=30, word_ticks=36, reply_wait=30;
 
 bool ValidText(std::string_view text) {
     if (text.empty() || text.size()>60) return false;
@@ -59,7 +59,32 @@ void RoomShiritori::Accept(Word word,bool local) {
     delay_=word_ticks;
 }
 
-ShiritoriState RoomShiritori::Poll() {
+ShiritoriState RoomShiritori::Poll(std::vector<RoomSound>& effects) {
+    // NEKO 8CF37 increments the count after the line. Finish the previous
+    // word before a fast peer can fill the next slot in this same update.
+    if (count_ticks_ && !--count_ticks_)
+        effects.push_back({5,1,3,128,false}); // GAME58(nonzero), BOOT 46128
+
+    const auto previous=turns();
+    const bool own_word=last_local_, already_passed=passed_ || peer_passed_;
+    if (PollPeer()==ShiritoriState::failed) count_ticks_=0;
+    const bool accepted=turns()!=previous;
+    // No candidate (255) gives result 1 at 8B8AC. Its placeholder also goes through
+    // GAME70 (8CC5E), but 8CE63 bypasses the count for a lost turn.
+    if (accepted || (!already_passed && (passed_ || peer_passed_)))
+        effects.push_back({5,1,1,128,false}); // BOOT 4644C
+    if (accepted) {
+        // The Windows notice presents the whole word in one frame. Only
+        // 8CF1E -> 8A9B2 waits another 30 ticks for a reply to our word.
+        // Preserve the interval after the count (8CF83) on that path.
+        const auto extra=own_word && !last_local_ ? reply_wait : 0u;
+        count_ticks_=1+extra;
+        delay_+=extra;
+    }
+    return state();
+}
+
+ShiritoriState RoomShiritori::PollPeer() {
     if (state_!=ShiritoriState::waiting && state_!=ShiritoriState::playing) return state_;
     if (!channel_) return state_=ShiritoriState::failed;
     const auto connection=channel_->Poll();

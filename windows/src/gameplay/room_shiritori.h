@@ -1,6 +1,7 @@
 #pragma once
 
 #include "room_meeting_channel.h"
+#include "room_sound.h"
 #include <array>
 #include <string>
 
@@ -17,20 +18,25 @@ public:
         unsigned row=0;
     };
     RoomShiritori(std::unique_ptr<RoomMeetingChannel> channel,const RoomVocabulary& vocabulary);
-    ShiritoriState Poll();
-    ShiritoriState state() const { return state_; }
+    ShiritoriState Poll(std::vector<RoomSound>& effects);
+    ShiritoriState state() const {
+        // The last word still owns the notice after the transport has finished.
+        return state_==ShiritoriState::draw && count_ticks_ ? ShiritoriState::playing : state_;
+    }
+    bool can_cancel() const { return state_==ShiritoriState::waiting || state_==ShiritoriState::playing; }
     unsigned turns() const { return unsigned(history_.size()); }
     const Word& last_word() const { return history_.back(); }
     bool last_word_local() const { return last_local_; }
     const std::vector<unsigned>& used_rows() const { return used_rows_; }
 private:
+    ShiritoriState PollPeer();
     bool Eligible(const Word& word) const;
     void Accept(Word word,bool local);
     std::unique_ptr<RoomMeetingChannel> channel_;
     std::vector<Word> candidates_, history_;
     std::vector<unsigned> used_rows_;
     ShiritoriState state_=ShiritoriState::waiting;
-    unsigned delay_=36;
+    unsigned delay_=36, count_ticks_=0;
     bool turn_=false, last_local_=false, passed_=false, peer_passed_=false, acknowledged_=false;
 };
 

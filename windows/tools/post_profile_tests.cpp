@@ -4,6 +4,7 @@
 #include "game/verify_startup_room.h"
 #include "room_greeting_check.h"
 #include "gameplay/post_profile.h"
+#include "gameplay/room_shiritori.h"
 #include "gameplay/room_shadows.h"
 #include "gameplay/room_calendar_items.h"
 #include "gameplay/room_scene_rows.h"
@@ -151,6 +152,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_visitor_robo_test.inc"
 #include "room_record_stage_test.inc"
 #include "room_meeting_test.inc"
+#include "room_shiritori_cues_test.inc"
 void FirstActivityPhase() {
     using namespace dokodemo::gameplay;
     using State = RoomActivityPhase::State;
@@ -2134,6 +2136,10 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_save_field_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==4 && std::string_view(argv[2])=="--shiritori-cues") {
+        CheckShiritoriCues(argv[1],argv[3]);
+        return 0;
+    }
     if(argc==2 && std::string_view(argv[1])=="--record-stages") return CheckRecordStages();
     if(argc==3 && std::string_view(argv[2])=="--room-save-fields")
         return CheckRoomSaveFields(argv[1]);
