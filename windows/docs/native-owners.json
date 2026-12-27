@@ -186,6 +186,17 @@
     "metric": "departure_interrupts",
     "minimum": 1
   },
+  "GAME27": {
+    "title": "Read the actor interruption state",
+    "scope": "The gift script checks the current actor state on all six Robo deliveries. This measures the query even when no interruption is needed.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "result_={Kind::integer,int(outing_interrupt_)};",
+    "test": "game-robo-outing-gifts",
+    "program": "room-talk-state-tests.exe",
+    "metric": "gift_game_27",
+    "minimum": 6
+  },
   "GAME29": {
     "title": "Stage a diary caption",
     "scope": "The room passes today's staged text to the diary with its calendar date. The evening test follows staging, a save and the next open page.",
