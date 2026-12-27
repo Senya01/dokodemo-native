@@ -362,6 +362,17 @@
     "metric": "paths",
     "minimum": 16
   },
+  "GAME44": {
+    "title": "Choose an outing camera",
+    "scope": "The camera request is forwarded to the scheduled scene during six Inu deliveries. Each gift returns control to the home scene.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "if(outing_inventory_) scheduled_camera_request_=outing_camera_;",
+    "test": "game-inu-outing-gifts",
+    "program": "room-talk-state-tests.exe",
+    "metric": "gift_game_44",
+    "minimum": 6
+  },
   "GAME46": {
     "title": "Save the current room",
     "scope": "The room exports its owners, profile and word history into a save request. Toro's departure test checks the scripted site, the write and a later restart.",
