@@ -1,4 +1,15 @@
 {
+  "GAME0": {
+    "title": "Request a room action",
+    "scope": "The room consumes a pending request and enters the action phase. Tests carry a request across a previous completion and four possible delays.",
+    "source": "src/gameplay/room_input_gate.cpp",
+    "function": "RoomInputGate::Step",
+    "expression": "phase_ = Phase::begin_action;",
+    "test": "room_input_gate",
+    "program": "room_input_gate-tests.exe",
+    "metric": "scheduled_handoffs",
+    "minimum": 4
+  },
   "GAME10": {
     "title": "Read word memo rows",
     "scope": "The memo reads only the 600 word slots. After each restored card registration the test scans all 13 tabs and rejects any friend row in the word list.",
