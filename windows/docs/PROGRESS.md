@@ -1895,3 +1895,7 @@ Each row counts questions inside ordinary entry procedures, in original list ord
 In Toro entry 973 (zero-based), the call at 1E58C tests flag 83 and sets it if clear. The next check at 1E597 therefore takes the branch at 1E59D. On both visits the first live question was 1E765. The test read flag 83 as clear before the first selection and set before the second. It was set at both questions. The two labels at 1E5E3 have no recorded direct answer.
 
 Run `ctest -C Release -R "^game-(toro|robo|usagi|inu|kaeru)-roster-(sweep|revisit)$" --output-on-failure` in the configured headless test build. The report uses counts, per-question flags and a numeric receipt digest. Script text, addresses from the personal dictionary and player entries stay local.
+
+## An interactive map of ordinary questions
+
+Select Questions on the offline map for one square per question. Starting words, lessons and additional situations have different colors. The starting dictionary and five taught dictionaries contribute before the focused repeats. Arrow keys move the selection, and Find unobserved visits questions with no direct reply. The counts come from the current Sweep and Revisit test records together. The section stays hidden when those records are incomplete or out of date.
