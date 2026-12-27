@@ -97,5 +97,16 @@
     "program": "post-profile-tests.exe",
     "metric": "restored",
     "minimum": 201
+  },
+  "GAME46": {
+    "title": "Save the current room",
+    "scope": "The room exports its owners, profile and word history into a save request. Toro's departure test checks the scripted site, the write and a later restart.",
+    "source": "src/gameplay/post_profile.cpp",
+    "function": "WriteCurrentSlot",
+    "expression": "BuildRetailUtilityRequest(save_profile, owners.ToActorGraph(), word_entry.SaveHistory());",
+    "test": "game-toro-ending",
+    "program": "post-profile-tests.exe",
+    "metric": "saved_restarts",
+    "minimum": 2
   }
 }
