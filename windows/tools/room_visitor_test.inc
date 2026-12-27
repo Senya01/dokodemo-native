@@ -841,6 +841,88 @@ int CheckReturningLesson(ResumeDayRoom& run,const std::filesystem::path& game,
     return 0;
 }
 
+// Read the word from the visitor's fourth save. The regular home lesson
+// must recognize the teacher even after the guest has left the room.
+int RepeatSavedGuestWord(const std::filesystem::path& game,const std::filesystem::path& input) {
+    using namespace dokodemo::gameplay;
+    const auto saved=DecodeTestSlot(ReadRetailSlot(input));
+    const auto actor=saved->profile.ReadProfile().actor;
+    const auto before=RoomSaveOwners::FromActorGraph(saved->actor);
+    CheckVisitorWords(before,actor,2,false,4);
+    constexpr unsigned named[]{0x47ee,0x47f6,0x4846,0x474b,0x470d};
+    constexpr unsigned prompt[]{0x7755,0x77a0,0x77a2,0x772d,0x76ba};
+    const unsigned row=actor?164:163;
+    const auto& original=before.dictionary.children.at(0).children.at(row).children.at(0).children;
+    const auto& text=original.at(1).text;
+    const auto day=before.day_words.at(0).children.at(0).word&0x0fffffffu;
+    ResumeDayRoom run(game,*saved,saved->profile.SavedAt());
+    run.keyboard=std::make_unique<TitleRenderer>();
+    std::string error;
+    if(!run.keyboard->LoadSoftkey(game/"assets/game/title",error)) throw std::runtime_error(error);
+    run.Start(day,day);
+    const auto serial=run.room.conversation_snapshot().serial+1;
+    const auto initial=run.room.teaching_snapshot().learned_serial;
+    run.OpenMenu();
+    run.Step(0x2000);
+    unsigned last=0,editors=0,mentions=0,answers=0,old=0;
+    bool asked=false,credited=false;
+    for(unsigned tick=1;tick<=12000;++tick) {
+        run.Step();
+        const auto view=run.room.conversation_snapshot();
+        if(view.boundary_pc) throw std::runtime_error("Repeat guest word stopped at "+std::to_string(view.boundary_pc));
+        if(view.serial<serial) continue;
+        Require(view.serial==serial && view.argument==1,"Lost free lesson after guest left");
+        if(view.word_entry_interactive) {
+            Require(!editors++,"Unexpected repeat editor");
+            old=run.room.activity_snapshot().serial;
+            earned_stay::TypeWord(run,text);
+            continue;
+        }
+        if(view.message_pc && last!=view.message_pc && view.message_revealed && !view.displayed_lines.empty()) {
+            last=view.message_pc;
+            if(last==named[actor]) credited=SpeechPanelDrawn(run);
+            for(const auto& item:view.word_operands) {
+                if(item.row==601) {
+                    Require(credited && !asked && item.field==1 && view.message.substr(item.offset,item.length)=="A",
+                            "Lost visitor name in a saved lesson");
+                    ++mentions;
+                }
+                if(last==prompt[actor] && item.row==int(row) && item.field==1 &&
+                   view.message.substr(item.offset,item.length)==text)
+                    asked=SpeechPanelDrawn(run);
+            }
+        }
+        if(view.option_count) {
+            Require(view.option_count==5 && credited && asked && mentions==2 && !answers &&
+                    view.displayed_options.at(1)=="\x8d\x44\x82\xab","Wrong question after guest lesson");
+            earned_stay::Tap(run,0x40);
+            run.Step(0x2000);
+            Require(run.room.conversation_snapshot().chosen_option==2,"Repeat opinion refused");
+            ++answers;
+        }
+        if(view.completed) break;
+    }
+    const auto result=run.room.teaching_snapshot();
+    Require(run.room.conversation_snapshot().completed && answers==1 && editors==1 && !result.word_open &&
+            result.learned_serial==initial,"Guest word registered a second time");
+    run.Until([&]{
+        const auto activity=run.room.activity_snapshot();
+        return activity.serial>old && activity.started_command && activity.inputs.scene==0;
+    },"Room did not resume after the saved lesson",6400);
+    const auto command=*run.room.activity_snapshot().started_command;
+    run.Save();
+    const auto fresh=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
+    const auto after=RoomSaveOwners::FromActorGraph(fresh->actor);
+    CheckVisitorWords(after,actor,2,false,4);
+    const auto& word=after.dictionary.children.at(0).children.at(row).children.at(0).children;
+    Require(original.at(12).word==0x20000004 && word.at(12).word==0x20000042 &&
+            after.contact_count.children.at(0).word==before.contact_count.children.at(0).word+1,
+            "Wrong saved opinion or repeat lesson contact count");
+    std::cout<<"Visitor repeat actor "<<actor<<" row "<<row<<" from 601 mentions "<<mentions
+             <<" words 2 visits 4 opinion 4/66 contacts 1 ASC "<<command<<std::endl;
+    return 0;
+}
+
 int CheckGuestLessonMemo(const std::filesystem::path& game,const std::filesystem::path& input,bool replace,unsigned visits=2) {
     using namespace dokodemo::gameplay;
     const auto saved=DecodeTestSlot(ReadRetailSlot(input));

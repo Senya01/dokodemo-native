@@ -66,10 +66,13 @@ def visitors(room, package, root, previous, actor, lessons=False):
                     follow, lines = launch(f"teacher-{visit}", follow, "visitor-topic")
                     require(sum(line.startswith(f"Visitor follow-up save actor {actor} visit {visit} ".encode())
                                 for line in lines) == 1, "Missing a later visit from the same guest")
-                _, final = launch("check-teacher", follow, "visitor-memo-again")
+                checked, final = launch("check-teacher", follow, "visitor-memo-again")
                 require(sum(line.startswith(f"Visitor memo actor {actor} row 601 ".encode()) and
                             b" visits 4 ASC " in line for line in final) == 1, "Missing both words after four visits")
                 print(f"Verified actor {actor} guest lesson after four visits via six files", flush=True)
+                _, lesson = launch("recognize-teacher", checked, "visitor-retell")
+                require(sum(line.startswith(f"Visitor repeat actor {actor} row ".encode()) for line in lesson) == 1,
+                        "Guest teacher was not recognized after restarting")
         return
 
     ready, lines = launch("prepared", previous, "question")

@@ -100,7 +100,9 @@ class JournalTests(unittest.TestCase):
                             f"Visitor follow-up save actor {actor} visit {3+j} words 2 flags {prompts[j*2+1]} ASC 371"))
                     events.extend((
                         f"Visitor memo actor {actor} row 601 saying {row} restored 2 tab 5 mask {mask} visits 4 ASC 395",
-                        f"Verified actor {actor} guest lesson after four visits via six files"))
+                        f"Verified actor {actor} guest lesson after four visits via six files",
+                        f"Visitor repeat actor {actor} row {row} from 601 mentions 2 words 2 visits 4 "
+                        "opinion 4/66 contacts 1 ASC 346"))
             log = "\n".join(events)
             result = measurements(name, log)
             self.assertEqual((result["first_word"], result["second_word"], result["memo_mask"],
@@ -108,7 +110,13 @@ class JournalTests(unittest.TestCase):
             self.assertEqual((result["followup_visits"], result["followup_answers"],
                               result["followup_idle"], result["followup_prompts"]),
                              (2, (15, 14, 14, 12, 15)[actor], 7298, 7198))
-            for before, after in ((events[0], ""), (events[4], ""), (events[6], events[3]), (events[8], ""),
+            self.assertEqual((result["repeat_lessons"], result["teacher_mentions"], result["repeat_word_count"]),
+                             (1, 2, 2))
+            repeat = events[-4]
+            for before, after in ((repeat, ""), (repeat, repeat+"\n"+repeat), ("from 601 mentions", "from 602 mentions"),
+                                  ("mentions 2 words 2", "mentions 2 words 3"), ("opinion 4/66", "opinion 4/4"),
+                                  ("4/66 contacts 1 ASC 346", "4/66 contacts 1 ASC 0"),
+                                  (events[0], ""), (events[4], ""), (events[6], events[3]), (events[8], ""),
                                   (events[9], events[7]), (events[10], events[4]), (events[11], ""),
                                   ("idle 3649", "idle 3600"), ("prompt 3599", "prompt 3650"),
                                   ("visible 1", "visible 0"), ("visit 4", "visit 3"), ("words 2 flags", "words 1 flags"),

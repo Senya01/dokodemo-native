@@ -1979,3 +1979,7 @@ The invitation clock and the visible button have separate checks. In Kaeru's fou
 When the player types a visitor's word again, the companion remembers who taught it. The packer now follows the teacher lookup to the response in each script. Toro already had that response. The other four scripts stopped at the call. The original owner, name, opinion and word are read at runtime.
 
 Each test gets a new word and teacher from an actual visitor lesson. A second lesson reuses the spelling. The five answers to the opinion question each lead to the expected saved opinion, with no second registration. Removing the card in a copy preserves the word. The companion now refers to a friend of the player and no longer names the teacher. The test checks the source of each name, the question, the actor's movements and the closing line.
+
+## The first guest word after four visits
+
+After the fourth visit a new process gets just the six save files. It enters the first guest word through the ordinary teaching keyboard. Each companion names the same visitor twice, accepts the second opinion and resumes an activity. The next save still has both guest words and four visits. The contact count rises by one and the original word holds the new opinion. The checks run headlessly with audio output disabled.

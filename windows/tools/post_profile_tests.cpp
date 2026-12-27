@@ -2225,6 +2225,8 @@ int main(int argc, char **argv) try {
         return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::replace);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-keep")
         return CheckGuestLessonMemo(argv[1],argv[3],false);
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-retell")
+        return RepeatSavedGuestWord(argv[1],argv[3]);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-again")
         return CheckGuestLessonMemo(argv[1],argv[3],false,4);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-replace")

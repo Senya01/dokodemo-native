@@ -953,7 +953,7 @@ def guest_lesson_measurements(name, output):
     actor = actors.index(name.split("-")[1])
     log = iter(line for line in output.splitlines() if line.startswith(
         ("Guest question ", "First visitor ", "Guest confirm ", "Visitor lesson ", "Visitor memo ",
-         "Visitor follow-up ", "Verified actor ")))
+         "Visitor follow-up ", "Visitor repeat ", "Verified actor ")))
     flag, category = (8, 16384) if actor == 0 else (32, 32768) if actor == 4 else (16, 8192)
     require(next(log, "") == f"Guest question actor {actor} row 601 mask {flag} category {category} prepared 0 recorded 1",
             f"Missing the guest interview before the first lesson in {name}")
@@ -1000,11 +1000,15 @@ def guest_lesson_measurements(name, output):
                                  rf"restored 2 tab 5 mask {mask} visits 4 ASC [1-9]\d*", next(log, "")) and
                     next(log, "") == f"Verified actor {actor} guest lesson after four visits via six files",
                     f"Missing notebook after four visits in {name}")
+            require(re.fullmatch(rf"Visitor repeat actor {actor} row {start} from 601 mentions 2 "
+                                 r"words 2 visits 4 opinion 4/66 contacts 1 ASC [1-9]\d*", next(log, "")),
+                    f"Missing the original teacher or repeat answer after restoring the fourth visit in {name}")
     require(next(log, None) is None, f"Unexpected extra visit in {name}")
     return {"guest": 601, "lesson_contacts": 3, "lesson_replies": 32, "first_word": start,
             "second_word": start+1, "kept": 1, "replaced": 1, "cold_reads": 3, "memo_mask": mask,
             "invitation_updates": wait, "followup_visits": 2, "followup_answers": followups,
-            "followup_idle": idle, "followup_prompts": prompts}
+            "followup_idle": idle, "followup_prompts": prompts,
+            "repeat_lessons": 1, "teacher_mentions": 2, "repeat_word_count": 2}
 
 
 def guest_topic_measurements(name, output):
