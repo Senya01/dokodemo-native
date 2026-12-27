@@ -113,8 +113,10 @@ class RoomActivityEvent {
                                                recovered::RngNativeOwner& rng,
                                                const std::function<std::optional<bool>()>& first_contact_special = {},
                                                const std::function<void()>& begin_vocabulary = {},
-                                               RoomContactLocation location = {});
-    RoomEventSelection SelectTeaching(std::uint32_t minute, const std::function<void()>& begin_vocabulary = {});
+                                               RoomContactLocation location = {},
+                                               std::optional<std::uint32_t> contact_midnight = {});
+    RoomEventSelection SelectTeaching(std::uint32_t minute, const std::function<void()>& begin_vocabulary = {},
+                                      std::optional<std::uint32_t> contact_midnight = {});
     RoomEventSelection SelectFriendsAction(unsigned argument);
     RoomEventSelection SelectOuting(bool return_home = false);
     RoomEventSelection ResumeAfterGreeting(unsigned month, unsigned day, std::uint32_t minute,
@@ -159,7 +161,8 @@ class RoomActivityEvent {
                                  const std::function<std::optional<bool>()>& first_contact_special);
     RoomEventSelection AfterPenultimate(recovered::RngNativeOwner& rng,
                                        const std::function<std::optional<bool>()>& first_contact_special);
-    std::optional<RoomEventSelection> Begin(std::uint32_t minute, bool teaching);
+    std::optional<RoomEventSelection> Begin(std::uint32_t minute, bool teaching,
+                                            std::optional<std::uint32_t> contact_midnight);
     RoomEventSelection Dispatch(unsigned month, unsigned day, std::uint32_t minute,
                                 recovered::RngNativeOwner& rng,
                                 const std::function<std::optional<bool>()>& first_contact_special,

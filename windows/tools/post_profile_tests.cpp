@@ -2134,6 +2134,7 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_gift_motion_test.inc"
 #include "room_gift_clock_test.inc"
 #include "room_save_field_test.inc"
+#include "room_midnight_contact_test.inc"
 
 int main(int argc, char **argv) try {
     if(argc==4 && std::string_view(argv[2])=="--shiritori-cues") {
@@ -2322,6 +2323,8 @@ int main(int argc, char **argv) try {
         if(day>=13) return CheckEarnedChapter(argv[1],day);
         return CheckEarnedStayDay(argv[1],day);
     }
+    if(argc==5 && std::string_view(argv[2])=="--midnight-contact")
+        return CheckMidnightContact(argv[1],argv[3],unsigned(std::stoul(argv[4])));
     if(argc==3 && std::string_view(argv[2])=="--contact-save-write")
         return CheckNamedIntroduction(argv[1],0,false,4,{},ActorSlotCheck::contact_save);
     if(argc==3 && std::string_view(argv[2])=="--contact-save-read")

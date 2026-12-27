@@ -1835,6 +1835,23 @@ def measurements(name, output):
         require(rows == [*corner, done, *corner, "Command 539 stopped at 2600,2300", done],
                 "Missing obstacle detour at the corner or after the following activity")
         return {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539}
+    if match := re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-midnight-contact", name):
+        actor = ("toro", "robo", "usagi", "inu", "kaeru").index(match[1])
+        rows = [s for s in output.splitlines() if s.startswith(("Midnight contact ", "After midnight "))]
+        require(len(rows) == 4, "Expected two independent midnight approaches and releases")
+        answers = (4, 5, 12, 5, 2)[actor]
+        releases = []
+        for i, day in enumerate((2, 13)):
+            gate = re.fullmatch(rf"After midnight actor {actor} day {day} released (\d+) free 1 "
+                                r"before ([1-9]\d*) after \2", rows[2*i])
+            require(gate and int(gate[1]) <= 56, "Control did not return before the next room turn")
+            releases.append(int(gate[1]))
+            require(re.fullmatch(
+                rf"Midnight contact actor {actor} day {day-1}->{day} topics [1-9a-f][0-9a-f]* [1-9a-f][0-9a-f]* "
+                rf"resets 1 event {2*i} choices {i*answers} returns {i} contacts {2+i} diary {1+i} "
+                rf"saved 1 cold {day}->{day}", rows[2*i+1]), "Missing midnight dialogue, calendar or reload")
+        return {"crossings": 2, "contacts": 4, "scheduled_returns": 1, "scheduled_choices": answers,
+                "daily_resets": 2, "cold_reads": 2, "max_release": max(releases)}
     if name == "game-room-talk-state":
         rows = [s for s in output.splitlines() if "directed questions" in s]
         require(rows == [

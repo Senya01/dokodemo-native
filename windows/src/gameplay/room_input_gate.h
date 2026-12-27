@@ -25,6 +25,12 @@ public:
     // NEKO 8D4F6 in setter(2,action) calls GAME0; 8D9B5 on the
     // completed cold action calls GAME3. These set manager bytes 8 and 9.
     void RequestAction() { request8_ = true; }
+    // A scheduled scene can follow GAME3 before the input owner has
+    // consumed it. Keep the action until the new scene's own return.
+    void RequestScheduledAction() {
+        if (phase_ == Phase::action && request9_) request9_ = false;
+        else RequestAction();
+    }
     void FinishAction() { request9_ = true; }
     void ReleaseUnavailableContact() {
         request8_ = request9_ = false;

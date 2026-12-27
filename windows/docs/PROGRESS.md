@@ -1424,3 +1424,9 @@ a normal room event requests it.
 The linked ending test follows Continue back to the title for each of Toro's two departures. It chooses the new companion row, accepts the prompt and finishes the new profile. One branch welcomes a second Toro, the other welcomes Robo. The old six-file slot remains intact until System save. The new first day has its own diary page and nickname. Reading that save also returns the original nickname and sender index 0 from GAME75.
 
 GAME20 fields 8 and 9 now read that sender on adoption and restore. The room script presents the greeting questions before the first normal contact. The script test runs all five introductions with and without a previous resident. In each of the ten cases it proceeds through the gift, diary request and three lessons. A previous name occurs three times in the first lesson's memo. A fresh stay instead gets its ordinary memo on lesson two. Neither repeats in lesson three.
+
+## A conversation that crosses midnight
+
+Run the five tests matching `-midnight-contact$`. Each starts with a new first-day System save. The first copy crosses into day two. The second keeps the same room and changes the day counter in memory to 12 to exercise the approach to the penultimate day. The test clock advances after Circle, while the companion is approaching and before the first topic. The machine clock is unchanged.
+
+The accepted conversation keeps its original day until it finishes. Its return registers the calendar change before the 60-tick wait for the next activity. The penultimate event runs once and gives back control. A fresh Circle then starts a second conversation before a new activity. Ten crossings yielded ten diary timer resets, five scheduled returns and 28 answers to those scheduled questions. Each test reopens both saves and checks that the reset and scheduled scene do not run again. The ordinary morning and sleep tests use their own saves.

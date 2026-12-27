@@ -395,11 +395,14 @@ unsigned RoomActivityEvent::CompleteContact(std::uint32_t minute, bool count_con
     return 0;
 }
 
-std::optional<RoomEventSelection> RoomActivityEvent::Begin(std::uint32_t minute, bool teaching) {
+std::optional<RoomEventSelection> RoomActivityEvent::Begin(std::uint32_t minute, bool teaching,
+                                                           std::optional<std::uint32_t> contact_midnight) {
     if (stage_ != Stage::idle) throw std::logic_error("Room conversation already owned");
     teaching_ = teaching;
     stage_ = Stage::terminal;
-    if (minute / 1440 != registered_day_) return Boundary(0x1b34);
+    // The approach can cross midnight. Check the owning turn's date and
+    // keep the current minute for greeting, calendar and elapsed-time tests.
+    if (contact_midnight.value_or(minute) / 1440 != registered_day_) return Boundary(0x1b34);
     if (std::int64_t(minute) - cleanup_minute_ >= 5) {
         auto preface = Routine(0x7d4cc);
         preface.greeting = true;
@@ -417,8 +420,9 @@ RoomEventSelection RoomActivityEvent::Teach(const std::function<void()>& begin_v
 }
 
 RoomEventSelection RoomActivityEvent::SelectTeaching(std::uint32_t minute,
-                                                     const std::function<void()>& begin_vocabulary) {
-    if (auto preface = Begin(minute, true)) return *preface;
+                                                     const std::function<void()>& begin_vocabulary,
+                                                     std::optional<std::uint32_t> contact_midnight) {
+    if (auto preface = Begin(minute, true, contact_midnight)) return *preface;
     return Teach(begin_vocabulary);
 }
 
@@ -446,12 +450,13 @@ RoomEventSelection RoomActivityEvent::SelectConversation(unsigned month, unsigne
                                                         recovered::RngNativeOwner& rng,
                                                         const std::function<std::optional<bool>()>& first_contact_special,
                                                         const std::function<void()>& begin_vocabulary,
-                                                        RoomContactLocation location) {
+                                                        RoomContactLocation location,
+                                                        std::optional<std::uint32_t> contact_midnight) {
     if(stage_!=Stage::idle) throw std::logic_error("Room conversation already owned");
     if(location.scene!=location.kind || (location.scene!=0)!=(location.descriptor_id!=0))
         throw std::logic_error("Conversation location does not match its script descriptor");
     location_=location; location_check_=0;
-    if (auto preface = Begin(minute, false)) return *preface;
+    if (auto preface = Begin(minute, false, contact_midnight)) return *preface;
     return Dispatch(month, day, minute, rng, first_contact_special, begin_vocabulary);
 }
 

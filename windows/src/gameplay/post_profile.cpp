@@ -1371,7 +1371,7 @@ void PostProfile::Data::StartRoomEvent() {
         throw std::runtime_error("Missing scheduled room event media: "+std::to_string(event));
     // Row zero entered the action gate before its approach. Posting a
     // second request here would consume the first input after the return.
-    if (event!=0) input_gate.RequestAction();
+    if (event!=0) input_gate.RequestScheduledAction();
     DepartureEvent("scheduled-room-event", {{"event",int(event)},{"day",activity.day_number()}});
 }
 
@@ -1543,18 +1543,14 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         else if (scheduled && !scheduled_room_event)
             throw std::runtime_error("Unsupported room event at 8DD8C: "+std::to_string(scheduled));
     }
-    // The five activity loops call daily registration at 8DE7C, 6BD3D,
-    // 67C20, 6BDF5 and 6BC08 respectively, after the previous actor wait.
-    if (profile && !actor_departed && introduction_done && !switching && !menu.active() &&
-        !awaiting_entrance && !scheduled_room_event && talk.finished() &&
-        activity.state()==RoomActivityPhase::State::calendar) {
-        if (!rng) return false;
+    const auto register_live_day=[&] {
         const int previous_day=activity.day_number();
         const bool changed=register_day();
         if (activity.day_number()<1) {
             EnterDepartedRoom(previous_day,*rng);
         } else {
-            if (changed) UpdateHomeDecorations(minute,*rng);
+            // Both live checks call 8DD8C on change. 3A91 rolls the room
+            // decorations at entry and homecoming (8DDFC/126CD) only.
             const auto event=changed ? activity.ScheduledEvent(talk.ProgressFlagWords()[0].word&0x0fffffffu) : 0u;
             activity.FinishDayRegistration(event>=2);
             if (event>=2) {
@@ -1563,6 +1559,14 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 StartRoomEvent();
             }
         }
+    };
+    // The five activity loops call daily registration at 8DE7C, 6BD3D,
+    // 67C20, 6BDF5 and 6BC08 respectively, after the previous actor wait.
+    if (profile && !actor_departed && introduction_done && !switching && !menu.active() &&
+        !awaiting_entrance && !scheduled_room_event && talk.finished() &&
+        activity.state()==RoomActivityPhase::State::calendar) {
+        if (!rng) return false;
+        register_live_day();
     }
     if (!actor_departed && !actor.Advance(minute))
         throw std::runtime_error(actor.error().empty() ? "Room actor update failed" : actor.error());
@@ -1905,6 +1909,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 UpdateConversation(minute,period,*rng);
             }
         }
+    }
+    // The action returns at 8E02B, 6BEEC, 67DCF, 6BFA4 and 6BDB7 have
+    // a separate daily check after cleanup and before the next room turn.
+    if (!actor_departed && activity.state()==RoomActivityPhase::State::calendar_after_action) {
+        if (!rng) return false;
+        register_live_day();
     }
     const auto secondary_pair=secondary_visible ? secondary_actor->scene_pair_requested() : -1;
     const auto pair = secondary_pair >= 0 ? secondary_pair : actor.scene_pair_requested();
@@ -2459,12 +2469,12 @@ void PostProfile::Data::UpdateConversation(unsigned minute, unsigned period, rec
             const bool started = argument == 2 ? talk.BeginFriendsIntroduction() : talk.BeginFriendsExchange(argument, inventory);
             if (!started) conversation.Boundary(*action.topic_pc);
         } else if (conversation.snapshot().argument == 1)
-            OpenTopic(topics.SelectTeaching(minute, reset_vocabulary));
+            OpenTopic(topics.SelectTeaching(minute, reset_vocabulary, activity.contact_midnight()));
         else {
             topics.SetStayDay(activity.day_number(),activity.last_day(),talk.progress_flags());
             OpenTopic(topics.SelectConversation(clock[5], clock[4], minute, rng,
                                                 [&] { return talk.vocabulary().FirstContactSpecial(); },
-                                                reset_vocabulary, ContactLocation()));
+                                                reset_vocabulary, ContactLocation(), activity.contact_midnight()));
         }
     }
 }

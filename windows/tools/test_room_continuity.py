@@ -101,6 +101,29 @@ def night(test, package, temporary, previous, actor, wake):
         require(result.stdout.splitlines().count(message.encode()) == 1, f"Missing {route} result")
 
 
+def midnight_contact(test, package, temp, start, actor):
+    """Use one unmodified donor for independent changes of day during an approach."""
+    source = start / "savedata" / SLOT
+    initial = snapshot(source)
+    require(initial.keys() == set(FILES), "Missing initial contact slot")
+    for day in (1, 12):
+        install = Path(temp) / f"midnight-{day}"
+        shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
+        donor = install / "input" / SLOT
+        shutil.copytree(source, donor)
+        result = subprocess.run([test, install, "--midnight-contact", donor, str(day)],
+                                creationflags=subprocess.CREATE_NO_WINDOW, timeout=900,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        sys.stdout.buffer.write(result.stdout)
+        sys.stdout.buffer.flush()
+        require(result.returncode == 0, f"Contact across midnight failed, actor {actor}, day {day}")
+        require(snapshot(donor) == snapshot(source) == initial, "Midnight contact changed the donor")
+        published = snapshot(install / "savedata" / SLOT)
+        require(published.keys() == set(FILES) and published != initial, "Midnight save missing or unchanged")
+        marker = f"Midnight contact actor {actor} day {day}->{day+1} topics ".encode()
+        require(result.stdout.count(marker) == 1, "Missing or duplicate midnight return")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("test", type=Path)
@@ -108,6 +131,7 @@ def main():
     parser.add_argument("actor", type=int, choices=range(5))
     parser.add_argument("--toro", type=Path, help="Toro's separate title and room test executable")
     route = parser.add_mutually_exclusive_group()
+    route.add_argument("--midnight-contact", action="store_true", help="Change day after Circle and before the topic")
     route.add_argument("--diary", action="store_true", help="Write a second-day entry and read both pages")
     route.add_argument("--long-session", action="store_true", help="Continue for 30 contacts and reload the saved slot")
     route.add_argument("--invitations", action="store_true", help="Check prompted, timed contacts")
@@ -123,7 +147,7 @@ def main():
     with TemporaryDirectory(prefix="room-continuity-", dir=package.parent) as temp:
         start, same, later, boot, live = [Path(temp) / phase for phase in ("start", "same", "later", "boot", "live")]
         installs = (start, same, boot) if args.long_session or args.diary else (start, same, later, boot, live)
-        if args.invitations or args.letters or args.night or args.wake:
+        if args.invitations or args.letters or args.night or args.wake or args.midnight_contact:
             installs = (start,)
         for install in installs:
             shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
@@ -132,6 +156,8 @@ def main():
                            creationflags=subprocess.CREATE_NO_WINDOW)
         else:
             word = check(test, start, "--contact-save-write", b"saved_contact_word", args.actor)
+        if args.midnight_contact:
+            return midnight_contact(test, package, temp, start, args.actor)
         if args.diary:
             session(test, same, start, True, 10, actor=args.actor, diary=True)
             source = same / "savedata" / SLOT

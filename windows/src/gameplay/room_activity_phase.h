@@ -35,7 +35,7 @@ class RoomActivityPhase {
 public:
     enum class State { unloaded, introduction, return_wait, select, wait_actor, resume_actor, pause,
                        prepare_control, wait_control, resume_control, ordinary, other_source_path,
-                       invitation, return_home, calendar };
+                       invitation, return_home, calendar, calendar_after_action };
     // 1B34 returns whether the daily reset callbacks should run.
     bool RegisterDay(std::uint32_t minute);
     // Initial registration for callers entering a newly created room.
@@ -53,6 +53,10 @@ public:
     void EnterUnscheduledLoop();
     void SetAmbientDeadline(std::uint32_t minute) { next_event_=minute; }
     bool BeginOrdinary();
+    // An admitted action owns the registered date until its caller returns.
+    std::optional<std::uint32_t> contact_midnight() const {
+        return state_==State::ordinary ? registered_midnight_ : std::nullopt;
+    }
     void FinishDayRegistration(bool scheduled);
     void ResumeRoomTurn();
     void ReturnToRoom(std::uint32_t minute, int mood, recovered::RngNativeOwner& rng,

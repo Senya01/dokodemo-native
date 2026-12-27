@@ -147,7 +147,8 @@ void RoomActivityPhase::EnterUnscheduledLoop() {
 
 bool RoomActivityPhase::BeginOrdinary() {
     if (state_ == State::unloaded || state_ == State::introduction || state_ == State::calendar ||
-        state_ == State::ordinary || state_ == State::other_source_path) return false;
+        state_ == State::calendar_after_action || state_ == State::ordinary || state_ == State::other_source_path)
+        return false;
     // The event's 8DA49 (KSC 1C) unwinds the suspended VM wait to
     // the enclosing loop. It has no actor opcode of its own.
     current_.remaining_ticks = 0;
@@ -158,11 +159,12 @@ bool RoomActivityPhase::BeginOrdinary() {
 }
 
 void RoomActivityPhase::FinishDayRegistration(bool scheduled) {
-    if (state_ != State::calendar) throw std::logic_error("No calendar turn to resume");
+    if (state_ != State::calendar && state_ != State::calendar_after_action)
+        throw std::logic_error("No calendar turn to resume");
     // 8DE89 resumes the same turn after 1B34. A day without a scheduled
-    // scene keeps its deadlines and consumes no contact-cleanup draws.
+    // scene at 8E038 still has the full 8DE68 wait ahead of it.
+    if (state_ == State::calendar) entry_delay_ = 1;
     state_ = scheduled ? State::ordinary : State::return_wait;
-    entry_delay_ = 1;
 }
 
 void RoomActivityPhase::ResumeRoomTurn() {
@@ -183,7 +185,9 @@ void RoomActivityPhase::ReturnToRoom(std::uint32_t now, int mood, recovered::Rng
     // 8DE63 clears 9A79 and 8DE68 waits 60 KSC updates.
     first_after_cleanup_ = true; // 8D948
     entry_delay_ = 60;
-    state_ = State::return_wait;
+    // 8E02B checks 1B34 after 8D932(false), before waiting or accepting
+    // another contact. The ambient check at 8DE7C runs after that wait.
+    state_ = StartOfDay(now)==registered_midnight_ ? State::return_wait : State::calendar_after_action;
 }
 
 void RoomActivityPhase::OtherPath(unsigned pc) {

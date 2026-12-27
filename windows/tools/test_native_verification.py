@@ -1456,6 +1456,32 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
         tests, _ = read_logs(xml.replace(b'/>', b'><failure/></testcase>'), log.replace(b"Passed", b"***Failed"), commands)
         self.assertEqual(tests["example"]["state"], "failed")
 
+    def test_midnight_contact_needs_two_dates_and_the_actual_next_action(self):
+        for i, (key, choices) in enumerate(zip(("toro", "robo", "usagi", "inu", "kaeru"), (4, 5, 12, 5, 2))):
+            name = f"game-{key}-midnight-contact"
+            rows = [
+                f"After midnight actor {i} day 2 released 1 free 1 before 3 after 3",
+                f"Midnight contact actor {i} day 1->2 topics a b resets 1 event 0 choices 0 returns 0 "
+                "contacts 2 diary 1 saved 1 cold 2->2",
+                f"After midnight actor {i} day 13 released 52 free 1 before 1 after 1",
+                f"Midnight contact actor {i} day 12->13 topics c d resets 1 event 2 choices {choices} returns 1 "
+                "contacts 3 diary 2 saved 1 cold 13->13"]
+            log = "\n".join(rows)
+            self.assertEqual(measurements(name, log), {
+                "crossings": 2, "contacts": 4, "scheduled_returns": 1, "scheduled_choices": choices,
+                "daily_resets": 2, "cold_reads": 2, "max_release": 52})
+            for token in ("day 1->2", "day 12->13", "free 1", "diary 1", "diary 2", "contacts 3",
+                          "after 3", "resets 1", "event 2", "returns 1", "cold 2->2", "cold 13->13",
+                          f"actor {i}", f"choices {choices}", "saved 1"):
+                with self.assertRaises(ValueError):
+                    measurements(name, log.replace(token, "-", 1))
+            for bad in (rows[::-1], rows[1:], rows + rows[:1], rows[:2] * 2):
+                with self.assertRaises(ValueError):
+                    measurements(name, "\n".join(bad))
+            for bad in (log.replace("52 free", "60 free"), log.replace("a b", "a 0")):
+                with self.assertRaises(ValueError):
+                    measurements(name, bad)
+
     def test_contact_and_calendar_require_observed_phases(self):
         for name in ("game-toro-resume-talk", "game-inu-resume-lesson", "game-toro-room-continuity",
                      "game-room-talk-roster", "game-usagi-quiz-zero", "game-toro-invitation-answers"):
