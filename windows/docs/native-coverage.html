@@ -435,10 +435,19 @@ dialog #close {display:block}
   badge("Byte-exact",badgeValue(p.exact,p.features),"exact");
   badge("Windows",fresh?badgeValue(p.passed,p.checks):"Recheck",v.ready?"passed":"blocked");
   badge("CTest",fresh?ratio(p.test_passes,p.tests):"Pending",p.test_passes===p.tests?"passed":"blocked");
+  if (fresh && p.script_positions) {
+    badge("Scripts",percent(p.script_hits,p.script_positions),p.script_hits===p.script_positions?"passed":"blocked");
+    badge("Outcomes",percent(p.branch_hits,p.branch_options),p.branch_hits===p.branch_options?"passed":"blocked");
+  }
   $("#verdict").textContent = fresh
     ? "Basic means a representative path works. Byte-exact covers only the specified comparison. "
       + (p.checks-p.passed) + " Windows requirements remain open. The scope excludes a full playthrough."
     : "Needs recheck. " + v.stale.join(" ") + " The feature inventory is shown separately.";
+  if (fresh && p.script_positions) {
+    const count=(hits,total)=>ratio(hits.toLocaleString("en-US"),total.toLocaleString("en-US"));
+    $("#verdict").textContent+=" Scripts count executed instructions ("+count(p.script_hits,p.script_positions)
+      +"). Outcomes count both sides of conditional jumps and all switch cases ("+count(p.branch_hits,p.branch_options)+").";
+  }
   if (run) {
     $("#revision").textContent = (fresh?"Source ":"Previous source ") + short(run.source_revision);
     $("#revision").href = repo + "/commit/" + run.source_revision;

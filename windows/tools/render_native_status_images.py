@@ -77,6 +77,13 @@ def map_badge_svg(progress: dict) -> str:
         (f"Windows checks {acceptance_percent}", 160, *(green if passed == checks else amber)),
         (f"CTest {tests}", 113, "#333f4d", "#fff"),
     )
+    if not stale and progress.get("script_positions"):
+        for caption, key, total, length in (("Scripts", "script_hits", "script_positions", 105),
+                                           ("Outcomes", "branch_hits", "branch_options", 120)):
+            hits, options = progress[key], progress[total]
+            fraction = format_progress_percent(hits, options)
+            label += f", {caption.lower()} {fraction} ({hits:,}/{options:,})"
+            segments += ((f"{caption} {fraction}", length, *(green if hits == options else amber)),)
     width = sum(segment[1] for segment in segments)
     elements = [f'<title>{escape(label)}</title>',
                 f'<clipPath id="badge"><rect width="{width}" height="25" rx="4"/></clipPath>',

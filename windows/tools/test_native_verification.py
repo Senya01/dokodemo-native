@@ -3477,6 +3477,29 @@ class DialogueTests(unittest.TestCase):
                      4, "switch")
         self.assertIn(">5/12<", "".join(svg))
 
+    def test_badges_count_dispatch_positions_and_distinct_outcomes(self):
+        from render_native_coverage import script_totals
+        from render_native_status_images import map_badge_svg
+        a = dict(total=80, seen=20, conditionals=2, switches=1, arms=3, both=1,
+                 jump_only=1, fall_only=0, selected_arms=1)
+        b = dict(total=20, seen=18, conditionals=5, switches=1, arms=3, both=2,
+                 jump_only=1, fall_only=1, selected_arms=2)
+        stats = script_totals({"A": a, "B": b})
+        self.assertEqual(stats, dict(script_positions=100, script_hits=38, branch_options=20, branch_hits=12))
+        self.assertFalse(script_totals({}))
+        self.assertFalse(script_totals({"A": a, "B": {"seen": 17}}))
+        progress = dict(stats, implemented=6, exact=1, features=8, passed=2, checks=4, linked=7, commands=9,
+                        stale=False, test_passes=17, tests=18)
+        badge = map_badge_svg(progress)
+        self.assertIn("Scripts 38%", badge)
+        self.assertIn("Outcomes 60%", badge)
+        self.assertIn("Basic+ 75%", badge)
+        self.assertIn("Byte-exact 12.5%", badge)
+        self.assertIn("Windows checks 50%", badge)
+        stale = map_badge_svg(dict(progress, stale=True))
+        self.assertNotIn("Scripts", stale)
+        self.assertNotIn("Outcomes", stale)
+
     def test_flag_path_requires_taken_and_untaken_helper_edges(self):
         from test_room_text import guard_decisions
         from record_native_run import checked_guard

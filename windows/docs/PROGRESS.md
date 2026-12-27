@@ -2043,3 +2043,7 @@ The Switch cases section has one square per choice. It distinguishes a selected 
 ## Switch cases on the repository map
 
 The static map in the main README uses the same switches, order and four states as the interactive map. Each companion has a separate panel. Its count covers selected choices across the completed runs. The older two-way branch grid remains separate so a selected case contributes only once.
+
+## Script and outcome totals in the main badge
+
+Scripts counts distinct executed positions in the five companion scripts. Outcomes counts two possibilities per conditional jump and one per switch case including the default. The five scripts have 528,619 positions and 31,146 possible outcomes by structure. Repeated observations of the same position or choice count once across all test groups. The percentages describe the exercised script paths. Device support, full playthroughs and fidelity need separate evidence. A stale record supplies neither percentage.

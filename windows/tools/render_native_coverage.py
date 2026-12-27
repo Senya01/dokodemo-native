@@ -237,6 +237,20 @@ def link_controllers(root, code, status, owners):
     }
 
 
+def script_totals(programs):
+    """Count instruction positions and outcomes independently, once per companion."""
+    rows = list(programs.values())
+    if not rows or not all("switches" in row and "conditionals" in row for row in rows):
+        return {}
+    return {
+        "script_positions": sum(row["total"] for row in rows),
+        "script_hits": sum(row["seen"] for row in rows),
+        "branch_options": sum(2*row["conditionals"] + row["arms"] for row in rows),
+        "branch_hits": sum(2*row["both"] + row["jump_only"] + row["fall_only"] + row["selected_arms"]
+                           for row in rows),
+    }
+
+
 def build(boot=None, record=RUN, local=None):
     data = load_json(ROOT / "docs/native-coverage.json")
     counts = Counter()
@@ -264,6 +278,7 @@ def build(boot=None, record=RUN, local=None):
     owners = load_json(ROOT / "docs/native-owners.json")
     data["progress"] = {
         **link_controllers(ROOT, data["code"], status, owners),
+        **script_totals(status["programs"]),
         "implemented": counts["basic"] + counts["exact"], "exact": counts["exact"],
         "features": sum(counts.values()), "passed": passed, "checks": checks_total,
         "tests": len(status["tests"]), "test_passes": list(status["tests"].values()).count("passed"),
@@ -299,6 +314,15 @@ def readme_text(path: Path, progress: dict, badge: str, overview: str) -> str:
             f"[Source {revision[:10]}](https://github.com/Senya01/dokodemo-native/commit/{revision})"
             f" · [Release test log](windows/docs/native-run.json) · "
             f"{progress['test_passes']}/{progress['tests']} tests passed with local inputs, no audio output and no windows."
+        )
+    if not progress["stale"] and progress.get("script_positions"):
+        commands = format_progress_percent(progress["script_hits"], progress["script_positions"])
+        outcomes = format_progress_percent(progress["branch_hits"], progress["branch_options"])
+        verification_text += (
+            f"\n\nThe five companion scripts reached **{progress['script_hits']:,}/{progress['script_positions']:,} "
+            f"instructions ({commands})**. Tests exercised **{progress['branch_hits']:,}/{progress['branch_options']:,} "
+            f"outcomes ({outcomes})** across two-way jumps and switch cases, including defaults. "
+            "These totals combine separate runs. Some branches may be unreachable."
         )
     generated = (
         f"\n[![Native map progress]({images}/native-map-progress.svg?v={badge_version})]({interactive})\n\n"
