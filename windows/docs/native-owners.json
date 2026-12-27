@@ -65,6 +65,17 @@
     "metric": "corner_approaches",
     "minimum": 2
   },
+  "GAME20": {
+    "title": "Look up a profile field",
+    "scope": "The actor script reads eleven fields from the adopted profile or an earlier sender. The five companion checks distinguish actor zero from an absent sender and test the reset after adoption.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "result_=unsigned(v.data)<11 ? ProfileField(v.data)",
+    "test": "game-room-talk-state",
+    "program": "room-talk-state-tests.exe",
+    "metric": "profile_reads",
+    "minimum": 330
+  },
   "GAME24": {
     "title": "Read the previous location",
     "scope": "The activity selector filters on the preceding location. The test checks the first draw against all 1,523 Toro rows. Some predecessor values come from separate setups.",
