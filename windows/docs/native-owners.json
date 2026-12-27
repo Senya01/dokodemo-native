@@ -10,6 +10,17 @@
     "metric": "card_round_trips",
     "minimum": 25
   },
+  "GAME11": {
+    "title": "Read a friend card",
+    "scope": "The dictionary exposes the local profile and 99 visitor rows separately from ordinary words. Two local participants check their saved peer card after a restart.",
+    "source": "src/gameplay/room_vocabulary.cpp",
+    "function": "RoomVocabulary::FriendCard",
+    "expression": "return DictionarySaveRow(row).children.front();",
+    "test": "game-peer-card",
+    "program": "post-profile-tests.exe",
+    "metric": "cold_cards",
+    "minimum": 2
+  },
   "GAME16": {
     "title": "Destination labels",
     "scope": "The sign renderer reads a label from the eight current cells or uses the board fallback. Tests supply the labels and compare the affected pixels on 57 resources.",
