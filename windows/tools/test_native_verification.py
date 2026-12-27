@@ -786,13 +786,22 @@ Archive installations 3 transferred 6 preserved 6"""
         name = "game-audio-frame"
         log = """Audio title silence 356 title 393 confirm 512 cues 4 0 fade 27 guide 585 voice 621 pose 62
 Audio title gains 105 52 105 recovery 14 voice_ends 1 music_queues 5
+Audio arrival banks 9 2 9 starts 3 music_queues 9 editor_voices 35 room_voices 46 silent_keys 0
+Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
 Audio stress channels 6 music 1 menu 4 character 1 paused 6 ended 5 loop_wraps 2 unavailable 1"""
         result = measurements(name, log)
         self.assertEqual((result["music_start"], result["voice_start"], result["gain_recovery"]),
                          (393, 621, 14))
         self.assertEqual((result["stress_channels"], result["stress_ends"], result["stress_wraps"]),
                          (6, 5, 2))
-        for before, after in (("silence 356", "silence 355"), ("393", "394"), ("cues 4 0", "cues 0 4"),
+        self.assertEqual((result["arrival_starts"], result["arrival_queues"], result["gift_cues"]), (3, 9, 8))
+        for bank in range(9, 14):
+            alt = log.replace("9 2 9", f"{bank} 2 {bank}")
+            self.assertEqual(measurements(name, alt)["room_bank"], bank)
+        for before, after in (("9 2 9", "9 2 10"), ("9 2 9", "14 2 14"), ("96 menu_gain 70", "70 menu_gain 96"),
+                              ("editor_voices 35", "editor_voices 0"), ("room_voices 46", "room_voices 8"),
+                              ("first_activity 1", "first_activity 0"), ("10 4 6", "6 4 10"),
+                              ("silence 356", "silence 355"), ("393", "394"), ("cues 4 0", "cues 0 4"),
                               ("voice 621", "voice 622"), ("52 105", "52 52"), ("recovery 14", "recovery 0"),
                               ("paused 6", "paused 5"), ("ended 5", "ended 4"), ("loop_wraps 2", "loop_wraps 1"),
                               ("unavailable 1", "unavailable 0"), (log, log+"\n"+log), (log, log.partition("\n")[2])):

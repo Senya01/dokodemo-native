@@ -67,11 +67,13 @@ struct RoomAudioFrameTests {
 
     // Use the original bank and the expected source cursor, never a second
     // rendering of the submitted program. Advance gain at integer tick edges.
-    static void Music(const TitleBgm& music, int bank, U64 first, int gain, int target) {
+    static void Music(const TitleBgm& music, int bank, U64 first, int gain, int target,
+                      audio::SampleLoop bounds = {}) {
         const auto state = Inspect(music.player_);
         const auto* source = music.PreparedClip(bank);
-        const U64 begin = bank ? guide_begin : 151170;
-        const U64 end = bank ? guide_end : 8921024;
+        if (bank == 0) bounds = {151170, 8921024};
+        if (bank == 1) bounds = {guide_begin, guide_end};
+        const auto [begin, end] = bounds;
         check(source && source->FrameCount() == end && source->channels == 2 && source->sample_rate == 44100 &&
               state.clip && state.clip->channels == 2 && state.clip->sample_rate == 44100 &&
               music.start_frame_ == first && first < end, "Wrong music bank, format or source cursor");
@@ -102,6 +104,9 @@ struct RoomAudioFrameTests {
             ++pos;
         }
     }
+
+    static void Arrival(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects, const TitleEffects& reference,
+                        audio::ScopedNullClock& clock, unsigned display, unsigned release);
 
     static void Natural(StartupCoordinator& session, BootToDisplay& boot, const std::filesystem::path& directory,
                         const TitleEffects& reference) {
@@ -165,6 +170,7 @@ struct RoomAudioFrameTests {
               "Missing nickname panel after the character voice");
         std::cout << "Audio title silence " << silent << " title 393 confirm 512 cues 4 0 fade 27 guide 585 voice 621 pose 62\n"
                   << "Audio title gains 105 52 105 recovery 14 voice_ends 1 music_queues 5\n";
+        Arrival(boot, music, effects, reference, clock, close + 36, release);
     }
 
     // Deliberately hold the audio clock while the game processes a backlog.
@@ -270,6 +276,7 @@ struct RoomAudioFrameTests {
         Stress(session, game, reference);
     }
 };
+#include "room_audio_arrival_test.inc"
 } // namespace dokodemo::gameplay
 
 static void CheckRoomAudioFrame(dokodemo::StartupCoordinator& session, dokodemo::gameplay::BootToDisplay& boot,

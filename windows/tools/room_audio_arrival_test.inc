@@ -1,0 +1,193 @@
+// Continue Natural on its live queues. These are the same profile controls as
+// VerifyStartupRoom, followed by a visit to the gift's action menu.
+void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects,
+                                  const TitleEffects& reference, audio::ScopedNullClock& clock,
+                                  unsigned display, unsigned release) {
+    auto calendar = boot.Calendar();
+    calendar[1] = calendar[2] = 0;
+    calendar[3] = 12;
+    boot.SetUpdateCalendar(calendar);
+    const auto& title = boot.Title();
+
+    // Independent loop extents from the music bank references, in PCM frames.
+    constexpr audio::SampleLoop dayori{19733, 1713431};
+    constexpr audio::SampleLoop noon[]{
+        {778, 1372984}, {21677, 1304239}, {1647, 1513704}, {2210, 1295383}, {711, 1274440}
+    };
+    const U64 recovered = Frames(Time(621) - Time(585), 44100) + Frames(Time(release) - Time(621), 44100);
+    int day = -1;
+    unsigned fade = 0, music_since = release, due = 0, starts = 0, preloads = 0;
+    U64 generation = 5;
+
+    // Predict slot reuse from dry note lengths. A second request in one update
+    // must not replace the first, even when both use old title slots.
+    struct Slot { U64 generation, since, until; };
+    std::vector<Slot> slots;
+    for (unsigned seq : {4u, 0u}) {
+        const auto& note = reference.room_notes_.at({5, 0, seq}).value();
+        slots.push_back({1, Time(512), Time(512) + Due(note.samples.size(), note.rate)});
+    }
+    unsigned editor = 0, room_voices = 0, silent_keys = 0, invite = 0, confirms = 0, bag_cues = 0;
+    const auto frame = [&](unsigned buttons = 0, std::initializer_list<unsigned> bag_input = {}) {
+        const bool entering = !title.title_complete();
+        const bool was_bag = boot.RoomBag().visible;
+        const U64 now = Time(++display);
+        check(clock.SetMicroseconds(now), "Arrival clock reversed");
+        Step(boot, music, effects, buttons);
+        const bool room = title.title_complete();
+        const bool first = entering && room;
+        const bool bag = boot.RoomBag().visible;
+        check(!title.duck_bgm() && !boot.SceneMusicFade() &&
+              boot.Options().values == std::array<int,3>{2,3,3}, "Unexpected room mix settings");
+        if (title.bgm_fade_requested()) {
+            check(!fade && !room && title.panel() == 4, "Unexpected guide fade");
+            auto position = recovered + Frames(now - Time(release), 44100);
+            while (position >= guide_end) position -= guide_end - guide_begin;
+            Music(music, 1, position, 105, 0);
+            fade = music_since = display;
+            ++generation;
+        }
+        if (first) {
+            day = boot.PreloadMusic();
+            check(fade && display == fade + 36 && day >= 9 && day <= 13, "Missing midday room preload");
+        }
+        const int preload = first ? day : bag != was_bag ? (bag ? 2 : day) : -1;
+        check(boot.PreloadMusic() == preload, "Unexpected room or inventory preload");
+        if (preload >= 0) {
+            check(preloads == starts && music.PreparedClip(preload), "Missing or overlapping music preparation");
+            ++preloads;
+            // The first room already advanced its wipe on its load frame.
+            // Later changes only install the new view on that frame.
+            due = display + (first ? 35 : 36);
+        }
+        const int bank = display == due ? (bag ? 2 : day) : -1;
+        check(boot.RequestedMusic() == bank, "Music did not follow the room wipe");
+        if (bank >= 0) {
+            check(starts < 3 && bank == (starts == 1 ? 2 : day), "Wrong room music order");
+            Music(music, bank, 0, 105, 105, bank == 2 ? dayori : noon[day - 9]);
+            music_since = display;
+            ++generation;
+            ++starts;
+        }
+        Cursor(music.player_, generation, now - Time(music_since));
+        Cursor(effects.character_, 1, now - Time(621));
+
+        const auto submitted = [&](const RoomSound& cue) {
+            const auto& note = reference.room_notes_.at({cue.bank, cue.group, cue.sequence});
+            if (!note) {
+                check(cue.scaled, "Missing menu note");
+                ++silent_keys;
+                return;
+            }
+            std::size_t index = 0;
+            while (index < slots.size() && slots[index].until > now) ++index;
+            if (index == slots.size()) slots.push_back({});
+            auto& slot = slots[index];
+            ++slot.generation;
+            slot.since = now;
+            slot.until = now + Due(note->samples.size(), note->rate);
+            check(index < effects.menu_.size(), "Missing submitted one-shot");
+            const auto queue = Inspect(*effects.menu_[index]);
+            check(queue.generation == slot.generation && queue.playing && !queue.loop &&
+                  !queue.device_unavailable, "Wrong one-shot generation or route");
+            const unsigned gain = cue.scaled ? std::min(128u, 3u * (cue.volume >> 2)) : 70u;
+            TitleEffectTests::CheckPcm(*note, {queue.clip, false}, gain);
+            if (room) ++room_voices;
+            else ++editor;
+        };
+        const unsigned mask = boot.RequestedEffects();
+        check(!(mask & ~0xff0u) && (!room || !mask), "Unexpected profile effect");
+        for (unsigned seq = 4; seq <= 11; ++seq)
+            if (mask & (1u << seq)) submitted({5, 0, seq, 128, false});
+        const auto& cues = boot.RoomEffects();
+        check(room || cues.empty(), "Room effect leaked into the profile");
+        if (bag || was_bag) {
+            const auto expect = [&](std::initializer_list<unsigned> sequences) {
+                check(cues.size() == sequences.size(), "Missing or extra inventory effect");
+                unsigned i = 0;
+                for (auto seq : sequences) {
+                    const auto& cue = cues[i++];
+                    check(cue.bank == 5 && !cue.group && cue.sequence == seq && !cue.scaled && cue.volume == 128,
+                          "Wrong inventory effect order or gain law");
+                    ++bag_cues;
+                }
+            };
+            if (!was_bag) expect({12});
+            else expect(bag_input);
+        }
+        for (const auto& cue : cues) {
+            if (cue.scaled && cue.bank == 5 && !cue.group && cue.sequence == 4) {
+                check(invite && display == invite + 1 && cue.volume == 128, "Unexpected invitation confirmation");
+                ++confirms;
+            }
+            submitted(cue);
+        }
+        check(effects.menu_.size() == slots.size(), "Unexpected one-shot allocation");
+        for (std::size_t i = 0; i < slots.size(); ++i)
+            Cursor(*effects.menu_[i], slots[i].generation, now - slots[i].since);
+    };
+
+    const auto rest = [&](unsigned n) { while (n--) frame(); };
+    const auto tap = [&](unsigned buttons, std::initializer_list<unsigned> sounds = {}) {
+        frame(buttons, sounds);
+        frame();
+    };
+    const auto await = [&](auto ready, const char* message) {
+        for (unsigned i = 0; i < 750 && !ready(); ++i) frame();
+        check(ready(), message);
+    };
+    const auto finish_name = [&] { rest(12); tap(0x8000); tap(circle); rest(12); };
+    await([&] { return title.panel() == 3 && title.interactive(); }, "Nickname panel did not open");
+    finish_name();
+    await([&] { return title.panel() == 4 && title.interactive() && title.profile_present_mask() == 1; },
+          "Profile panel did not open");
+    rest(12);
+    check(boot.CommitNickname("AKI"), "Missing player name");
+    finish_name();
+    await([&] { return title.gender_list_visible(); }, "Missing gender list");
+    rest(12); tap(circle); rest(34);
+    for (unsigned i = 0; i < 3; ++i) { tap(circle); rest(24); }
+    await([&] { return title.blood_list_visible(); }, "Missing blood group list");
+    rest(12); tap(circle); rest(26);
+    check(boot.CommitNickname("123"), "Missing phone number");
+    finish_name();
+    await([&] { return title.profile_present_mask() == 127; }, "Incomplete profile");
+    rest(24); tap(circle);
+    await([&] { return title.title_complete(); }, "Profile did not reach the room");
+    check(!title.replacing_slot() && !title.selected_actor() && editor, "Expected a new Toro profile");
+
+    bool visited = false;
+    const unsigned deadline = display + 6500;
+    while (display < deadline) {
+        const auto conversation = boot.RoomConversation();
+        const auto bag = boot.RoomBag();
+        if (!invite && conversation.invitation_ready) {
+            invite = display + 1;
+            tap(circle);
+        } else if (invite && conversation.option_count) {
+            tap(circle);
+        } else if (!visited && bag.list_ready) {
+            check(starts == 2 && bag.count == 1 && bag.slot == 0 && bag.id >= 0, "Missing first gift");
+            tap(circle, {10, 4});
+            await([&] { return boot.RoomBag().actions_ready; }, "Missing gift actions");
+            tap(0x10, {6});
+            check(boot.RoomBag().action_cursor == 4, "Missing return action");
+            tap(circle, {4, 11});
+            await([&] { return boot.RoomBag().list_ready; }, "Missing gift after returning");
+            tap(0x4000, {5, 12});
+            visited = true;
+        } else frame();
+        const auto activity = boot.RoomActivity();
+        if (activity.serial == 1 && activity.pause_ticks) {
+            check(visited && !boot.RoomBag().visible && !boot.RoomConversation().running &&
+                  activity.actor_wait_released && starts == 3 && preloads == 3 && generation == 9 &&
+                  confirms == 1 && bag_cues == 8 && music.Playing(), "Incomplete room audio return");
+            std::cout << "Audio arrival banks " << day << " 2 " << day << " starts " << starts
+                      << " music_queues " << generation << " editor_voices " << editor
+                      << " room_voices " << room_voices << " silent_keys " << silent_keys << '\n'
+                      << "Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1\n";
+            return;
+        }
+    }
+    throw std::runtime_error("Timed out waiting for the first room activity after the gift");
+}
