@@ -1894,7 +1894,13 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 DepartureEvent("scheduled-stay-written",{{"last_day",int(stay[0].word&0x0fffffffu)},
                                                           {"return_day",int(stay[1].word&0x0fffffffu)}});
             }
-            if (talk.TakeScheduledMenuRestriction()) save_profile.RestrictRoomMenus();
+            if (talk.TakeScheduledMenuRestriction()) {
+                const auto before=save_profile.RoomMenuMode();
+                save_profile.RestrictRoomMenus();
+                DepartureEvent("scheduled-menu-restriction",{{"event",int(*scheduled_room_event)},
+                                                           {"before",int(before)},
+                                                           {"after",int(save_profile.RoomMenuMode())}});
+            }
             if (const auto open=talk.TakeOutingWipe()) {
                 travel_cover=*open ? TravelCover::opening : TravelCover::closing;
                 // Start the Windows music envelope with the final GAME7.

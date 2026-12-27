@@ -1334,7 +1334,10 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                   "farewell-save-acknowledged", "scheduled-farewell-complete")
         def playback(actor, mode):
             sep = " update " if mode == 2 else " at update "
-            lines = [stage + sep + str(2130+i) for i, stage in enumerate(stages)]
+            event = (3, 3, 5)[mode]
+            lines = [] if mode == 1 else [f"Departure menu write event {event} stage 0 old 1 new 0"]
+            lines.extend(stage + sep + str(2130+i) for i, stage in enumerate(stages))
+            lines.append(f"Departure menu actor {actor} event {event} mode {mode} restrictions {int(mode != 1)}")
             lines.append(f"Staff actor {actor} mode {mode} music 4 rows 166 ticks 6690 samples 6 "
                          f"last 165 hold 6597 wipe 36 title {int(mode == 0)} fade_lead 40")
             if mode == 1:
@@ -1393,6 +1396,13 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                 self.assertEqual(measurements(name, log)["new_stays"], 2)
             result = measurements(name, log)
             self.assertEqual(result["credits"], 3)
+            self.assertEqual((result["menu_restrictions"], result["extension_menu_kept"]), (2, 1))
+            for before, after in (("stage 0 old 1 new 0", "stage 1 old 1 new 0"),
+                                  ("stage 0 old 1 new 0", "stage 0 old 1 new 1"),
+                                  ("mode 1 restrictions 0", "mode 1 restrictions 1"),
+                                  ("write event 5", "write event 3")):
+                with self.assertRaises(ValueError):
+                    measurements(name, log.replace(before, after, 1))
             self.assertEqual(result["illustrations"], 1)
             self.assertEqual(result["live_extensions"], 1)
             self.assertEqual((result["closing_fades"], result["fade_lead"]), (3, 40))

@@ -1704,9 +1704,18 @@ def ending_measurements(name, output):
     rows = [s for s in output.splitlines() if s.startswith((*stages, "Staff ", "Endcard ", "Extended actor ",
                                                         "Live save actor ", "Cold extended stay "))]
     require(len(rows) == 5 * modes + 4 * cards, "Missing or duplicate ending event")
+    actual = [row for row in output.splitlines() if row.startswith(("Departure menu ", *stages, "Staff "))]
+    expected = []
     for mode in range(modes):
         pos = 5 * mode + 3 * int(mode == 2)
         group = rows[pos:pos+5]
+        event = 5 if mode == 2 else 3
+        restricted = int(mode != 1)
+        if restricted:
+            expected.append(f"Departure menu write event {event} stage 0 old 1 new 0")
+        expected.extend(group[:4])
+        expected.append(f"Departure menu actor {actor} event {event} mode {mode} restrictions {restricted}")
+        expected.append(group[-1])
         for index, stage in enumerate(stages):
             suffix = " update " if mode == 2 else " at update "
             match = re.fullmatch(stage + suffix + r"([1-9]\d*)", group[index])
@@ -1716,6 +1725,7 @@ def ending_measurements(name, output):
             require(int(match[1]) == start + index, "Save and credit handoff skipped an update")
         require(group[-1] == f"Staff actor {actor} mode {mode} music 4 rows 166 ticks 6690 samples 6 "
                 f"last 165 hold 6597 wipe 36 title {int(mode == 0)} fade_lead 40", "Incomplete GAME75 staff roll")
+    require(actual == expected, "Wrong menu mode or handoff order before departure")
     if cards:
         answers = (4, 2, 6, 1, 2)[actor]
         live = re.fullmatch(rf"Extended actor {actor} day 14 limit 24 restores 2 event 6 "
@@ -1762,7 +1772,8 @@ def ending_measurements(name, output):
         replacements.update(camera_profiles=len(views), follow_views=2, camera_returns=2)
     else:
         replacements = {}
-    return {**replacements, "departures": modes, "credits": modes, "music_starts": modes,
+    return {**replacements, "menu_restrictions": sum(s.startswith("Departure menu write ") for s in actual),
+            "extension_menu_kept": cards, "departures": modes, "credits": modes, "music_starts": modes,
             "closing_fades": modes, "fade_lead": 40,
             "scroll_frames": modes * 6690, "staff_screens": modes * 6, "closing_frames": modes * 36,
             "live_extensions": cards, "live_answers": answers if cards else 0,

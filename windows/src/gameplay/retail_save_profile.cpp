@@ -128,6 +128,10 @@ void RetailSaveProfile::RestrictRoomMenus() noexcept {
     WriteWord(bytes_.data()+8,0); // 89669 -> GAME72(0) -> 25098.
 }
 
+unsigned RetailSaveProfile::RoomMenuMode() const noexcept {
+    return ReadWord(bytes_.data()+8);
+}
+
 unsigned RetailSaveProfile::MainDiaryCount() const noexcept {
     // GAME30 -> 3A314: count occupied illustrations in the 28 main-bank rows.
     unsigned count=0;

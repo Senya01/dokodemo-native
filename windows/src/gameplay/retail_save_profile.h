@@ -30,6 +30,7 @@ public:
     void EnterFirstDayRoom(unsigned actor) noexcept;
     void SetFullMenuMode() noexcept;
     void RestrictRoomMenus() noexcept;
+    unsigned RoomMenuMode() const noexcept;
     bool SetFirstDayDiary(std::string_view text, const std::array<unsigned, 3>& date,
                           bool revealed) noexcept;
     void StampForSave(const Calendar& now) noexcept;

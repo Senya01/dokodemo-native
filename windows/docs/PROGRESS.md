@@ -1835,3 +1835,7 @@ The souvenir tests distinguish 32 deliveries from a cancelled lesson and a full 
 ## Friend menu dispatch
 
 The five companions opened the recipient list and switched the title before and after restoring two questions. Each local meeting script reached GAME49 and GAME68 only after choosing a venue, across 60 tickets. The 25 preflight refusals and 15 cancelled venue lists used neither command. No remote peer is inferred from these local tickets.
+
+## Menu mode at departure
+
+The day 14 departure and day 24 departure change the profile menu word from one to zero before the screen closes. Each of the five extended day 14 scenes skips that write. The reader checks the actual restriction count, event, saved profile field and order through the credits. A separate calendar test also exercises a day 14 departure.

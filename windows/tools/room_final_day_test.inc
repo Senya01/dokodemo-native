@@ -199,6 +199,7 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
     unsigned buttons=0, choices=0, effects=0, effects_finished=0, stage=0;
     bool first_message=false, last_message=false, farewell_pose=false, departure_pose=false;
     bool invitation=false, last_day_cleared=false;
+    unsigned restrictions=0;
     unsigned return_day=0, extended_limit=0;
     std::vector<std::uint8_t> staged_diary;
     StaffPlayback credits;
@@ -217,6 +218,13 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
             if (name=="scheduled-room-event") {
                 Require(event.values.at(0).second==3 && event.values.at(1).second==14,
                         "Expected the farewell event on day 14");
+            } else if (name=="scheduled-menu-restriction") {
+                Require(event.values.at(0).second==3 && !event.values.at(2).second,
+                        "Unexpected menu mode change in the day 14 scene");
+                std::cout<<"Departure menu write event "<<event.values.at(0).second
+                         <<" stage "<<stage<<" old "<<event.values.at(1).second
+                         <<" new "<<event.values.at(2).second<<std::endl;
+                ++restrictions;
             } else if (name=="scheduled-room-choice") {
                 Require(event.values.at(0).second==2,"Expected two source replies");
                 ++choices;
@@ -270,6 +278,8 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
                         last_day_cleared && return_day && !staged_diary.empty()) &&
             stage==sequence.size() && credits.finished && run.room.return_to_title_requested()!=extended,
             "The farewell scene did not finish");
+    std::cout<<"Departure menu actor "<<species<<" event 3 mode "<<int(extended)
+             <<" restrictions "<<restrictions<<std::endl;
     credits.Complete(species,extended?1:0);
     const auto request=ReadRetailSlot(slot);
     Require(request!=original && ReadRetailSlot(source)==original,"Incorrect save replacement");
@@ -828,6 +838,7 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
         "farewell-cover-closed","farewell-save-written","farewell-save-acknowledged","scheduled-farewell-complete"};
     unsigned next=0, choices=0, stage=0, motions=0, return_day=0;
     bool deadline=false, cleared=false;
+    unsigned restrictions=0;
     const unsigned departure_motion=(species==0 || species==3)?283:285;
     std::vector<std::uint8_t> staged;
     StaffPlayback credits;
@@ -845,6 +856,13 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
             const std::string_view name=e.name;
             if (name=="scheduled-room-event") {
                 Require(e.values.at(0).second==5 && e.values.at(1).second==24,"Wrong extended last-day event");
+            } else if (name=="scheduled-menu-restriction") {
+                Require(e.values.at(0).second==5 && !e.values.at(2).second,
+                        "Unexpected menu mode change in the day 24 scene");
+                std::cout<<"Departure menu write event "<<e.values.at(0).second
+                         <<" stage "<<stage<<" old "<<e.values.at(1).second
+                         <<" new "<<e.values.at(2).second<<std::endl;
+                ++restrictions;
             } else if (name=="scheduled-actor-command") {
                 const auto command=e.values.at(0).second;
                 if (command==48 && !deadline) {
@@ -880,6 +898,7 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
     Require(run.scheduled==1 && run.previous==23 && run.day==24 && choices==expected_answers[species] && motions==2 &&
             stage==sequence.size() && cleared && return_day && !staged.empty() &&
             run.room.return_to_title_requested(),"Incomplete final day of the extension");
+    std::cout<<"Departure menu actor "<<species<<" event 5 mode 2 restrictions "<<restrictions<<std::endl;
     credits.Complete(species,2);
     epilogue.Complete(species);
     const auto final=DecodeRetailUtilityRequest(ReadRetailSlot(destination),RetailSaveProfile{});
