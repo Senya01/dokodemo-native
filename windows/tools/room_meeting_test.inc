@@ -614,7 +614,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         });
     } else run.room.BindMeetingOpener(std::move(opener));
     run.Start(previous_day,previous_day);
-    const auto activity=run.room.activity_snapshot().serial;
+    auto activity=run.room.activity_snapshot().serial;
     run.OpenMenu();
     run.Key(0x40); run.Key(0x40); run.Key(0x40);
     Require(run.room.teaching_snapshot().menu_cursor==4,"Room did not select the friends menu");
@@ -625,10 +625,12 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     bool choosing_gift=false, meeting=false, closed=false, received=false;
     bool choosing_phone=false,share=false,unavailable=false;
     const bool willing=side==(retry ? 2u : 1u);
-    unsigned phone_frame=0;
+    unsigned phone_frame=0,questions=0,interviews=0;
     std::vector<std::string> played;
     unsigned own_rows=0;
-    for (unsigned i=0;i<5500 && !(closed && run.room.activity_snapshot().serial>activity &&
+    const auto expected_interviews=exchanges && mode==MeetingMode::cards && !retry ? 1u : 0u;
+    for (unsigned i=0;i<5500 && !(closed && interviews==expected_interviews &&
+                                run.room.activity_snapshot().serial>activity &&
                                 run.room.activity_snapshot().started_command);++i) {
         const auto conversation=run.room.conversation_snapshot();
         // Choose the first of the five actual venue options. Once GAME49
@@ -641,7 +643,18 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         // Hold Right across two updates. The return visit reverses consent.
         const bool right=choosing_phone && willing && (prompt_time==2 || prompt_time==3);
         const bool accept=choosing_phone && prompt_time==5;
-        run.Step(right ? 0x20 : accept && abort_choice ? 0x6000 : accept || select ? 0x2000 : cancel ? 0x4000 : 0);
+        if(conversation.boundary_pc)
+            throw std::runtime_error("Meeting stopped at "+std::to_string(conversation.boundary_pc));
+        const bool interview=closed && received && mode==MeetingMode::cards && !retry;
+        const bool reply=interview && conversation.option_count && i%5==1;
+        if (reply) {
+            std::cout<<"Friend interview option count "<<conversation.option_count<<std::endl;
+            Require(questions<3 && conversation.option_count==std::array<unsigned,3>{2,5,7}[questions],
+                    "Unexpected card interview choice");
+            ++questions;
+        }
+        run.Step(right ? 0x20 : accept && abort_choice ? 0x6000 :
+                 accept || select || reply ? 0x2000 : cancel ? 0x4000 : 0);
         for (const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
             if (name=="meeting-card-phone") {
@@ -706,6 +719,10 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                         "Card was not mutually acknowledged in row 601");
                 received=closed=true;
                 std::cout<<"Received and acknowledged friend row 601"<<std::endl;
+            } else if (name=="meeting-card-interview") {
+                Require(interview && ++interviews==1 && questions==3 && event.values.at(0).second==601,
+                        "Friend card interview ended early or twice");
+                activity=run.room.activity_snapshot().serial;
             } else if (name=="meeting-closed") {
                 Require(!closed && (!refuse || (choosing_phone && accept && !meeting)) &&
                         !exchanges && event.values.at(0).second==int(!side || (cancel_pair && side==1) || abort_choice),
@@ -713,6 +730,11 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                 closed=true;
             }
         }
+    }
+    if(interviews!=expected_interviews || questions!=3*expected_interviews) {
+        const auto status=run.room.conversation_snapshot();
+        throw std::runtime_error("Missing card interview after "+std::to_string(questions)+" replies at "+
+            std::to_string(status.message_pc)+" on topic "+std::to_string(status.topic_pc));
     }
     Require(meeting!=refuse && closed && received==exchanges && run.room.activity_snapshot().serial>activity &&
             ReadRetailSlot(slot)==baseline,"Exchange did not return to activity or saved without a request");
@@ -796,6 +818,10 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     const auto& taken=state.dictionary.children.at(0).children.at(601).children.at(0).children;
     Require(taken.size()==30 && taken.at(1).text==peer && !(taken.at(0).word&2) &&
             replacement.profile.ReadProfile().player.text()==player,"Own identity or peer receipt did not persist");
+    Require(taken.at(12).word==0x20000084u && taken.at(13).text==peer,
+            "The local opinion or alias did not survive the visit");
+    std::cout<<"Interview local "<<side<<" prompts "<<questions<<" completed "<<interviews
+             <<" opinion 132 alias matched"<<std::endl;
     if (retry) {
         const auto& original=rows.at(601).children.at(0).children;
         Require(original.at(20).word==0x20000001 && taken.at(20).word==0x20000002 &&
@@ -836,6 +862,8 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool
             received.children.at(0).word==0x20003224u && received.children.at(7).word==0x20000004u &&
             (received.children.at(8).word&2) && (received.children.at(19).word>>28)==2 &&
             received.children.at(20).word==(retry ? 0x20000002u : 0x20000001u),"Saved friend card or own card differs");
+    Require(received.children.at(12).word==0x20000084u && received.children.at(13).text==peer,
+            "The selected relationship or alias changed after reloading");
     CheckMeetingDiary(owners);
 
     const int day=int(owners.day_words[0].children.at(0).word&0x0fffffffu);

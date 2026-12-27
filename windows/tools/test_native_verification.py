@@ -293,7 +293,8 @@ class JournalTests(unittest.TestCase):
         lines += [f"Exchange 0 action 8 venue -1 missing {n}" for n in (3, 2, 1)]
         for action in (7, 8, 9):
             lines += [f"Exchange 0 action {action} venue {n} missing 0" for n in (4, 0, 1, 2, 3)]
-        lines += ["Exchange 0 action 7 venue -1 missing 0",
+        lines += ["Actor 0 first card interview row 601 answer 1 relation 132 address 1 keyboard none asks 4 returns 1",
+                  "Exchange 0 action 7 venue -1 missing 0",
                   "Actor 0 local meetings refused 5 cancelled 3 tickets withdrawn 12 lines 76 commands 75",
                   "Room meeting 0 action 7 venue 5 lines 4 ASC 371",
                   "Room meeting 0 action 8 venue 0 lines 3 ASC 436",
@@ -303,7 +304,9 @@ class JournalTests(unittest.TestCase):
         name, log = "game-toro-friends-menu", "\n".join(lines)
         result = measurements(name, log)
         self.assertEqual((result["script_cases"], result["room_messages"], result["saved_contacts"]), (20, 11, 2))
-        for old, new in (("saved contacts 2", "saved contacts 0"), ("3 ASC 436", "3 ASC 0"),
+        self.assertEqual(result["card_interviews"], 1)
+        for old, new in (("relation 132", "relation 66"), ("asks 4", "asks 3"), ("returns 1", "returns 2"),
+                         ("saved contacts 2", "saved contacts 0"), ("3 ASC 436", "3 ASC 0"),
                          ("action 7 venue 1", "action 7 venue 2"), ("7 venue 5", "7 venue 3"),
                          ("withdrawn 12", "withdrawn 0"), ("missing 3", "missing 2"),
                          (lines[1], ""), ("Exchange 0", "Exchange 1"), (lines[-1], ""),
@@ -542,12 +545,20 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    @staticmethod
+    def received_interview(side, initial):
+        if not initial:
+            return [f"Interview local {side} prompts 0 completed 0 opinion 132 alias matched"]
+        return [*(f"Friend interview option count {count}" for count in (2, 5, 7)),
+                f"Interview local {side} prompts 3 completed 1 opinion 132 alias matched"]
+
     def test_returning_card_uses_current_consent_and_same_id(self):
         name = "game-peer-card-repeat"
         log = []
         for visit, phase in enumerate(("first", "repeat"), 1):
             for side in (1, 2):
                 log.append(f"Card phone participant {side} default private shared {int(side==visit)}")
+                log.extend(self.received_interview(side, visit == 1))
                 if visit == 2:
                     log.append(f"Revisited friend {side} row 601 same id visits 2 entries 1")
             for side, (own, peer) in enumerate((("HANA", "SORA"), ("SORA", "HANA")), 1):
@@ -574,7 +585,8 @@ class JournalTests(unittest.TestCase):
     def test_cold_peer_diaries_belong_to_the_received_cards(self):
         name = "game-peer-card"
         one, two = "1" * 64, "2" * 64
-        log = "\n".join(("Card phone participant 1 default private shared 1",
+        log = "\n".join((*self.received_interview(1, True), *self.received_interview(2, True),
+                         "Card phone participant 1 default private shared 1",
                          "Card phone participant 2 default private shared 0",
                          "Card phone participant 0 default private shared 0",
                          "Source cancellation returned to the room with an empty notebook",
@@ -587,7 +599,7 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(measurements(name, log)["diary_fields"], 6)
         self.assertEqual(measurements(name, log)["card_phone_private"], 1)
         for option in ("default private", "shared 0", "shared 1", "participant 2", "Source cancellation",
-                       "tag 2", "visits 1", "flag 3224", "fields 9"):
+                       "tag 2", "visits 1", "flag 3224", "fields 9", "alias matched", "opinion 132", "count 5"):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(option, "?"))
         for bad in (log[1:], log + "\n" + log, log.replace(one, two), log.replace("owner=HANA", "owner=SORA"),

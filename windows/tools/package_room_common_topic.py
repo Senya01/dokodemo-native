@@ -1163,6 +1163,56 @@ def introduction_wait(data, h, root):
                   confirm, call(confirm+0x47), call(confirm+0x4e), call(general+0xc6),
                   call(general+0xce), call(general+0xd3, 1), call(general+0x159, 1)})
 
+    # After the card transfer, the meeting mode 7 handler calls a local
+    # interview with the peer key, the sharing decision and an optional
+    # message. Resolve the real wrapper without importing the transport.
+    meeting = call(root+0x216, 1)
+    transfer = call(meeting+0xf0)
+    card = call(transfer+0x15b, 3)
+    locate = call(card+8, 1)
+    key_filter = variable(locate+2, 0x99)
+    require(code[root+0x214:root+0x216] == b"\x80\x07"
+            and code[transfer+0x14f:transfer+0x155] == bytes.fromhex("900300900200")
+            and len(table(data, h.global_start, variable(transfer+0x155, 0x95))[1]) == 4
+            and code[transfer+0x158:transfer+0x15b] == b"\x80\x02\xf4"
+            and code[card:card+8] == bytes.fromhex("3008910300900000")
+            and variable(locate+0x11, 0x95) == book
+            and variable(locate+0x17, 0x99) == variable(locate+0x3a, 0x99) == key_filter
+            and table(data, h.constant_start, key_filter)[1] == (0x20000013, 0x20000000, 0)
+            and code[locate+0x2b:locate+0x2f] == b"\x81\x58\x02\xe0",
+            f"{species} unexpected exchanged card lookup")
+    builtin(locate+0x1a, 0x60, 3)
+
+    # The lookup returns an absolute dictionary row in L3. A first
+    # meeting reads the original name into L5. It asks for recognition,
+    # then calls the same relationship and alias scripts as a guest report.
+    dictionary = variable(interview+0xf, 0x95)
+    present, acknowledge = call(card+0x6e, 1), call(card+0x83)
+    require(call(card+0x29, 2) == search and call(card+0x3d, 1) == call(general+0x159, 1)
+            and all(variable(card+at, 0x95) == dictionary for at in (0x42, 0x56, 0x98))
+            and code[card+0x45:card+0x50] == bytes.fromhex("900300f48014f48001c011")
+            and int.from_bytes(code[card+0x50:card+0x53], "little") == card+0x121
+            and code[card+0x59:card+0x61] == bytes.fromhex("900300f48001f451")
+            and code[card+0x8a:card+0x8e] == b"\x90\x03\0\x86" and call(card+0x8e, 2) == person
+            and code[card+0x9b:card+0xa5] == bytes.fromhex("900300f4800cf48018d4")
+            and call(card+0xba, 1) == call(interview+0x51, 1)
+            and call(card+0xc5, 1) == alias_prompt and code[card+0xca:card+0xce] == b"\x90\x03\0\x86"
+            and call(card+0xce, 2) == alias and call(card+0xd9, 1) == display,
+            f"{species} unexpected first card interview")
+    builtin(card+0x80, 0x21, 2)
+    builtin(person+category_offset-0x76, 0x21, 5)
+    builtin(alias+0x5c, 0x21, 7)
+    first.update({card, locate, present, acknowledge})
+    if species == "USAGI":
+        # project_named_intro reads the F6 operand and exports its strings.
+        require(code[acknowledge+8:acknowledge+10] == b"\xf6\0"
+                and len(phrase_entries(data, h, variable(acknowledge+5, 0x99))) == 3,
+                "Unexpected USAGI meeting acknowledgment")
+    if species == "KAERU":
+        response = call(acknowledge+8)
+        builtin(response+4, 0x11, 1)
+        first.add(response)
+
     # A returning visitor can leave a question for the player. D479 matches
     # the saved ending, D384 asks for the reply, and D568 delivers it on a
     # later visit before the script releases the question row.

@@ -244,17 +244,20 @@ bool RoomTalkState::BeginFriendsExchange(unsigned argument,const RoomInventory& 
     return true;
 }
 
-void RoomTalkState::FinishPeerMeeting(bool completed) {
+void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> received_card) {
     const auto entry=friends_routes[actor_number_].meeting;
     if (phase_!=Phase::meeting || !meeting_request_ || !exchange_inventory_ || pc_!=entry+0x90 ||
         blocks_.empty() || blocks_.back().close!=entry+0x176)
         throw std::logic_error("No active meeting script");
+    if (received_card && (!completed || meeting_request_->mode!=MeetingMode::cards))
+        throw std::logic_error("A friend interview requires a completed card exchange");
     meeting_request_.reset();
     phase_=Phase::running;
     if (completed) {
-        // The native connection owns the exchange. Rejoin the common
-        // protected-block close and normal room/contact cleanup.
+        // Let the first interview return to the same protected-block close
+        // as a repeat visit, a gift exchange or a game of shiritori.
         pc_=entry+0x1c8;
+        if (received_card) BeginCardInterview(*received_card);
     } else {
         Call(entry-3,{},false); // Retain the original cancellation unwind and farewell.
     }

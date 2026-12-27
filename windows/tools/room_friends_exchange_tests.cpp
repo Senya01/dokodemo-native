@@ -4,6 +4,7 @@
 #include <iostream>
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_talk_state.h"
+#include "gameplay/room_word_entry.h"
 
 #include <algorithm>
 #include <map>
@@ -110,6 +111,8 @@ ExchangeResult Exchange(gameplay::RoomTalkState& talk,const gameplay::RoomInvent
     Check(talk.friends_reset_contact_timer()==cursor.has_value(),"Wrong cleanup after refusal or meeting cancellation");
     return result;
 }
+
+#include "room_card_interview_test.inc"
 }
 
 void CheckFriendsExchange(const std::filesystem::path& media,const recovered::PackageView& font) {
@@ -248,7 +251,8 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
         visit(arg,4);
         for(int venue=0;venue<4;++venue) visit(arg,venue);
     }
-    for(unsigned row=601;row<700;++row) words.WriteText(row,1,"Card");
+    CheckCardInterview(dir,font,actor,talk,body,bag);
+    for(unsigned row=602;row<700;++row) words.WriteText(row,1,"Card");
     visit(7,-1);
     Check(gameplay::CountIntroductionFriends(words)==99 && bag.slot_item(slot) &&
           bag.slot_item(slot)->id==item && bag.slot_item(slot)->category==1,"Exchange changed an owned item or card");

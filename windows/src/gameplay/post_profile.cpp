@@ -846,11 +846,11 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
     }
     const auto state=record_exchange->Poll();
     if(state==RecordExchangeState::complete && request.mode==MeetingMode::cards) {
-        // 8D195 precedes the common contact cleanup. The peers have both
-        // approved the exchange and the vocabulary owns the received row.
         const auto row=record_exchange->received_row();
         if(!row || !rng) throw std::logic_error("Missing completed card exchange input");
-        topics.messages().RememberCardMeeting(talk.vocabulary().FriendCard(*row),*rng);
+        const auto card=talk.vocabulary().FriendCard(*row);
+        if (card.children.at(20).word!=0x20000001u)
+            topics.messages().RememberCardMeeting(card,*rng);
     }
     if (state==RecordExchangeState::complete || state==RecordExchangeState::failed)
         FinishMeeting(false);
@@ -876,6 +876,7 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     const auto row=record_exchange ? record_exchange->received_row() : std::nullopt;
     const bool played=!cancelled && (shiritori_result==ShiritoriState::won || shiritori_result==ShiritoriState::lost ||
                                      shiritori_result==ShiritoriState::draw);
+    std::optional<unsigned> interview;
     meeting_received=row.has_value() || played;
     meeting_result_ticks=cancelled ? 0 : 90;
     if (row) {
@@ -884,6 +885,10 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
             DepartureEvent("meeting-gift-received",{{"slot",int(*row)},{"id",item->id}});
         } else {
             DepartureEvent("meeting-card-received",{{"row",int(*row)},{"peer_done",1}});
+            if (talk.vocabulary().FriendCard(*row).children.at(20).word==0x20000001u) {
+                interview=*row;
+                meeting_result_ticks=0; // The script now owns the visible reply.
+            }
         }
     } else if (played) {
         auto& words=talk.vocabulary();
@@ -898,7 +903,7 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     active_meeting.reset();
     prepared_gift.reset();
     gift_choices.clear();
-    talk.FinishPeerMeeting(meeting_received);
+    talk.FinishPeerMeeting(meeting_received,interview);
 }
 
 bool PostProfile::return_to_title_requested() const {
@@ -1565,6 +1570,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                   profile->actor>=1 && !talk.scheduled_room_event_active() && !talk.waiting_for_introduction()
                       ? std::nullopt : std::optional<bool>(pending_input == RoomInputEvent::during_action), rng,
                   secondary_actor && secondary_actor->command_ready());
+        if (const auto row=talk.TakeCardInterviewReturn()) {
+            // NEKO 8D195 records this after the local questions have used the RNG.
+            if (!rng) throw std::logic_error("Missing card diary random source");
+            topics.messages().RememberCardMeeting(talk.vocabulary().FriendCard(*row),*rng);
+            DepartureEvent("meeting-card-interview",{{"row",int(*row)}});
+        }
         if (talk.TakeVisitorContact()) {
             if (const auto boundary=topics.RecordVisitorContact(minute,rng))
                 conversation.Boundary(boundary);

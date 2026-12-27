@@ -139,7 +139,8 @@ public:
     bool BeginFriendsExchange(unsigned argument,const RoomInventory& inventory);
     void EnablePeerMeetings() { peer_meetings_enabled_=true; }
     std::optional<MeetingPlace> meeting_request() const { return meeting_request_; }
-    void FinishPeerMeeting(bool completed);
+    void FinishPeerMeeting(bool completed,std::optional<unsigned> received_card=std::nullopt);
+    std::optional<unsigned> TakeCardInterviewReturn();
     bool friends_reset_contact_timer() const { return friend_timer_requested_; }
     bool TakeVisitorContact() {
         const bool update=visitor_contact_pending_;
@@ -308,6 +309,9 @@ private:
     unsigned meeting_event_depth_=0;
     bool peer_meetings_enabled_=false;
     std::optional<MeetingPlace> meeting_request_;
+    std::optional<unsigned> card_interview_row_,card_interview_return_;
+    void BeginCardInterview(unsigned row);
+    void EndCardInterview();
     std::optional<bool> friends_banner_;
     std::map<unsigned,Value> friends_cells_;
     bool event20_cleanup_=true; // CT0 starts as tagged true in NEKO.KSC.

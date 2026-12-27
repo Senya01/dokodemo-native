@@ -23,6 +23,8 @@
 namespace dokodemo::gameplay {
 namespace {
 constexpr unsigned circle=0x2000;
+// 8BA9F, 69964, 65845, 69A1C and 6982D share this offset in their link scripts.
+constexpr unsigned CardInterviewPc(const FriendsRoute& route) { return route.forget_request-0x557; }
 int ScriptInteger(unsigned bits) {
     return static_cast<int>((bits & 0x0fffffffu) ^ 0x08000000u)-0x08000000;
 }
@@ -1742,6 +1744,52 @@ bool RoomTalkState::TakeFirstDayDiaryRequest() {
     return std::exchange(first_day_diary_request_, false);
 }
 
+void RoomTalkState::BeginCardInterview(unsigned row) {
+    const auto& route=friends_routes[actor_number_];
+    Require(phase_==Phase::running && ordinary_ && exchange_inventory_ && !executing_child_ &&
+            !meeting_request_ && !meeting_event_depth_ && !card_interview_row_ && !card_interview_return_ &&
+            pc_==route.meeting+0x1c8 && !blocks_.empty() && blocks_.back().close==route.meeting+0x176 &&
+            blocks_.back().depth==callers_.size() && blocks_.back().base==stack_.size() &&
+            locals_.size()==7 && locals_[0].kind==Kind::integer && locals_[0].data==int(MeetingMode::cards),
+            "Invalid first card meeting frame");
+    Require(row>600 && row<700,"Invalid received friend row");
+    const auto card=vocabulary_.FriendCard(row);
+    Require((card.children.at(19).word>>28)==2 && card.children.at(20).word==0x20000001u,
+            "First card interview requires a registered first visit");
+
+    // ReceiveFriendCard has already resolved the incoming ID. Resume ROBO
+    // 6997E at the CT292A assignment with the same local row as 690AD.
+    PrepareQuestionFilters();
+    std::vector<Value> frame(8);
+    frame[3]={Kind::integer,int(row)};
+    EnterProcedure(CardInterviewPc(route)+0x1a,std::move(frame),false,false);
+    card_interview_row_=row;
+}
+
+void RoomTalkState::EndCardInterview() {
+    const auto& route=friends_routes[actor_number_];
+    const auto row=*card_interview_row_;
+    const auto& selected=friends_cells_.at(introductions[actor_number_].mode+13);
+    Require(exchange_inventory_ && !meeting_event_depth_ && !blocks_.empty() &&
+            blocks_.back().close==route.meeting+0x176 && blocks_.back().depth+1==callers_.size() &&
+            blocks_.back().base==stack_.size() && callers_.back().resume==route.meeting+0x1c8 &&
+            locals_.size()==8 && locals_[3].kind==Kind::integer && locals_[3].data==int(row) &&
+            selected.kind==Kind::integer && selected.data==int(row) && locals_[5].kind==Kind::string &&
+            vocabulary_.HasField(row,13) && locals_[5].text==vocabulary_.FieldText(row,13),
+            "Unbalanced first card interview");
+
+    // Stop at ROBO 69A47 before EFCC (notebook milestone gifts) and the
+    // optional peer remark. The host can record the meeting before the
+    // original protected-block close and single contact cleanup run.
+    auto parent=std::move(callers_.back()); callers_.pop_back();
+    pc_=parent.resume; locals_=std::move(parent.locals); indirect_topic_=parent.indirect_topic;
+    card_interview_return_=std::exchange(card_interview_row_,std::nullopt);
+}
+
+std::optional<unsigned> RoomTalkState::TakeCardInterviewReturn() {
+    return std::exchange(card_interview_return_,std::nullopt);
+}
+
 bool RoomTalkState::HasCodeAt(unsigned pc) const {
     if(const auto* module=ActiveModule()) {
         const auto* command=module->command(pc);
@@ -1893,6 +1941,11 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
             (ref.data==friends.state || ref.data==friends.Waiting() ||
              (ref.data==friends.Pending() && pc_==friends.meeting+0x19c && value.kind==Kind::truth && value.data==1)))
         friends_cells_[ref.data]=std::move(value);
+    else if(card_interview_row_ && ref.kind==Kind::constant_ref &&
+            ref.data==introductions[actor_number_].mode+13 && pc_==CardInterviewPc(friends)+0x21) {
+        Require(value.kind==Kind::integer && value.data==int(*card_interview_row_),"Invalid meeting friend selection");
+        friends_cells_[ref.data]=std::move(value);
+    }
     else if(friends_introduction_ && ref.kind==Kind::global_ref &&
             ref.data==introductions[actor_number_].Selection() && pc_==introductions[actor_number_].notebook+7) {
         Require(value.kind==Kind::nil && !visitor_notebook_open_,"Invalid visitor selection reset");
@@ -2460,8 +2513,12 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
             const bool visitor=introduction_phase_==IntroductionPhase::identity && pc_==intro.EnterName()+0x19;
             const bool suffix=actor_number_==0 && ordinary_ && pc_==0x74784 && args[2].data==1;
             const bool phone=friends_introduction_ && pc_==intro.PhoneEditor()+0x24 && args[2].data==3;
+            // ROBO 49E0 option 7 edits the suffix in local pair 3.
+            const bool alias=card_interview_row_ && pc_==contact.display_name+0x1c1 &&
+                !callers_.empty() && callers_.back().resume==CardInterviewPc(friends)+0xd3 &&
+                args[0].kind==Kind::frame_ref && args[0].data==3 && args[0].depth==callers_.size();
             Require(args[1].text.empty() && (phone || suffix || (visitor && args[2].data==1) ||
-                    (args[2].data==0 && (reserved_word_>=0 || question))),
+                    (args[2].data==0 && (reserved_word_>=0 || question || alias))),
                     "Unsupported word keyboard owner");
         }
         auto destination=Dereference(args[0]);
@@ -3108,6 +3165,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             --child_budget_;
         }
         if(friends_introduction_ && !executing_child_ && AdvanceIntroduction()) return;
+        if(card_interview_row_ && !executing_child_ && pc_==CardInterviewPc(friends)+0xe3) {
+            EndCardInterview();
+            return;
+        }
         if(ordinary_ && !executing_child_ && !HasCodeAt(pc_)) {
             frontier_=pc_; phase_=Phase::frontier; return;
         }
@@ -3378,6 +3439,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         case 0x98: {
             const auto index=Read(2);
             if(index==0) stack_.push_back({Kind::truth,event20_cleanup_}); // event 20 at 8DC38
+            else if(index==intro.mode+13 && friends_cells_.count(index))
+                stack_.push_back(friends_cells_.at(index));
             else if(friends_introduction_ && (index==intro.friend_count || index==intro.mode || index==intro.mode+14 ||
                                              index==intro.deadline))
                 stack_.push_back(friends_cells_.at(index));
@@ -3636,7 +3699,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if((friends_introduction_ || guest_follow_up_) && array.kind==Kind::constant_ref &&
                     array.data==intro.active_filter && index.data==2)
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
-            else if((friends_introduction_ || guest_follow_up_) && array.kind==Kind::constant_ref &&
+            else if((friends_introduction_ || guest_follow_up_ || card_interview_row_) && array.kind==Kind::constant_ref &&
                     array.data==intro.GuestFilter() &&
                     (index.data==2 || index.data==5))
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
@@ -4365,8 +4428,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                         result_.data=1; break;
                     }
                 }
-            } else if(id==0x60 && argc==3 && (friends_introduction_ || guest_follow_up_) &&
-                      (site==intro.active_rows+0x1d || site==intro.GuestRows()+0x27)) {
+            } else if(id==0x60 && argc==3 &&
+                      (((friends_introduction_ || guest_follow_up_) &&
+                        (site==intro.active_rows+0x1d || site==intro.GuestRows()+0x27)) ||
+                       (card_interview_row_ && site==intro.GuestRows()+0x27))) {
                 const bool guest=site==intro.GuestRows()+0x27;
                 const auto predicate=Pop(),dest=Dereference(Pop()),source=Pop();
                 Require(source.kind==Kind::global_ref && source.data==intro.questions &&
@@ -4378,6 +4443,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 Require(mask.kind==Kind::integer,"Invalid prepared question mask");
                 if(guest) Require(terms.at(5).kind==Kind::integer && terms[5].data>600 && terms[5].data<700,
                                   "Invalid guest in prepared question search");
+                if(card_interview_row_) Require(mask.data==1 && terms[5].data==int(*card_interview_row_),
+                                                "Wrong first card interview question filter");
                 unsigned count=0;
                 for(unsigned i=0;i<RoomVocabulary::question_slots;++i) {
                     if(guest && vocabulary_.QuestionField(i,1)!=(0x20000000u|unsigned(terms[5].data))) continue;

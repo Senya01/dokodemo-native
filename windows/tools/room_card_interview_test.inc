@@ -1,0 +1,151 @@
+// The component takes over the transport at GAME49. The offer comes from
+// another initialized vocabulary. Both questionnaires and the nickname
+// keyboard use their normal input handlers.
+std::string EditCardSuffix(const std::filesystem::path& dir,const recovered::PackageView& font,
+                           gameplay::RoomTalkState& talk,bool cancel) {
+    using Editor=gameplay::RoomWordEntry;
+    Check(talk.word_entry_requested() && !talk.keyboard_initial_reading() && !talk.visitor_phone_requested(),
+          "Wrong card suffix keyboard mode");
+    Editor editor;
+    std::string error;
+    if(!editor.Load(dir.parent_path()/"title",error)) throw std::runtime_error(error);
+    editor.Open(0);
+    auto advance=[&](unsigned frames) { while(frames--) editor.Step(0,&font); };
+    auto tap=[&](unsigned button) { editor.Step(button,&font); advance(6); };
+    advance(10);
+    Check(editor.phase()==Editor::Phase::editing,"Card suffix editor did not open");
+    std::string suffix;
+    if(cancel) {
+        tap(0x8000); tap(0x80); tap(0x80); // DONE to CANCEL.
+        Check(editor.row()==4 && editor.column()==0,"Card suffix cancellation not selected");
+        tap(0x2000);
+    } else {
+        tap(0x2000);
+        Check(editor.picking(),"Missing card suffix kana picker");
+        tap(0x2000);
+        suffix=editor.composition();
+        Check(!editor.picking() && !suffix.empty(),"Missing card suffix kana");
+        tap(0x8000); tap(0x8000); tap(0x8000); // Select DONE, commit, close.
+    }
+    advance(10);
+    Check(editor.phase()==(cancel?Editor::Phase::closed_empty:Editor::Phase::closed_word) &&
+          editor.written()==suffix && editor.reading().empty()==cancel,"Wrong card suffix editor result");
+    talk.FinishWordEntry(editor.written(),editor.reading());
+    return suffix;
+}
+
+void CheckCardInterview(const std::filesystem::path& dir,const recovered::PackageView& font,
+                        unsigned actor,gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+                        const gameplay::RoomInventory& bag) {
+    // One choice per actor covers all five replies. ROBO 7619 and 751B
+    // store the selected direction and its reciprocal on a fresh card.
+    struct Path { unsigned prompt,reaction,relation,address; };
+    constexpr Path routes[]{
+        {0x7755,0xbaa3,132,1}, {0x77a0,0xc5d8,66,3}, {0x77a2,0xb9e7,33,5},
+        {0x772d,0xc76d,264,7}, {0x76ba,0xc423,528,7}
+    };
+    Check(actor<5,"Unknown card interview actor");
+    const auto route=routes[actor];
+    const bool manual=actor==3,cancel=actor==4;
+    const unsigned counts[]{5,2,5,7,2}, choices[]{0,actor%2,actor,route.address-1,0};
+    const unsigned expected_asks=manual?5:4;
+    gameplay::ProfileText nick,name,phone;
+    Check(nick.Assign("KUMA") && name.Assign("MINA"),"Cannot name the incoming card");
+    const auto profile=gameplay::AdoptProfile((actor+1)%5,nick,name,2,1980,1,1,1,phone,{0,0,0,12,19,11,2026});
+    gameplay::RoomVocabulary peer;
+    std::string error;
+    if(!peer.Load(dir,profile,error)) throw std::runtime_error(error);
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(168,1,"First card interview");
+    peer.SetCalendarMinute(613);
+    peer.StartActorScript(rng.NextC3234(),&rng);
+    const auto offer=peer.OfferFriendCard(false,0x08000000u+actor);
+    auto& words=talk.vocabulary();
+    const auto questions=gameplay::EncodeKscSaveGraph(words.QuestionSaveTable().children.at(0));
+    const auto player=gameplay::EncodeKscSaveGraph(words.OwnFriendCard());
+    Check(gameplay::CountIntroductionFriends(words)==0 && !talk.TakeCardInterviewReturn() &&
+          talk.BeginFriendsExchange(7,bag),"Could not begin the first card interview");
+    unsigned row=0,asks=0,returns=0;
+    bool pressed=false,prompt=false,reaction=false,edited=false;
+    std::string address,default_address;
+    gameplay::KscSaveValue expected;
+    for(unsigned tick=0;tick<16000 && !talk.finished();++tick) {
+        if(!body.Advance()) throw std::runtime_error(body.error());
+        if(auto bound=talk.random_requested()) {
+            Check(*bound>0,"Empty card interview draw");
+            talk.SupplyRandom(rng.NextC3234()%*bound);
+        }
+        if(auto ticket=talk.meeting_request()) {
+            Check(!row && asks==1 && ticket->mode==gameplay::MeetingMode::cards && ticket->venue==0 &&
+                  words.FriendCardSlot(offer)==601,"Wrong first card handoff");
+            row=words.ReceiveFriendCard(offer);
+            expected=words.FriendCard(row);
+            Check(row==601 && expected.children.at(19).word==0x28000000u+actor &&
+                  expected.children.at(20).word==0x20000001 && !words.FieldInt(row,12) &&
+                  !words.HasField(row,13),"Registration pre-answered the card interview");
+            default_address=words.ResolveDisplayName(row).text;
+            talk.FinishPeerMeeting(true,row);
+            Check(!talk.meeting_request() && !talk.TakeCardInterviewReturn(),"Premature card interview return");
+        }
+        if(talk.word_entry_requested()) {
+            Check(asks==4 && !edited && route.address==7,"Unexpected card suffix editor");
+            const auto suffix=EditCardSuffix(dir,font,talk,cancel);
+            address=cancel?default_address:std::string(name.text())+suffix;
+            edited=true;
+        }
+        unsigned keys=0;
+        if(talk.answer_interactive()) {
+            const auto& options=talk.answer_options();
+            Check(asks<expected_asks && options.size()==counts[asks],"Wrong card interview ASK sequence");
+            if(asks==0) Check(!row && options==places,"Wrong location list for first card interview");
+            else Check(row==601 && !returns,"Card interview ASK outside its meeting");
+            if(asks==2) Check(prompt && !words.FieldInt(row,12),"Opinion set before the relationship answer");
+            if(asks==3) {
+                Check(reaction && words.FieldInt(row,12)==int(route.relation) && !words.HasField(row,13),
+                      "Wrong relationship or premature nickname");
+                if(route.address==1) address=name.text();
+                else if(route.address<7) {
+                    address=options[choices[asks]];
+                    Check(address.find(name.text())==0 && address.size()>name.text().size(),"Missing offered suffix");
+                }
+            }
+            if(asks==4) Check(manual && edited && !words.HasField(row,13),"Unexpected suffix confirmation");
+            if(!pressed) keys=talk.answer_cursor()==choices[asks]?0x2000:0x40;
+        }
+        talk.Step(keys,true,body.command_ready(),&font,false,{},&rng);
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Card interview stopped at "+std::to_string(*pc));
+        if(auto command=talk.actor_command())
+            Check(body.Request(*command),"Missing card interview actor command");
+        body.SetMood(talk.mood());
+        pressed=keys!=0;
+        if(keys==0x2000) {
+            Check(talk.answer_closing() && talk.last_answer()==int(choices[asks]+1),"Lost card interview button");
+            ++asks;
+        }
+        if(talk.visible() && talk.message_pc()==route.prompt)
+            prompt=talk.text().find(default_address)!=std::string_view::npos &&
+                   talk.message_word_rows()==std::vector<int>{int(row)};
+        if(talk.visible() && talk.message_pc()==route.reaction) reaction=true;
+        if(auto returned=talk.TakeCardInterviewReturn()) {
+            Check(!returns && *returned==row && row==601 && asks==expected_asks && !address.empty() &&
+                  !talk.TakeCardInterviewReturn() && !talk.finished() && !talk.counted_contact() &&
+                  !talk.friends_reset_contact_timer(),"Wrong or duplicate card interview return");
+            expected.children.at(12)={0x20000000u|route.relation,{},{}};
+            expected.children.at(13)={0x50000000u,address,{}};
+            Check(gameplay::EncodeKscSaveGraph(words.FriendCard(row))==gameplay::EncodeKscSaveGraph(expected) &&
+                  gameplay::EncodeKscSaveGraph(words.QuestionSaveTable().children.at(0))==questions &&
+                  gameplay::EncodeKscSaveGraph(words.OwnFriendCard())==player,"Card interview changed unrelated fields");
+            ++returns;
+        }
+    }
+    Check(returns==1 && edited==(manual || cancel) && talk.finished() && talk.ordinary_source_return() &&
+          talk.counted_contact() && talk.friends_reset_contact_timer() && !talk.meeting_request() &&
+          !talk.TakeCardInterviewReturn() && !talk.TakeVisitorContact() && gameplay::CountIntroductionFriends(words)==1 &&
+          words.FieldInt(row,12)==int(route.relation) && words.FieldText(row,13)==address,
+          "Card interview lost its parent or its recorded answer");
+    std::cout<<"Actor "<<actor<<" first card interview row "<<row<<" answer "<<actor+1
+             <<" relation "<<words.FieldInt(row,12)<<" address "<<route.address
+             <<" keyboard "<<(manual?"manual":cancel?"cancel":"none")
+             <<" asks "<<asks<<" returns "<<returns<<std::endl;
+}

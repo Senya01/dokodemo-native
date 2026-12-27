@@ -757,12 +757,31 @@ def gift_measurements(name, output):
             "first_gift": deliveries[0], "second_gift": deliveries[1]}
 
 
+def card_interviews(output, returning):
+    rows = [line for line in output.splitlines() if line.startswith(("Interview local ", "Friend interview option "))]
+    expected = []
+    for side in (1, 2):
+        expected.extend(f"Friend interview option count {count}" for count in (2, 5, 7))
+        expected.append(f"Interview local {side} prompts 3 completed 1 opinion 132 alias matched")
+    if returning:
+        expected.extend(f"Interview local {side} prompts 0 completed 0 opinion 132 alias matched" for side in (1, 2))
+    require(rows == expected, "Missing first interview or changed relationship on a repeat visit")
+    return {"first_interviews": 2, "card_answers": 6, "retained_aliases": 2 if returning else 0}
+
+
 def meeting_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-friends-menu" for a in actors}, f"Unknown meeting actor in {name}")
     actor = actors.index(name.split("-")[1])
     records = iter(line for line in output.splitlines() if line.startswith(
         ("Exchange ", f"Actor {actor} local meetings ", "Room meeting ", "Room meetings actor ", "Verified actor ")))
+    relation, address, keyboard = ((132, 1, "none"), (66, 3, "none"), (33, 5, "none"),
+                                   (264, 7, "manual"), (528, 7, "cancel"))[actor]
+    count = 5 if keyboard == "manual" else 4
+    interviews = [line for line in output.splitlines() if "first card interview" in line]
+    require(interviews == [f"Actor {actor} first card interview row 601 answer {actor+1} relation {relation} "
+                           f"address {address} keyboard {keyboard} asks {count} returns 1"],
+            f"Missing card questions, saved fields or return for {name}")
     cases = [(9, -1, 0), (8, -1, 3), (8, -1, 2), (8, -1, 1)]
     cases.extend((arg, venue, 0) for arg in (7, 8, 9) for venue in (4, 0, 1, 2, 3))
     cases.append((7, -1, 0))
@@ -785,7 +804,8 @@ def meeting_measurements(name, output):
             next(records, None) is None, f"Incomplete saved meeting counters in {name}")
     return {"script_cases": len(cases), "refusals": 5, "menu_cancels": 3, "withdrawn_requests": 12,
             "messages": lines, "commands": commands, "room_actions": 3, "room_messages": balloons,
-            "activity_returns": 3, "saved_contacts": 2, "save_files": 6}
+            "activity_returns": 3, "saved_contacts": 2, "save_files": 6, "card_interviews": 1,
+            "card_dialogues": count - 1, "card_editors": int(address == 7)}
 
 
 def guest_topic_measurements(name, output):
@@ -1976,7 +1996,7 @@ def measurements(name, output):
                         for label in ("bad-tag", "high-bit", "short", "trailing", "cancel"))
         require(records == expected, "Missing repeated exchange, identity check, refusal or restart")
         return {"partners": 2, "repeat_exchanges": 1, "cold_cards": 4, "privacy_changes": 2,
-                "refused_identities": 4, "consent_cancellations": 1}
+                "refused_identities": 4, "consent_cancellations": 1, **card_interviews(output, True)}
     if name == "game-peer-card":
         consent = [line for line in output.splitlines() if line.startswith("Card phone ")]
         require(consent == [f"Card phone participant {side} default private shared {int(side==1)}"
@@ -1998,7 +2018,8 @@ def measurements(name, output):
         require(output.splitlines().count("Source cancellation returned to the room with an empty notebook") == 1,
                 "Unverified meeting cancellation")
         return {"local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1,
-                "card_phone_shared": 1, "card_phone_private": 1, "transferred_fields": 18}
+                "card_phone_shared": 1, "card_phone_private": 1, "transferred_fields": 18,
+                **card_interviews(output, False)}
     if name == "game-actor-script-index":
         scripts = read_script_index(ROOT)
         records = [line for line in output.splitlines() if line.startswith("Script ")]

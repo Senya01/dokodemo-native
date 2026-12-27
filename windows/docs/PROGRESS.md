@@ -1167,3 +1167,21 @@ A separate run cancels at the sharing prompt before an ID exists. Four more
 try a wrong header, an out-of-range value, an incomplete ID or a trailing
 byte on a copy of the slot. Neither the channel nor a replacement ID is
 allowed in these five cases. No public server or physical device is involved.
+
+## Introducing someone from a card
+
+The first visit now runs the recognition prompt, the five relationship
+choices and the seven ways to address the player. The chosen form of
+address belongs to the local player. The normal conversation records the
+diary after the answers and then finishes the contact once. The channel
+closes before the questions begin.
+
+Use the five `game-*-friends-menu` checks to cover one relationship each.
+They supply a registered partner at the handoff and press the buttons
+through the script. Inu types an ending and Kaeru cancels its editor. The
+test compares the card fields and checks the caller resumes. The separate
+`game-peer-card` and `game-peer-card-repeat` tests use real loopback peers.
+Both choose the first response and the first form of address. The repeat
+must keep the relationship without asking the introductory questions
+again. Neither exchange supplies a message from another player. The
+interview currently returns before the collection award.
