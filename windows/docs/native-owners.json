@@ -174,5 +174,16 @@
     "program": "post-profile-tests.exe",
     "metric": "pages",
     "minimum": 2
+  },
+  "GAME75": {
+    "title": "Start the departure sequence",
+    "scope": "The final day accepts the scheduled mode with its waiting caller. The test reaches credits, restarts from the saved slot and checks the later room.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "farewell_stage_=FarewellStage::requested;",
+    "test": "game-toro-ending",
+    "program": "post-profile-tests.exe",
+    "metric": "credits",
+    "minimum": 1
   }
 }
