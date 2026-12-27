@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 
+from stay_installations import stay_installations
 from test_slot_recovery import FILES, SLOT, require, snapshot
 from test_toro_ending import run_case
 
@@ -38,6 +39,11 @@ def milestones(actor, day, revisit):
 
 
 def launch(test, package, root, actor):
+    with stay_installations(root, package) as fresh:
+        _advance(test, fresh, actor)
+
+
+def _advance(test, fresh, actor):
     image = sha256(test.read_bytes()).digest()
     source = None
     data = {}
@@ -46,8 +52,7 @@ def launch(test, package, root, actor):
         revisit = number == 15
         day = min(number, 14)
         stage = "continue" if revisit else "day"
-        install = root / ("continue" if revisit else f"day-{day:02d}")
-        shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
+        install = fresh(day, revisit)
         slot = install / "savedata" / SLOT
         require(not slot.parent.exists(), "Expected an installation without savedata")
         if source:

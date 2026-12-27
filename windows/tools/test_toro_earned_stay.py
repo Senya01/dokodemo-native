@@ -7,19 +7,24 @@ from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 
+from stay_installations import stay_installations
 from test_slot_recovery import FILES, SLOT, require, snapshot
 from test_toro_ending import run_case
 
 
 def launch(test, package, root, *, actor=0, milestones=None):
+    with stay_installations(root, package) as fresh:
+        _advance(test, fresh, actor, milestones)
+
+
+def _advance(test, fresh, actor, milestones):
     image = sha256(test.read_bytes()).digest()
     source = None
     data = {}
     for number in range(1, 26):
         revisit = number == 25
         day = min(number, 24)
-        install = root / ("continue" if revisit else f"day-{day:02d}")
-        shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
+        install = fresh(day, revisit)
         slot = install / "savedata" / SLOT
         incoming = install / "previous" / SLOT if day >= 23 and not revisit else slot
         if source:

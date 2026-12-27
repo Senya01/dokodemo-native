@@ -29,6 +29,36 @@ def minimal_logs():
 
 
 class JournalTests(unittest.TestCase):
+    def test_stay_releases_all_but_the_current_and_previous_visit(self):
+        from stay_installations import stay_installations
+
+        with tempfile.TemporaryDirectory() as test:
+            root = Path(test).resolve()
+            package, stages = root / "package", root / "stages"
+            stages.mkdir()
+            assets = package / "assets"
+            assets.mkdir(parents=True)
+            fixed = assets / "read-only.txt"
+            fixed.write_bytes(b"fixture")
+            existing = stages / "day-01-old"
+            existing.mkdir()
+            with self.assertRaisesRegex(RuntimeError, "visit interrupted"):
+                with stay_installations(stages, package) as fresh:
+                    past = []
+                    for index in range(25):
+                        today = fresh(min(index + 1, 24), index == 24)
+                        self.assertTrue(fixed.samefile(today / "assets" / fixed.name))
+                        self.assertFalse((today / "slot").exists())
+                        if past:
+                            self.assertEqual((past[-1] / "slot").read_bytes(), bytes([index - 1]))
+                        (today / "slot").write_bytes(bytes([index]))
+                        past.append(today)
+                        self.assertEqual(set(stages.iterdir()), {existing, *past[-2:]})
+                    raise RuntimeError("visit interrupted")
+            self.assertEqual(list(stages.iterdir()), [existing])
+            self.assertEqual(fixed.read_bytes(), b"fixture")
+            self.assertEqual(fixed.stat().st_nlink, 1)
+
     def test_vocabulary_capacity_tracks_use_before_replacement(self):
         test = "game-inu-vocabulary-capacity"
         line = ("Dictionary 3 lessons 439 answers 1319 capacity 437 recent 163 replacement 164"
