@@ -218,5 +218,16 @@
     "program": "post-profile-tests.exe",
     "metric": "removal_tick",
     "minimum": 55
+  },
+  "GAME77": {
+    "title": "Move the turn marker",
+    "scope": "Changing the speaker moves the arrow and advances the panels. The two rooms check two seat changes each and the word that remains on the arriving seat.",
+    "source": "src/gameplay/room_shiritori_board.cpp",
+    "function": "ShiritoriBoard::Observe",
+    "expression": "selected_=match.selected_seat();",
+    "test": "game-shiritori-board",
+    "program": "post-profile-tests.exe",
+    "metric": "seat_changes",
+    "minimum": 4
   }
 }
