@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from room_series import first_series, long_series
+from stay_installations import installation, stay_installations
 from test_room_contact_save import check
 from test_room_return_letters import run_letter
 from test_slot_recovery import FILES, SLOT, require, snapshot
@@ -56,22 +57,21 @@ def invitations(test, package, temporary, previous, actor):
     expected = snapshot(source)
     require(expected.keys() == set(FILES), "Missing initial invitation slot")
     for route, reply, answer in (("ignore", 0, 0), ("first", 1, 0), ("second", 1, 1)):
-        install = Path(temporary) / route
-        shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
-        donor = install / "input" / SLOT
-        shutil.copytree(source, donor)
-        print(f"Actor {actor} route {route}", flush=True)
-        result = subprocess.run([test, install, "--session-invitation", donor, str(reply), str(answer)],
-                                creationflags=subprocess.CREATE_NO_WINDOW, timeout=900,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        sys.stdout.buffer.write(result.stdout)
-        sys.stdout.buffer.flush()
-        require(result.returncode == 0, f"{route} exited 0x{result.returncode:08X}")
-        require(snapshot(donor) == snapshot(source) == expected, f"{route} changed the donor")
-        require(snapshot(install / "savedata" / SLOT).keys() == set(FILES), f"{route} incomplete slot")
-        require(result.stdout.count(f"Actor {actor} invited after activity ".encode()) == 1 and
-                result.stdout.count(b"Invitation, lesson cancellation and saved contact count verified") == 1,
-                f"Missing return from {route}")
+        with installation(temporary, package, route + "-") as install:
+            donor = install / "input" / SLOT
+            shutil.copytree(source, donor)
+            print(f"Actor {actor} route {route}", flush=True)
+            result = subprocess.run([test, install, "--session-invitation", donor, str(reply), str(answer)],
+                                    creationflags=subprocess.CREATE_NO_WINDOW, timeout=900,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            sys.stdout.buffer.write(result.stdout)
+            sys.stdout.buffer.flush()
+            require(result.returncode == 0, f"{route} exited 0x{result.returncode:08X}")
+            require(snapshot(donor) == snapshot(source) == expected, f"{route} changed the donor")
+            require(snapshot(install / "savedata" / SLOT).keys() == set(FILES), f"{route} incomplete slot")
+            require(result.stdout.count(f"Actor {actor} invited after activity ".encode()) == 1 and
+                    result.stdout.count(b"Invitation, lesson cancellation and saved contact count verified") == 1,
+                    f"Missing return from {route}")
 
 
 def night(test, package, temporary, previous, actor, wake):
@@ -79,26 +79,25 @@ def night(test, package, temporary, previous, actor, wake):
     expected = snapshot(source)
     require(expected.keys() == set(FILES), "Missing original first-day save")
     for route in (("talk", "lesson") if wake else ("morning",)):
-        install = Path(temporary) / route
-        shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
-        donor = install / "input" / SLOT
-        shutil.copytree(source, donor)
-        if wake:
-            command = ["--session-wake", donor, route]
-            count = int(route == "talk")
-            message = (f"Actor {actor} stayed asleep then woke for {route}"
-                       f" prompts {count} saved contacts delta {count}")
-        else:
-            command = ["--session-night", donor]
-            message = f"Actor {actor} woke, cancelled a lesson and saved day 2"
-        result = subprocess.run([test, install, *command], creationflags=subprocess.CREATE_NO_WINDOW,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200)
-        sys.stdout.buffer.write(result.stdout)
-        sys.stdout.buffer.flush()
-        require(result.returncode == 0, f"Night session {route} exited 0x{result.returncode:08X}")
-        require(snapshot(donor) == snapshot(source) == expected, "Overnight play changed the donor")
-        require(snapshot(install / "savedata" / SLOT).keys() == set(FILES), "Missing night save")
-        require(result.stdout.splitlines().count(message.encode()) == 1, f"Missing {route} result")
+        with installation(temporary, package, route + "-") as install:
+            donor = install / "input" / SLOT
+            shutil.copytree(source, donor)
+            if wake:
+                command = ["--session-wake", donor, route]
+                count = int(route == "talk")
+                message = (f"Actor {actor} stayed asleep then woke for {route}"
+                           f" prompts {count} saved contacts delta {count}")
+            else:
+                command = ["--session-night", donor]
+                message = f"Actor {actor} woke, cancelled a lesson and saved day 2"
+            result = subprocess.run([test, install, *command], creationflags=subprocess.CREATE_NO_WINDOW,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200)
+            sys.stdout.buffer.write(result.stdout)
+            sys.stdout.buffer.flush()
+            require(result.returncode == 0, f"Night session {route} exited 0x{result.returncode:08X}")
+            require(snapshot(donor) == snapshot(source) == expected, "Overnight play changed the donor")
+            require(snapshot(install / "savedata" / SLOT).keys() == set(FILES), "Missing night save")
+            require(result.stdout.splitlines().count(message.encode()) == 1, f"Missing {route} result")
 
 
 def midnight_contact(test, package, temp, start, actor):
@@ -107,21 +106,20 @@ def midnight_contact(test, package, temp, start, actor):
     initial = snapshot(source)
     require(initial.keys() == set(FILES), "Missing initial contact slot")
     for day in (1, 12):
-        install = Path(temp) / f"midnight-{day}"
-        shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
-        donor = install / "input" / SLOT
-        shutil.copytree(source, donor)
-        result = subprocess.run([test, install, "--midnight-contact", donor, str(day)],
-                                creationflags=subprocess.CREATE_NO_WINDOW, timeout=900,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        sys.stdout.buffer.write(result.stdout)
-        sys.stdout.buffer.flush()
-        require(result.returncode == 0, f"Contact across midnight failed, actor {actor}, day {day}")
-        require(snapshot(donor) == snapshot(source) == initial, "Midnight contact changed the donor")
-        published = snapshot(install / "savedata" / SLOT)
-        require(published.keys() == set(FILES) and published != initial, "Midnight save missing or unchanged")
-        marker = f"Midnight contact actor {actor} day {day}->{day+1} topics ".encode()
-        require(result.stdout.count(marker) == 1, "Missing or duplicate midnight return")
+        with installation(temp, package, f"midnight-{day}-") as install:
+            donor = install / "input" / SLOT
+            shutil.copytree(source, donor)
+            result = subprocess.run([test, install, "--midnight-contact", donor, str(day)],
+                                    creationflags=subprocess.CREATE_NO_WINDOW, timeout=900,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            sys.stdout.buffer.write(result.stdout)
+            sys.stdout.buffer.flush()
+            require(result.returncode == 0, f"Contact across midnight failed, actor {actor}, day {day}")
+            require(snapshot(donor) == snapshot(source) == initial, "Midnight contact changed the donor")
+            published = snapshot(install / "savedata" / SLOT)
+            require(published.keys() == set(FILES) and published != initial, "Midnight save missing or unchanged")
+            marker = f"Midnight contact actor {actor} day {day}->{day+1} topics ".encode()
+            require(result.stdout.count(marker) == 1, "Missing or duplicate midnight return")
 
 
 def main():
@@ -144,13 +142,9 @@ def main():
     if (args.actor == 0) != bool(args.toro):
         parser.error("--toro applies exactly to actor 0")
     test, package = (p.resolve(strict=True) for p in (args.test, args.package))
-    with TemporaryDirectory(prefix="room-continuity-", dir=package.parent) as temp:
-        start, same, later, boot, live = [Path(temp) / phase for phase in ("start", "same", "later", "boot", "live")]
-        installs = (start, same, boot) if args.long_session or args.diary else (start, same, later, boot, live)
-        if args.invitations or args.letters or args.night or args.wake or args.midnight_contact:
-            installs = (start,)
-        for install in installs:
-            shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
+    with TemporaryDirectory(prefix="room-continuity-", dir=package.parent) as temp, \
+            stay_installations(Path(temp), package) as fresh:
+        start = fresh(1, False)
         if args.toro:
             subprocess.run([args.toro, start, "lesson", "before"], check=True, timeout=600,
                            creationflags=subprocess.CREATE_NO_WINDOW)
@@ -159,7 +153,9 @@ def main():
         if args.midnight_contact:
             return midnight_contact(test, package, temp, start, args.actor)
         if args.diary:
+            same = fresh(2, False)
             session(test, same, start, True, 10, actor=args.actor, diary=True)
+            boot = fresh(2, True)
             source = same / "savedata" / SLOT
             before = snapshot(source)
             donor = boot / "input" / SLOT
@@ -185,12 +181,21 @@ def main():
             return
         if args.invitations:
             return invitations(test, package, temp, start, args.actor)
+        same = fresh(1, True)
         if args.long_session:
             session(test, same, start, False, 30, args.actor, extended=True)
         else:
             session(test, same, start, False, 12 if args.actor else 0, args.actor)
+            # Only the six unmodified first-day files are needed for the independent midnight branch.
+            initial = Path(temp) / "initial"
+            original = start / "savedata" / SLOT
+            retained = initial / "savedata" / SLOT
+            shutil.copytree(original, retained)
+            require(snapshot(retained) == snapshot(original), "Initial save was not retained intact")
+            later = fresh(2, False)
             session(test, later, same, True, 0)
         source = (same if args.long_session else later) / "savedata" / SLOT
+        boot = fresh(1 if args.long_session else 2, True)
         before = snapshot(source)
         restored = boot / "savedata" / SLOT
         shutil.copytree(source, restored)
@@ -208,7 +213,8 @@ def main():
         print("Verified 12 room contacts, diary timer, next-day contact, System saves and cold lesson")
         # Independent branch from the same first-day save. No reload between
         # the two clock readings or before the two contacts.
-        session(test, live, start, True, 0, live=True)
+        live = fresh(1, True)
+        session(test, live, initial, True, 0, live=True)
         print("Verified live midnight, a second-day contact, a cancelled lesson and System save")
 
 

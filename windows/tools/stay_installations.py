@@ -9,9 +9,20 @@ from tempfile import TemporaryDirectory
 
 
 @contextmanager
+def installation(root, package, prefix):
+    """Dispose of one private installation when its last consumer finishes."""
+    base = Path(root).resolve(strict=True)
+    with TemporaryDirectory(prefix=prefix, dir=base) as directory:
+        folder = Path(directory)
+        if folder.resolve(strict=True) != folder or folder.parent != base:
+            raise RuntimeError("Unexpected temporary installation path")
+        shutil.copytree(package / "assets", folder / "assets", copy_function=os.link)
+        yield folder
+
+
+@contextmanager
 def stay_installations(root, package):
     """Keep the live process and its donor until the caller verifies both saves."""
-    base = root.resolve(strict=True)
     recent = deque()
     with ExitStack() as lifetime:
         def fresh(day, revisit):
@@ -20,10 +31,6 @@ def stay_installations(root, package):
             lease = lifetime.enter_context(ExitStack())
             recent.append(lease)
             prefix = "continue-" if revisit else f"day-{day:02d}-"
-            folder = Path(lease.enter_context(TemporaryDirectory(prefix=prefix, dir=base)))
-            if folder.resolve(strict=True) != folder or folder.parent != base:
-                raise RuntimeError("Unexpected temporary installation path")
-            shutil.copytree(package / "assets", folder / "assets", copy_function=os.link)
-            return folder
+            return lease.enter_context(installation(root, package, prefix))
 
         yield fresh

@@ -1703,3 +1703,7 @@ The shorter 14-day stays remain separate checks.
 ## Temporary files during long visits
 
 The 14-day and 24-day tests keep two temporary installations at a time. The previous installation stays available while a new process loads its own copy of all six files, writes a new slot and checks the previous slot again. The following visit releases the oldest copy. The test only links immutable assets. On a normal exit or a Python exception it releases both temporary directories. The cleanup regression interrupts a 25-visit sequence and checks that an unrelated directory and the original media remain intact.
+
+## Reuse the space occupied by temporary room tests
+
+Room checks create each private installation when they need it. A session, reload or independent branch keeps at most two installations, even when it also runs across midnight. An independent midnight branch keeps a copy of the six initial files and compares it with the original first-day save before the older directories are released. The tests still run fresh processes and check the complete transfers. The output files and immutable game inputs have separate owners.
