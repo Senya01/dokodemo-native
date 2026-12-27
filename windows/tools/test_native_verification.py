@@ -1387,6 +1387,15 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
         with self.assertRaises(ValueError):
             measurements(name, text + "\n" + text.splitlines()[1])
 
+    def test_room_emission_needs_all_probes(self):
+        name = "game-room-emission"
+        text = "DVS emission gifts=9 materials=10 background=5 controls=5"
+        self.assertEqual(measurements(name, text), {"gifts": 9, "materials": 10, "background": 5, "controls": 5})
+        for bad in ["", text + "\n" + text] + [text.replace(t, t.split("=")[0] + "=0")
+                                            for t in text.split() if "=" in t]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                measurements(name, bad)
+
     def test_catalogue_requires_every_position_and_rebind(self):
         name = "game-gift-catalogue"
         log = ("Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "

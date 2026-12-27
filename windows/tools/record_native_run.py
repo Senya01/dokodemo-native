@@ -1775,6 +1775,10 @@ def measurements(name, output):
             require(sample and max(map(int, sample.groups())) <= 480 * 272 * frames
                     and (sample[3] == "0") == (item == 106), "Incorrect hand, pendulum or hourly motion")
         return {"clock_items": len(rows), "minutes": 1440 * len(rows), "comparisons": sum(n for _, n in cases)}
+    if name == "game-room-emission":
+        rows = [line for line in output.splitlines() if line.startswith("DVS emission ")]
+        require(rows == ["DVS emission gifts=9 materials=10 background=5 controls=5"], "Missing emissive or control materials")
+        return {"gifts": 9, "materials": 10, "background": 5, "controls": 5}
     if name == "game-gift-catalogue":
         rows = [line for line in output.splitlines() if line.startswith("Gift catalogue ")]
         require(rows == ["Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "

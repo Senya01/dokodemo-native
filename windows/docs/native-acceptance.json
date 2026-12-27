@@ -180,6 +180,7 @@
           "expect": "Compare frames or numeric invariants across active scenes, periods, materials, transparency, shadows, occlusion and animation boundaries.",
           "tests": [
             "game-scene-layers",
+            "game-room-emission",
             "game-room-curves",
             "game-mesh-overlap",
             "game-destination-shadows",

@@ -888,3 +888,14 @@ and checks 5,117 draws in total against the original tracks. The checks
 include one, three and twelve hourly movements, repeated endpoint samples
 and the pendulum loop. They cover the visible movements. They do not prove
 a sound cue at the top of the hour.
+
+## Light emitted by the material
+
+The room mesh loader keeps the RGB term at DVS material offset 16. The
+lighting calculation adds it before clamping. The sign panels keep the
+colour supplied by their script. No extra light source is created.
+
+`game-room-emission` checks 20 face centres in a dark rig. They include
+ten materials on nine gifts, five parts of the room and five unlit
+controls. Each comparison covers an eight by eight area. The checks
+exercise 1,280 pixels with the source material and texture values.

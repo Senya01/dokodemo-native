@@ -209,6 +209,7 @@ struct Actor {
         std::array<float, 3> rgb;
         float exponent;
         unsigned repeat_axes;
+        uint32_t emission;
     };
     std::vector<Material> materials;
     std::array<float,3> ambient{};
@@ -554,7 +555,9 @@ void ReadMesh(Reader& reader, Actor& actor, unsigned clip_count, bool build_acto
         for (const auto &ref : m.textures)
             if (ref.roleBit == 1)
                 repeat_axes = (Word(bytes, ref.source.offset) >> 24) & 3;
-        actor.materials.push_back({rgb, exponent ? exponent : 10.f, repeat_axes});
+        // 7E0E4 copies DVS +0x10. The GE material command at 8DAF4 uses RGB only.
+        const auto emission = Word(bytes, m.source.offset + 16) & 0x00ffffffu;
+        actor.materials.push_back({rgb, exponent ? exponent : 10.f, repeat_axes, emission});
     }
     for (const auto &n : actor.model.nodes) {
         Pose p;
@@ -723,9 +726,10 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
             if (opacity[i] < 1.f) v.color = (v.color & 0xffffffu) | uint32_t((v.color >> 24) * opacity[i]) << 24;
             if (lights && !g.normals.empty() && pose[i].material >= 0) {
                 const auto &normal = g.normals.at(j);
+                const auto &material = actor.materials.at(pose[i].material);
                 lights->Shade(
                     v, pos, transform({float(normal[0]), float(normal[1]), float(normal[2]), 0}),
-                    actor.materials.at(pose[i].material), emission);
+                    material, glyphs ? emission : material.emission);
             }
         }
         if (casting && !shadows->Cast(g,points,camera)) return false;
