@@ -144,6 +144,36 @@ def elapsed_ms(raw):
     return round(seconds * 1000)
 
 
+def vm_branch_measurements(name, output):
+    # Source rank, entry, selector and expected message sites. A shared
+    # message site may consume a different string in each branch.
+    actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+    rank, entry, site, first, second, responses = (
+        (743, "359ed", "35a42", [("35b39", 42)] * 5, [], [("35b8d", 69), ("35c14", 51)]),
+        (239, "3a142", "3a146", [("3a21e", 39)] * 3, [], []),
+        (108, "428d0", "4296a", [("4297c", 40), ("429a0", 42), ("429c0", 52)], [], []),
+        (177, "3e856", "3e8ee", [("3e8fa", 38), ("3e918", 38), ("3e934", 38)], [], []),
+        (330, "2a604", "2a660", [(pc, 51) for pc in ("2a66c", "2a681", "2a69e", "2a6b3")],
+         ["2a6e0", "2a6f3", "2a708", "2a71f"], [("2a7a3", 40), ("2a82d", 51), ("2a82d", 51)]),
+    )[actor]
+    expected = []
+    for draw, (message, action) in enumerate(first):
+        for other, following in enumerate(second or ["0"]):
+            for answer, (response, reaction) in enumerate(responses or [("0", 0)], start=int(bool(responses))):
+                expected.append(
+                    f"VM branch actor {actor} rank {rank} topic {entry} site {site} draw {draw}/{len(first)} "
+                    f"second {other}/{len(second)} answer {answer}/{len(responses)} message {message} next {following} "
+                    f"response {response} action {action} reaction {reaction} attempts 1 outcome returned")
+    trials = len(expected)
+    answers = trials if responses else 0
+    expected.append(f"VM branches actor {actor} trials {trials} answers {answers} first texts {len(first)} "
+                    f"second texts {len(second)} direct {trials} retries 0 refusals 0 unsupported 0")
+    require([line for line in output.splitlines() if line.startswith("VM branch")] == expected,
+            f"Missing or redirected conversation branch for {name}")
+    return {"rng_switches": 1 + int(bool(second)), "switch_arms": len(first) + len(second),
+            "direct_returns": trials, "answers": answers, "retries": 0, "unsupported": 0}
+
+
 def reading_measurements(name, output):
     actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
     entry = ("4e27", "4e20", "4e74", "4d85", "4d47")[actor]
@@ -1914,6 +1944,8 @@ def measurements(name, output):
         return {"music_groups": 4, "music_choices": 84, "room_bank": int(banks[1]), "next_bank": int(banks[2]),
                 "rearmed_bank": int(banks[3]), "deadline_seconds": 600, "retry_seconds": 180,
                 "fade_out_ticks": 53, "fade_in_ticks": 27, "tail_frames": 77988, "music_queues": 11}
+    if name.endswith("-vm-branches"):
+        return vm_branch_measurements(name, output)
     if name == "game-audio-frame":
         return audio_frame_measurements(output)
     if name == "game-effect-voices":

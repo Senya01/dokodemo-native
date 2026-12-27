@@ -997,3 +997,17 @@ press on that exact update comes after the selection. The test compares
 both channels against the dry bank samples and checks all 84 combinations
 of current bank and draw index across the four music groups. It advances
 only its own calendar and null clock. Hardware timing remains unverified.
+
+## Alternate draws inside a conversation
+
+The roster checks run two draw policies. A separate set drives all
+outcomes of six random switches through their original conversation
+entries. The tests consume the packaged procedure and text, issue
+actor commands and select answers with the normal buttons. Each trial
+checks a direct return and one specific entry in the history ring.
+A refusal followed by success on a different topic fails this test.
+
+Toro contributes 5 draws times 2 replies. Robo, Usagi and Inu each
+contribute 3 draws. Kaeru has 4 initial draws, 4 follow-up draws and
+3 possible answers. That gives 67 direct returns with 58 answers.
+These cases do not enumerate the rest of the script switches.

@@ -369,9 +369,14 @@
             "room-ksc",
             "room-ksc-all"
           ],
-          "expect": "Exercise all 3,118 ordinary entries with first answers. Count returns after a scripted retry separately. Explore alternate answers under two draw policies, the five calendar catalogs, both long Usagi quizzes and scheduled invitations. Check all three sleep response tables and the nested wake-up question. Exercise six local rumor reactions per companion, save and confirm the next load skips the consumed pair.",
+          "expect": "Exercise all 3,118 ordinary entries with first answers. Count returns after a scripted retry separately. Check 67 direct returns across six random switches. Explore alternate answers under two draw policies, the five calendar catalogs, both long Usagi quizzes and scheduled invitations. Check all three sleep response tables and the nested wake-up question. Exercise six local rumor reactions per companion, save and confirm the next load skips the consumed pair.",
           "tests": [
             "game-room-talk-roster",
+            "game-toro-vm-branches",
+            "game-robo-vm-branches",
+            "game-usagi-vm-branches",
+            "game-inu-vm-branches",
+            "game-kaeru-vm-branches",
             "game-toro-invitation-answers",
             "game-toro-answers",
             "game-robo-invitation-answers",
@@ -410,7 +415,7 @@
             "room-contact"
           ],
           "expect": "Trace command and procedure outcomes across vocabulary states, dates, answers and locations. Distinguish expected declines from unsupported paths.",
-          "gap": "The ordinary roster, two draw policies and selected special branches leave other dates, vocabulary states, locations and outcomes unverified."
+          "gap": "The ordinary roster, two draw policies, six complete random switches and selected special branches leave other dates, vocabulary states, locations and outcomes unverified."
         },
         {
           "id": "world-reactivity",

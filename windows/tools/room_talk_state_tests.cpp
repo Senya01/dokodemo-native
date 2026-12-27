@@ -4504,6 +4504,8 @@ int main(int argc,char** argv) {
             if (operation=="--quiz-answers") {
                 Check(arg=="zero" || arg=="seeded","Unknown secondary draw policy");
                 CheckFallbackRoster(argv[1],font,2,arg);
+            } else if (operation=="--vm-branches") {
+                CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"branches");
             } else if (operation=="--catalog") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"catalog");
             } else if (operation=="--invitation") {

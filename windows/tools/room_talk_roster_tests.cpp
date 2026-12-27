@@ -10,12 +10,15 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace dokodemo;
@@ -418,6 +421,7 @@ void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRo
              <<" accepted answers "<<answers<<" messages "<<messages.size()<<" editors "<<editors<<std::endl;
     Check(!errors && answers && cases>8,"Invitation answer coverage incomplete");
 }
+#include "room_talk_branches_test.inc"
 } // namespace
 
 void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::PackageView& font,
@@ -466,6 +470,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");
+    if(mode=="branches") return vm_branches::Verify(dir,font,species,base,base_actor,roster);
     const bool catalog=mode=="catalog";
     std::vector<unsigned> entries;
     if (catalog) {

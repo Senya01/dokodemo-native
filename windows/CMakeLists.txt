@@ -385,6 +385,9 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --fallback-all)
         set(actor_id 0)
         foreach(actor IN ITEMS toro robo usagi inu kaeru)
+            add_test(NAME game-${actor}-vm-branches COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_text.py"
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "$<TARGET_FILE:room-talk-state-tests>" --vm-branches ${actor_id})
             add_test(NAME game-${actor}-scene-jobs COMMAND cold-room-actor-tests
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --scene-jobs ${actor_id})
             set(contact_options)

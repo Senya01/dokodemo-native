@@ -938,6 +938,22 @@ Music rotation banks 13 14 13 waits 600 180 600 outgoing 53 incoming 27 frames 7
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_selected_script_switches_require_all_direct_returns(self):
+        name = "game-usagi-vm-branches"
+        rows = [f"VM branch actor 2 rank 108 topic 428d0 site 4296a draw {index}/3 second 0/0 "
+                f"answer 0/0 message {pc} next 0 response 0 action {act} reaction 0 attempts 1 outcome returned"
+                for index, (pc, act) in enumerate([("4297c", 40), ("429a0", 42), ("429c0", 52)])]
+        rows.append("VM branches actor 2 trials 3 answers 0 first texts 3 second texts 0 "
+                    "direct 3 retries 0 refusals 0 unsupported 0")
+        log = "\n".join(rows)
+        self.assertEqual(measurements(name, log)["direct_returns"], 3)
+        for token in ("actor 2", "108", "4296a", "1/3", "429a0", "52", "attempts 1", "direct 3", "unsupported 0"):
+            with self.subTest(field=token), self.assertRaises(ValueError):
+                measurements(name, log.replace(token, "?"))
+        for bad in (rows[1:], rows[:-1], [rows[0], *rows], [rows[1], rows[0], *rows[2:]]):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(bad))
+
     def test_archive_requires_save_on_close_and_previous_owner_after_replacement(self):
         name = "game-room-memories"
         log = """Archive write menus 2 copies 3 slots 1 10 refused 1 accepted 1 unchanged 8 bytes 12392 event 9 saves 1

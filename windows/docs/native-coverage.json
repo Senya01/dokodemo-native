@@ -584,7 +584,7 @@
           "id": "room-ksc-all",
           "status": "basic",
           "title": "Other KSC procedures and topics",
-          "detail": "All 3,118 ordinary topic entries have a first-answer test. Two controlled draw policies explore alternatives. The two longest Usagi quizzes also have full answer-tree tests. Dates, vocabulary, declined editors and special topics remain bounded.",
+          "detail": "All 3,118 ordinary topic entries have a first-answer test. Two controlled draw policies explore alternatives. Six switches have 67 direct return checks. The two longest Usagi quizzes also have full answer-tree tests. Dates, vocabulary, declined editors and special topics remain bounded.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_talk_state.cpp",
