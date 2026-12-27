@@ -66,7 +66,7 @@ public:
     int FindWritten(const std::string& written) const;
     void SetRelationship(unsigned row, int field12);
     void RecordTrait(unsigned row, unsigned index, bool set);
-    std::optional<bool> FirstContactSpecial();
+    bool FirstContactSpecial(unsigned first=0x2af0, unsigned next=0x2aff) const;
     static constexpr unsigned question_slots = 20;
     std::uint32_t QuestionField(unsigned row,unsigned field) const { return questions_.at(row).at(field); }
     const std::string& QuestionText(unsigned row,unsigned field) const { return question_text_.at(row).at(field); }

@@ -96,7 +96,7 @@ struct TitleEffectTests {
                 }
             }
         }
-        check(banks == std::array<unsigned,6>{42,34,35,34,35,22} && missing == 4 && menu == 75,
+        check(banks == std::array<unsigned,6>{42,36,35,36,36,22} && missing == 4 && menu == 75,
               "Incomplete effect bank");
         for (size_t i = 0; i < banks.size(); ++i)
             std::cout << "Effect bank " << i << " dry " << banks[i] << " samples " << samples[i]

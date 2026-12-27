@@ -491,9 +491,13 @@ RoomEventSelection RoomActivityEvent::AfterPenultimate(recovered::RngNativeOwner
     // 89E5F falls through to the word lookup when CT2876 is nil.
     if (rng.NextC3234() % 100 <= 40) {
         stage_ = Stage::word;
-        if (first_contact_special && first_contact_special() == false)
-            return ResumeAfterEmptyWordLookup(rng);
-        return Boundary(0x10b3d);
+        const auto available=first_contact_special ? first_contact_special() : std::nullopt;
+        if (!available) return Boundary(0x10b3d);
+        if (!*available) return ResumeAfterEmptyWordLookup(rng);
+        stage_ = Stage::calendar;
+        RoomEventSelection out;
+        out.topic_pc=pending_topic_=0x10b3d;
+        return out;
     }
     stage_ = Stage::calendar;
     return Continue(rng);

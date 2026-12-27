@@ -880,6 +880,16 @@ _VISITOR_REPLIES = {
     "INU": (0xf723, 0x2a1e), "KAERU": (0xf314, 0x2c04),
 }
 
+# First-contact helper, call offset after the actor's category labels,
+# and the dictionary predicate in the question about a recorded answer.
+_VISITOR_REPORTS = {
+    "NEKO":  (0x10b3d, 0xc8, 0x28f4),
+    "ROBO":  (0x1168f, 0xca, 0x29a8),
+    "USAGI": (0x10a85, 0xc8, 0x2608),
+    "INU":   (0x11902, 0xce, 0x24e5),
+    "KAERU": (0x114f3, 0xce, 0x2584),
+}
+
 
 def visitor_replies(data, h, species):
     site, index = _VISITOR_REPLIES[species]
@@ -893,7 +903,7 @@ def visitor_replies(data, h, species):
 def visitor_filters(data, h, species):
     _, entries = visitor_replies(data, h, species)
     code = data[28:h.pool_start]
-    filters = set()
+    filters = {_VISITOR_REPORTS[species][2]}
     for entry in entries:
         require(code[entry+5] == code[entry+8] == 0x99 and
                 code[entry+11:entry+20] == b"\x84\x84\x87\x86\x20\x06\x8c\x12\x00",
@@ -1047,6 +1057,57 @@ def introduction_wait(data, h, root):
     first.update({returning, call(returning+0x63, 2), repeat, search, call(returning+0xfa, 1),
                   note, draw, fresh, pending, call(fresh+0x2d, 2), call(fresh+0x35),
                   call(pending+0x18, 2), call(returning+0x2e0, 1), *remarks})
+
+    # Ordinary talk can report a visit after the introduction has closed.
+    # The selector owns the threshold draw. Its one-argument helper receives
+    # -1 and looks up a first visit, then a later visit, before scanning answers.
+    helper, category_offset, reply_filter = _VISITOR_REPORTS[species]
+    selector, primary, secondary, _ = _SELECTORS.get(species, (0x89e23, 0x2af0, 0x2aff, 0x4e27))
+    threshold = call(selector+0x46)
+    pair, guest, report = call(helper+0xf), call(helper+0x22, 1), call(helper+0x2c, 1)
+    require(code[threshold+0x12:threshold+0x14] == b"\x80\xff" and call(threshold+0x14, 1) == helper
+            and call(helper+0x48, 1) == guest and call(helper+0x53, 1) == report
+            and call(guest+0xb4, 1) == call(guest+0xea, 1) == report
+            and call(guest+0xa0, 3) == call(guest+0xac, 3) == call(guest+0x11f, 3) == clear_flag,
+            f"{species} unexpected visitor report dispatcher")
+    for offset, predicate in ((5, primary), (0x1e, secondary)):
+        require(variable(pair+offset, 0x99) == predicate and code[pair+offset+3:pair+offset+5] == b"\x84\x86"
+                and call(pair+offset+5, 3) == 0x11b0, f"{species} unexpected visitor card lookup")
+
+    # The first visit asks how the player knows the guest and what to
+    # call them. The last name option opens the same native keyboard.
+    display = call(name+0x5a, 1)
+    interview = call(guest+0x8f, 1)
+    reaction, person = call(interview+0x22), call(interview+0x2a, 2)
+    classify = call(person+category_offset, 2)
+    alias_prompt, alias = call(interview+0x6b, 1), call(interview+0x74, 2)
+    require(call(guest+0x4f, 1) == call(interview+8, 1) == call(person+0x24, 1) == display
+            and call(guest+0x77, 2) == call(guest+0xcf, 2)
+            and call(person+0x2b) == call(call(alias+0x68, 1)+2) == reaction
+            and call(classify+0x28, 2) == call(classify+0x53, 2)
+            and call(alias+0x15) == 0x4e and call(alias+0xb0) == 0x46
+            and call(alias+0x158, 3) == call(name+0x14, 3),
+            f"{species} unexpected first-visit interview")
+    first.update({helper, pair, guest, call(guest+0x2a, 2), call(guest+0x77, 2), call(guest+0xf8),
+                  interview, reaction, person, classify, call(classify+0x28, 2), call(interview+0x51, 1),
+                  alias_prompt, call(alias_prompt+2), alias, call(alias+0x68, 1), call(alias+0x14c),
+                  call(alias+0x173, 2), call(alias+0x196, 1), call(alias+0x1f0, 1)})
+
+    # A report with a guest index uses the per-guest search. A report
+    # without one uses the global search over the same saved question rows.
+    select, answer = call(report+0xd, 1), call(report+0x2c, 3)
+    general = call(answer+0xec, 2)
+    confirm = call(general+0xbd)
+    require(all(call(select+at, 2) == search for at in (0x1c, 0x37, 0x50))
+            and all(call(select+at, 1) == search+0xc0 for at in (0x62, 0x7a, 0x90))
+            and variable(report+0x1e, 0x95) == variable(copy+0x19, 0x95)
+            and call(answer+0x20, 1) == call(answer+0x36, 1) == call(general+0x18, 1) == display
+            and call(answer+0xdc, 1) == call(general+0x159, 1)
+            and variable(confirm+5, 0x99) == reply_filter and code[confirm+8:confirm+10] == b"\x84\x86"
+            and call(confirm+10, 3) == 0x11b0, f"{species} unexpected saved visitor answer")
+    first.update({report, select, answer, call(answer+0x5a), general, call(general+0xb8, 3),
+                  confirm, call(confirm+0x47), call(confirm+0x4e), call(general+0xc6),
+                  call(general+0xce), call(general+0xd3, 1), call(general+0x159, 1)})
     return first | {lookup, conflict, call(entry+0x9a), resume, idle, finish, clear, visit, greeting, call(greeting+0xb, 1),
             identity, choices, owner, name, call(identity+2), call(owner+7), call(owner+0x1a),
             call(identity+0x6b), call(name+7), call(identity+0x42)}

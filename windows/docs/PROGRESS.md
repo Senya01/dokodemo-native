@@ -173,7 +173,7 @@ The render requirement combines this check with animation, overlap, shadow, acto
 
 The room renderer now uses both tangents of each type 15 interval for position, opacity, light colour, intensity, ambient light and texture movement. It holds a component until the next key when the outgoing tangent specifies a step. Packed movements, rotations and procedural noise use separate paths.
 
-`game-room-curves` checks the native sampler against an independent double-precision Hermite basis. The 72 bundles cover home, 54 travel backgrounds, three roof models and their auxiliaries, five effects and six actor banks. The checks include all 133,643 component values at keys and five interior samples per interval. They also compare 2,806 ambient samples with the actual scene lighting path. These numeric checks do not establish pixel identity with a handheld.
+`game-room-curves` checks the native sampler against an independent double-precision Hermite basis. The 72 bundles cover home, 54 travel backgrounds, three roof models and their auxiliaries, five effects and six actor banks. The checks include all 134,243 component values at keys and five interior samples per interval. They also compare 2,806 ambient samples with the actual scene lighting path. These numeric checks do not establish pixel identity with a handheld.
 
 ## Shared mesh edges
 
@@ -233,7 +233,7 @@ Run `game-room-shadows` with the local game media. An orthographic plate checks 
 
 With the private game directory configured, build `title-transition-tests` in Release. Run `ctest --test-dir <build> -C Release -R '^game-effect-voices$' --output-on-failure`. The process requires the null sink before it can load a voice. It does not create a window.
 
-The five character banks and the system bank contain 202 playable notes and four known missing keys in the packaged motions. The test compares both PCM channels to the dry note with independent integer gain and pan arithmetic. It checks all five SE settings, ten request volumes including rounding and clamping boundaries, and all 15 menu sounds. At the default setting, those 15 cases read the separately packaged WAVs. The menu routes sequence 3 to the character channel. A motion with the same sequence uses a one-shot channel.
+The five character banks and the system bank contain 207 playable notes and four known missing keys in the packaged motions. The test compares both PCM channels to the dry note with independent integer gain and pan arithmetic. It checks all five SE settings, ten request volumes including rounding and clamping boundaries, and all 15 menu sounds. At the default setting, those 15 cases read the separately packaged WAVs. The menu routes sequence 3 to the character channel. A motion with the same sequence uses a one-shot channel.
 
 The same run pauses a character voice and three overlapping one-shots, checks that their cursors stay still, resumes all four and reuses a completed channel. The check covers the PCM sent to the Windows queues. The original game's complete cue inventory, hardware mixing and the balance of effects against music are still open.
 
@@ -553,6 +553,8 @@ The ninth System save for each companion must still contain the birthday and the
 The tenth save starts from a copy of the initial room before the player prepared a question. The companion chooses a question from the guest's card. A new guest has no visit count. The interpreter compares this NIL with an integer as zero while preserving its type for equality and storage. BOOT dispatches C2 through C5 at 72458, 725E8, 7277C and 7290C. The opcode test covers 196 ordered comparisons.
 
 In the five controlled first visits, Toro asks about the relationship, Robo, Usagi and Inu ask about the visitor's opinion of the player, and Kaeru asks about their relative status. The check follows the answer through the question history and the corresponding relationship flag, opinion field or status flag on card 601. These five runs cover three of the available questions.
+
+For each companion, a new process loads the six saved files and starts a regular conversation. The companion discusses the recorded answer for visitor 601. The test checks the speaker and the response, accepts four choices and verifies that the game clears all seven fields in the pending report. A second conversation must also finish, with a new activity and a successful System save. The controlled visits exercise the local dialogue and card data without a second device.
 
 Run `ctest -C Release -R 'visitors$' --output-on-failure` with the rebuilt media and silent test settings.
 

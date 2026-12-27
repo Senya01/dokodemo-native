@@ -38,7 +38,7 @@ void CheckVisitorCard(const dokodemo::gameplay::RoomSaveOwners& state,BirthdayRe
 }
 
 void CheckAutomaticQuestion(const dokodemo::gameplay::RoomSaveOwners& state,unsigned actor,
-                            const std::string& player) {
+                            const std::string& player,bool restored=false) {
     const auto& guest=state.dictionary.children.at(0).children.at(601).children.at(0).children;
     const auto& questions=state.questions.children.at(0).children;
     const auto& answer=questions.at(0).children.at(0).children;
@@ -65,7 +65,7 @@ void CheckAutomaticQuestion(const dokodemo::gameplay::RoomSaveOwners& state,unsi
             !answer.at(5).word && !answer.at(6).word &&
             !questions.at(1).children.at(0).children.at(0).word,
             "Incorrect automatic answer or unexpected pending question");
-    std::cout<<"Guest question actor "<<actor<<" row 601 mask "<<bit<<" category "<<category
+    std::cout<<(restored?"Loaded visitor question actor ":"Guest question actor ")<<actor<<" row 601 mask "<<bit<<" category "<<category
              <<" prepared 0 recorded 1"<<std::endl;
 }
 
@@ -444,5 +444,56 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
     std::cout<<"Sparse visitor list actor "<<actor<<" chose 699 cancelled -1 browsed 601"<<std::endl;
     std::cout<<"Visitor list actor "<<actor<<" row 601 tabs 2 opened "<<open<<" feedback "<<feedback
              <<" resumed "<<resume<<" player "<<again<<" unchanged cards 100 ASC "<<command<<std::endl;
+    return 0;
+}
+
+int CheckGuestFollowUp(const std::filesystem::path& game, const std::filesystem::path& input) {
+    using namespace dokodemo::gameplay;
+    const auto request=ReadRetailSlot(input);
+    const auto saved=DecodeTestSlot(request);
+    const auto actor=saved->profile.ReadProfile().actor;
+    Require(actor>=0 && actor<=4,"Invalid visitor profile");
+    auto run=std::make_unique<ContinuousRoom>(game,*saved,saved->profile.SavedAt());
+    run->keyboard=std::make_unique<TitleRenderer>();
+    std::string error;
+    Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing SOFTKEY for guest follow-up");
+    run->Start(1,1);
+    run->Until([&]{return run->room.activity_snapshot().remaining_ticks>3;},"No activity after visit",6400);
+    run->rng.ApplyInitializerTimeT32(20014,1,"Ordinary follow-up after the first visit");
+    const auto initial=RoomSaveOwners::FromActorGraph(saved->actor);
+    CheckAutomaticQuestion(initial,actor,std::string(saved->profile.ReadProfile().player.text()),true);
+    const auto& answer=initial.questions.children.at(0).children.at(0).children.at(0).children;
+    const auto& guest=initial.dictionary.children.at(0).children.at(601).children.at(0).children;
+    std::vector<std::pair<unsigned,std::string>> lines;
+    const auto first=run->Contact(false,false,{},&lines);
+    constexpr unsigned gateway[]{0x10b3d,0x1168f,0x10a85,0x11902,0x114f3};
+    constexpr unsigned prompts[]{0xb837,0xc35c,0xb76c,0xc4bf,0xc16b};
+    constexpr unsigned replies[]{0xb853,0xc37c,0xb788,0xc4db,0xc18b};
+    Require(first.topic==gateway[actor] && first.answers==4 && !first.editors && lines.size()==17 &&
+            lines[3].second.find(guest[1].text)!=std::string::npos &&
+            lines[12].first==prompts[actor] && lines[12].second.find(answer[3].text)!=std::string::npos &&
+            lines[13].first==replies[actor] && lines[13].second.find(answer[4].text)!=std::string::npos,
+            "The guest report did not display the saved name, question and answer in order");
+    // A second eligible draw must progress past the consumed question. The
+    // normal controller may open a word editor in the next conversation.
+    run->rng.ApplyInitializerTimeT32(20014,1,"Ordinary follow-up after the first visit");
+    const auto second=run->Contact();
+    Require(second.topic!=first.topic,"The guest report repeated without another visit");
+    run->Save();
+    const auto fresh=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
+    const auto owners=RoomSaveOwners::FromActorGraph(fresh->actor);
+    const auto& card=owners.dictionary.children.at(0).children.at(601).children.at(0).children;
+    const auto& cleared=owners.questions.children.at(0).children.at(0).children.at(0).children;
+    Require(card.size()==30 && card[0].word==(guest[0].word&~0xc00u) &&
+            card[1].text==guest[1].text && card[2].text==guest[2].text &&
+            card[4].word==guest[4].word+(actor==0 || actor==4 ? 2 : 1) &&
+            card[12].word==0x20000084 && card[13].text==guest[1].text &&
+            card[20].word==guest[20].word && card[29].word==guest[29].word &&
+            cleared.size()==7 && std::all_of(cleared.begin(),cleared.end(),[](const auto& cell){
+                return !cell.word && cell.text.empty() && cell.children.empty();
+            }),"The guest card or spent question did not survive the next System save");
+    std::cout<<"Guest report actor "<<actor<<" row 601 flags 3364 to 292 messages "<<lines.size()
+             <<" answers "<<first.answers<<" cleared "<<cleared.size()<<" contacts 2 save 1\n";
+    Require(ReadRetailSlot(input)==request,"The guest profile changed");
     return 0;
 }

@@ -297,6 +297,8 @@ private:
     std::optional<int> visitor_selection_;
     enum class IntroductionPhase { menu, start, waiting, return_requested, approach, identity, close };
     IntroductionPhase introduction_phase_=IntroductionPhase::menu;
+    bool guest_follow_up_=false;
+    void PrepareQuestionFilters();
     void InterruptIntroduction();
     bool CallIntroduction(unsigned target, const std::vector<Value>& args);
     bool AdvanceIntroduction();

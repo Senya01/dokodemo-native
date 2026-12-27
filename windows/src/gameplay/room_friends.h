@@ -38,6 +38,7 @@ struct IntroductionRoute {
     int questions, active_filter, mode, presets, friend_count;
     int deadline;
     unsigned visit, notebook;
+    constexpr unsigned FollowUp() const { return entry-0x15e; }
     constexpr unsigned Choose() const { return notebook+0x16; }
     constexpr int Selection() const { return questions+0x7e5; }
     constexpr unsigned EnterName() const { return entry+0x111; }

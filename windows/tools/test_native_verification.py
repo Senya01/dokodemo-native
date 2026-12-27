@@ -81,11 +81,15 @@ class JournalTests(unittest.TestCase):
                           "Verified actor 0 met the same guest twice from the date save"]
         lines += ["Guest question actor 0 row 601 mask 8 category 16384 prepared 0 recorded 1",
                   "First visitor actor 0 reply automatic choices 7 lines 21 mentions 5 updates 1 resumed 3653 contacts 1 ASC 371",
-                  "Verified actor 0 asked a guest without a pending question"]
+                  "Verified actor 0 asked a guest without a pending question",
+                  "Loaded visitor question actor 0 row 601 mask 8 category 16384 prepared 0 recorded 1",
+                  "Guest report actor 0 row 601 flags 3364 to 292 messages 17 answers 4 cleared 7 contacts 2 save 1",
+                  "Verified actor 0 discussed a visitor and returned to the room"]
         log, name = "\n".join(lines), "game-toro-visitors"
         result = measurements(name, log)
         self.assertEqual((result["registrations"], result["visitor_choices"], result["name_mentions"]), (4, 31, 20))
-        self.assertEqual((result["visitor_lines"], result["resumed_ticks"], result["system_saves"]), (81, 14669, 10))
+        self.assertEqual((result["visitor_lines"], result["resumed_ticks"], result["system_saves"]), (81, 14669, 11))
+        self.assertEqual((result["guest_reports"], result["report_contacts"], result["report_answers"]), (1, 2, 4))
         self.assertEqual((result["automatic_questions"], result["guest_question_mask"]), (1, 8))
         self.assertEqual((result["second_visits"], result["second_mentions"], result["second_choices"]), (1, 3, 7))
         self.assertEqual((result["second_wait_ticks"], result["counted_contacts"]), (3671, 5))
@@ -104,6 +108,8 @@ class JournalTests(unittest.TestCase):
                          ("mentions 3", "mentions 16"), ("replies 1", "replies 0"),
                          ("resumed 3671", "resumed 3600"), ("same guest", "another guest"),
                          ("mask 8", "mask 16"), ("category 16384", "category 8192"), ("recorded 1", "recorded 0"),
+                         ("flags 3364 to 292", "flags 3364 to 3364"), ("contacts 2 save 1", "contacts 1 save 1"),
+                         ("cleared 7", "cleared 0"), ("messages 17", "messages 0"), ("Loaded visitor question", ""),
                          ("automatic choices 7", "automatic choices 6"), ("resumed 3653", "resumed 0"),
                          (lines[10], lines[10]+"\n"+lines[10]), (lines[-1], ""), (lines[-1], lines[8])):
             with self.subTest(field=old), self.assertRaises(ValueError):
@@ -450,8 +456,8 @@ class JournalTests(unittest.TestCase):
             ("roof", 6, 227, 2673, 2080, 3, 1385, 165),
             ("effects", 5, 19, 128, 85, 3, 37, 0),
         ]
-        for i, (n, k, active) in enumerate(((1512,16566,11539), (1663,17625,12117),
-                                           (1435,28314,23458), (1563,17676,11636), (2042,21606,14648))):
+        for i, (n, k, active) in enumerate(((1512,16566,11539), (1689,17949,12351),
+                                           (1435,28314,23458), (1581,17910,11799), (2045,21648,14681))):
             rows.append((f"actor-{i}", 1, n, k, k-3*n, 0, active, 0))
         rows.append(("actor-5", 1, 143, 1377, 1008, 0, 977, 0))
         name = "game-room-curves"
@@ -460,7 +466,7 @@ class JournalTests(unittest.TestCase):
         log = "\n".join(lines)
         result = measurements(name, log)
         self.assertEqual((result["intermediate_samples"], result["ambient_samples"], result["held_values"]),
-                         (516155, 2806, 636))
+                         (518450, 2806, 636))
         for source in ("models 54", "tracks 1512", "keys 2673", "holds 21", "active 977",
                        "probes 60150", "lighting 2585", "actor-3", lines[-1]):
             with self.assertRaises(ValueError):
@@ -625,18 +631,18 @@ Music banks 25 loops 24 ending 1 settings 5 streams 625 frames 51610909 samples 
     def test_effect_catalog_requires_all_notes_and_completed_channels(self):
         name = "game-effect-voices"
         log = """Effect bank 0 dry 42 samples 543284 absent 1
-Effect bank 1 dry 34 samples 441896 absent 1
+Effect bank 1 dry 36 samples 460208 absent 1
 Effect bank 2 dry 35 samples 415744 absent 0
-Effect bank 3 dry 34 samples 426160 absent 1
-Effect bank 4 dry 35 samples 420056 absent 0
+Effect bank 3 dry 36 samples 444472 absent 1
+Effect bank 4 dry 36 samples 427336 absent 0
 Effect bank 5 dry 22 samples 369504 absent 1
-Effects banks 6 notes 202 absent 4 scaled 10100 menu 75 stereo 131988460 concurrent 4 ended 4 reused 1"""
+Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurrent 4 ended 4 reused 1"""
         result = measurements(name, log)
         self.assertEqual((result["stereo_frames"], result["absent_keys"], result["se_settings"]),
-                         (131988460, 4, 5))
-        for before, after in (("absent 1", "absent 0"), ("426160", "426159"), ("dry 35", "dry 34"),
-                              ("131988460", "131988458"), ("ended 4", "ended 3"), ("reused 1", "reused 0"),
-                              ("menu 75", "menu 74"), ("scaled 10100", "scaled 202"),
+                         (134183660, 4, 5))
+        for before, after in (("absent 1", "absent 0"), ("444472", "444471"), ("dry 35", "dry 34"),
+                              ("134183660", "134183658"), ("ended 4", "ended 3"), ("reused 1", "reused 0"),
+                              ("menu 75", "menu 74"), ("scaled 10350", "scaled 207"),
                               (log, log + "\n" + log), (log, log.partition("\n")[2])):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))

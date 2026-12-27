@@ -702,7 +702,8 @@ def visitor_measurements(name, output):
     log = iter(line for line in output.splitlines() if line.startswith(
         ("Question actor ", "Question slot actor ", "Timed introduction ", "First visitor ",
          "Name conflict ", "Visitor retry ", "Restored guest ", "Verified actor ",
-         "Visitor list ", "Sparse visitor list ", "Second visit ", "Guest question ")))
+         "Visitor list ", "Sparse visitor list ", "Second visit ", "Guest question ",
+         "Loaded visitor question ", "Guest report ")))
     for visit, count in enumerate((4, 1)):
         if visit:
             wait = re.fullmatch(rf"Timed introduction actor {actor} ticks (\d+) actions ([1-9]\d*) "
@@ -750,12 +751,19 @@ def visitor_measurements(name, output):
     require(free and 0 < int(free[2]) <= int(free[1]) and 3600 < int(free[3]) < 6000 and
             next(log, "") == f"Verified actor {actor} asked a guest without a pending question",
             f"Missing completed automatic guest question in {name}")
+    require(next(log, "") == f"Loaded visitor question actor {actor} row 601 mask {flag} category {category} prepared 0 recorded 1",
+            f"Missing restored guest question in {name}")
+    require(next(log, "") == f"Guest report actor {actor} row 601 flags 3364 to 292 messages 17 "
+            "answers 4 cleared 7 contacts 2 save 1" and
+            next(log, "") == f"Verified actor {actor} discussed a visitor and returned to the room",
+            f"Missing guest report, second contact or save in {name}")
     require(next(log, None) is None, f"Unexpected extra visitor event in {name}")
     return {"registrations": 4, "birthday_dates": 1, "other_replies": 2, "visitor_choices": 31,
             "visitor_lines": lines+int(free[1]), "name_mentions": mentions+int(free[2]),
             "resumed_ticks": waiting+int(free[3]), "automatic_questions": 1, "guest_question_mask": flag,
             "counted_contacts": 5, "name_retries": 3, "unchanged_cards_after_retry": 300,
-            "system_saves": 10, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 2,
+            "guest_reports": 1, "report_lines": 17, "report_answers": 4, "report_contacts": 2,
+            "system_saves": 11, "retry_restarts": 3, "list_cancellations": 1, "list_restarts": 2,
             "second_visits": 1, "second_choices": 7, "second_lines": int(second[1]),
             "second_mentions": int(second[2]), "second_wait_ticks": int(second[3]), "cards_checked_after_visit": 100,
             "sparse_selections": 1, "unchanged_cards_after_cancel": 100}
@@ -890,8 +898,8 @@ def effect_measurements(output):
     """Require one dry-note roster per bank and a complete null-queue run."""
     # Motion banks in loader order and SE_SYS. Each dry sample is checked
     # at five settings and ten event volumes. Menu notes add five renders.
-    roster = [(42, 543284, 1), (34, 441896, 1), (35, 415744, 0),
-              (34, 426160, 1), (35, 420056, 0), (22, 369504, 1)]
+    roster = [(42, 543284, 1), (36, 460208, 1), (35, 415744, 0),
+              (36, 444472, 1), (36, 427336, 0), (22, 369504, 1)]
     notes = sum(row[0] for row in roster)
     absent = sum(row[2] for row in roster)
     frames = 50 * sum(row[1] for row in roster) + 5 * 231252
@@ -1194,10 +1202,10 @@ def measurements(name, output):
             ("roof", 6, 227, 2673, 2080, 3, 1385, 165),
             ("effects", 5, 19, 128, 85, 3, 37, 0),
             ("actor-0", 1, 1512, 16566, 12030, 0, 11539, 0),
-            ("actor-1", 1, 1663, 17625, 12636, 0, 12117, 0),
+            ("actor-1", 1, 1689, 17949, 12882, 0, 12351, 0),
             ("actor-2", 1, 1435, 28314, 24009, 0, 23458, 0),
-            ("actor-3", 1, 1563, 17676, 12987, 0, 11636, 0),
-            ("actor-4", 1, 2042, 21606, 15480, 0, 14648, 0),
+            ("actor-3", 1, 1581, 17910, 13167, 0, 11799, 0),
+            ("actor-4", 1, 2045, 21648, 15513, 0, 14681, 0),
             ("actor-5", 1, 143, 1377, 1008, 0, 977, 0),
         )
         records = [line for line in output.splitlines() if line.startswith("Curves ")]

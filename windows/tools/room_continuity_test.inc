@@ -19,7 +19,9 @@ struct ContinuousRoom : ResumeDayRoom {
     using ResumeDayRoom::ResumeDayRoom;
     unsigned wake_prompts=0;
 
-    void Contact(bool lesson=false,bool sleeping=false,std::optional<unsigned> destination={}) {
+    struct ContactResult { unsigned topic, answers, editors; };
+    ContactResult Contact(bool lesson=false,bool sleeping=false,std::optional<unsigned> destination={},
+                 std::vector<std::pair<unsigned,std::string>>* spoken=nullptr) {
         const auto activity=room.activity_snapshot().serial;
         const auto next=room.conversation_snapshot().serial+1;
         if (lesson) OpenMenu();
@@ -48,6 +50,7 @@ struct ContinuousRoom : ResumeDayRoom {
             if (state.message_revealed && !state.message.empty() && state.message_pc!=last_pc) {
                 ++messages;
                 last_pc=state.message_pc;
+                if (spoken) spoken->emplace_back(last_pc,state.message);
             }
             if (state.completed) break;
             if (state.word_entry_interactive) {
@@ -78,6 +81,7 @@ struct ContinuousRoom : ResumeDayRoom {
                  <<" command "<<*room.activity_snapshot().started_command<<std::endl;
         // Some complete multi-clip actions exceed the shorter UI transition limit.
         Until([&]{return room.activity_snapshot().remaining_ticks>3;},"No ambient pause for the next contact",6400);
+        return {topic,replies,editors};
     }
 };
 

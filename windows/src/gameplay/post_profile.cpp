@@ -67,13 +67,13 @@ unsigned FriendsArgument(int menu_result) {
 struct NamedSelector {
     unsigned entry, catalog, queue, month;
     unsigned first_filter, next_filter, reading_filter;
-    unsigned first_question, reading_question, rumor;
+    unsigned reading_question, rumor;
 };
 constexpr std::array<NamedSelector,4> named_selectors{{
-    {0x67d3a,0x665de,0x2574,0x67bce, 0x2bec,0x2bfb,0x29e5, 0x11568,0x4cf9,0x5c190},
-    {0x63c63,0x625a4,0x2589,0x63af7, 0x2886,0x2895,0x2645, 0x1095e,0x4d44,0x6248e},
-    {0x67e73,0x65935,0x2589,0x67d07, 0x2815,0x2824,0x2522, 0x117db,0x4c55,0x65823},
-    {0x67c6c,0x664ab,0x2589,0x67b00, 0x29fb,0x2a0a,0x25c1, 0x113cc,0x4c17,0x66399},
+    {0x67d3a,0x665de,0x2574,0x67bce, 0x2bec,0x2bfb,0x29e5, 0x4cf9,0x5c190},
+    {0x63c63,0x625a4,0x2589,0x63af7, 0x2886,0x2895,0x2645, 0x4d44,0x6248e},
+    {0x67e73,0x65935,0x2589,0x67d07, 0x2815,0x2824,0x2522, 0x4c55,0x65823},
+    {0x67c6c,0x664ab,0x2589,0x67b00, 0x29fb,0x2a0a,0x25c1, 0x4c17,0x66399},
 }};
 
 void DrawRoomNotice(const recovered::PackageView& font, std::vector<std::uint8_t>& vram,
@@ -2022,13 +2022,10 @@ unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNati
         case NamedTopicStage::first_word: {
             named_topic_stage=NamedTopicStage::calendar;
             auto& vocabulary=talk.vocabulary();
-            // The cold local room has no incoming partner topic (679A1).
-            if (rng.NextC3234()%100<=40) {
-                for (unsigned filter : {route.first_filter,route.next_filter}) {
-                    const auto count=vocabulary.Candidates(filter,0,false);
-                    vocabulary.FinishLookup(count ? rng.NextC3234()%count : 0); // B829
-                    if (count) return route.first_question;
-                }
+            if (rng.NextC3234()%100<=40 &&
+                vocabulary.FirstContactSpecial(route.first_filter,route.next_filter)) {
+                site=route.entry+0x46;
+                selection.topic_pc=introductions[profile->actor].FollowUp();
             }
             break;
         }

@@ -695,16 +695,13 @@ void RoomVocabulary::ClearMemoWord(unsigned row) {
     rows_.at(row)={}; // 0DBC clears fields 18 through 0 to NIL.
 }
 
-std::optional<bool> RoomVocabulary::FirstContactSpecial() {
-    // 10B3D(-1) -> AD47. A learned word requires 10A16. The alternate
-    // DED7/A718 tests 0x200014, 0x200004, then 4 in G58DF[20].
-    for (unsigned ct : {0x2af0u,0x2affu}) {
-        if (Candidates(ct,0,false)) { pending_=false; return std::nullopt; }
-        FinishLookup(0);
-    }
-    for (unsigned mask : {0x200014u,0x200004u,4u})
-        for (const auto& row : questions_)
-            if ((unsigned(Number(row[0])) & mask)==mask) return std::nullopt;
+bool RoomVocabulary::FirstContactSpecial(unsigned first, unsigned next) const {
+    // AD47 passes false to both 11B0 lookups. Probe without changing the
+    // usage counter, last-use stamp or scratch marks until the script runs.
+    if (FirstOutingMatch(first)>=0 || FirstOutingMatch(next)>=0) return true;
+    // DED7 tries 0x200014 and 0x200004 before the more general mask 4.
+    for (const auto& row : questions_)
+        if (unsigned(Number(row[0])) & 4u) return true;
     return false;
 }
 } // namespace dokodemo::gameplay

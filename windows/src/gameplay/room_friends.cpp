@@ -170,6 +170,21 @@ bool RoomTalkState::has_introduction_script() const {
     return code_.count(friends_routes[actor_number_].dispatcher) && code_.count(route.entry)
         && code_.count(route.editor) && phrase_lists_.count(route.presets);
 }
+void RoomTalkState::PrepareQuestionFilters() {
+    const auto& route=introductions[actor_number_];
+    if(!friends_cells_.count(route.active_filter)) {
+        // A718 changes the operand of CT2A3C's field-0 contains-all filter.
+        auto filter=std::make_shared<std::vector<Value>>(
+            std::initializer_list<Value>{{Kind::integer,0},{Kind::integer,6},{}});
+        friends_cells_[route.active_filter]={Kind::array,0,{},0,std::move(filter)};
+        // A769 replaces four operands in this five-triple comparison.
+        auto match=std::make_shared<std::vector<Value>>(15);
+        friends_cells_[route.MatchFilter()]={Kind::array,0,{},0,std::move(match)};
+        // A658 matches both the current mask and the guest row in field 1.
+        auto guest=std::make_shared<std::vector<Value>>(6);
+        friends_cells_[route.GuestFilter()]={Kind::array,0,{},0,std::move(guest)};
+    }
+}
 bool RoomTalkState::BeginFriendsIntroduction() {
     if(phase_!=Phase::done || ordinary_ || !has_introduction_script()) return false;
     const auto& route=introductions[actor_number_];
@@ -187,18 +202,7 @@ bool RoomTalkState::BeginFriendsIntroduction() {
     phase_=Phase::running; indirect_topic_=route.entry;
     ordinary_=friends_introduction_=true; ordinary_return_=ordinary_rejected_=false;
     frontier_.reset(); friend_timer_requested_=visitor_contact_pending_=false; counted_contact_=false;
-    if(!friends_cells_.count(route.active_filter)) {
-        // A718 changes the operand of CT2A3C's field-0 contains-all filter.
-        auto filter=std::make_shared<std::vector<Value>>(
-            std::initializer_list<Value>{{Kind::integer,0},{Kind::integer,6},{}});
-        friends_cells_[route.active_filter]={Kind::array,0,{},0,std::move(filter)};
-        // A769 replaces four operands in this five-triple comparison.
-        auto match=std::make_shared<std::vector<Value>>(15);
-        friends_cells_[route.MatchFilter()]={Kind::array,0,{},0,std::move(match)};
-        // A658 matches both the current mask and the guest row in field 1.
-        auto guest=std::make_shared<std::vector<Value>>(6);
-        friends_cells_[route.GuestFilter()]={Kind::array,0,{},0,std::move(guest)};
-    }
+    PrepareQuestionFilters();
     last_answer_=-1; delay_=0; result_={}; locals_.clear(); stack_.clear(); callers_.clear();
     farewell_=actor_wait_=message_wait_=false;
     return true;

@@ -821,7 +821,8 @@ unsigned RoomTalkState::reading_entry() const { return readings[actor_number_].e
 unsigned RoomTalkState::rumor_entry() const { return rumor_scripts[actor_number_].entry; }
 
 bool RoomTalkState::supports_ordinary_topic(unsigned selected_pc) const {
-    if(selected_pc==reading_entry()) return code_.count(selected_pc)!=0;
+    if(selected_pc==reading_entry() || selected_pc==introductions[actor_number_].FollowUp())
+        return code_.count(selected_pc)!=0;
     if(selected_pc==rumor_entry()) {
         const auto it=procedure_lists_.find(rumor_scripts[actor_number_].reactions);
         return code_.count(selected_pc) && it!=procedure_lists_.end() && it->second.size()==6;
@@ -856,6 +857,11 @@ bool RoomTalkState::BeginOrdinaryTopic(unsigned selected_pc,bool queued) {
         indirect_topic_=selected_pc;
     }
     StartTopic(selected_pc);
+    if (!queued && selected_pc==introductions[actor_number_].FollowUp()) {
+        PrepareQuestionFilters();
+        guest_follow_up_=true;
+        locals_.push_back({Kind::integer,-1}); // 89A6E selects from the live guest records.
+    }
     if(robo_greeting_ || alternate_greeting_) {
         columns_=9;
         rows_=4;
@@ -1067,6 +1073,7 @@ std::optional<bool> RoomTalkState::TakeScheduledReturn() {
 }
 
 void RoomTalkState::StartTopic(unsigned pc) {
+    guest_follow_up_=false;
     topic_success_mask_=0;
     phase_=Phase::running; pc_=pc;
     ordinary_=true; ordinary_return_=ordinary_rejected_=false;
@@ -1078,6 +1085,7 @@ void RoomTalkState::StartTopic(unsigned pc) {
 
 void RoomTalkState::ReleaseOrdinaryFrontier() {
     if (!ordinary_ || phase_ != Phase::frontier) return;
+    guest_follow_up_=false;
     topic_success_mask_=0;
     if(outing_inventory_) {
         outing_inventory_=nullptr;
@@ -2597,8 +2605,8 @@ void RoomTalkState::InitializeArray(unsigned opcode) {
         capacity=cells->size();
     } else {
         if(opcode==0x75)
-            Require(friends_introduction_ && (index==introductions[actor_number_].active_filter ||
-                    index==introductions[actor_number_].MatchFilter()),
+            Require(((friends_introduction_ || guest_follow_up_) && index==introductions[actor_number_].active_filter) ||
+                    (friends_introduction_ && index==introductions[actor_number_].MatchFilter()),
                     "Unknown KSC context table array");
         const auto& row=opcode==0x71 ? locals_.at(index) : friends_cells_.at(index);
         Require(row.kind==Kind::array && row.cells,"Expected an owned KSC array");
@@ -3570,9 +3578,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::global_element,array.data,{},unsigned(index.data)});
             }
             else if(array.kind==Kind::array) stack_.push_back({Kind::element,index.data,{},0,array.cells});
-            else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.active_filter && index.data==2)
+            else if((friends_introduction_ || guest_follow_up_) && array.kind==Kind::constant_ref &&
+                    array.data==intro.active_filter && index.data==2)
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
-            else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.GuestFilter() &&
+            else if((friends_introduction_ || guest_follow_up_) && array.kind==Kind::constant_ref &&
+                    array.data==intro.GuestFilter() &&
                     (index.data==2 || index.data==5))
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
             else if(friends_introduction_ && array.kind==Kind::constant_ref && array.data==intro.MatchFilter() &&
@@ -3966,6 +3976,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     columns_=9; rows_=4; attention_=false; attention_return_=true;
                     phase_=Phase::done; return;
                 }
+                guest_follow_up_=false;
                 if (topic_success_mask_) {
                     // 89DB2/89E14 and 67CC9/67D2B mark only a true root
                     // return, before any shared farewell can use the flags.
@@ -4282,7 +4293,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                         result_.data=1; break;
                     }
                 }
-            } else if(id==0x60 && argc==3 && friends_introduction_ &&
+            } else if(id==0x60 && argc==3 && (friends_introduction_ || guest_follow_up_) &&
                       (site==intro.active_rows+0x1d || site==intro.GuestRows()+0x27)) {
                 const bool guest=site==intro.GuestRows()+0x27;
                 const auto predicate=Pop(),dest=Dereference(Pop()),source=Pop();
