@@ -274,6 +274,17 @@
     "metric": "restored",
     "minimum": 201
   },
+  "GAME36": {
+    "title": "Read the time period",
+    "scope": "The travelling script reads the room period on two accepted trips. The measurement here comes from the Inu invitations.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "result_={Kind::integer,int(outing_period_)};",
+    "test": "game-inu-home-offers",
+    "program": "room-talk-state-tests.exe",
+    "metric": "invitation_game_36",
+    "minimum": 2
+  },
   "GAME39": {
     "title": "Normalize word readings",
     "scope": "The editor runs the recovered converter before registration and filters the secondary reading when needed. The test covers kana, full-width letters and digits, marks and the registration arguments.",
