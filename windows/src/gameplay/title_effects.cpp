@@ -115,6 +115,17 @@ bool TitleEffects::Play(const RoomSound& request) try {
 
 bool TitleEffects::Prepare(const RoomSound& request, Voice& voice) {
     voice = {};
+    if (request.group == 4 && request.volume <= (request.scaled ? 255u : 128u)) {
+        const std::array<unsigned,3> key{request.bank,request.group,request.sequence};
+        if (room_notes_.empty()) LoadRoomNotes();
+        if (!room_notes_.count(key)) {
+            if (!port_cues_) LoadPortCues();
+            // BOOT 587EC/582D8 allocate a fresh port list per sequence.
+            // A standalone D1 (593B4 -> 5B040) finds that list empty.
+            // It cannot cut another sequence even on the same port number.
+            if (port_stops_.count(key)) return true;
+        }
+    }
     if (request.scaled) {
         if (request.volume > 255) {
             error_ = "Unsupported room sound volume mode";
@@ -158,17 +169,21 @@ bool TitleEffects::Prepare(const RoomSound& request, Voice& voice) {
 
 void TitleEffects::LoadPortCues() {
     std::ifstream in(directory_ / "room-ports.bin", std::ios::binary | std::ios::ate);
-    // RSP1 has two 14-word records and two independent mono waves.
-    constexpr std::size_t body_size = 8 + 2 * 14 * 4 + (3584 + 16660) * 2;
+    // RSP2 extends the two RSP1 cues with a count and bounded D1 records.
+    constexpr std::size_t cue_bytes = 8 + 2 * 14 * 4 + (3584 + 16660) * 2;
+    constexpr std::size_t stop_bytes = 4 + StopRecords{}.size();
     core::Sha256Digest digest;
-    if (!in || in.tellg() != std::streamoff(body_size + digest.size()))
+    const auto size = in.tellg();
+    const bool has_stops = size == std::streamoff(cue_bytes + stop_bytes + digest.size());
+    if (!in || (!has_stops && size != std::streamoff(cue_bytes + digest.size())))
         throw std::runtime_error("Missing or invalid room-ports.bin");
     in.exceptions(std::ios::failbit | std::ios::badbit);
     in.seekg(0);
-    std::vector<std::uint8_t> body(body_size);
+    std::vector<std::uint8_t> body(cue_bytes + (has_stops ? stop_bytes : 0));
     in.read(reinterpret_cast<char*>(body.data()),body.size());
     in.read(reinterpret_cast<char*>(digest.data()),digest.size());
-    if (core::sha256(body.data(),body.size()) != digest || std::memcmp(body.data(),"RSP1",4))
+    if (core::sha256(body.data(),body.size()) != digest ||
+        std::memcmp(body.data(),has_stops ? "RSP2" : "RSP1",4))
         throw std::runtime_error("Invalid port cue bank");
     std::size_t offset = 4;
     const auto word = [&]() {
@@ -208,8 +223,52 @@ void TitleEffects::LoadPortCues() {
         std::memcpy(cue.wave.data(),body.data() + offset,count * 2);
         offset += count * 2;
     }
-    if (offset != body.size()) throw std::runtime_error("Trailing port cue bytes");
+    if (offset != cue_bytes) throw std::runtime_error("Unexpected port cue size");
+    PortStops stops;
+    if (has_stops) {
+        StopRecords records{};
+        if (word() != stop_count || records.size() != body.size() - offset)
+            throw std::runtime_error("Invalid standalone port stop count");
+        std::memcpy(records.data(),body.data() + offset,records.size());
+        stops = DecodePortStops(records);
+    }
+    port_stops_ = std::move(stops);
     port_cues_ = std::move(cues);
+}
+
+TitleEffects::PortStops TitleEffects::DecodePortStops(const StopRecords& records) {
+    PortStops stops;
+    if (room_notes_.empty()) LoadRoomNotes();
+    // D0 ports start at 32. The dry catalogue counts the outing pair
+    // once and excludes the two two-port CComCap sequences entirely.
+    std::array<unsigned,6> notes{}, slots{};
+    const auto group_size = [](unsigned bank) { return bank == 5 ? 11u : 26u; };
+    for (const auto& [key,note] : room_notes_) {
+        if (!note) continue;
+        ++notes.at(key[0]);
+        if (key[1] != 4) continue;
+        if (key[2] >= group_size(key[0]))
+            throw std::runtime_error("Invalid group 4 note index");
+        ++slots.at(key[0]);
+    }
+    notes[5] += 1 + 2 * 2;
+    for (std::size_t offset = 0; offset < records.size(); offset += 8) {
+        const auto* p = records.data() + offset;
+        const std::array<unsigned,3> key{p[0],p[1],p[2]};
+        const auto bank = key[0];
+        const unsigned port = (p[6] >> 4) * 10u + (p[6] & 15u);
+        if (bank >= notes.size() || key[1] != 4 || key[2] >= group_size(bank) ||
+            p[3] != 4 || p[4] != 0xd1 || p[5] != 1 || (p[6] & 15) > 9 || p[6] > 0x99 ||
+            p[7] != 0xff || port != 32 + notes[bank] || room_notes_.count(key) ||
+            (!stops.empty() && key <= stops.rbegin()->first))
+            throw std::runtime_error("Invalid standalone port stop");
+        stops.emplace(key,port);
+        ++slots[bank];
+    }
+    for (unsigned bank = 0; bank < slots.size(); ++bank)
+        if (slots[bank] != group_size(bank))
+            throw std::runtime_error("Incomplete group 4 sequences");
+    return stops;
 }
 
 void TitleEffects::MixPortCue(unsigned sequence, unsigned gain, Voice& voice) {

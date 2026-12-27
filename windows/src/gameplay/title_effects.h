@@ -14,8 +14,7 @@ public:
     bool Play(int sequence);
     void SetVolumeSetting(unsigned setting);
     bool SetSuspended(bool suspended);
-    // Returns true for a handled request, including a DAK callback whose
-    // verified original sequence lookup produces no sound.
+    // A verified missing DAK key and a standalone stop both succeed without audio.
     bool Play(const RoomSound& request);
     bool CharacterVoicePlaying() const noexcept { return character_.IsPlaying(); }
     const std::string& Error() const noexcept { return error_; }
@@ -40,9 +39,14 @@ private:
     };
     bool Prepare(const RoomSound& request, Voice& voice);
     bool MixNote(const RoomSound& request, unsigned gain, Voice& voice);
+    static constexpr unsigned stop_count = 14;
+    using StopRecords = std::array<std::uint8_t,8 * stop_count>;
+    using PortStops = std::map<std::array<unsigned,3>, unsigned>;
+    PortStops DecodePortStops(const StopRecords& records);
     void LoadPortCues();
     void MixPortCue(unsigned sequence, unsigned gain, Voice& voice);
     std::optional<std::array<PortCue,2>> port_cues_;
+    PortStops port_stops_;
     unsigned volume_setting_ = 3;
     bool PlayOneShot(std::shared_ptr<const audio::PcmClip> clip);
     void LoadRoomNotes();

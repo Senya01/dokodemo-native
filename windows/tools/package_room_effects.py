@@ -1,4 +1,4 @@
-"""Package the dry SE catalogue and the timed or overlapping system cues."""
+"""Package dry SE notes, timed system cues and standalone port stops."""
 from array import array
 from pathlib import Path
 import hashlib
@@ -129,10 +129,22 @@ def room_sequence(data, info, bank, seq):
     return one_note(data, info, seq, level)
 
 
+def standalone_stop(bank, seq, unused_port):
+    # Keep the actual D1 stream. A default operand consumes no byte before FF.
+    commands = seq["disassembly"]["commands"]
+    stream = bytes.fromhex(seq["data_hex"])
+    require(seq["group"] == 4 and 0 <= seq["index"] <= 255 and
+            commands[0]["operands"] == [{"kind": "literal", "value": unused_port}, {"kind": "default"}] and
+            stream == bytes((0xD1, 1, (unused_port // 10) * 16 + unused_port % 10, 0xFF)),
+            f"Unexpected standalone port stop in bank {bank}")
+    return struct.pack("<4B", bank, seq["group"], seq["index"], len(stream)) + stream
+
+
 def room_effects(iso, files):
     entries = []
     absent = []
     pairs = []
+    stops = []
     secondary = files.get(Path("assets/game/post-profile/actor-5.bin"))
     secondary_sounds = motion_sounds(secondary[0]) if secondary else set()
     # Slot order is the BOOT loader's NEKO, ROBO, USAGI, INU, KAERU, SYS.
@@ -155,6 +167,13 @@ def room_effects(iso, files):
         data = region.read(0, region.size)
         require(hashlib.sha256(data).hexdigest() == digest, f"Unexpected source sound bank {name}")
         info = inspect_sgd(data)
+        # All six banks assign each D0 port exactly once, starting at 32.
+        # Their standalone D1 records target the next, unassigned port.
+        ports = [cmd["operands"][0].get("value") for seq in info["sequences"]
+                 for cmd in seq["disassembly"]["commands"] if cmd["operation"] == "play_region_note"]
+        unused_port = 32 + len(info["regions"])
+        require(len(ports) == len(info["regions"]) and set(ports) == set(range(32, unused_port)),
+                f"Unexpected port allocation in {name}")
         source, packed = set(), set()
         # inspect_sgd walks SEQD in the original group and index order.
         for seq in info["sequences"]:
@@ -167,13 +186,15 @@ def room_effects(iso, files):
                 continue
             entry = room_sequence(data, info, bank, seq)
             if entry is None:
+                stops.append(standalone_stop(bank, seq, unused_port))
                 continue
             pcm, rate, level = entry
             packed.add((group, index))
             if sys.byteorder == "big":
                 pcm.byteswap()
             entries.append(struct.pack("<6I", bank, group, index, rate, level, len(pcm)) + pcm.tobytes())
-        require(len(packed) == (57, 44, 48, 47, 51, 36)[bank] and (motions & source) <= packed,
+        require(len(packed) == (57, 44, 48, 47, 51, 36)[bank] and (motions & source) <= packed and
+                {i for g, i in source if g == 4} == set(range(11 if bank == 5 else 26)),
                 f"Incomplete room sound catalogue {name}")
         if bank == 5:
             # Menu, away delivery, CComCard preview and scheduled GAME73.
@@ -186,8 +207,9 @@ def room_effects(iso, files):
     body = (struct.pack("<4sI", b"RSE2", len(entries)) + b"".join(entries)
             + struct.pack("<I", len(absent)) + b"".join(absent))
     payload = Region(body + hashlib.sha256(body).digest())
-    require(len(pairs) == 2, "Incomplete CComCap sequences")
-    ports = struct.pack("<4sI", b"RSP1", len(pairs)) + b"".join(pairs)
-    cues = Region(ports + hashlib.sha256(ports).digest())
+    require(len(pairs) == 2 and len(stops) == 14, "Incomplete SE port sequences")
+    port_data = (struct.pack("<4sI", b"RSP2", len(pairs)) + b"".join(pairs)
+                 + struct.pack("<I", len(stops)) + b"".join(stops))
+    cues = Region(port_data + hashlib.sha256(port_data).digest())
     return {Path("assets/audio/room-effects.bin"): (payload, payload.sha256()),
             Path("assets/audio/room-ports.bin"): (cues, cues.sha256())}

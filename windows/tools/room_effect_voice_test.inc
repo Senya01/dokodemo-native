@@ -2,6 +2,7 @@
 // All voice operations in this test require the null sink.
 #include "core_hash.h"
 #include "gameplay/post_profile_mesh.h"
+#include <fstream>
 #include <set>
 
 namespace dokodemo::gameplay {
@@ -221,6 +222,112 @@ struct TitleEffectTests {
         }
     }
 
+    // These are direct catalogue requests. No packaged motion or current
+    // scene asks for a standalone D1. The stops inside 5/1/1 are separate.
+    static void CheckPortStops(const std::filesystem::path& directory) {
+        audio::ScopedNullClock clock;
+        Effects effects(directory);
+        const auto dry = [&](Key key) -> const Effects::Note& { return effects.room_notes_.at(key).value(); };
+        check(effects.Play({0,4,24,128,true}) && effects.Error().empty() && effects.port_stops_.size() == 14 &&
+              effects.menu_.empty() && !effects.character_.InspectNullQueue().value().generation,
+              "Standalone D1 started a voice or failed to load");
+        constexpr unsigned expected[]{89,76,80,79,83,73};
+        for (const auto& [key,port] : effects.port_stops_) {
+            const auto [bank,group,seq] = key;
+            check(bank < 6 && group == 4 && (bank == 5 ? seq < 9 : seq == 24) && port == expected[bank] &&
+                  !effects.room_notes_.count(key), "Wrong D1 key, port or dry note");
+        }
+        // Check the decoder on private copies of the actual bank records.
+        // In particular, 0x6D would give 73 with unchecked BCD arithmetic.
+        Effects::StopRecords records{};
+        std::ifstream in(directory / "room-ports.bin",std::ios::binary);
+        const auto tail = std::streamoff(records.size() + core::Sha256Digest{}.size());
+        check(bool(in.seekg(-tail,std::ios::end).read(reinterpret_cast<char*>(records.data()),records.size())) &&
+              effects.DecodePortStops(records) == effects.port_stops_, "D1 table differs from the bank");
+        const auto reject = [&](std::size_t offset, std::uint8_t value) {
+            auto invalid = records;
+            invalid.at(offset) = value;
+            bool rejected = false;
+            try { effects.DecodePortStops(invalid); } catch (const std::runtime_error&) { rejected = true; }
+            check(rejected, "Invalid D1 record accepted");
+        };
+        reject(0,6); reject(1,3); reject(2,25); reject(3,3); // Bank, group, dry-key collision, length.
+        reject(4,0xd2); reject(5,2); reject(6,0x88); reject(7,0); // Release, operand, active port, end.
+        reject(5 * 8 + 6,0x6d); reject(6 * 8 + 2,0); // Invalid BCD and duplicate system key.
+        check(!effects.Play({0,4,26,128,true}) && !effects.Play({5,4,11,128,true}) &&
+              !effects.Play({6,4,0,128,true}) && !effects.Play({0,4,24,256,true}) &&
+              !effects.Play({5,4,0,129,false}) && !effects.Error().empty() && effects.menu_.empty(),
+              "Unknown group 4 key or invalid volume treated as a stop");
+
+        // Real DAK controls from all six banks. Toro 3/9 plays port 73,
+        // the very number in each SE_SYS standalone D1.
+        effects.SetVolumeSetting(3);
+        check(effects.Play(3) && effects.CharacterVoicePlaying(), "Missing parallel character voice");
+        for (unsigned bank = 0; bank < 6; ++bank) {
+            const unsigned seq = bank == 5 ? 9 : 25;
+            check(effects.Play({bank,4,seq,128,true}) && effects.menu_.size() == bank + 1,
+                  "Group 4 note mistaken for a stop");
+            CheckPcm(dry({bank,4,seq}),{effects.menu_.back()->InspectNullQueue().value().clip,false},96);
+        }
+        check(effects.Play({0,3,9,100,true}) && effects.menu_.size() == 7, "Missing parallel port 73");
+        CheckPcm(dry({0,3,9}),{effects.menu_.back()->InspectNullQueue().value().clip,false},75);
+        check(effects.Play({5,1,1,128,false}) && effects.menu_.size() == 8, "Missing timed port pair");
+
+        const auto snapshot = [&](std::size_t index) {
+            const auto& player = index ? *effects.menu_.at(index - 1) : effects.character_;
+            return player.InspectNullQueue().value();
+        };
+        std::vector<audio::NullQueueSnapshot> initial;
+        std::vector<std::vector<std::int16_t>> pcm;
+        for (std::size_t i = 0; i <= effects.menu_.size(); ++i) {
+            const auto state = snapshot(i);
+            check(state.playing && state.clip && state.generation == 1 && !state.cursor_frame &&
+                  state.clip->FrameCount() * 1000 > 104ULL * state.clip->sample_rate &&
+                  state.clip->FrameCount() <= 4ULL * state.clip->sample_rate,
+                  "Parallel voice failed to start");
+            initial.push_back(state);
+            pcm.push_back(state.clip->samples);
+        }
+        const auto unchanged = [&](std::uint64_t us, bool paused) {
+            check(effects.menu_.size() + 1 == initial.size(), "Standalone D1 changed the queue count");
+            for (std::size_t i = 0; i < initial.size(); ++i) {
+                const auto state = snapshot(i);
+                const auto& clip = initial[i].clip;
+                const auto end = clip->FrameCount();
+                const auto frame = std::min(end, us * clip->sample_rate / 1000000);
+                check(state.clip == clip && state.generation == initial[i].generation && !state.loop &&
+                      state.volume == initial[i].volume && state.elapsed_frames == frame &&
+                      state.cursor_frame == frame && state.playing == (frame < end) && state.paused == paused,
+                      "Standalone D1 interrupted, repeated or changed a parallel voice");
+            }
+        };
+        unsigned calls = 0;
+        for (unsigned setting = 0; setting < 5; ++setting) {
+            effects.SetVolumeSetting(setting);
+            const auto us = 100000u + setting * 1000u; // Both timed ports and the short Toro note are live.
+            const bool paused = setting == 2;
+            check(clock.SetMicroseconds(us + (setting > 2 ? 50000u : 0u)), "Port clock regressed");
+            if (paused) check(effects.SetSuspended(true) && clock.SetMicroseconds(us + 50000u),
+                              "Could not hold the parallel voices");
+            for (const auto& entry : effects.port_stops_) {
+                const auto [bank,group,seq] = entry.first;
+                for (bool scaled : {false,true}) {
+                    check(effects.Play({bank,group,seq,scaled ? 255u : 128u,scaled}) && effects.Error().empty(),
+                          "Standalone D1 was rejected");
+                    unchanged(us,paused);
+                    ++calls;
+                }
+            }
+            if (paused) check(effects.SetSuspended(false), "Could not resume the parallel voices");
+        }
+        check(calls == 140 && clock.SetMicroseconds(4050000), "Incomplete standalone D1 sweep");
+        unchanged(4000000,false);
+        for (std::size_t i = 0; i < initial.size(); ++i)
+            check(initial[i].clip->samples == pcm[i], "Standalone D1 changed submitted PCM");
+        std::cout << "Effect standalone D1 keys " << effects.port_stops_.size() << " requests " << calls
+                  << " parallel " << initial.size() << " new_frames 0\n";
+    }
+
     static void CheckCardPreview(Effects& effects) {
         // The meeting test checks the actual request. Replay its unscaled
         // 41FC0 arguments here at every SE setting, including the default.
@@ -347,6 +454,7 @@ struct TitleEffectTests {
               !effects.Error().empty() && effects.menu_.empty(), "Unknown note passed as silence");
         CheckAdditional(effects,motions);
         CheckPortCues(directory);
+        CheckPortStops(directory);
         CheckCardPreview(effects);
         CheckChannels(effects);
         check(audio::Win32Player::UsesNullOutput() && !audio::Win32Player::DeviceCount() &&

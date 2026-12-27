@@ -1341,6 +1341,7 @@ Effect bank 5 dry 36 samples 472740 absent 1
 Effect catalogue extra 75 frames 1042328 zero_gain 27 zero_frames 268884
 Effect CComCap sequence 1 second 3925 stops 70075 73162 frames 76249 ended 5 muted 1
 Effect CComCap sequence 3 second 0 stops 16660 33320 frames 33320 ended 5 muted 1
+Effect standalone D1 keys 14 requests 140 parallel 9 new_frames 0
 Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurrent 4 ended 4 reused 1"""
         result = measurements(name, log)
         self.assertEqual((result["stereo_frames"], result["absent_keys"], result["se_settings"]),
@@ -1349,6 +1350,8 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
                          (194, 517, 23639420))
         self.assertEqual((result["catalogue_extra"], result["zero_gain_notes"], result["zero_gain_frames"]),
                          (75, 27, 268884))
+        self.assertEqual((result["stop_keys"], result["stop_calls"], result["parallel_voices"],
+                          result["stop_frames"]), (14, 140, 9, 0))
         self.assertEqual((result["cap_sequences"], result["cap_completed"], result["cap_muted"],
                           result["cap_final_wait_frames"]), (2, 10, 2, 3087))
         self.assertEqual((result["unavailable_devices"], result["refused_opens"],
@@ -1366,6 +1369,8 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
                               ("second 3925", "second 0"), ("70075 73162", "70075 70075"),
                               ("frames 76249", "frames 73162"), ("16660 33320", "16660 16660"),
                               ("ended 5 muted 1", "ended 4 muted 1"),
+                              ("D1 keys 14", "D1 keys 13"), ("requests 140", "requests 139"),
+                              ("parallel 9", "parallel 8"), ("new_frames 0", "new_frames 1"),
                               (log, log + "\n" + log), (log, log.partition("\n")[2])):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))

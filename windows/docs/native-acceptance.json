@@ -303,7 +303,7 @@
             "prx-codec"
           ],
           "expect": "Compare reference PCM across game event groups, voice completion and concurrent audio channels.",
-          "gap": "The title, first room, gift menu, card preview, timed music, two-note deliveries for all five characters, a six-channel overlap and four motion cues without samples run through the null sink. Fourteen stand-alone port stops, scene triggers and the mix delivered by the operating system still need comparison."
+          "gap": "The title, first room, gift menu, card preview, timed music, two-note deliveries for all five characters, a six-channel overlap and four motion cues without samples run through the null sink. All fourteen stand-alone port stops left nine unrelated voices intact. Remaining comparisons include scene triggers and the mix delivered by the operating system."
         }
       ]
     },

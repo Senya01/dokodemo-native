@@ -1400,3 +1400,21 @@ name. The test also checks the empty rows after the reports.
 This component drives both script controllers with an in-memory exchange.
 The separate loopback test covers the custom and comparison questions
 with saves and cold restarts.
+
+## Stand-alone port stops
+
+The six sound banks contain fourteen one-command sequences that stop a port.
+Each new sequence starts with an empty list of ports. A stop on that list
+succeeds without starting a voice. It must leave an unrelated note playing
+even if that note happens to use the same port number.
+
+The packer checks the original port allocation and stores these records
+alongside the two timed sequences in `room-ports.bin` (RSP2). The native
+reader also accepts old RSP1 files for the two timed sequences alone.
+`game-effect-voices` sends the fourteen requests at five SE settings with
+both volume modes. The test checks nine parallel voices, including a note
+using port 73 and the timed sequence. It checks pause, resume, playback
+position, completion and sample buffers under the null sink.
+
+These are catalogue checks. An entry in a bank does not demonstrate that
+a normal room event requests it.
