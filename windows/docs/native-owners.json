@@ -175,6 +175,17 @@
     "metric": "selected_rows",
     "minimum": 1523
   },
+  "GAME26": {
+    "title": "Interrupt an active animation",
+    "scope": "The early trip waits for an unlocked home activity, consumes one interruption request and observes the actor release before the lamp and departure commands.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "outing_interrupt_requested_=true;",
+    "test": "game-room-talk-state",
+    "program": "room-talk-state-tests.exe",
+    "metric": "departure_interrupts",
+    "minimum": 1
+  },
   "GAME29": {
     "title": "Stage a diary caption",
     "scope": "The room passes today's staged text to the diary with its calendar date. The evening test follows staging, a save and the next open page.",
