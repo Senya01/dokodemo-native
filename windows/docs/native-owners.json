@@ -186,6 +186,17 @@
     "metric": "gift_actors",
     "minimum": 5
   },
+  "GAME57": {
+    "title": "Spin toward the selected gift",
+    "scope": "The script gives the wheel its target seat. In the local session the two wheels stop at updates 232 and 239 and both request event 36.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "gift_roulette_->Start(unsigned(v.data));",
+    "test": "game-peer-gift",
+    "program": "post-profile-tests.exe",
+    "metric": "stops",
+    "minimum": 2
+  },
   "GAME58": {
     "title": "Count accepted words",
     "scope": "The word board reads the accepted count. Pixel checks in two rooms follow the counter through the initial word, reply and score screen.",
