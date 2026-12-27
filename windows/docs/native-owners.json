@@ -230,6 +230,17 @@
     "metric": "boards",
     "minimum": 2
   },
+  "GAME61": {
+    "title": "Preview a card or gift",
+    "scope": "The card preview opens before the interview. Two local peers check the card and the cue. Gift choices have separate event and slot checks.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "card_phase_=CardPhase::preview;",
+    "test": "game-peer-card",
+    "program": "post-profile-tests.exe",
+    "metric": "card_previews",
+    "minimum": 2
+  },
   "GAME67": {
     "title": "Open a gift viewer",
     "scope": "Show a gift from the live slot, then return to the exchange. This covers both seat positions for five actors and two nonzero receipt slots.",
