@@ -1365,6 +1365,45 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             checked_trace(name, valid, {**command, "scripts": ["test_room_text.py"]})
 
+    def test_partner_visits_keep_five_programs_separate(self):
+        from native_code_inventory import ACTORS, read_script_index
+        from record_native_run import (DEFAULT_SLOT_CHECKS, PARTNER_TEST, ROOT, ConditionalCoverage,
+                                       add_partner_visits, checked_trace, partner_traces)
+
+        prefix = "".join(f"KSC default slot {op} next byte, frame and child dispatch verified\n"
+                         for op in DEFAULT_SLOT_CHECKS)
+        source = read_script_index(ROOT)
+        command = {"programs": ["room-talk-state-tests.exe"], "scripts": ["test_room_text.py"]}
+        lines = []
+        for i, actor in enumerate(ACTORS):
+            size = source[actor]["instructions"]
+            mask = b"\x01" + bytes((size+7)//8 - 1)
+            lines.append(f"route_commands actor={i} profile=37 total={size} seen=1 mask={mask.hex()}")
+        self.assertEqual(partner_traces(lines), lines)
+        def read(rows, runner=command):
+            return checked_trace(PARTNER_TEST, prefix+"accepted\n"+"\n".join(rows), runner)
+        self.assertEqual(read(lines), "accepted")
+        for rows in (lines[1:], lines + lines[:1], lines[::-1], [lines[0]]*5,
+                     [lines[0].replace("=37 ", "=36 "), *lines[1:]], [*lines, "direct_commands"],
+                     [*lines[:-1], lines[-1].replace("seen=1", "seen=2")]):
+            with self.assertRaises(ValueError):
+                read(rows)
+        with self.assertRaises(ValueError):
+            read(lines, {**command, "scripts": ["test_room_friends_menu.py"]})
+        # The command at index 0 was already in Lessons and 2 in Sweep.
+        # Only index 1 adds to the overall visit count.
+        counts, groups = {}, [0, 0, 1, 0]
+        edges = ConditionalCoverage("04", 5, 1)
+        record = "route_commands actor=0 profile=37 total=5 seen=3 mask=07 edges=02"
+        add_partner_visits(counts, record, "Toro", 0, 5, 4, groups, edges)
+        self.assertEqual(counts, {"toro_partner_commands": 3, "toro_partner_additional": 1})
+        self.assertEqual(groups, [7, 0, 1, 0])
+        self.assertEqual(edges.edges, bytes([2]))
+        with self.assertRaises(ValueError):
+            add_partner_visits({}, record, "Robo", 1, 5, 4, groups, edges)
+        with self.assertRaises(ValueError):
+            add_partner_visits({}, record[:-1]+"0", "Toro", 0, 5, 4, groups, edges)
+
     def test_calendar_programs_match_the_same_source_entries(self):
         from test_room_text import catalog_outcomes
         from record_native_run import join_procedures, resident_calendar

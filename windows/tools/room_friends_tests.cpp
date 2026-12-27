@@ -18,6 +18,7 @@ void Check(bool value,const char* reason) {
     if(!value) throw std::runtime_error(reason);
 }
 
+#include "room_talk_program_test.inc"
 #include "room_friends_custom_question_test.inc"
 #include "room_directed_question_test.inc"
 #include "room_friend_request_test.inc"

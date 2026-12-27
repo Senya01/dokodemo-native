@@ -94,7 +94,7 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     if catalog:
         expected = (22, 23, 24)
     if route is not None:
-        if revisit or catalog or conditions or not 25 <= route < 37:
+        if revisit or catalog or conditions or not 25 <= route < 38:
             raise ValueError("Invalid route program trace")
         expected = (route,)
     if len(traces) != len(expected):
@@ -327,6 +327,11 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             measured_catalog(data, catalog, traces, returns)
         elif returns:
             raise ValueError("Unrequested callback traces")
+        if len(args) == 2 and not title:
+            # One shared room test exercises the partner pool of every resident.
+            for actor, line in zip(range(5), traces, strict=True):
+                _, code = original_questions(data, actor)
+                print(trace_masks(actor, code, [line], route=37))
         if conditions:
             for actor, line in zip(range(5), traces, strict=True):
                 _, code = original_questions(data, actor)

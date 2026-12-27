@@ -197,6 +197,13 @@ def program_summary(tests, maps):
     scenarios = counters("game-topic-conditions", "test_room_text.py")
     has_decisions = any(key.endswith("_conditionals") for key in index)
     require(not has_decisions or digits == 8, "Missing route profiles in conditional map")
+    # Only current records include the five ordered partner masks. Earlier
+    # decision maps carry no partner counts in the shared room transcript.
+    room = tests.get("game-room-talk-state", {}).get("observations", {})
+    partners = any(key.endswith(("_partner_commands", "_partner_additional")) for key in room)
+    if partners:
+        require(has_decisions and counters("game-room-talk-state", "test_room_text.py") == room
+                and room.get("partner_topics") == 182, "Incomplete partner transcript")
     summary = {}
     for actor in ACTORS:
         name = actor.lower()
@@ -275,6 +282,13 @@ def program_summary(tests, maps):
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
                 combined[n] += hits
                 added[n] += gain
+            if partners:
+                hits = room.get(name+"_partner_commands")
+                gain = room.get(name+"_partner_additional")
+                require(type(hits) is int and type(gain) is int and hits > 0 and 0 <= gain <= hits <= route_sizes[0],
+                        f"Bad partner counts for {actor}")
+                combined[0] += hits
+                added[0] += gain
             for n, union in enumerate(route_sizes):
                 require(route_rows[n] <= combined[n] and added[n] <= union, f"Bad route union for {actor}")
             route_gain = sum(added)

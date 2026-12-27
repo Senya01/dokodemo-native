@@ -431,11 +431,6 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
     }
 }
 
-enum class Profile { initial, categories, pairs, traits, ratings, rated_traits,
-                     roles, after_roles, mixed, after_mixed, pending, fifth, after_fifth, evening, after_evening, card,
-                     words, after_words, first_words, calendar, alternate, conditions, catalog_first, catalog_seeded, catalog_resident,
-                     guests, earned, series, familiar, periods, invite, sleep, lessons, reading, capacity, places, rumors };
-
 // Branch only at observed decisions. If requested, also replay any label
 // that currently has a witness only on a retry or on a protected transfer.
 void Exercise(const recovered::PackageView& font,unsigned actor,unsigned rank,
@@ -462,23 +457,6 @@ void Exercise(const recovered::PackageView& font,unsigned actor,unsigned rank,
     plan.Count(counts);
 }
 
-
-void WriteCommands(const std::vector<unsigned short>& sites,unsigned actor,Profile profile) {
-    // The test wrapper consumes these lines over a pipe. Keep raw positions
-    // out of the CTest log and publish only counts joined to the script index.
-    std::string packed;
-    constexpr char hex[]="0123456789abcdef";
-    for(unsigned pc=0;pc<sites.size();++pc) {
-        if(!sites[pc]) continue;
-        // The private trace uses 22 bits for the byte position, two for
-        // the observed conditional edges and eight for the opcode.
-        Check(pc<(1u<<22) && sites[pc]<2048,"Invalid dispatch trace position");
-        const auto edges=unsigned(sites[pc])>>9;
-        const auto item=(edges<<30)|(pc<<8)|((sites[pc]&511)-1);
-        for(int shift=28;shift>=0;shift-=4) packed+=hex[(item>>shift)&15];
-    }
-    std::cout<<"room_trace "<<actor<<' '<<static_cast<unsigned>(profile)<<' '<<packed<<'\n';
-}
 
 // Report only completed labels of a question in the selected entry. A label
 // followed by a retry can be observed without ever ending in a direct return.

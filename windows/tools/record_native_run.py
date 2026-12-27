@@ -3578,13 +3578,36 @@ def route_map(results, lines, actor, number, size, seen, decisions=None):
     return masks
 
 
+PARTNER_TEST = "game-room-talk-state"
+
+
+def partner_traces(records):
+    # This one CTest runs all five residents in order. Never infer ownership
+    # from a matching program size or merge two logs for the same resident.
+    rows = [s for s in records if s.startswith(("direct_commands", "route_commands"))]
+    require(len(rows) == len(ACTORS) and all(
+        line.startswith(f"route_commands actor={number} profile=37 ") for number, line in enumerate(rows)),
+        "Missing, foreign or repeated partner trace")
+    return rows
+
+
+def add_partner_visits(counters, row, actor, number, size, prior, masks, decisions):
+    bits = trace_members([row], actor, number, 37, size, route=True, decisions=decisions)
+    for seen in masks:
+        prior |= seen
+    key = actor.lower()
+    counters[key+"_partner_commands"] = bits.bit_count()
+    counters[key+"_partner_additional"] = (bits & ~prior).bit_count()
+    masks[0] |= bits
+
+
 def program_map(results, lines):
     """Join script layout, ordinary and calendar visits, and individually checked routes."""
     index = "game-actor-script-index"
     names = [f"game-{a.lower()}-roster-{m}" for a in ACTORS for m in ("sweep", "revisit")]
     guided = "game-topic-conditions"
     calendars = [f"game-{a.lower()}-catalog" for a in ACTORS]
-    needed = [index, guided, *names, *calendars]
+    needed = [index, guided, PARTNER_TEST, *names, *calendars]
     routes = [name for actor in ACTORS for _, name, *_ in route_tests(actor.lower())]
     if any(results.get(name, {}).get("state") != "passed" for name in (*needed, *routes)):
         return {}
@@ -3600,6 +3623,8 @@ def program_map(results, lines):
     scenarios = [s for s in lines[guided] if s.startswith("direct_commands")]
     require(len(scenarios) == len(ACTORS), "Missing or duplicate command trace in condition tests")
     controls = results[guided]["observations"]
+    partners = partner_traces(lines[PARTNER_TEST])
+    partner_counts = results[PARTNER_TEST]["observations"]
     cells = {}
     for i, (actor, row) in enumerate(zip(ACTORS, layouts, strict=True)):
         index_row = scripts[actor]
@@ -3636,6 +3661,8 @@ def program_map(results, lines):
                         additional_commands=(calendar & ~(initial | repeat | extra)).bit_count(),
                         trained_only=classes[1], mixed=classes[2])
         masks = route_map(results, lines, actor, i, size, initial | repeat | extra | calendar, decisions)
+        add_partner_visits(partner_counts, partners[i], actor, i, size, initial | repeat | extra | calendar,
+                           masks, decisions)
         cells[actor] = join_procedures(layout, size, initial, repeat, extra, calendar, outcomes, masks, decisions)
         totals[actor.lower()+"_conditionals"] = binary_count
         totals[actor.lower()+"_fall_only"] = decisions.edges.count(1)
@@ -3664,7 +3691,13 @@ def checked_trace(name, output, command):
     prefix = "KSC default slot "
     positions = [pos for pos, row in enumerate(rows) if row.startswith(prefix)]
     runner = "room-talk-state-tests.exe" in command.get("programs", ())
-    if name in ROUTE_COMMANDS:
+    if name == PARTNER_TEST:
+        require(command.get("programs") == ["room-talk-state-tests.exe"]
+                and command.get("scripts") == ["test_room_text.py"], "Wrong partner runner")
+        scripts = read_script_index(ROOT)
+        for i, (actor, row) in enumerate(zip(ACTORS, partner_traces(rows), strict=True)):
+            trace_members([row], actor, i, 37, scripts[actor]["instructions"], route=True)
+    elif name in ROUTE_COMMANDS:
         number, actor, profile, programs, script = ROUTE_COMMANDS[name]
         require(command.get("programs") == programs and command.get("scripts") == [script],
                 f"Wrong runner for {name}")

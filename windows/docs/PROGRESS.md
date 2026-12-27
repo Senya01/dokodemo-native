@@ -1946,7 +1946,7 @@ A previously opened location can have several descriptors. On the entries for th
 
 In **Companion programs**, choose Guests, Trips, Lessons or Invitations and sleep. Each view filters the procedures by the checks that reached them. The colors count commands across all groups that reached the selected procedure. The detail line lists those groups. Each position counts once per companion even if a loop, replay or another group executes it again.
 
-These four groups cover 60 tests, twelve for each companion. The runner includes guest interviews and a guest teaching a word, earned destinations and manual trips, period changes, lessons and corrected readings, vocabulary capacity, invitations, sleep and room rumors. It records the actual command position before dispatch. A guest who declines or cancels an action can still execute commands. Only the resident program contributes to this map. The registered child scripts have their own address spaces.
+These four groups cover twelve individual tests per companion and a shared test of card partners. The runner includes guest interviews and a guest teaching a word, earned destinations and manual trips, period changes, lessons and corrected readings, vocabulary capacity, invitations, sleep and room rumors. It records the actual command position before dispatch. A guest who declines or cancels an action can still execute commands. Only the resident program contributes to this map. The registered child scripts have their own address spaces.
 
 The local wrapper checks each recorded position and operation against the original script. The report checks which program and scenario produced it, rejects repeated or foreign traces and joins it to the procedure boundaries. A complete tile can combine different answers. It does not show that every sequence of answers or every game mode was tested.
 
@@ -2027,3 +2027,7 @@ The scheduled event test receives a card using the ordinary card code. It checks
 ## Rumors on the procedure map
 
 The Replies layer includes the dispatches in 2,112 completed conversations about a rumor. Its five tests check every response, consume the eligible pair and verify the cold fallback after copying the save. Only the completed conversation traces contribute. An incomplete pair with no response and the separate cold-room checks carry no command credit. The reader still accepts earlier maps that predate the decision grid.
+
+## Card partners on the procedure map
+
+The shared room test starts from a completed card interview. It checks each of 182 partner topics in a fresh copy of the post-interview room and records the resident's dispatches only after the conversation returns. The test wrapper validates five separate traces in companion order. The Guests layer joins their positions and branch outcomes to the existing visits. Commands already reached through any layer count once in the total. The seven refusals, later retries, card setup and deferred reports remain separate assertions. These checks use a local peer.

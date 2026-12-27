@@ -43,19 +43,7 @@ void Check(bool ok,const char* why) { if (!ok) throw std::runtime_error(why); }
 using Answers=std::vector<unsigned>;
 enum class Draws { first, zero, seeded };
 
-void RecordProgram(std::vector<unsigned short>& sites,const gameplay::RoomScriptVisits& visits) {
-    for(const auto& item:visits.program) {
-        const auto pc=item.site, value=unsigned(item.opcode)+1;
-        const auto outcome=static_cast<unsigned>(item.outcome);
-        Check((item.opcode==0x11 || item.opcode==0x12)==bool(outcome) && outcome<=2,
-              "Conditional edge missing or recorded on the wrong instruction");
-        if(sites.size()<=pc) sites.resize(pc+1);
-        auto& slot=sites[pc];
-        Check(!slot || (slot&511)==value,"Different bytecodes at the same program position");
-        slot|=static_cast<unsigned short>(value|(outcome<<9));
-    }
-}
-
+#include "room_talk_program_test.inc"
 #include "room_rumor_routes_test.inc"
 
 struct Counts {

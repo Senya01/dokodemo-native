@@ -294,6 +294,7 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
     host->Finish(1);
     Check(host->talk.vocabulary().HasField(601,25),"Missing disclosed test phone");
     std::map<unsigned,unsigned> visited;
+    std::vector<unsigned short> seen;
     const auto run=[&](unsigned rank,bool refuse) {
         try {
             // Each rank starts at the same actual post-interview state.
@@ -301,9 +302,11 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
             auto events=start;
             recovered::RngNativeOwner rng;
             rng.ApplyInitializerTimeT32(168,actor+1,"Partner conversation");
+            const auto trace=talk_sweep::Track(*copy,true);
             const auto body=Draw(*copy,*host,events,rng,rank,0,refuse);
             if(!refuse) {
                 Check(visited.emplace(body,rank).second,"Duplicate partner body");
+                RecordProgram(seen,*trace);
             } else {
                 Check(visited.at(body)==rank,"A missing phone changed the draw order");
                 const auto ring=copy->fallback_list().PartnerSaveTable();
@@ -343,6 +346,7 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
                                      " form "+std::to_string(form.menu)+" reply "+std::to_string(form.choice)+" "+e.what());
         }
     }
+    roster_sweep::WriteCommands(seen,actor,roster_sweep::Profile::partner);
     std::cout<<"partner-topics actor="<<actor<<" accepted="<<visited.size()<<" rejected="<<rejected
              <<" retained="<<rejected<<" deferred=4 reports=4 forgotten=4 birthday-peer="<<(actor+1)%5<<"\n";
 }
