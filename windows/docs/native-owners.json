@@ -648,6 +648,17 @@
     "metric": "menu_restrictions",
     "minimum": 2
   },
+  "GAME73": {
+    "title": "Schedule a scaled room sound",
+    "scope": "Eight Toro gift scripts request a sound with the script's note and level fields. The cancellation and full bag paths end before that request. Physical output is outside this check.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "scheduled_sound_=RoomSound{5,unsigned(fields[0].data),unsigned(fields[1].data),",
+    "test": "game-toro-outing-gifts",
+    "program": "room-talk-state-tests.exe",
+    "metric": "gift_game_73",
+    "minimum": 8
+  },
   "GAME75": {
     "title": "Start the departure sequence",
     "scope": "The final day accepts the scheduled mode with its waiting caller. The test reaches credits, restarts from the saved slot and checks the later room.",

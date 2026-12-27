@@ -7,9 +7,9 @@
 
 [Source 64f7650fe3](https://github.com/Senya01/dokodemo-native/commit/64f7650fe37df2e78310d2d66c7b8961b53e716a) · [Release test log](windows/docs/native-run.json) · 311/311 tests passed with local inputs, no audio output and no windows.
 
-[Five companion scripts](windows/docs/PROGRESS.md#full-actor-script-index) contain **743 GAME calls** to **66 IDs**. The room dispatcher compares **32** IDs directly. Tests cover the Windows behavior of **65** of those IDs, including **34** outside those comparisons. Each ID counts once. A code link alone cannot prove every path works.
+[Five companion scripts](windows/docs/PROGRESS.md#full-actor-script-index) contain **743 GAME calls** to **66 IDs**. The room dispatcher compares **32** IDs directly. Tests cover the Windows behavior of **66** of those IDs, including **34** outside those comparisons. Each ID counts once. A code link alone cannot prove every path works.
 
-[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=3c8d20a75810)](windows/docs/native-coverage.html)
+[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=655f7a81c76e)](windows/docs/native-coverage.html)
 <!-- native-progress:end -->
 
 [Download the interactive map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-coverage.html) and open it locally to explore source files, test conditions and results. [How to verify the report](windows/docs/PROGRESS.md#acceptance-and-code-map).
