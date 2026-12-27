@@ -13,7 +13,8 @@ from iso_reader import Region
 def check(game: Path, executable: Path, inventory: bool, title=False, fallback_all=False, answers=None, quiz=None,
           catalog=None, invitation=None, sleep=None, categories=None, readings=None, rumors=None,
           outing_gifts=False, home_offers=None, actor_gifts=None, earned_trips=None, trip_series=None,
-          familiar_trips=None, meetings=None, guest_topics=None, travel_periods=None, capacity=None, vm_branches=None, vm_situations=None):
+          familiar_trips=None, meetings=None, guest_topics=None, travel_periods=None, capacity=None, vm_branches=None,
+          vm_situations=None, roster_sweep=None):
     data = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     assets = game / "assets/game"
     with TemporaryDirectory(prefix="dokodemo-xft-") as temporary:
@@ -32,6 +33,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             args.extend(["--fallback-answers", str(answers)])
         if quiz:
             args.extend(["--quiz-answers", quiz])
+        if roster_sweep is not None:
+            args.extend(["--roster-sweep", roster_sweep])
         if vm_situations is not None:
             args.extend(["--vm-situations", str(vm_situations)])
         if vm_branches is not None:
@@ -83,6 +86,7 @@ if __name__ == "__main__":
     roster = parser.add_mutually_exclusive_group()
     roster.add_argument("--vm-situations", type=int, choices=(1, 4))
     roster.add_argument("--vm-branches", type=int, choices=range(5))
+    roster.add_argument("--roster-sweep", metavar="ACTOR[:RANK]")
     roster.add_argument("--fallback-all", action="store_true")
     roster.add_argument("--outing-gifts", action="store_true")
     roster.add_argument("--fallback-answers", type=int, choices=range(5))
@@ -107,4 +111,4 @@ if __name__ == "__main__":
           args.fallback_answers, args.quiz_answers, args.catalog, args.invitation, args.sleep, args.categories,
           args.readings, args.rumors, args.outing_gifts, args.home_offers, args.actor_gifts,
           args.earned_trips, args.trip_series, args.familiar_trips, args.meetings, args.guest_topics,
-          args.travel_periods, args.capacity, args.vm_branches, args.vm_situations)
+          args.travel_periods, args.capacity, args.vm_branches, args.vm_situations, args.roster_sweep)

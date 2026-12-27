@@ -90,6 +90,7 @@ public:
     void Finish();
     void Boundary(unsigned pc);
     void ReleaseBoundary();
+    void UnwindContact();
     const RoomConversationSnapshot& snapshot() const { return snapshot_; }
 private:
     enum class State { idle, begin, sleep_check, attention, television, lamp, face, posture, posture_done, wait_actor, resume_actor,

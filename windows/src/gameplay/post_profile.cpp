@@ -2520,6 +2520,17 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
         departure_wide=true;
         DepartureEvent(robo?"robo-contact-boundary":"named-contact-boundary", {{"site",int(pc)}});
     };
+    if (const auto recovery=talk.TakeContactRecovery()) {
+        // The script returned to the dispatcher without completing the
+        // topic. Skip the farewell, rewards and rejected-topic retry.
+        conversation.UnwindContact();
+        named_hour_topic.reset();
+        activity.ResumeRoomTurn();
+        input_gate.ReleaseUnavailableContact();
+        departure_wide=true;
+        DepartureEvent("named-contact-recovery",{{"site",int(*recovery)}});
+        return;
+    }
     if (const auto pc=talk.ordinary_frontier()) return stop(*pc);
     if (talk.TakeContactGreetingReturn()) {
         if (const auto boundary=StartNamedTopicSelection(minute,rng)) stop(boundary);

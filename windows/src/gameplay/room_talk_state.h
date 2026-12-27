@@ -193,6 +193,7 @@ public:
     bool ordinary_active() const { return ordinary_; }
     bool ordinary_source_return() const { return ordinary_return_; }
     bool ordinary_rejected() const { return ordinary_rejected_; }
+    std::optional<unsigned> TakeContactRecovery();
     std::optional<unsigned> ordinary_frontier() const { return frontier_; }
     void ReleaseOrdinaryFrontier();
     bool word_entry_requested() const { return phase_==Phase::word_entry; }
@@ -501,6 +502,7 @@ private:
     std::vector<Value> stack_,locals_;
     std::vector<Frame> callers_;
     std::string nickname_,player_,adopted_player_,suffix_,farewell_word_,error_;
+    bool suffix_nil_=false;
     std::array<std::vector<unsigned>,2> break_classes_;
     std::string message_;
     unsigned indirect_topic_=0, message_indirect_topic_=0;
@@ -580,6 +582,8 @@ private:
     bool CallSleepControl(unsigned target,const std::vector<Value>& args);
     ContactGreeting contact_greeting_=ContactGreeting::idle;
     void StartTopic(unsigned pc);
+    void DropOrdinaryFrames();
+    std::optional<unsigned> contact_recovery_;
     void AdvanceBalloon(const recovered::PackageView& font);
     void AppendUnit(std::string_view unit,const recovered::PackageView& font);
     std::size_t BreakGroupEnd() const;

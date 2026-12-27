@@ -1,4 +1,5 @@
 #include "room_delivery_checks.h"
+#include "room_talk_sweep.h"
 #include "gameplay/room_talk_state.h"
 #include "gameplay/room_inventory.h"
 #include "gameplay/boot_to_display.h"
@@ -21,6 +22,31 @@ using namespace dokodemo;
 
 namespace dokodemo::gameplay {
 struct RoomTalkOpcodeTests {
+    static talk_sweep::Pause Observe(const RoomTalkState& talk) {
+        using Request=talk_sweep::Kind;
+        using Use=RoomTalkState::RandomUse;
+        Request kind=Request::running;
+        if (talk.answer_interactive()) kind=Request::ask;
+        else if (talk.word_entry_requested()) kind=Request::editor;
+        else if (talk.random_requested()) {
+            switch (talk.random_use_) {
+            case Use::fallback: kind=Request::roster; break;
+            case Use::value: kind=Request::draw; break;
+            case Use::phrase: kind=Request::phrase; break;
+            case Use::procedure: kind=Request::procedure; break;
+            default: kind=Request::lookup; break;
+            }
+        }
+        const auto block=talk.code_.lower_bound(talk.pc_);
+        return {kind,talk.pc_,block==talk.code_.begin()?0u:std::prev(block)->first,
+                talk.indirect_topic_,talk.callers_.empty()?0u:talk.callers_.back().resume};
+    }
+    static unsigned Procedure(const RoomTalkState& talk,unsigned selection) {
+        return talk.procedure_lists_.at(talk.pending_procedure_list_).at(selection);
+    }
+    static talk_sweep::Speech ReadSpeech(const RoomTalkState& talk) {
+        return {talk.suffix_,talk.suffix_nil_,talk.pool_,talk.phrase_lists_};
+    }
     static void CheckAddress(const RoomTalkState& talk,std::string_view expected) {
         if(talk.player_!=expected || talk.adopted_player_!="Nana")
             throw std::runtime_error("INU address or adopted name did not match the answer");
@@ -1290,6 +1316,16 @@ struct RoomTalkOpcodeTests {
         }
     }
 };
+}
+
+talk_sweep::Pause talk_sweep::Observe(const gameplay::RoomTalkState& talk) {
+    return gameplay::RoomTalkOpcodeTests::Observe(talk);
+}
+talk_sweep::Speech talk_sweep::ReadSpeech(const gameplay::RoomTalkState& talk) {
+    return gameplay::RoomTalkOpcodeTests::ReadSpeech(talk);
+}
+unsigned talk_sweep::Procedure(const gameplay::RoomTalkState& talk,unsigned selection) {
+    return gameplay::RoomTalkOpcodeTests::Procedure(talk,selection);
 }
 
 void CheckInuAddress(const gameplay::RoomTalkState& talk,std::string_view expected) {
@@ -4523,6 +4559,12 @@ int main(int argc,char** argv) {
             if (operation=="--quiz-answers") {
                 Check(arg=="zero" || arg=="seeded","Unknown secondary draw policy");
                 CheckFallbackRoster(argv[1],font,2,arg);
+            } else if (operation=="--roster-sweep") {
+                const auto split=arg.find(':');
+                const auto actor=arg.substr(0,split);
+                Check(actor.size()==1 && actor[0]>='0' && actor[0]<='4',"Expected actor 0..4 and optional :rank");
+                const auto suffix=split==arg.npos ? std::string{} : std::string(arg.substr(split));
+                CheckFallbackRoster(argv[1],font,unsigned(actor[0]-'0'),"sweep"+suffix);
             } else if (operation=="--vm-situations") {
                 CheckFallbackRoster(argv[1],font,std::stoul(argv[4]),"situations");
             } else if (operation=="--vm-branches") {

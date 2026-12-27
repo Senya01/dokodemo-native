@@ -247,6 +247,13 @@ void RoomConversationFlow::Boundary(unsigned pc) {
     state_ = State::boundary;
 }
 
+void RoomConversationFlow::UnwindContact() {
+    if (state_!=State::playing || !snapshot_.running)
+        throw std::logic_error("No active room conversation to unwind");
+    snapshot_.running=false;
+    state_=State::finished;
+}
+
 void RoomConversationFlow::ReleaseBoundary() {
     if (state_ == State::boundary) state_ = State::finished;
 }

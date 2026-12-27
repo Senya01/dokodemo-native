@@ -1,0 +1,409 @@
+// Discover real pauses, then replay each sibling from the untouched contact
+// dispatcher. One witness per observed edge avoids a Cartesian product of
+// unrelated word, phrase and quiz choices. Do not fork a live VM with shared cells.
+namespace roster_sweep {
+using talk_sweep::Kind;
+using talk_sweep::Pause;
+using Talk=gameplay::RoomTalkState;
+using Actor=gameplay::ColdRoomActor;
+
+struct Site {
+    Pause p;
+    unsigned bound;
+    std::vector<std::string> labels;
+    auto key() const { return std::tie(p.kind,p.resume,p.topic,p.caller,bound,labels); }
+    bool operator<(const Site& other) const { return key()<other.key(); }
+};
+
+struct Branches {
+    std::vector<unsigned> values;
+    std::set<unsigned> attempted,finished;
+};
+using Sites=std::map<Site,Branches>;
+struct Decision { Sites::value_type* site; unsigned value; };
+using Path=std::vector<Decision>;
+
+struct Counts {
+    unsigned trials{},direct{},retried{},refused{},retry_steps{},errors{},unreached{};
+    unsigned planned{},unstarted{},recovered{};
+    std::set<unsigned> recovered_sites;
+    unsigned from_nil{},from_preset{},from_editor{};
+    unsigned menus{},labels{},timeouts{},submissions{},cancellations{},draws{},lookups{},sampled_out{};
+    std::set<unsigned> targets,messages,commands;
+    // Direct instructions in each original procedure are counted separately
+    // from choices exposed by its helpers and by subsequent fallback attempts.
+    std::array<std::set<unsigned>,4> sites;
+    std::array<std::set<std::pair<unsigned,unsigned>>,4> choices;
+};
+
+struct Plan {
+    unsigned root;
+    Sites sites;
+    std::vector<Path> paths{Path{}};
+
+    unsigned Choose(const Talk& talk,unsigned bound,Path& played,const Path& prefix) {
+        const auto pause=talk_sweep::Observe(talk);
+        const auto kind=pause.kind;
+        Check(bound && kind!=Kind::running && kind!=Kind::roster,"Invalid observed conversation request");
+        Site site{pause,bound,{}};
+        if (kind==Kind::ask) site.labels=talk.answer_options();
+        auto [it,fresh]=sites.try_emplace(std::move(site));
+        auto& values=it->second.values;
+        if (fresh) {
+            if (kind==Kind::ask) {
+                for (unsigned i=1;i<=bound;++i) values.push_back(i);
+                values.push_back(0); // Let the real SELECT clock expire.
+            } else if (kind==Kind::editor) values={0,1};
+            else if (bound>16 && kind!=Kind::procedure &&
+                     !(pause.block==root && (kind==Kind::draw || kind==Kind::phrase))) {
+                // A shared dictionary can contain hundreds of eligible rows.
+                // Keep both ends and the middle visible as a sample.
+                values={bound-1,bound/2,0};
+            } else {
+                Check(bound<=512,"Unexpectedly large direct selector");
+                for (unsigned n=bound;n;--n) values.push_back(n-1);
+            }
+        }
+        Check(played.size()<192,"Conversation did not progress between repeated requests");
+        auto* point=&*it;
+        unsigned value;
+        if (played.size()<prefix.size()) {
+            const auto& expected=prefix[played.size()];
+            Check(expected.site==point,"A replay changed its site, selector bound or answer labels");
+            value=expected.value;
+        } else {
+            // Rotate repeated draws in retry loops. A timeout is always
+            // scheduled explicitly and never used as the default response.
+            const auto previous=std::count_if(played.begin(),played.end(),
+                [&](const Decision& d){return d.site==point;});
+            value=values[std::size_t(previous)%(kind==Kind::ask ? bound : values.size())];
+        }
+        if (fresh) {
+            for (auto sibling:values) if (sibling!=value) {
+                Check(paths.size()<4096,"Conversation branch budget exceeded");
+                auto path=played;
+                path.push_back({point,sibling});
+                paths.push_back(std::move(path));
+            }
+        }
+        it->second.attempted.insert(value);
+        played.push_back({point,value});
+        return value;
+    }
+
+    void Record(const Path& played,Counts& counts) {
+        for (const auto& decision:played) {
+            auto& branch=*decision.site;
+            const auto& p=branch.first.p;
+            if (!branch.second.finished.insert(decision.value).second) continue;
+            unsigned family=4;
+            switch(p.kind) {
+            case Kind::ask:
+                if (!decision.value) { ++counts.timeouts; continue; }
+                ++counts.labels; family=0; break;
+            case Kind::draw: ++counts.draws; family=1; break;
+            case Kind::phrase: ++counts.draws; family=2; break;
+            case Kind::procedure: ++counts.draws; family=3; break;
+            case Kind::lookup: ++counts.lookups; break;
+            case Kind::editor: ++(decision.value ? counts.submissions : counts.cancellations); break;
+            default: throw std::logic_error("Unexpected recorded decision");
+            }
+            if (p.block==root && family<4) {
+                counts.sites[family].insert(p.resume);
+                counts.choices[family].emplace(p.resume,decision.value);
+            }
+        }
+    }
+
+    void Count(Counts& counts) const {
+        for (const auto& [site,edges]:sites) {
+            // An attempted step in a failed trial still needs a witness
+            // returning from the dispatcher. Count each site/value only once.
+            counts.planned+=unsigned(edges.values.size());
+            counts.unstarted+=unsigned(edges.values.size()-edges.attempted.size());
+            counts.unreached+=unsigned(edges.values.size()-edges.finished.size());
+            if (site.p.kind==Kind::ask) ++counts.menus;
+            else counts.sampled_out+=site.bound-unsigned(edges.values.size());
+        }
+    }
+};
+
+void CheckHistory(const gameplay::RoomFallbackList& expected,const Talk& talk,unsigned selected) {
+    const auto a=expected.SaveTable(),b=talk.fallback_list().SaveTable();
+    const auto& left=a.children.at(0);
+    const auto& right=b.children.at(0);
+    Check(a.word==b.word && left.word==right.word && right.children.size()==100 &&
+          right.children.front().word==(0x70000000u|selected),"Wrong first F6 choice or history cursor");
+    for (unsigned i=0;i<100;++i)
+        Check(left.children.at(i).word==right.children.at(i).word,"Unexpected F6 retry or history mutation");
+}
+
+// The last 100 entries are ineligible. Advance the selector alone
+// to let the same procedure observe its new global on a later visit.
+void RepeatSuffix(Talk& talk,Actor& body,const recovered::PackageView& font,
+                  recovered::RngNativeOwner& rng,unsigned rank) {
+    auto& history=talk.fallback_list();
+    for (unsigned i=0;i<100;++i)
+        Check(history.Consume(history.CandidateCount()-1)!=0x56c87,
+              "Robo's suffix topic could repeat before leaving the history");
+    auto reference=history;
+    Check(reference.Consume(rank)==0x56c87 && talk.BeginOrdinaryTopic(talk.named_contact_entry()),
+          "The suffix question never became eligible again");
+    SuffixProbe probe(talk,1,0x56c87);
+    Check(probe.changed,"Missing new speech suffix on return");
+    bool chosen=false,confirmed=false;
+    unsigned previous=0;
+    for (unsigned tick=0;!talk.finished() && tick<12000;++tick) {
+        if (!talk.error().empty()) throw std::runtime_error(talk.error());
+        Check(!talk.ordinary_frontier() && !talk.word_entry_requested(),
+              "The return to the default suffix unexpectedly needed an editor");
+        if (auto bound=talk.random_requested()) {
+            const bool roster=talk_sweep::Observe(talk).kind==Kind::roster;
+            Check(!roster || (!chosen && *bound==history.CandidateCount()),"Unexpected second suffix draw");
+            talk.SupplyRandom(roster ? rank : 0u);
+            chosen|=roster;
+        }
+        unsigned buttons=0;
+        if (talk.answer_interactive() && !previous) {
+            Check(!confirmed && chosen && talk_sweep::Observe(talk).resume==0x56d6c,
+                  "Changed suffix took the initial prompt");
+            buttons=talk.answer_cursor()==1 ? 0x2000u : 0x40u;
+            if (buttons==0x2000) {
+                probe.Answer(talk,2);
+                confirmed=true;
+            }
+        }
+        if (auto command=talk.actor_command()) Check(body.Request(*command),"Missing suffix action");
+        Check(body.Advance(),"Robo could not return to his default suffix");
+        talk.SetActorField50(int(body.source_field50()));
+        talk.Step(buttons,true,body.command_ready(),&font,false,{},&rng);
+        previous=buttons;
+    }
+    probe.Finish(talk);
+    const auto speech=talk_sweep::ReadSpeech(talk);
+    Check(confirmed && talk.finished() && talk.ordinary_source_return() &&
+          !speech.nil && speech.suffix==speech.pool.at(0),"Robo did not restore the default speech suffix");
+}
+
+void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk talk,Actor body,
+           gameplay::RoomFallbackList reference,Plan& plan,const Path& prefix,Counts& counts) {
+    ++counts.trials;
+    Path played;
+    SuffixProbe suffix(talk,actor,plan.root);
+    std::set<unsigned> targets,commands,messages;
+    unsigned attempts=0,previous=0,ordinary_ticks=0,action=0,message=0;
+    bool skipped_word=false;
+    unsigned expected_recovery=0;
+    std::vector<std::uint8_t> dictionary;
+    std::optional<unsigned> answer;
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(20261221+rank+5000*actor,1,"Ordinary branch sweep");
+    try {
+        Check(actor>=2 ? talk.BeginNamedContact() : talk.BeginOrdinaryTopic(talk.named_contact_entry()),
+              "Missing room conversation dispatcher");
+        while (!talk.finished()) {
+            if (!talk.error().empty()) throw std::runtime_error(talk.error());
+            if (auto stop=talk.ordinary_frontier())
+                throw std::runtime_error("Unsupported target "+std::to_string(*stop));
+            if (auto bound=talk.random_requested()) {
+                const auto p=talk_sweep::Observe(talk);
+                if (p.kind==Kind::roster) {
+                    Check(*bound==reference.CandidateCount(),"Wrong ordinary F6 range");
+                    const unsigned pick=attempts ? 0u : rank;
+                    const auto target=reference.Consume(pick);
+                    Check(attempts || target==plan.root,"Wrong roster rank");
+                    Check(++attempts<=100,"Fallback wrapped its entire history");
+                    talk.SupplyRandom(pick);
+                } else {
+                    Check(attempts!=0,"A secondary draw preceded the roster selection");
+                    const auto pick=plan.Choose(talk,*bound,played,prefix);
+                    const bool dynamic=p.kind==Kind::procedure;
+                    const unsigned target=dynamic ? talk_sweep::Procedure(talk,pick) : 0;
+                    suffix.Draw(talk,pick);
+                    talk.SupplyRandom(pick);
+                    if (dynamic) {
+                        Check(talk_sweep::Observe(talk).resume==target,"Wrong dynamic procedure entry");
+                        targets.insert(target);
+                    }
+                }
+            }
+            if (talk.word_entry_requested()) {
+                Check(!talk.visitor_phone_requested(),"Unexpected telephone field in a conversation");
+                const auto submit=plan.Choose(talk,2,played,prefix);
+                const std::string_view word=submit ? "\x82\xc9" : "";
+                suffix.Entry(word);
+                talk.FinishWordEntry(word,word);
+                Check(!talk.word_entry_requested(),"Unconsumed editor result");
+            }
+            unsigned buttons=0;
+            if (talk.answer_interactive()) {
+                if (!answer) {
+                    Check(!talk.answer_ticks(),"Missed the first active answer update");
+                    answer=plan.Choose(talk,unsigned(talk.answer_options().size()),played,prefix);
+                    suffix.Answer(talk,*answer);
+                    if (actor==2 && plan.root==0x3ea2a) {
+                        auto resume=talk_sweep::Observe(talk).resume;
+                        if (resume==0x3ea88) skipped_word=*answer==0;
+                        if (resume==0x3ebbe && skipped_word && (*answer==1 || *answer==2)) {
+                            expected_recovery=*answer==1 ? 0x3ebd6 : 0x3ec84;
+                            dictionary=gameplay::EncodeKscSaveGraph(talk.vocabulary().DictionarySaveTable().children.at(0));
+                        }
+                    }
+                }
+                if (*answer && !previous) buttons=talk.answer_cursor()+1==*answer ? 0x2000u : 0x40u;
+            }
+            const bool timeout=answer && !*answer;
+            const auto elapsed=talk.answer_ticks();
+            const auto prior_answer=talk.last_answer();
+            if (!timeout) Check(++ordinary_ticks<=20000,"Conversation did not finish in 20000 active updates");
+            if (auto request=talk.actor_command()) {
+                action=*request;
+                Check(body.Request(action),"Missing actor command");
+                commands.insert(action);
+            }
+            if (!body.Advance()) throw std::runtime_error("Actor update failed: "+body.error());
+            talk.SetActorField50(int(body.source_field50()));
+            talk.Step(buttons,true,body.command_ready(),&font,false,{},&rng);
+            previous=buttons;
+            if (!talk.error().empty()) throw std::runtime_error(talk.error());
+            if (message!=talk.message_pc()) {
+                message=talk.message_pc();
+                suffix.Message(talk,message);
+                if (message) messages.insert(message);
+            }
+            if (timeout) {
+                Check(elapsed<5400 && talk.answer_ticks()==elapsed+1 &&
+                      talk.answer_closing()==(elapsed+1==5400) && talk.last_answer()==prior_answer,
+                      "SELECT timeout changed the answer or closed at the wrong update");
+                if (talk.answer_closing()) answer.reset();
+            } else if (buttons==0x2000) {
+                Check(answer && talk.answer_closing() && talk.last_answer()==int(*answer),
+                      "SELECT did not consume the chosen label");
+                answer.reset();
+            }
+        }
+        Check(attempts && !answer && played.size()>=prefix.size(),"The requested branch was never reached");
+        auto recovery=talk.TakeContactRecovery();
+        Check(!talk.ordinary_active() && unsigned(talk.ordinary_source_return())+
+              unsigned(talk.ordinary_rejected())+unsigned(recovery.has_value())==1 &&
+              recovery.value_or(0)==expected_recovery,
+              "The VM stopped without the expected return, refusal or protected transfer");
+        CheckHistory(reference,talk,plan.root);
+        suffix.Finish(talk);
+        counts.messages.insert(messages.begin(),messages.end());
+        counts.commands.insert(commands.begin(),commands.end());
+        counts.targets.insert(targets.begin(),targets.end());
+        counts.retry_steps+=attempts-1;
+        if (suffix.robo && suffix.committed) {
+            const auto speech=talk_sweep::ReadSpeech(talk);
+            if (speech.nil || speech.suffix!=speech.pool.at(0)) {
+                auto& slot=speech.nil ? counts.from_nil : suffix.choice==2 ? counts.from_editor : counts.from_preset;
+                if (!slot) {
+                    RepeatSuffix(talk,body,font,rng,rank);
+                    ++slot;
+                }
+            }
+        }
+        if (recovery) {
+            gameplay::RoomConversationFlow flow;
+            Check(flow.BeginNamedContact(2,0),"Missing Usagi room conversation");
+            flow.Play(plan.root);
+            flow.UnwindContact();
+            Check(!flow.snapshot().running && !flow.snapshot().completed &&
+                  !flow.snapshot().boundary_pc && flow.BeginNamedContact(2,0) &&
+                  flow.snapshot().serial==2,"The recovery was misreported or blocked another conversation");
+            Check(!dictionary.empty() && talk.message_pc()==0x3eb93 &&
+                  gameplay::EncodeKscSaveGraph(talk.vocabulary().DictionarySaveTable().children.at(0))==dictionary &&
+                  !talk.TakeContactRecovery() && talk.BeginNamedContact(),
+                  "Usagi's missing word wrote a field, played a farewell or blocked the next contact");
+            talk.Step(0,true,true,&font,false,{},&rng);
+            Check(talk.error().empty() && talk.random_requested()==reference.CandidateCount() &&
+                  talk_sweep::Observe(talk).kind==Kind::roster,"The next contact did not reach the roster");
+            ++counts.recovered;
+            counts.recovered_sites.insert(*recovery);
+        }
+        else if (talk.ordinary_rejected()) ++counts.refused;
+        else if (attempts>1) ++counts.retried;
+        else ++counts.direct;
+        plan.Record(played,counts);
+    } catch (const std::exception& error) {
+        if (++counts.errors>24) return;
+        const auto at=talk_sweep::Observe(talk);
+        std::cerr<<"roster_failure actor="<<actor<<" rank="<<rank<<" topic="<<std::hex<<plan.root
+                 <<" resume="<<at.resume<<" owner="<<at.topic<<" message="<<talk.message_pc()
+                 <<std::dec<<" command="<<action<<" attempts="<<attempts<<" path=";
+        for (const auto& step:played) {
+            const auto& site=step.site->first;
+            std::cerr<<std::hex<<site.p.resume<<std::dec<<'.'<<step.value<<'/'<<site.bound<<',';
+        }
+        std::cerr<<" reason="<<error.what()<<'\n';
+    }
+}
+
+void Verify(const recovered::PackageView& font,unsigned actor,const Talk& base,const Actor& body,
+            const gameplay::RoomFallbackList& roster,std::string_view suffix) {
+    unsigned first=0,limit=roster.CandidateCount();
+    if (!suffix.empty()) {
+        Check(suffix.front()==':' && suffix.size()>1 && suffix.size()<=5 &&
+              suffix.find_first_not_of("0123456789",1)==suffix.npos,"Expected :rank");
+        first=unsigned(std::stoul(std::string(suffix.substr(1))));
+        Check(first<limit,"Rank outside this actor's ordinary roster");
+        limit=first+1;
+    }
+    Counts counts;
+    std::set<unsigned> roots;
+    for (unsigned rank=first;rank<limit;++rank) {
+        auto source=roster;
+        Plan plan{source.Consume(rank)};
+        Check(roots.insert(plan.root).second,"Duplicate fallback root");
+        for (std::size_t i=0;i<plan.paths.size();++i) {
+            const auto prefix=plan.paths[i]; // Discovering siblings can reallocate the queue.
+            Trial(font,actor,rank,base,body,roster,plan,prefix,counts);
+        }
+        plan.Count(counts);
+    }
+    // Per-script counts include sites that this profile may never expose.
+    // The numerator counts only exercised, completed edges in the original root.
+    constexpr unsigned original[][4][2]{
+        {{1201,2426},{14,139},{120,592},{28,84}},
+        {{532,1228},{219,820},{749,5970},{0,0}},
+        {{512,1119},{167,565},{256,1428},{0,0}},
+        {{377,808},{63,333},{8,52},{0,0}},
+        {{466,978},{84,383},{131,782},{0,0}},
+    };
+    constexpr const char* names[]{"ask","random","phrase","call"};
+    std::cout<<"roster_sweep actor="<<actor<<" first="<<first<<" roots="<<roots.size()<<" paths="<<counts.trials
+             <<" direct="<<counts.direct<<" retry="<<counts.retried<<" retry_steps="<<counts.retry_steps
+             <<" refused="<<counts.refused<<" recovered="<<counts.recovered
+             <<" handlers="<<counts.recovered_sites.size()
+             <<" suffix_nil="<<counts.from_nil<<" suffix_preset="<<counts.from_preset
+             <<" suffix_editor="<<counts.from_editor<<" menus="<<counts.menus<<" labels="<<counts.labels
+             <<" timeout="<<counts.timeouts<<" submitted="<<counts.submissions<<" cancelled="<<counts.cancellations
+             <<" draws="<<counts.draws<<" lookups="<<counts.lookups<<" sampled_out="<<counts.sampled_out
+             <<" targets="<<counts.targets.size()<<" messages="<<counts.messages.size()
+             <<" commands="<<counts.commands.size()<<" planned="<<counts.planned<<" unstarted="<<counts.unstarted
+             <<" unreached="<<counts.unreached<<" errors="<<counts.errors;
+    for (unsigned k=0;k<4;++k) {
+        std::cout<<' '<<names[k]<<"_sites="<<counts.sites[k].size()<<'/'<<original[actor][k][0]
+                 <<' '<<names[k]<<"_edges="<<counts.choices[k].size()<<'/'<<original[actor][k][1];
+    }
+    std::cout<<std::endl;
+    Check(counts.planned==counts.unreached+counts.labels+counts.timeouts+counts.submissions+
+                          counts.cancellations+counts.draws+counts.lookups &&
+          counts.unstarted<=counts.unreached,"Inconsistent observed branch accounting");
+    Check(!counts.errors && !counts.unreached && counts.timeouts==counts.menus &&
+          counts.trials==counts.direct+counts.retried+counts.refused+counts.recovered,
+          "Unresolved ordinary conversation branches");
+    for (unsigned k=0;k<4;++k)
+        Check(counts.sites[k].size()<=original[actor][k][0] && counts.choices[k].size()<=original[actor][k][1],
+              "Observed direct sites exceed the original procedure table");
+    if (actor==1 && (suffix.empty() || first==14))
+        Check(counts.from_nil && counts.from_preset && counts.from_editor,
+              "Incomplete repeat coverage of Robo's speech options");
+    if (actor==2 && (suffix.empty() || first==153))
+        Check(counts.recovered_sites==std::set<unsigned>{0x3ebd6,0x3ec84},
+              "Both first writes after the Usagi timeout must hit the protected transfer");
+    if (suffix.empty()) Check(counts.menus && counts.labels && counts.draws && counts.messages.size() &&
+                              counts.commands.size(),"Empty branch evidence");
+}
+} // namespace roster_sweep

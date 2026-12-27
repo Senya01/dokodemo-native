@@ -1739,7 +1739,7 @@ FIRST_ROSTER = (
 # Trials, retries, answers and non-first answers per policy.
 ALTERNATE_ROSTER = (
     ((3717, 20, 5598, 3487), (3655, 14, 5502, 3396)),
-    ((1803, 36, 2934, 1776), (1794, 31, 2899, 1762)),
+    ((1808, 36, 2955, 1788), (1805, 31, 2950, 1797)),
     ((3323, 0, 29143, 6251), (3321, 0, 29139, 6248)),
     ((1345, 2, 1916, 1100), (1347, 4, 1920, 1103)),
     ((1480, 36, 2187, 1238), (1468, 24, 2149, 1222)),
@@ -1748,12 +1748,60 @@ ALTERNATE_ROSTER = (
 # Calendar callbacks and penultimate returns, then trials, original refusals,
 # answers and non-first answers. Calendar refusals never retry the ordinary list.
 CALENDAR_ROSTER = (
-    (141, 21, (657, 6, 1610, 1058), (725, 5, 1948, 1337)),
+    (141, 21, (652, 6, 1605, 1053), (720, 5, 1943, 1332)),
     (113, 20, (404, 0, 801, 441), (404, 0, 801, 441)),
     (124, 24, (499, 1, 1119, 613), (499, 1, 1119, 613)),
     (135, 33, (366, 0, 578, 323), (366, 0, 578, 323)),
     (113, 25, (330, 0, 602, 327), (330, 0, 602, 327)),
 )
+
+
+# Counts refer to distinct observed menus and replayed contacts. Direct script
+# instructions have separate denominators. A helper can serve several callers.
+# Per row: trials, retried, recovered, menus, labels, editors, sampled draws,
+# lookups, omitted draws, child targets, messages and actor commands.
+SWEEP_COUNTS = (
+    (54647, 170, 0, 7548, 26257, 958, 29724, 7593, 77728, 9, 4169, 47),
+    (27819, 144, 0, 2712, 8541, 330, 20664, 3683, 60549, 3, 3255, 45),
+    (19686, 0, 2, 2093, 7589, 340, 12266, 3095, 24007, 0, 2785, 59),
+    (19534, 14, 0, 1423, 4720, 203, 14427, 4008, 16888, 0, 4664, 43),
+    (24587, 387, 0, 1179, 3498, 198, 18489, 5907, 28279, 0, 4314, 53),
+)
+# ASK, random draw, phrase array, dynamic call. Each tuple records reached
+# sites, total direct sites, reached alternatives and total direct alternatives.
+SWEEP_DIRECT = (
+    ((635, 1201, 1288, 2426), (9, 14, 101, 139), (66, 120, 329, 592), (14, 28, 42, 84)),
+    ((340, 532, 778, 1228), (165, 219, 638, 820), (470, 749, 3768, 5970), (0, 0, 0, 0)),
+    ((348, 512, 775, 1119), (123, 167, 382, 565), (162, 256, 873, 1428), (0, 0, 0, 0)),
+    ((322, 377, 692, 808), (59, 63, 302, 333), (6, 8, 36, 52), (0, 0, 0, 0)),
+    ((415, 466, 874, 978), (77, 84, 354, 383), (97, 131, 579, 782), (0, 0, 0, 0)),
+)
+
+
+def sweep_measurements(name, output):
+    match = re.fullmatch(r"game-([a-z]+)-roster-sweep", name)
+    require(match and match[1] in TALK_ACTORS, f"Unknown sweep {name}")
+    actor = TALK_ACTORS.index(match[1])
+    paths, retry, recovered, menus, labels, editors, draws, lookups, skipped, targets, messages, commands = (
+        SWEEP_COUNTS[actor])
+    suffix = int(actor == 1)
+    result = dict(roots=FIRST_ROSTER[actor][0], paths=paths, direct=paths - retry - recovered,
+                  retry=retry, retry_steps=retry, refused=0, recovered=recovered, handlers=recovered,
+                  suffix_nil=suffix, suffix_preset=suffix, suffix_editor=suffix,
+                  menus=menus, labels=labels, timeout=menus, submitted=editors, cancelled=editors,
+                  draws=draws, lookups=lookups, sampled_out=skipped, targets=targets,
+                  messages=messages, commands=commands, planned=labels + menus + 2 * editors + draws + lookups,
+                  unstarted=0, unreached=0, errors=0)
+    expected = [f"roster_sweep actor={actor} first=0", *(f"{k}={v}" for k, v in result.items())]
+    for key, counts in zip(("ask", "random", "phrase", "call"), SWEEP_DIRECT[actor]):
+        for kind, reached, total in (("sites", *counts[:2]), ("edges", *counts[2:])):
+            metric = f"{key}_{kind}"
+            expected.append(f"{metric}={reached}/{total}")
+            result[metric] = reached
+            result[metric + "_total"] = total
+    rows = [s for s in output.splitlines() if s.startswith(("roster_sweep", "roster_failure"))]
+    require(rows == [" ".join(expected)], f"Missing or incomplete conversation sweep in {name}")
+    return result
 
 
 def first_roster(lines, actor):
@@ -2418,6 +2466,8 @@ def measurements(name, output):
         return {"music_groups": 4, "music_choices": 84, "room_bank": int(banks[1]), "next_bank": int(banks[2]),
                 "rearmed_bank": int(banks[3]), "deadline_seconds": 600, "retry_seconds": 180,
                 "fade_out_ticks": 53, "fade_in_ticks": 27, "tail_frames": 77988, "music_queues": 11}
+    if name.endswith("-roster-sweep"):
+        return sweep_measurements(name, output)
     if name.endswith("-vm-branches"):
         return vm_branch_measurements(name, output)
     if name.endswith("-vm-situations"):

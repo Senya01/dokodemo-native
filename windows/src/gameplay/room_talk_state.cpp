@@ -1101,7 +1101,12 @@ std::optional<bool> RoomTalkState::TakeScheduledReturn() {
     return std::exchange(scheduled_count_contact_,std::nullopt);
 }
 
+std::optional<unsigned> RoomTalkState::TakeContactRecovery() {
+    return std::exchange(contact_recovery_,std::nullopt);
+}
+
 void RoomTalkState::StartTopic(unsigned pc) {
+    contact_recovery_.reset();
     guest_follow_up_=false;
     topic_success_mask_=0;
     phase_=Phase::running; pc_=pc;
@@ -1114,6 +1119,10 @@ void RoomTalkState::StartTopic(unsigned pc) {
 
 void RoomTalkState::ReleaseOrdinaryFrontier() {
     if (!ordinary_ || phase_ != Phase::frontier) return;
+    DropOrdinaryFrames();
+}
+
+void RoomTalkState::DropOrdinaryFrames() {
     guest_follow_up_=false;
     topic_success_mask_=0;
     if(outing_inventory_) {
@@ -1882,6 +1891,7 @@ RoomTalkState::Value RoomTalkState::Dereference(Value v) const {
     if(v.kind==Kind::element) return v.cells->at(v.data);
     if(v.kind==Kind::global_element) return global_arrays_.at(v.data).at(v.depth);
     if(v.kind==Kind::teach_field) return teaching_.at(v.data);
+    if(v.kind==Kind::global_ref && v.data==0x17 && suffix_nil_) return {};
     if(v.kind==Kind::global_ref && (v.data==21 || v.data==22 || v.data==23))
         return {Kind::string,0,v.data==21?nickname_:v.data==22?player_:suffix_};
     throw std::runtime_error("Unknown cold KSC reference");
@@ -2056,12 +2066,19 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
     else if(ordinary_ && ref.kind==Kind::global_ref && ref.data==0x17 &&
             ((robo_greeting_ && (pc_==0x56bd3 || pc_==0x56a4c || pc_==0x56a08)) ||
              (actor_number_==0 && (pc_==0x74823 || pc_==0x74975 || pc_==0x74b8c)))) {
-        Require(value.kind==Kind::string,"Invalid conversation speech suffix");
+        // A timeout at 56B87 leaves L1 untouched. If a first proposal was
+        // never chosen, 56C81 passes NIL and 51 moves the tag verbatim
+        // (BOOT 6EBB8..6EBE4). It compares unequal to pool[0] next time.
+        const bool nil=value.kind==Kind::nil &&
+            ((robo_greeting_ && pc_==0x56a4c) || (actor_number_==0 && pc_==0x74975));
+        Require(value.kind==Kind::string || nil,"Invalid conversation speech suffix");
+        suffix_nil_=nil;
         suffix_=std::move(value.text);
     }
     else if(((scheduled_room_event_==4 && pc_==0x7c9e9) ||
              (scheduled_room_event_==5 && pc_==0x7cbe9)) && ref.kind==Kind::global_ref && ref.data==0x17) {
         Require(value.kind==Kind::string && value.text==pool_.at(0),"Unexpected scheduled speech suffix");
+        suffix_nil_=false;
         suffix_=std::move(value.text);
     }
     else if(ref.kind==Kind::constant_ref && unsigned(ref.data)==contact_scripts[actor_number_].slot)
@@ -2521,6 +2538,25 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         phase_=Phase::random; return;
     }
     if(target==lesson.trait_record) {
+        // USAGI 3EA85 can time out before 9402 fills local 2. Selecting
+        // either trait at the next question then calls A7D5 with NIL. F4
+        // at 18C2 raises script error 4 before the first field write.
+        // G1 (67E10) uses 1C to unwind to the room's 67E0B handler.
+        if(actor_number_==2 && ordinary_ && target==0xa7d5 && indirect_topic_==0x3ea2a &&
+           argc==3 && args[0].kind==Kind::nil && (pc_==0x3ebd6 || pc_==0x3ec84)) {
+            Require(locals_.size()==6 && locals_[1].kind==Kind::integer && locals_[1].data==0 &&
+                    locals_[2].kind==Kind::nil && locals_[4].kind==Kind::integer &&
+                    locals_[4].data==(pc_==0x3ebd6?1:2) && args[1].kind==Kind::integer &&
+                    args[1].data==7 && args[2].kind==Kind::truth && args[2].data &&
+                    !callers_.empty() && callers_.back().resume==0x2696 && blocks_.empty() &&
+                    !queued_root_ && !scheduled_room_event_ && !exchange_inventory_,
+                    "Unexpected Usagi trait recovery state");
+            contact_recovery_=pc_;
+            DropOrdinaryFrames();
+            result_={};
+            delay_=script_deadline_=0;
+            return;
+        }
         Require(argc==3 && args[0].kind==Kind::integer && args[1].kind==Kind::integer && args[2].kind==Kind::truth,
                 "Invalid answer to word trait");
         vocabulary_.RecordTrait(args[0].data,args[1].data,args[2].data!=0);
@@ -2574,7 +2610,10 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
             const bool question=reply || (friends_introduction_ &&
                 (pc_==intro.subject+0x14 || pc_==intro.editor+0x15f || pc_==intro.editor+0x81d));
             const bool visitor=introduction_phase_==IntroductionPhase::identity && pc_==intro.EnterName()+0x19;
-            const bool suffix=actor_number_==0 && ordinary_ && pc_==0x74784 && args[2].data==1;
+            const bool suffix=ordinary_ && args[2].data==1 &&
+                ((actor_number_==0 && pc_==0x74784) ||
+                 (robo_greeting_ && pc_==0x56acd && args[0].kind==Kind::frame_ref &&
+                  args[0].data==0 && args[0].depth==callers_.size()));
             const bool phone=(friends_introduction_ || guest_follow_up_) &&
                 pc_==intro.PhoneEditor()+0x24 && args[2].data==3;
             // ROBO 49E0 option 7 edits the suffix in local pair 3.
@@ -3510,6 +3549,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if(op==0x94 && gift_roulette_ && id==friends.GiftSignal() && site==friends.GiftWait()+7)
                 stack_.push_back(friends_cells_.at(id));
             else if(op==0x94 && id==friends.state && exchange_inventory_) stack_.push_back(friends_cells_.at(id));
+            // 94 reads the current G17 value. Only 95 yields its address.
+            else if(op==0x94 && id==0x17) stack_.push_back(Dereference({Kind::global_ref,id}));
             else if(op==0x94 && unsigned(id)==flags+12) stack_.push_back({Kind::integer,int(outing_enabled_)});
             else stack_.push_back({Kind::global_ref,id});
             break;

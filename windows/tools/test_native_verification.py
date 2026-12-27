@@ -2396,22 +2396,43 @@ class DialogueTests(unittest.TestCase):
                             ("direct 1052, after retry 5", "direct 1057, after retry 0"),
                             ("answers 1157", "answers 0"), ("non-first 0", "non-first 1"))
 
+    def test_sweep_distinguishes_direct_returns_from_protected_recovery(self):
+        name = "game-usagi-roster-sweep"
+        log = ("roster_sweep actor=2 first=0 roots=490 paths=19686 direct=19684 retry=0 retry_steps=0 "
+               "refused=0 recovered=2 handlers=2 suffix_nil=0 suffix_preset=0 suffix_editor=0 menus=2093 "
+               "labels=7589 timeout=2093 submitted=340 cancelled=340 draws=12266 lookups=3095 "
+               "sampled_out=24007 targets=0 messages=2785 commands=59 planned=25723 unstarted=0 "
+               "unreached=0 errors=0 ask_sites=348/512 ask_edges=775/1119 random_sites=123/167 "
+               "random_edges=382/565 phrase_sites=162/256 phrase_edges=873/1428 call_sites=0/0 call_edges=0/0")
+        counts = measurements(name, log)
+        self.assertEqual((counts["direct"], counts["recovered"], counts["ask_sites"],
+                          counts["ask_sites_total"]), (19684, 2, 348, 512))
+        self.reject_changes(name, log, ("direct=19684", "direct=19686"), ("handlers=2", "handlers=1"),
+                            ("first=0", "first=1"), ("suffix_nil=0", "suffix_nil=1"), ("490", "489"),
+                            ("timeout=2093", "timeout=2092"), ("submitted=340", "submitted=339"),
+                            ("unreached=0", "unreached=1"), ("348/512", "348/348"),
+                            ("sampled_out=24007", "sampled_out=0"), ("planned=25723", "planned=25722"),
+                            ("382/565", "565/565"), ("errors=0", "errors=1"), (log, log + "\nroster_failure"))
+        for other in ("game-robo-roster-sweep", "game-unknown-roster-sweep"):
+            with self.assertRaises(ValueError):
+                measurements(other, log)
+
     def test_alternate_answers_bind_both_policies_to_their_own_actor(self):
         name = "game-robo-answers"
-        zero = ("Actor 1 zero, entries 512, trials 1803, direct 1767, after retry 36, "
-                "refusals 0, answers 2934, non-first 1776")
-        seeded = ("Actor 1 seeded, entries 512, trials 1794, direct 1763, after retry 31, "
-                  "refusals 0, answers 2899, non-first 1762")
+        zero = ("Actor 1 zero, entries 512, trials 1808, direct 1772, after retry 36, "
+                "refusals 0, answers 2955, non-first 1788")
+        seeded = ("Actor 1 seeded, entries 512, trials 1805, direct 1774, after retry 31, "
+                  "refusals 0, answers 2950, non-first 1797")
         log = zero + "\n" + seeded
-        self.assertEqual(measurements(name, log), {"paths": 3597, "direct": 3530, "retries": 67, "declined": 0,
-                                                   "answers": 5833, "non_first": 3538})
+        self.assertEqual(measurements(name, log), {"paths": 3613, "direct": 3546, "retries": 67, "declined": 0,
+                                                   "answers": 5905, "non_first": 3585})
         for other in ("game-inu-answers", "game-robo-catalog", "game-robo-invitation-answers"):
             with self.assertRaises(ValueError):
                 measurements(other, log)
         self.reject_changes(name, log, ("Actor 1 seeded", "Actor 3 seeded"), ("entries 512", "entries 511"),
-                            ("trials 1803, direct 1767", "trials 549, direct 513"),
+                            ("trials 1808, direct 1772", "trials 549, direct 513"),
                             ("after retry 36, refusals 0", "after retry 35, refusals 1"),
-                            ("answers 2934", "answers 0"), ("non-first 1762", "non-first 1"),
+                            ("answers 2955", "answers 0"), ("non-first 1797", "non-first 1"),
                             (zero, seeded), (zero, seeded.replace("seeded", "zero")), (seeded, ""),
                             (zero, "Actor 1 zero, entries 512, trials 0, direct 0, after retry 0, "
                                    "refusals 0, answers 0, non-first 0"))
@@ -2437,18 +2458,18 @@ class DialogueTests(unittest.TestCase):
     def test_calendar_keeps_toros_original_refusals_and_both_suffix_routes(self):
         name = "game-toro-catalog"
         log = ("Stay calendar checks 4864, penultimate callback returns 21\n"
-               "Actor 0 zero, entries 141, trials 657, direct 651, after retry 0, "
-               "refusals 6, answers 1610, non-first 1058\n"
+               "Actor 0 zero, entries 141, trials 652, direct 646, after retry 0, "
+               "refusals 6, answers 1605, non-first 1053\n"
                "Suffix outputs 3, cancelled 20, retry menus 120, split words 0\n"
-               "Actor 0 seeded, entries 141, trials 725, direct 720, after retry 0, "
-               "refusals 5, answers 1948, non-first 1337\n"
+               "Actor 0 seeded, entries 141, trials 720, direct 715, after retry 0, "
+               "refusals 5, answers 1943, non-first 1332\n"
                "Suffix outputs 4, cancelled 0, retry menus 180, split words 4")
         actual = measurements(name, log)
         self.assertEqual((actual["paths"], actual["direct"], actual["retries"], actual["declined"]),
-                         (1382, 1371, 0, 11))
+                         (1372, 1361, 0, 11))
         self.reject_changes(name, log, ("after retry 0, refusals 6", "after retry 6, refusals 0"),
-                            ("trials 725, direct 720", "trials 146, direct 141"), ("cancelled 20", "cancelled 0"),
-                            ("split words 4", "split words 0"), ("answers 1948", "answers 0"))
+                            ("trials 720, direct 715", "trials 146, direct 141"), ("cancelled 20", "cancelled 0"),
+                            ("split words 4", "split words 0"), ("answers 1943", "answers 0"))
 
     def test_invitation_paths_require_all_eight_draws_and_actor_specific_totals(self):
         actors = ("toro", "robo", "usagi", "inu", "kaeru")

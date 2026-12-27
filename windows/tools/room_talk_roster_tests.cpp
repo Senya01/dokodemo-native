@@ -1,4 +1,6 @@
 #include "room_arrival_checks.h"
+#include "room_talk_sweep.h"
+#include "gameplay/room_conversation_flow.h"
 #include "gameplay/room_solar_time.h"
 #include "room_solar_limits.h"
 #include "gameplay/room_talk_state.h"
@@ -18,6 +20,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -69,8 +72,8 @@ struct Paths {
         if (draws!=Draws::first &&
             (!quiz || std::count_if(previous.begin(),previous.end(),[](unsigned n){return n!=0;})<3)) {
             for (unsigned alt=1;alt<choices;++alt) {
-                // NEKO 74935 goes back to the same five options. Traverse
-                // that edge once per path, then exercise both ways out.
+                // NEKO 74935 and ROBO 56C62 repeat the preceding offer.
+                // Traverse that edge once, then exercise both ways out.
                 if (repeated_suffix && alt==1) continue;
                 Check(pending.size()<4096,"Unexpected branch count for one fallback entry");
                 auto path=previous;
@@ -82,6 +85,132 @@ struct Paths {
     }
 };
 
+// Both roots compare the current G17 with pool[0] before offering a suffix.
+// Check the prompt and the actual inserted word, including the branch that
+// repeats the offer after the player asks to try again.
+struct SuffixProbe {
+    using Talk=gameplay::RoomTalkState;
+    enum Stage { idle, opening, offer, editor, confirm, done } stage=idle;
+    bool robo{},changed{},preview{},committed{},spoken{},cancelled{},cancel_reply{},declined{},decline_reply{};
+    unsigned offers{},choice{};
+    std::string original,proposal,candidate,expected,first,second;
+
+    SuffixProbe(const Talk& talk,unsigned species,unsigned root) {
+        robo=species==1 && root==0x56c87;
+        if (!robo && !(species==0 && root==0x74a19)) return;
+        const auto speech=talk_sweep::ReadSpeech(talk);
+        original=expected=speech.suffix;
+        changed=speech.nil || original!=speech.pool.at(0);
+        stage=opening;
+    }
+
+    void Draw(const Talk& talk,unsigned pick) {
+        if (!robo) return;
+        const auto pc=talk_sweep::Observe(talk).resume;
+        const auto speech=talk_sweep::ReadSpeech(talk);
+        if (pc==0x56aec) {
+            constexpr unsigned presets[]{0xdd43,0xdd4a,0xdd53,0xdd5c,0xdd65,0xdd6e};
+            Check(stage==offer && pick<std::size(presets),"Unexpected Robo suffix draw");
+            proposal=speech.pool.at(presets[pick]);
+        } else if (pc==0x56a3b || pc==0x56a44) {
+            const auto list=pc==0x56a3b ? 0x24c8u : 0x24e6u;
+            (pc==0x56a3b ? first : second)=speech.pool.at(speech.phrases.at(list).at(pick));
+        }
+    }
+
+    void Answer(const Talk& talk,unsigned value) {
+        if (stage==idle) return;
+        const auto pc=talk_sweep::Observe(talk).resume;
+        const auto speech=talk_sweep::ReadSpeech(talk);
+        const auto& labels=talk.answer_options();
+        Check(speech.suffix==original,"A suffix changed before confirmation");
+        if (stage==opening) {
+            const auto entry=robo ? (changed?0x56d6cu:0x56d13u) : (changed?0x74b20u:0x74a84u);
+            Check(pc==entry && labels.size()==(changed && !robo ? 3u : 2u),
+                  "The opening suffix question did not match the starting G17");
+            if (changed && (robo ? value!=1 : value==3)) expected=speech.pool.at(0);
+            stage=(changed ? (!robo && value==2) : value!=1) ? offer : done;
+        } else if (stage==offer) {
+            ++offers;
+            preview=false;
+            choice=value;
+            if (robo) {
+                Check(pc==0x56b8a && labels.size()==2 && !proposal.empty() &&
+                      labels[0]==proposal && labels[1]==speech.pool.at(0xdd73),
+                      "Robo did not offer the selected preset and custom entry");
+                proposal.clear();
+            } else {
+                constexpr unsigned presets[]{0xfd2a,0xfd2f,0xfd38,0,0xfd3f};
+                Check(pc==0x747d9 && labels.size()==std::size(presets),"Wrong Toro suffix menu");
+                for (unsigned i=0;i<std::size(presets);++i)
+                    Check(labels[i]==speech.pool.at(presets[i]),"Unexpected Toro suffix option");
+            }
+            if (!robo && value==4) { expected=speech.pool.at(0); stage=done; }
+            else if (value==(robo ? 2u : 5u)) stage=editor;
+            else {
+                // A zero result skips the assignment in the source switch.
+                if (value) candidate=labels.at(value-1);
+                stage=confirm;
+            }
+        } else {
+            Check(stage==confirm && pc==(robo ? 0x56c59u : 0x7492cu) && labels.size()==3 && preview,
+                  "Missing suffix preview or confirmation");
+            stage=value==2 ? offer : done;
+            declined=value==3;
+            if (!value || value==1) { committed=true; expected=candidate; }
+        }
+    }
+
+    void Entry(std::string_view word) {
+        if (stage==idle) return;
+        Check(stage==editor,"Unexpected suffix editor");
+        candidate=word;
+        cancelled=word.empty();
+        stage=cancelled ? done : confirm;
+    }
+
+    void Message(const Talk& talk,unsigned site) {
+        if (stage==idle) return;
+        const auto text=talk.text();
+        if (!robo && site==0x74895) {
+            Check(cancelled && choice==5 && text.substr(19,original.size())==original,
+                  "Invalid Toro custom suffix cancellation");
+            cancel_reply=true;
+        }
+        if (site==(robo ? 0x569e7u : 0x74946u)) {
+            Check(declined,"Unexpected suffix rejection");
+            decline_reply=true;
+        }
+        if (site==(robo ? 0x56c39u : 0x74903u)) {
+            const unsigned start=robo ? 10 : 19;
+            Check(stage==confirm && (candidate.empty() ||
+                  (text.size()==start+candidate.size()+2 && text.substr(start,candidate.size())==candidate)),
+                  "Wrong suffix in the proposed reply");
+            preview=true;
+        }
+        if (site!=(robo ? 0x56a9au : 0x74986u)) return;
+        Check(committed,"An unconfirmed suffix reached the final reply");
+        if (robo)
+            Check(!first.empty() && !second.empty() && text.substr(1,second.size())==second &&
+                  text.substr(4+second.size(),first.size())==first,"Robo lost the two selected reply phrases");
+        const auto start=robo ? 12+first.size()+second.size() : 30;
+        if (!expected.empty())
+            Check(text.size()==start+expected.size()+3 && text.substr(start,expected.size())==expected,
+                  "Wrong suffix in the accepted reply");
+        spoken=true;
+    }
+
+    void Finish(const Talk& talk) const {
+        if (stage==idle) return;
+        // ROBO 56BB6 returns immediately on editor cancellation.
+        Check(stage==done && committed==spoken && declined==decline_reply && (robo || cancelled==cancel_reply),
+              "The suffix dialog skipped a required step");
+        const auto speech=talk_sweep::ReadSpeech(talk);
+        Check(speech.suffix==expected && (!committed || !candidate.empty() || speech.nil),
+              "Wrong G17 value or missing NIL after the suffix dialog");
+    }
+};
+
 void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
              const recovered::PackageView& font,unsigned species,unsigned count,
              unsigned rank,unsigned selected,Paths& paths,Answers prefix,Counts& counts,
@@ -90,8 +219,7 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
     unsigned message=0,lines=0,editors=0,action=0,previous_buttons=0;
     bool first_draw=!paths.catalog,answered=false;
     Answers played;
-    unsigned suffix_questions=0,suffix_choice=0;
-    std::string expected_suffix;
+    SuffixProbe suffix(talk,species,selected);
     const bool split_word=paths.catalog && species==0 && selected==0x86cd6 && paths.draws==Draws::seeded;
     const std::string first_half="A\x82\xc8",second_half="B\x82\xabZ";
     bool first_seen=false;
@@ -121,6 +249,7 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
                 const auto pick=first_draw ? rank :
                     (paths.draws==Draws::seeded && *request ? sample.NextC3234()%*request : 0u);
                 first_draw=false;
+                suffix.Draw(talk,pick);
                 talk.SupplyRandom(pick);
             }
             if (const auto boundary=talk.ordinary_frontier()) {
@@ -130,27 +259,20 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             if (talk.word_entry_requested()) {
                 ++editors;
                 if (paths.catalog && species==1) counts.robo_prompts.insert(selected);
-                if (paths.catalog && species==0 && selected==0x74a19 && paths.draws==Draws::seeded) {
-                    expected_suffix="\x82\xc9";
-                    talk.FinishWordEntry(expected_suffix,expected_suffix);
-                } else talk.FinishWordEntry("","");
+                const std::string_view word=suffix.stage==SuffixProbe::editor && paths.draws==Draws::seeded ?
+                    "\x82\xc9" : "";
+                suffix.Entry(word);
+                talk.FinishWordEntry(word,word);
             }
             unsigned buttons=0;
             if (talk.answer_interactive() && !answered && !previous_buttons) {
-                const bool suffix=paths.catalog && species==0 && selected==0x74a19 && message==0x74903;
                 const auto target=paths.Target(played,prefix,unsigned(talk.answer_options().size()),
-                                               suffix && suffix_questions>0);
+                                               suffix.stage==SuffixProbe::confirm && suffix.offers>1);
                 if (talk.answer_cursor()!=target) buttons=0x40;
                 else {
                     buttons=0x2000;
                     answered=true;
-                    if (suffix) ++suffix_questions;
-                    if (paths.catalog && species==0 && selected==0x74a19 && message==0x747a4) {
-                        Check(talk.answer_options().size()==5,"Suffix menu lost an option");
-                        if (suffix_questions) ++counts.suffix_retries;
-                        suffix_choice=target+1;
-                        expected_suffix=target<3 ? talk.answer_options()[target] : std::string{};
-                    }
+                    suffix.Answer(talk,target+1);
                     played.push_back(target);
                 }
             }
@@ -172,16 +294,7 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             if (talk.message_pc()!=message) {
                 message=talk.message_pc();
                 ++lines;
-                if (paths.catalog && species==0 && selected==0x74a19) {
-                    if (message==0x74895) {
-                        Check(suffix_choice==5 && editors && expected_suffix.empty(),"Bad custom suffix cancellation");
-                        ++counts.suffix_cancels;
-                    } else if (message==0x74986) {
-                        Check(!expected_suffix.empty() && talk.text().find(expected_suffix)!=std::string::npos,
-                              "Accepted suffix missing from Toro's reply");
-                        counts.suffix_outputs.insert(suffix_choice);
-                    }
-                }
+                suffix.Message(talk,message);
                 if (paths.catalog && species==3 && selected==0x5705c && message==0x5726d)
                     Check(talk.text().find("Na\x82\xe8\x82\xf1")!=std::string::npos,"Wrong INU address shown");
                 if (split_word && message==0x86dd6) {
@@ -216,6 +329,10 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
         if (outcome.empty()) {
             Check(played.size()>=prefix.size() && std::equal(prefix.begin(),prefix.end(),played.begin()),
                   "Answer prefix was not reached");
+            suffix.Finish(talk);
+            if (suffix.committed) counts.suffix_outputs.insert(suffix.choice);
+            if (suffix.cancelled) ++counts.suffix_cancels;
+            if (suffix.offers>1) ++counts.suffix_retries;
             if (paths.catalog && species==3 && selected==0x5705c) {
                 Check(played.size()==2,"Missing INU name question");
                 const bool changed=!played.back();
@@ -423,6 +540,7 @@ void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRo
 }
 #include "room_talk_branches_test.inc"
 #include "room_talk_situations_test.inc"
+#include "room_talk_sweep_test.inc"
 } // namespace
 
 void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::PackageView& font,
@@ -471,6 +589,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     gameplay::RoomFallbackList roster;
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");
+    if(mode.substr(0,5)=="sweep") return roster_sweep::Verify(font,species,base,base_actor,roster,mode.substr(5));
     if(mode=="branches") return vm_branches::Verify(dir,font,species,base,base_actor,roster);
     if(mode=="situations") return vm_situations::Verify(dir,font,species,base,base_actor,roster,initialize);
     const bool catalog=mode=="catalog";
@@ -565,6 +684,12 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             Check(totals.suffix_outputs.count(1) && totals.suffix_outputs.count(2) && totals.suffix_outputs.count(3) &&
                   totals.suffix_outputs.count(5)==unsigned(custom) && (totals.suffix_cancels>0)==!custom &&
                   totals.suffix_retries,"Missing preset, custom answer, cancellation or retry");
+        }
+        if (!catalog && species==1 && answers) {
+            const bool custom=draws==Draws::seeded;
+            Check(totals.suffix_outputs.count(1) && totals.suffix_outputs.count(2)==unsigned(custom) &&
+                  (totals.suffix_cancels!=0)==!custom && totals.suffix_retries,
+                  "Missing Robo preset, custom answer, cancellation or retry");
         }
         if (!catalog && draws==Draws::seeded && (species==1 || species==3))
             Check(totals.joined_lines==(species==1?3u:1u),"A joined message path was skipped");

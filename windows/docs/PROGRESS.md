@@ -1573,3 +1573,43 @@ the order of approval, the stop and delivery. A clean process reads
 each saved bag after success or cancellation. The two-player gift
 channel does not include participant names or a portrait. The separate
 GAME67 item viewer is outside this check.
+
+### Alternate paths in the five ordinary conversation lists
+
+The **Sweep** column follows the actual pauses in all 3,118 starting entries. For each
+entry the test starts a clean contact and replays the prefix that reached a choice.
+It tries every observed menu label and a timeout, submits and cancels in each editor,
+and follows calls and draws. Large indirect draws use the first, middle and last
+positions. There are 207,451 untried values in those draws. A single observed choice
+can belong to many larger decision trees.
+
+| Companion | Starts | Replays | Direct returns | After retry | Protected exits |
+|---|---:|---:|---:|---:|---:|
+| Toro | 1,057 | 54,647 | 54,477 | 170 | 0 |
+| Robo | 512 | 27,819 | 27,675 | 144 | 0 |
+| Usagi | 490 | 19,686 | 19,684 | 0 | 2 |
+| Inu | 512 | 19,534 | 19,520 | 14 | 0 |
+| Kaeru | 547 | 24,587 | 24,200 | 387 | 0 |
+| **Total** | **3,118** | **146,273** | **145,556** | **715** | **2** |
+
+All 189,474 planned choices were exercised. The test records the direct instructions
+separately so unseen branches remain visible.
+
+| Kind | Direct sites reached | Alternatives reached |
+|---|---:|---:|
+| Ask | 2,060 / 3,088 | 4,407 / 6,559 |
+| Random draw | 433 / 547 | 1,777 / 2,240 |
+| Phrase | 801 / 1,264 | 5,585 / 8,824 |
+| Dynamic call | 14 / 28 | 42 / 84 |
+
+Toro and Robo now read the value of the current speech ending at the opening
+comparison. Robo can select the preset, edit it, or time out with a nil value,
+then resume the subject on a later visit and choose the default. This changes
+the number of alternate paths for Robo and the calendar branches for Toro.
+
+When Usagi times out before a word choice in `3EA2A`, both subsequent answers
+can reach a protected transfer in the original script. Windows unwinds this contact
+at `3EBD6` or `3EC84`. The test checks the entire serialized word table and the
+start of the next conversation. The two paths exclude an ordinary farewell.
+This handles these two call sites only. Other selections, dates and previous
+vocabulary can reach different instructions.
