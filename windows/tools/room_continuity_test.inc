@@ -25,13 +25,25 @@ struct ContinuousRoom : ResumeDayRoom {
         const auto activity=room.activity_snapshot().serial;
         const auto next=room.conversation_snapshot().serial+1;
         if (lesson) OpenMenu();
+        const auto confirmations=[&] {
+            unsigned hits=0;
+            for(const auto& cue:room.requested_effects()) {
+                if(cue.bank!=5 || cue.group || cue.sequence!=4 || !cue.scaled) continue;
+                Require(cue.volume==128,"Wrong ordinary confirmation volume");
+                ++hits;
+            }
+            return hits;
+        };
         Step();
         Step(0x2000);
+        Require(!confirmations(),"Circle sounded before room admission");
         unsigned replies=0,messages=0,last_pc=0,editors=0,topic=0;
         bool answered=false,shown=false;
         for (unsigned i=0;i<12000;++i) {
             Step();
             const auto state=room.conversation_snapshot();
+            if(!i && !sleeping)
+                Require(confirmations()==(lesson?0u:1u),"Incorrect confirmation at ordinary contact admission");
             if (state.boundary_pc) {
                 std::cerr << "Contact " << next << " boundary " << std::hex << state.boundary_pc
                           << " topic " << state.topic_pc << " child " << state.indirect_topic

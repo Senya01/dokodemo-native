@@ -1105,6 +1105,9 @@ def audio_frame_measurements(output):
         "Audio delivery controlled_overlap ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 1",
         "Audio ending levels 5 ramps 4 muted 1 fade_lead 40 staff 5 frames 9416482 loops 0",
     ]
+    contact = [line for line in output.splitlines() if line.startswith("Contact Circle ")]
+    require(contact == ["Contact Circle serial 1 delay 1 confirms 1 gain 96 music_queues 9"],
+            "Missing or duplicate confirmation, changed music or wrong admission frame")
     motion = [
         "Motion ASC 309 step 8 key 0/3/0 volume 70 queued 1",
         "Motion ASC 309 step 30 key 0/1/11 volume 80 queued 0",
@@ -1131,6 +1134,7 @@ def audio_frame_measurements(output):
             "closing_levels": 5, "closing_ramps": 4, "closing_muted": 1, "fade_lead": 40,
             "staff_tracks": 5, "staff_frames": 9416482, "staff_loops": 0,
             "delivery_music_overlaps": 5, "delivery_frames": 50416, "delivery_tail": 1192,
+            "contact_confirms": 1, "contact_delay": 1, "contact_gain": 96,
             "motion_cues": 5, "motion_silent": 4, "motion_voices": 1, "motion_bgm_queues": 1,
             "editor_voices": int(bank[2]), "room_voices": int(bank[3]), "silent_keys": int(bank[4])}
 

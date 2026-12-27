@@ -1734,6 +1734,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             if (started && conversation.BeginNamedContact(profile->actor,argument)) {
                 if (pending_input==RoomInputEvent::friends_action)
                     DepartureEvent("friends-choice", {{"result",last_menu_result},{"argument",int(argument)}});
+                // The four companion scripts play GAME73(0,4,128) when
+                // accepting an ordinary call. Menu actions have their own SE.
+                if (!argument) effects.push_back({5,0,4,128,true});
                 input_gate.RequestAction();
                 UpdateNamedConversation(minute,period,*rng);
             } else {
@@ -1806,6 +1809,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 if (pending_input == RoomInputEvent::friends_action)
                     DepartureEvent("friends-choice", {{"result", last_menu_result},{"argument",int(argument)}});
                 if (activity.BeginOrdinary()) {
+                    if (!argument) effects.push_back({5,0,4,128,true}); // 8D507
                     input_gate.RequestAction(); // 8DA44 -> 8D4CC(2,0)
                     UpdateConversation(minute, period, *rng);
                 } else {

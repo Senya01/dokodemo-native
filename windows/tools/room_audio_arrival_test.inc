@@ -28,6 +28,7 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
         slots.push_back({1, Time(512), Time(512) + Due(note.samples.size(), note.rate)});
     }
     unsigned editor = 0, room_voices = 0, silent_keys = 0, invite = 0, confirms = 0, bag_cues = 0;
+    unsigned contact_press = 0, contact_at = 0, contact_confirms = 0, contact_gain = 0;
     const auto frame = [&](unsigned buttons = 0, std::initializer_list<unsigned> bag_input = {}) {
         const bool entering = !title.title_complete();
         const bool was_bag = boot.RoomBag().visible;
@@ -77,7 +78,7 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
             if (!note) {
                 check(cue.scaled, "Missing menu note");
                 ++silent_keys;
-                return;
+                return 0u;
             }
             std::size_t index = 0;
             while (index < slots.size() && slots[index].until > now) ++index;
@@ -94,6 +95,7 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
             TitleEffectTests::CheckPcm(*note, {queue.clip, false}, gain);
             if (room) ++room_voices;
             else ++editor;
+            return gain;
         };
         const unsigned mask = boot.RequestedEffects();
         check(!(mask & ~0xff0u) && (!room || !mask), "Unexpected profile effect");
@@ -116,11 +118,17 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
             else expect(bag_input);
         }
         for (const auto& cue : cues) {
-            if (cue.scaled && cue.bank == 5 && !cue.group && cue.sequence == 4) {
+            const auto gain = submitted(cue);
+            if (contact_press && cue.bank == 5 && !cue.group && cue.sequence == 4) {
+                check(cue.scaled && cue.volume == 128 && gain == 96 && display == contact_press + 1,
+                      "Wrong ordinary Circle confirmation timing or gain");
+                ++contact_confirms;
+                contact_at = display;
+                contact_gain = gain;
+            } else if (cue.scaled && cue.bank == 5 && !cue.group && cue.sequence == 4) {
                 check(invite && display == invite + 1 && cue.volume == 128, "Unexpected invitation confirmation");
                 ++confirms;
             }
-            submitted(cue);
         }
         check(effects.menu_.size() == slots.size(), "Unexpected one-shot allocation");
         for (std::size_t i = 0; i < slots.size(); ++i)
@@ -186,6 +194,28 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
                       << " music_queues " << generation << " editor_voices " << editor
                       << " room_voices " << room_voices << " silent_keys " << silent_keys << '\n'
                       << "Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1\n";
+
+            // 23C6C posts (0,0) at the end of the press update. On the next
+            // update 8DA44 calls 8D4CC(2,0), whose 8D507 cue uses GAME73.
+            frame();
+            check(!boot.RoomConversation().serial, "Unexpected contact before pressing Circle");
+            contact_press = display + 1;
+            frame(circle);
+            check(!boot.RoomConversation().serial && !contact_confirms,
+                  "Ordinary Circle was consumed on the posting update");
+            frame(circle);
+            const auto contact = boot.RoomConversation();
+            check(contact.serial == 1 && contact.running && !contact.argument && !contact.boundary_pc &&
+                  boot.RoomActivity().serial == activity.serial, "Circle did not start an ordinary contact");
+            check(contact_confirms == 1, "Expected one ordinary Circle confirmation on admission");
+            frame(circle);
+            frame();
+            check(boot.RoomConversation().serial == contact.serial && contact_confirms == 1 &&
+                  confirms == 1 && generation == 9 && music.Playing(),
+                  "Holding or releasing Circle repeated the contact or changed the room music");
+            std::cout << "Contact Circle serial " << contact.serial << " delay " << contact_at - contact_press
+                      << " confirms " << contact_confirms << " gain " << contact_gain
+                      << " music_queues " << generation << '\n';
             return;
         }
     }

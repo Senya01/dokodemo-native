@@ -923,3 +923,15 @@ the room. It covers rotation, filtering, repeat and clamp, and addition on
 a lit surface. The 840 scene comparisons independently reconstruct colour
 and depth from the accepted fragments on three different backgrounds.
 These tests do not establish pixel parity with PSP lighting.
+
+## Calling a companion in the room
+
+A fresh press starts the ordinary contact. On admission, one update later,
+the native room requests effect 5/0/4 with the source volume 128 and the
+player's effects setting. A direction that opens the lesson editor follows
+its own route. The checks for all five companions distinguish the ordinary
+action from a lesson.
+
+The title-to-room audio check holds Circle through the invitation and counts
+one confirmation with gain 96 at the selected setting. The existing music
+queue count stays at nine. It consumes PCM through the silent test sink.
