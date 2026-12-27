@@ -1961,3 +1961,9 @@ The automatic choice uses a controlled draw from the live four-item list. This t
 After two meetings the visitor can ask the companion to pick another topic. The native game now loads both quizzes and the seventeen category labels and word filters from that companion's script. One asks for the category of a word. The other asks which word does not belong.
 
 Each test starts with two actual interviews. Copies of the resulting state exercise three answer orders and every button for both quizzes. The tests check the changed order of the labels, three word selections, the first line of the matching response, a third visit on the same card and the farewell. Two more cases have no suitable word. The companion asks a separate question, records the answer and returns control. Draws are controlled. These checks cover one populated group per quiz and a group with no eligible word.
+
+## Asking a visitor about blood type
+
+A card received from another player can offer the companion a question that a new local guest cannot. Asking about blood type used to stop the conversation before the answer menu. The Windows build now loads that question and lets the script update the visitor's record. Choosing a type records it, choosing privacy clears it and saying the guest has already answered leaves the value intact.
+
+Each companion receives a card from another character's profile. The test selects it from the list and exercises the six replies on separate copies. It checks the response, the text saved in the history, the return of control and the saved tables after a reload in memory. The AB option uses full-width letters on the button and ASCII in the history. A separate check rejects writes to the resident's own entry, a vacant slot and two invalid numbers. These checks use a local card handoff and a controlled topic draw.

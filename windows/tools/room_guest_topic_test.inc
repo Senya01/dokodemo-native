@@ -74,15 +74,62 @@ struct GuestQuiz {
     }
 };
 
+struct GuestBloodQuestion {
+    unsigned answer;
+    bool asked=false,answered=false;
+    std::string option;
+
+    void Inspect(const gameplay::RoomTalkState& talk,unsigned actor,unsigned message) {
+        constexpr unsigned prompt[]{0xc122,0xcc36,0xc026,0xcd81,0xca5e};
+        constexpr unsigned procedure[]{0xf0c5,0xfc17,0xf00d,0xfe8a,0xfa7b};
+        const auto pause=talk_sweep::Observe(talk);
+        const auto& labels=talk.answer_options();
+        Check(!asked && message==prompt[actor] && pause.resume==procedure[actor]+0x4c &&
+              labels.size()==6 && std::set<std::string>(labels.begin(),labels.end()).size()==6,
+              "Wrong blood type prompt on the received card");
+        option=labels.at(answer);
+        asked=true;
+    }
+    void Response(unsigned actor,unsigned message) {
+        constexpr unsigned replies[][3]={{0xc266,0xc146,0xc33a},{0xcd78,0xcc61,0xce60},
+            {0xc165,0xc04d,0xc22f},{0xcec7,0xcdad,0xd008},{0xcb98,0xca85,0xcc78}};
+        if(!asked || answered) return;
+        Check(message==replies[actor][answer<4?0:answer-3],"Wrong response to guest blood type");
+        answered=true;
+    }
+    void Verify(const gameplay::RoomVocabulary& v) const {
+        // The AB button uses two full-width letters. The recorded answer
+        // spells the same two letters in ASCII before the type suffix.
+        constexpr std::string_view groups[]{"\x82\x60","\x82\x61","\x82\x6e","\x82\x60\x82\x61"};
+        if(answer<4) Check(option==groups[answer],"Wrong blood type button");
+        const auto recorded=answer<4 ? (answer==3?std::string("AB"):option)+"\x8c\x5e" : option;
+        const auto card=v.FriendCard(601).children;
+        // The script asks in A, B, O, AB order, then offers privacy
+        // (clear) and "already told you" (leave the old answer in place).
+        constexpr unsigned values[]{0x20000000,0x20000001,0x20000003,0x20000002,0,0x20000001};
+        Check(asked && answered && card.size()==30 && card[1].text=="MINA" &&
+              card[19].word==0x28001000 && card[20].word==0x20000002 && card[23].word==0x20800101 &&
+              card[24].word==values[answer] && !card[25].word && card[29].word==0x20000004,
+              "Wrong guest card after the interview");
+        Check(v.QuestionField(0,0)==0x20001014 && v.QuestionField(0,1)==0x20000259 &&
+              !v.QuestionText(0,3).empty() && !v.QuestionText(0,4).empty() &&
+              !v.QuestionField(0,5) && !v.QuestionField(0,6) && !v.QuestionField(1,0) &&
+              v.QuestionText(0,4)==recorded,
+              "Wrong recorded reply on the received card");
+    }
+};
+
 // Ask the returning guest to let the companion choose a question.
 // Each visit starts with the card earned in the previous one, with no row edits.
 void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageView& font,unsigned actor,
-                       GuestQuiz* quiz=nullptr) {
+                       GuestQuiz* quiz=nullptr,GuestBloodQuestion* blood=nullptr) {
+    Check(!quiz || !blood,"Conflicting guest questions");
     constexpr unsigned entry[]{0xc7a8,0xd2c3,0xc688,0xd53d,0xd127};
     std::vector<std::pair<unsigned,unsigned>> menus{
         {3,0},{3,1},{2,1},{quiz?4u:3u,0}
     };
-    if(!quiz) menus.insert(menus.end(),{{2,1},{8,7}});
+    if(blood) menus.insert(menus.end(),{{2,1},{6,blood->answer}});
+    else if(!quiz) menus.insert(menus.end(),{{2,1},{8,7}});
     else if(quiz->empty) menus.insert(menus.end(),{{2,1},{3,2},{2,1}});
     else menus.emplace_back(3,quiz->answer);
     menus.insert(menus.end(),3,{2,1});
@@ -94,9 +141,10 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
         if(auto bound=talk.random_requested()) {
             unsigned choice=0;
             if(questions==4 && !picked) {
-                Check(*bound==(quiz?5u:4u) && prompt,"Unexpected automatic topic list");
+                Check(*bound==(quiz?5u:blood?7u:4u) && prompt,"Unexpected automatic topic list");
                 picked=true;
                 if(quiz) choice=quiz->odd?4:3;
+                if(blood) choice=1;
             } else if(quiz) choice=quiz->Choose(talk,actor,*bound);
             talk.SupplyRandom(choice);
         }
@@ -108,6 +156,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
         if(talk.visible() && talk.message_revealed() && last!=talk.message_pc()) {
             last=talk.message_pc();
             if(quiz) quiz->Response(actor,last);
+            if(blood) blood->Response(actor,last);
             if(last==entry[actor]+8) {
                 Check(questions==4 && !prompt,"Guest prompt out of order");
                 prompt=true;
@@ -129,6 +178,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
                   "Wrong menu on the return visit");
             button=talk.answer_cursor()==index?0x2000:0x40;
             if(quiz && !quiz->empty && questions==4 && button==0x2000) quiz->Inspect(talk,actor);
+            if(blood && questions==5 && button==0x2000) blood->Inspect(talk,actor,last);
         }
         const auto open=talk.TakeScheduledNavigation();
         const bool request=!called && open && *open;
@@ -152,6 +202,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     Check(talk.finished() && talk.ordinary_source_return() && called && selected && prompt && picked &&
           updates==1 && resumed>=3600 && questions==std::size(menus) && lines>=16,
           "Incomplete guest return");
+    if(blood) return blood->Verify(vocab);
     Check(card.size()==30 && card[1].text=="A" && card[20].word==(quiz?0x20000003u:0x20000002u) &&
           card[29].word==0x20000018 &&
           vocab.QuestionField(0,0)==0x20004014 && vocab.QuestionField(1,0)==0x20002014 &&
@@ -344,7 +395,57 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
     return talk;
 }
 
-void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor) {
+static gameplay::RoomTalkState ReceivedGuest(const gameplay::RoomTalkState& original,
+                                              const std::filesystem::path& media,unsigned actor) {
+    auto talk=original;
+    gameplay::ProfileText nickname,name,phone;
+    Check(nickname.Assign("POKE") && name.Assign("MINA"),"Invalid visiting profile");
+    gameplay::RoomVocabulary peer;
+    const auto profile=gameplay::AdoptProfile((actor+1)%5,nickname,name,2,1980,1,1,1,phone,{0,0,0,12,19,11,2026});
+    std::string error;
+    if(!peer.Load(media,profile,error)) throw std::runtime_error(error);
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(168,1,"Visiting profile");
+    peer.SetCalendarMinute(14140079);
+    peer.StartActorScript(rng.NextC3234(),&rng);
+    Check(talk.vocabulary().ReceiveFriendCard(peer.OfferFriendCard(false,0x8001000u))==601,"Guest card not received");
+    return talk;
+}
+
+static void CheckReceivedGuest(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
+                               const std::filesystem::path& media,unsigned actor) {
+    auto guest=ReceivedGuest(original,media,actor);
+    auto& prior=guest.vocabulary();
+    Check(prior.FriendCard(601).children.at(24).word==0x20000001 && !prior.QuestionField(0,0),
+          "Unexpected blood type or question on receipt");
+    for(const auto [row,value]:{std::pair{600u,1}, {602u,2}, {601u,-1}, {601u,4}}) {
+        const auto old=prior.FriendCard(row).children.at(24).word;
+        bool rejected=false;
+        try {prior.WriteNumber(row,24,value);}
+        catch(const std::runtime_error&) {rejected=true;}
+        Check(rejected && prior.FriendCard(row).children.at(24).word==old,
+              "Blood type write changed a protected field");
+    }
+    for(unsigned i=0;i<6;++i) {
+        auto talk=guest;
+        GuestBloodQuestion question{i};
+        CheckGuestRevisit(talk,font,actor,nullptr,&question);
+        const auto& v=talk.vocabulary();
+        const auto restored=original.vocabulary().WithSaveTables(v.DictionarySaveTable(),v.QuestionSaveTable());
+        question.Verify(restored);
+        const auto card=restored.FriendCard(601),source=prior.FriendCard(601);
+        for(unsigned field=19;field<=29;++field) {
+            if(field==20 || field==24 || field==29) continue;
+            Check(card.children.at(field).word==source.children.at(field).word &&
+                  card.children.at(field).text==source.children.at(field).text,
+                  "Guest interview overwrote an unrelated field");
+        }
+    }
+    std::cout<<"Guest blood actor "<<actor<<" row 601 choices 6 values 4 clear 1 retain 1 restores 6 rejected 4"<<std::endl;
+}
+
+void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor,const std::filesystem::path& media) {
+    CheckReceivedGuest(original,font,media,actor);
     GuestTotals lessons;
     for(auto decision:{GuestLesson::cancel_word, GuestLesson::cancel_question, GuestLesson::first,
                        GuestLesson::second, GuestLesson::third, GuestLesson::fourth, GuestLesson::own,

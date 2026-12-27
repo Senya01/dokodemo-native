@@ -817,7 +817,11 @@ void RoomVocabulary::WriteNumber(unsigned id,unsigned field,std::optional<int> v
     if(field>=19) {
         // ROBO F0C7..F0E4 tests and sets milestone bits on the player's
         // own card via 18CA/18A5. Visitor writes never supply the peer ID.
-        Require((id>=600 && field==29) || (id>600 && (field==20 || field==23 || field==27)),
+        // The guest interview writes A, B, O or AB, or clears the answer.
+        // Leave the player's own card and any unoccupied slots alone.
+        const bool blood=field==24 && id>600 && id<rows_.size() && HasField(id,0) &&
+                         (!value || (*value>=0 && *value<=3));
+        Require(blood || (id>=600 && field==29) || (id>600 && (field==20 || field==23 || field==27)),
                 "Invalid extended vocabulary write");
         friend_tails_.at(id-600).at(field-19)={value?Integer(*value):0,{},{}};
         return;

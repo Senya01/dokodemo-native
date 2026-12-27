@@ -1250,9 +1250,28 @@ def introduction_wait(data, h, root):
     builtin(phone_input+0x58, 0x21, 3)
     first.update({phone, phone_input, call(phone_input+0x44, 1)})
 
+    # A received card can already contain the visitor's blood type. Both
+    # routes share the six answers. The fifth clears the field, the sixth
+    # leaves it alone. The room script records the reply in either case.
+    blood = call(automatic+0x21d, 3)
+    require(call(category+0x60, 3) == blood
+            and variable(category+0x4f, 0x81) == variable(blood+0x14c, 0x81) == 0x1000
+            and call(blood+0x29, 2) == call(phone+0x3e, 2)
+            and call(blood+0x114) == call(phone+0x8c) and call(blood+0x12f) == call(phone+0xb6),
+            f"{species} unexpected visitor blood type prompt")
+    builtin(blood+0x49, 0x21, 6)
+    require(variable(blood+0xf8, 0x95) == variable(blood+0x11f, 0x95) == variable(phone+0x6b, 0x95)
+            and code[blood+0xff:blood+0x105] == b"\x80\x18\xf5\x90\x04\x00"
+            and code[blood+0x126:blood+0x12b] == b"\x80\x18\xf5\x84\x51"
+            and code[blood+0x13d:blood+0x141] == b"\x80\x1d\x80\x04"
+            and call(blood+0x141, 3) == set_flag and call(blood+0x159, 6) == save_answer,
+            f"{species} unexpected visitor blood type update")
+    first.add(blood)
+
     relation, opinion = call(automatic+0x237, 2), call(automatic+0x251, 2)
     select_relation = call(relation+0x1d, 1)
-    require(call(relation+0x6c, 3) == call(opinion+0x54, 3) == set_flag
+    require(call(blood+0xec, 1) == call(relation+0x60, 1)
+            and call(relation+0x6c, 3) == call(opinion+0x54, 3) == set_flag
             and call(relation+0x9d, 6) == call(opinion+0x87, 6) == save_answer,
             "Unexpected visitor answers")
     first.update({relation, opinion, call(relation+0x12, 1), select_relation, call(select_relation+0x28, 2),

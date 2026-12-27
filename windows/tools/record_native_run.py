@@ -984,8 +984,10 @@ def guest_topic_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-guest-topics" for a in actors}, f"Unknown guest topic actor in {name}")
     actor = actors.index(name.split("-")[1])
-    markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz")
+    markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ")
     log = iter(line for line in output.splitlines() if line.startswith(markers))
+    require(next(log, "") == (f"Guest blood actor {actor} row 601 choices 6 values 4 clear 1 retain 1 "
+                              "restores 6 rejected 4"), f"Missing blood type updates and refusals in {name}")
     require(next(log, "") == (f"Guest lessons actor {actor} entries 9 answers 112 contacts 9 "
                               "words 8 questions 6 canceled 3"), f"Missing guest lesson outcomes in {name}")
     visits = messages = answers = 0
@@ -1011,7 +1013,9 @@ def guest_topic_measurements(name, output):
             "guest_contacts": visits, "player_traits": 19, "trait_draws": 304, "clarifications": 152,
             "guest_lesson_cases": 9, "guest_lesson_answers": 112, "guest_lesson_contacts": 9,
             "guest_words": 8, "guest_questions": 6, "guest_cancellations": 3, "guest_return_answers": 9,
-            "guest_quiz_modes": 2, "guest_quiz_correct": 6, "guest_quiz_wrong": 12, "guest_quiz_declined": 2}
+            "guest_quiz_modes": 2, "guest_quiz_correct": 6, "guest_quiz_wrong": 12, "guest_quiz_declined": 2,
+            "guest_blood_types": 4, "guest_privacy": 1, "guest_retained": 1, "guest_card_reads": 6,
+            "guest_write_refusals": 4}
 
 
 def visitor_retry(log, name, actor, row):

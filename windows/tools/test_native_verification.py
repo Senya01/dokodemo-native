@@ -109,7 +109,8 @@ class JournalTests(unittest.TestCase):
         lesson = "Guest lessons actor 2 entries 9 answers 112 contacts 9 words 8 questions 6 canceled 3"
         revisit = "Guest return actor 2 row 601 visits 2 answers 9 flags 24 contacts 1"
         quiz = "Guest quizzes actor 2 row 601 modes 2 correct 6 wrong 12 declined 2"
-        log = "\n".join([lesson, revisit, quiz, *lines])
+        card = "Guest blood actor 2 row 601 choices 6 values 4 clear 1 retain 1 restores 6 rejected 4"
+        log = "\n".join([card, lesson, revisit, quiz, *lines])
         actual = measurements(test, log)
         self.assertEqual((actual["guest_cases"], actual["guest_answers"], actual["guest_contacts"]), (392, 2896, 392))
         self.assertEqual((actual["player_traits"], actual["clarifications"]), (19, 152))
@@ -119,7 +120,12 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(actual["guest_return_answers"], 9)
         self.assertEqual((actual["guest_quiz_modes"], actual["guest_quiz_correct"],
                           actual["guest_quiz_wrong"], actual["guest_quiz_declined"]), (2, 6, 12, 2))
-        for before, after in ((quiz, ""), (quiz, quiz + "\n" + quiz), ("modes 2", "modes 1"),
+        self.assertEqual((actual["guest_blood_types"], actual["guest_privacy"], actual["guest_retained"],
+                          actual["guest_card_reads"], actual["guest_write_refusals"]), (4, 1, 1, 6, 4))
+        for before, after in ((card, ""), (card, card + "\n" + card), ("values 4", "values 3"),
+                              ("clear 1", "clear 0"), ("retain 1", "retain 0"), ("row 601", "row 600"),
+                              ("restores 6", "restores 5"), ("rejected 4", "rejected 3"),
+                              (quiz, ""), (quiz, quiz + "\n" + quiz), ("modes 2", "modes 1"),
                               ("correct 6", "correct 5"), ("wrong 12", "wrong 13"), ("declined 2", "declined 1"),
                               (revisit, ""), (revisit, revisit + "\n" + revisit), ("row 601", "row 602"),
                               ("flags 24", "flags 8"), ("visits 2 ", "visits 1 "),
