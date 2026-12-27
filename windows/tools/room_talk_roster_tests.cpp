@@ -553,6 +553,7 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 
 #include "room_word_chain_test.inc"
 #include "room_battle_test.inc"
+#include "room_ranking_test.inc"
 
 void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
                       const recovered::PackageView& font,unsigned actor,std::vector<unsigned short>& seen) {
@@ -1066,6 +1067,15 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckTravelPeriods(base,base_actor,font,species,tracked);
     });
     if(mode=="invitation") {
+        if(species==2) {
+            CheckMonthlyRanking(base,base_actor,font,0,seen);
+            profile.gender=1;
+            gameplay::RoomTalkState other;
+            gameplay::ColdRoomActor body;
+            initialize(other,body,2,12);
+            CheckMonthlyRanking(other,body,font,1,seen);
+            profile.gender=0;
+        }
         CheckInvitations(base,base_actor,font,species,seen);
         return roster_sweep::WriteCommands(seen,species,Route::invite);
     }

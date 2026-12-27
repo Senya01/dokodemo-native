@@ -2505,6 +2505,13 @@ def dialogue_measurements(name, output):
                     replies += bool(reply)
                 extra = {"chain_rounds": len(rounds), "chain_answers": moves, "chain_editors": entries,
                          "chain_replies": replies}
+            elif actor == 2:
+                for gender in (0, 1):
+                    require(next(lines, "") == (
+                        f"Monthly ranking profile {gender} lessons 40 runs 102 player 60 answers 162 places 32767 returned 102"),
+                        f"Incomplete monthly ranking for profile {gender} in {name}")
+                extra = {"ranking_profiles": 2, "ranking_lessons": 80, "ranking_runs": 204,
+                         "ranking_appearances": 120, "ranking_answers": 324}
             elif actor == 4:
                 # The second invitation uses the first match's new move before
                 # the repeated name is rejected. Each pair owns one vocabulary.

@@ -3539,6 +3539,15 @@ class DialogueTests(unittest.TestCase):
                 self.reject_changes(name, log, (games[1], games[2]), ("reply 164", "reply 163"),
                                     ("outcome 891a4", "outcome 88cee"), ("restored 1", "restored 0"),
                                     ("editor 0", "editor 1"), ("returned 1", "returned 0"))
+            elif actor == 2:
+                rankings = [f"Monthly ranking profile {gender} lessons 40 runs 102 player 60 answers 162 "
+                            "places 32767 returned 102" for gender in (0, 1)]
+                log = "\n".join([*rankings, log])
+                expected.update(ranking_profiles=2, ranking_lessons=80, ranking_runs=204, ranking_appearances=120,
+                                ranking_answers=324)
+                self.reject_changes(name, log, (rankings[0], rankings[1]), ("player 60", "player 59"),
+                                    ("places 32767", "places 32766"), ("answers 162", "answers 155"),
+                                    ("lessons 40", "lessons 0"), ("returned 102", "returned 96"))
             elif actor == 4:
                 games = [
                     "Battle win match 1 answers 12 editors 1 repeated 0 row 163 reused 0 guard 1 returned 1",
@@ -3621,6 +3630,13 @@ class MapTests(unittest.TestCase):
         evidence = [check for group in self.plan["modules"] for part in group["parts"]
                     if battle["id"] in part["tiles"] for check in part.get("tests", ())]
         self.assertIn("game-kaeru-invitation-answers", evidence)
+
+    def test_usagi_monthly_ranking_links_to_the_home_invitation(self):
+        items = {item["id"]: item for group in self.features["groups"] for item in group["items"]}
+        self.assertIn("src/gameplay/room_vocabulary.cpp", items["room-ranking"]["sources"])
+        tests = {test for module in self.plan["modules"] for part in module["parts"]
+                 if "room-ranking" in part["tiles"] for test in part.get("tests", ())}
+        self.assertIn("game-usagi-invitation-answers", tests)
 
     def test_missing_proof_never_preserves_passes(self):
         view = verification(ROOT, self.features, self.plan)

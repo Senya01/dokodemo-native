@@ -675,6 +675,17 @@
           ]
         },
         {
+          "id": "room-ranking",
+          "status": "basic",
+          "title": "Usagi monthly rankings",
+          "detail": "Usagi ranks up to five learned names. Both player profiles exercise every list, all fourteen player draws where applicable, the three follow-up answers and short or empty lists.",
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_vocabulary.cpp"
+          ]
+        },
+        {
           "id": "room-outing",
           "status": "basic",
           "title": "Outings and invitations",

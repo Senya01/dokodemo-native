@@ -2011,3 +2011,9 @@ The last row of the README map uses the same order, colors and recorded outcomes
 The local invitation test plays two matches in one room, then repeats the pair with the other winner. It names a move after the first match. In the next match it verifies that the game prints the learned spelling in attack and defense messages. When the same name is entered again, the game asks for a replacement. The first row keeps its spelling and reading, and a second row holds the new move.
 
 The test uses the scheduled event entry point and controlled draws. It checks four real returns, both guard reactions and eight uses of the move in battle messages. It supplies text at the end of the editor and advances the test calendar by 30 minutes between matches. Spontaneous scheduling, the on-screen keyboard and a later reload are separate checks.
+
+## Usagi monthly rankings
+
+A scheduled invitation chooses one of five rankings. The test teaches six names through the room editor, checks that the countdown uses five and verifies that the reserve name remains untouched. In four lists a draw from 1 through 14 can replace a name with the player. A place in the top five opens a three-way question. The fifth list keeps all five names. The test checks the displayed place, name, dictionary operand and reaction.
+
+Two player profiles exercise 204 completed invitations, including ten runs with zero to four names, 120 player appearances and 324 accepted answers. The test provides the draws and typed text and checks the return to room control. It does not measure how frequently the event occurs.

@@ -4,7 +4,7 @@
 <g font-family='Segoe UI, Arial, sans-serif'>
 <text x="14" y="25" font-size="19" fill="#edf3f8">Native port map</text>
 <text x="916" y="24" font-size="12" fill="#aec6db" text-anchor="end">Windows x64 Release  ·  Needs recheck</text>
-<text x="14" y="48" font-size="15" fill="#edf3f8">Implementations · 71/71 basic or better · 1/71 byte-exact</text>
+<text x="14" y="48" font-size="15" fill="#edf3f8">Implementations · 72/72 basic or better · 1/72 byte-exact</text>
 <rect x="14" y="58" width="9" height="9" fill="#39b873"/>
 <text x="28" y="66" font-size="11" fill="#edf3f8">Basic</text>
 <rect x="232" y="58" width="9" height="9" fill="#7abfff"/>
@@ -66,7 +66,7 @@
 <g data-layer="implementation" data-status="basic"><title>Departure, title and replay</title><rect x="853" y="99" width="13" height="13" fill="#39b873"/></g>
 <rect x="14" y="133" width="218" height="64" fill="#1b242c"/>
 <text x="22" y="150" font-size="12" fill="#edf3f8">Room life</text>
-<text x="224" y="150" font-size="11" fill="#a9bdce" text-anchor="end">14/14</text>
+<text x="224" y="150" font-size="11" fill="#a9bdce" text-anchor="end">15/15</text>
 <g data-layer="implementation" data-status="basic"><title>Autonomous activities</title><rect x="22" y="157" width="13" height="13" fill="#39b873"/></g>
 <g data-layer="implementation" data-status="basic"><title>Calendar, lighting and daily events</title><rect x="37" y="157" width="13" height="13" fill="#39b873"/></g>
 <g data-layer="implementation" data-status="basic"><title>Ordinary conversation</title><rect x="52" y="157" width="13" height="13" fill="#39b873"/></g>
@@ -79,8 +79,9 @@
 <g data-layer="implementation" data-status="basic"><title>Options</title><rect x="157" y="157" width="13" height="13" fill="#39b873"/></g>
 <g data-layer="implementation" data-status="basic"><title>Word chains at home</title><rect x="172" y="157" width="13" height="13" fill="#39b873"/></g>
 <g data-layer="implementation" data-status="basic"><title>Kaeru battle moves</title><rect x="187" y="157" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="implementation" data-status="basic"><title>Outings and invitations</title><rect x="202" y="157" width="13" height="13" fill="#39b873"/></g>
-<g data-layer="implementation" data-status="basic"><title>Roof interactions</title><rect x="22" y="172" width="13" height="13" fill="#39b873"/></g>
+<g data-layer="implementation" data-status="basic"><title>Usagi monthly rankings</title><rect x="202" y="157" width="13" height="13" fill="#39b873"/></g>
+<g data-layer="implementation" data-status="basic"><title>Outings and invitations</title><rect x="22" y="172" width="13" height="13" fill="#39b873"/></g>
+<g data-layer="implementation" data-status="basic"><title>Roof interactions</title><rect x="37" y="172" width="13" height="13" fill="#39b873"/></g>
 <rect x="241" y="133" width="218" height="64" fill="#1b242c"/>
 <text x="249" y="150" font-size="12" fill="#edf3f8">Words, diary and saves</text>
 <text x="451" y="150" font-size="11" fill="#a9bdce" text-anchor="end">10/10</text>
