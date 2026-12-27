@@ -146,9 +146,10 @@ bool TitleEffects::Prepare(const RoomSound& request, Voice& voice) {
     }
     if (request.bank == 5 && request.group == 1 && request.sequence == 6)
         return MixNote(request, gains[volume_setting_], voice); // CComCard, 41FC0
-    // CComCap 466A4 uses the local actor bank and t1=0. Both calls on
-    // elimination own one-shots, separate from the character selection voice.
-    if (request.bank < 5 && request.group == 4 && request.sequence == 10 && request.volume == 128)
+    // CComCap 466A4 (elimination) and 45AC4 (one seat left) use the local
+    // actor bank and t1=0, separate from the character selection voice.
+    if (request.bank < 5 && request.group == 4 && (request.sequence == 10 || request.sequence == 5) &&
+        request.volume == 128)
         return MixNote(request, gains[volume_setting_], voice);
     if (request.bank != 5 || request.group != 0 || request.sequence >= clips_.size()) {
         error_ = "Unsupported menu SE_SYS sequence";

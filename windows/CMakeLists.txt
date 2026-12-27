@@ -270,6 +270,8 @@ if(BUILD_TESTING)
                 --package "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --source "${DOKODEMO_GAME_MEETING_TEST_SLOT}")
             add_test(NAME game-shiritori-rank COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
                 --shiritori-rank)
+            add_test(NAME game-shiritori-board COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
+                --shiritori-board "${DOKODEMO_GAME_MEETING_TEST_SLOT}")
             add_test(NAME game-shiritori-cues COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
                 --shiritori-cues "${DOKODEMO_GAME_MEETING_TEST_SLOT}")
             add_test(NAME game-peer-shiritori COMMAND "${Python3_EXECUTABLE}" -B

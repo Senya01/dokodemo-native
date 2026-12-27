@@ -18,6 +18,7 @@ from package_cold_room_actor import cold_room_actor_media
 from package_room_music import room_music
 from package_ending import ending_cards, ending_credits
 from package_room_talk_gui import room_talk_gui_media
+from package_room_shiritori import room_shiritori_media
 from package_room_talk import room_talk_media
 from package_room_activity_selector import room_activity_media
 from package_room_activity_topic import room_activity_topic_media
@@ -122,6 +123,7 @@ def game_media(iso: Iso9660, modules: list[dict]) -> dict[Path, tuple[Region, st
     files.update(ending_credits(boot))
     files.update(ending_cards(boot, root))
     files.update(room_talk_gui_media(root))
+    files.update(room_shiritori_media(root, boot))
     files.update(room_talk_media(root, boot))
     files.update(room_inventory_gui_media(root))
     files.update(room_inventory_media(root))

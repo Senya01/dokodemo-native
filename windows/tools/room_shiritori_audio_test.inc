@@ -8,11 +8,12 @@ static void Shiritori(const std::filesystem::path& directory,const std::vector<R
     };
     check(audio::Win32Player::UsesNullOutput() && !audio::Win32Player::DeviceCount() &&
           actor<5 && !batch.empty() && batch.size()<=3,"Invalid CComCap null replay");
-    const bool change=batch.size()==1;
-    const unsigned bank=change ? 5u : actor, group=change ? 0u : 4u, sequence=change ? 6u : 10u;
+    const bool change=batch.size()==1 && batch.front().bank==5;
+    const bool survivor=batch.size()==1 && !change;
+    const unsigned bank=change ? 5u : actor, group=change ? 0u : 4u, sequence=change ? 6u : survivor ? 5u : 10u;
     // SE_SYS 0/6 plays wave 30 at note 64. Every SE_CHA_* 4/10 plays
-    // wave 14 at note 46. The dry wave and level precede the live SE gain.
-    const unsigned rate=change ? 20174u : 22050u, frames=change ? 2772u : 22372u;
+    // wave 14 at note 46, and 4/5 plays wave 19 at note 51.
+    const unsigned rate=change ? 20174u : 22050u, frames=change ? 2772u : survivor ? 31976u : 22372u;
     const unsigned level=change ? 2217u : 2519u;
     const auto end=(1000000ull*frames+rate-1)/rate;
     const auto first=batch.size()==3 ? 1u : 0u;
@@ -25,7 +26,7 @@ static void Shiritori(const std::filesystem::path& directory,const std::vector<R
     constexpr unsigned gains[]{0,15,45,70,105};
     audio::ScopedNullClock clock;
     TitleEffects effects(directory);
-    if (!change) check(!effects.Play({actor,4,10,127,false}) && effects.menu_.empty(),
+    if (!change) check(!effects.Play({actor,4,sequence,127,false}) && effects.menu_.empty(),
                        "CComCap accepted an unsupported unscaled volume");
     for (unsigned setting=0;setting<5;++setting) {
         const auto start=clock.Microseconds();

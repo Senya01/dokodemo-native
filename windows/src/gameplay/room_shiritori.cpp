@@ -141,6 +141,7 @@ ShiritoriState RoomShiritori::PollPeer() {
     if (state_==ShiritoriState::waiting) {
         state_=ShiritoriState::playing;
         turn_=channel_->FirstParticipant();
+        local_seat_=turn_ ? 0u : 1u;
     }
     if (const auto payload=channel_->Receive()) {
         if (payload->size()==1 && payload->front()==pass_received && passed_)

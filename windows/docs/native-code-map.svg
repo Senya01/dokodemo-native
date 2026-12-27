@@ -466,7 +466,7 @@
 <g data-layer="test" data-status="unverified"><title>game-usagi-vm-branches · unverified</title><rect x="286" y="779" width="9" height="9" fill="#efbe60"/></g>
 <rect x="317" y="745" width="294" height="74" fill="#1b242c"/>
 <text x="325" y="761" font-size="12" fill="#edf3f8">Game and platform</text>
-<text x="603" y="761" font-size="11" fill="#aec6db" text-anchor="end">0/79</text>
+<text x="603" y="761" font-size="11" fill="#aec6db" text-anchor="end">0/80</text>
 <g data-layer="test" data-status="unverified"><title>game-actor-script-index · unverified</title><rect x="325" y="768" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-audio-frame · unverified</title><rect x="336" y="768" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-calendar-diary · unverified</title><rect x="347" y="768" width="9" height="9" fill="#efbe60"/></g>
@@ -529,23 +529,24 @@
 <g data-layer="test" data-status="unverified"><title>game-scene-layers · unverified</title><rect x="424" y="790" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-seam-calendar · unverified</title><rect x="435" y="790" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-seam-links · unverified</title><rect x="446" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-shiritori-cues · unverified</title><rect x="457" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-shiritori-rank · unverified</title><rect x="468" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-staff-roll · unverified</title><rect x="479" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-starting-outings · unverified</title><rect x="490" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-startup-audio · unverified</title><rect x="501" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-startup-power · unverified</title><rect x="512" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-startup-to-room · unverified</title><rect x="523" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-title-clock · unverified</title><rect x="534" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-title-transition · unverified</title><rect x="545" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-connections · unverified</title><rect x="556" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-conversion-history · unverified</title><rect x="567" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-keyboard-spans · unverified</title><rect x="578" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-long-history · unverified</title><rect x="589" y="790" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-long-stems · unverified</title><rect x="325" y="801" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-mixed-input · unverified</title><rect x="336" y="801" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-phonetic-input · unverified</title><rect x="347" y="801" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-word-punctuation · unverified</title><rect x="358" y="801" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-shiritori-board · unverified</title><rect x="457" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-shiritori-cues · unverified</title><rect x="468" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-shiritori-rank · unverified</title><rect x="479" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-staff-roll · unverified</title><rect x="490" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-starting-outings · unverified</title><rect x="501" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-startup-audio · unverified</title><rect x="512" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-startup-power · unverified</title><rect x="523" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-startup-to-room · unverified</title><rect x="534" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-title-clock · unverified</title><rect x="545" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-title-transition · unverified</title><rect x="556" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-connections · unverified</title><rect x="567" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-conversion-history · unverified</title><rect x="578" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-keyboard-spans · unverified</title><rect x="589" y="790" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-long-history · unverified</title><rect x="325" y="801" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-long-stems · unverified</title><rect x="336" y="801" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-mixed-input · unverified</title><rect x="347" y="801" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-phonetic-input · unverified</title><rect x="358" y="801" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-word-punctuation · unverified</title><rect x="369" y="801" width="9" height="9" fill="#efbe60"/></g>
 <rect x="620" y="745" width="296" height="74" fill="#1b242c"/>
 <text x="628" y="761" font-size="12" fill="#edf3f8">Build and components</text>
 <text x="908" y="761" font-size="11" fill="#aec6db" text-anchor="end">0/8</text>
@@ -834,7 +835,7 @@
 <g data-layer="file" data-status="file"><title>src/core/cp932.cpp</title><rect x="22" y="993" width="7" height="7" fill="#629bce"/></g>
 <rect x="241" y="969" width="218" height="70" fill="#1b242c"/>
 <text x="249" y="986" font-size="12" fill="#edf3f8">dokodemo-core / gameplay</text>
-<text x="451" y="986" font-size="11" fill="#a9bdce" text-anchor="end">69</text>
+<text x="451" y="986" font-size="11" fill="#a9bdce" text-anchor="end">70</text>
 <g data-layer="file" data-status="file"><title>src/gameplay/controller_input.cpp</title><rect x="249" y="993" width="7" height="7" fill="#629bce"/></g>
 <g data-layer="file" data-status="file"><title>src/gameplay/boot_to_display.cpp</title><rect x="258" y="993" width="7" height="7" fill="#629bce"/></g>
 <g data-layer="file" data-status="file"><title>src/gameplay/display.cpp</title><rect x="267" y="993" width="7" height="7" fill="#629bce"/></g>
@@ -870,40 +871,41 @@
 <g data-layer="file" data-status="file"><title>src/gameplay/room_friends.cpp</title><rect x="339" y="1002" width="7" height="7" fill="#629bce"/></g>
 <g data-layer="file" data-status="file"><title>src/gameplay/room_record_exchange.cpp</title><rect x="348" y="1002" width="7" height="7" fill="#629bce"/></g>
 <g data-layer="file" data-status="file"><title>src/gameplay/room_shiritori.cpp</title><rect x="357" y="1002" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_talk_state.cpp</title><rect x="366" y="1002" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_activity_selector.cpp</title><rect x="375" y="1002" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_activity_phase.cpp</title><rect x="384" y="1002" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_answer_renderer.cpp</title><rect x="393" y="1002" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_input_gate.cpp</title><rect x="402" y="1002" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_activity_event.cpp</title><rect x="411" y="1002" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_activity_topic_history.cpp</title><rect x="420" y="1002" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_exchange_save.cpp</title><rect x="429" y="1002" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_rumor_save.cpp</title><rect x="438" y="1002" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_messages.cpp</title><rect x="249" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_conversation_flow.cpp</title><rect x="258" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_vocabulary.cpp</title><rect x="267" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_word_entry.cpp</title><rect x="276" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_word_renderer.cpp</title><rect x="285" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_menu.cpp</title><rect x="294" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_options.cpp</title><rect x="303" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_options_renderer.cpp</title><rect x="312" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_notebook.cpp</title><rect x="321" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_notebook_extra.cpp</title><rect x="330" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_notebook_diary.cpp</title><rect x="339" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_memories.cpp</title><rect x="348" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_memories_renderer.cpp</title><rect x="357" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_notebook_renderer.cpp</title><rect x="366" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_word_conversion.cpp</title><rect x="375" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_word_reading.cpp</title><rect x="384" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_word_history.cpp</title><rect x="393" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_learned_word.cpp</title><rect x="402" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_fallback_list.cpp</title><rect x="411" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_word_traits.cpp</title><rect x="420" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_talk_renderer.cpp</title><rect x="429" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_inventory.cpp</title><rect x="438" y="1011" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_inventory_renderer.cpp</title><rect x="249" y="1020" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/room_item_placement.cpp</title><rect x="258" y="1020" width="7" height="7" fill="#629bce"/></g>
-<g data-layer="file" data-status="file"><title>src/gameplay/retail_slot_lock_win32.cpp</title><rect x="267" y="1020" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_shiritori_board.cpp</title><rect x="366" y="1002" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_talk_state.cpp</title><rect x="375" y="1002" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_activity_selector.cpp</title><rect x="384" y="1002" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_activity_phase.cpp</title><rect x="393" y="1002" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_answer_renderer.cpp</title><rect x="402" y="1002" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_input_gate.cpp</title><rect x="411" y="1002" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_activity_event.cpp</title><rect x="420" y="1002" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_activity_topic_history.cpp</title><rect x="429" y="1002" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_exchange_save.cpp</title><rect x="438" y="1002" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_rumor_save.cpp</title><rect x="249" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_messages.cpp</title><rect x="258" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_conversation_flow.cpp</title><rect x="267" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_vocabulary.cpp</title><rect x="276" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_word_entry.cpp</title><rect x="285" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_word_renderer.cpp</title><rect x="294" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_menu.cpp</title><rect x="303" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_options.cpp</title><rect x="312" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_options_renderer.cpp</title><rect x="321" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_notebook.cpp</title><rect x="330" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_notebook_extra.cpp</title><rect x="339" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_notebook_diary.cpp</title><rect x="348" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_memories.cpp</title><rect x="357" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_memories_renderer.cpp</title><rect x="366" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_notebook_renderer.cpp</title><rect x="375" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_word_conversion.cpp</title><rect x="384" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_word_reading.cpp</title><rect x="393" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_word_history.cpp</title><rect x="402" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_learned_word.cpp</title><rect x="411" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_fallback_list.cpp</title><rect x="420" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_word_traits.cpp</title><rect x="429" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_talk_renderer.cpp</title><rect x="438" y="1011" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_inventory.cpp</title><rect x="249" y="1020" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_inventory_renderer.cpp</title><rect x="258" y="1020" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/room_item_placement.cpp</title><rect x="267" y="1020" width="7" height="7" fill="#629bce"/></g>
+<g data-layer="file" data-status="file"><title>src/gameplay/retail_slot_lock_win32.cpp</title><rect x="276" y="1020" width="7" height="7" fill="#629bce"/></g>
 <rect x="468" y="969" width="218" height="70" fill="#1b242c"/>
 <text x="476" y="986" font-size="12" fill="#edf3f8">dokodemo-core / platform</text>
 <text x="678" y="986" font-size="11" fill="#a9bdce" text-anchor="end">1</text>

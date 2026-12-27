@@ -19,6 +19,7 @@ public:
     explicit ShiritoriSeatCues(unsigned participants) : participants_(participants) {}
     void Eliminate(unsigned actor,std::vector<RoomSound>& effects);
     void Select(unsigned seat,std::vector<RoomSound>& effects);
+    unsigned current() const { return current_; }
 private:
     unsigned participants_, current_=0;
     bool eliminating_=false;
@@ -43,13 +44,23 @@ public:
     unsigned turns() const { return unsigned(history_.size()); }
     const Word& last_word() const { return history_.back(); }
     bool last_word_local() const { return last_local_; }
+    // Available after connection. GAME79 is a persistent identity, whereas
+    // GAME77 changes the selected seat after the word's count and wait.
+    unsigned local_seat() const { return local_seat_; }
+    unsigned selected_seat() const { return seat_cues_.current(); }
+    unsigned displayed_count() const { return turns()-unsigned(count_ticks_!=0); }
+    std::optional<unsigned> eliminated_seat() const {
+        if (passed_) return local_seat_;
+        if (peer_passed_) return 1u-local_seat_;
+        return {};
+    }
     const std::vector<unsigned>& used_rows() const { return used_rows_; }
 private:
     ShiritoriState PollPeer();
     bool Eligible(const Word& word) const;
     void Accept(Word word,bool local);
     std::unique_ptr<RoomMeetingChannel> channel_;
-    unsigned actor_;
+    unsigned actor_, local_seat_=0;
     // RoomMeetingChannel admits exactly two participants, with seat 0 first.
     static constexpr unsigned seats=2;
     ShiritoriSeatCues seat_cues_{seats};

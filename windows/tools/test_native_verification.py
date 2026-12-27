@@ -651,6 +651,17 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, receipt.replace(old, new, 1))
 
+    def test_shiritori_board_requires_both_roles_and_elimination(self):
+        name = "game-shiritori-board"
+        output = ("DOKODEMO_NULL_PCM_V1\nShiritori board two rooms, local 0/1, GAME77 seat changes 2+2, "
+                  "GAME76 smoke 15, 2 to 1 after 55 updates, actor 4/5 once per room, "
+                  "5 banks x 5 SE levels, result 90, cancel and disconnect, null PCM")
+        self.assertEqual(measurements(name, output)["seat_changes"], 4)
+        for token in ("DOKODEMO_NULL_PCM_V1", "local 0/1", "2+2", "15", "55", "4/5", "5 banks", "5 SE",
+                      "90", "cancel", "disconnect", "null PCM"):
+            with self.assertRaises(ValueError):
+                measurements(name, output.replace(token, "-"))
+
     def test_shiritori_rank_and_cold_awards(self):
         name = "game-shiritori-rank"
         proof = ("Shiritori score pair 2/4 thresholds 6 models 6 reloads 6 away 1 cap 1000 "

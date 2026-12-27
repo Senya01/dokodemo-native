@@ -885,10 +885,11 @@
           "id": "meet-shiritory-play",
           "status": "basic",
           "title": "Playing shiritori",
-          "detail": "Two ordinary game controllers played six words from test vocabularies. Tests covered win, loss, remembering used words and cancellation.",
+          "detail": "Two ordinary rooms played from test vocabularies. The board shows both seats, turn changes and elimination. Tests cover wins, losses, used words, cancellation, points and trophies.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_shiritori.cpp",
+            "src/gameplay/room_shiritori_board.cpp",
             "src/gameplay/room_talk_state.cpp",
             "src/recovered/game_primitives.cpp"
           ]

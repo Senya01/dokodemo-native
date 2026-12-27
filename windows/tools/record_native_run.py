@@ -2115,6 +2115,13 @@ def measurements(name, output):
                 "protected_menus": 5, "sorted_removals": 5, "erased_rows": 15, "erased_links": 75,
                 "erased_questions": 45, "erased_round_trips": 15,
                 "registration_steps": 275, "id_refusals": 25, "card_round_trips": 25}
+    if name == "game-shiritori-board":
+        require(output.strip() == "DOKODEMO_NULL_PCM_V1\nShiritori board two rooms, local 0/1, "
+                "GAME77 seat changes 2+2, GAME76 smoke 15, 2 to 1 after 55 updates, "
+                "actor 4/5 once per room, 5 banks x 5 SE levels, result 90, cancel and disconnect, null PCM",
+                "Incomplete participant, animation or cleanup check for the word game")
+        return {"boards": 2, "seat_changes": 4, "smoke_ticks": 15, "removal_tick": 55, "result_ticks": 90,
+                "removal_cues": 2, "audio_cases": 25, "aborts": 2}
     if name == "game-shiritori-rank":
         require(output.strip() == "Shiritori score pair 2/4 thresholds 6 models 6 reloads 6 away 1 cap 1000 "
                 "repeat 6 rejected 3 retry 1 ASC288 5", "Incomplete rank, mesh or actor checks")

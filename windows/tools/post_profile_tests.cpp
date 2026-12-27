@@ -5,6 +5,7 @@
 #include "room_greeting_check.h"
 #include "gameplay/post_profile.h"
 #include "gameplay/room_shiritori.h"
+#include "gameplay/room_shiritori_board.h"
 #include "gameplay/room_shadows.h"
 #include "gameplay/room_calendar_items.h"
 #include "gameplay/room_scene_rows.h"
@@ -157,6 +158,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_meeting_test.inc"
 #include "room_shiritori_cues_test.inc"
 #include "room_shiritori_rank_test.inc"
+#include "room_shiritori_board_test.inc"
 void FirstActivityPhase() {
     using namespace dokodemo::gameplay;
     using State = RoomActivityPhase::State;
@@ -2142,6 +2144,7 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 
 int main(int argc, char **argv) try {
     if(argc==3 && std::string_view(argv[2])=="--shiritori-rank") return CheckShiritoriRank(argv[1]);
+    if(argc==4 && std::string_view(argv[2])=="--shiritori-board") return CheckShiritoriBoard(argv[1],argv[3]);
     if(argc==4 && std::string_view(argv[2])=="--shiritori-cues") {
         CheckShiritoriCues(argv[1],argv[3]);
         return 0;

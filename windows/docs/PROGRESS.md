@@ -1516,3 +1516,19 @@ presses Circle after the controller returns. Each conversation uses
 action. Neither conversation issues a second save. A clean process
 reopens each notebook from its six files. The two processes communicate
 over loopback. A remote host and the PSP network are untested.
+
+## Participants in the word game
+
+Two rooms draw the seat ring from the owner's SHIRITORI.CB2A, indexed
+textures and seat tables. Both roles check the local player name and
+nickname, a turn change in each direction and the final one-seat view.
+The peer packet contains no profile or character. The far seat uses
+the unknown-actor marker and the label Peer.
+
+GAME76 starts the smoke clip. After 55 updates the ring contracts to
+one player and submits the removal cue once. The result remains for
+90 updates. The in-memory test measures both rooms, the local labels,
+the opposite seat, cancellation and a broken connection. The null
+mixer checks actor 4/5 in all five banks at all five settings. These
+are tests of the Windows peer implementation and the supplied clips.
+Original wireless sessions and eight-seat rendering were not tested.

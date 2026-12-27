@@ -22,6 +22,7 @@
 #include "room_friends_banner.h"
 #include "room_record_exchange.h"
 #include "room_shiritori.h"
+#include "room_shiritori_board.h"
 #include "roof_scene.h"
 #include "roof_signs.h"
 #include "room_music.h"
@@ -357,6 +358,7 @@ struct PostProfile::Data {
     OpenRoomMeeting open_meeting;
     std::optional<RoomRecordExchange> record_exchange;
     std::optional<RoomShiritori> shiritori;
+    std::optional<ShiritoriBoard> shiritori_board;
     ShiritoriState shiritori_result=ShiritoriState::waiting;
     std::optional<RoomInventory> prepared_gift;
     std::optional<RoomVocabulary> prepared_card;
@@ -834,6 +836,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
                                       recovered::RngNativeOwner* rng) {
     if (!active_meeting) {
         active_meeting=request;
+        shiritori_board.reset();
         meeting_mode=request.mode;
         shiritori_result=ShiritoriState::waiting;
         meeting_buttons=buttons;
@@ -941,6 +944,12 @@ void PostProfile::Data::UpdateShiritori(MeetingPlace request,std::uint32_t minut
     }
     const auto previous=shiritori->turns();
     shiritori_result=shiritori->Poll(effects);
+    if (shiritori_result!=ShiritoriState::waiting && shiritori_result!=ShiritoriState::failed) {
+        if (!shiritori_board)
+            shiritori_board.emplace(game_directory/"assets/game/room-talk",*profile,shiritori->local_seat());
+        else shiritori_board->Advance(effects);
+        shiritori_board->Observe(*shiritori);
+    }
     if (shiritori->turns()!=previous) {
         const auto& word=shiritori->last_word();
         DepartureEvent("meeting-shiritori-word",{{"turn",int(shiritori->turns())},{"local",int(shiritori->last_word_local())}});
@@ -982,6 +991,7 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     } else {
         DepartureEvent("meeting-closed",{{"cancelled",int(cancelled)}});
     }
+    if (!played) shiritori_board.reset();
     shiritori.reset();
     record_exchange.reset();
     active_meeting.reset();
@@ -1689,6 +1699,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                 conversation.Boundary(boundary);
             else DepartureEvent("visitor-contact",{{"contacts",int(topics.total_contacts())}});
         }
+        // The channel closes as soon as the result is committed. Only
+        // the display can finish its pending seat animation afterwards.
+        if (shiritori_board && !shiritori && meeting_result_ticks) shiritori_board->Advance(effects);
         if (const auto meeting=talk.meeting_request()) UpdateMeeting(*meeting,buttons,minute,rng);
         if (talk.scheduled_room_event_active() && talk.answer_interactive() && !answer_was_ready)
             DepartureEvent("scheduled-room-choice", {{"count",int(talk.answer_options().size())}});
@@ -2102,9 +2115,10 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         throw std::runtime_error("Missing room word-entry SOFTKEY renderer");
     const bool gifts=meeting_mode==MeetingMode::gifts;
     if (font && shiritori) {
-        const auto text=shiritori->turns() ? std::string_view(shiritori->last_word().text) : std::string_view{};
-        DrawRoomNotice(*font,vram,offset,{shiritori->state()==ShiritoriState::waiting ?
-                       "Waiting for another player" : "Shiritori",text,shiritori->can_cancel() ? "Esc: return to room" : ""});
+        if (shiritori->state()==ShiritoriState::waiting) {
+            DrawRoomNotice(*font,vram,offset,{"Waiting for another player","","Esc: return to room"});
+        } else if (!shiritori_board || !shiritori_board->Draw(shiritori_result,shiritori->can_cancel(),*font,vram,offset))
+            throw std::runtime_error("Shiritori board draw failed");
     } else if (font && record_exchange) {
         const bool waiting=record_exchange->state()==RecordExchangeState::waiting;
         DrawRoomNotice(*font,vram,offset,{waiting ? "Waiting for another player" :
@@ -2121,9 +2135,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     } else if (font && meeting_result_ticks) {
         --meeting_result_ticks;
         if (meeting_received && meeting_mode==MeetingMode::shiritori) {
-            const auto result=shiritori_result==ShiritoriState::won ? "Your Pokepi won" :
-                              shiritori_result==ShiritoriState::lost ? "Your Pokepi lost" : "Draw";
-            DrawRoomNotice(*font,vram,offset,{"Shiritori",result,""});
+            if (!shiritori_board || !shiritori_board->Draw(shiritori_result,false,*font,vram,offset))
+                throw std::runtime_error("Shiritori result board draw failed");
+            if (!meeting_result_ticks) shiritori_board.reset();
         } else {
             DrawRoomNotice(*font,vram,offset,{meeting_received ? (gifts ? "Gift received" : "Friend card received") :
                            "The meeting ended",meeting_received ?
