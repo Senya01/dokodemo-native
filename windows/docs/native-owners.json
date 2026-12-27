@@ -208,6 +208,17 @@
     "metric": "boards",
     "minimum": 2
   },
+  "GAME67": {
+    "title": "Open a gift viewer",
+    "scope": "Show a gift from the live slot, then return to the exchange. This covers both seat positions for five actors and two nonzero receipt slots.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "OpenGiftView(v.data);",
+    "test": "game-room-talk-state",
+    "program": "room-talk-state-tests.exe",
+    "metric": "gift_views",
+    "minimum": 12
+  },
   "GAME70": {
     "title": "Show the last word",
     "scope": "A word is placed in its speaker's row. The two-room test checks the panels, the current word and the turn counter while the seats scroll.",

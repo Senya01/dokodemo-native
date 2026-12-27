@@ -573,7 +573,7 @@
 <g data-layer="test" data-status="passed"><title>retail_savedata_envelope · passed</title><rect x="683" y="768" width="9" height="9" fill="#39b873"/></g>
 <g data-layer="test" data-status="passed"><title>room_input_gate · passed</title><rect x="694" y="768" width="9" height="9" fill="#39b873"/></g>
 <g data-layer="test" data-status="passed"><title>room_word_reading · passed</title><rect x="705" y="768" width="9" height="9" fill="#39b873"/></g>
-<text x="14" y="839" font-size="15" fill="#edf3f8">Code links · 239/253 IDs · 26/66 GAME controllers tested</text>
+<text x="14" y="839" font-size="15" fill="#edf3f8">Code links · 239/253 IDs · 27/66 GAME controllers tested</text>
 <rect x="14" y="849" width="9" height="9" fill="#39b873"/>
 <text x="28" y="857" font-size="11" fill="#edf3f8">Tested controller</text>
 <rect x="232" y="849" width="9" height="9" fill="#efbe60"/>
@@ -831,7 +831,7 @@
 <g data-layer="dispatch" data-status="absent"><title>GAME64</title><rect x="858" y="900" width="8" height="8" fill="#738292"/></g>
 <g data-layer="dispatch" data-status="absent"><title>GAME65</title><rect x="868" y="900" width="8" height="8" fill="#738292"/></g>
 <g data-layer="dispatch" data-status="absent"><title>GAME66</title><rect x="878" y="900" width="8" height="8" fill="#738292"/></g>
-<g data-layer="dispatch" data-status="present"><title>GAME67</title><rect x="888" y="900" width="8" height="8" fill="#efbe60"/></g>
+<g data-layer="dispatch" data-status="tested"><title>GAME67 · Open a gift viewer</title><rect x="888" y="900" width="8" height="8" fill="#39b873"/></g>
 <g data-layer="dispatch" data-status="present"><title>GAME68</title><rect x="628" y="910" width="8" height="8" fill="#efbe60"/></g>
 <g data-layer="dispatch" data-status="absent"><title>GAME69</title><rect x="638" y="910" width="8" height="8" fill="#738292"/></g>
 <g data-layer="dispatch" data-status="tested"><title>GAME70 · Show the last word</title><rect x="648" y="910" width="8" height="8" fill="#39b873"/></g>
