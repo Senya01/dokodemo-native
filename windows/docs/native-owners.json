@@ -142,6 +142,17 @@
     "metric": "visited_game_services_21",
     "minimum": 1
   },
+  "GAME22": {
+    "title": "Read the current mood",
+    "scope": "Each of the five first-attempt sweeps reaches a read of the current mood. The measurement here comes from the Usagi sweep.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "else if(service.data==22) result_={Kind::integer,mood_};",
+    "test": "game-usagi-roster-sweep",
+    "program": "room-talk-state-tests.exe",
+    "metric": "visited_game_services_22",
+    "minimum": 1
+  },
   "GAME24": {
     "title": "Read the previous location",
     "scope": "The activity selector filters on the preceding location. The test checks the first draw against all 1,523 Toro rows. Some predecessor values come from separate setups.",
