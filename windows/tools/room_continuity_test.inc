@@ -262,17 +262,45 @@ int CheckSecondDiary(const std::filesystem::path& game,const std::filesystem::pa
     return 0;
 }
 
+// Compare the ring stored by the resident script. The digest covers the write
+// cursor and all 100 words, including unused entries.
+unsigned ReportSessionHistory(const dokodemo::gameplay::RoomSaveOwners& state, unsigned actor, const char* phase) {
+    const auto& ring=state.fallback_history.children.at(0);
+    const auto cursor=(ring.word>>14)&0x3fffu;
+    Require(cursor<100 && ring.word==(0x90000064u|(cursor<<14)) && ring.children.size()==100,
+            "Unexpected resident history size or cursor");
+    std::vector<unsigned> topics;
+    for(const auto& item:ring.children) {
+        if(!item.word) continue;
+        Require(item.word>>28==7 && std::find(topics.begin(),topics.end(),item.word)==topics.end(),
+                "Repeated or invalid resident topic in the save");
+        topics.push_back(item.word);
+    }
+    const auto bytes=EncodeKscSaveGraph(ring);
+    Require(bytes.size()==404,"Incomplete conversation history");
+    std::cout<<"Conversation history "<<phase<<" actor "<<actor<<" topics "<<topics.size()
+             <<" cursor "<<cursor<<" digest "<<dokodemo::core::sha256_hex(bytes.data(),bytes.size())<<std::endl;
+    return cursor;
+}
+
 int CheckRoomSequence(const std::filesystem::path& game,const std::filesystem::path& slot,
-                      unsigned attempts,int override_count,int elapsed,bool next_day,bool live_day) {
+                      unsigned attempts,int override_count,int elapsed,bool next_day,bool live_day,bool sustained=false) {
     using namespace dokodemo::gameplay;
     const auto request=ReadRetailSlot(slot);
     auto saved=DecodeRetailUtilityRequest(request,RetailSaveProfile{});
     const auto actor=saved.profile.ReadProfile().actor;
-    Require(actor<=4 && attempts && attempts<=30 && elapsed>=0 && elapsed<240 &&
+    Require(actor<=4 && attempts && (attempts<=30 || (sustained && attempts==180)) && elapsed>=0 && elapsed<240 &&
             override_count>=-1 && (!next_day || override_count<0),"Invalid sequence");
     Require(!std::filesystem::exists(game/"savedata"),"Expected a dedicated test installation");
     auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
     auto& word=owners.contact_count.children.at(0).word;
+    unsigned input_cursor=0;
+    if(sustained) {
+        const unsigned prior=(actor?2u:1u)+(attempts==1?180u:0u);
+        Require((attempts==180 || attempts==1) && override_count<0 && elapsed==int(attempts) &&
+                !next_day && !live_day && word==0x20000000u+prior,"Unexpected sustained session input");
+        input_cursor=ReportSessionHistory(owners,actor,"input");
+    }
     if (override_count>=0) {
         Require(actor==1 && word>>28==2 && override_count<=100,"Invalid Robo contact fixture");
         word=0x20000000u|unsigned(override_count);
@@ -328,11 +356,47 @@ int CheckRoomSequence(const std::filesystem::path& game,const std::filesystem::p
         const auto initial=run->room.conversation_snapshot().serial;
         if (elapsed) {
             const auto prior=run->room.activity_snapshot();
-            run->Rest(prior.remaining_ticks+1);
-            run->Until([&]{return run->room.activity_snapshot().serial>prior.serial &&
-                                  run->room.activity_snapshot().remaining_ticks>3;},"Timer stopped the room");
+            const auto ready=[&] {
+                const auto state=run->room.activity_snapshot();
+                return state.serial>prior.serial && state.remaining_ticks>3;
+            };
+            if(!sustained) {
+                run->Rest(prior.remaining_ticks+1);
+                run->Until(ready,"Timer stopped the room");
+            } else {
+                // Use the same budget as the two timed controls after an
+                // invitation. Record what still owns the old 1800-frame limit.
+                const auto skip=prior.remaining_ticks+1;
+                unsigned ticks=0;
+                for(;ticks<skip+6400 && (ticks<skip || !ready());++ticks) {
+                    run->Step();
+                    const auto state=run->room.activity_snapshot();
+                    const auto speech=run->room.conversation_snapshot();
+                    for(const auto& event:run->room.departure_events()) {
+                        const std::string_view name=event.name;
+                        if(name=="room-control-request" || name=="scheduled-navigation")
+                            std::cout<<"Timed "<<name<<" minute "<<minute<<" step "<<ticks+1
+                                     <<" value "<<event.values.front().second<<std::endl;
+                    }
+                    if(state.boundary_pc || speech.boundary_pc || (ticks+1==skip+1800 && !ready())) {
+                        std::cout<<"Timed pause minute "<<minute<<" activity "<<prior.serial<<" current "<<state.serial
+                                 <<" waiting "<<state.waiting_control.value_or(0)
+                                 <<" selected "<<state.selected_command.value_or(0)
+                                 <<" started "<<state.started_command.value_or(0)
+                                 <<" released "<<state.actor_wait_released<<" remaining "<<state.remaining_ticks
+                                 <<" conversation "<<speech.serial<<" active "<<speech.running
+                                 <<" topic "<<speech.topic_pc<<" boundary "<<state.boundary_pc
+                                 <<" script "<<speech.boundary_pc<<std::endl;
+                        Require(!state.boundary_pc && !speech.boundary_pc,"Room timer reached an unsupported action");
+                    }
+                }
+                Require(ready(),"No fresh activity and pause after the timed controls");
+                if(ticks>skip+1800)
+                    std::cout<<"Timed resume minute "<<minute<<" frames "<<ticks-skip<<" activity "
+                             <<run->room.activity_snapshot().serial<<std::endl;
+            }
         }
-        if(attempts==30) {
+        if(attempts==30 || sustained) {
             const auto state=run->room.activity_snapshot();
             Require(state.remaining_ticks>3,"No pause before contact");
             // 13563 also starts the pause when no activity matches.
@@ -368,6 +432,23 @@ int CheckRoomSequence(const std::filesystem::path& game,const std::filesystem::p
     const auto written=ReadRetailSlot(game/"savedata"/"UCJS10002000");
     const auto stored=DecodeRetailUtilityRequest(written,RetailSaveProfile{});
     const auto after=RoomSaveOwners::FromActorGraph(stored.actor);
+    if(sustained) {
+        const auto cursor=ReportSessionHistory(after,actor,"output");
+        if(attempts==1) {
+            const auto writes=(cursor+100-input_cursor)%100;
+            const auto& old=owners.fallback_history.children.at(0).children;
+            const auto& current=after.fallback_history.children.at(0).children;
+            for(unsigned i=0;i<100;++i) {
+                const auto index=(input_cursor+i)%100;
+                if(i<writes)
+                    Require(current[index].word && old[index].word!=current[index].word,
+                            "Missing a newly selected procedure in the cold session");
+                else
+                    Require(old[index].word==current[index].word,"Cold load lost the preceding history");
+            }
+            std::cout<<"Cold session actor "<<actor<<" changed "<<writes<<" retained "<<100-writes<<std::endl;
+        }
+    }
     const auto total=after.contact_count.children.at(0).word;
     const auto& saved_timer=after.message_counter.children.at(0).children;
     if(next_day && attempts==10 && elapsed==10) {

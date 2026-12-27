@@ -2270,6 +2270,10 @@ int main(int argc, char **argv) try {
         return CheckSecondDiary(argv[1],argv[3]);
     if (argc==6 && std::string_view(argv[2])=="--session-invitation")
         return CheckRoomInvitation(argv[1],argv[3],std::stoul(argv[4])!=0,std::stoul(argv[5]));
+    if(argc==4 && std::string_view(argv[2])=="--session-sustained")
+        return CheckRoomSequence(argv[1],argv[3],180,-1,180,false,false,true);
+    if(argc==4 && std::string_view(argv[2])=="--session-sustained-reload")
+        return CheckRoomSequence(argv[1],argv[3],1,-1,1,false,false,true);
     if (argc==7 && (std::string_view(argv[2])=="--session-repeat" ||
                     std::string_view(argv[2])=="--session-next-day" ||
                     std::string_view(argv[2])=="--session-live-day"))

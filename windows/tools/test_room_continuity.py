@@ -122,6 +122,32 @@ def midnight_contact(test, package, temp, start, actor):
             require(result.stdout.count(marker) == 1, "Missing or duplicate midnight return")
 
 
+def sustained(test, start, fresh, actor):
+    """Continue the same six files with a new headless room after three in-game hours."""
+    previous = start
+    for cold in (False, True):
+        source = previous / "savedata" / SLOT
+        before = snapshot(source)
+        require(before.keys() == set(FILES), "Missing a file in the sustained-play input")
+        install = fresh(1, True)
+        donor = install / "input" / SLOT
+        shutil.copytree(source, donor)
+        require(snapshot(donor) == before and not (install / "savedata").exists(),
+                "The next room needs a private copy and an empty output slot")
+        flag = "--session-sustained-reload" if cold else "--session-sustained"
+        print(f"Sustained actor {actor} resume {int(cold)} input 6", flush=True)
+        result = subprocess.run([test, install, flag, donor], stdin=subprocess.DEVNULL,
+                                stdout=sys.stdout.buffer, stderr=subprocess.STDOUT,
+                                creationflags=subprocess.CREATE_NO_WINDOW, timeout=1200 if cold else 8500)
+        require(result.returncode == 0, f"{flag} exited 0x{result.returncode:08X}")
+        require(snapshot(source) == snapshot(donor) == before, "Sustained play changed its donor")
+        written = snapshot(install / "savedata" / SLOT)
+        require(written.keys() == set(FILES) and written["DATA.BIN"] != before["DATA.BIN"],
+                "Missing or stale output after sustained play")
+        print(f"Sustained actor {actor} resume {int(cold)} output 6 unchanged 6", flush=True)
+        previous = install
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("test", type=Path)
@@ -131,6 +157,7 @@ def main():
     route = parser.add_mutually_exclusive_group()
     route.add_argument("--midnight-contact", action="store_true", help="Change day after Circle and before the topic")
     route.add_argument("--diary", action="store_true", help="Write a second-day entry and read both pages")
+    route.add_argument("--sustained", action="store_true", help="Play 180 contacts, reload and play one more")
     route.add_argument("--long-session", action="store_true", help="Continue for 30 contacts and reload the saved slot")
     route.add_argument("--invitations", action="store_true", help="Check prompted, timed contacts")
     route.add_argument("--letters", action="store_true", help="Check cold and live return letters")
@@ -150,6 +177,8 @@ def main():
                            creationflags=subprocess.CREATE_NO_WINDOW)
         else:
             word = check(test, start, "--contact-save-write", b"saved_contact_word", args.actor)
+        if args.sustained:
+            return sustained(test, start, fresh, args.actor)
         if args.midnight_contact:
             return midnight_contact(test, package, temp, start, args.actor)
         if args.diary:

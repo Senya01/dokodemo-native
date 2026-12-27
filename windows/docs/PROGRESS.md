@@ -1863,3 +1863,7 @@ The native walk matched that bound row for row. Across the 100 actor and scene c
 ## Dialogue after 18 lessons
 
 The initial and taught sweeps each start from the same 3,118 entries. Across the five companions 90 free lessons and 410 answers opened 575 additional question sites and 1,172 additional choices. The union covers 2,635 of 3,088 question sites and 5,579 of 6,559 response edges. The taught runs also reached 933 phrase sites, 466 random sites and 26 call sites. Of 282,699 taught paths, 281,934 returned directly, 763 used a retry and two followed the Usagi recovery handler. The remaining 453 question sites and other combinations are open.
+
+## Three hours on the room clock
+
+Each companion plays through 180 successive contacts at one-minute intervals on a controlled game clock, then continues with one contact in a new process using only the six save files. Each of the five histories kept 99 of 100 cells after that next contact. The runs also include ten cancelled lessons and thirteen automatic returns. When the light changes at minute 818, Usagi and Kaeru finish an activity at frames 1,840 and 1,817 of the wait. The test deadline now allows both transitions to finish. Game timing is unchanged.

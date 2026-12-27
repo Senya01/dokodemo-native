@@ -345,6 +345,67 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_sustained_room_load_matches_the_last_clock_and_all_history_bytes(self):
+        # Synthetic transcript. This checks the reader, independent of the native tests.
+        empty = "28839e33bb13b096eabbc70eccbfeed1183d206254f4e77d24ff5eb0060c1b3b"
+        events = []
+        for cold, count in enumerate((180, 1)):
+            before = 60 * cold
+            total = 2 + cold * 180
+            clock = 697 + 180 * cold
+            events += [f"Sustained actor 2 resume {cold} input 6",
+                       f"Conversation history input actor 2 topics {before} cursor {before} digest " + (empty, "b" * 64)[cold],
+                       f"Actor 2 day 1 contacts {total} hour {clock//60} minute {clock%60}"]
+            for i in range(1, count + 2):
+                back = not cold and i >= 10
+                serial = i + int(back)
+                if i == 10:
+                    events.append("Automatic return 10 before input 10")
+                if i <= count:
+                    scene = 3 if i == 9 else 0
+                    if i == 121:
+                        events += ["Timed room-control-request minute 818 step 33 value 162",
+                                   "Timed pause minute 818 activity 241 current 242 waiting 0 selected 445 started 445 "
+                                   "released 0 remaining 0 conversation 121 active 0 topic 401518 boundary 0 script 0",
+                                   "Timed resume minute 818 frames 1840 activity 242"]
+                    command = 445 if i == 121 else 351
+                    events.append(f"Play minute {clock+i} scene {scene} activity {i*2} command {command} request {serial}")
+                if i == 7:
+                    events += ["Selection 7 site 625a4 topic 4f919 row 7", "Rejected 7 topic 4f919"]
+                pc = "8e05" if i > count else "6206e"
+                events += [f"Selection {serial} site 63dc1 topic {pc} row -1",
+                           f"Contact {serial} topic {pc} last 96ab messages 3 answers 1 editors 1 completed 1 frame {260*i}",
+                           f"After contact {serial} activity {2*i+1} command 341"]
+            events.append(f"Conversation history output actor 2 topics {60+cold} cursor {60+cold} digest "
+                          + "bc"[cold] * 64)
+            if cold:
+                events.append("Cold session actor 2 changed 1 retained 99")
+            events += [f"After save day 1 contacts {total+count} diary {2+cold} expected {2+cold} resets {0 if cold else 18}",
+                       f"Sustained actor 2 resume {cold} output 6 unchanged 6"]
+        log, name = "\n".join(events), "game-usagi-sustained"
+        actual = measurements(name, log)
+        self.assertEqual((actual["consecutive_contacts"], actual["cold_contacts"], actual["resumed_activities"],
+                          actual["topic_declines"], actual["history_rows"], actual["unchanged_cells"]),
+                         (180, 1, 183, 1, 60, 99))
+        self.assertEqual((actual["timed_controls"], actual["extended_waits"], actual["longest_wait"]),
+                         (1, 1, 1840))
+        for old, new in (("value 162", "value 168"), ("frames 1840", "frames 1800"),
+                         ("selected 445", "selected 407"), ("boundary 0", "boundary 7"),
+                         ("activity 242 command 445", "activity 242 command 407"),
+                         ("conversation 121 active 0", "conversation 121 active 1"),
+                         ("9 scene 0", "9 scene 21"), ("return 10", "return 11"), ("Rejected 7", "Rejected 8"),
+                         ("7 topic 6206e", "7 topic 6206f"), ("request 181", "request 180"),
+                         ("Contact 181", "Contact 180"), ("completed 1", "completed 0"),
+                         ("After contact 182", "After contact 181"), ("topic 8e05 last", "topic 6206e last"),
+                         ("activity 363", "activity 361"), ("contacts 182 hour 14", "contacts 182 hour 13"),
+                         (empty, "f" * 64), ("topics 60 cursor 60", "topics 60 cursor 61"), ("b" * 64, "a" * 64),
+                         ("changed 1 retained 99", "changed 0 retained 100"), ("contacts 183", "contacts 182"),
+                         ("resets 18", "resets 17"), ("resume 1 output 6", "resume 1 output 5"),
+                         (events[-1], events[-1] + "\n" + events[-1])):
+            self.assertTrue(old in log, old)
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                measurements(name, log.replace(old, new, 1))
+
     def test_corner_needs_both_activity_sequences(self):
         corner = ["Command 533 stopped at 1800,1500", "Command 538 stopped at 2600,2300"]
         done = "Kaeru approach completed in 89 moving updates"

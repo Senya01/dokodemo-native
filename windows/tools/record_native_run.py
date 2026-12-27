@@ -18,7 +18,7 @@ from native_verification import (
     plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS
-from room_series import first_series, long_series
+from room_series import first_series, long_series, sustained_series
 
 
 def folder_stamp(root):
@@ -2906,6 +2906,9 @@ def measurements(name, output):
                 f"Missing timed or cold contact results for {name}")
         return {"contacts": len(contacts), "greetings": 2, "resumes": resumes,
                 "answers": sum(int(r[1]) for r in contacts), "editors": sum(int(r[2]) for r in contacts)}
+    if name.endswith("-sustained"):
+        actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+        return sustained_series(output, actor)
     if name.endswith("-long-session"):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         expected = f"Verified actor {actor} after 30 contacts, one cancelled lesson and a cold reload"
