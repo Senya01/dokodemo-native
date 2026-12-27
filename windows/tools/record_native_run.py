@@ -1305,20 +1305,25 @@ def effect_measurements(output):
     """Require one dry-note roster per bank and a complete null-queue run."""
     # Motion banks in loader order and SE_SYS. Each dry sample is checked
     # at five settings and ten event volumes. Menu notes add five renders.
-    roster = [(42, 543284, 1), (36, 460208, 1), (35, 415744, 0),
-              (36, 444472, 1), (36, 427336, 0), (23, 382916, 1)]
+    roster = [(57, 766444, 1), (44, 595224, 1), (48, 594524, 0),
+              (47, 638344, 1), (51, 649012, 0), (36, 472740, 1)]
     notes = sum(row[0] for row in roster)
     absent = sum(row[2] for row in roster)
     frames = 50 * sum(row[1] for row in roster) + 5 * 231252
-    expected = [f"Effect bank {i} dry {count} samples {size} absent {skipped}"
-                for i, (count, size, skipped) in enumerate(roster)]
+    expected = ["Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1",
+                "Effect DAK commands 1719 keys 194 dry_variants 517 absent 4 scaled 2585 stereo 23639420"]
+    expected.extend(f"Effect bank {i} dry {count} samples {size} absent {skipped}"
+                    for i, (count, size, skipped) in enumerate(roster))
+    expected.append("Effect catalogue extra 75 frames 1042328 zero_gain 27 zero_frames 268884")
     expected.append(f"Effects banks 6 notes {notes} absent {absent} scaled {notes*50} menu 75 "
                     f"stereo {frames} concurrent 4 ended 4 reused 1")
-    expected.insert(0, "Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1")
     found = [line for line in output.splitlines()
-             if line.startswith(("Null queue ", "Effect bank ", "Effects banks "))]
+             if line.startswith(("Null queue ", "Effect ", "Effects banks "))]
     require(found == expected, "Missing or inconsistent effect PCM checks")
     return {"banks": 6, "notes": notes, "absent_keys": absent, "se_settings": 5, "menu_clips": 75,
+            "dak_commands": 1719, "dak_keys": 194, "dak_dry_variants": 517, "dak_scaled_clips": 2585,
+            "dak_stereo_frames": 23639420, "catalogue_extra": 75, "catalogue_extra_frames": 1042328,
+            "zero_gain_notes": 27, "zero_gain_frames": 268884,
             "scaled_clips": 50*notes, "stereo_frames": frames, "overlapping_voices": 4,
             "completed_voices": 4, "reused_voices": 1, "unavailable_devices": 3,
             "refused_opens": 5, "queue_generations": 5, "pause_resumes": 1}

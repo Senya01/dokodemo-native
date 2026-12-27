@@ -252,7 +252,7 @@ Run `game-room-shadows` with the local game media. An orthographic plate checks 
 
 With the private game directory configured, build `title-transition-tests` in Release. Run `ctest --test-dir <build> -C Release -R '^game-effect-voices$' --output-on-failure`. The process requires the null sink before it can load a voice. It does not create a window.
 
-The five character banks and the system bank contain 208 dry entries and four known missing keys in the packaged motions. The test compares both PCM channels to the dry note with independent integer gain and pan arithmetic. It checks all five SE settings, ten request volumes including rounding and clamping boundaries, and all 15 menu sounds. At the default setting, those 15 cases read the separately packaged WAVs. The menu routes sequence 3 to the character channel. A motion with the same sequence uses a one-shot channel.
+The five character banks and the system bank contain 283 dry entries and four known missing keys in the packaged motions. The test compares both PCM channels to the dry note with independent integer gain and pan arithmetic. It checks all five SE settings, ten request volumes including rounding and clamping boundaries, and all 15 menu sounds. At the default setting, those 15 cases read the separately packaged WAVs. The menu routes sequence 3 to the character channel. A motion with the same sequence uses a one-shot channel.
 
 The same run pauses a character voice and three overlapping one-shots, checks that their cursors stay still, resumes all four and reuses a completed channel. The check covers the PCM sent to the Windows queues. The original game's complete cue inventory, hardware mixing and the balance of effects against music are still open.
 
@@ -1272,3 +1272,20 @@ cancelled decision. The effect check uses the null queue and a controlled
 audio clock. It validates the 13,412 frames of wave 11 at 15,382 Hz, the
 two PCM channels at all five settings, the final sample and the one-shot
 channel. No audio device is opened.
+
+## Single-note effects
+
+The packer scans all six sound banks in their original sequence order.
+It keeps all 282 single-note sequences, including 27 with a source level
+of zero, and the two-note outing sound. The four missing motion keys remain
+separate. A note with zero gain still occupies its channel for the duration
+of the original sample.
+
+The null-output check covers 14,150 scaled clips plus 75 menu renders.
+It also reads 1,719 commands from the packaged motions. Their 517 available
+key and volume pairs run at all five settings, including volumes between
+the fixed test points. These are sample and channel tests. A playable note
+alone says nothing about when a scene requests it.
+
+Two multi-note sequences and fourteen stop-only commands remain outside
+the dry catalogue. Their timing and port ownership need separate checks.

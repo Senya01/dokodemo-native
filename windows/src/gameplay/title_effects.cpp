@@ -46,7 +46,10 @@ void TitleEffects::LoadRoomNotes() {
     };
     const bool has_absent_keys = std::memcmp(tag.data(), "RSE2", 4) == 0;
     const auto count = word();
-    if ((!has_absent_keys && std::memcmp(tag.data(), "RSE1", 4)) || !count || count > 256)
+    // Older packs contained only the requested subset. The complete RSE2
+    // has 282 single notes and the two-port outing cue, in SEQD order.
+    const bool catalogue = has_absent_keys && count == 283;
+    if ((!has_absent_keys && std::memcmp(tag.data(), "RSE1", 4)) || !count || (count > 256 && !catalogue))
         throw std::runtime_error("Invalid room effect bank header");
     auto data_end = size;
     if (has_absent_keys) {
@@ -64,6 +67,8 @@ void TitleEffects::LoadRoomNotes() {
     decltype(room_notes_) notes;
     for (std::uint32_t i = 0; i < count; ++i) {
         const std::array<unsigned,3> key{word(), word(), word()};
+        if (catalogue && !notes.empty() && key <= notes.rbegin()->first)
+            throw std::runtime_error("Out-of-order room effect catalogue");
         Note note{word(), word(), {}};
         const auto frames = word();
         if (key[0] > 5 || key[1] > 4 || key[2] > 255 || !note.rate || note.rate > 192000 ||

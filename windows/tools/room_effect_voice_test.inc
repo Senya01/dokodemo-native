@@ -1,9 +1,28 @@
 // Compare the PCM supplied to the voice queue, before host mixing.
 // All voice operations in this test require the null sink.
+#include "gameplay/post_profile_mesh.h"
+#include <set>
+
 namespace dokodemo::gameplay {
 struct TitleEffectTests {
     using Effects = TitleEffects;
     using Voice = Effects::Voice;
+    using Key = std::array<unsigned,3>;
+
+    static bool InCatalogue(const Key& key) {
+        // Independent SEQD ranges. Actor 4/24 and system 4/0..8 are stop
+        // commands. Of the three two-port cues, only 5/1/5 has a dry mix.
+        const auto [bank,group,seq] = key;
+        if (bank < 5) {
+            constexpr unsigned group3[]{32,19,23,22,26};
+            return (group == 3 && seq < group3[bank]) ||
+                   (group == 4 && (seq < 24 || seq == 25));
+        }
+        return bank == 5 && ((group == 0 && seq < 15) ||
+                             (group == 1 && seq < 9 && seq != 1 && seq != 3) ||
+                             (group == 2 && seq < 12) ||
+                             (group == 4 && (seq == 9 || seq == 10)));
+    }
 
     static void CheckPcm(const Effects::Note& source, const Voice& prepared, unsigned gain) {
         const auto& clip = prepared.clip;
@@ -18,6 +37,105 @@ struct TitleEffectTests {
             if (clip->samples[2*i] != expected || clip->samples[2*i+1] != expected)
                 throw std::runtime_error("Effect PCM differs from centered dry note");
         }
+    }
+
+    // Enumerate the actual DAK words used by ColdRoomActor. A motion key
+    // appearing in a file does not establish that a scene will request it.
+    static std::set<Key> CheckMotions(Effects& effects, const std::filesystem::path& directory) {
+        std::map<Key,std::set<unsigned>> requests;
+        unsigned commands = 0;
+        for (unsigned bank = 0; bank < 6; ++bank) {
+            RoomMesh mesh;
+            std::string error;
+            const auto path = directory.parent_path() / "game/post-profile" /
+                              ("actor-" + std::to_string(bank) + ".bin");
+            if (!mesh.Load(path,error)) throw std::runtime_error(error);
+            for (unsigned i = 0; mesh.Duration(i); ++i) {
+                for (const auto& [at,word] : mesh.SoundKeys(i)) {
+                    if (at > mesh.Duration(i)) continue;
+                    requests[{bank,(word >> 16) & 255,word & 255}].insert((word >> 8) & 255);
+                    ++commands;
+                }
+            }
+        }
+        std::set<Key> dry;
+        unsigned variants = 0, missing = 0, renders = 0;
+        std::uint64_t frames = 0;
+        for (const auto& [key,volumes] : requests) {
+            const auto& note = effects.room_notes_.at(key);
+            const auto [bank,group,seq] = key;
+            for (unsigned volume : volumes) {
+                const RoomSound request{bank,group,seq,volume,true};
+                if (note) {
+                    dry.insert(key);
+                    ++variants;
+                } else {
+                    check(effects.Play(request) && effects.menu_.empty() && !effects.CharacterVoicePlaying(),
+                          "Absent DAK key opened a voice");
+                    ++missing;
+                }
+                for (unsigned setting = 0; setting < 5; ++setting) {
+                    effects.SetVolumeSetting(setting);
+                    Voice voice;
+                    check(effects.Prepare(request,voice) && !voice.character && bool(voice.clip) == bool(note),
+                          "Unexpected DAK note lookup or channel");
+                    if (!note) continue;
+                    CheckPcm(*note,voice,std::min(128u, setting * (volume >> 2)));
+                    frames += voice.clip->FrameCount();
+                    ++renders;
+                }
+            }
+        }
+        check(commands == 1719 && requests.size() == 194 && dry.size() == 190 &&
+              variants == 517 && missing == 4 && renders == 2585 && frames == 23639420,
+              "Incomplete motion sound volume matrix");
+        std::cout << "Effect DAK commands " << commands << " keys " << requests.size()
+                  << " dry_variants " << variants << " absent " << missing
+                  << " scaled " << renders << " stereo " << frames << '\n';
+        return dry;
+    }
+
+    // These keys have no request in the selected DAKs or current system
+    // events. Submit once per key on a separate, controlled null queue.
+    static void CheckAdditional(const Effects& reference, const std::set<Key>& motions) {
+        audio::ScopedNullClock clock;
+        Effects effects(reference.directory_);
+        effects.SetVolumeSetting(3);
+        unsigned ended = 0, zero = 0;
+        std::uint64_t frames = 0, zero_frames = 0;
+        for (const auto& [key,note] : reference.room_notes_) {
+            const auto [bank,group,seq] = key;
+            const bool system = bank == 5 && (group == 0 ||
+                (group == 1 && (seq == 5 || seq == 6 || seq == 8)));
+            if (!note || motions.count(key) || system) continue;
+            const auto start = clock.Microseconds();
+            check(effects.Play({bank,group,seq,100,true}) && effects.menu_.size() == 1 &&
+                  !effects.CharacterVoicePlaying(), "Unexpected catalogue route");
+            const auto& player = *effects.menu_.front();
+            const auto state = player.InspectNullQueue().value();
+            check(state.playing && !state.paused && !state.loop && !state.cursor_frame &&
+                  state.generation == ended + 1 && state.volume == 1.f, "Catalogue voice failed to start");
+            CheckPcm(*note,{state.clip,false},75);
+            const auto count = state.clip->FrameCount();
+            const bool silent = std::all_of(state.clip->samples.begin(),state.clip->samples.end(),
+                                            [](auto v) { return !v; });
+            check(silent == (note->level == 0), "Catalogue silence differs from the original region");
+            if (silent) {
+                ++zero;
+                zero_frames += count;
+            }
+            const auto end = start + (count * 1000000 + note->rate - 1) / note->rate;
+            check(clock.SetMicroseconds(end - 1) && player.IsPlaying() &&
+                  player.InspectNullQueue().value().cursor_frame == count - 1 &&
+                  clock.SetMicroseconds(end) && !player.IsPlaying() &&
+                  player.InspectNullQueue().value().cursor_frame == count, "Catalogue voice duration changed");
+            frames += count;
+            ++ended;
+        }
+        check(ended == 75 && frames == 1042328 && zero == 27 && zero_frames == 268884,
+              "Incomplete catalogue-only queue check");
+        std::cout << "Effect catalogue extra " << ended << " frames " << frames
+                  << " zero_gain " << zero << " zero_frames " << zero_frames << '\n';
     }
 
     static void CheckCardPreview(Effects& effects) {
@@ -87,6 +205,7 @@ struct TitleEffectTests {
         check(audio::Win32Player::UsesNullOutput() && !audio::Win32Player::DeviceCount(), "Null audio required");
         Effects effects(directory);
         effects.LoadRoomNotes();
+        const auto motions = CheckMotions(effects,directory);
         std::array<unsigned,6> banks{};
         std::array<unsigned,6> samples{}, absent{};
         unsigned missing = 0, dry = 0, menu = 0;
@@ -94,15 +213,20 @@ struct TitleEffectTests {
         Voice voice;
         for (const auto& entry : effects.room_notes_) {
             const auto [b, group, seq] = entry.first;
+            check(InCatalogue(entry.first) == entry.second.has_value(), "Unexpected SEQD key or absent note");
             RoomSound request{b,group,seq,100,true};
             if (!entry.second) {
-                check(effects.Prepare(request,voice) && !voice.clip && effects.Play(request) &&
-                      effects.menu_.empty() && !effects.CharacterVoicePlaying(),
-                      "Absent motion key opened a voice");
                 ++absent.at(b);
                 ++missing;
                 continue;
             }
+            // These source regions have real non-silent ADPCM but zero gain.
+            const bool zero = group == 3 && seq >= 16 &&
+                ((b == 0 && (seq <= 25 || seq == 30)) || (b == 2 && seq <= 21) ||
+                 (b == 3 && seq <= 18) || (b == 4 && seq <= 22));
+            check((entry.second->level == 0) == zero &&
+                  std::any_of(entry.second->samples.begin(),entry.second->samples.end(),
+                              [](auto v) { return v != 0; }), "Lost dry waveform or wrong zero-gain key");
             ++banks.at(b);
             samples.at(b) += static_cast<unsigned>(entry.second->samples.size());
             for (unsigned setting = 0; setting < 5; ++setting) {
@@ -127,7 +251,7 @@ struct TitleEffectTests {
                 }
             }
         }
-        check(banks == std::array<unsigned,6>{42,36,35,36,36,23} && missing == 4 && menu == 75,
+        check(banks == std::array<unsigned,6>{57,44,48,47,51,36} && missing == 4 && menu == 75,
               "Incomplete effect bank");
         for (size_t i = 0; i < banks.size(); ++i)
             std::cout << "Effect bank " << i << " dry " << banks[i] << " samples " << samples[i]
@@ -138,6 +262,7 @@ struct TitleEffectTests {
               !effects.Play({4,0,0,127,false}) && !effects.Play({5,1,5,128,false}) &&
               !effects.Play({5,255,255,0,true}) &&
               !effects.Error().empty() && effects.menu_.empty(), "Unknown note passed as silence");
+        CheckAdditional(effects,motions);
         CheckCardPreview(effects);
         CheckChannels(effects);
         check(audio::Win32Player::UsesNullOutput() && !audio::Win32Player::DeviceCount() &&

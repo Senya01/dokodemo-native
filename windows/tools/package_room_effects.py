@@ -1,4 +1,4 @@
-"""Package motion and system effects for the room player."""
+"""Package the dry single-note SE catalogue and the two-note outing cue."""
 from array import array
 from pathlib import Path
 import hashlib
@@ -52,6 +52,34 @@ def motion_sounds(mesh):
     return sounds
 
 
+def room_sequence(data, info, bank, seq):
+    """Keep dry notes independent of which actor motions are currently loaded."""
+    key = bank, seq["group"], seq["index"]
+    timeline = seq["disassembly"]
+    require(timeline["status"] == "parsed" and seq["format"] == 0 and
+            seq["resolution"] == 1000 and seq["volume_l"] == seq["volume_r"] == 4096,
+            f"Unsupported room sound sequence {key}")
+    commands = timeline["commands"]
+    ops = [cmd["operation"] for cmd in commands]
+    if ops == ["stop", "end"]:
+        return None  # A port command has no dry sample.
+    if key == (5, 1, 5):
+        return outing_cue(data, info, seq)
+    if key in ((5, 1, 1), (5, 1, 3)):
+        # A timed pair of loops and a simultaneous pair exceeding the dry level limit.
+        require(ops.count("play_region_note") == 2, f"Unexpected multi-note sequence {key}")
+        return None
+    require(ops == ["play_region_note", "control", "control", "end"],
+            f"Unexpected room sound timeline {key}")
+    port, program, note, velocity = [op.get("value") for op in commands[0]["operands"]]
+    level = commands[1]["operands"][2].get("value")
+    require(port == note and program == 0 and velocity == 4096 and level in (3200, 3520, 3840),
+            f"Unexpected room note or controller level {key}")
+    # one_note checks both controls, the region, pitch and non-looping wave.
+    # A zero region gain still has an original sample and a finite duration.
+    return one_note(data, info, seq, level)
+
+
 def room_effects(iso, files):
     entries = []
     absent = []
@@ -68,44 +96,38 @@ def room_effects(iso, files):
     )
     for bank, (name, digest) in enumerate(banks):
         if bank == 5:
-            selected = {(0, index) for index in range(15)}  # SE_SYS dry notes for live Options gain.
-            selected.add((1, 8))  # 89942 -> 1ED8 -> GAME73 during the scheduled room event.
-            selected.add((1, 5))  # 12A8E -> GAME73 while away.
-            selected.add((1, 6))  # GAME61(0) opens CComCard, BOOT 41FC0.
             # 88F8 sends actor 5's motion requests to SE_SYS as well.
-            selected.update(secondary_sounds)
+            motions = secondary_sounds
         else:
             mesh, _ = files[Path(f"assets/game/post-profile/actor-{bank}.bin")]
-            selected = motion_sounds(mesh)
+            motions = motion_sounds(mesh)
         region = iso.read_file(f"PSP_GAME/USRDIR/data/sound/se/{name}.sgd")
         data = region.read(0, region.size)
         require(hashlib.sha256(data).hexdigest() == digest, f"Unexpected source sound bank {name}")
         info = inspect_sgd(data)
-        for group, index in sorted(selected):
-            matches = [s for s in info["sequences"] if (s["group"], s["index"]) == (group, index)]
-            if not matches and (bank < 5 or (group, index) in secondary_sounds):
-                # This key exists in the motion. BOOT 558E4 resolves it to
-                # null in this specific bank; 587F4 skips sequence startup.
-                absent.append(struct.pack("<3I", bank, group, index))
+        source, packed = set(), set()
+        # inspect_sgd walks SEQD in the original group and index order.
+        for seq in info["sequences"]:
+            group, index = seq["group"], seq["index"]
+            source.add((group, index))
+            entry = room_sequence(data, info, bank, seq)
+            if entry is None:
                 continue
-            seq, = matches
-            if bank != 5:
-                # All five actors use the louder group 4 note in the timed
-                # room motion. Group 3 note 25 has its own, lower level.
-                controller_level = 3520 if (group, index) == (4, 25) else 3200
-            elif group == 2 and index in (0, 1, 8):
-                controller_level = 3840  # SE_SYS notes selected by KURO's DAKs.
-            elif (group, index) in ((1, 6), (4, 9), (4, 10)):
-                controller_level = 3200
-            else:
-                controller_level = 3520
-            if (bank, group, index) == (5, 1, 5):
-                pcm, rate, level = outing_cue(data, info, seq)
-            else:
-                pcm, rate, level = one_note(data, info, seq, controller_level)
+            pcm, rate, level = entry
+            packed.add((group, index))
             if sys.byteorder == "big":
                 pcm.byteswap()
             entries.append(struct.pack("<6I", bank, group, index, rate, level, len(pcm)) + pcm.tobytes())
+        require(len(packed) == (57, 44, 48, 47, 51, 36)[bank] and (motions & source) <= packed,
+                f"Incomplete room sound catalogue {name}")
+        if bank == 5:
+            # Menu, away delivery, CComCard preview and scheduled GAME73.
+            required = {(0, index) for index in range(15)} | {(1, 5), (1, 6), (1, 8)}
+            require(required <= packed, "Missing system sound")
+        # Only a missing SEQD entry can take the silent lookup path at
+        # BOOT 558E4 and 587F4. Never turn an unsupported event into silence.
+        for group, index in sorted(motions - source):
+            absent.append(struct.pack("<3I", bank, group, index))
     body = (struct.pack("<4sI", b"RSE2", len(entries)) + b"".join(entries)
             + struct.pack("<I", len(absent)) + b"".join(absent))
     payload = Region(body + hashlib.sha256(body).digest())

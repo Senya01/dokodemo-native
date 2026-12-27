@@ -1250,24 +1250,34 @@ Motion absent 4 audible 1 bgm_queues 1"""
     def test_effect_catalog_requires_all_notes_and_completed_channels(self):
         name = "game-effect-voices"
         log = """Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1
-Effect bank 0 dry 42 samples 543284 absent 1
-Effect bank 1 dry 36 samples 460208 absent 1
-Effect bank 2 dry 35 samples 415744 absent 0
-Effect bank 3 dry 36 samples 444472 absent 1
-Effect bank 4 dry 36 samples 427336 absent 0
-Effect bank 5 dry 23 samples 382916 absent 1
-Effects banks 6 notes 208 absent 4 scaled 10400 menu 75 stereo 134854260 concurrent 4 ended 4 reused 1"""
+Effect DAK commands 1719 keys 194 dry_variants 517 absent 4 scaled 2585 stereo 23639420
+Effect bank 0 dry 57 samples 766444 absent 1
+Effect bank 1 dry 44 samples 595224 absent 1
+Effect bank 2 dry 48 samples 594524 absent 0
+Effect bank 3 dry 47 samples 638344 absent 1
+Effect bank 4 dry 51 samples 649012 absent 0
+Effect bank 5 dry 36 samples 472740 absent 1
+Effect catalogue extra 75 frames 1042328 zero_gain 27 zero_frames 268884
+Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurrent 4 ended 4 reused 1"""
         result = measurements(name, log)
         self.assertEqual((result["stereo_frames"], result["absent_keys"], result["se_settings"]),
-                         (134854260, 4, 5))
+                         (186970660, 4, 5))
+        self.assertEqual((result["dak_keys"], result["dak_dry_variants"], result["dak_stereo_frames"]),
+                         (194, 517, 23639420))
+        self.assertEqual((result["catalogue_extra"], result["zero_gain_notes"], result["zero_gain_frames"]),
+                         (75, 27, 268884))
         self.assertEqual((result["unavailable_devices"], result["refused_opens"],
                           result["queue_generations"], result["pause_resumes"]), (3, 5, 5, 1))
         for before, after in (("unavailable 3", "unavailable 2"), ("refused 5", "refused 4"),
                               ("generations 5", "generations 4"), ("resumed 1", "resumed 0"),
-                              ("absent 1", "absent 0"), ("444472", "444471"), ("dry 35", "dry 34"),
-                              ("134854260", "134854258"), ("ended 4", "ended 3"), ("reused 1", "reused 0"),
-                              ("menu 75", "menu 74"), ("scaled 10400", "scaled 208"),
-                              ("dry 23 samples 382916", "dry 22 samples 369504"),
+                              ("absent 1", "absent 0"), ("638344", "638343"), ("dry 48", "dry 47"),
+                              ("186970660", "186970658"), ("ended 4", "ended 3"), ("reused 1", "reused 0"),
+                              ("menu 75", "menu 74"), ("scaled 14150", "scaled 283"),
+                              ("dry 36 samples 472740", "dry 23 samples 382916"),
+                              ("commands 1719", "commands 1718"), ("dry_variants 517", "dry_variants 516"),
+                              ("scaled 2585", "scaled 2584"), ("23639420", "23639419"),
+                              ("extra 75", "extra 74"), ("zero_gain 27", "zero_gain 26"),
+                              ("zero_frames 268884", "zero_frames 0"),
                               (log, log + "\n" + log), (log, log.partition("\n")[2])):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))

@@ -282,7 +282,7 @@
             "audio-null",
             "prx-sas"
           ],
-          "expect": "Verify PCM at five gain settings for 208 effects and 15 menu cues. Check the single card preview cue and its unscaled gain. Check silent keys, overlapping voices, pause, looping, completion and reuse on the null sink. Require timed playback after each of three simulated unavailable-device errors and a visible failure for each of five other open errors.",
+          "expect": "Verify all 282 single-note sequences, the two-note outing cue and 15 menu cues at five settings. Check the original motion volumes, 27 zero-gain notes and four missing keys. Check the single card preview cue and its unscaled gain. Check silent keys, overlapping voices, pause, looping, completion and reuse on the null sink. Require timed playback after each of three simulated unavailable-device errors and a visible failure for each of five other open errors.",
           "tests": [
             "game-null-pcm",
             "game-effect-voices",
@@ -303,7 +303,7 @@
             "prx-codec"
           ],
           "expect": "Compare reference PCM across game event groups, voice completion and concurrent audio channels.",
-          "gap": "The title, first room, gift menu, card preview, timed music, two-note deliveries for all five characters, a six-channel overlap and four motion cues without samples run through the null sink. Later scene combinations, full event coverage and the mix delivered by the operating system still need comparison."
+          "gap": "The title, first room, gift menu, card preview, timed music, two-note deliveries for all five characters, a six-channel overlap and four motion cues without samples run through the null sink. Two multi-note sequences, fourteen port stops, later scene triggers and the mix delivered by the operating system still need comparison."
         }
       ]
     },
