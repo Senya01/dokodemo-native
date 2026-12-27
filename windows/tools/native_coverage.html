@@ -215,7 +215,7 @@ dialog #close {display:block}
 </section>
 <section id="code" aria-labelledby="sh">
   <div class="header-line"><h2 id="sh">Source inventory</h2><div class="legend code-legend"></div></div>
-  <p class="description">The KSC tiles show branches in the room handler. GAME lists detected IDs. The full set of possible GAME calls is unknown. A source link identifies an implementation file. It does not measure which lines ran.</p>
+  <p class="description">The five companion scripts contain <span id="site-count"></span>. Select a tile to see the count for each companion. The colors track direct branches in the room dispatcher. A separate controller can handle a call. Counts include unused code and do not establish which paths ran.</p>
   <div class="map code-map"></div>
   <div class="map code-files"></div>
 </section>
@@ -248,7 +248,7 @@ dialog #close {display:block}
   const repo = "https://github.com/Senya01/dokodemo-native";
   const source = repo + "/blob/" + (fresh ? v.source_revision : "main") + "/windows/";
   const labels = {basic:"Basic",exact:"Byte-exact",missing:"Missing",passed:"Passed",blocked:"Open",
-    unverified:"Recheck",failed:"Failed",file:"Compiled source",present:"Handler found",absent:"No handler"};
+    unverified:"Recheck",failed:"Failed",file:"Compiled source",present:"Direct branch",absent:"No direct branch"};
   const color = {passed:"--green",exact:"--blue",failed:"--red",blocked:"--amber",unverified:"--amber"};
   const el = (tag, text, cls) => {
     const node = document.createElement(tag);
@@ -286,6 +286,7 @@ dialog #close {display:block}
     $("#revision").textContent = (fresh?"Source ":"Previous source ") + short(run.source_revision);
     $("#revision").href = repo + "/commit/" + run.source_revision;
   }
+  $("#site-count").textContent = p.script_calls+" GAME calls to "+p.selectors+" selectors";
   $("#case-count").textContent = fresh
     ? ratio(p.test_passes,p.tests) + " passed · silent, headless" : "Needs recheck";
   const attr = state => ["basic","exact","missing"].includes(state) ? "status"
@@ -400,9 +401,9 @@ dialog #close {display:block}
       title:file?item.label:group.title+" · "+item.label, kind:file?"File":"Handler",
       state:file?"file":item.lines?.length?"present":"absent", data:item,
       related:file ? features.filter(f=>f.sources.includes(item.source)).map(f=>featureId(f.id))
-                   : [fileId(item.source)]
+                   : [fileId(item.source),...(item.owner && item.owner!==item.source?[fileId(item.owner)]:[])]
     }));
-    panel(file?".code-files":".code-map",group.title,rows,ids||file);
+    panel(file?".code-files":".code-map",group.title,rows,file);
   }
   const definitionList = (pairs, target=el("dl")) => {
     for (const [label,value] of pairs) target.append(el("dt",label),el("dd",value));
@@ -511,7 +512,18 @@ dialog #close {display:block}
         rows("Related features",item.related);
         rows("Target check",v.prerequisites.map(testId));
       } else {
-        rows("Implementation file",item.related);
+        detail.append(el("h3","Decoded sites by companion"),
+          definitionList(Object.entries(data.sites).map(([name,value])=>[name,value.toLocaleString("en-US")])));
+        const total=Object.values(data.sites).reduce((a,b)=>a+b,0);
+        const note=data.fallback?"The BOOT default slot also appears in the decoded stream. These rows can include padding."
+          :data.scope||(!total?"This slot does not occur in the five indexed scripts."
+          :data.lines.length?"The room dispatcher names this ID. Each branch has its own conditions."
+          :"No direct ID comparison in the room dispatcher. Other controllers may handle this route.");
+        detail.append(el("p",note,"readout"));
+        if (data.owner) linkToFile(data.owner,[]);
+        rows("Script index",[testId("game-actor-script-index")]);
+        if (data.checks) rows("Related test cases",data.checks.map(testId));
+        rows("Source files",item.related);
         rows("Runtime coverage",[checkId("vm-ordinary"),checkId("vm-branches")]);
       }
     }

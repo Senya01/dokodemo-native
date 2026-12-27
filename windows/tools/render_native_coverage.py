@@ -71,7 +71,11 @@ def build(boot=None, record=RUN, local=None):
     status["layout"] = case_layout(status["tests"])
     data["verification"] = status
     passed, checks_total = acceptance_counts(status)
+    selectors = next(group["items"] for group in data["code"]["groups"] if group["kind"] == "selectors")
+    observed = [row for row in selectors if sum(row["sites"].values())]
     data["progress"] = {
+        "script_calls": sum(sum(row["sites"].values()) for row in observed),
+        "selectors": len(observed), "direct": sum(bool(row["lines"]) for row in observed),
         "implemented": counts["basic"] + counts["exact"], "exact": counts["exact"],
         "features": sum(counts.values()), "passed": passed, "checks": checks_total,
         "tests": len(status["tests"]), "test_passes": list(status["tests"].values()).count("passed"),
@@ -112,6 +116,10 @@ def readme_text(path: Path, progress: dict, badge: str, overview: str) -> str:
         f"\n[![Native map progress]({images}/native-map-progress.svg?v={badge_version})]({interactive})\n\n"
         f"**{implemented}/{features} tracked features have a native implementation.** "
         f"Byte-exact within the recorded scope **{exact}/{features}**. {verification_text}\n\n"
+        f"[Five companion scripts](windows/docs/PROGRESS.md#full-actor-script-index) contain "
+        f"**{progress['script_calls']} GAME calls** to **{progress['selectors']} IDs**. "
+        f"The room dispatcher compares **{progress['direct']}/{progress['selectors']}** IDs directly. "
+        f"The map links additional controllers and separates static counts from tested behavior.\n\n"
         f"[![Native port tile map]({images}/native-code-map.svg?v={map_version})]({interactive})\n"
     )
     return original[:original.index(start) + len(start)] + generated + original[original.index(end):]

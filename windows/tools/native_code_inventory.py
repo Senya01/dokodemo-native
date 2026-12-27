@@ -20,6 +20,33 @@ CPP_TEXT = re.compile(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'
 NUMBER = r"(0[xX][0-9a-fA-F]+|[0-9]+)"
 
 
+ACTORS = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")
+SCRIPT_INDEX = "376181014e44c5d7386b95679077806733bdabc64947ff216ce5cbdc19f2755c"
+
+
+def read_script_index(root):
+    data = json.loads((root / "docs/native-actor-scripts.json").read_bytes())
+    encoded = json.dumps(data, sort_keys=True, separators=(",", ":")).encode("ascii")
+    if set(data) != set(ACTORS) or sha256(encoded).hexdigest() != SCRIPT_INDEX:
+        raise ValueError("Actor script index has changed. Check all five original KSC files.")
+    return data
+
+
+# Cross-links describe measured routes. They do not count as direct comparisons.
+SERVICE_NOTES = {
+    41: ("post_profile", "This branch checks the gift slot. The room controller opens the inventory.",
+         ["game-toro-outing-gifts"]),
+    49: ("room_record_exchange", "An approved peer is required for the card exchange. These sessions use loopback.",
+         ["game-peer-card", "game-seam-links"]),
+    50: ("room_messages", "The card route reads the received owner and nickname for the diary.",
+         ["game-card-diary", "game-peer-card"]),
+    71: ("room_notebook_diary", "The daily entry is committed by the room controller and diary bank.",
+         ["game-calendar-diary", "game-toro-diary-evening"]),
+    75: ("room_credits", "The last-day caller selects credits, an extended stay or the closing illustration.",
+         ["game-toro-ending", "game-end-card"]),
+}
+
+
 def room_handlers(root):
     source = (root / ROOM).read_text(encoding="utf-8")
     source = CPP_TEXT.sub(lambda m: re.sub(r"[^\n]", " ", m[0]), source)
@@ -131,8 +158,25 @@ def collect_code(root: Path, boot_path: Path | None = None):
             items = [{"label": f"0x{key:02X}", "source": ROOM, "lines": native.get(key, [])} for key in ids]
             groups.append({"title": title, "kind": "dispatch", "items": items,
                            "slots": slots, "fallback": slots - len(ids)})
-    groups.append({
-        "title": "Room GAME IDs", "kind": "selectors",
-        "items": [{"label": f"GAME{key}", "source": ROOM, "lines": lines} for key, lines in sorted(game.items())],
-    })
+    scripts = read_script_index(root)
+    for index, field in enumerate(("opcodes", "builtins")):
+        items = groups[index]["items"]
+        present = {item["label"] for item in items}
+        observed = set().union(*(row[field] for row in scripts.values()))
+        # The default BOOT handler also occurs in the decoded stream. These
+        # bytes include alignment at the end and are not extra active handlers.
+        for key in sorted(observed - present):
+            items.append({"label": key, "source": ROOM, "lines": [], "fallback": True})
+        for item in items:
+            item["sites"] = {name: scripts[name][field].get(item["label"], 0) for name in ACTORS}
+    services = {int(k) for row in scripts.values() for k in row["game_services"]}
+    selectors = []
+    for key in sorted(services | set(game)):
+        counts = {name: scripts[name]["game_services"].get(str(key), 0) for name in ACTORS}
+        record = {"label": f"GAME{key}", "source": ROOM, "lines": game.get(key, []), "sites": counts}
+        if key in SERVICE_NOTES:
+            owner, note, checks = SERVICE_NOTES[key]
+            record.update(owner=f"src/gameplay/{owner}.cpp", scope=note, checks=checks)
+        selectors.append(record)
+    groups.append({"title": "GAME selectors", "kind": "selectors", "items": selectors})
     return {"groups": groups + compilation_groups(root)}

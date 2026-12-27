@@ -213,8 +213,8 @@ def map_svg(data: dict) -> str:
     top += height + gap
 
     top = section(top + 11, "Source inventory · static coverage", (
-        (code_colors["present"], "Branch or ID check present"),
-        (code_colors["absent"], "Branch absent"), (code_colors["file"], "Windows source file"),
+        (code_colors["present"], "Direct branch"),
+        (code_colors["absent"], "No direct branch"), (code_colors["file"], "Windows source file"),
     ))
     commands, files = [], []
     for group in code["groups"]:
@@ -225,7 +225,7 @@ def map_svg(data: dict) -> str:
         else:
             items = [(item["label"], "present" if item["lines"] else "absent") for item in group["items"]]
             count = sum(state == "present" for _, state in items)
-            label = f"{count} found" if group["kind"] == "selectors" else f"{count}/{len(items)}"
+            label = f"{count}/{len(items)}"
             commands.append((name, label, items))
     top = panels(commands, code_colors, 3, top, 8, "dispatch")
     bottom = panels(files, code_colors, 4, top, 7, "file")

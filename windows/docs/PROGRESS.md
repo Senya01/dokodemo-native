@@ -22,7 +22,7 @@ The three measures answer different questions.
 | --- | --- |
 | Native implementation | The [feature list](native-coverage.json) records a reviewed native path. Basic includes partial implementations. Exact applies only to the named comparison. |
 | Windows requirements | The [plan](native-acceptance.json) defines the expected behavior, direct CTest names and prerequisites. A requirement passes only when its own tests and the entire chain of prerequisites pass on one build. The map links in both directions. An open requirement needs more coverage even when every executable test passes. |
-| Source inventory | CMake supplies the translation units. KSC cells identify explicit room-handler branches for the active BOOT v1.01 IDs. GAME cells show the IDs found in the handler. The full GAME denominator is unknown. |
+| Source inventory | CMake supplies the translation units. KSC cells show the original active slots plus observed default slots. GAME cells cover 66 distinct selectors from 743 call sites across all five complete companion scripts. A direct branch is a source comparison. Runtime paths have separate test results. |
 
 The score is scoped to the listed requirements. It cannot establish complete playability. The desktop, physical XInput, rendering, sound, script branches, vocabulary, two-host networking and completeness of the route model still have gaps. Complete enrollment of the current code and full behavioral coverage are separate properties.
 
@@ -759,3 +759,11 @@ Run `game-card-diary` to check all 25 sender and recipient combinations. It comp
 ## Audio from profile creation to the first room activity
 
 Run `game-audio-frame` with the packaged assets and a private empty save directory. The test continues the same title session through profile entry, character adoption, the first gift, the inventory and the return to autonomous activity. The game selects one of five midday banks. The test requires the inventory track between two starts of that same bank, the cue order of all eight bag events, and the original gains for confirmation and menu effects. It compares the queued samples and completion times on the silent sink. The platform mixer and an actual output device remain unverified.
+
+## Full actor script index
+
+Run `ctest -C Release -R "^game-actor-script-index$"` in the configured build directory. The reader opens the five original scripts in the local DATA.BP. It validates reference boundaries and checks the published instruction, built-in and service histograms in [native-actor-scripts.json](native-actor-scripts.json). It also checks a digest of every ordered service site with its argument count and selector. The index contains counts and hashes only.
+
+Across 528,619 decoded rows and 5,940 separate switch records there are 41,941 built-in sites. All 743 GAME calls use two arguments. The reader resolves the service literal only within a straight-line expression. The five scripts each use the same 66 selectors. A changed input, missing actor, shifted call site or unknown argument shape invalidates the result.
+
+The HTML and README show direct room-dispatch comparisons separately from those counts. The three observed default opcodes include alignment bytes. Some services live in a different controller. For example, the room commits a dated page for GAME71, while the direct GAME41 comparison validates an inventory slot. Open a tile for its five per-actor counts and related tests. Static presence is separate from eligibility, execution and complete behavior.

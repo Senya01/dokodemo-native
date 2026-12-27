@@ -174,6 +174,8 @@ if(BUILD_TESTING)
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --room-menu-matrix)
         add_test(NAME game-calendar-diary COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --calendar-diary)
+        add_test(NAME game-actor-script-index COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_script_index.py" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
         add_test(NAME game-card-diary COMMAND post-profile-tests
             "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --card-diary)
         add_test(NAME game-scene-layers COMMAND post-profile-tests

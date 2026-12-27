@@ -12,6 +12,7 @@ import re
 import subprocess
 import xml.etree.ElementTree as ET
 
+from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     ROOT, REVISION, check_plan, digest, file_hash, load_json,
     plan_stamp, plan_tests, require, source_stamp,
@@ -1624,6 +1625,24 @@ def measurements(name, output):
         require(output.splitlines().count("Source cancellation returned to the room with an empty notebook") == 1,
                 "Unverified meeting cancellation")
         return {"local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1}
+    if name == "game-actor-script-index":
+        scripts = read_script_index(ROOT)
+        records = [line for line in output.splitlines() if line.startswith("Script ")]
+        require(len(records) == len(ACTORS), "Missing or duplicate companion script")
+        services = set(scripts["Toro"]["game_services"])
+        for actor, record in zip(ACTORS, records, strict=True):
+            row = scripts[actor]
+            require(set(row["game_services"]) == services and sum(row["game_services"].values()) == row["game_calls"],
+                    "Unaccounted companion service sites")
+            require(record == f"Script {actor} rows {row['instructions']} cases {row['switch_cases']} "
+                    f"builtins {sum(row['builtins'].values())} calls {row['game_calls']} "
+                    f"services 66 unresolved 0 other 0 bindings {row['game_bindings_sha256']}",
+                    f"Unverified script index for {actor}")
+        return {"actors": len(records), "decoded_rows": sum(r["instructions"] for r in scripts.values()),
+                "switch_rows": sum(r["switch_cases"] for r in scripts.values()),
+                "builtin_sites": sum(sum(r["builtins"].values()) for r in scripts.values()),
+                "service_sites": sum(r["game_calls"] for r in scripts.values()), "service_ids": len(services),
+                "unresolved": 0}
     if name == "game-diary-pages":
         return diary_measurements(output)
     if name == "game-room-memories":

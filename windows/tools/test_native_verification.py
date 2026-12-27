@@ -518,6 +518,43 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_script_inventory_keeps_coverage_separate_from_dispatch(self):
+        from native_code_inventory import ACTORS, collect_code, read_script_index
+        from room_game_inventory import _literal_service
+
+        scripts = read_script_index(ROOT)
+        name = "game-actor-script-index"
+        lines = []
+        for actor in ACTORS:
+            row = scripts[actor]
+            lines.append(f"Script {actor} rows {row['instructions']} cases {row['switch_cases']} "
+                         f"builtins {sum(row['builtins'].values())} calls {row['game_calls']} "
+                         f"services 66 unresolved 0 other 0 bindings {row['game_bindings_sha256']}")
+        log = "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["decoded_rows"], result["service_sites"], result["service_ids"]),
+                         (528619, 743, 66))
+        for bad in (log[1:], log+"\n"+lines[0], log.replace("Toro", "Inu"), log.replace("0 other", "1 other"),
+                    log.replace("services 66", "services 25"), log.replace("calls 151", "calls 150"), log[:-1]):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+        groups = collect_code(ROOT)["groups"]
+        selectors = {t["label"]: t for t in groups[2]["items"]}
+        self.assertEqual(sum(sum(row["sites"].values()) for row in selectors.values()), 743)
+        self.assertEqual({row["label"] for row in groups[0]["items"] if row.get("fallback")},
+                         {"0x00", "0x03", "0x08"})
+        self.assertTrue(selectors["GAME41"]["lines"])
+        self.assertIn("slot", selectors["GAME41"]["scope"])
+        self.assertIn("game-peer-card", selectors["GAME49"]["checks"])
+        self.assertFalse(selectors["GAME71"]["lines"])
+        self.assertEqual(selectors["GAME71"]["owner"], "src/gameplay/room_notebook_diary.cpp")
+        self.assertEqual(_literal_service([(0x85, None), (0x84, None)]), 0)
+        self.assertEqual(_literal_service([(0x80, 55), (0x90, None), (0xB8, None)]), 55)
+        self.assertEqual(_literal_service([(0x80, 32), (0x90, None), (0x80, 6), (0xF4, None)]), 32)
+        for ambiguous in ([], [(0x80, 3)], [(0x90, None), (0x85, None)],
+                          [(0x80, 49), (0x80, 3), (0xF4, None)]):
+            self.assertIsNone(_literal_service(ambiguous))
+
     def test_diary_layouts_and_caption_samples_belong_to_each_actor(self):
         samples = (
             (135, "72 58", "39747f019adaf392924ea12962824676862926b42fb3f6a2affdd46e36666834"),
