@@ -1,15 +1,13 @@
 # dokodemo-native
 
 <!-- native-progress:start -->
-[![Native map progress](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-map-progress.svg?v=95d290e26935)](windows/docs/native-coverage.html)
+[![Native map progress](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-map-progress.svg?v=11a3f0d89a96)](windows/docs/native-coverage.html)
 
-**69/69 tracked features have a native implementation.** Byte-exact within the recorded scope **1/69**. **57/63 Windows requirements passed (90.5%).**
-
-[Source 899d8230b6](https://github.com/Senya01/dokodemo-native/commit/899d8230b65729d93aac8b497547cd23443da342) · [Release test log](windows/docs/native-run.json) · 256/256 tests passed with local inputs, no audio output and no windows.
+**69/69 tracked features have a native implementation.** Byte-exact within the recorded scope **1/69**. **Windows checks need a fresh run.**
 
 [Five companion scripts](windows/docs/PROGRESS.md#full-actor-script-index) contain **743 GAME calls** to **66 IDs**. The room dispatcher compares **25/66** IDs directly. The map links additional controllers and separates static counts from tested behavior.
 
-[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=d128e76b03c7)](windows/docs/native-coverage.html)
+[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=88887ac8190e)](windows/docs/native-coverage.html)
 <!-- native-progress:end -->
 
 [Download the interactive map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-coverage.html) and open it locally to explore source files, test conditions and results. [How to verify the report](windows/docs/PROGRESS.md#acceptance-and-code-map).

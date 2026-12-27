@@ -1,6 +1,7 @@
 // Include after room_effect_voice_test.inc. All cue submissions go through
 // the same dispatcher as the window. Measurements stop at the PCM queues.
 #include "gameplay/room_audio_frame.h"
+#include "core_hash.h"
 #include <cstdio>
 #include <windows.h>
 #include <mmsystem.h>
@@ -107,6 +108,8 @@ struct RoomAudioFrameTests {
 
     static void Arrival(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects, const TitleEffects& reference,
                         audio::ScopedNullClock& clock, unsigned display, unsigned release);
+
+#include "room_away_audio_test.inc"
 
     static void Natural(StartupCoordinator& session, BootToDisplay& boot, const std::filesystem::path& directory,
                         const TitleEffects& reference) {
@@ -265,6 +268,8 @@ struct RoomAudioFrameTests {
         Cursor(music.player_, 7, 0);
         Music(music, 1, guide_begin + (first + Frames(elapsed, 44100) - guide_begin) % period, 105, 105);
         std::cout << "Audio stress channels 6 music 1 menu 4 character 1 paused 6 ended 5 loop_wraps 2 unavailable 1\n";
+        TitleEffects overlap(game / "assets/audio");
+        Away(overlap, {5, 1, 5, 96, true}, &music.player_, &clock);
     }
 
     static void Run(StartupCoordinator& session, BootToDisplay& boot, const std::filesystem::path& game) {

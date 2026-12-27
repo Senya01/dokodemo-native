@@ -78,7 +78,7 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
         for(const auto& sound:room.requested_effects()) {
             if(sound.bank==5 && sound.group==1 && sound.sequence==5) {
                 Require(sound.scaled && sound.volume==96 && !cues,"Unexpected two-note cue");
-                if(!effects.Play(sound)) throw std::runtime_error(effects.Error());
+                dokodemo::gameplay::RoomAudioFrameTests::Away(effects,sound);
                 ++cues;
             }
         }

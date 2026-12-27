@@ -825,13 +825,20 @@ Archive installations 3 transferred 6 preserved 6"""
 Audio title gains 105 52 105 recovery 14 voice_ends 1 music_queues 5
 Audio arrival banks 9 2 9 starts 3 music_queues 9 editor_voices 35 room_voices 46 silent_keys 0
 Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
-Audio stress channels 6 music 1 menu 4 character 1 paused 6 ended 5 loop_wraps 2 unavailable 1"""
+Audio stress channels 6 music 1 menu 4 character 1 paused 6 ended 5 loop_wraps 2 unavailable 1
+Audio delivery controlled_overlap ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 1"""
         result = measurements(name, log)
         self.assertEqual((result["music_start"], result["voice_start"], result["gain_recovery"]),
                          (393, 621, 14))
         self.assertEqual((result["stress_channels"], result["stress_ends"], result["stress_wraps"]),
                          (6, 5, 2))
         self.assertEqual((result["arrival_starts"], result["arrival_queues"], result["gift_cues"]), (3, 9, 8))
+        self.assertEqual((result["delivery_music_overlaps"], result["delivery_frames"], result["delivery_tail"]),
+                         (5, 50416, 1192))
+        for bad in (log.rsplit("\n", 1)[0], log.replace("bgm 1", "bgm 0"), log.replace("tail 1192", "tail 0"),
+                    log.replace("controlled_overlap", "event"), log + "\n" + log.splitlines()[-1]):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
         for bank in range(9, 14):
             alt = log.replace("9 2 9", f"{bank} 2 {bank}")
             self.assertEqual(measurements(name, alt)["room_bank"], bank)
@@ -1254,7 +1261,9 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
         for answer, item in enumerate((60, 61), 1):
             lines.extend([start, "Learned 163 category 1 serial 1 bytes 2 ASC 424",
                           "Learned 164 category 2 serial 2 bytes 2 ASC 424", "Away scene 3",
-                          "DOKODEMO_NULL_PCM_V1", f"Opened slot 1 gift {item} rows 2",
+                          "DOKODEMO_NULL_PCM_V1",
+                          "Audio delivery event ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 0",
+                          f"Opened slot 1 gift {item} rows 2",
                           f"Trip 63cfb to 13281 answer {answer} switches 6 panels 6 "
                           "visitor commands 9 host reaction 87 cue 1 home 1",
                           f"After answer {answer} saved meter 1 interval 245 home ASC 309",
@@ -1308,7 +1317,9 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
         for choice, item in ((1, 112), (2, 117)):
             lines.extend([start, "Learned 163 category 7 serial 1 bytes 2 ASC 342",
                           "Learned 164 category 11 serial 2 bytes 2 ASC 407", "Away scene 12",
-                          "DOKODEMO_NULL_PCM_V1", f"Opened slot 1 gift {item} rows 2",
+                          "DOKODEMO_NULL_PCM_V1",
+                          "Audio delivery event ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 0",
+                          f"Opened slot 1 gift {item} rows 2",
                           f"Roof 89b85 to 12c61 answer {choice} switches 6 panels 6 "
                           "visitor commands 9 host reaction 87 cue 1 home 1",
                           f"After answer {choice} saved meter 1 interval 182 home ASC 344",
@@ -1319,6 +1330,14 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
         log = "\n".join(lines)
         name = "game-toro-outing-gifts"
         self.assertEqual(measurements(name, log)["cold_visits"], 2)
+        seen = measurements(name, log)
+        self.assertEqual((seen["delivery_events"], seen["delivery_renders"], seen["muted_renders"],
+                          seen["second_note_tail"], seen["channel_reuses"]), (2, 10, 2, 1192, 8))
+        for before, after in (("ports 59 57", "ports 57 59"), ("settings 5", "settings 4"), ("bgm 0", "bgm 1"),
+                              ("ended 5", "ended 4"), ("muted 1", "muted 0"), ("reused 4", "reused 3"),
+                              ("delivery event", "delivery controlled_overlap")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         for before, after in (("draw 35", "draw 34"), ("50416", "50417"), ("linked 2", "linked 1"),
                               ("meter 18", "meter 1"), ("interval 182", "interval 12"), ("12c61", "0"),
                               ("PCM_V1", "PCM"), ("commands 9", "commands 10"), ("cue 1", "cue 0"),

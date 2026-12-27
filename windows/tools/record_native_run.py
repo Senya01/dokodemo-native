@@ -593,7 +593,7 @@ def gift_measurements(name, output):
     who = actors[actor].title()
     prefixes = ("Room effects ", "Gift draw ", "Input outing count ", "Away scene ",
                 "Learned ", "Contact 3 topic ", "After answer ", "Opened slot ",
-                "DOKODEMO_NULL_PCM", "Roof ", "Trip ", "After reward ", "Bag ",
+                "DOKODEMO_NULL_PCM", "Audio delivery ", "Roof ", "Trip ", "After reward ", "Bag ",
                 "Restored gift ") + tuple(a.title()+" outing gift " for a in actors)
     lines = iter(line for line in output.splitlines() if line.startswith(prefixes)
                  or re.match(r"^Actor \d+ scene \d+ draw ", line))
@@ -632,6 +632,7 @@ def gift_measurements(name, output):
             take(r"After answer 0 saved meter 18 interval 5 home ASC [1-9]\d*")
             continue
         take("DOKODEMO_NULL_PCM_V1")
+        take("Audio delivery event ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 0")
         item = int(take(r"Opened slot 1 gift ([1-9]\d*) rows 2")[1])
         require(item in eligible[choice-1], f"Ineligible gift for answer {choice} in {name}")
         deliveries.append(item)
@@ -648,7 +649,8 @@ def gift_measurements(name, output):
     require(next(lines, None) is None, "Duplicate outing observations")
     return {"script_cases": len(cases), "linked_paths": sum(bool(c[4]) for c in cases),
             "cancelled_lessons": 1, "deliveries": 2, "visitor_commands": 18, "speaker_panels": 12,
-            "two_note_frames": 50416, "cold_visits": 2,
+            "two_note_frames": 50416, "second_note_tail": 1192, "delivery_events": 2,
+            "delivery_renders": 10, "muted_renders": 2, "channel_reuses": 8, "cold_visits": 2,
             "first_gift": deliveries[0], "second_gift": deliveries[1]}
 
 
@@ -1045,9 +1047,10 @@ def audio_frame_measurements(output):
         "Audio title silence 356 title 393 confirm 512 cues 4 0 fade 27 guide 585 voice 621 pose 62",
         "Audio title gains 105 52 105 recovery 14 voice_ends 1 music_queues 5",
         "Audio stress channels 6 music 1 menu 4 character 1 paused 6 ended 5 loop_wraps 2 unavailable 1",
+        "Audio delivery controlled_overlap ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 1",
     ]
     rows = [line for line in output.splitlines() if line.startswith("Audio ")]
-    require(len(rows) == 5 and rows[:2] + rows[-1:] == expected,
+    require(len(rows) == 6 and rows[:2] + rows[-2:] == expected,
             "Missing or inconsistent title audio or six-channel stress sequence")
     bank = re.fullmatch(r"Audio arrival banks (9|1[0-3]) 2 \1 starts 3 music_queues 9 editor_voices (\d+) "
                         r"room_voices (\d+) silent_keys (\d+)", rows[2])
@@ -1059,6 +1062,7 @@ def audio_frame_measurements(output):
             "gain_recovery": 14, "voice_ends": 1, "music_queues": 5, "stress_channels": 6,
             "stress_paused": 6, "stress_ends": 5, "stress_wraps": 2, "stress_unavailable": 1,
             "room_bank": int(bank[1]), "arrival_starts": 3, "arrival_queues": 9, "gift_cues": 8,
+            "delivery_music_overlaps": 5, "delivery_frames": 50416, "delivery_tail": 1192,
             "editor_voices": int(bank[2]), "room_voices": int(bank[3]), "silent_keys": int(bank[4])}
 
 

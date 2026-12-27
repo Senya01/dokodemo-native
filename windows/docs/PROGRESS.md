@@ -767,3 +767,11 @@ Run `ctest -C Release -R "^game-actor-script-index$"` in the configured build di
 Across 528,619 decoded rows and 5,940 separate switch records there are 41,941 built-in sites. All 743 GAME calls use two arguments. The reader resolves the service literal only within a straight-line expression. The five scripts each use the same 66 selectors. A changed input, missing actor, shifted call site or unknown argument shape invalidates the result.
 
 The HTML and README show direct room-dispatch comparisons separately from those counts. The three observed default opcodes include alignment bytes. Some services live in a different controller. For example, the room commits a dated page for GAME71, while the direct GAME41 comparison validates an inventory slot. Open a tile for its five per-actor counts and related tests. Static presence is separate from eligibility, execution and complete behavior.
+
+## Two-note delivery and background music
+
+Every outing gift test checks both accepted answers at the live delivery event. The current effects setting is submitted first. Four isolated replays cover the other levels after the voice ends. The queue checks cover port 59 ending at frame 49,224 and port 57 playing until frame 50,416. Each run validates both stereo channels, the last 1,192 frames, the mute setting, channel reuse and retirement at the sample boundary. Five characters and two answers yield ten live events and forty replays.
+
+The audio frame test separately submits the same effect at all five settings while the guide music continues. It checks the music cursor and queue generation before, during and after each voice. Both checks use the null output.
+
+Run `python -B tools/room_away_audio_reference.py <path-to-iso>` from the Windows source directory to reproduce the five PCM hashes directly from the two control sequences and source wave. The calculation uses rational interpolation and writes no audio files. It checks the signal submitted by the port. Mixing on a physical device remains unverified.

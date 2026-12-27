@@ -50,6 +50,12 @@
 
 using dokodemo::gameplay::PostProfile;
 
+namespace dokodemo::gameplay {
+struct RoomAudioFrameTests {
+#include "room_away_audio_test.inc"
+};
+}
+
 namespace {
 // A profile is about 68 KiB. Keep the decoded value off main's stack
 // while unrelated test paths call the game and write further saves.
