@@ -144,6 +144,41 @@ def elapsed_ms(raw):
     return round(seconds * 1000)
 
 
+def vm_situation_measurements(name, output):
+    rows = [line for line in output.splitlines() if line.startswith("VM situation")]
+    expected = []
+    if name == "game-robo-vm-situations":
+        prefix = "VM situation actor 1 topic 35023 state "
+        for period, message in enumerate(("35160", "351bd", "3521e", "3521e", "3521e", "35105")):
+            if period == 2:
+                for kind in ("received", "fixture-relation-only", "fixture-no-phone", "fixture-no-relation"):
+                    expected.append(prefix + f"{kind} period 2 answers 0 message 3a21e attempts 2 outcome retry")
+            choices = (111, 112, 121, 122) if period in (0, 1, 5) else (11, 12)
+            for path in (2, *choices):
+                pc = "3524c" if path == 2 else message
+                expected.append(prefix + f"fixture-linked period {period} answers {path} message {pc} "
+                                "attempts 1 outcome returned")
+        expected.append("VM situations actor 1 trials 28 answers 54 direct 24 retries 4 fixture 27 received 1 unsupported 0")
+        require(rows == expected, "Missing Robo phone, time or retry outcome")
+        return {"trials": 28, "answers": 54, "direct_returns": 24, "retries": 4,
+                "fixture_trials": 27, "received_trials": 1, "periods": 6, "unsupported": 0}
+    require(name == "game-kaeru-vm-situations", "Unknown situational conversation")
+    for row, topic, message, action in ((29, "573eb", "5741d", 41), (30, "575ee", "575f6", 51),
+                                        (27, "570fd", "57105", 42), (32, "577ef", "57821", 51)):
+        expected.append(f"VM situation warmup actor 4 row {row} topic {topic} message {message} "
+                        f"action {action} outcome returned")
+    for posture, first, second in ((3, 37, 97), (1, 121, 122)):
+        for path in range(16):
+            choices = "".join(str(1 + ((path >> bit) & 1)) for bit in (3, 2, 1, 0))
+            expected.append(f"VM situation actor 4 topic 5822b row 38 posture {posture} answers {choices} "
+                            f"first {first} second {second} attempts 1 outcome returned")
+    expected.append("VM situations actor 4 trials 32 answers 128 direct 32 retries 0 "
+                    "warmups 4 prior-visit-fixture 1 unsupported 0")
+    require(rows == expected, "Missing Kaeru posture, calendar history or answer sequence")
+    return {"trials": 32, "answers": 128, "direct_returns": 32, "retries": 0, "fixture_trials": 32,
+            "prior_contacts": 4, "postures": 2, "unsupported": 0}
+
+
 def vm_branch_measurements(name, output):
     # Source rank, entry, selector and expected message sites. A shared
     # message site may consume a different string in each branch.
@@ -1946,6 +1981,8 @@ def measurements(name, output):
                 "fade_out_ticks": 53, "fade_in_ticks": 27, "tail_frames": 77988, "music_queues": 11}
     if name.endswith("-vm-branches"):
         return vm_branch_measurements(name, output)
+    if name.endswith("-vm-situations"):
+        return vm_situation_measurements(name, output)
     if name == "game-audio-frame":
         return audio_frame_measurements(output)
     if name == "game-effect-voices":

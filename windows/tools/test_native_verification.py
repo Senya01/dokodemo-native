@@ -954,6 +954,12 @@ Music rotation banks 13 14 13 waits 600 180 600 outgoing 53 incoming 27 frames 7
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(bad))
 
+    def test_situations_cannot_be_credited_by_totals_alone(self):
+        for who, line in (("robo", "actor 1 trials 28 answers 54 direct 24 retries 4 fixture 27 received 1"),
+                          ("kaeru", "actor 4 trials 32 answers 128 direct 32 retries 0 warmups 4 prior-visit-fixture 1")):
+            with self.subTest(who=who), self.assertRaises(ValueError):
+                measurements(f"game-{who}-vm-situations", f"VM situations {line} unsupported 0")
+
     def test_archive_requires_save_on_close_and_previous_owner_after_replacement(self):
         name = "game-room-memories"
         log = """Archive write menus 2 copies 3 slots 1 10 refused 1 accepted 1 unchanged 8 bytes 12392 event 9 saves 1

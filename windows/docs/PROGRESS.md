@@ -1011,3 +1011,18 @@ Toro contributes 5 draws times 2 replies. Robo, Usagi and Inu each
 contribute 3 draws. Kaeru has 4 initial draws, 4 follow-up draws and
 3 possible answers. That gives 67 direct returns with 58 answers.
 These cases do not enumerate the rest of the script switches.
+
+## Conditions inside a conversation
+
+Robo's phone topic uses GAME36 to choose the next line. Tests with a
+prepared contact cover all six room periods and the 24 applicable answer
+paths. Four cases check a scripted refusal and a second selection. The
+positive inputs combine a number and relationship flags explicitly. The
+test of a received card checks the outcome before a relationship has
+been registered.
+
+Kaeru's test starts with the prior-visit flag set. Four earlier entries
+from the day selector bring row 38 into reach. The test drives two
+postures through actor commands. All 16 answer sequences in each posture
+must result in the corresponding command pair at GAME23. The setup does
+not count as a playthrough of the preceding days.

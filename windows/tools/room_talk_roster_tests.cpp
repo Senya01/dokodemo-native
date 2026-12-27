@@ -422,6 +422,7 @@ void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRo
     Check(!errors && answers && cases>8,"Invitation answer coverage incomplete");
 }
 #include "room_talk_branches_test.inc"
+#include "room_talk_situations_test.inc"
 } // namespace
 
 void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::PackageView& font,
@@ -471,6 +472,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if (!roster.Load(dir,error,species)) throw std::runtime_error(error);
     Check(roster.CandidateCount()==counts[species],"Missing full source fallback roster");
     if(mode=="branches") return vm_branches::Verify(dir,font,species,base,base_actor,roster);
+    if(mode=="situations") return vm_situations::Verify(dir,font,species,base,base_actor,roster,initialize);
     const bool catalog=mode=="catalog";
     std::vector<unsigned> entries;
     if (catalog) {
