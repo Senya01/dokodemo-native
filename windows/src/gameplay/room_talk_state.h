@@ -38,7 +38,11 @@ struct RoomOutingDescriptor {
 class RoomTalkState {
 public:
     bool Load(const std::filesystem::path& post_profile,const AcceptedProfile& profile,std::string& error);
-    void SetLetterSender(const RetailSaveProfile& profile) { letter_sender_=profile.ReadLetterSender(); }
+    void SetLetterSender(const RetailSaveProfile& profile) {
+        letter_sender_=profile.ReadLetterSender();
+        previous_player_=profile.PreviousPlayer();
+        farewell_flag_=profile.FarewellFlag();
+    }
     bool has_letter_sender() const { return letter_sender_.has_value(); }
     bool BeginOrdinaryTopic(unsigned selected_pc,bool queued=false);
     bool BeginOrdinaryTopic(const RoomEventSelection& selection);
@@ -519,10 +523,13 @@ private:
     std::optional<unsigned> learned_row_;
     unsigned learned_serial_=0;
     std::string learned_written_,learned_reading_;
+    Value ProfileField(int index) const;
     Value DictionaryField(int row,int field) const;
     std::vector<Value> stack_,locals_;
     std::vector<Frame> callers_;
-    std::string nickname_,player_,adopted_player_,suffix_,farewell_word_,error_;
+    std::optional<AcceptedProfile> adopted_profile_;
+    std::string nickname_,player_,previous_player_,suffix_,farewell_word_,error_;
+    std::uint8_t farewell_flag_=0;
     bool suffix_nil_=false;
     std::array<std::vector<unsigned>,2> break_classes_;
     std::string message_;

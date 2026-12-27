@@ -275,6 +275,7 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
     Require(request!=original && ReadRetailSlot(source)==original,"Incorrect save replacement");
     const auto finished=DecodeRetailUtilityRequest(request,RetailSaveProfile{});
     const auto owners=RoomSaveOwners::FromActorGraph(finished.actor);
+    Require(finished.profile.FarewellFlag()==1,"GAME75 flag absent in the GAME46 save");
     if (extended) {
         Require(finished.profile.SavedAt()==run.calendar && finished.profile.MainDiaryCount()==4 &&
                 owners.day_words[0].children.at(0).word==0x2000000e &&

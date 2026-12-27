@@ -1729,3 +1729,17 @@ widths and three gaps determine two new offsets. The test removes the
 second gift, checks that the first moved on screen and compares it with a
 fresh model reconstructed from the stored rows. All twelve comparisons
 use the Windows renderer. They do not measure handheld pixel parity.
+
+### Current and former profile fields
+
+The five scripts read eleven GAME20 fields when building the profile
+table. The native reader keeps the adopted player, nickname, birthday,
+adoption time, gender, phone and blood group apart from the previous
+player, previous nickname, previous companion and farewell flag. A sender
+with actor number zero is valid. The previous player name has a separate
+presence check.
+
+The room test compares 330 reads across five profiles, their saved copies
+and replacement adoptions. It also checks the independent missing fields,
+the reset on adoption and an invalid index. The shorter stay and ending
+checks exercise each companion's farewell handling.

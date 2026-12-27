@@ -162,6 +162,7 @@ void CheckLateSnapshot(const std::filesystem::path& slot,unsigned day,unsigned a
     const auto first=profile.ReadProfile();
     Require(first.actor==actor && day>=12 && day<=24,"Expected the selected actor's late stay");
     if (day==12) CheckProgress(profile,owners,day,total_words);
+    Require(profile.FarewellFlag()==unsigned(day>=14),"Incorrect GAME75 flag on the extended route");
     const auto adopted=Midnight(first.adopted_at);
     const auto now=Midnight(profile.SavedAt());
     const unsigned limit=day==24?0:day>=14?24:14;
@@ -273,7 +274,7 @@ void CheckLinkedReplacement(const std::filesystem::path& install, unsigned actor
     const auto completed=DecodeRetailUtilityRequest(prior,RetailSaveProfile{});
     const auto old=completed.profile.ReadProfile();
     const auto sender=completed.profile.ReadLetterSender();
-    Require(old.actor==0 && sender && sender->actor==old.actor && sender->nickname==old.nickname.text() &&
+    Require(completed.profile.FarewellFlag()==1 && old.actor==0 && sender && sender->actor==old.actor && sender->nickname==old.nickname.text() &&
             old.nickname.text()!="NEXT" && sender->player==old.player.text() && sender->player=="AKI",
             "The completed stay did not record its letter sender");
     auto calendar=completed.profile.SavedAt();
@@ -308,7 +309,7 @@ void CheckLinkedReplacement(const std::filesystem::path& install, unsigned actor
     const auto active=saved.profile.ReadProfile();
     const auto retained=saved.profile.ReadLetterSender();
     const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
-    Require(active.actor==actor && active.nickname.text()=="NEXT" && active.player.text()=="AKI" &&
+    Require(saved.profile.FarewellFlag()==0 && active.actor==actor && active.nickname.text()=="NEXT" && active.player.text()=="AKI" &&
             retained && retained->actor==sender->actor && retained->nickname==sender->nickname &&
             retained->player==sender->player && saved.profile.MainDiaryCount()==1 &&
             owners.day_words[0].children.at(0).word==0x20000001u &&

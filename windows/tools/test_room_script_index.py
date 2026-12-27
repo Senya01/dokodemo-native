@@ -39,10 +39,10 @@ def verify_layout(data):
         raise ValueError("Expected unreferenced zero alignment after the final stop")
 
 
-def verify_menu_setup(data):
+def verify_menu_setup(data, bindings):
     # All five programs close the room menu on entry. Only the two GAME6
     # continuations, with a companion or after departure, enable it.
-    sites = [pc for pc, service in game_bindings(data).items() if service == 78]
+    sites = [pc for pc, service in bindings.items() if service == 78]
     if len(sites) != 3:
         raise ValueError("Unexpected GAME78 site count")
     for pc, before in zip(sites, ("8006848bf002", "8006848bf002", "3001038541"), strict=True):
@@ -51,6 +51,15 @@ def verify_menu_setup(data):
         flag = 0x86 if pc == sites[2] else 0x87
         if data[start-len(prefix):start+6] != prefix + bytes((0x80, 78, flag, 0x8B, 0xF0, 2)):
             raise ValueError(f"Unexpected GAME78 argument or predecessor at {pc:x}")
+
+
+def verify_profile_reads(data, bindings):
+    # The table loop and the later gender query use separate GAME20 calls.
+    table, gender = [HEADER_SIZE + pc for pc, service in bindings.items() if service == 20]
+    if (data[table-22:table-15] != bytes.fromhex("900000800bc211") or
+            data[table-12:table+5] != bytes.fromhex("950900900000f580149000008bf0028951") or
+            data[gender-4:gender+4] != bytes.fromhex("801480048bf00289")):
+        raise ValueError("Unexpected GAME20 loop, profile destination or gender call")
 
 
 def main():
@@ -66,7 +75,9 @@ def main():
             script = pack.payload(pack.by_name(f"{key}.KSC"))
             data = script.read(0, script.size)
             verify_layout(data)
-            verify_menu_setup(data)
+            bindings = game_bindings(data)
+            verify_menu_setup(data, bindings)
+            verify_profile_reads(data, bindings)
             row = inventory(data)
             if row != pinned[actor]:
                 raise ValueError(f"{actor} script layout or service bindings differ from the index")

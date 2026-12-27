@@ -254,8 +254,10 @@ class JournalTests(unittest.TestCase):
             refused = (4, 0, 1, 1, 1)[actor]
             rows.append(f"partner-topics actor={actor} accepted={count} rejected={refused} retained={refused} "
                         f"deferred=4 reports=4 forgotten=4 birthday-peer={(actor + 1) % 5}")
+        rows.append("GAME20 actors 5 states 3 fields 11 reads 330 previous 5 reset 5")
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
+            "profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
             "gift_views": 12, "nonzero_receipts": 2, "view_events": 24,
             "gift_returns": 10, "gift_actors": 5, "moved_slots": 5,
             "partner_topics": 182, "partner_refusals": 7, "partner_reports": 20, "forgotten_cards": 20,
@@ -266,7 +268,7 @@ class JournalTests(unittest.TestCase):
             "restored_requests": 30, "prior_reply_cases": 10,
             "actors": 5, "recipient_picks": 10, "question_asks": 105,
             "question_editors": 15, "restored_questions": 10})
-        for token in ("Actor 2", "row 601", "picks 2", "asks 21", "editors 3", "template 1",
+        for token in ("fields 11", "reads 330", "reset 5", "Actor 2", "row 601", "picks 2", "asks 21", "editors 3", "template 1",
                       "comparison 1", "cancellations 2", "restored 2", "picks 7", "asks 44", "created 6",
                       "reused 6", "restored 6", "cancelled 1", "declined 1", "retried 1", "rejected 18", "full 20",
                       "birthday 3", "previews 3", "phone 4", "relationship 4", "reports 11", "visits 23",

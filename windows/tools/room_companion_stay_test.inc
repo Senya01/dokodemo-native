@@ -111,6 +111,7 @@ Keepsakes CheckSlot(const fs::path& slot,unsigned actor,unsigned day,bool depart
             SelectLoadedBootRoute(profile,now)==(finished?LoadedBootRoute::title_11:LoadedBootRoute::resume_15),
             "Unexpected stay limit, event flags, contacts, lesson or boot route");
     const auto sender=profile.ReadLetterSender();
+    Require(profile.FarewellFlag()==unsigned(finished),"Incorrect GAME75 flag on the ordinary route");
     Require(finished ? sender && sender->actor==actor && sender->nickname==adopted.nickname.text() &&
                        sender->player==adopted.player.text() : !sender,
             "The letter sender must first appear with the farewell save");

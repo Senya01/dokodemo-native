@@ -72,6 +72,8 @@ void RetailSaveProfile::Adopt(const AcceptedProfile& profile) noexcept {
     WriteWord(base + 0x50, profile.blood);
     std::memcpy(base + 0x54, profile.phone.bytes.data(), 16);
     WriteCalendar(base + adopted_time, profile.adopted_at);
+    // 32004 reads 24AF8. 32058 clears a pending one before 32014.
+    if (FarewellFlag()==1) base[0x0c]=0;
 }
 
 void RetailSaveProfile::AdoptReplacing(const AcceptedProfile& profile) noexcept {
@@ -85,6 +87,13 @@ void RetailSaveProfile::RememberLetterSender() noexcept {
     auto* base=bytes_.data();
     WriteWord(base+0x64,ReadWord(base+0x24));
     std::copy_n(base+0x28,32,base+0x68);
+    base[0x0c]=1; // 1D294 -> 24B04, before the farewell save.
+}
+
+std::string RetailSaveProfile::PreviousPlayer() const {
+    const auto* begin=bytes_.data()+0x78;
+    const auto* end=std::find(begin,begin+16,0);
+    return end==begin+16 ? std::string{} : std::string(begin,end);
 }
 
 std::optional<RetailSaveProfile::LetterSender> RetailSaveProfile::ReadLetterSender() const {

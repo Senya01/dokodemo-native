@@ -43,7 +43,9 @@ void Run(const std::filesystem::path& dir,const recovered::PackageView& font,uns
         Check(save.RestoreFromUtility(previous.bytes().data(),previous.bytes().size()),
               "Failed to restore the previous profile");
     }
+    Check(save.FarewellFlag()==unsigned(letter),"Wrong profile flag before re-adoption");
     save.AdoptReplacing(current);
+    Check(save.FarewellFlag()==0,"Re-adoption kept the farewell flag");
     const auto prior=save.ReadLetterSender();
     const auto active=save.ReadProfile();
     Check(prior.has_value()==letter && (!prior || (prior->actor==old.actor && prior->nickname==old.nickname.text() &&

@@ -2061,7 +2061,11 @@ def measurements(name, output):
         require(sorted(viewers) == sorted(
             f"GAME67 actor={i} seat={s} offer={offer} received={slot} event35={offer},-1 returned=1"
             for i, s, offer, slot in slots), "Missing a gift selection, receipt or event 35 return")
-        return {"gift_views": len(viewers), "nonzero_receipts": 2, "view_events": 2 * len(viewers),
+        require([s for s in output.splitlines() if s.startswith("GAME20 ")] ==
+                ["GAME20 actors 5 states 3 fields 11 reads 330 previous 5 reset 5"],
+                "Missing adopted, departed or replacement profile queries")
+        return {"profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
+                "gift_views": len(viewers), "nonzero_receipts": 2, "view_events": 2 * len(viewers),
                 "gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),
                 "partner_topics": sum(count for count, _ in coverage),
                 "partner_refusals": sum(refused for _, refused in coverage),

@@ -24,6 +24,8 @@ public:
     };
     void RememberLetterSender() noexcept;
     std::optional<LetterSender> ReadLetterSender() const;
+    std::string PreviousPlayer() const;
+    std::uint8_t FarewellFlag() const noexcept { return bytes_[0x0c]; }
     void SetOptions(const std::array<int, 3>& values) noexcept;
     void EnterFirstDayRoom(unsigned actor) noexcept;
     void SetFullMenuMode() noexcept;

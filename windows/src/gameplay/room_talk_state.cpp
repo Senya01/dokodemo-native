@@ -308,7 +308,7 @@ bool RoomTalkState::Load(const std::filesystem::path& dir,const AcceptedProfile&
         // per-actor cell immediately before the mood timestamp.
         outing_script_cells_[contact_scripts[actor_number_].mood_tick-1]={Kind::integer,0};
         // G9[0] keeps the profile name even if a conversation changes G16.
-        adopted_player_=p.player.text();
+        adopted_profile_=p;
         LoadScriptLocals(dir);
         const auto& adopted=p.adopted_at;
         if (adopted[6] && adopted[5] && adopted[4])
@@ -1898,6 +1898,37 @@ RoomTalkState::Value RoomTalkState::Dereference(Value v) const {
     throw std::runtime_error("Unknown cold KSC reference");
 }
 
+RoomTalkState::Value RoomTalkState::ProfileField(int index) const {
+    // BOOT 1D43C reads the adopted profile. A conversation may change G16
+    // or a contact row without changing the owner of the G9 table.
+    Require(adopted_profile_.has_value(),"Missing GAME20 profile");
+    const auto& p=*adopted_profile_;
+    switch(index) {
+    case 0: return {Kind::string,0,std::string(p.player.text())};
+    case 1: return {Kind::string,0,std::string(p.nickname.text())};
+    case 2: return {Kind::integer,ScriptInteger(p.packed_birthday)};
+    case 3:
+        Require(adoption_minute_.has_value(),"Missing GAME20 adoption clock");
+        return {Kind::calendar_time,ScriptInteger(*adoption_minute_)};
+    case 4: return {Kind::integer,p.gender};
+    case 5: return {Kind::string,0,std::string(p.phone.text())};
+    case 6: return {Kind::integer,p.blood};
+    case 7:
+        // 1D56C checks the previous player's string independently.
+        if (previous_player_.empty()) return {};
+        return {Kind::string,0,previous_player_};
+    case 8:
+    case 9:
+        // 1D5A0 and 1D5C4 use the nickname as the presence check.
+        // Actor zero is a valid sender.
+        if (!letter_sender_) return {};
+        if (index==8) return {Kind::string,0,letter_sender_->nickname};
+        return {Kind::integer,int(letter_sender_->actor)};
+    case 10: return {Kind::truth,farewell_flag_};
+    default: throw std::runtime_error("Profile field out of range");
+    }
+}
+
 RoomTalkState::Value RoomTalkState::DictionaryField(int row,int field) const {
     if(row==600 && field==26) {
         const auto& saying=vocabulary_.player_saying();
@@ -2047,7 +2078,7 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
     else if(actor_number_==3 && ref.kind==Kind::global_ref && ref.data==0x16 &&
             ((ordinary_ && pc_==0x57263) || (scheduled_room_event_==5 && pc_==0x64c5d))) {
         Require(value.kind==Kind::string && !value.text.empty() &&
-                (pc_==0x57263 || value.text==adopted_player_),"Invalid player name in INU conversation");
+                (pc_==0x57263 || (adopted_profile_ && value.text==adopted_profile_->player.text())),"Invalid player name in INU conversation");
         player_=std::move(value.text);
     }
     else if(alternate_greeting_ && ScheduledFarewell() && ref.kind==Kind::global_ref &&
@@ -3792,27 +3823,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             }
             else if(excursion_ && array.kind==Kind::constant_ref && outing_tables_.count(array.data))
                 stack_.push_back(outing_tables_.at(array.data).at(index.data));
-            // G9[2] is also the packed local birthday copied to card 600.
-            else if(((robo_greeting_ && ordinary_) ||
-                     ((card_interview_row_ || guest_follow_up_) && site==intro.BirthdayQuestion()+0x82)) &&
-                    array.kind==Kind::global_ref && array.data==9 && index.kind==Kind::integer && index.data==2)
-                stack_.push_back(DictionaryField(600,23));
-            else if(actor_number_==3 && ordinary_ && array.kind==Kind::global_ref && array.data==9 && index.data==6)
-                // INU 19E0 copies the player's blood type into row 600, field 24.
-                stack_.push_back(DictionaryField(600,24));
-            else if(array.kind==Kind::global_ref && array.data==9 && index.data==3 && adoption_minute_)
-                stack_.push_back({Kind::calendar_time,ScriptInteger(*adoption_minute_)});
-            else if(array.kind==Kind::global_ref && array.data==9 && index.kind==Kind::integer &&
-                    (index.data==8 || index.data==9)) {
-                // GAME20 at 1D5A0 / 1D5C4 clears both results for a missing
-                // nickname. Actor zero is a valid sender for 204C/204D/2062.
-                if(!letter_sender_) stack_.push_back({});
-                else if(index.data==8) stack_.push_back({Kind::string,0,letter_sender_->nickname});
-                else stack_.push_back({Kind::integer,int(letter_sender_->actor)});
-            } else if(scheduled_room_event_ && named && array.kind==Kind::global_ref && array.data==9 &&
-                      index.kind==Kind::integer && (index.data==0 || index.data==1)) {
-                stack_.push_back({Kind::string,0,index.data==0?adopted_player_:nickname_});
-            } else if(outing_inventory_ && array.kind==Kind::global_ref && array.data==delivery.global(0x4fad) &&
+            else if(array.kind==Kind::global_ref && array.data==9 && index.kind==Kind::integer)
+                stack_.push_back(ProfileField(index.data));
+            else if(outing_inventory_ && array.kind==Kind::global_ref && array.data==delivery.global(0x4fad) &&
                       (site==delivery.vacancy+0x73 || site==delivery.vacancy+0x7f)) {
                 Require(index.kind==Kind::integer && index.data>=0 && index.data<RoomInventory::slot_count &&
                         !outing_inventory_->slot_item(index.data),"Occupied outing gift slot");
@@ -4812,7 +4825,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 Require(slot.data==gift_slot_ && service.data==41,"Invalid inventory request");
             } else if(id==0xf0 && argc==2) {
                 const auto v=Pop(),service=Pop();
-                if(service.data==21) { mood_=v.data; result_={Kind::truth,0}; }
+                if(service.data==20 && service.kind==Kind::integer && v.kind==Kind::integer) {
+                    // 1C408. Indices outside the eleven entries leave the default false result.
+                    result_=unsigned(v.data)<11 ? ProfileField(v.data) : Value{Kind::truth,0};
+                }
+                else if(service.data==21) { mood_=v.data; result_={Kind::truth,0}; }
                 else if((scheduled_room_event_ || outing_inventory_) && service.data==37 &&
                         v.kind==Kind::integer && (v.data==0 || v.data==1)) {
                     // 1C1D8 loads the current record before dispatch. 1C75C

@@ -48,11 +48,105 @@ struct RoomTalkOpcodeTests {
         return {talk.suffix_,talk.suffix_nil_,talk.pool_,talk.phrase_lists_};
     }
     static void CheckAddress(const RoomTalkState& talk,std::string_view expected) {
-        if(talk.player_!=expected || talk.adopted_player_!="Nana")
+        if(talk.player_!=expected || !talk.adopted_profile_ || talk.adopted_profile_->player.text()!="Nana")
             throw std::runtime_error("INU address or adopted name did not match the answer");
     }
     using Value = RoomTalkState::Value;
     using Kind = RoomTalkState::Kind;
+
+    // Exercise the indexed profile import used by 18F9 and the independent
+    // gender read in 8D4BE. A later name change must not rewrite this table.
+    static void CheckProfileQueries(const std::filesystem::path& media) {
+        unsigned checks=0;
+        for(unsigned actor=0;actor<5;++actor) {
+            ProfileText nickname,user,phone;
+            if(!nickname.Assign("Moko") || !user.Assign("Nana") || !phone.Assign("031234"))
+                throw std::runtime_error("Profile test strings");
+            const auto make=[&](unsigned who) {
+                return AdoptProfile(who,nickname,user,actor%2+1,1990,1,1,2,phone,{0,0,15,12,19,11,2026});
+            };
+            RetailSaveProfile previous;
+            previous.Adopt(make(actor));
+            for(unsigned step=0;step<3;++step) {
+                if(step==1) previous.RememberLetterSender();
+                if(step==2) {
+                    if(!nickname.Assign("Aoi") || !user.Assign("Haru")) throw std::runtime_error("Replacement names");
+                    previous.AdoptReplacing(make((actor+1)%5));
+                }
+                previous.StampForSave({0,0,25,12,19,11,2026});
+                RetailSaveProfile saved;
+                if(!saved.RestoreFromUtility(previous.bytes().data(),previous.bytes().size()))
+                    throw std::runtime_error("Missing profile restore");
+                const auto p=saved.ReadProfile();
+                auto state=std::make_unique<RoomTalkState>();
+                std::string error;
+                if(!state->Load(media,p,error)) throw std::runtime_error(error);
+                state->SetLetterSender(saved);
+                state->player_="Other";
+                const auto date=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,15}));
+                const auto text=[](std::string value) {return Value{Kind::string,0,std::move(value)};};
+                const std::array<Value,11> want{
+                    text(step==2?"Haru":"Nana"),text(step==2?"Aoi":"Moko"),Value{Kind::integer,int(p.packed_birthday)},
+                    Value{Kind::calendar_time,int(date)},Value{Kind::integer,p.gender},text("031234"),
+                    Value{Kind::integer,p.blood},step?text("Nana"):Value{},step?text("Moko"):Value{},
+                    step?Value{Kind::integer,int(actor)}:Value{},Value{Kind::truth,int(step==1)}};
+                auto query=[&](unsigned index) {
+                    state->stack_.clear();
+                    state->phase_=RoomTalkState::Phase::running;
+                    state->pc_=0;
+                    state->locals_={{Kind::integer,int(index)}};
+                    state->code_.clear();
+                    state->code_[0]={0x80,20,0x90,0,0,0x8b,0xf0,2,0x89, // GAME20(local0)
+                                     0x95,9,0,0x90,0,0,0xf4,           // G9[local0]
+                                     0x85,0x44};
+                    state->Execute(nullptr);
+                    if(state->pc_!=18 || state->stack_.size()!=2)
+                        throw std::runtime_error("Profile query did not yield after both reads");
+                    const auto& expected=want[index];
+                    for(const auto& actual:state->stack_) {
+                        if(actual.kind!=expected.kind || actual.data!=expected.data || actual.text!=expected.text)
+                            throw std::runtime_error("Profile query differs at field "+std::to_string(index)+
+                                                     " in phase "+std::to_string(step));
+                        ++checks;
+                    }
+                };
+                for(unsigned i=0;i<want.size();++i) query(i);
+                if (step==1 && actor==0) {
+                    // A previous player alone must not create either a sender
+                    // nickname or a sender index. The inverse also occurs.
+                    for (const bool clear_user : {false,true}) {
+                        auto image=saved.bytes();
+                        image[clear_user?0x78:0x68]=0;
+                        RetailSaveProfile separate;
+                        if (!separate.RestoreFromUtility(image.data(),image.size()))
+                            throw std::runtime_error("Previous profile read");
+                        state->SetLetterSender(separate);
+                        const auto user=state->ProfileField(7), nick=state->ProfileField(8);
+                        const auto id=state->ProfileField(9);
+                        if (user.kind!=(clear_user?Kind::nil:Kind::string) ||
+                            nick.kind!=(clear_user?Kind::string:Kind::nil) ||
+                            id.kind!=(clear_user?Kind::integer:Kind::nil) || id.data!=0)
+                            throw std::runtime_error("Coupled previous player and companion presence");
+                    }
+                    state->SetLetterSender(saved);
+                    for (const int index : {-1,11}) {
+                        state->stack_.clear();
+                        state->phase_=RoomTalkState::Phase::running;
+                        state->pc_=0;
+                        state->locals_={{Kind::integer,index}};
+                        state->code_[0]={0x80,20,0x90,0,0,0x8b,0xf0,2,0x89,0x85,0x44};
+                        state->Execute(nullptr);
+                        if (state->pc_!=11 || state->stack_.size()!=1)
+                            throw std::runtime_error("Unexpected out-of-range profile stack");
+                        CheckValue(state->stack_.front(),Kind::truth,0,0x8b);
+                    }
+                }
+                if(saved.bytes()[12]!=int(step==1)) throw std::runtime_error("Stale farewell flag");
+                previous=saved;
+            }
+        }
+        std::cout << "GAME20 actors 5 states 3 fields 11 reads " << checks << " previous 5 reset 5\n";
+    }
 
     static void NamedOutingOrder(const std::filesystem::path& media) {
         if (!std::filesystem::exists(media/"robo-outings.bin")) return;
@@ -4612,6 +4706,7 @@ int main(int argc,char** argv) {
         }
         CheckFriendsIntroduction(argv[1],font);
         CheckFriendsExchange(argv[1],font);
+        gameplay::RoomTalkOpcodeTests::CheckProfileQueries(argv[1]);
         gameplay::RoomTalkOpcodeTests::NamedOutingOrder(argv[1]);
         gameplay::RoomTalkState idle;
         gameplay::AcceptedProfile fresh{};
