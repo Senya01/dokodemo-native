@@ -263,6 +263,16 @@ void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> rec
     }
 }
 
+bool RoomTalkState::ForgetFriend(unsigned slot) {
+    // NEKO 8DCA9 receives the relative GAME11 slot. Invalidate the current
+    // introduction selection only if the erased card was the selected one.
+    if (!vocabulary_.EraseFriendCard(slot)) return false;
+    const auto selected=friends_cells_.find(introductions[actor_number_].mode+13);
+    if (selected!=friends_cells_.end() && selected->second.kind==Kind::integer &&
+        selected->second.data==int(600+slot)) selected->second={};
+    return true;
+}
+
 void RoomTalkState::FinishVisitorChoice(int row) {
     if(!choosing_visitor() || !visitor_notebook_open_ || visitor_selection_ ||
        (row!=-1 && (row<=600 || row>=700 || !vocabulary_.HasField(row,1) || (vocabulary_.FieldInt(row,0)&2))))

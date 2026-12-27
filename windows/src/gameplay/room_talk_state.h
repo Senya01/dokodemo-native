@@ -141,6 +141,7 @@ public:
     std::optional<MeetingPlace> meeting_request() const { return meeting_request_; }
     void FinishPeerMeeting(bool completed,std::optional<unsigned> received_card=std::nullopt);
     std::optional<unsigned> TakeCardInterviewReturn();
+    bool ForgetFriend(unsigned slot);
     bool friends_reset_contact_timer() const { return friend_timer_requested_; }
     bool TakeVisitorContact() {
         const bool update=visitor_contact_pending_;

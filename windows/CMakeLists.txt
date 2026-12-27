@@ -258,6 +258,9 @@ if(BUILD_TESTING)
             add_test(NAME game-peer-card-repeat COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_meetings.py" repeat "$<TARGET_FILE:post-profile-tests>"
                 --package "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --source "${DOKODEMO_GAME_MEETING_TEST_SLOT}")
+            add_test(NAME game-peer-card-removal COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_meetings.py" removal "$<TARGET_FILE:post-profile-tests>"
+                --package "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --source "${DOKODEMO_GAME_MEETING_TEST_SLOT}")
             add_test(NAME game-peer-gift COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_meetings.py" gifts "$<TARGET_FILE:post-profile-tests>"
                 --package "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --source "${DOKODEMO_GAME_MEETING_TEST_SLOT}")

@@ -309,6 +309,9 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     Require(cold_friend.count==1 && cold_friend.row==601 && cold_friend.written==card.at(1).text,
             "Cold notebook did not restore the inherited friend");
     cold_key(circle);
+    for (unsigned i=0;i<150 && cold.Notebook().action_cursor<0;++i) step(cold);
+    Require(cold.Notebook().action_cursor==0,"Card details command was not selected");
+    cold_key(circle);
     for (unsigned i=0;i<150 && !cold.Notebook().detail;++i) step(cold);
     Require(cold.Notebook().detail && cold.Notebook().written==card.at(1).text &&
             ReadRetailSlot(slot)==replacement_bytes,

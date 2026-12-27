@@ -2120,6 +2120,7 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "scene_layers_test.inc"
 #include "room_calendar_diary_test.inc"
 #include "room_card_diary_test.inc"
+#include "room_friend_erase_test.inc"
 #include "room_menu_matrix_test.inc"
 #include "room_diary_pages_test.inc"
 #include "room_catalogue_placement_test.inc"
@@ -2155,7 +2156,7 @@ int main(int argc, char **argv) try {
     if(argc==3 && std::string_view(argv[2])=="--calendar-diary")
         { CalendarDiaryTests(argv[1]); return 0; }
     if(argc==3 && std::string_view(argv[2])=="--card-diary")
-        { CardDiaryTests(argv[1]); return 0; }
+        { CardDiaryTests(argv[1]); FriendEraseTests(argv[1]); return 0; }
     if(argc==3 && std::string_view(argv[2])=="--scene-layers")
         return scene_layers::Verify(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--room-curves")
@@ -2422,11 +2423,18 @@ int main(int argc, char **argv) try {
                 operation=="--gift-exchange-slot"?MeetingMode::gifts:
                 operation=="--shiritori-slot"?MeetingMode::shiritori:MeetingMode::cards);
     }
+    if (argc==4 && (std::string_view(argv[2])=="--forget-friend" ||
+                    std::string_view(argv[2])=="--cold-forget-friend"))
+        return CheckFriendRemoval(argv[1],unsigned(std::stoul(argv[3])),std::string_view(argv[2])=="--cold-forget-friend");
+    if (argc==4 && std::string_view(argv[2])=="--cold-after-forget")
+        return CheckColdMeetingCard(argv[1],unsigned(std::stoul(argv[3])),false,true);
     if (argc==6 && (std::string_view(argv[2])=="--repeat-cards" ||
+                    std::string_view(argv[2])=="--new-after-forget" ||
                     std::string_view(argv[2])=="--invalid-card-id" ||
                     std::string_view(argv[2])=="--cancel-card-id")) {
         const std::string_view arg=argv[2];
         const auto visit=arg=="--repeat-cards" ? CardVisit::repeat :
+                         arg=="--new-after-forget" ? CardVisit::after_forget :
                          arg=="--invalid-card-id" ? CardVisit::invalid : CardVisit::cancel;
         return CheckRecordExchange(argv[1],argv[3],unsigned(std::stoul(argv[4])),unsigned(std::stoul(argv[5])),
                                    dokodemo::gameplay::MeetingMode::cards,{},BadShiritoriMove::none,false,visit);

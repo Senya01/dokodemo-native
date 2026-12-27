@@ -486,7 +486,98 @@ void CheckCardChoice(const ResumeDayRoom& run,bool share) {
     }
 }
 
-enum class CardVisit { first, repeat, invalid, cancel };
+// Event 30 is exercised from the saved list. Both players decline first.
+// One player then removes the peer and the other keeps the original entry.
+int CheckFriendRemoval(const std::filesystem::path& install, unsigned side, bool cold) {
+    using namespace dokodemo::gameplay;
+    Require(side==1 || side==2,"Invalid friend deletion participant");
+    const auto slot=install/"savedata"/"UCJS10002000";
+    const auto request=ReadRetailSlot(slot);
+    const auto initial=DecodeRetailUtilityRequest(request,RetailSaveProfile{});
+    const auto state=RoomSaveOwners::FromActorGraph(initial.actor);
+    const auto& original=state.dictionary.children.at(0).children.at(601).children.at(0);
+    const bool remove=side==1;
+    const auto name=side==1?"SORA":"HANA";
+    const int day=int(state.day_words[0].children.at(0).word&0x0fffffffu);
+    ResumeDayRoom run(install,initial,initial.profile.SavedAt());
+    run.Start(day,day);
+    const auto book=[&] { return run.room.notebook_snapshot(); };
+    run.OpenSection(0,9);
+    const auto shows=[&](bool empty) {
+        const auto page=book();
+        return page.list_ready && page.resource==9 && page.count==unsigned(!empty) &&
+            (empty ? page.row<0 : page.row==601 && page.written==name);
+    };
+    Require(shows(remove && cold),"Wrong saved card before the visit");
+    const auto cleared=[](const KscSaveValue& row) {
+        return row.children.size()==30 && std::all_of(row.children.begin(),row.children.end(),
+            [](const auto& item){ return !item.word && item.text.empty() && item.children.empty(); });
+    };
+    if (cold) {
+        Require(remove ? cleared(original) : original.children.at(20).word==0x20000001u &&
+                original.children.at(13).text==name,"Cold contact state or surviving alias differs");
+        run.Key(0x2000);
+        Require(remove ? shows(true) && book().action_cursor<0 : book().action_cursor==0,
+                "Empty list accepted details or retained card could not open");
+        if (!remove) {
+            run.Key(0x2000);
+            Require(book().detail && book().written==name,"Kept contact lost its card");
+            run.Key(0x4000);
+        }
+        run.CloseSection();
+        Require(ReadRetailSlot(slot)==request,"Inspecting a cold notebook wrote to disk");
+        std::cout<<"Friend removal cold "<<side<<" remaining "<<!remove<<" checked fields 30"<<std::endl;
+        return 0;
+    }
+    const auto question=[&] {
+        run.Key(0x2000);
+        Require(book().action_cursor==0,"Friend commands did not open on details");
+        run.Key(0x40);
+        Require(book().action_cursor==1,"Missing Delete on a removable card");
+        run.Key(0x2000);
+        run.Until([&]{return book().delete_choice==0;},"No deletion confirmation",50);
+        run.Key(0x4000);
+        Require(book().delete_choice==0 && book().row==601,"Cross accepted the confirmation");
+    };
+    question();
+    run.Key(0x20);
+    Require(book().delete_choice==1,"No was not selected");
+    run.Key(0x2000);
+    run.Until([&]{return book().action_cursor==1;},"No did not restore the command",50);
+    run.Key(0x40);
+    Require(book().action_cursor==2,"Cancel was not selected");
+    run.Key(0x2000);
+    Require(shows(false) && run.erased.empty(),"Declining deletion lost the card");
+    run.CloseSection();
+    run.OpenSection(0,9);
+    Require(shows(false),"A refused deletion did not survive reentry");
+    if (remove) {
+        question();
+        run.Key(0x2000);
+        Require(shows(true) && run.erased.size()==1,"Yes did not remove exactly one card");
+        const auto& fields=run.erased.front().values;
+        Require(fields.size()==3 && fields[0].second==30 && fields[1].second==1 && fields[2].second==601,
+                "The notebook did not pass the relative slot to event 30");
+        run.Key(0x2000);
+        Require(shows(true) && book().action_cursor<0,"Empty notebook still accepts commands");
+    }
+    run.CloseSection();
+    Require(ReadRetailSlot(slot)==request,"The notebook changed disk state before System save");
+    run.Save();
+    const auto after=RoomSaveOwners::FromActorGraph(
+        DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{}).actor);
+    const auto& recorded=after.dictionary.children.at(0).children.at(601).children.at(0);
+    Require(remove ? cleared(recorded) : EncodeKscSaveGraph(recorded)==EncodeKscSaveGraph(original),
+            "Wrong card after writing the notebook");
+    CheckMeetingDiary(state);
+    Require(EncodeKscSaveGraph(state.diary_staging.children.at(0))==
+            EncodeKscSaveGraph(after.diary_staging.children.at(0)),"Deleting a card erased the meeting history");
+    std::cout<<"Friend removal saved "<<side<<" refused 1 events "<<run.erased.size()
+             <<" remaining "<<!remove<<" diary retained"<<std::endl;
+    return 0;
+}
+
+enum class CardVisit { first, repeat, invalid, cancel, after_forget };
 
 int CheckRecordExchange(const std::filesystem::path& install,const std::filesystem::path& source,
                         unsigned port,unsigned side,dokodemo::gameplay::MeetingMode mode,
@@ -507,7 +598,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
             "Only a card meeting supports another consent decision");
     const bool exchanges=side && !cancel_pair && !bad_reply && !refuse;
     Require(!linked || (side && !bad_reply),"A linked visit requires both fixture participants");
-    const bool reuse=(linked && mode!=MeetingMode::cards) || retry || damaged;
+    const bool forgotten=visit==CardVisit::after_forget;
+    const bool reuse=(linked && mode!=MeetingMode::cards) || retry || damaged || forgotten;
     const bool seed_link=linked && !reuse;
     const auto slot=install/"savedata"/"UCJS10002000";
     const auto input=ReadRetailSlot(source);
@@ -522,7 +614,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     const char* player=side==1 ? "HANA" : "SORA";
     const char* peer=side==1 ? "SORA" : "HANA";
     if (reuse) {
-        Require(profile.player.text()==player && rows.at(601).children.at(0).children.at(1).text==peer,
+        const auto& present=rows.at(601).children.at(0).children;
+        Require(profile.player.text()==player && (forgotten ? !present.at(0).word : present.at(1).text==peer),
                 "Linked visit did not cold-load the previous player and friend");
     } else {
         Require(profile.player.Assign(player),"Could not prepare the test identity");
@@ -624,7 +717,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     run.Key(0x2000);
     bool choosing_gift=false, meeting=false, closed=false, received=false;
     bool choosing_phone=false,share=false,unavailable=false;
-    const bool willing=side==(retry ? 2u : 1u);
+    const bool willing=side==((retry || forgotten) ? 2u : 1u);
     unsigned phone_frame=0,questions=0,interviews=0;
     std::vector<std::string> played;
     unsigned own_rows=0;
@@ -806,6 +899,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     }
     Require(page.count==1 && page.row==601 && page.written==peer,"Peer entry did not reach the notebook list");
     run.Key(0x2000);
+    Require(run.room.notebook_snapshot().action_cursor==0,"No details command after a card exchange");
+    run.Key(0x2000);
     Require(run.room.notebook_snapshot().detail && run.room.notebook_snapshot().written==peer,
             "Peer's card did not open");
     run.Key(0x4000);
@@ -839,7 +934,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     return 0;
 }
 
-int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool retry=false) {
+int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool retry=false,bool forgotten=false) {
     using namespace dokodemo::gameplay;
     Require(side==1 || side==2,"Invalid cold meeting participant");
     const auto slot=install/"savedata"/"UCJS10002000";
@@ -857,7 +952,7 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool
     Require(sent.children.size()==30 && received.children.size()==30 &&
             sent.children.at(1).text==own && sent.children.at(25).text==phone &&
             received.children.at(1).text==peer &&
-            ((side==2)!=retry ? received.children.at(25).text==peer_phone :
+            ((side==2)!=(retry || forgotten) ? received.children.at(25).text==peer_phone :
                        !received.children.at(25).word && received.children.at(25).text.empty()) &&
             received.children.at(0).word==0x20003224u && received.children.at(7).word==0x20000004u &&
             (received.children.at(8).word&2) && (received.children.at(19).word>>28)==2 &&
@@ -873,10 +968,12 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool
     const auto page=room.room.notebook_snapshot();
     Require(page.count==1 && page.row==601 && page.written==peer,"Cold notebook lost the peer's entry");
     room.Key(0x2000);
+    Require(room.room.notebook_snapshot().action_cursor==0,"No details command after a cold load");
+    room.Key(0x2000);
     const auto detail=room.room.notebook_snapshot();
     Require(detail.detail && detail.written==peer && ReadRetailSlot(slot)==before,
             "Cold notebook did not open the peer's card intact");
-    if((side==2)!=retry) sent.children.at(25)={};
+    if((side==2)!=(retry || forgotten)) sent.children.at(25)={};
     const auto savedata=install/"savedata";
     Require(std::filesystem::is_regular_file(savedata/"dokodemo-card-id.bin"),
             "No installation identity on restart");

@@ -859,7 +859,7 @@
           "id": "meet-cards",
           "status": "basic",
           "title": "Card exchange",
-          "detail": "Exchange cards using a stable installation ID. Choose whether to share a number. The notebook keeps local relationship fields and the diary uses the actual pair of companions.",
+          "detail": "Exchange cards using a stable installation ID. Choose whether to share a number. Remove a contact, keep the meeting history in the diary and meet that player again.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_friends.cpp",

@@ -152,6 +152,53 @@ def check_saved_gifts(binary, output, sides):
     return True
 
 
+def test_remove_card(binary, output, package, source):
+    installs = [output / "players" / str(side) for side in (1, 2)]
+    donors = [output / "inputs" / install.name / source.name for install in installs]
+    for install, donor in zip(installs, donors):
+        prepare_room_install(install, package, source, donor)
+    port = private_port()
+    cases = [(output / "first" / p.name, (p, "--card-exchange-slot", donor, port, p.name))
+             for p, donor in zip(installs, donors)]
+    if not run_group(binary, cases, 350):
+        return False
+
+    def identities():
+        return [(p / "savedata" / "dokodemo-card-id.bin").read_bytes() for p in installs]
+
+    ids = identities()
+    if (ids[0] == ids[1] or any(len(identity) != 8 for identity in ids)):
+        raise ValueError("Missing or repeated local card ID")
+    for option in ("forget", "cold-forget"):
+        current = [slot_files(p) for p in installs]
+        pairs = [(output / option / p.name, (p, "--" + option + "-friend", p.name)) for p in installs]
+        if not run_group(binary, pairs, 160):
+            return False
+        if option.startswith("cold") and current != [slot_files(p) for p in installs]:
+            raise ValueError("Cold notebook modified an existing slot")
+        if identities() != ids:
+            raise ValueError("Forgetting a friend changed the installation identity")
+
+    # The first side has a new relationship and the second has a second
+    # visit. The received phone values change without replacing either ID.
+    port = private_port()
+    pairs = [(output / "again" / p.name, (p, "--new-after-forget" if i == 0 else "--repeat-cards",
+                                          donors[i], port, p.name)) for i, p in enumerate(installs)]
+    if not run_group(binary, pairs, 350):
+        return False
+    current = [slot_files(p) for p in installs]
+    cold = [(output / "again-cold" / p.name,
+             (p, "--cold-after-forget" if i == 0 else "--cold-repeat-cards", p.name))
+            for i, p in enumerate(installs)]
+    if not run_group(binary, cold, 160):
+        return False
+    if (not verify_reciprocal_cards(folder for folder, _ in cold) or identities() != ids or
+            current != [slot_files(p) for p in installs]):
+        raise ValueError("A restarted notebook lost the second visit")
+    print("Returned after deletion reciprocal 2 ids 2 slots 2 first 1 repeat 1")
+    return True
+
+
 def test_repeat_cards(binary, output, package, source):
     installs = [output / "players" / str(side) for side in (1, 2)]
     donors = [output / "inputs" / install.name / source.name for install in installs]
@@ -253,7 +300,7 @@ def test_linked_visits(binary, output, package, source):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("channel", "cards", "gifts", "shiritori", "linked", "repeat"))
+    parser.add_argument("mode", choices=("channel", "cards", "gifts", "shiritori", "linked", "repeat", "removal"))
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path, nargs="?", help="keep the logs in a fresh directory")
     parser.add_argument("--package", type=Path)
@@ -270,6 +317,8 @@ def main():
         if args.mode == "channel":
             return int(not test_channel(binary, output))
         source = args.source.resolve(strict=True)
+        if args.mode == "removal":
+            return int(not test_remove_card(binary, output, package, source))
         if args.mode == "repeat":
             return int(not test_repeat_cards(binary, output, package, source))
         if args.mode == "linked":

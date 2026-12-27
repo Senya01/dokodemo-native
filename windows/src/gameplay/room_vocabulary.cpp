@@ -329,6 +329,30 @@ unsigned RoomVocabulary::ReceiveFriendCard(const KscSaveValue& row) {
     return id;
 }
 
+bool RoomVocabulary::EraseFriendCard(unsigned relative_slot) {
+    Require(started_ && !pending_ && rows_.size()==700 && friend_tails_.size()==100 &&
+            relative_slot>0 && relative_slot<friend_tails_.size(),"Invalid friend deletion slot or phase");
+    // BOOT 2B388 checks protection and 2B558 requires a non-NIL flags cell.
+    // NEKO 8DCA9 converts the event argument to an absolute dictionary row.
+    const unsigned id=600+relative_slot;
+    if (!HasField(id,0) || (FieldInt(id,11)&4)) return false;
+    const auto owner=Integer(int(id));
+    rows_[id]={};
+    friend_tails_[relative_slot]={};
+
+    // 0DBC..0E2E clears only matching column 16 references in the joined
+    // dictionary. The independent word groups in column 10 survive.
+    for (auto& row:rows_)
+        if (row.fields[16]==owner) row.fields[16]=0;
+    // A567 applies all seven NIL assignments to each question owned by id.
+    for (unsigned i=0;i<question_slots;++i) {
+        if (questions_[i][1]!=owner) continue;
+        questions_[i]={};
+        question_text_[i]={};
+    }
+    return true;
+}
+
 unsigned RoomVocabulary::IntroduceVisitor(std::string_view name,int minute) {
     // NEKO 10D42 and 1360 use the first NIL flags cell in G3151. A
     // received card and a visitor entered locally have different owners.

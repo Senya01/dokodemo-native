@@ -128,7 +128,7 @@ def game_media(iso: Iso9660, modules: list[dict]) -> dict[Path, tuple[Region, st
     files.update(room_word_traits_media(root))
     files.update(room_menu_media(root, boot))
     files.update(room_options_media(root))
-    files.update(room_notebook_media(root))
+    files.update(room_notebook_media(root, boot))
     files.update(room_notebook_extra_media(root))
     files.update(room_notebook_diary_media(root, boot))
     files.update(room_memories_media(root, boot))

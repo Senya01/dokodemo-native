@@ -1962,8 +1962,44 @@ def measurements(name, output):
                                 "phone 25 hidden 25 nickname 25 birthday 25 renamed 25 reserved 25 lookup 25 "
                                 "hole 25 nil-rejected 25 reloaded 25"],
                 "Incomplete card registration, name change, privacy or identity check")
+        erases = [line for line in output.splitlines() if line.startswith(("Protected card menus ", "Friend deletion "))]
+        require(erases == ["Protected card menus 5 sorted removals 5 deferred checks 5",
+                           "Friend deletion actors 5 erased 15 links 75 questions 45 reloaded 15 peer returns 10 visitor returns 5"],
+                "Missing protected menu, sorted deletion, recovery or link checks")
         return {"actors": 5, "pairs": 25, "retained": 175, "replaced": 75,
+                "protected_menus": 5, "sorted_removals": 5, "erased_rows": 15, "erased_links": 75,
+                "erased_questions": 45, "erased_round_trips": 15,
                 "registration_steps": 275, "id_refusals": 25, "card_round_trips": 25}
+    if name == "game-peer-card-removal":
+        prefix = ("Card phone ", "Friend removal ", "Interview local ", "Card registration cold ",
+                  "Revisited friend ", "Returned after deletion ", "cold_card ")
+        records = [line for line in output.splitlines() if line.startswith(prefix)]
+        expected = []
+        for phase in ("first", "return"):
+            for side in (1, 2):
+                new = phase == "first" or side == 1
+                expected.append(f"Card phone participant {side} default private shared {int((side==1)==(phase=='first'))}")
+                expected.append(f"Interview local {side} prompts {3*new} completed {int(new)} opinion 132 alias matched")
+            if phase == "first":
+                expected.extend(f"Friend removal saved {side} refused 1 events {2-side} remaining {side-1} diary retained"
+                                for side in (1, 2))
+                expected.extend(f"Friend removal cold {side} remaining {side-1} checked fields 30"
+                                for side in (1, 2))
+        expected.append("Revisited friend 2 row 601 same id visits 2 entries 1")
+        hashes = []
+        for side, (own, peer) in enumerate((("HANA", "SORA"), ("SORA", "HANA")), 1):
+            expected.append(f"Card registration cold {side} row 601 tag 2 visits {side} flag 3224 fields 9")
+            require(len(records) > len(expected), "Missing card after removal")
+            actual = records[len(expected)]
+            values = re.fullmatch(rf"cold_card own={own} peer={peer} sent=([0-9a-f]{{64}}) received=([0-9a-f]{{64}})",
+                                  actual)
+            require(values and values[1] != values[2], "Invalid card after removal")
+            hashes.append(values.groups())
+            expected.append(actual)
+        expected.append("Returned after deletion reciprocal 2 ids 2 slots 2 first 1 repeat 1")
+        require(records == expected and hashes[0] == hashes[1][::-1], "Card did not return after one-sided deletion")
+        return {"erased": 1, "kept": 1, "refusals": 2, "independent_loads": 4,
+                "same_installations": 2, "first_again": 1, "repeat_again": 1}
     if name == "game-peer-card-repeat":
         markers = ("Card phone ", "Card registration cold ", "Revisited friend ", "Reciprocal ",
                    "Card preflight ", "Refused ", "cold_meeting ", "cold_card ")

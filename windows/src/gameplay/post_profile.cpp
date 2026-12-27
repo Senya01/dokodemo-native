@@ -614,6 +614,13 @@ struct PostProfile::Data {
         if (!font || !profile) return false;
         friends.Step(buttons, !switching && radius == std::hypot(240.5f, 136.5f), rng);
         ReceiveSystemSounds(friends.TakeEffects());
+        if (friends.deletion_pending()) {
+            const int row=friends.selected_row();
+            if (row<=600 || row>=700) throw std::logic_error("Invalid notebook deletion");
+            if (talk.ForgetFriend(unsigned(row-600)))
+                DepartureEvent("friend-deleted",{{"event",30},{"slot",row-600},{"row",row}});
+            friends.FinishDeletion();
+        }
         if (friends.closing()) SwitchTo(View::room);
         return friends.Draw(*profile, talk.vocabulary().player_saying(), *font, vram, offset);
     }
@@ -2544,6 +2551,8 @@ RoomNotebookSnapshot PostProfile::notebook_snapshot() const {
         result.resource = 9;
         result.visible = true;
         result.detail = data_->friends.detail();
+        result.delete_choice=data_->friends.active_delete_choice();
+        if (data_->friends.actions_ready()) result.action_cursor=int(data_->friends.action_cursor());
         result.list_ready = data_->friends.ready() && !result.detail;
         result.tab = int(data_->friends.tab()) + 1;
         result.count = data_->friends.count();

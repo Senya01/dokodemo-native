@@ -1,0 +1,194 @@
+// The menu uses the absolute row after sorting. A protected contact has
+// no Delete command. If the owner protects it while SELECT is closing,
+// the later protection check must also prevent the question.
+void FriendMenuTests(dokodemo::gameplay::RoomVocabulary words) {
+    using namespace dokodemo::gameplay;
+    RoomFriendNotebook book;
+    const auto rest=[&](unsigned ticks) { while(ticks--) book.Step(0,true,nullptr); };
+    const auto press=[&](unsigned key) { book.Step(key,true,nullptr); rest(1); };
+    const auto effects=[&](std::initializer_list<unsigned> expected) {
+        Require(book.TakeEffects()==std::vector<unsigned>(expected),"Unexpected friend action sounds");
+    };
+    words.WriteNumber(699,11,4);
+    book.Open(0,&words);
+    rest(1); effects({12});
+    press(0x80);
+    Require(book.tab()==3 && book.selected_row()==699 && book.count()==99,"Bad friend order on last tab");
+    effects({6});
+    press(0x2000); rest(9);
+    Require(book.actions_ready() && book.action_count()==2 && !book.action_cursor(),
+            "Protected contact offered a removal");
+    effects({4,10});
+    press(0x10); effects({6});
+    Require(book.action_cursor()==1,"Up did not wrap to Cancel");
+    press(0x2000); rest(9); effects({4,11});
+    Require(book.ready() && !book.detail() && !book.deletion_pending() && book.selected_row()==699,
+            "Protected contact opened a deletion question");
+    words.WriteNumber(699,11,0);
+    press(0x2000); rest(9); effects({4,10});
+    Require(book.actions_ready() && book.action_count()==3,"Missing removal after protection ended");
+    press(0x40); effects({6});
+    press(0x2000); effects({4,11});
+    words.WriteNumber(699,11,4);
+    rest(9);
+    Require(book.ready() && !book.delete_visible() && !book.deletion_pending() && book.count()==99,
+            "Protection changed while SELECT was closing");
+    words.WriteNumber(699,11,0);
+    press(0x2000); rest(9); effects({4,10});
+    press(0x40); effects({6});
+    press(0x2000); rest(20); effects({4,11,10});
+    Require(book.active_delete_choice()==0,"No active confirmation for contact 699");
+    press(0x2000); effects({4,11});
+    Require(!book.deletion_pending() && book.count()==99,"Premature contact removal before TRC closed");
+    rest(12);
+    Require(book.deletion_pending() && book.selected_row()==699 &&
+            words.EraseFriendCard(unsigned(book.selected_row()-600)),"Lost sorted contact on confirmation");
+    book.FinishDeletion();
+    Require(book.ready() && book.count()==98 && book.selected_row()==698 && book.selection()==0 &&
+            words.HasField(698,1) && !words.HasField(699,1),"Wrong row retained after sorted deletion");
+}
+
+// Exercise the dictionary side of event 30 independently of the notebook UI.
+void FriendEraseTests(const std::filesystem::path& game) {
+    using namespace dokodemo::gameplay;
+    using calendar_diary_checks::Same;
+    const auto minute=calendar_diary_checks::Minute(4,9);
+    const auto load=[&](unsigned actor,bool peer) {
+        ProfileText nickname,player,phone;
+        Require(nickname.Assign(peer?"KUMA":"POKO") && player.Assign(peer?"MINA":"AKI") &&
+                phone.Assign(peer?"789":"123"),"Cannot initialize friend deletion profile");
+        const RetailSaveProfile::Calendar calendar{0,0,30,14,1,1,2026};
+        const auto profile=AdoptProfile(actor,nickname,player,2,1980,1,1,1,phone,calendar);
+        RoomVocabulary words;
+        std::string error;
+        Require(words.Load(game/"assets/game/post-profile",profile,error),"Cannot load friend deletion vocabulary");
+        dokodemo::recovered::RngNativeOwner init;
+        init.ImportCurrentState64(1,actor+1,"friend deletion setup");
+        words.SetCalendarMinute(minute);
+        words.StartActorScript(0,&init);
+        return words;
+    };
+    const auto identity=[](unsigned slot) { return slot==1 ? 0u : slot==99 ? 0x0fffffffu : slot; };
+    unsigned erased=0,reloaded=0,repeated=0,visitors=0,unlinked=0,cleared=0;
+    for (unsigned actor=0;actor<5;++actor) {
+        auto full=load(actor,false);
+        const auto peer=load((actor+1)%5,true);
+        // Fill both ends of GAME11. Keep one local visitor among same-name peers.
+        for (unsigned slot=1;slot<=99;++slot) {
+            const auto row=slot==2 ? full.IntroduceVisitor("GUEST",int(minute)) :
+                full.ReceiveFriendCard(peer.OfferFriendCard(true,identity(slot)));
+            Require(row==600+slot,"Unexpected slot while filling the friend notebook");
+        }
+        FriendMenuTests(full);
+        const unsigned word=unsigned(full.ReserveWord());
+        full.InitializeReserved(word,"WORD","WORD");
+        Require(full.AcceptReserved(word) && word<599,"Cannot prepare a learned word for event 30");
+        for (unsigned slot:{1u,2u,99u}) {
+            auto words=full;
+            const unsigned id=600+slot;
+            auto fresh=words.FriendCard(id);
+            if (slot==2) words.SetVisitorPhone(id,"456");
+            else {
+                Require(words.ReceiveFriendCard(peer.OfferFriendCard(true,identity(slot)))==id &&
+                        words.FriendCard(id).children.at(20).word==0x20000002u,
+                        "A repeat meeting did not increment the contact's visit count");
+            }
+            // These annotations and links are component fixtures. The menu and
+            // conversation tests own the inputs that normally create them.
+            words.WriteNumber(id,0,words.FieldInt(id,0)|0x100);
+            words.WriteNumber(id,11,5);
+            words.SetRelationship(id,6);
+            words.WriteText(id,13,"ALIAS");
+            words.RecordTrait(id,3,true);
+            words.WriteNumber(id,16,650);
+            words.WriteNumber(id,17,3);
+            words.WriteNumber(id,27,2);
+            words.WriteNumber(id,29,1);
+            words.LinkWordGroup(word,id);
+            words.LinkWordGroup(word,650);
+            const std::array<unsigned,5> links{0,word,599,600,650};
+            for (auto row:links) words.WriteNumber(row,16,int(id));
+            words.WriteNumber(651,16,int(slot));
+            words.WriteNumber(652,16,650);
+            const std::array<unsigned,3> owned{0,9,19};
+            for (unsigned q=0;q<RoomVocabulary::question_slots;++q) {
+                const bool match=std::find(owned.begin(),owned.end(),q)!=owned.end();
+                words.WriteQuestionField(q,0,q==9 ? 0x20000001u : 0x20200212u);
+                words.WriteQuestionField(q,1,0x20000000u|(match?id:650u));
+                words.WriteQuestionField(q,2,0x30000000u|minute);
+                words.WriteQuestionText(q,3,"A");
+                words.WriteQuestionText(q,4,"B");
+                words.WriteQuestionText(q,5,"PICK");
+                words.WriteQuestionText(q,6,q%2?"A":"B");
+            }
+            const auto group=words.RelationGroupCounter();
+            auto dictionary=words.DictionarySaveTable();
+            auto questions=words.QuestionSaveTable();
+            const auto unchanged=[&] {
+                return Same(dictionary,words.DictionarySaveTable()) && Same(questions,words.QuestionSaveTable()) &&
+                       Same(group,words.RelationGroupCounter());
+            };
+            const auto invalid=[&](unsigned index) {
+                try { (void)words.EraseFriendCard(index); }
+                catch (const std::runtime_error&) { return true; }
+                return false;
+            };
+            Require(invalid(0) && invalid(100) && invalid(id) && !words.EraseFriendCard(slot) && unchanged(),
+                    "An invalid or protected deletion changed the notebook");
+            words.WriteNumber(id,11,1);
+            auto& rows=dictionary.children.at(0).children;
+            auto& card=rows.at(id).children.at(0);
+            card.children.at(11).word=0x20000001u;
+            Require(words.Candidates(0,0,false)==0 && invalid(slot) && words.FinishLookup(0)==-1 && unchanged(),
+                    "Deletion interrupted a pending dictionary lookup");
+
+            // Independent expected edits in the two saved tables. This also
+            // checks all unrelated rows, surviving word groups and annotations.
+            for (auto& field:card.children) field={};
+            for (auto row:links) rows.at(row).children.at(0).children.at(16)={};
+            for (auto q:owned)
+                for (auto& field:questions.children.at(0).children.at(q).children.at(0).children) field={};
+            Require(words.EraseFriendCard(slot) && unchanged() && !words.HasField(id,1) &&
+                    words.FieldText(id,2).empty() && words.FieldText(id,13).empty(),
+                    "Event 30 cleared the wrong fields or retained a live name");
+            for (auto q:owned)
+                for (unsigned field=0;field<7;++field)
+                    Require(words.QuestionText(q,field).empty(),"Cleared question retained live text");
+            Require(!words.EraseFriendCard(slot) && unchanged(),"An empty slot accepted another deletion");
+            ++erased;
+            unlinked+=unsigned(links.size());
+            cleared+=unsigned(owned.size());
+
+            const auto bytes=EncodeKscSaveGraph({0x90000003u,{},{dictionary,questions,group}});
+            std::size_t used=0;
+            const auto graph=DecodeKscSaveGraph(bytes.data(),bytes.size(),used);
+            auto cold=full.WithSaveTables(graph.children.at(0),graph.children.at(1));
+            cold.RestoreRelationGroupCounter(graph.children.at(2));
+            const auto encode=[&] {
+                return EncodeKscSaveGraph({0x90000003u,{},{cold.DictionarySaveTable(),cold.QuestionSaveTable(),
+                                                           cold.RelationGroupCounter()}});
+            };
+            Require(used==bytes.size() && encode()==bytes,"Deleted contact or question returned on reload");
+            ++reloaded;
+            // A fresh registration has no previous alias, visit count, scratch
+            // marks or phone disclosure. All other rows must still match.
+            fresh.children.at(17)={};
+            fresh.children.at(25)={};
+            if (slot==2) {
+                Require(cold.IntroduceVisitor("GUEST",int(minute))==id,"Visitor slot was not released");
+                ++visitors;
+            } else {
+                const auto offer=peer.OfferFriendCard(false,identity(slot));
+                Require(cold.FriendCardSlot(offer)==id && cold.ReceiveFriendCard(offer)==id,
+                        "The deleted peer did not receive the vacant slot");
+                ++repeated;
+            }
+            card=std::move(fresh);
+            Require(encode()==EncodeKscSaveGraph({0x90000003u,{},{dictionary,questions,group}}),
+                    "Registering again inherited deleted data or changed another record");
+        }
+    }
+    std::cout<<"Protected card menus 5 sorted removals 5 deferred checks 5"<<std::endl;
+    std::cout<<"Friend deletion actors 5 erased "<<erased<<" links "<<unlinked<<" questions "<<cleared
+             <<" reloaded "<<reloaded<<" peer returns "<<repeated<<" visitor returns "<<visitors<<'\n';
+}

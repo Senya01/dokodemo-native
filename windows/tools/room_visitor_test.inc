@@ -320,6 +320,10 @@ void CheckVisitorListOrder(const std::filesystem::path& game,
     book.Open(0,&words);
     book.Step(0,true,nullptr);
     key(0x2000);
+    for (unsigned i=0;i<9;++i) book.Step(0,true,nullptr);
+    Require(book.actions_ready() && book.action_cursor()==0,"No friend actions in the regular notebook");
+    key(0x2000);
+    for (unsigned i=0;i<9;++i) book.Step(0,true,nullptr);
     Require(book.detail() && !book.closing() && book.selected_row()==601,"Notebook no longer opens a card");
 }
 

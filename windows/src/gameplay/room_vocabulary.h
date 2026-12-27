@@ -21,6 +21,8 @@ public:
     KscSaveValue FriendCard(unsigned row) const;
     std::optional<unsigned> FriendCardSlot(const KscSaveValue& row) const;
     unsigned ReceiveFriendCard(const KscSaveValue& row);
+    // Event 30 uses GAME11 slots 1..99. Vacant and protected slots are unchanged.
+    bool EraseFriendCard(unsigned relative_slot);
     unsigned IntroduceVisitor(std::string_view name, int minute);
     void SetVisitorPhone(unsigned row, std::optional<std::string_view> phone);
     // G59A7 is the next number allocated by 12E7 to column 10 of word rows.

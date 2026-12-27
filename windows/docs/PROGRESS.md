@@ -1185,3 +1185,24 @@ Both choose the first response and the first form of address. The repeat
 must keep the relationship without asking the introductory questions
 again. Neither exchange supplies a message from another player. The
 interview currently returns before the collection award.
+
+## Removing a friend
+
+Open the friend notebook and select a name. The menu offers details,
+removal and cancellation. A protected contact only offers details and
+cancellation. Declining removal restores the command. Confirming it applies
+event 30 to the selected card after the prompt closes. The holder of the
+other card keeps a separate notebook.
+
+`game-card-diary` checks the protected menu, changes to protection during
+the close animation, removal on a sorted tab, related questions and the
+word links in column 16. It checks all 30 fields on re-registration and
+the unrelated groups and records. The checks include both ends of a full
+notebook for all five companions.
+
+`game-peer-card-removal` pairs two local installations and uses the real
+friend list and System save. Both keep the card on the first attempt.
+One then deletes the contact. Fresh processes inspect the different
+notebooks. When they next exchange cards, the first player registers a
+new friend and the other keeps the alias and increments the count.
+These are independent Windows processes on loopback.

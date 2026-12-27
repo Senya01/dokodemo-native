@@ -534,7 +534,13 @@ class JournalTests(unittest.TestCase):
         name = "game-card-diary"
         good = ("Card diaries actors 5 pairs 25 retained 175 replaced 75\n"
                 "Card registrations pairs 25 steps 275 first 25 collision 25 high-repeat 25 phone 25 hidden 25 "
-                "nickname 25 birthday 25 renamed 25 reserved 25 lookup 25 hole 25 nil-rejected 25 reloaded 25")
+                "nickname 25 birthday 25 renamed 25 reserved 25 lookup 25 hole 25 nil-rejected 25 reloaded 25\n"
+                "Protected card menus 5 sorted removals 5 deferred checks 5\n"
+                "Friend deletion actors 5 erased 15 links 75 questions 45 reloaded 15 peer returns 10 visitor returns 5")
+        self.assertEqual(measurements(name, good)["erased_questions"], 45)
+        for part in ("sorted removals 5", "deferred checks", "erased 15", "links 75", "visitor returns"):
+            with self.assertRaises(ValueError):
+                measurements(name, good.replace(part, "?"))
         self.assertEqual(measurements(name, good)["registration_steps"], 275)
         for part in ("collision", "phone", "hidden", "renamed", "lookup", "nil-rejected", "reloaded"):
             with self.assertRaises(ValueError):
@@ -551,6 +557,37 @@ class JournalTests(unittest.TestCase):
             return [f"Interview local {side} prompts 0 completed 0 opinion 132 alias matched"]
         return [*(f"Friend interview option count {count}" for count in (2, 5, 7)),
                 f"Interview local {side} prompts 3 completed 1 opinion 132 alias matched"]
+
+    def test_selected_contact_and_other_notebook_after_removal(self):
+        name = "game-peer-card-removal"
+        a, b = "a"*64, "b"*64
+        log = ["Card phone participant 1 default private shared 1",
+               "Interview local 1 prompts 3 completed 1 opinion 132 alias matched",
+               "Card phone participant 2 default private shared 0",
+               "Interview local 2 prompts 3 completed 1 opinion 132 alias matched",
+               "Friend removal saved 1 refused 1 events 1 remaining 0 diary retained",
+               "Friend removal saved 2 refused 1 events 0 remaining 1 diary retained",
+               "Friend removal cold 1 remaining 0 checked fields 30",
+               "Friend removal cold 2 remaining 1 checked fields 30",
+               "Card phone participant 1 default private shared 0",
+               "Interview local 1 prompts 3 completed 1 opinion 132 alias matched",
+               "Card phone participant 2 default private shared 1",
+               "Interview local 2 prompts 0 completed 0 opinion 132 alias matched",
+               "Revisited friend 2 row 601 same id visits 2 entries 1",
+               "Card registration cold 1 row 601 tag 2 visits 1 flag 3224 fields 9",
+               f"cold_card own=HANA peer=SORA sent={a} received={b}",
+               "Card registration cold 2 row 601 tag 2 visits 2 flag 3224 fields 9",
+               f"cold_card own=SORA peer=HANA sent={b} received={a}",
+               "Returned after deletion reciprocal 2 ids 2 slots 2 first 1 repeat 1"]
+        receipt = "\n".join(log)
+        self.assertEqual(measurements(name, receipt)["erased"], 1)
+        for missing in range(len(log)):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(log[:missing]+log[missing+1:]))
+        for old, new in (("visits 1","visits 2"), ("events 1","events 0"), (a,"3"*64), ("remaining 1","remaining 0"),
+                         ("row 601","row 602"), ("prompts 3","prompts 0")):
+            with self.assertRaises(ValueError):
+                measurements(name, receipt.replace(old, new, 1))
 
     def test_returning_card_uses_current_consent_and_same_id(self):
         name = "game-peer-card-repeat"
