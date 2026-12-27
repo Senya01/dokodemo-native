@@ -573,7 +573,7 @@
 <g data-layer="test" data-status="passed"><title>retail_savedata_envelope · passed</title><rect x="683" y="768" width="9" height="9" fill="#39b873"/></g>
 <g data-layer="test" data-status="passed"><title>room_input_gate · passed</title><rect x="694" y="768" width="9" height="9" fill="#39b873"/></g>
 <g data-layer="test" data-status="passed"><title>room_word_reading · passed</title><rect x="705" y="768" width="9" height="9" fill="#39b873"/></g>
-<text x="14" y="839" font-size="15" fill="#edf3f8">Code links · 245/253 IDs · 38/66 GAME controllers tested</text>
+<text x="14" y="839" font-size="15" fill="#edf3f8">Code links · 246/253 IDs · 39/66 GAME controllers tested</text>
 <rect x="14" y="849" width="9" height="9" fill="#39b873"/>
 <text x="28" y="857" font-size="11" fill="#edf3f8">Tested controller</text>
 <rect x="232" y="849" width="9" height="9" fill="#efbe60"/>
@@ -777,7 +777,7 @@
 <g data-layer="dispatch" data-status="present"><title>0xF0</title><rect x="465" y="900" width="8" height="8" fill="#efbe60"/></g>
 <rect x="620" y="866" width="294" height="94" fill="#1b242c"/>
 <text x="628" y="883" font-size="12" fill="#edf3f8">GAME selectors</text>
-<text x="906" y="883" font-size="11" fill="#a9bdce" text-anchor="end">58/66</text>
+<text x="906" y="883" font-size="11" fill="#a9bdce" text-anchor="end">59/66</text>
 <g data-layer="dispatch" data-status="tested"><title>GAME0 · Request a room action</title><rect x="628" y="890" width="8" height="8" fill="#39b873"/></g>
 <g data-layer="dispatch" data-status="tested"><title>GAME3 · Finish a room action</title><rect x="638" y="890" width="8" height="8" fill="#39b873"/></g>
 <g data-layer="dispatch" data-status="present"><title>GAME6</title><rect x="648" y="890" width="8" height="8" fill="#efbe60"/></g>
@@ -818,7 +818,7 @@
 <g data-layer="dispatch" data-status="tested"><title>GAME48 · Load the initial dictionary</title><rect x="728" y="900" width="8" height="8" fill="#39b873"/></g>
 <g data-layer="dispatch" data-status="tested"><title>GAME49 · Choose a meeting activity</title><rect x="738" y="900" width="8" height="8" fill="#39b873"/></g>
 <g data-layer="dispatch" data-status="tested"><title>GAME50 · Introduce card participants</title><rect x="748" y="900" width="8" height="8" fill="#39b873"/></g>
-<g data-layer="dispatch" data-status="absent"><title>GAME51</title><rect x="758" y="900" width="8" height="8" fill="#738292"/></g>
+<g data-layer="dispatch" data-status="tested"><title>GAME51 · Select the participant row</title><rect x="758" y="900" width="8" height="8" fill="#39b873"/></g>
 <g data-layer="dispatch" data-status="absent"><title>GAME52</title><rect x="768" y="900" width="8" height="8" fill="#738292"/></g>
 <g data-layer="dispatch" data-status="tested"><title>GAME53 · Display a received card</title><rect x="778" y="900" width="8" height="8" fill="#39b873"/></g>
 <g data-layer="dispatch" data-status="tested"><title>GAME55 · Release a gift exchange</title><rect x="788" y="900" width="8" height="8" fill="#39b873"/></g>
