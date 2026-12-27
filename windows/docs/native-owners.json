@@ -318,6 +318,17 @@
     "metric": "kana",
     "minimum": 83
   },
+  "GAME40": {
+    "title": "Read the room light",
+    "scope": "The outing script reads whether the lamp is on. The Usagi test observes both accepted trips and checks that cancellation avoids this service.",
+    "source": "src/gameplay/room_talk_state.cpp",
+    "function": "RoomTalkState::Execute",
+    "expression": "result_={Kind::truth,outing_lamp_};",
+    "test": "game-usagi-home-offers",
+    "program": "room-talk-state-tests.exe",
+    "metric": "invitation_game_40",
+    "minimum": 2
+  },
   "GAME43": {
     "title": "Control the navigation prompt",
     "scope": "Every scheduled Toro invitation in the answer test shows the prompt, consumes a confirmation and hides the prompt before returning.",
