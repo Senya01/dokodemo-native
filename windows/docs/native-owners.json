@@ -263,6 +263,17 @@
     "metric": "cleared_rows",
     "minimum": 60
   },
+  "GAME52": {
+    "title": "Fill a participant row",
+    "scope": "Each occupied card seat contributes its player, nickname, actor, ID and one active flag. The other six positions return four empty cells and integer zero.",
+    "source": "src/gameplay/room_record_exchange.cpp",
+    "function": "RoomCardSeats::Read",
+    "expression": "target[4].word|=seat.flags&1u;",
+    "test": "game-record-stage",
+    "program": "post-profile-tests.exe",
+    "metric": "seat_pairs",
+    "minimum": 10
+  },
   "GAME53": {
     "title": "Display a received card",
     "scope": "The approved peer record opens the received card before the interview. The test verifies both local seats, the visit count, fields, cue and animation.",
