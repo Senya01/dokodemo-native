@@ -306,6 +306,8 @@ class JournalTests(unittest.TestCase):
             lines.append(f"Actor 0 notebook friends {n} outcome claimed flags {flags} candidates 0 gift -1 slot -1 asks 4")
             prior = flags
         lines += ["Actor 0 notebook awards 4 returns 14 flags 61440 items 5",
+                  "Actor 0 away notebook friends 10 scene 12 descriptor 119 restores 1 receipt 1 flags 4096 "
+                  "gift 106 slot 1 asks 5 returns 1",
                   "Exchange 0 action 7 venue -1 missing 0",
                   "Actor 0 local meetings refused 5 cancelled 3 tickets withdrawn 12 lines 76 commands 75",
                   "Room meeting 0 action 7 venue 5 lines 4 ASC 371",
@@ -320,6 +322,7 @@ class JournalTests(unittest.TestCase):
         self.assertEqual((result["notebook_awards"], result["notebook_returns"]), (4, 14))
         for old, new in (("relation 132", "relation 66"), ("asks 4", "asks 3"), ("returns 1", "returns 2"),
                          ("flags 61440", "flags 28672"), ("candidates 31", "candidates 30"),
+                         ("restores 1", "restores 0"), ("receipt 1", "receipt 0"), ("scene 12", "scene 19"),
                          ("gift 116", "gift 115"), ("outcome claimed", "outcome awarded"),
                          ("saved contacts 2", "saved contacts 0"), ("3 ASC 436", "3 ASC 0"),
                          ("action 7 venue 1", "action 7 venue 2"), ("7 venue 5", "7 venue 3"),

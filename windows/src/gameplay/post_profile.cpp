@@ -1153,7 +1153,8 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
     const auto& flow = conversation.snapshot();
     const bool invited=flow.topic_pc==home_invitation_entries.at(profile->actor);
     if (!flow.running || (flow.argument != 3 && flow.argument != 4 &&
-                          !invited && flow.topic_pc != outing_gift_entries.at(profile->actor))) return;
+                          !invited && !talk.card_award_returning() &&
+                          flow.topic_pc != outing_gift_entries.at(profile->actor))) return;
     if ((flow.argument == 3 || invited) && talk.outing_descriptor() && descriptor_serial != flow.serial) {
         const auto& d = *talk.outing_descriptor();
         DepartureEvent("selected", {{"index",int(d.destination)},{"kind",int(d.kind)},{"row",int(d.word)},
@@ -1222,7 +1223,7 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
     light_time = clock[3]*216000 + clock[2]*3600 + clock[1]*60;
     motion_effects.Clear();
     scene = *request;
-    if(!scene && flow.topic_pc==outing_gift_entries.at(profile->actor)) {
+    if(!scene && (talk.card_award_returning() || flow.topic_pc==outing_gift_entries.at(profile->actor))) {
         secondary_visible=false;
         secondary_actor.reset();
         camera={};
@@ -1245,7 +1246,8 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
 
 bool PostProfile::Data::HandleNamedOuting(unsigned minute,unsigned period,recovered::RngNativeOwner& rng) {
     const auto& flow=conversation.snapshot();
-    if(flow.running && (flow.topic_pc==home_invitation_entries.at(profile->actor) ||
+    if(flow.running && (talk.card_award_returning() ||
+                        flow.topic_pc==home_invitation_entries.at(profile->actor) ||
                         flow.topic_pc==outing_gift_entries.at(profile->actor))) {
         HandleTravel(period,rng);
         // The ordinary contact owns cleanup and increments the contact count.

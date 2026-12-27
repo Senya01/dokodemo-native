@@ -707,6 +707,8 @@ def gift_entries(species, script, rows):
 def outing_gifts(data, h, species="NEKO"):
     layout = GIFT_SOURCES[species]
     shift = layout.records - 0x44ed
+    initial, = struct.unpack_from("<I", data, h.global_start + 4*(0x6104+shift))
+    require(initial == 0x10000001, f"{species} unexpected gift return pose flag")
     # 308E and 3271 scan the same two triples. Only the former remaps
     # evening locations, so keep the full 22-bit masks and source order.
     require(table(data, h.global_start, 0x609f+shift)[1] ==

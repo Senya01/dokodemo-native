@@ -788,7 +788,14 @@ def notebook_gifts(actor, output):
         outcome(limit, "claimed")
     expected.append(f"Actor {actor} notebook awards 4 returns 14 flags 61440 items 5")
     require(rows == expected, "Missing notebook gift, duplicate award or incomplete meeting")
-    return {"notebook_awards": 4, "notebook_preconditions": 6, "notebook_repeat_refusals": 4,
+    away = [line for line in output.splitlines() if " away notebook " in line]
+    scene = (12, 19, 3, 16, 11)[actor]
+    trip = re.fullmatch(rf"Actor {actor} away notebook friends 10 scene {scene} descriptor (\d+) "
+                        rf"restores {int(actor==0)} receipt 1 flags 4096 gift 106 slot 1 asks 5 returns 1",
+                        away[0]) if len(away) == 1 else None
+    require(trip and 0 < int(trip[1]) < 133, "Missing gift return from an outing")
+    return {"away_notebook_awards": 1, "away_notebook_scene": scene, "away_notebook_restores": int(actor==0),
+            "notebook_awards": 4, "notebook_preconditions": 6, "notebook_repeat_refusals": 4,
             "notebook_returns": 14}
 
 

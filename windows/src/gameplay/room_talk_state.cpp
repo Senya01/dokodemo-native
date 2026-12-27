@@ -1219,6 +1219,9 @@ void RoomTalkState::LoadOutingGifts(std::istream& file) {
     }
     global_arrays_[gift.global(0x609f)]={{Kind::integer,5},{Kind::integer,6},{},
                             {Kind::integer,6},{Kind::integer,0},{}};
+    // The ordinary souvenir script can change this flag. A card milestone
+    // can trigger the return before the player has received any souvenir.
+    outing_script_cells_[gift.global(0x6104)]={Kind::truth,1};
     auto& gifts=global_arrays_[gift.records];
     for(int n=0;n<170;++n) {
         auto fields=std::make_shared<std::vector<Value>>(10);
@@ -1782,6 +1785,11 @@ void RoomTalkState::EndCardInterview() {
 
     // The notebook gift and any associated inventory wakeup finish under
     // the same meeting frame. Return to the protected contact cleanup.
+    if(card_award_returning()) {
+        Require(!outing_current_scene_ && !outing_scene_request_ &&
+                named_outing_stage_==NamedOutingStage::inactive,"Incomplete notebook gift return");
+        excursion_=outing_returning_=outing_room_request_=false;
+    }
     outing_inventory_=nullptr;
     auto parent=std::move(callers_.back()); callers_.pop_back();
     pc_=parent.resume; locals_=std::move(parent.locals); indirect_topic_=parent.indirect_topic;
@@ -2270,7 +2278,14 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         phase_=Phase::gift; return;
     }
     if(outing_inventory_ && target==gift_scripts[actor_number_].transfer &&
-       pc_==outing_gift_entries.at(actor_number_)+0x31) {
+       (pc_==outing_gift_entries.at(actor_number_)+0x31 ||
+        (card_interview_row_ && pc_==notebook_gifts[actor_number_]+0x181))) {
+        if(card_interview_row_) {
+            Require(!excursion_ && outing_current_scene_ && outing_snapshot_,
+                    "Notebook gift requires an active destination");
+            excursion_=true;
+            outing_room_request_=false;
+        }
         Require(argc==2 && args[0].kind==Kind::integer && args[0].data==0 &&
                 args[1].kind==Kind::integer && args[1].data==3,"Unexpected gift return trip");
         outing_returning_=true;

@@ -1222,3 +1222,20 @@ Four deliver a gift and open the inventory at the new slot. Four restore the
 records and reach an already claimed threshold again. The others cover
 counts just below each threshold and an empty or full bag. These checks use
 controlled cards and random draws at home. They do not require 99 peers.
+
+## A friendship gift while away
+
+When a first exchange reaches the gift threshold on an outing, the script
+announces the item, requests a trip home in mode 3 and waits for the scene.
+It then plays the receipt animation and opens the new item's slot. The
+contact remains active until the inventory closes. The initial animation
+flag is true in all five original scripts. A prior ordinary souvenir can
+change it.
+
+Each companion's friends-menu check chooses the available destination,
+verifies its descriptor, then registers the tenth friend there. These
+controlled script and actor checks cover five destinations, the initial
+moves 261 and 263, the return message, the same gift name and slot and one
+return to the contact. Toro waits for the inventory callback. The other
+four use their scene transition to bind the home models. The check supplies
+the scene acknowledgement and the received card locally.

@@ -91,6 +91,7 @@ public:
     unsigned SelectHomeInvitation(unsigned mode,unsigned period,recovered::RngNativeOwner& rng);
     bool BeginHomeInvitation();
     bool BeginOutingGift(RoomInventory& inventory);
+    bool card_award_returning() const { return card_interview_row_ && outing_inventory_ && excursion_; }
     void BindOutingGiftReturn(std::function<void(bool)> callback) { outing_gift_return_=std::move(callback); }
     void BindHomeInvitationReturn(std::function<void()> callback) { home_invitation_return_=std::move(callback); }
     struct ScriptHostValue {

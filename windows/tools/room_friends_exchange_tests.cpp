@@ -254,6 +254,7 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
     }
     CheckCardInterview(dir,font,actor,talk,body,bag);
     CheckCardAwards(dir,font,actor);
+    CheckCardAwards(dir,font,actor,true);
     for(unsigned row=602;row<700;++row) words.WriteText(row,1,"Card");
     visit(7,-1);
     Check(gameplay::CountIntroductionFriends(words)==99 && bag.slot_item(slot) &&

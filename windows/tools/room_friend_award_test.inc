@@ -1,7 +1,8 @@
-// A fresh home session per actor. GAME49 is the only handoff to the test.
+// Each session starts at home. GAME49 hands the card to the test.
 // Bulk contacts use the real card receiver, each boundary card goes through
 // the meeting, the interview and the ordinary contact return.
-void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor) {
+void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor,
+                     bool away=false) {
     using gameplay::KscSaveValue;
     using gameplay::RoomInventory;
     using gameplay::RoomVocabulary;
@@ -66,11 +67,74 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
         {0xda7d,0xdac2,0xdaf4}, {0xd673,0xd6b4,0xd6e2}
     };
     const auto sites=messages[actor];
+    constexpr unsigned first_scenes[]{12,19,3,16,11};
+    constexpr unsigned receipts[]{0x11e85,0x1287e,0x12456,0x12e9e,0x129d4};
+    const auto scene=first_scenes[actor];
+    unsigned destination=0,travel_word=0;
     const auto same=[](const KscSaveValue& a,const KscSaveValue& b) {
         return gameplay::EncodeKscSaveGraph(a)==gameplay::EncodeKscSaveGraph(b);
     };
     unsigned key=0x08001000,flags=0,modals=0,returns=0;
     const auto marker=[&] { return words.OwnFriendCard().children.at(29).word; };
+    const auto fill=[&](unsigned count) {
+        for(auto n=gameplay::CountIntroductionFriends(words);n<count;++n)
+            Check(words.ReceiveFriendCard(peers[0].OfferFriendCard(false,++key))==601+n,
+                  "Wrong notebook fixture slot");
+    };
+    std::vector<unsigned> receipt_commands;
+    const auto step=[&](unsigned keys) {
+        talk.Step(keys,true,body.command_ready(),&font,false,{},&rng);
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Award stopped at "+std::to_string(*pc));
+        if(auto command=talk.actor_command()) {
+            Check(body.Request(*command),"Missing award actor command");
+            if(away && talk.card_award_returning() && *command>=261 && *command<=264)
+                receipt_commands.push_back(*command);
+        }
+        body.SetMood(talk.mood());
+        if(away) {
+            (void)talk.TakeOutingWideCamera();
+            (void)talk.TakeOutingWipe();
+        }
+    };
+    if(away) {
+        constexpr unsigned period=2;
+        talk.SetOutingEnvironment(false,false,period,0);
+        Check(actor ? talk.BeginNamedOuting(period,false,rng) : talk.BeginOuting(period),
+              "Could not start notebook outing");
+        std::string choice;
+        for(unsigned tick=0;tick<16000 && !talk.finished();++tick) {
+            if(!body.Advance()) throw std::runtime_error(body.error());
+            if(const auto bound=talk.random_requested()) {
+                Check(*bound>0,"Empty notebook outing draw");
+                talk.SupplyRandom(rng.NextC3234()%*bound);
+            }
+            unsigned keys=0;
+            if(talk.answer_interactive()) {
+                const auto& options=talk.answer_options();
+                Check(choice.empty() && options.size()==2 && !options.front().empty() && !talk.answer_cursor(),
+                      "Missing first destination or repeated outing question");
+                choice=options.front();
+                keys=0x2000;
+            }
+            step(keys);
+            if(const auto request=talk.outing_scene_request()) {
+                const auto& d=talk.outing_descriptor();
+                Check(!destination && *request==scene && d && d->kind==scene && d->destination &&
+                      d->label==choice && d->eligibility_word>=0 && !d->written.empty() &&
+                      d->written==words.DisplayName(d->word) && talk.outing_labels()[0]==d->title &&
+                      talk.FinishOutingScene(scene),"Notebook outing lost the selected destination");
+                destination=d->destination;
+                travel_word=d->word;
+            }
+        }
+        const auto place=talk.contact_location();
+        Check(talk.finished() && talk.ordinary_source_return() && destination && place.scene==scene &&
+              place.kind==scene && place.descriptor_id==destination && place.transfer_minute==minute &&
+              talk.outing_return_deadline() && (words.FieldInt(travel_word,11)&4) &&
+              !talk.card_award_returning() && !talk.outing_inventory_restore_requested(),
+              "Notebook meeting started before the destination was published");
+    }
     const auto meet=[&](const Tier& tier,unsigned count,bool award,const char* outcome) {
         const auto row=600+count;
         const auto card=peers[tier.peer].OfferFriendCard(false,++key);
@@ -87,7 +151,8 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
         unsigned asks=0;
         bool pressed=false,received=false,drawn=false,opened=false,returned=false;
         bool named=false,total=false,item=false;
-        std::string alias;
+        bool home=false,restored=false,receipt=false;
+        std::string alias,announced;
         Check(gameplay::CountIntroductionFriends(words)+1==count &&
               marker()==(flags?0x20000000u|flags:0u) && !talk.TakeCardInterviewReturn() &&
               !talk.inventory_requested() && talk.BeginFriendsExchange(7,bag) &&
@@ -136,11 +201,7 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
                 if(asks==4) Check(drawn && bag.slot_item(int(slot)),"Award question preceded delivery");
                 if(!pressed) keys=talk.answer_cursor()==choices[asks]?0x2000:0x40;
             }
-            talk.Step(keys,true,body.command_ready(),&font,false,{},&rng);
-            if(!talk.error().empty()) throw std::runtime_error(talk.error());
-            if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Award stopped at "+std::to_string(*pc));
-            if(auto command=talk.actor_command()) Check(body.Request(*command),"Missing award actor command");
-            body.SetMood(talk.mood());
+            step(keys);
             pressed=keys!=0;
             if(keys==0x2000) {
                 Check(talk.answer_closing() && talk.last_answer()==int(choices[asks]+1),"Lost notebook answer");
@@ -162,9 +223,36 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
                 const auto* gift=bag.slot_item(int(slot));
                 Check(total && gift && talk.text().find(gift->name)!=std::string_view::npos,
                       "Award announcement lost the new item name");
+                if(away) announced=gift->name;
                 item=true;
             }
+            if(away && talk.outing_scene_request()) {
+                Check(item && !home && !opened && !returned && talk.card_award_returning() &&
+                      talk.contact_location().scene==scene && *talk.outing_scene_request()==0 &&
+                      !talk.FinishOutingScene(scene) && talk.FinishOutingScene(0) && !talk.FinishOutingScene(0),
+                      "Wrong scene handoff during the notebook award");
+                home=true;
+            }
+            // Named outings bind the home models at the scene handoff.
+            // Toro's transfer waits separately for the inventory owner.
+            if(away && talk.outing_inventory_restore_requested()) {
+                Check(!actor && home && !restored && !receipt && talk.card_award_returning() &&
+                      talk.FinishOutingInventoryRestore() && !talk.FinishOutingInventoryRestore(),
+                      "Unexpected notebook inventory restore");
+                restored=true;
+            }
+            // The receipt at inventory+0x50 has a fixed line. Compare the
+            // slot's name to the earlier announcement across the transfer.
+            if(away && talk.visible() && talk.message_pc()==receipts[actor]) {
+                const auto* gift=bag.slot_item(int(slot));
+                Check(home && (actor || restored) && !opened && talk.card_award_returning() &&
+                      !talk.contact_location().scene && !talk.secondary_speaker() && !talk.message_style() &&
+                      !talk.text().empty() && gift && !announced.empty() && gift->name==announced,
+                      "Missing notebook gift at the home receipt");
+                receipt=true;
+            }
             if(const auto wanted=talk.inventory_requested()) {
+                if(away) Check(receipt && talk.card_award_returning(),"Inventory preceded the home receipt");
                 Check(award && item && !opened && !returned && *wanted==int(slot) && marker()==target_word &&
                       !talk.TakeCardInterviewReturn(),"Unexpected notebook inventory handoff");
                 const auto* gift=bag.slot_item(*wanted);
@@ -193,6 +281,7 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
                 ++modals;
             }
             if(const auto result=talk.TakeCardInterviewReturn()) {
+                if(away) Check(!talk.card_award_returning(),"Notebook return retained the transfer owner");
                 Check(!returned && received && *result==row && !talk.TakeCardInterviewReturn() &&
                       !talk.finished() && !talk.counted_contact() && !talk.friends_reset_contact_timer() &&
                       asks==expected_asks && drawn==award && opened==award && !alias.empty(),
@@ -212,14 +301,31 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
               gameplay::CountIntroductionFriends(words)==count && same(inventory.children.at(0),bag.SaveTable().children.at(0)),
               "Notebook award lost its caller, marker or inventory");
         flags=target;
+        if(away) {
+            Check(receipt_commands==std::vector<unsigned>{261,263},"Wrong initial gift return poses");
+            const auto place=talk.contact_location();
+            Check(home && restored==!actor && receipt && !place.scene && !place.kind && !place.descriptor_id &&
+                  !talk.outing_return_deadline() && !(words.FieldInt(travel_word,11)&4) &&
+                  !talk.outing_scene_request() && !talk.outing_inventory_restore_requested() &&
+                  !talk.card_award_returning() && modals==1 && returns==1 && bag.count()==2,
+                  "Notebook award did not release the destination and return home");
+            std::cout<<"Actor "<<actor<<" away notebook friends "<<count<<" scene "<<scene
+                     <<" descriptor "<<destination<<" restores "<<unsigned(restored)<<" receipt "<<unsigned(receipt)
+                     <<" flags "<<flags<<" gift "<<tier.id<<" slot "<<slot<<" asks "<<asks
+                     <<" returns "<<returns<<std::endl;
+            return;
+        }
         std::cout<<"Actor "<<actor<<" notebook friends "<<count<<" outcome "<<outcome
                  <<" flags "<<flags<<" candidates "<<(drawn?tier.bound:0)<<" gift "<<(opened?int(tier.id):-1)
                  <<" slot "<<(opened?int(slot):-1)<<" asks "<<asks<<std::endl;
     };
+    if(away) {
+        fill(tiers[0].count-1);
+        meet(tiers[0],tiers[0].count,true,"awarded");
+        return;
+    }
     for(const auto& tier:tiers) {
-        for(auto n=gameplay::CountIntroductionFriends(words);n<tier.count-2;++n)
-            Check(words.ReceiveFriendCard(peers[0].OfferFriendCard(false,++key))==601+n,
-                  "Wrong notebook fixture slot");
+        fill(tier.count-2);
         meet(tier,tier.count-1,false,"below");
         const auto reset=[&] {
             Check(talk.ForgetFriend(tier.count) && !talk.ForgetFriend(tier.count) &&
