@@ -32,7 +32,7 @@ struct Speech {
 
 // The observer in the opcode tests reads the paused VM. The driver has no
 // write access to its program counter, stack, registers or script result.
-std::shared_ptr<const dokodemo::gameplay::RoomScriptVisits> Track(dokodemo::gameplay::RoomTalkState&);
+std::shared_ptr<const dokodemo::gameplay::RoomScriptVisits> Track(dokodemo::gameplay::RoomTalkState&,bool program=false);
 Pause Observe(const dokodemo::gameplay::RoomTalkState&);
 Speech ReadSpeech(const dokodemo::gameplay::RoomTalkState&);
 unsigned RetryRow(const dokodemo::gameplay::RoomTalkState&);

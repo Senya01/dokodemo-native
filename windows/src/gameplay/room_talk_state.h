@@ -40,6 +40,9 @@ struct RoomOutingDescriptor {
 // attribute it to a completed conversation. No script values are retained.
 struct RoomScriptVisits {
     std::bitset<256> opcodes, builtins, services;
+    // The main program has a separate address space from registered modules.
+    bool trace_program{};
+    std::vector<unsigned> program;
 };
 
 // Toro's introductory and ordinary KSC conversation frames share the room's

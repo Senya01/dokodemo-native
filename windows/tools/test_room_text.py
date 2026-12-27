@@ -43,7 +43,35 @@ def original_questions(data: Path, actor: int):
             if op["end"] != op["offset"] + 3 or pc in questions or not 1 <= length <= 31:
                 raise ValueError(f"Bad question at fallback entry {rank}")
             questions[pc] = (rank, length)
-    return questions
+    return questions, code
+
+
+def trace_masks(actor, code, traces, *, revisit=False):
+    """Match the native dispatch PCs to decoded commands. Exclude switch data."""
+    expected = revisit_profiles(actor) if revisit else range(6)
+    if len(traces) != len(expected):
+        raise ValueError("Missing or repeated program trace")
+    instructions = [r for r in code if r["opcode"] >= 0]
+    by_pc = {r["code_offset"]: (i, r["opcode"]) for i, r in enumerate(instructions)}
+    result = bytearray((len(instructions)+7)//8)
+    for row, profile in zip(traces, expected, strict=True):
+        prefix = f"room_trace {actor} {profile} ".encode()
+        if not row.startswith(prefix) or len(row[len(prefix):]) % 8:
+            raise ValueError("Wrong program trace header or extent")
+        previous = -1
+        for offset in range(len(prefix), len(row), 8):
+            item = row[offset:offset+8]
+            value = int(item, 16)
+            pc, op = value >> 8, value & 255
+            if pc <= previous or item != f"{value:08x}".encode() or pc not in by_pc or by_pc[pc][1] != op:
+                raise ValueError(f"Unknown, repeated or mismatched command {pc} for actor {actor}")
+            index, _ = by_pc[pc]
+            result[index // 8] |= 1 << (index % 8)
+            previous = pc
+    total = sum(v.bit_count() for v in result)
+    if not total:
+        raise ValueError("Empty program trace")
+    return f"direct_commands actor={actor} reports={len(traces)} total={len(instructions)} seen={total} mask={result.hex()}"
 
 
 def revisit_profiles(actor):
@@ -167,7 +195,12 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         result = subprocess.run([executable, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 creationflags=flags)
-        sys.stdout.buffer.write(result.stdout)
+        traces = []
+        for line in result.stdout.splitlines(keepends=True):
+            if line.startswith(b"room_trace "):
+                traces.append(line.rstrip(b"\r\n"))
+            else:
+                sys.stdout.buffer.write(line)
         sys.stdout.buffer.flush()
         result.check_returncode()
         revisit = roster_revisit is not None
@@ -175,7 +208,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             actor = roster_revisit if revisit else int(roster_sweep)
             if not 0 <= actor < 5:
                 raise ValueError("Unexpected companion")
-            sites = original_questions(data, actor)
+            sites, code = original_questions(data, actor)
+            print(trace_masks(actor, code, traces, revisit=revisit))
             rows = question_profiles(actor, sites, result.stdout.decode("utf-8", errors="replace"), revisit=revisit)
             print(report_questions(actor, rows, revisit=revisit))
 

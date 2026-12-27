@@ -31,6 +31,7 @@ using Path=std::vector<Decision>;
 
 struct Counts {
     gameplay::RoomScriptVisits direct_visits;
+    std::vector<unsigned short> commands_seen;
     std::set<std::pair<unsigned,unsigned>> direct_answers;
     unsigned trials{},direct{},retried{},refused{},retry_steps{},errors{},unreached{};
     unsigned planned{},unstarted{},recovered{};
@@ -242,7 +243,7 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
     ++counts.trials;
     const auto serial=talk.learned_word_serial();
     const auto cursor=(reference.SaveTable().children.at(0).word>>14)&0x3fff;
-    const auto visits=talk_sweep::Track(talk);
+    const auto visits=talk_sweep::Track(talk,true);
     Path played;
     SuffixProbe suffix(talk,actor,plan.root);
     std::set<unsigned> targets,commands,messages;
@@ -373,6 +374,13 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
             counts.direct_visits.opcodes|=visits->opcodes;
             counts.direct_visits.builtins|=visits->builtins;
             counts.direct_visits.services|=visits->services;
+            for(const auto item:visits->program) {
+                const auto pc=item>>8, value=(item&255)+1;
+                if(counts.commands_seen.size()<=pc) counts.commands_seen.resize(pc+1);
+                auto& slot=counts.commands_seen[pc];
+                Check(!slot || slot==value,"Different bytecodes at the same program position");
+                slot=static_cast<unsigned short>(value);
+            }
             for (const auto& decision:played) {
                 const auto& p=decision.site->first.p;
                 if(p.block==plan.root && p.kind==Kind::ask && decision.value)
@@ -463,6 +471,17 @@ void Exercise(const recovered::PackageView& font,unsigned actor,unsigned rank,
 // Report only completed labels of a question in the selected entry. A label
 // followed by a retry can be observed without ever ending in a direct return.
 void WriteQuestions(const Counts& counts,unsigned actor,Profile profile) {
+    // The test wrapper consumes these lines over a pipe. Keep raw positions
+    // out of the CTest log and publish only counts joined to the script index.
+    const auto& sites=counts.commands_seen;
+    std::string packed;
+    constexpr char hex[]="0123456789abcdef";
+    for(unsigned pc=0;pc<sites.size();++pc) {
+        if(!sites[pc]) continue;
+        const auto item=(pc<<8)|(sites[pc]-1);
+        for(int shift=28;shift>=0;shift-=4) packed+=hex[(item>>shift)&15];
+    }
+    std::cout<<"room_trace "<<actor<<' '<<static_cast<unsigned>(profile)<<' '<<packed<<'\n';
     std::cout<<"room_questions actor="<<actor<<" profile="<<static_cast<unsigned>(profile);
     auto label=counts.choices[0].begin();
     unsigned direct=0;

@@ -16,14 +16,48 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <cstdio>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include <stdexcept>
 
 using namespace dokodemo;
 
 namespace dokodemo::gameplay {
 struct RoomTalkOpcodeTests {
-    static std::shared_ptr<const RoomScriptVisits> Track(RoomTalkState& talk) {
+    static void CheckLoadedCode(const std::filesystem::path& dir, unsigned actor, unsigned length) {
+        if (actor >= 5 || !length || length > (1u << 24))
+            throw std::runtime_error("Invalid companion or script length");
+        AcceptedProfile profile{};
+        profile.actor=actor;
+        profile.adopted_at={0,0,0,12,19,11,2026};
+        profile.nickname.Assign("Pokepi");
+        profile.player.Assign("Nana");
+        std::string error;
+        RoomTalkState talk;
+        if (!talk.Load(dir,profile,error)) throw std::runtime_error(error);
+#ifdef _WIN32
+        if (_setmode(_fileno(stdin),_O_BINARY)==-1) throw std::runtime_error("Cannot read binary script data");
+#endif
+        std::vector<unsigned char> code(length);
+        if (!std::cin.read(reinterpret_cast<char*>(code.data()),length) || std::cin.peek()!=std::char_traits<char>::eof())
+            throw std::runtime_error("Wrong script input size");
+        if (talk.code_.empty()) throw std::runtime_error("Empty program");
+        unsigned previous=0;
+        for (const auto& [pc,body] : talk.code_) {
+            if (body.empty() || pc<previous || pc>=length || body.size()>length-pc ||
+                !std::equal(body.begin(),body.end(),code.begin()+pc))
+                throw std::runtime_error("Unexpected room program range at "+std::to_string(pc));
+            previous=pc+static_cast<unsigned>(body.size());
+            std::cout<<"Program "<<actor<<' '<<pc<<' '<<previous<<'\n';
+        }
+    }
+
+    static std::shared_ptr<const RoomScriptVisits> Track(RoomTalkState& talk,bool program) {
         talk.visits_=std::make_shared<RoomScriptVisits>();
+        talk.visits_->trace_program=program;
         return talk.visits_;
     }
     static talk_sweep::Pause Observe(const RoomTalkState& talk) {
@@ -1421,8 +1455,8 @@ struct RoomTalkOpcodeTests {
 };
 }
 
-std::shared_ptr<const gameplay::RoomScriptVisits> talk_sweep::Track(gameplay::RoomTalkState& talk) {
-    return gameplay::RoomTalkOpcodeTests::Track(talk);
+std::shared_ptr<const gameplay::RoomScriptVisits> talk_sweep::Track(gameplay::RoomTalkState& talk,bool program) {
+    return gameplay::RoomTalkOpcodeTests::Track(talk,program);
 }
 talk_sweep::Pause talk_sweep::Observe(const gameplay::RoomTalkState& talk) {
     return gameplay::RoomTalkOpcodeTests::Observe(talk);
@@ -4714,6 +4748,10 @@ void CheckFriendsExchange(const std::filesystem::path&, const recovered::Package
 
 int main(int argc,char** argv) {
     try {
+        if (argc==5 && std::string_view(argv[1])=="--loaded-code") {
+            gameplay::RoomTalkOpcodeTests::CheckLoadedCode(argv[2],std::stoul(argv[3]),std::stoul(argv[4]));
+            return 0;
+        }
         gameplay::RoomTalkOpcodeTests::Run();
         if(argc==2 && std::string_view(argv[1])=="--integer-opcodes") {
             std::cout<<"KSC integer, array and builtin tests passed\n";

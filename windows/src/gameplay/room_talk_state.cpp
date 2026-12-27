@@ -3376,7 +3376,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         const auto site=pc_, op=Read(1);
         if(executing_child_) Require(IsChildOpcode(op),"Unsupported child KSC operation");
-        if(visits_) visits_->opcodes[op]=true;
+        if(visits_) {
+            visits_->opcodes[op]=true;
+            if(visits_->trace_program && !ActiveModule()) visits_->program.push_back((site<<8)|op);
+        }
         if(excursion_ && !executing_child_) {
             switch(site) {
             case 0x13090: case 0x130e0: case 0x130c9: case 0x130d6: case 0x130e9:

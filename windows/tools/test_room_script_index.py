@@ -37,6 +37,7 @@ def verify_layout(data):
             rows[padding[0] - 1]["opcode"] != 0x38 or header.pool_start % 4 or
             any(rows[i]["code_offset"] in targets or rows[i]["end"] != rows[i]["offset"] + 1 for i in padding)):
         raise ValueError("Expected unreferenced zero alignment after the final stop")
+    return header, rows
 
 
 def verify_menu_setup(data, bindings):
@@ -96,9 +97,70 @@ def verify_card_participants(data, bindings, key):
         raise ValueError("Matching did not receive the temporary table")
 
 
+def program_layout(rows, size, spans, topics):
+    """Align the executable's actual byte ranges with whole 0x30 procedures.
+
+    Two Toro ranges each contain consecutive procedures. Count them separately
+    and leave switch records out of the command counts.
+    """
+    starts, counts = [], []
+    for row in rows:
+        if row["opcode"] == 0x30:
+            starts.append(row["code_offset"])
+            counts.append(0)
+        if not counts:
+            raise ValueError("Script does not start with a procedure")
+        counts[-1] += row["opcode"] != -1
+    offsets = {start: i for i, start in enumerate(starts)}
+    offsets[size] = len(starts)
+    live = set()
+    end = 0
+    for lo, hi in spans:
+        if lo not in offsets or hi not in offsets or not end <= lo < hi:
+            raise ValueError("Overlapping, split or out-of-order room programs")
+        live.update(starts[offsets[lo]:offsets[hi]])
+        end = hi
+    if not topics or not set(topics) <= live or len(set(topics)) != len(topics):
+        raise ValueError("Missing or repeated ordinary entry")
+    if any(not 0 < n < 1024 for n in counts):
+        raise ValueError("Unexpected command count in a procedure")
+    ordinary = set(topics)
+    return [n | ((pc in live) << 10) | ((pc in ordinary) << 11)
+            for pc, n in zip(starts, counts, strict=True)]
+
+
+def check_program(game, executable, key, number, data, header, rows):
+    # Feed this actor's code directly to the loaded native reader. It checks
+    # every byte before returning its ranges. No game files go into the report.
+    import struct
+    import subprocess
+    from package_room_common_topic import project_list
+
+    args = [executable, "--loaded-code", game / "assets/game/post-profile", str(number), str(header.code_size)]
+    result = subprocess.run(args, input=data[HEADER_SIZE:header.pool_start], stdout=subprocess.PIPE,
+                            check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    spans = []
+    for line in result.stdout.decode("ascii").splitlines():
+        p, who, start, end = line.split()
+        if p != "Program" or who != str(number):
+            raise ValueError(f"{key} returned a range for another companion")
+        spans.append((int(start), int(end)))
+
+    roster = project_list(data, key)
+    count = struct.unpack_from("<I", roster, 4)[0] & 0x3fff
+    entries = struct.unpack_from(f"<{count}I", roster, 8)
+    if any(v >> 28 != 7 for v in entries):
+        raise ValueError("Missing roster procedure reference")
+    groups = program_layout(rows, header.code_size, spans, [v & 0xfffffff for v in entries])
+    fields = "".join(f"{n:03x}" for n in groups)
+    print(f"program_layout actor={number} ranges={len(spans)} bytes={sum(hi-lo for lo, hi in spans)} "
+          f"groups={len(groups)} cells={fields}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
+    parser.add_argument("--loaded", type=Path)
     args = parser.parse_args()
     pinned = read_script_index(Path(__file__).resolve().parents[1])
     path = args.game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
@@ -108,7 +170,9 @@ def main():
             pack = BparArchive(root.payload(root.by_name(f"KS{key}.BPM")))
             script = pack.payload(pack.by_name(f"{key}.KSC"))
             data = script.read(0, script.size)
-            verify_layout(data)
+            header, rows = verify_layout(data)
+            if args.loaded:
+                check_program(args.game, args.loaded, key, ACTORS.index(actor), data, header, rows)
             bindings = game_bindings(data)
             verify_menu_setup(data, bindings)
             verify_profile_reads(data, bindings)
