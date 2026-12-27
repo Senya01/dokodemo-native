@@ -19,6 +19,7 @@
 #include "room_word_entry.h"
 #include "room_menu.h"
 #include "room_friends.h"
+#include "room_card_view.h"
 #include "room_friends_banner.h"
 #include "room_gift_roulette.h"
 #include "room_record_exchange.h"
@@ -364,6 +365,9 @@ struct PostProfile::Data {
     bool shiritori_incompatible=false;
     ShiritoriState shiritori_result=ShiritoriState::waiting;
     std::optional<RoomInventory> prepared_gift;
+    std::optional<RoomCardView> card_view;
+    RoomTalkState::CardPhase last_card_phase=RoomTalkState::CardPhase::inactive;
+    bool UpdateCardView();
     std::optional<RoomVocabulary> prepared_card;
     std::optional<unsigned> prepared_row;
     recovered::RngNativeOwner meeting_draw;
@@ -842,6 +846,58 @@ void PostProfile::BindScriptModuleReader(RoomTalkState::ScriptModuleReader reade
     data_->talk.BindScriptModuleReader(data_->module_reader);
 }
 
+bool PostProfile::Data::UpdateCardView() {
+    using Phase=RoomTalkState::CardPhase;
+    const auto phase=talk.card_phase();
+    const bool entered=std::exchange(last_card_phase,phase)!=phase;
+    switch(phase) {
+    case Phase::preview:
+        if(entered) {
+            card_view.emplace(game_directory/"assets/game/room-talk",profile->actor);
+            // 41EC0 opens mode zero. The initial cover has its own update
+            // and the source script waits 60 ticks before asking for consent.
+            effects.push_back({5,1,6,128,false});
+            talk.SignalCardView(32);
+            DepartureEvent("meeting-card-preview",{{"event",32}});
+        }
+        break;
+    case Phase::consent:
+        if(!entered) return false; // The phone panel and the live channel own input.
+        DepartureEvent("meeting-card-phone",{{"share",0}});
+        break;
+    case Phase::showing:
+        if(entered) {
+            const unsigned row=talk.approved_card().value();
+            const auto card=talk.vocabulary().FriendCard(row);
+            card_view->Receive(card);
+            // 1CB10 calls 41F60(1). The received branch rejoins the same
+            // sound request via 4205C -> 41FB0 -> 41FC0.
+            effects.push_back({5,1,6,128,false});
+            DepartureEvent("meeting-card-show",{{"row",int(row)},{"game",53},
+                {"visits",int(card.children.at(20).word&0x0fffffffu)}});
+        }
+        break;
+    case Phase::closing:
+        if(entered) DepartureEvent("meeting-card-closing",{{"game",62}});
+        if(card_view->covered()) {
+            // 41DD0 waits for the iris to close. 1ABA4 restores the room
+            // and posts 33 before 8BF9B runs the two actor commands.
+            actor.SetPresentationPose(std::nullopt);
+            talk.SignalCardView(33);
+            DepartureEvent("meeting-card-closed",{{"event",33}});
+        }
+        break;
+    case Phase::returned:
+        FinishMeeting(false);
+        break;
+    case Phase::starting: case Phase::approved: case Phase::closed:
+        break;
+    case Phase::inactive:
+        throw std::logic_error("Missing card presentation");
+    }
+    return true;
+}
+
 void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons,std::uint32_t minute,
                                       recovered::RngNativeOwner* rng) {
     if (!active_meeting) {
@@ -854,10 +910,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         meeting_result_ticks=0;
         if (request.mode==MeetingMode::cards) {
             share_phone=false;
-            // GAME61(0) opens CComCard before the phone question. BOOT
-            // 41EC0 passes 0 to 41F60, while GAME53 passes 1 and skips 41FC0.
-            effects.push_back({5,1,6,128,false});
-            DepartureEvent("meeting-card-phone",{{"share",0}});
+            talk.BeginCardPreview();
         }
         if (request.mode==MeetingMode::gifts) {
             const auto choices=inventory.ExchangeableGifts();
@@ -885,6 +938,12 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
             const auto* item=inventory.slot_item(int(destination));
             DepartureEvent("meeting-gift-received",{{"slot",int(destination)},{"id",item->id}});
         } else if (talk.gift_view_returned()) FinishMeeting(false);
+        return;
+    }
+    if(request.mode==MeetingMode::cards && UpdateCardView()) {
+        // Never forward a held key into consent. After commitment, the
+        // close and interview cannot be interrupted by a channel cancel.
+        meeting_buttons=buttons;
         return;
     }
     const auto edges=buttons&~std::exchange(meeting_buttons,buttons);
@@ -971,7 +1030,14 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
     if(state==RecordExchangeState::complete && request.mode==MeetingMode::cards) {
         const auto row=record_exchange->received_row();
         if(!row || !rng) throw std::logic_error("Missing completed card exchange input");
-        // Both the first and returning scripts run before the diary draw.
+        // Only the commit callback publishes the new dictionary. Drop
+        // the connection now, before the local presentation or interview.
+        talk.ApproveCard(*row);
+        record_exchange.reset();
+        prepared_card.reset();
+        prepared_row.reset();
+        DepartureEvent("meeting-card-approved",{{"row",int(*row)},{"peer_done",1}});
+        return;
     }
     if (state==RecordExchangeState::complete || state==RecordExchangeState::failed)
         FinishMeeting(false);
@@ -1026,7 +1092,7 @@ void PostProfile::Data::UpdateShiritori(MeetingPlace request,std::uint32_t minut
 }
 
 void PostProfile::Data::FinishMeeting(bool cancelled) {
-    const auto row=record_exchange ? record_exchange->received_row() : std::nullopt;
+    const auto row=record_exchange ? record_exchange->received_row() : talk.approved_card();
     const bool played=!cancelled && (shiritori_result==ShiritoriState::won || shiritori_result==ShiritoriState::lost);
     std::optional<unsigned> interview;
     meeting_received=row.has_value() || played;
@@ -1059,6 +1125,11 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     prepared_gift.reset();
     prepared_card.reset();
     prepared_row.reset();
+    if(card_view) {
+        actor.SetPresentationPose(std::nullopt);
+        card_view.reset();
+        last_card_phase=RoomTalkState::CardPhase::inactive;
+    }
     talk.FinishPeerMeeting(meeting_received,interview,share_phone);
 }
 
@@ -2069,8 +2140,20 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                        {"fov",int(camera.fov)},{"x",int(camera.x)},{"z",int(camera.z)}});
     departure_wide = false;
     const auto* roulette=talk.gift_roulette();
+    const auto* card_display=card_view && talk.card_phase()!=RoomTalkState::CardPhase::closed
+        ? &*card_view : nullptr;
     auto fov=camera.fov;
     auto view=RoomCamera(camera.x,camera.z,fov);
+    if(card_display) {
+        if(!font || actor_departed || secondary_visible)
+            throw std::runtime_error("Missing card presentation owner");
+        // 41ED8 chooses preset 1. Keep the meeting pose separate from
+        // the actor's permanent room coordinates.
+        const auto& eye=card_display->eye();
+        fov=card_display->fov();
+        view=RoomCamera(eye[0],eye[2],fov,-eye[1]);
+        actor.SetPresentationPose(card_display->pose());
+    }
     if (roulette) {
         if (!roulette_gui || !font || actor_departed || secondary_visible)
             throw std::runtime_error("Missing gift presentation owner");
@@ -2092,6 +2175,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     const bool measuring = report_view && travel_cover == TravelCover::inactive && !switching &&
                            radius == std::hypot(240.5f,136.5f);
     const auto draw_scene = [&](bool* changed = nullptr) {
+        if (card_display) return card_display->DrawBackground(vram,offset);
         if (roulette) return roulette_gui->Draw(*roulette,*font,vram,offset);
         const auto draw_destination = [&](const auto& model) {
             return model.Draw(view,vram,offset,lighting,changed) &&
@@ -2131,7 +2215,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (secondary_visible && !secondary_actor->Draw(view,vram,offset,&lighting))
             throw std::runtime_error("Secondary room actor draw failed");
     };
-    if (!roulette && (!actor_departed || secondary_visible) && shadows.Begin(lighting))
+    if (!card_display && !roulette && (!actor_departed || secondary_visible) && shadows.Begin(lighting))
         lighting.shadows = &shadows;
     draw_actors();
     // The usual lists, including +4, precede the stencil build at 8E75C.
@@ -2151,7 +2235,10 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     else if (scene) destination.Advance();
     else if (scene_models.bound()) scene_models.AdvanceGifts();
     DrawMotionEffects(view,vram,offset);
-    if (!roulette && !friends_banner.Draw(vram, offset)) throw std::runtime_error("Room navigation banner draw failed");
+    if (card_display && !card_display->Draw(*font,vram,offset))
+        throw std::runtime_error("Card presentation draw failed");
+    if (!card_display && !roulette && !friends_banner.Draw(vram, offset))
+        throw std::runtime_error("Room navigation banner draw failed");
     if (profile && talk.prompt_visible()) {
         prompt_frame = std::min(8u, prompt_frame + 1);
         if (!talk_gui.DrawPrompt(vram, offset, prompt_frame))
@@ -2202,7 +2289,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         DrawRoomNotice(*font,vram,offset,{waiting ? "Waiting for another player" :
                        gifts ? "Exchanging gifts" : "Exchanging cards",
                        "Choose the same meeting place on the local network.","Esc: return to room"});
-    } else if (font && active_meeting && meeting_mode==MeetingMode::cards) {
+    } else if (font && active_meeting && talk.card_phase()==RoomTalkState::CardPhase::consent) {
         DrawRoomNotice(*font,vram,offset,{"Include your phone number?",
                        share_phone ? "No     [Yes]" : "[No]     Yes",
                        "Left/Right   Send [Enter]   Back [Esc]"});
@@ -2223,6 +2310,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                            meeting_received ? "Open the friend notebook to see the card." : "Nothing was exchanged.",""});
         }
     }
+    if(card_view) card_view->AdvanceCover(talk.card_phase()==RoomTalkState::CardPhase::closing,vram,offset);
     room_objects.Advance(background);
     if (actor.light_on())
         lamp_time = std::min(lamp_time + 160, background.Duration(11));

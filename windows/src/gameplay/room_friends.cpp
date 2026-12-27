@@ -248,6 +248,64 @@ bool RoomTalkState::BeginFriendsExchange(unsigned argument,RoomInventory& invent
     return true;
 }
 
+void RoomTalkState::BeginCardPreview() {
+    const auto& route=friends_routes[actor_number_];
+    if(phase_!=Phase::meeting || !meeting_request_ || meeting_request_->mode!=MeetingMode::cards ||
+       !ordinary_ || !exchange_inventory_ || executing_child_ || meeting_event_depth_ || approved_card_ ||
+       card_phase_!=CardPhase::inactive || pc_!=route.meeting+0x90 || blocks_.empty() ||
+       blocks_.back().close!=route.meeting+0x176 || blocks_.back().depth!=callers_.size() ||
+       blocks_.back().base!=stack_.size() || locals_.size()!=7 || locals_[0].kind!=Kind::integer ||
+       locals_[0].data!=int(MeetingMode::cards) || !code_.count(route.CardTransfer()))
+        throw std::logic_error("Invalid card presentation frame");
+    card_phase_=CardPhase::starting;
+    phase_=Phase::running;
+    EnterProcedure(route.CardTransfer(),{},false,false);
+}
+
+void RoomTalkState::ApproveCard(unsigned row) {
+    const auto& route=friends_routes[actor_number_];
+    if(phase_!=Phase::meeting || card_phase_!=CardPhase::consent || approved_card_ ||
+       pc_!=route.CardTransfer()+0x3a || row<=600 || row>=700 || !vocabulary_.HasField(row,1))
+        throw std::logic_error("Invalid approved card");
+    // 8C567 has already registered the peer. The record channel replaces
+    // the transport between the local phone decision and the GAME53 call.
+    approved_card_=row;
+    pc_=route.CardTransfer()+0x118;
+    card_phase_=CardPhase::approved;
+    phase_=Phase::running;
+}
+
+void RoomTalkState::SignalCardView(unsigned event) {
+    const auto& route=friends_routes[actor_number_];
+    if((event!=32 || card_phase_!=CardPhase::preview) && (event!=33 || card_phase_!=CardPhase::closing))
+        throw std::logic_error("Unexpected card presentation event");
+    // The opening and closing event handlers at 8DD29 and 8DD39
+    // release different one-tick wait loops.
+    auto& flag=friends_cells_.at(event==32 ? route.Waiting() : route.Pending());
+    if(flag.kind!=Kind::truth || !flag.data) throw std::logic_error("Card event already delivered");
+    flag={Kind::truth,0};
+    if(event==33) card_phase_=CardPhase::closed;
+}
+
+void RoomTalkState::EndCardView(bool completed,std::optional<unsigned> received_card) {
+    const auto& route=friends_routes[actor_number_];
+    if(phase_!=Phase::meeting || !meeting_request_ || meeting_request_->mode!=MeetingMode::cards ||
+       card_phase_!=(completed ? CardPhase::returned : CardPhase::consent) ||
+       received_card!=approved_card_ || completed!=received_card.has_value() ||
+       pc_!=route.CardTransfer()+(completed ? 0x14f : 0x3a) || !exchange_inventory_ || executing_child_ ||
+       meeting_event_depth_ || blocks_.empty() || blocks_.back().close!=route.meeting+0x176 ||
+       blocks_.back().depth+1!=callers_.size() || blocks_.back().base!=stack_.size() ||
+       callers_.back().resume!=route.meeting+0x90 || locals_.size()!=4)
+        throw std::logic_error("Unbalanced card presentation");
+    auto parent=std::move(callers_.back());
+    callers_.pop_back();
+    pc_=parent.resume;
+    locals_=std::move(parent.locals);
+    indirect_topic_=parent.indirect_topic;
+    approved_card_.reset();
+    card_phase_=CardPhase::inactive;
+}
+
 void RoomTalkState::BeginGiftOffer() {
     const auto& route=friends_routes[actor_number_];
     if(phase_!=Phase::meeting || !meeting_request_ || meeting_request_->mode!=MeetingMode::gifts ||
@@ -418,6 +476,7 @@ void RoomTalkState::ReturnGiftSwap() {
 }
 
 void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> received_card,bool share_phone) {
+    if(card_phase_!=CardPhase::inactive) EndCardView(completed,received_card);
     const auto entry=friends_routes[actor_number_].meeting;
     if (phase_!=Phase::meeting || !meeting_request_ || !exchange_inventory_ ||
         blocks_.empty() || blocks_.back().close!=entry+0x176)

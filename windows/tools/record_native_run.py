@@ -757,6 +757,21 @@ def gift_measurements(name, output):
             "first_gift": deliveries[0], "second_gift": deliveries[1]}
 
 
+def card_views(output, pairs):
+    """Match the screen check to the participant's own interview."""
+    rows = [s for s in output.splitlines() if s.startswith(("CComCard ", "Interview local "))]
+    require(len(rows) == 4 * len(pairs), "Missing or duplicate card views")
+    for number, visits in enumerate(pairs):
+        for side, visit in enumerate(visits, 1):
+            offset = 4 * number + 2 * (side - 1)
+            require(rows[offset] == f"CComCard participant {side} row 601 visits {visit} preview 1 "
+                    "received 1 cues 2 events 32 33 frames 4 9 fields 4" and
+                    re.fullmatch(rf"Interview local {side} prompts [1-9]\d* completed 1 opinion 132 alias matched",
+                                 rows[offset+1]), "Card owner, visit, animation or interview mismatch")
+    views = 2 * len(pairs)
+    return {"card_previews": views, "card_receipts": views, "card_cues": 2 * views, "card_frames": 2 * views}
+
+
 def card_interviews(output, returning):
     rows = [line for line in output.splitlines() if line.startswith(("Interview local ", "Friend interview option "))]
     expected = []
@@ -2282,7 +2297,8 @@ def measurements(name, output):
                     output.splitlines().count("Shiritori cancelled waiting and returned without marking words") == 1,
                     "Missing a cancelled or rejected turn")
         require(rows == expected, "Both cold scores must match the game result and the starting tier")
-        return {"accepted_words": moves, "winning_points": moves + 2, "other_points": moves,
+        return {**({} if paired else card_views(output, [(1, 1)])),
+                "accepted_words": moves, "winning_points": moves + 2, "other_points": moves,
                 "scored_slots": 2, "cold_awards": 2 if paired else 0, "no_award_cases": 4 if paired else 0}
     if name == "game-shiritori-cues":
         require(output.strip() == "DOKODEMO_NULL_PCM_V1\n"
@@ -2336,7 +2352,8 @@ def measurements(name, output):
             previous = pair[0]
         expect("Peer mail visits 3 peers 2 editors 3 prepared 2 answered 2 reported 2 pending 0 cold loads 8")
         require(next(records, None) is None, "Duplicate exchange receipt")
-        return {"visits": 3, "peers": 2, "editors": 3, "prepared": 2, "answered": 2, "reported": 2,
+        return {**card_views(output, [(1, 1), (2, 2), (3, 3)]),
+                "visits": 3, "peers": 2, "editors": 3, "prepared": 2, "answered": 2, "reported": 2,
                 "cold_loads": 8, "queue_fields": 140, "pending": 0}
     if name == "game-record-stage":
         require(output.strip() == "Record exchange legacy 1 extended 1 rejected 21 cancelled 1 disconnected 1 maximum 2048",
@@ -2370,7 +2387,8 @@ def measurements(name, output):
             expected.append(actual)
         expected.append("Returned after deletion reciprocal 2 ids 2 slots 2 first 1 repeat 1")
         require(records == expected and hashes[0] == hashes[1][::-1], "Card did not return after one-sided deletion")
-        return {"erased": 1, "kept": 1, "refusals": 2, "independent_loads": 4,
+        return {**card_views(output, [(1, 1), (1, 2)]),
+                "erased": 1, "kept": 1, "refusals": 2, "independent_loads": 4,
                 "same_installations": 2, "first_again": 1, "repeat_again": 1}
     if name == "game-peer-card-repeat":
         markers = ("Card phone ", "Card registration cold ", "Revisited friend ", "Reciprocal ",
@@ -2403,7 +2421,8 @@ def measurements(name, output):
         expected.extend(f"Refused {label} identity preserved"
                         for label in ("bad-tag", "high-bit", "short", "trailing", "cancel"))
         require(records == expected, "Missing repeated exchange, identity check, refusal or restart")
-        return {"partners": 2, "repeat_exchanges": 1, "cold_cards": 4, "privacy_changes": 2,
+        return {**card_views(output, [(1, 1), (2, 2)]),
+                "partners": 2, "repeat_exchanges": 1, "cold_cards": 4, "privacy_changes": 2,
                 "refused_identities": 4, "consent_cancellations": 1, **card_interviews(output, True)}
     if name == "game-peer-gift":
         # The host order is independent of the order in which the channel
@@ -2475,7 +2494,8 @@ def measurements(name, output):
                                  r"editors 0 completed 1 frame [1-9]\d*", contacts[i+1]) and
                     re.fullmatch(rf"After contact 2 activity [1-9]\d* command {line[4]}", contacts[i+2]),
                     "Meeting postscript or return mismatched")
-        return {"local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1,
+        return {**card_views(output, [(1, 1)]),
+                "local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1,
                 "post_card_contacts": 2, "post_card_returns": 2,
                 "card_phone_shared": 1, "card_phone_private": 1, "transferred_fields": 18,
                 **card_interviews(output, False)}

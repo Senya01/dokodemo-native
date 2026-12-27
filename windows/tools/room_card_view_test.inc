@@ -1,0 +1,145 @@
+// Observe the room's real two-party route. Check the picture against the
+// committed row after saving, independently of the presentation's state.
+struct CardViewCheck {
+    unsigned preview=0,approved=0,show=0,closing=0,closed=0,restore=0,returned=0,visits=0;
+    bool asked=false,announced=false,reset=false,preview_checked=false;
+    std::vector<std::uint8_t> entering,settled,background;
+    dokodemo::gameplay::Cb2aScene scene;
+
+    static auto Crop(const std::vector<std::uint8_t>& frame,std::size_t offset,
+                     int left,int top,int right,int bottom) {
+        std::vector<std::uint8_t> rgb;
+        rgb.reserve((right-left)*(bottom-top)*3);
+        for(int y=top;y<bottom;++y) for(int x=left;x<right;++x) {
+            const auto at=offset+4*(y*512+x);
+            rgb.insert(rgb.end(),frame.begin()+at,frame.begin()+at+3);
+        }
+        return rgb;
+    }
+
+    void Observe(const ResumeDayRoom& run,const std::filesystem::path& install,
+                 unsigned tick,bool cards,bool success,bool connected) {
+        using namespace dokodemo::gameplay;
+        const auto offset=((run.frames-1)%2)*surface;
+        const auto status=run.room.conversation_snapshot();
+        for(const auto& event:run.room.departure_events()) {
+            const std::string_view name=event.name;
+            if(name=="meeting-card-preview") {
+                Require(cards && !connected && !preview && event.values.at(0).second==32,
+                        "Wrong GAME61 opening or repeated preview");
+                preview=tick;
+            } else if(name=="meeting-card-phone") {
+                Require(asked && preview_checked && !connected && tick>preview+60,
+                        "Phone consent preceded the original card preview");
+            } else if(name=="meeting-card-approved") {
+                Require(cards && success && connected && !approved && event.values.at(0).second==601 &&
+                        event.values.at(1).second==1,"Missing mutual approval for GAME53");
+                approved=tick;
+            } else if(name=="meeting-card-show") {
+                Require(approved && tick==approved+1 && !show && event.values.at(0).second==601 &&
+                        event.values.at(1).second==53 && status.dialogue_motion==41,
+                        "Wrong received card, animation or announcement");
+                visits=unsigned(event.values.at(2).second);
+                show=tick;
+            } else if(name=="meeting-card-closing") {
+                Require(announced && !closing && tick>=show+60 && event.values.at(0).second==62,
+                        "GAME62 preceded the received-card message or hold");
+                closing=tick;
+            } else if(name=="meeting-card-closed") {
+                Require(closing && !closed && tick==closing+36 && event.values.at(0).second==33,
+                        "Wrong card close event or radial cover");
+                closed=tick;
+            } else if(name=="meeting-card-received") {
+                Require(restore && !returned && tick==restore+90,"Interview bypassed the card return");
+                returned=tick;
+            } else if(name=="meeting-closed") {
+                connected=false; // The frame already belongs to the room on cancellation.
+            }
+        }
+
+        // 41F84 branches around the preview setup, then 4205C jumps back
+        // to 41FB0. Both entries must request exactly one unscaled 5/1/6.
+        unsigned cues=0;
+        for(const auto& cue:run.room.requested_effects()) {
+            if(cue.bank!=5 || cue.group!=1 || cue.sequence!=6) continue;
+            Require((tick==preview || tick==show) && ++cues==1 && !cue.scaled && cue.volume==128,
+                    "Mistimed, repeated or incorrectly scaled card sound");
+            Require(dokodemo::audio::Win32Player::UsesNullOutput(),"Card sound needs null output");
+            TitleEffects effects(install/"assets/audio");
+            effects.SetVolumeSetting(unsigned(run.room.options_snapshot().values[1]));
+            Require(effects.Play(cue) && effects.Error().empty() && !effects.CharacterVoicePlaying(),
+                    "Card sound was rejected or used the character voice");
+        }
+        Require(cues==unsigned(tick==preview || tick==show),"Missing card sound");
+        if(!preview || returned) return;
+        if(tick==preview+45) {
+            constexpr Cb2aMedia media{
+                "MEISHI.CB2A",4703,"ca66d34d6dfc328333f32f9dc63c3a7c80501f1921a8aff89982608d1f818363",
+                "meishi-textures.bin",227012,"3ebde9ed17d22a421e008ec3f1e7bfe2102622002dc0f1aeaefd5ccfabb1ce36"};
+            std::string error;
+            background.resize(surface);
+            Require(scene.Load(install/"assets/game/room-talk",media,error) &&
+                    scene.Draw(3,{{3,1}},background,0) && scene.Draw(0,{{0,1}},background,0) &&
+                    Crop(background,0,8,6,145,166)==Crop(run.frame,offset,8,6,145,166),
+                    "Missing MEISHI title or premature card");
+            preview_checked=true;
+        }
+        if(!show) {
+            if(status.message_pc==0x8a14e && status.message_revealed && !status.displayed_lines.empty())
+                asked=true;
+            if(connected && preview_checked)
+                Require(Crop(background,0,26,71,146,96)==Crop(run.frame,offset,26,71,146,96),
+                        "Unapproved contact visible while waiting");
+            return;
+        }
+        Require(!status.option_count,"Interview started before card closure");
+        if(tick==show+2) entering=Crop(run.frame,offset,20,69,166,156);
+        if(tick==show+7) settled=Crop(run.frame,offset,20,69,166,156);
+        if(status.message_pc==0x8a1b1 && status.message_revealed && !status.displayed_lines.empty())
+            announced=true;
+        if(closed && status.dialogue_motion==186) {
+            Require(!reset && tick>closed,"Incorrect reset after the card");
+            reset=true;
+        }
+        if(closed && status.dialogue_motion==178) {
+            Require(reset && !restore,"Incorrect room motion after the card");
+            restore=tick;
+        }
+    }
+
+    void Verify(const ResumeDayRoom& run,const std::filesystem::path& install,
+                const std::vector<dokodemo::gameplay::KscSaveValue>& peer,unsigned side) const {
+        using namespace dokodemo::gameplay;
+        Require(returned && entering!=settled && peer.at(20).word==(0x20000000u|visits) &&
+                peer.at(22).word==0x20000000u,"Missing visit, seal or card entrance");
+        std::ifstream input(install/"assets/game/room-talk/meishi-controls.bin",std::ios::binary);
+        std::array<char,105> data{};
+        Require(bool(input.read(data.data(),data.size())),"Missing card label table");
+        const auto pair=[](unsigned n) {
+            const int decimal=int((n>>4)&15)*10+int(n&15);
+            return (decimal<10 ? " " : "")+std::to_string(decimal);
+        };
+        const auto birth=peer.at(23).word, blood=peer.at(24).word&0x0fffffffu;
+        Require(blood<5,"Unknown card blood label");
+        const auto date=pair(birth>>8)+std::string(data.data()+81,2)+pair(birth)+std::string(data.data()+83,2);
+        const std::string group(data.data()+85+blood*4,blood==4 ? 2 : 4);
+        for(int frame:{4,9}) {
+            auto expected=background;
+            // Toro is seal 5. Sample the source control independently, then
+            // place the expected fields at the four authored anchors.
+            Require(scene.Draw(1,{{1,frame},{2,5}},expected,0),"Missing peer card control");
+            const int y=frame==4 ? 139 : 133;
+            const auto draw=[&](std::string_view text,int x,int top) {
+                DrawUiText(text,int(x-.5f*MeasureUiText(text,run.font)),top,run.font,expected,0,{85,47,13});
+            };
+            draw(peer.at(21).text,122,y-54);
+            draw(peer.at(1).text,122,y-26);
+            draw(date,54,y+5);
+            draw(group,132,y+5);
+            Require(Crop(expected,0,20,69,166,156)==(frame==4 ? entering : settled),
+                    "MEISHI pixels disagree with the received seal, owner, nickname, date or blood group");
+        }
+        std::cout<<"CComCard participant "<<side<<" row 601 visits "<<visits
+                 <<" preview 1 received 1 cues 2 events 32 33 frames 4 9 fields 4"<<std::endl;
+    }
+};

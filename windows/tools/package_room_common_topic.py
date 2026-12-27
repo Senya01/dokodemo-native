@@ -1299,6 +1299,35 @@ def introduction_wait(data, h, root):
 
     transfer = call(meeting+0xf0)
     card = call(transfer+0x15b, 3)
+    # Enter the original preview at GAME61. The native consent and link
+    # supply the approved row before resuming at GAME53. Keep both actor
+    # messages, the two event waits and the return to the room.
+    opened, closed = call(transfer+0x2f), call(transfer+0x13e)
+    question, received = call(transfer+0x36), call(transfer+0x12c)
+    restore = call(transfer+0x148)
+    require(transfer == meeting-0xa7c and code[transfer:transfer+2] == b"\x30\x04" and
+            variable(transfer+2, 0x95) == variable(opened+2, 0x94) == variable(root-0x8c, 0x95) and
+            code[transfer+5:transfer+10] == b"\x87\x51\x80\x3d\x85" and
+            variable(transfer+13, 0x95) == state and code[transfer+16:transfer+19] == b"\x80\x02\x51" and
+            code[transfer+0x33:transfer+0x36] == code[transfer+0x130:transfer+0x133] == b"\x80\x3c\x44" and
+            code[transfer+0x118:transfer+0x11a] == b"\x80\x35" and variable(transfer+0x11a, 0x95) == state+0x5d and
+            variable(transfer+0x133, 0x95) == variable(closed+2, 0x94) == variable(root-0x7c, 0x95) and
+            int.from_bytes(code[root-0x83:root-0x7f], "little") == 0x20000021 and
+            code[root-0x79:root-0x77] == b"\x86\x51" and
+            code[transfer+0x136:transfer+0x13b] == b"\x87\x51\x80\x3e\x85" and
+            closed == opened+0x11 == call(meeting+0x1b8) and restore == call(meeting+0x1bc) and
+            variable(transfer+0x142, 0x95) == state and code[transfer+0x145:transfer+0x148] == b"\x80\x03\x51" and
+            code[transfer+0x14c:transfer+0x14f] == b"\x80\x1e\x44" and
+            variable(restore+2, 0x81) == 186 and variable(restore+13, 0x81) == 178 and
+            call(restore+5, 1) == call(restore+16, 1) == position_speaker and
+            code[restore+21:restore+24] == b"\x80\x3c\x44", f"{species} unexpected card presentation")
+    for offset in (10, 0x11d, 0x13b):
+        builtin(transfer+offset, 0xf0, 2)
+    builtin(transfer+0x129, 0x35, 5)
+    builtin(restore+10, 0x23, 0)
+    for message in (question, received):
+        builtin(message+5, 0x22, 2)
+    first.update({transfer, opened, closed, question, received, restore, position_speaker})
     locate = call(card+8, 1)
     # A successful card interview writes the absolute local row. Circle tries
     # the row-specific report first, then one mode-3 callback. Both successes

@@ -661,26 +661,31 @@ class JournalTests(unittest.TestCase):
                 measurements(name, bad)
 
     @staticmethod
-    def received_interview(side, initial):
+    def card_view(side, visit):
+        return (f"CComCard participant {side} row 601 visits {visit} preview 1 received 1 cues 2 "
+                "events 32 33 frames 4 9 fields 4")
+
+    def received_interview(self, side, initial):
         if not initial:
-            return ["Friend interview option count 2", f"Interview local {side} prompts 1 completed 1 opinion 132 alias matched"]
-        return [*(f"Friend interview option count {count}" for count in (2, 5, 7)),
+            return ["Friend interview option count 2", self.card_view(side, 2),
+                    f"Interview local {side} prompts 1 completed 1 opinion 132 alias matched"]
+        return [*(f"Friend interview option count {count}" for count in (2, 5, 7)), self.card_view(side, 1),
                 f"Interview local {side} prompts 3 completed 1 opinion 132 alias matched"]
 
     def test_selected_contact_and_other_notebook_after_removal(self):
         name = "game-peer-card-removal"
         a, b = "a"*64, "b"*64
-        log = ["Card phone participant 1 default private shared 1",
+        log = ["Card phone participant 1 default private shared 1", self.card_view(1, 1),
                "Interview local 1 prompts 3 completed 1 opinion 132 alias matched",
-               "Card phone participant 2 default private shared 0",
+               "Card phone participant 2 default private shared 0", self.card_view(2, 1),
                "Interview local 2 prompts 3 completed 1 opinion 132 alias matched",
                "Friend removal saved 1 refused 1 events 1 remaining 0 diary retained",
                "Friend removal saved 2 refused 1 events 0 remaining 1 diary retained",
                "Friend removal cold 1 remaining 0 checked fields 30",
                "Friend removal cold 2 remaining 1 checked fields 30",
-               "Card phone participant 1 default private shared 0",
+               "Card phone participant 1 default private shared 0", self.card_view(1, 1),
                "Interview local 1 prompts 3 completed 1 opinion 132 alias matched",
-               "Card phone participant 2 default private shared 1",
+               "Card phone participant 2 default private shared 1", self.card_view(2, 2),
                "Interview local 2 prompts 1 completed 1 opinion 132 alias matched",
                "Revisited friend 2 row 601 same id visits 2 entries 1",
                "Card registration cold 1 row 601 tag 2 visits 1 flag 3224 fields 9",
@@ -734,6 +739,10 @@ class JournalTests(unittest.TestCase):
                     for i in range(1, 4):
                         rows.extend(["Shiritori cold side 1 accepted 1 award 0 points 19->19 rank -1 model -1",
                                      f"Shiritori rejected reply {i} and returned without marking words"])
+                if not start:
+                    rows = [text for side in (1, 2) for text in
+                            (self.card_view(side, 1),
+                             f"Interview local {side} prompts 3 completed 1 opinion 132 alias matched")] + rows
                 sample = "\n".join(rows)
                 self.assertEqual(measurements(name, sample)["winning_points"], moves+2)
                 for bad in (rows[::-1], rows + rows[:1], *(rows[:n]+rows[n+1:] for n in range(len(rows)))):
@@ -778,6 +787,8 @@ class JournalTests(unittest.TestCase):
                     continue
                 log.append(f"Card phone participant {side} default private shared {int(side==min(2,visit))}")
                 log.append("Received and acknowledged friend row 601")
+                log.append(self.card_view(side, visit))
+                log.append(f"Interview local {side} prompts {side if stage == 3 else 3} completed 1 opinion 132 alias matched")
                 if stage == 2:
                     log.append(f"Mail answered side {side} row 601 prompts 3 lines 2 fields 140")
                 if stage == 3:
@@ -861,6 +872,10 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(measurements(name, log)["diary_fields"], 6)
         self.assertEqual(measurements(name, log)["card_phone_private"], 1)
         self.assertEqual(measurements(name, log)["post_card_returns"], 2)
+        self.assertEqual(measurements(name, log)["card_cues"], 4)
+        for token in ("events 32 33", "fields 4", "frames 4 9", "participant 1 row 601", "cues 2", "preview 1"):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(token, "-", 1))
         for part in ("names 1", "89a8a", "completed 1 frame", "activity 372", "command 372", "saves 0", "side 2 topic"):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(part, "-", 1))

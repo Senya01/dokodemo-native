@@ -282,7 +282,7 @@
             "audio-null",
             "prx-sas"
           ],
-          "expect": "Verify all 282 single-note sequences, the two-note outing cue and 15 menu cues at five settings. Check the original motion volumes, 27 zero-gain notes and four missing keys. Compare the ten stereo buffers for the two CComCap cues with an independent decode and verify each completion. Check the single card preview cue and its unscaled gain. Check silent keys, overlapping voices, pause, looping, completion and reuse on the null sink. Require timed playback after each of three simulated unavailable-device errors and a visible failure for each of five other open errors.",
+          "expect": "Verify all 282 single-note sequences, the two-note outing cue and 15 menu cues at five settings. Check the original motion volumes, 27 zero-gain notes and four missing keys. Compare the ten stereo buffers for the two CComCap cues with an independent decode and verify each completion. Check the unscaled preview cue, the second cue on receipt and the absence of a receipt on cancellation. Check silent keys, overlapping voices, pause, looping, completion and reuse on the null sink. Require timed playback after each of three simulated unavailable-device errors and a visible failure for each of five other open errors.",
           "tests": [
             "game-null-pcm",
             "game-effect-voices",
@@ -303,7 +303,7 @@
             "prx-codec"
           ],
           "expect": "Compare reference PCM across game event groups, voice completion and concurrent audio channels.",
-          "gap": "The title, first room, gift menu, card preview, timed music, two-note deliveries for all five characters, a six-channel overlap and four motion cues without samples run through the null sink. All fourteen stand-alone port stops left nine unrelated voices intact. Remaining comparisons include scene triggers and the mix delivered by the operating system."
+          "gap": "The title, first room, gift menu, card preview and receipt, timed music, two-note deliveries for all five characters, a six-channel overlap and four motion cues without samples run through the null sink. All fourteen stand-alone port stops left nine unrelated voices intact. Remaining comparisons include scene triggers and the mix delivered by the operating system."
         }
       ]
     },
@@ -1083,7 +1083,7 @@
             "game-kaeru-friends-menu",
             "game-card-diary"
           ],
-          "evidence": "Each local peer chose whether to include a number, answered the recognition, relationship and nickname questions and reopened the saved card and diary. Only the accepting side sent a phone number. With their choices reversed, both peers retained a single card and the new disclosure. Cancellation and four invalid files opened no channel. The player who removed a card started a new relationship. The other player used the saved alias in the second greeting. The five companion scripts produced 30 numbered greetings and 10 short ones. In 70 controlled local meetings, 20 gifts opened the new inventory slot and 20 already claimed thresholds paid nothing. Five additional outing checks returned home with the same item. A separate check supplies all five sender cards to each recipient and validates diary selection after each exchange. Controlled contacts after an interview exercise 182 partner topics across all five companions. Seven refused topics retain the partner. Twenty deferred questions reach later reports. A separate pair of Toro rooms makes an ordinary contact after the interview. Both use the new name and return to autonomous play without another save."
+          "evidence": "Each local peer chose whether to include a number, answered the recognition, relationship and nickname questions and reopened the saved card and diary. Only the accepting side sent a phone number. With their choices reversed, both peers retained a single card and the new disclosure. Cancellation and four invalid files opened no channel. The player who removed a card started a new relationship. The other player used the saved alias in the second greeting. The five companion scripts produced 30 numbered greetings and 10 short ones. The meeting checks also follow the MEISHI preview, received card, two cue requests and both return events. First, repeated and deleted relationships retain their own visit counts. In 70 controlled local meetings, 20 gifts opened the new inventory slot and 20 already claimed thresholds paid nothing. Five additional outing checks returned home with the same item. A separate check supplies all five sender cards to each recipient and validates diary selection after each exchange. Controlled contacts after an interview exercise 182 partner topics across all five companions. Seven refused topics retain the partner. Twenty deferred questions reach later reports. A separate pair of Toro rooms makes an ordinary contact after the interview. Both use the new name and return to autonomous play without another save."
         },
         {
           "id": "peer-gift",

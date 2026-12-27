@@ -17,6 +17,8 @@ struct FriendsRoute {
     constexpr int Waiting() const { return labels+12; }
     constexpr int Pending() const { return labels+13; }
     constexpr int Roster() const { return labels+15; }
+    constexpr unsigned CardTransfer() const { return meeting-0xa7c; }
+    constexpr int IncomingCard() const { return state+0x5d; }
     constexpr int GiftLabels() const { return state+0x99; }
     constexpr int GiftResult() const { return state+0xa2; }
     constexpr int GiftSelection() const { return state+0x1b1; }

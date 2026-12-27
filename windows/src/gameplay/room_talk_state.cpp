@@ -1971,7 +1971,8 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
             vocabulary_.WriteNumber(ref.data,unsigned(ref.depth),value.kind==Kind::nil?std::nullopt:std::optional<int>(value.data));
         }
     }
-    else if((scheduled_room_event_ || outing_inventory_ || travel_caller_) && ref.kind==Kind::constant_ref &&
+    else if((scheduled_room_event_ || outing_inventory_ || travel_caller_ || card_phase_==CardPhase::closed) &&
+            ref.kind==Kind::constant_ref &&
             unsigned(ref.data)==(alternate_greeting_?alternate_greeting_->schedule.motion_cell:robo_greeting_?0x3ec9u:0x3df7u) &&
             value.kind==Kind::integer)
         outing_script_cells_[ref.data]=std::move(value);
@@ -2005,7 +2006,8 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
     }
     else if(exchange_inventory_ && ref.kind==Kind::global_ref &&
             (ref.data==friends.state || ref.data==friends.Waiting() ||
-             (ref.data==friends.Pending() && pc_==friends.meeting+0x19c && value.kind==Kind::truth && value.data==1)))
+             (ref.data==friends.Pending() && value.kind==Kind::truth && value.data==1 &&
+              (pc_==friends.meeting+0x19c || (card_phase_==CardPhase::showing && pc_==friends.CardTransfer()+0x138)))))
         friends_cells_[ref.data]=std::move(value);
     else if(card_interview_row_ && ref.kind==Kind::constant_ref &&
             ref.data==introductions[actor_number_].mode+13 && pc_==CardInterviewPc(friends)+0x21) {
@@ -2172,7 +2174,8 @@ void RoomTalkState::StartMessage(unsigned site,Value text) {
     // this script's cells 2..4 independently. Kuro also uses style zero.
     const bool secondary=(outing_inventory_ || scheduled_room_event_) && scheduled_secondary_;
     unsigned style=0;
-    if(outing_inventory_ && script_locals_.size()>=5 && script_locals_[3].kind==Kind::integer &&
+    if((outing_inventory_ || card_phase_==CardPhase::showing) &&
+       script_locals_.size()>=5 && script_locals_[3].kind==Kind::integer &&
        script_locals_[3].data>0 && script_locals_[4].data>0) {
         const auto& cells=script_locals_;
         Require(cells[2].kind==Kind::integer && cells[4].kind==Kind::integer &&
@@ -3298,6 +3301,25 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             --child_budget_;
         }
         if(friends_introduction_ && !executing_child_ && AdvanceIntroduction()) return;
+        if(!executing_child_ && card_phase_==CardPhase::preview) {
+            // The native channel selects its peer after consent. Skip the
+            // original seat lookup and enter the event-32 wait at 8C5DB.
+            if(pc_==friends.CardTransfer()+0x13) pc_=friends.CardTransfer()+0x2f;
+            if(pc_==friends.CardTransfer()+0x3a) {
+                // Like ASK, the native phone decision waits for DIALOG.
+                if(visible() || closing_) return;
+                card_phase_=CardPhase::consent;
+                phase_=Phase::meeting;
+                return;
+            }
+        }
+        if(!executing_child_ && card_phase_==CardPhase::closed && pc_==friends.CardTransfer()+0x14f) {
+            // 8C6FB follows the two room motions and the final 30-tick hold.
+            // Resume the local interview only after this frame is balanced.
+            card_phase_=CardPhase::returned;
+            phase_=Phase::meeting;
+            return;
+        }
         if(card_interview_row_ && !executing_child_ && pc_==CardInterviewPc(friends)+0x1df) {
             EndCardInterview();
             return;
@@ -3577,6 +3599,11 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::integer,ScriptInteger(scheduled_progress_.contacts)});
             else if(op==0x94 && id==friends.Roster() && exchange_inventory_)
                 stack_.push_back({Kind::integer,int(global_arrays_.at(id).size())});
+            else if(op==0x94 && ((id==friends.Waiting() && site==friends.forget_request-0x11+2 &&
+                                 card_phase_==CardPhase::preview) ||
+                                (id==friends.Pending() && site==friends.forget_request+2 &&
+                                 (card_phase_==CardPhase::closing || card_phase_==CardPhase::closed))))
+                stack_.push_back(friends_cells_.at(id));
             else if(op==0x94 && exchange_inventory_ && meeting_request_ && meeting_request_->mode==MeetingMode::gifts &&
                     id==friends.GiftSelection() && (site==friends.GiftViewer()+0x15 ||
                     site==friends.GiftViewer()+0x3a || site==friends.GiftViewer()+0x46))
@@ -4822,6 +4849,19 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     }) && fields[2].data<=128,"Invalid scheduled GAME73 parameters");
                     scheduled_sound_=RoomSound{5,unsigned(fields[0].data),unsigned(fields[1].data),
                                                unsigned(fields[2].data),true};
+                }
+                else if(card_phase_==CardPhase::starting && site==friends.CardTransfer()+10 && service.data==61 &&
+                        v.kind==Kind::integer && !v.data) {
+                    card_phase_=CardPhase::preview;
+                }
+                else if(card_phase_==CardPhase::approved && site==friends.CardTransfer()+0x11d &&
+                        service.data==53 && v.kind==Kind::global_ref && v.data==friends.IncomingCard()) {
+                    Require(approved_card_.has_value(),"Missing GAME53 peer");
+                    card_phase_=CardPhase::showing;
+                }
+                else if(card_phase_==CardPhase::showing && site==friends.CardTransfer()+0x13b &&
+                        service.data==62 && v.kind==Kind::integer && !v.data) {
+                    card_phase_=CardPhase::closing;
                 }
                 else if(site==friends.GiftViewer()+12 && service.data==67 && v.kind==Kind::integer) {
                     OpenGiftView(v.data);

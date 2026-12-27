@@ -1260,15 +1260,17 @@ The two-process checks cover repeat registration and returning to a player
 who removed one side of the friendship. They use local peers with independent
 saves. The directed question and rumor payloads are separate features.
 
-## Card preview sound
+## Opening and receiving a card
 
-GAME61(0) opens the player's card before the phone question. The native
-owner now requests SE_SYS group 1, sequence 6 on this update. The request
-is unscaled, with setting gains 0, 15, 45, 70 and 105. The received card
-and later changes to the consent choice do not repeat it.
+GAME61(0) opens the MEISHI screen before the phone question. The card
+requests SE_SYS group 1, sequence 6 on this update. The request
+is unscaled, with setting gains 0, 15, 45, 70 and 105. A change to the phone
+choice leaves the sound alone. Once both peers approve, GAME53 opens
+the received card and requests the effect again. The original routines
+share the same entry in the sound player. GAME62 closes the card and
+event 33 resumes the script.
 
-The card checks require this one event on the preview frame, including a
-cancelled decision. The effect check uses the null queue and a controlled
+A cancellation before receipt has only the first request. The effect check uses the null queue and a controlled
 audio clock. It validates the 13,412 frames of wave 11 at 15,382 Hz, the
 two PCM channels at all five settings, the final sample and the one-shot
 channel. No audio device is opened.
@@ -1668,3 +1670,20 @@ loopback participant held the receipt for 96 updates. The other three
 cases ended without a receipt. A cold read checks all 170 slots after
 each outcome. The Windows gift route still excludes placed items. It does
 not exchange a personal card or add a partner diary entry.
+
+### Received cards
+
+The MEISHI viewer reads the controls and indexed textures from the
+owner's image. The preview has no remote fields. Both players must approve
+before the room shows the newly registered row. Event 32 finishes the
+opening. After event 33, the companion resumes the interview with the
+current friendship history.
+
+In five headless checks two local Toro processes complete nine exchanges.
+The 18 individual receipts include new contacts, repeat visits, a one-sided
+deletion followed by a new introduction, and three meetings with mail.
+For each receipt the test reconstructs the portrait and four displayed
+fields at frames 4 and 9 using the stored row and authored layout.
+These 36 comparisons use the Windows software renderer.
+The separate Windows approval panel remains. Original participant
+movement between seats and handheld network timing remain open.

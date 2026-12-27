@@ -146,6 +146,12 @@ public:
     bool BeginFriendsExchange(unsigned argument,RoomInventory& inventory);
     void EnablePeerMeetings() { peer_meetings_enabled_=true; }
     std::optional<MeetingPlace> meeting_request() const { return meeting_request_; }
+    enum class CardPhase { inactive, starting, preview, consent, approved, showing, closing, closed, returned };
+    CardPhase card_phase() const { return card_phase_; }
+    std::optional<unsigned> approved_card() const { return approved_card_; }
+    void BeginCardPreview();
+    void ApproveCard(unsigned row);
+    void SignalCardView(unsigned event);
     void BeginGiftOffer();
     std::optional<int> gift_view_requested() const { return gift_view_; }
     RoomGiftEvent FinishGiftView();
@@ -340,6 +346,9 @@ private:
     void ReturnGiftSwap();
     void OpenGiftLabels();
     void EndGiftRoulette();
+    CardPhase card_phase_=CardPhase::inactive;
+    std::optional<unsigned> approved_card_;
+    void EndCardView(bool completed,std::optional<unsigned> received_card);
     std::optional<unsigned> card_interview_row_,card_interview_return_;
     void BeginCardInterview(unsigned row,bool share_phone);
     void EndCardInterview();

@@ -594,6 +594,7 @@ int CheckFriendRemoval(const std::filesystem::path& install, unsigned side, bool
 }
 
 #include "room_card_mail_test.inc"
+#include "room_card_view_test.inc"
 
 enum class CardVisit { first, repeat, invalid, cancel, after_forget, mail_answer, mail_report };
 
@@ -743,7 +744,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     int gift_seat=-1;
     bool gift_stopped=false,offer_selected=false,offer_confirmed=false;
     unsigned gift_views=0,gift_events=0,receipt_updates=0;
-    bool choosing_phone=false,share=false,unavailable=false,preview_played=false;
+    bool choosing_phone=false,share=false,unavailable=false;
+    CardViewCheck card_view;
     const bool willing=side==((retry || forgotten || mail_stage) ? 2u : 1u);
     unsigned phone_frame=0,questions=0,interviews=0;
     std::vector<std::string> played;
@@ -811,17 +813,20 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                         "Unexpected card interview choice");
             ++questions;
         }
+        // A fresh Cross after mutual approval or during the close cannot
+        // discard the card or skip the announcement and event-33 wait.
+        const bool interrupt_card=(card_view.approved && i==card_view.approved) ||
+                                  (card_view.closing && i==card_view.closing);
         run.Step(gift_key ? gift_key : right ? 0x20 : accept && abort_choice ? 0x6000 :
-                 accept || select || reply ? 0x2000 : cancel ? 0x4000 : 0);
+                 accept || select || reply ? 0x2000 : cancel || interrupt_card ? 0x4000 : 0);
         if(mail_stage && reply)
             Require(run.room.conversation_snapshot().chosen_option==1,"Lost the first mail interview choice");
-        bool preview_opened=false;
+        card_view.Observe(run,install,i+1,mode==MeetingMode::cards,exchanges,meeting && !closed);
         for (const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
             if (name=="meeting-card-phone") {
-                Require(!meeting && !choosing_phone && !preview_played && mode==MeetingMode::cards &&
+                Require(!meeting && !choosing_phone && card_view.preview && mode==MeetingMode::cards &&
                         !event.values.at(0).second,"Unexpected card decision or default");
-                preview_opened=true;
                 phone_frame=i;
                 choosing_phone=true;
                 CheckCardChoice(run,false);
@@ -930,22 +935,10 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                 closed=true;
             }
         }
-        // GAME61(0) opens the preview. Neither consent changes nor the
-        // received card (GAME53) should replay the opening sound.
-        for (const auto& cue:run.room.requested_effects()) {
-            if (cue.bank!=5 || cue.group!=1 || cue.sequence!=6) continue;
-            Require(preview_opened && !preview_played && !cue.scaled && cue.volume==128,
-                    "Mistimed, repeated or incorrectly scaled card preview");
-            Require(dokodemo::audio::Win32Player::UsesNullOutput(),"Card preview needs null output");
-            TitleEffects effects(install/"assets/audio");
-            effects.SetVolumeSetting(unsigned(run.room.options_snapshot().values[1]));
-            Require(effects.Play(cue) && effects.Error().empty() && !effects.CharacterVoicePlaying(),
-                    "Card preview was rejected or used the character voice");
-            preview_played=true;
-        }
-        Require(!preview_opened || preview_played,"Missing card preview sound");
     }
-    Require(preview_played==(mode==MeetingMode::cards),"Card preview did not match meeting mode");
+    Require(bool(card_view.preview)==(mode==MeetingMode::cards) &&
+            bool(card_view.returned)==(mode==MeetingMode::cards && exchanges),
+            "Card presentation did not match the meeting outcome");
     if(interviews!=expected_interviews || questions!=prompts*expected_interviews) {
         const auto status=run.room.conversation_snapshot();
         throw std::runtime_error("Missing card interview after "+std::to_string(questions)+" replies at "+
@@ -1037,6 +1030,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     if (linked) CheckMeetingCarry(owners,state,mode);
     CheckMeetingDiary(state);
     const auto& taken=state.dictionary.children.at(0).children.at(601).children.at(0).children;
+    card_view.Verify(run,install,taken,side);
     Require(taken.size()==30 && taken.at(1).text==peer && !(taken.at(0).word&2) &&
             replacement.profile.ReadProfile().player.text()==player,"Own identity or peer receipt did not persist");
     Require(taken.at(12).word==0x20000084u && taken.at(13).text==peer,
