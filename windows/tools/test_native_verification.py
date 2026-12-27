@@ -1785,6 +1785,25 @@ Effects banks 6 notes 207 absent 4 scaled 10350 menu 75 stereo 134183660 concurr
 
 
 class DialogueTests(unittest.TestCase):
+    def test_room_default_dispatch_prelude(self):
+        from record_native_run import DEFAULT_SLOT_CHECKS, checked_trace
+        name = "game-room-talk-roster"
+        runner = {"programs": ["room-talk-state-tests.exe"]}
+        prefix = "".join(f"KSC default slot {op} next byte, frame and child dispatch verified\n"
+                         for op in DEFAULT_SLOT_CHECKS)
+        body = "first\nsecond"
+        self.assertEqual(checked_trace(name, prefix + body, runner), body)
+        self.assertEqual(checked_trace("game-toro-outing-gifts", "audio\n" + prefix + body, runner),
+                         "audio\n" + body)
+        for text in (body, prefix + prefix + body, body + "\n" + prefix, prefix.replace(" 8 ", " 9 ") + body,
+                     prefix.replace("frame", "ignored") + body):
+            with self.assertRaises(ValueError):
+                checked_trace(name, text, runner)
+        for task, binding in ((name, {}), ("game-robo-visitors", runner)):
+            self.assertEqual(checked_trace(task, body, binding), body)
+            with self.assertRaises(ValueError):
+                checked_trace(task, prefix + body, binding)
+
     def reject_changes(self, name, log, *changes):
         for before, after in changes:
             self.assertIn(before, log)

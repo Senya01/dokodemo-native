@@ -2033,6 +2033,28 @@ def measurements(name, output):
     return {}
 
 
+DEFAULT_SLOT_CHECKS = (8,)
+
+
+def checked_trace(name, output, command):
+    """Validate the room test's dispatch prelude without changing the saved digest."""
+    rows = output.split("\n")
+    prefix = "KSC default slot "
+    positions = [pos for pos, row in enumerate(rows) if row.startswith(prefix)]
+    runner = "room-talk-state-tests.exe" in command.get("programs", ())
+    # The visits wrappers register the room tester as a possible helper, but
+    # their selected paths run the profile driver without the room tester.
+    if not runner or name.endswith(("-place-revisits", "-visitors")):
+        require(not positions, f"Unexpected slot checks in {name}")
+        return output
+    first = int(name.endswith("-outing-gifts"))
+    expected = [f"{prefix}{op} next byte, frame and child dispatch verified" for op in DEFAULT_SLOT_CHECKS]
+    require(positions == list(range(first, first + len(expected))) and
+            rows[first:first + len(expected)] == expected,
+            f"Missing or misplaced default dispatch checks in {name}")
+    return "\n".join(rows[:first] + rows[first + len(expected):])
+
+
 def read_logs(xml_bytes, verbose_bytes, commands):
     """Keep the per-test text digest. JUnit itself limits the output of long tests."""
     suite = ET.fromstring(xml_bytes)
@@ -2075,7 +2097,7 @@ def read_logs(xml_bytes, verbose_bytes, commands):
             "state": "passed" if state == "run" else "failed",
             "duration_ms": elapsed_ms(case.get("time")),
             "output_sha256": hashlib.sha256(output.encode()).hexdigest(),
-            "observations": measurements(name, output) if state == "run" else {},
+            "observations": measurements(name, checked_trace(name, output, commands[name])) if state == "run" else {},
         }
     require(sum(c["state"] == "failed" for c in results.values()) == int(suite.get("failures"))
             and not any(int(suite.get(k, "0")) for k in ("skipped", "errors", "disabled")),
