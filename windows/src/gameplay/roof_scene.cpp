@@ -10,6 +10,26 @@ namespace dokodemo::gameplay {
 namespace {
 constexpr std::array<float,16> identity{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
 constexpr std::size_t stride = 512 * 4, height = 272, width = 480;
+
+bool DrawBackground(const RoomMesh& background,
+                    const std::vector<std::pair<unsigned,std::uint32_t>>& clips,
+                    const std::array<float,16>& camera,std::vector<std::uint8_t>& vram,
+                    std::size_t offset,const RoomLighting& lighting,bool* changed_pixels) {
+    if (changed_pixels) *changed_pixels=false;
+    if (clips.empty() || vram.size()<2*stride*height+stride*height/2 ||
+        (offset!=0 && offset!=stride*height)) return false;
+    std::vector<std::uint8_t> before;
+    if (changed_pixels) before.assign(vram.begin()+offset,vram.begin()+offset+height*stride);
+    if (!background.Draw(clips,identity,camera,vram,offset,&lighting)) return false;
+    if (changed_pixels) {
+        for (unsigned y=0;y<height && !*changed_pixels;++y)
+            for (unsigned x=0;x<width && !*changed_pixels;++x) {
+                const auto at=y*stride+x*4;
+                *changed_pixels=!std::equal(before.data()+at,before.data()+at+3,vram.data()+offset+at);
+            }
+    }
+    return true;
+}
 }
 
 bool RoofScene::Load(const std::filesystem::path& dir, unsigned period, recovered::RngNativeOwner& rng,
@@ -83,45 +103,40 @@ bool RoofScene::Load(const std::filesystem::path& dir, unsigned period, recovere
     return false;
 }
 
-bool RoofScene::Draw(const std::array<float,16>& camera, unsigned season, std::uint32_t light_time,
-                     std::vector<std::uint8_t>& vram, std::size_t offset, RoomLighting& lighting,
-                     bool* changed_pixels) {
-    if (changed_pixels)
-        *changed_pixels = false;
-    if (!resource_ || season >= 7 || vram.size() < 2 * stride * height + stride * height / 2 ||
-        (offset != 0 && offset != stride * height))
-        return false;
+bool RoofScene::PrepareFrame(unsigned season, std::uint32_t light_time, RoomLighting& lighting) {
+    if (!resource_ || season >= 7) return false;
     main_clips_.clear();
     for (const auto& motion : motions_)
         if (!motion.child)
             main_clips_.emplace_back(motion.clip, motion.time);
     main_clips_.emplace_back(season,light_time);
     lighting = background_.Lighting(main_clips_);
-    std::vector<std::uint8_t> before;
-    if (changed_pixels)
-        before.assign(vram.begin()+offset,vram.begin()+offset+height*stride);
-    if (!background_.Draw(main_clips_,identity,camera,vram,offset,&lighting))
+    return true;
+}
+
+bool RoofScene::Draw(const std::array<float,16>& camera, std::vector<std::uint8_t>& vram,
+                     std::size_t offset, const RoomLighting& lighting, bool* changed_pixels) const {
+    if (!DrawBackground(background_,main_clips_,camera,vram,offset,lighting,changed_pixels))
         return false;
-    if (changed_pixels) {
-        for (unsigned y=0; y<height && !*changed_pixels; ++y)
-            for (unsigned x=0; x<width && !*changed_pixels; ++x) {
-                const auto at = y*stride + x*4;
-                *changed_pixels = !std::equal(before.data()+at, before.data()+at+3, vram.data()+offset+at);
-            }
+    for (const auto& motion : motions_) {
+        if (!motion.child) continue;
+        auto material = child_material_;
+        material.phase = motion.child_phase;
+        if (!auxiliary_.Draw({{motion.clip,motion.time}},identity,camera,vram,offset,&lighting,
+                             nullptr,nullptr,&material))
+            return false;
     }
+    return true;
+}
+
+void RoofScene::Advance() {
     for (auto& motion : motions_) {
-        if (motion.child) {
-            child_material_.phase = motion.child_phase;
-            if (!auxiliary_.Draw({{motion.clip,motion.time}},identity,camera,vram,offset,&lighting,
-                                 nullptr,nullptr,&child_material_))
-                return false;
-        }
         if (motion.time >= motion.duration && motion.loop)
             motion.time = 0;
         motion.time = std::min(motion.duration, motion.time + 160);
     }
-    return true;
 }
+
 bool OutingScene::Load(const std::filesystem::path& directory,unsigned selector,unsigned period,std::string& error) try {
     if (!Supports(selector) || period>=room_scene_variants.size())
         throw std::invalid_argument("Unsupported destination selector or period");
@@ -212,27 +227,16 @@ std::vector<std::pair<unsigned,std::uint32_t>> OutingScene::ActiveClips(
     return clips;
 }
 
-bool OutingScene::Draw(const std::array<float,16>& camera,unsigned season,std::uint32_t light_time,
-                       std::vector<std::uint8_t>& vram,std::size_t offset,RoomLighting& lighting,
-                       bool* changed_pixels) {
-    if (!resource_ || season>=7 || vram.size()<2*stride*height+stride*height/2 ||
-        (offset!=0 && offset!=stride*height))
-        return false;
-    const auto clips=ActiveClips(season,light_time);
-    lighting=background_.Lighting(clips);
-    std::vector<std::uint8_t> before;
-    if (changed_pixels) before.assign(vram.begin()+offset,vram.begin()+offset+height*stride);
-    if (!background_.Draw(clips,identity,camera,vram,offset,&lighting)) return false;
-    if (changed_pixels) {
-        *changed_pixels=false;
-        for (unsigned y=0;y<height && !*changed_pixels;++y)
-            for (unsigned x=0;x<width && !*changed_pixels;++x) {
-                const auto at=y*stride+x*4;
-                *changed_pixels=!std::equal(before.data()+at,before.data()+at+3,vram.data()+offset+at);
-            }
-    }
-    Advance();
+bool OutingScene::PrepareFrame(unsigned season, std::uint32_t light_time, RoomLighting& lighting) {
+    if (!resource_ || season >= 7) return false;
+    main_clips_ = ActiveClips(season,light_time);
+    lighting = background_.Lighting(main_clips_);
     return true;
+}
+
+bool OutingScene::Draw(const std::array<float,16>& camera, std::vector<std::uint8_t>& vram,
+                       std::size_t offset, const RoomLighting& lighting, bool* changed_pixels) const {
+    return DrawBackground(background_,main_clips_,camera,vram,offset,lighting,changed_pixels);
 }
 
 void OutingScene::Advance() {

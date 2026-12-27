@@ -229,6 +229,20 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_travel_shadows_require_a_visible_change_for_every_pose(self):
+        name = "game-destination-shadows"
+        rows = [f"Travel shadow resource={i} actor={actor} edges=51 marked=34 shaded=20"
+                for variant in range(3) for i in range(33+variant, 90, 3) for actor in range(5)]
+        log = "\n".join(rows)
+        result = measurements(name, log)
+        self.assertEqual((result["poses"], result["marked"], result["shaded"]), (285, 9690, 5700))
+        for before, after in (("actor=4", "actor=3"), ("resource=67", "resource=66"),
+                              ("edges=51", "edges=0"), ("marked=34", "marked=130560"),
+                              ("shaded=20", "shaded=0"), ("shaded=20", "shaded=35"),
+                              (rows[0], ""), (rows[-1], rows[-1]+"\n"+rows[-1])):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+
     def test_destination_object_pairs_and_activity_ticks(self):
         name = "game-destination-objects"
         rows = []

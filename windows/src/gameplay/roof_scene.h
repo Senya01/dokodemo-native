@@ -10,9 +10,12 @@ class RoofScene {
 public:
     bool Load(const std::filesystem::path& post_profile_dir, unsigned period,
               recovered::RngNativeOwner& rng, std::string& error);
-    bool Draw(const std::array<float,16>& camera, unsigned season, std::uint32_t light_time,
-              std::vector<std::uint8_t>& vram, std::size_t offset, RoomLighting& lighting,
-              bool* changed_pixels = nullptr);
+    // Sample once for both the lit image and the masked receiver pass.
+    bool PrepareFrame(unsigned season, std::uint32_t light_time, RoomLighting& lighting);
+    bool Draw(const std::array<float,16>& camera, std::vector<std::uint8_t>& vram,
+              std::size_t offset, const RoomLighting& lighting,
+              bool* changed_pixels = nullptr) const;
+    void Advance();
 
     const RoomMesh& Background() const { return background_; }
     const std::array<float,4>& Placement() const { return placement_; }
@@ -42,9 +45,10 @@ public:
     bool SelectControl(unsigned command);
     std::vector<std::pair<unsigned,std::uint32_t>> ActiveClips(unsigned season,std::uint32_t light_time) const;
     void Advance();
-    bool Draw(const std::array<float,16>& camera,unsigned season,std::uint32_t light_time,
-              std::vector<std::uint8_t>& vram,std::size_t offset,RoomLighting& lighting,
-              bool* changed_pixels=nullptr);
+    bool PrepareFrame(unsigned season, std::uint32_t light_time, RoomLighting& lighting);
+    bool Draw(const std::array<float,16>& camera, std::vector<std::uint8_t>& vram,
+              std::size_t offset, const RoomLighting& lighting,
+              bool* changed_pixels = nullptr) const;
     const RoomMesh& Background() const { return background_; }
     const std::array<float,3>& Placement() const { return placement_; }
     unsigned resource() const { return resource_; }
@@ -56,6 +60,7 @@ private:
     std::vector<Motion> motions_;
     struct Control { Motion motion; unsigned stop; bool active; };
     std::vector<Control> controls_;
+    std::vector<std::pair<unsigned,std::uint32_t>> main_clips_;
 };
 
 bool ApplySceneControl(unsigned scene, unsigned command, RoomObjectMotions& home, OutingScene& destination);

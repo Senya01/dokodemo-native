@@ -75,6 +75,12 @@ python -B tools/render_native_coverage.py --published --check --local-build buil
 
 Keep the preflight receipt, JUnit XML and verbose log private. Only the summary, map, badges and README belong in the repository. The retired [historical snapshot](https://github.com/Senya01/dokodemo-native/blob/0fe8b4a77b51548542eda5fd8337fd5ae54116cc/windows/docs/native-acceptance.json) mixed an older baseline with supplemental checks. Current results use no historical pass flags.
 
+## Shadows on trips
+
+Each scene samples the current light and motions once per frame. The first draw and the shadowed draw use the same poses. Roof children keep their own material phases. Time advances after both passes.
+
+`game-destination-shadows` places all five companions at the authored arrival point in all three variants of the 19 locations. The test samples one November night, one daylight hour and one sunset hour. All 285 frames require a live casting light, silhouette edges and a visible change within the stencil. The check compares depth, alpha and the other display page byte by byte, then draws the original lit state again before allowing time to advance. This is a controlled rendering check. The trip and notebook tests cover travel through the menus.
+
 ## Objects during outings
 
 Rebuild your local media for the DSC2 destination records. Each destination now owns its motion pairs, loop settings and initial commands. When the character sends a scene command, the current object starts its selected track and stops the paired one. An outing leaves the home controls alone.
@@ -103,7 +109,7 @@ The home shadow test compares 18 complete 2 MiB surfaces with direct draws. It c
 
 The room renderer reads the casting light from the scene and tests the adjacent faces of each animated mesh against it. The resulting edges project through the current camera. Two stencil passes per part account for visible geometry in the depth buffer. The second lighting pass omits the casting light for opaque receivers under the shadow. Gifts advance once after both passes.
 
-Run `game-room-shadows` with the local game media. An orthographic plate checks all 14,542 expected pixels, two occlusions, the clipped right edge and invalid mesh records. Three poses per companion exercise the actual room light and actor meshes. Every changed channel must darken or stay constant. The test also checks alpha, depth, row padding and the other display page. The scope covers the home rig. Translucent receivers, destination lighting and arbitrary-frame parity remain open.
+Run `game-room-shadows` with the local game media. An orthographic plate checks all 14,542 expected pixels, two occlusions, the clipped right edge and invalid mesh records. Three poses per companion exercise the actual room light and actor meshes. Every changed channel must darken or stay constant. The test also checks alpha, depth, row padding and the other display page. This check covers the home rig. Translucent receivers and arbitrary-frame parity remain open.
 
 ## Room and menu effects
 

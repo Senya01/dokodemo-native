@@ -43,7 +43,8 @@ unsigned ConfirmDrawing(const OutingScene& scene,const Clips& expected) {
         std::vector<std::uint8_t> vram(2*1024*1024),control(vram.size()),comparison(vram.size());
         RoomLighting light;
         auto playback=scene;
-        Require(playback.Draw(camera,1,11*216000,vram,0,light),"Destination object render failed");
+        Require(playback.PrepareFrame(1,11*216000,light) && playback.Draw(camera,vram,0,light),
+                "Destination object render failed");
         const auto draw=[&](const Clips& clips,auto& pixels) {
             const auto rig=scene.Background().Lighting(clips);
             Require(scene.Background().Draw(clips,world,camera,pixels,0,&rig),"Isolated object render failed");

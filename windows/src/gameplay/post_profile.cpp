@@ -1676,32 +1676,31 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     RoomLighting lighting;
     const bool measuring = report_view && travel_cover == TravelCover::inactive && !switching &&
                            radius == std::hypot(240.5f,136.5f);
-    const auto draw_home = [&] {
+    const auto draw_scene = [&](bool* changed = nullptr) {
+        if (scene == 12) return roof.Draw(view,vram,offset,lighting,changed);
+        if (scene) return destination.Draw(view,vram,offset,lighting,changed);
         if (scene_models.bound()) {
             if (!scene_models.Draw(background, clips, view, vram, offset, &lighting)) return false;
         } else {
             for (const auto &decoration : decorations)
                 if (!decoration.Draw({}, identity, view, vram, offset, &lighting)) return false;
         }
-        const bool ok = measuring || lighting.shadows
+        const bool ok = changed || lighting.shadows
             ? background.Draw(clips, identity, view, vram, offset, &lighting)
             : background.DrawBackground(clips, view, vram, offset, lighting, background_cache);
         return ok && (!scene_models.bound() || scene_models.DrawGifts(background, clips, view, vram, offset, &lighting));
     };
     bool drawn = false;
     if (scene == 12) {
-        if (!roof.Draw(view,season,light_time,vram,offset,lighting,measuring ? &drawn : nullptr) ||
-            !signs.Draw(roof.Background(),roof.main_clips(),view,vram,offset)) return false;
+        if (!roof.PrepareFrame(season,light_time,lighting)) return false;
     } else if (scene) {
-        if (!destination.Draw(view,season,light_time,vram,offset,lighting,measuring ? &drawn : nullptr))
-            return false;
-    } else {
-        lighting = background.Lighting(clips);
-        if (!draw_home()) return false;
-        if (measuring) {
-            for (std::size_t i=offset; i<offset+pixels*4 && !drawn; i+=4)
-                drawn = vram[i] || vram[i+1] || vram[i+2];
-        }
+        if (!destination.PrepareFrame(season,light_time,lighting)) return false;
+    } else lighting = background.Lighting(clips);
+    if (!draw_scene(measuring ? &drawn : nullptr)) return false;
+    if (scene == 12 && !signs.Draw(roof.Background(),roof.main_clips(),view,vram,offset)) return false;
+    if (!scene && measuring) {
+        for (std::size_t i=offset; i<offset+pixels*4 && !drawn; i+=4)
+            drawn = vram[i] || vram[i+1] || vram[i+2];
     }
     if (measuring && drawn) {
         DepartureEvent("view", {{"scene",int(scene)},{"drawn",1},{"wipe",0}});
@@ -1713,14 +1712,16 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (secondary_visible && !secondary_actor->Draw(view,vram,offset,&lighting))
             throw std::runtime_error("Secondary room actor draw failed");
     };
-    if (!scene && (!actor_departed || secondary_visible) && shadows.Begin(lighting))
+    if ((!actor_departed || secondary_visible) && shadows.Begin(lighting))
         lighting.shadows = &shadows;
     draw_actors();
     if (lighting.shadows && shadows.Resolve(vram,lighting)) {
-        if (!draw_home()) return false;
+        if (!draw_scene()) return false;
         draw_actors();
     }
-    if (!scene && scene_models.bound()) scene_models.AdvanceGifts();
+    if (scene == 12) roof.Advance();
+    else if (scene) destination.Advance();
+    else if (scene_models.bound()) scene_models.AdvanceGifts();
     DrawMotionEffects(view,vram,offset);
     if (!friends_banner.Draw(vram, offset)) throw std::runtime_error("Room navigation banner draw failed");
     if (profile && talk.prompt_visible()) {

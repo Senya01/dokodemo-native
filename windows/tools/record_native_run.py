@@ -914,6 +914,24 @@ def shadow_measurements(output):
             "invalid_records": 3, "depth_patterns": 16, "repeat_casts": 257, "background_frames": 18}
 
 
+def destination_shadow_measurements(output):
+    rows = [line for line in output.splitlines() if line.startswith("Travel shadow ")]
+    require(len(rows) == 285, "Missing traveller frames")
+    models = [30 + 3*scene + variant for variant in range(3) for scene in range(1, 20)]
+    edges = marked = shaded = 0
+    for i, line in enumerate(rows):
+        match = re.fullmatch(r"Travel shadow resource=(\d+) actor=(\d+) edges=(\d+) marked=(\d+) shaded=(\d+)", line)
+        require(match, "Missing travel shadow fields")
+        model, actor, segments, pixels, changed = map(int, match.groups())
+        require(model == models[i//5] and actor == i%5 and 0 < segments <= 65535
+                and 0 < changed <= pixels < 480*272, "Incorrect destination or invalid shadow")
+        edges += segments
+        marked += pixels
+        shaded += changed
+    return {"characters": 5, "scenes": 19, "resources": 57, "poses": len(rows),
+            "edges": edges, "marked": marked, "shaded": shaded}
+
+
 def destination_object_measurements(output):
     rows = [line for line in output.splitlines() if line.startswith("Object ")]
     require(len(rows) == 42+15+29, "Incomplete destination object observations")
@@ -952,6 +970,8 @@ def destination_object_measurements(output):
 
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name == "game-destination-shadows":
+        return destination_shadow_measurements(output)
     if name == "game-destination-objects":
         return destination_object_measurements(output)
     if name == "game-room-chests":

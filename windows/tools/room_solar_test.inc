@@ -101,13 +101,14 @@ unsigned CheckScene(Scene& model,const RoofScene* roof,const std::filesystem::pa
             std::fill(vram.begin()+back,vram.begin()+back+surface,0x55);
             bool changed=false;
             RoomLighting light;
-            if (!model.Draw(camera,row,ticks,vram,front,light,&changed) || !changed ||
+            if (!model.PrepareFrame(row,ticks,light) || !model.Draw(camera,vram,front,light,&changed) || !changed ||
                 !Visible(vram,front).visible)
                 throw std::runtime_error("No visible destination "+std::to_string(resource)+
                                          " track "+std::to_string(row)+" at minute "+std::to_string(minute));
             Require(std::all_of(vram.begin()+back,vram.begin()+back+surface,
                                 [](auto byte){return byte==0x55;}),"Draw wrote into the other surface");
             tracks.Verify(model.Background(),roof,light,row,ticks);
+            model.Advance();
             ++samples;
         }
     }

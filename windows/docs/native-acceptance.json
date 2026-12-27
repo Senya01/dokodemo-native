@@ -114,10 +114,11 @@
             "gfx-world",
             "room-tv"
           ],
-          "expect": "Render the home scene with changing TV light and both chest animations. Check visibility on entry and return. Test a known shadow on a depth plane and three moving poses per character.",
+          "expect": "Render the home scene with changing TV light and both chest animations. Check visibility on entry and return. Test a known shadow on a depth plane and three moving poses per character. Verify visible traveller shadows, depth and frame stability in all 57 destination resources.",
           "tests": [
             "game-room-television",
             "game-room-shadows",
+            "game-destination-shadows",
             "game-room-chests",
             "game-post-profile"
           ]
@@ -174,7 +175,7 @@
             "gfx-destinations"
           ],
           "expect": "Compare frames or numeric invariants across active scenes, periods, materials, transparency, shadows, occlusion and animation boundaries.",
-          "gap": "The scene and phase matrix is incomplete. Some materials and scenes still lack functional coverage."
+          "gap": "Home and all 57 travel resources have shadow checks. Material blending, transparent overlap and animation boundaries still need a cross-scene check."
         }
       ]
     },
@@ -554,6 +555,7 @@
           "tests": [
             "game-destination-scenes",
             "game-destination-objects",
+            "game-destination-shadows",
             "game-destination-seasons"
           ]
         },
@@ -577,6 +579,7 @@
           "tests": [
             "game-destination-scenes",
             "game-destination-objects",
+            "game-destination-shadows",
             "game-destination-seasons",
             "game-toro-location-lesson",
             "game-robo-location-lesson",

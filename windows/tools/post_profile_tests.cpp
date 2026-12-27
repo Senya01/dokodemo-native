@@ -2075,8 +2075,11 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_shadow_test.inc"
 #include "room_chest_test.inc"
 #include "room_destination_objects_test.inc"
+#include "room_travel_shadow_test.inc"
 
 int main(int argc, char **argv) try {
+    if(argc==3 && std::string_view(argv[2])=="--destination-shadows")
+        return travel_shadows::Verify(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--destination-objects")
         return object_controls::Verify(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--room-chests")

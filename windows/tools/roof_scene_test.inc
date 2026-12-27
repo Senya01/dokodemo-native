@@ -31,14 +31,15 @@ void RoofSceneResources(const std::filesystem::path& game) {
         std::vector<std::uint8_t> vram(surface*2+surface/2);
         dokodemo::gameplay::RoomLighting lighting;
         bool changed = false;
-        Require(roof.Draw(camera,0,12*216000,vram,0,lighting,&changed) && changed,
+        Require(roof.PrepareFrame(0,12*216000,lighting) && roof.Draw(camera,vram,0,lighting,&changed) && changed,
                 "Roof main geometry failed to touch the clear surface");
         const auto image = Visible(vram,0);
         Require(image.visible > 0 && lighting.points.size() > 0,
                 "Missing real rooftop lighting or geometry");
         scene_images.insert(image.hash);
         std::fill(vram.begin(),vram.end(),0);
-        Require(roof.Draw(camera,0,12*216000+1,vram,surface,lighting,&changed) && changed,
+        roof.Advance();
+        Require(roof.PrepareFrame(0,12*216000+1,lighting) && roof.Draw(camera,vram,surface,lighting,&changed) && changed,
                 "Could not advance roof tracks on the other display buffer");
         const auto& clips = roof.main_clips();
         const unsigned count = variant==1 ? 3 : 4;   // Source 52AC, 606C.
@@ -76,7 +77,9 @@ int CheckDestinationResources(const std::filesystem::path& game) {
             const float light_times[]{0,12,18};
             for (const std::size_t offset : {std::size_t{0},std::size_t{surface}}) {
                 bool changed=false;
-                const bool drawn=model.Draw(camera,0,std::uint32_t(light_times[variant]*216000),vram,offset,lighting,&changed);
+                const bool drawn=model.PrepareFrame(0,std::uint32_t(light_times[variant]*216000),lighting) &&
+                                 model.Draw(camera,vram,offset,lighting,&changed);
+                model.Advance();
                 const auto image=Visible(vram,offset);
                 if (!drawn || !changed || !image.visible)
                     throw std::runtime_error("No destination geometry for resource "+std::to_string(resource));
