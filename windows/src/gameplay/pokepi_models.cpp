@@ -210,6 +210,8 @@ struct Actor {
         float exponent;
         unsigned repeat_axes;
         uint32_t emission;
+        unsigned reflection_axes;
+        unsigned reflection_gain;
     };
     std::vector<Material> materials;
     std::array<float,3> ambient{};
@@ -252,8 +254,30 @@ struct TitleLighting {
     std::vector<TitleLight> lights;
     Vec3 viewer{0,0,1};
     RoomShadows* shadows = nullptr;
+    RoomBlendHistory* history = nullptr;
     explicit TitleLighting(const RoomLighting& room)
-        : ambient(room.ambient), lights(room.points), viewer{0,-1,0}, shadows(room.shadows) {}
+        : ambient(room.ambient), lights(room.points), viewer{0,-1,0}, shadows(room.shadows), history(room.history) {}
+    void Reflection(PokepiVertex& vertex,const GameVector4& pos,const Vec3& normal,
+                    const Actor::Material& material) const {
+        if (material.rgb==Vec3{}) return;
+        // 8D780 replaces lights 0/1 with the two environment axes. Texture
+        // replace still adds the separate specular term, now with exponent 1.
+        const auto add=[&](const Vec3& l,const Vec3& rgb,float weight) {
+            if (Dot(normal,l)<=0) return;
+            const auto half=Unit({l[0]+viewer[0],l[1]+viewer[1],l[2]+viewer[2]});
+            const float shine=(std::max)(0.f,Dot(normal,half))*weight;
+            for (unsigned c=0;c<3;++c)
+                vertex.specular[c]+=rgb[c]*shine*material.rgb[c]/255.f;
+        };
+        add({1,0,0},{255,255,255},1.f);
+        add({0,0,1},{255,255,255},1.f);
+        for (size_t i=2;i<lights.size();++i) {
+            const auto& light=lights[i];
+            const Vec3 delta{light.position[0]-pos[0],light.position[1]-pos[1],light.position[2]-pos[2]};
+            const auto l=Unit(delta);
+            add(l,light.color,light.spot_exponent<0 ? 1.f : light.SpotFactor(l,Dot(delta,delta)));
+        }
+    }
     explicit TitleLighting(const model::Bytes &dvs) {
         ambient = Channels(Word(dvs, 12));
         for (const auto &node : model::parseDvs(dvs).nodes) {
@@ -551,13 +575,23 @@ void ReadMesh(Reader& reader, Actor& actor, unsigned clip_count, bool build_acto
         for (float &c : rgb)
             c = std::floor(c * (params & 65535) / 32768.f);
         const float exponent = float(params >> 24);
-        unsigned repeat_axes = 0;
-        for (const auto &ref : m.textures)
+        unsigned repeat_axes = 0, reflection_axes = 0, reflection_gain = 0;
+        for (const auto &ref : m.textures) {
+            const auto sampler = Word(bytes, ref.source.offset);
             if (ref.roleBit == 1)
-                repeat_axes = (Word(bytes, ref.source.offset) >> 24) & 3;
+                repeat_axes = (sampler >> 24) & 3;
+            if (ref.roleBit == 2) {
+                // 7E274 reads a signed weight in units of 1/128. 8D8B8
+                // clamps it and truncates to the GE fixed blend factor.
+                const int amount = int(int16_t(sampler & 0xffff));
+                reflection_gain = unsigned((std::clamp)(amount,0,128)) * 255 / 128;
+                reflection_axes = (sampler >> 24) & 3;
+            }
+        }
         // 7E0E4 copies DVS +0x10. The GE material command at 8DAF4 uses RGB only.
         const auto emission = Word(bytes, m.source.offset + 16) & 0x00ffffffu;
-        actor.materials.push_back({rgb, exponent ? exponent : 10.f, repeat_axes, emission});
+        actor.materials.push_back({rgb, exponent ? exponent : 10.f, repeat_axes, emission,
+                                   reflection_axes, reflection_gain});
     }
     for (const auto &n : actor.model.nodes) {
         Pose p;
@@ -662,8 +696,10 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
     std::vector<float> opacity(pose.size());
     auto world = WorldMatrices(actor, pose, root, &opacity);
     auto* shadows = lights ? lights->shadows : nullptr;
+    auto* history = lights ? lights->history : nullptr;
     const auto* mask = shadows ? shadows->mask() : nullptr;
     std::vector<GameVector4> points;
+    std::vector<PokepiVertex> reflections;
     for (size_t i = 0; i < pose.size(); ++i) {
         const auto &n = actor.model.nodes[i];
         const auto &g = n.geometry;
@@ -673,6 +709,7 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
         const bool casting = shadows && !mask && !glyphs && !g.secondaryTriangleRecords.empty();
         if (casting) points.resize(g.vertexCount);
         const PokepiTexture *texture = nullptr;
+        const PokepiTexture *environment = nullptr;
         bool two_sided = false;
         unsigned repeat_axes = 0;
         if (pose[i].material >= 0) {
@@ -684,9 +721,12 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
             if (glyphs) {
                 texture = &glyphs->at(i);
             } else {
-                for (const auto &ref : m.textures)
+                for (const auto &ref : m.textures) {
                     if (ref.roleBit == 1)
                         texture = &textures.at(Upper(ref.name));
+                    if (ref.roleBit == 2 && actor.materials.at(pose[i].material).reflection_gain)
+                        environment = &textures.at(Upper(ref.name));
+                }
             }
         }
         GameMatrix rigid = world[i];
@@ -701,6 +741,7 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
             palette.push_back(ModelMultiply(world.at(bone), actor.inverse.at(bone)));
         }
         std::vector<PokepiVertex> vertices(g.vertexCount);
+        if (environment) reflections.assign(g.vertexCount,{});
         for (size_t j = 0; j < vertices.size(); ++j) {
             auto p = g.positions.at(j);
             const auto transform = [&](const GameVector4 &vec) {
@@ -726,19 +767,36 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
             }
             if (glyphs) v.color = (v.color & 0xff000000u) | diffuse_rgb;
             if (opacity[i] < 1.f) v.color = (v.color & 0xffffffu) | uint32_t((v.color >> 24) * opacity[i]) << 24;
-            if (lights && !g.normals.empty() && pose[i].material >= 0) {
+            if ((lights || environment) && !g.normals.empty() && pose[i].material >= 0) {
                 const auto &normal = g.normals.at(j);
                 const auto &material = actor.materials.at(pose[i].material);
-                lights->Shade(
-                    v, pos, transform({float(normal[0]), float(normal[1]), float(normal[2]), 0}),
-                    material, glyphs ? emission : material.emission);
+                const auto direction=transform({float(normal[0]),float(normal[1]),float(normal[2]),0});
+                if (lights) lights->Shade(v,pos,direction,material,glyphs ? emission : material.emission);
+                if (environment) {
+                    // GE environment map mode uses the transformed normal,
+                    // independently of the first texture and its UV animation.
+                    const auto n=Unit({direction[0],direction[1],direction[2]});
+                    auto& r=reflections[j];
+                    r.clip=v.clip;
+                    r.u=(1+n[0])*.5f;
+                    r.v=(1+n[2])*.5f;
+                    if (lights) lights->Reflection(r,pos,n,material);
+                }
             }
         }
         if (casting && !shadows->Cast(g,points,camera)) return false;
         for (const auto &face : actor.faces[i]) {
             if (!DrawPokepiTriangle({{vertices.at(face[0]), vertices.at(face[1]), vertices.at(face[2])}},
-                                    texture, repeat_axes, two_sided, vram, offset, mask))
+                                    texture, repeat_axes, two_sided, vram, offset, mask,history))
                 return false;
+        }
+        if (environment) {
+            if (g.normals.empty()) return false;
+            const auto &material=actor.materials.at(pose[i].material);
+            for (const auto &face : actor.faces[i])
+                if (!DrawPokepiReflection({{reflections.at(face[0]),reflections.at(face[1]),reflections.at(face[2])}},
+                                          *environment,material.reflection_axes,material.reflection_gain,
+                                          two_sided,vram,offset,mask,history)) return false;
         }
     }
     return true;
@@ -1227,7 +1285,7 @@ bool RoomMesh::DrawBackground(const std::vector<std::pair<unsigned,uint32_t>>& a
     const bool default_fp = false;
 #endif
     const auto root = ModelIdentity();
-    if (!default_fp || !data_ || lights.shadows || (offset!=0 && offset!=4*pixels) || vram.size()<10*pixels)
+    if (!default_fp || !data_ || lights.shadows || lights.history || (offset!=0 && offset!=4*pixels) || vram.size()<10*pixels)
         return Draw(active,root,camera,vram,offset,&lights);
     if (!cache) {
         try { cache = std::make_shared<BackgroundCache>(); }

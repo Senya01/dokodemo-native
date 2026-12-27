@@ -271,7 +271,7 @@ int CheckGiftCatalogue(const std::filesystem::path& game) {
             "6d9ac46a4bbaa515645775582e73be587bdb9fff405eb0408441053e4febc912",
             "Gift masks or placement records changed");
     Require(dokodemo::core::hex_digest(models.digest())==
-            "6bc70797e858d7ee5d8c46c3c7b0dd5fdc33a6c9643e6ff47c29b8972e74fb6f",
+            "ee406156676839762f8c2095e563fbbacdd581ba8387d805e4845f47b3287d9d",
             "Gift models or BOOT motion order changed");
     Require(items==170 && placements==201 && motions==32 && restored==201 && stored==201 &&
             hidden==19 && visible==201,"Incomplete room gift placement coverage");

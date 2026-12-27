@@ -12,6 +12,7 @@ namespace dokodemo::gameplay {
 std::array<float,3> SampleRoomCurve(const model::DakSection& track,std::uint32_t time);
 
 struct PokepiTexture;
+struct RoomBlendHistory;
 class RoomShadows;
 struct RoomLight {
     std::array<float, 3> position{}, color{};
@@ -25,6 +26,7 @@ struct RoomLighting {
     std::array<float, 3> ambient{};
     std::vector<RoomLight> points;
     RoomShadows* shadows = nullptr;
+    RoomBlendHistory* history = nullptr;
 };
 
 struct RoomPoseBlend {

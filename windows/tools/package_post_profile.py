@@ -23,8 +23,10 @@ def mesh_blob(archive, model_path, motion_paths, texture_directory):
     blob(model)
     for path in motion_paths:
         blob(read(path))
+    # Each model owns its GIM directory. Two environment maps can share
+    # a filename across models and still have different pixels.
     names = sorted({t["name"].upper() for m in parse_dvs(model)["materials"]
-                    for t in m["textures"] if t["role_bit"] == 1})
+                    for t in m["textures"] if t["role_bit"] in (1, 2)})
     data.extend(struct.pack("<I", len(names)))
     for name in names:
         texture = decode_gim(read(texture_directory.rstrip("/") + "/" + name + ".GIM"))[0]

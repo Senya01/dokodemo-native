@@ -909,3 +909,17 @@ the two-sided switch. The first failing control used item 77.
 `game-room-culling` checks both orientations of five double-sided and
 four single-sided surfaces. It checks which triangles actually reach the
 depth buffer as well as which colours appear on screen.
+
+## Environment maps on room models
+
+Room packaging retains the second texture in its own model archive. The
+renderer uses the transformed normal for the second texture coordinates.
+The pass has its own address modes and fixed blend weight. It adds the
+reflection to the first colour and clamps each channel. Its shading uses
+the viewer direction of the native room renderer.
+
+`game-room-reflections` checks six views with 384 samples on two gifts and
+the room. It covers rotation, filtering, repeat and clamp, and addition on
+a lit surface. The 840 scene comparisons independently reconstruct colour
+and depth from the accepted fragments on three different backgrounds.
+These tests do not establish pixel parity with PSP lighting.

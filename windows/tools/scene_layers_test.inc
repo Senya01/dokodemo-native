@@ -18,6 +18,27 @@ uint8_t Tint(unsigned p,unsigned c) {
 struct Stats {
     unsigned geometry=0,solid=0,partial=0,empty=0,far_plane=0;
 };
+
+// A fixed-weight reflection can saturate a colour channel. A linear
+// interpolation between black and white cannot predict that channel.
+// Replay the admitted fragments with integer arithmetic instead. The same
+// history must account for all three background colours and the depth page.
+void Replay(const RoomBlendHistory& history, Memory& expected, unsigned page) {
+    for (const auto& fragment : history.fragments) {
+        const auto p=fragment.pixel;
+        Require(p<pitch*height && p%pitch<480 && fragment.depth>=Depth(expected,p),
+                "A fragment crossed the nearer layer");
+        const auto alpha=fragment.rgba>>24;
+        for(unsigned c=0;c<3;++c) {
+            auto& channel=expected[page+4*p+c];
+            const int src=(fragment.rgba>>(8*c))&255;
+            const int blended=fragment.addition ? 255*channel+src*fragment.addition :
+                                                    255*channel+(src-channel)*int(alpha);
+            channel=uint8_t(std::min(255,(blended+127)/255));
+        }
+        if (fragment.write_depth) SetDepth(expected,p,fragment.depth);
+    }
+}
 template<class Background>
 void Inspect(const ColdRoomActor& actor,const RoomLighting& light,unsigned place,unsigned season,unsigned period,
              unsigned resource,const Background& background) {
@@ -30,9 +51,12 @@ void Inspect(const ColdRoomActor& actor,const RoomLighting& light,unsigned place
     std::fill(scene.begin()+2*surface,scene.end(),0);
     for(unsigned p=0;p<pitch*height;++p)
         for(unsigned c=0;c<3;++c) scene[page+4*p+c]=Tint(p,c);
-    auto draw=[&](Memory& v) {
-        Require(background(camera,v,page,light),"Background draw failed");
-        Require(actor.Draw(camera,v,page,&light),"Companion draw failed");
+    RoomBlendHistory history;
+    auto draw=[&](Memory& v, RoomBlendHistory* trace=nullptr) {
+        auto rig=light;
+        rig.history=trace;
+        Require(background(camera,v,page,rig),"Background draw failed");
+        Require(actor.Draw(camera,v,page,&rig),"Companion draw failed");
         const auto start=v.begin()+(surface-page);
         Require(std::all_of(start,start+surface,[](uint8_t b){return b==0xa7;}),
                 "Scene touched the other colour buffer");
@@ -43,11 +67,17 @@ void Inspect(const ColdRoomActor& actor,const RoomLighting& light,unsigned place
             for(unsigned c=0;c<3;++c) Require(v[page+4*p+c]==Tint(p,c),"Colour in row padding");
         }
     };
-    draw(scene);
+    auto initial=scene;
+    draw(scene,&history);
+    Replay(history,initial,page);
+    Require(initial==scene,"Incorrect blend or depth in the first draw");
+    std::vector<unsigned> front(pitch*height);
+    for(const auto& hit:history.fragments) front[hit.pixel]=std::max(front[hit.pixel],unsigned(hit.depth));
+    history.fragments.clear();
     Memory dark=scene,white=scene,pattern=scene,shield=scene;
     for(unsigned p=0;p<pitch*height;++p) {
         if(p%pitch>=480) continue;
-        const auto depth=Depth(scene,p);
+        const auto depth=front[p];
         Require(depth<65535,"No space in front of this sample");
         SetDepth(shield,p,depth+1);
         for(unsigned c=0;c<3;++c) {
@@ -60,9 +90,17 @@ void Inspect(const ColdRoomActor& actor,const RoomLighting& light,unsigned place
     const auto guard=shield;
     draw(shield);
     Require(guard==shield,"A farther triangle changed an occluder");
+    auto black_ref=dark,white_ref=white,tint_ref=pattern;
     draw(dark);
     draw(white);
-    draw(pattern);
+    draw(pattern,&history);
+    Replay(history,black_ref,page);
+    Replay(history,white_ref,page);
+    Replay(history,tint_ref,page);
+    Require(black_ref==dark && white_ref==white && tint_ref==pattern,
+            "The same fragments did not reproduce all three backgrounds");
+    std::vector<bool> additive(pitch*height);
+    for(const auto& hit:history.fragments) if(hit.addition) additive[hit.pixel]=true;
     Stats stats;
     for(unsigned p=0;p<pitch*height;++p) {
         if(p%pitch>=480) continue;
@@ -92,7 +130,7 @@ void Inspect(const ColdRoomActor& actor,const RoomLighting& light,unsigned place
             Require(lo<=value && value<=hi && lo<=scene[offset] && scene[offset]<=hi && hi-lo<255,
                     "Unexpected transmission through a material");
             const auto expected=lo+(int(tint)*(hi-lo)+127)/255;
-            Require(std::abs(int(value)-expected)<=2,"Nonlinear surface blend");
+            if(!additive[p]) Require(std::abs(int(value)-expected)<=2,"Nonlinear surface blend");
             partial|=hi!=lo;
         }
         if(empty) continue;

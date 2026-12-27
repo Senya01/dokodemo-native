@@ -157,10 +157,10 @@ uint32_t Shade(const std::array<Screen, 3> &p, float a, float b, float c, float 
 #endif
 }
 } // namespace
-template<bool relight>
+template<bool relight, bool reflection = false>
 static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const PokepiTexture *texture,
                            unsigned repeat_axes, bool two_sided, std::vector<uint8_t> &vram, size_t offset,
-                           const RoomShadowMask* mask) {
+                           const RoomShadowMask* mask, RoomBlendHistory* history, unsigned gain = 0) {
     constexpr size_t surface = 512u * 272u * 4u;
     if (offset > surface || vram.size() < surface * 2 + surface / 2)
         return false;
@@ -317,8 +317,8 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
                 std::memcpy(&previous, zp, sizeof(previous));
                 // Rejected fragments never sample textures. A fully transparent
                 // foreground still leaves the depth surface untouched.
-                if constexpr (relight) {
-                    if (depth != previous || !previous) return;
+                if constexpr (relight || reflection) {
+                    if (depth != previous || (relight && !previous)) return;
                 } else if (depth < previous) return;
                 const auto denominator = a * p[0].invw + b * p[1].invw + c * p[2].invw;
                 if (denominator <= 0) return;
@@ -327,18 +327,31 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
                     auto u = (a * p[0].u + b * p[1].u + c * p[2].u) / denominator;
                     auto v = (a * p[0].v + b * p[1].v + c * p[2].v) / denominator;
                     texel = Sample(*texture, repeat_axes, u, v);
-                    // Modulation can only reduce alpha and gloss has no alpha.
-                    if constexpr (relight) {
-                        if ((texel >> 24) != 255) return;
-                    } else if (!(texel >> 24)) return;
+                    if constexpr (!reflection) {
+                        if constexpr (relight) {
+                            if ((texel >> 24) != 255) return;
+                        } else if (!(texel >> 24)) return;
+                    }
                 }
                 const auto color = untinted ? texel : Shade(p, a, b, c, denominator, texel, has_gloss);
+                if constexpr (reflection) {
+                    if (history) history->fragments.push_back({uint32_t(pixel),color,depth,uint8_t(gain),false});
+                    // GE DF0000AA adds the fixed-weight reflection to the
+                    // previous colour. The base pass owns depth and alpha.
+                    auto *dst = vram.data() + offset + 4 * pixel;
+                    for (unsigned j = 0; j < 3; ++j) {
+                        const unsigned source = (color >> (8 * j)) & 255;
+                        dst[j] = uint8_t((std::min)(255u, dst[j] + (source * gain + 127) / 255));
+                    }
+                    return;
+                }
                 const unsigned alpha = color >> 24;
                 // A blended fragment has already been composited with the
                 // background. Never blend that result with itself.
                 if constexpr (relight)
                     if (alpha != 255) return;
                 if (alpha) {
+                    if (history) history->fragments.push_back({uint32_t(pixel),color,depth,0,!relight});
                     auto *dst = vram.data() + offset + 4 * pixel;
                     // Keep the destination alpha for both opaque and blended fragments.
                     if (alpha == 255) {
@@ -401,9 +414,18 @@ static bool RasterTriangle(const std::array<PokepiVertex, 3> &vertices, const Po
 }
 bool DrawPokepiTriangle(const std::array<PokepiVertex, 3> &vertices, const PokepiTexture *texture,
                         unsigned repeat_axes, bool two_sided, std::vector<uint8_t> &vram, size_t offset,
-                        const RoomShadowMask* mask) {
-    if (!mask) return RasterTriangle<false>(vertices,texture,repeat_axes,two_sided,vram,offset,nullptr);
+                        const RoomShadowMask* mask,RoomBlendHistory* history) {
+    if (!mask) return RasterTriangle<false>(vertices,texture,repeat_axes,two_sided,vram,offset,nullptr,history);
     if (mask->stencil.size() < 512*272) return false;
-    return RasterTriangle<true>(vertices,texture,repeat_axes,two_sided,vram,offset,mask);
+    return RasterTriangle<true>(vertices,texture,repeat_axes,two_sided,vram,offset,mask,history);
+}
+bool DrawPokepiReflection(const std::array<PokepiVertex, 3> &vertices, const PokepiTexture &texture,
+                          unsigned repeat_axes, unsigned gain, bool two_sided,
+                          std::vector<uint8_t> &vram, size_t offset, const RoomShadowMask* mask,RoomBlendHistory* history) {
+    if (gain > 255) return false;
+    if (!gain) return true;
+    if (!mask) return RasterTriangle<false,true>(vertices,&texture,repeat_axes,two_sided,vram,offset,nullptr,history,gain);
+    if (mask->stencil.size() < 512*272) return false;
+    return RasterTriangle<true,true>(vertices,&texture,repeat_axes,two_sided,vram,offset,mask,history,gain);
 }
 } // namespace dokodemo::gameplay

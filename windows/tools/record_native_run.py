@@ -1783,6 +1783,10 @@ def measurements(name, output):
         rows = [line for line in output.splitlines() if line.startswith("DVS culling ")]
         require(rows == ["DVS culling double-sided=5 controls=4 views=18"], "Missing face orientations")
         return {"double_sided": 5, "controls": 4, "views": 18}
+    if name == "game-room-reflections":
+        rows = [line for line in output.splitlines() if line.startswith("DVS reflections ")]
+        require(rows == ["DVS reflections models=3 views=6 pixels=384"], "Incomplete environment-map samples")
+        return {"models": 3, "views": 6, "pixels": 384}
     if name == "game-gift-catalogue":
         rows = [line for line in output.splitlines() if line.startswith("Gift catalogue ")]
         require(rows == ["Gift catalogue items=170 placements=201 clips=32 restored=201 stored=201 "
