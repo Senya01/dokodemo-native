@@ -229,8 +229,8 @@ dialog #close {display:block}
 @media (max-width:980px) {#rotation-grid {grid-template-columns:3fr 7fr}}
 @media (max-width:515px) {#rotation-grid {grid-template-columns:1fr}}
 @media (forced-colors:active) {#rotation-grid button {border:1px solid ButtonText}}
-:is(#visits,#cards,#presents,#letters,#invites) {container:visits / inline-size}
-:is(#visit-body,#card-body,#present-body,#letter-body,#invite-body) {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
+:is(#visits,#cards,#presents,#letters,#invites,#recall) {container:visits / inline-size}
+:is(#visit-body,#card-body,#present-body,#letter-body,#invite-body,#recall-body) {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
 .visit-table {table-layout:fixed;border-spacing:3px;border-collapse:separate;width:100%;margin:0}
 .visit-table td,.visit-table th {padding:0;text-align:center;border:0}
 .visit-table th {font-size:13px;font-weight:600;white-space:nowrap;color:var(--muted)}
@@ -254,14 +254,14 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info) a {overflow-wrap:anywhere}
-:is(#visits,#cards,#presents,#letters,#invites) .description {margin:9px 0}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info) a {overflow-wrap:anywhere}
+:is(#visits,#cards,#presents,#letters,#invites,#recall) .description {margin:9px 0}
 :is(#present-body,#letter-body,#invite-body) {grid-template-columns:repeat(2,minmax(0,1fr))}
 :is(#present-body,#letter-body,#invite-body) caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
-:is(#present-body,#letter-body,#invite-body) .visit-table th[scope=row] {text-align:left;color:var(--muted);font-weight:500}
-:is(#present-body,#letter-body,#invite-body) .visit-table thead th:nth-child(2) {width:64px;text-align:left}
+:is(#present-body,#letter-body,#invite-body,#recall-body) .visit-table th[scope=row] {text-align:left;color:var(--muted);font-weight:500}
+:is(#present-body,#letter-body,#invite-body,#recall-body) .visit-table thead th:nth-child(2) {width:64px;text-align:left}
 #present-body .visit-table button[data-kind=discard] {background:#f2c66b}
 #letter-cold [data-kind=second] {background:#f2c66b}
 #letter-live [data-kind=first] {background:var(--blue)}
@@ -270,16 +270,17 @@ dialog #close {display:block}
 #invite-again [data-kind=accept] {background:var(--blue)}
 #invite-again [data-kind=decline] {background:#ce99ec}
 #invite-body .visit-table thead th {white-space:normal;overflow-wrap:anywhere}
+#recall-body #recall-info {grid-column:auto}
 @container visits (min-width:869px) and (max-width:950px) {
   #letter-body .visit-table thead th {font-size:12px}
 }
-:is(#present-body,#letter-body,#invite-body) .visit-table tbody+tbody tr:first-child > * {padding-top:4px}
+:is(#present-body,#letter-body,#invite-body,#recall-body) .visit-table tbody+tbody tr:first-child > * {padding-top:4px}
 @container visits (max-width:544px) {
-  :is(#present-body,#letter-body,#invite-body) .visit-table thead th:nth-child(2) {width:50px}
-  #letter-body .visit-table thead th:nth-child(n+3) {writing-mode:vertical-rl;transform:rotate(180deg);height:57px}
+  :is(#present-body,#letter-body,#invite-body,#recall-body) .visit-table thead th:nth-child(2) {width:50px}
+  :is(#letter-body,#recall-body) .visit-table thead th:nth-child(n+3) {writing-mode:vertical-rl;transform:rotate(180deg);height:57px}
 }
 @container visits (max-width:868px) {
-  :is(#visit-body,#card-body,#present-body,#letter-body,#invite-body) {grid-template-columns:minmax(0,1fr);gap:14px}
+  :is(#visit-body,#card-body,#present-body,#letter-body,#invite-body,#recall-body) {grid-template-columns:minmax(0,1fr);gap:14px}
 }
 @container visits (max-width:544px) {
   .visit-table {border-spacing:2px}
@@ -408,6 +409,7 @@ dialog #close {display:block}
     <a id="rotation-link" href="#rotation" hidden>Music</a>
     <a id="visits-link" href="#visits" hidden>Guests</a>
     <a id="invites-link" href="#invites" hidden>Invitations</a>
+    <a id="recall-link" href="#recall" hidden>Reminders</a>
     <a id="cards-link" href="#cards" hidden>Cards</a>
     <a id="presents-link" href="#presents" hidden>First gifts</a>
     <a id="letters-link" href="#letters" hidden>Letters</a>
@@ -537,6 +539,20 @@ dialog #close {display:block}
     <div id="invite-info">
       <div role="status"><strong id="invite-title"></strong><p id="invite-result"></p><p id="invite-note"></p></div>
       <div class="question-actions"><a id="invite-test">Test details</a><a id="invite-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="recall" aria-labelledby="recall-heading" hidden>
+  <div class="header-line"><h2 id="recall-heading">Remembered answers</h2><span id="recall-total" class="muted"></span></div>
+  <p class="description" id="recall-help">Does the guest have a partner? Each column is a previous answer. Choose a tile to see what the card remembers after the player hears it again.</p>
+  <div id="recall-body">
+    <table class="visit-table" id="recall-grid" aria-describedby="recall-help">
+      <thead><tr><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Yes</th><th scope="col">No</th><th scope="col">Looking</th><th scope="col">Name</th></tr></thead>
+    </table>
+    <div id="recall-info">
+      <div role="status"><strong id="recall-title"></strong><p id="recall-result"></p><p id="recall-note"></p></div>
+      <div class="question-actions"><a id="recall-test">Test details</a><a id="recall-code" target="_blank" rel="noreferrer">Test source</a></div>
     </div>
   </div>
 </section>
@@ -1537,6 +1553,35 @@ dialog #close {display:block}
       },subjects.length);
   }
   guestInvitations();
+  function rememberedAnswers() {
+    if(!fresh || !run) return;
+    const replies=["Has a partner","No partner","Looking for a partner","Names the partner"];
+    const visits=["Toro","Robo","Usagi","Inu","Kaeru"].map(actor=>{
+      const key="game-"+actor.toLowerCase()+"-guest-topics";
+      const test=run.tests[key], obs=test?.observations;
+      if(test?.state!=="passed" || obs?.guest_memory_replies!==replies.length || obs.guest_memory_lines!==24 ||
+         obs.guest_memory_dismiss!==4 || obs.guest_memory_ask!==4 || obs.guest_memory_pending!==4) return;
+      return {actor,key};
+    });
+    if(!visits.every(Boolean)) return;
+    $("#recall").hidden=$("#recall-link").hidden=false;
+    $("#recall-total").textContent="20 reminders dismissed · 20 asked again";
+    $("#recall-code").href=source+"tools/room_guest_topic_test.inc";
+    visitPairs([$("#recall-grid")],visits,["Done","Again"],
+      ({actor},mode,repeat,i)=>({
+        text:repeat?"↻":"✓",kind:repeat?"kept":"clear",
+        label:actor+" · "+replies[i]+" · "+(repeat?"Ask again":"Dismiss")
+      }),
+      ({actor,key},item,mode,repeat)=>{
+        $("#recall-title").textContent=item.label;
+        $("#recall-test").href="#"+testId(key);
+        $("#recall-result").textContent=actor+" reported the opinion from the guest first. The next three lines included the saved relationship answer.";
+        $("#recall-note").textContent=repeat?
+          "After restoring the card, one new request remained for the same guest. Both earlier answers had cleared.":
+          "Both earlier answers had cleared. After restoring the card, no request remained for this guest.";
+      },replies.length);
+  }
+  rememberedAnswers();
   const vocabulary=["Starting words","Categories","Paired words","Traits","Preferences","Traits + preferences","Word roles"];
   function retryTotals(state) {
     const prefixes=["","after_lessons_","subtype_","traits_","ratings_","rated_traits_","roles_"];
@@ -2534,13 +2579,14 @@ dialog #close {display:block}
     $("#presents").hidden=$("#presents-link").hidden || only.checked || !!query;
     $("#letters").hidden=$("#letters-link").hidden || only.checked || !!query;
     $("#invites").hidden=$("#invites-link").hidden || only.checked || !!query;
+    $("#recall").hidden=$("#recall-link").hidden || only.checked || !!query;
     $("#topics").hidden=$("#topic-link").hidden || only.checked || !!query;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
     $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#presents):not(#letters):not(#invites):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

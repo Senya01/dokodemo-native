@@ -3107,3 +3107,7 @@ Give a local guest two real questions on separate visits. Identify the guest thr
 ## Verifying repeated guest questions
 
 Require eight ordered reminders per actor between topics two and three in the indexed trace. Each shows three lines and ends with a restored card. Four choices clear both old questions and four retain one new request. Reject missing, repeated, misattributed and reordered results as well as a mismatched pending count. Older reports without these fields retain their original scope.
+
+## Following a remembered answer
+
+Choose an actor, the relationship answer on the card and the next action. The Reminders grid shows whether the local guest card cleared or retained one request after the other report played. Keyboard selection links each outcome to its guest test. The grid appears only when all five actors have complete records from the current revision.
