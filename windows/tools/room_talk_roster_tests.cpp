@@ -225,6 +225,7 @@ struct TopicProbe {
     struct Draw {
         unsigned bound,value,used{};
         talk_sweep::Kind kind=talk_sweep::Kind::draw;
+        std::optional<unsigned> second;
     };
     std::map<unsigned,Draw> draws;
     std::vector<std::string> entries;
@@ -238,9 +239,10 @@ struct TopicProbe {
         if(target==draws.end()) return;
         auto& draw=target->second;
         Check(pause.kind==draw.kind && draw.bound==bound &&
-              draw.value<bound && !draw.used,"Unexpected profile question draw");
+              (!draw.used || (draw.used==1 && draw.second)),"Unexpected profile question draw");
+        value=draw.used?*draw.second:draw.value;
+        Check(value<bound,"Profile question draw exceeds the range");
         ++draw.used;
-        value=draw.value;
     }
 
     void Expect(unsigned pc,const std::string& phrase) const {
@@ -1305,6 +1307,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckKaeruNeighborhood(base,base_actor,font,seen);
             CheckKaeruPlaces(base,base_actor,font,seen);
         }
+        if(species==3) CheckInuReplies(base,base_actor,font,seen);
         CheckInvitations(base,base_actor,font,species,seen);
         return roster_sweep::WriteCommands(seen,species,Route::invite);
     }

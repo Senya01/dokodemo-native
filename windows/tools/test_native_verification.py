@@ -3930,7 +3930,12 @@ class DialogueTests(unittest.TestCase):
                         years = 2026-year-int(day > 19)
                         suffix = "1 answers 5 refused 1 returned 3" if years < 10 else "6 answers 25 refused 1 returned 13"
                         ages.append(f"Inu birthday {year}-11-{day} age {years} guesses {suffix}")
-                log = "\n".join([*ages, log])
+                pairs = "Inu paired topics 6 reactions 3 closings 12 entries 414 answers 1710 returned 207"
+                log = "\n".join([*ages, pairs, log])
+                expected.update(paired_topics=6, paired_closings=12, paired_entries=414,
+                                paired_answers=1710, paired_returns=207)
+                self.reject_changes(name, log, (pairs, ""), ("entries 414", "entries 207"),
+                                    ("closings 12", "closings 11"))
                 expected.update(age_profiles=12, age_guesses=67, age_answers=280, age_refusals=12, age_returns=146)
                 self.reject_changes(name, log, (ages[0], ages[1]), ("age 19", "age 20"), ("age 100", "age 0"),
                                     ("guesses 6", "guesses 5"), ("refused 1 returned 3", "refused 0 returned 2"))

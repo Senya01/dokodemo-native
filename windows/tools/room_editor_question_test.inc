@@ -1,3 +1,75 @@
+// An accepted second offer opens a new editor. Check the first and
+// second words separately, even if they share the same line of dialogue.
+void CheckInuReplies(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                     const recovered::PackageView& font,ObservedProgram& seen) {
+    const std::string first="\x82\xdd\x82\xb3",second="\x82\xca\x82\xcc";
+    struct Topic {
+        unsigned rank,entry,first_site,second_site;
+        int category,detail,next_category,next_detail;
+        unsigned reactions;
+        bool thanks;
+        Answers widths;
+    };
+    const Topic topics[]{
+        {262,0x320d9,0x3219a,0x322b1,4096,2,1,514,1,true,{2,2,5,2,8,4,2,5}},     // Comic
+        {256,0x32f7c,0x330b9,0x330b9,64,6,128,2,0,true,{2,4,2,2,8,3,4,2,5}},   // Shop
+        {254,0x333bf,0x3346a,0x335ae,2048,20,1,514,0,true,{2,2,2,8,4,2,5,5}},   // Animation
+        {230,0x36f2e,0x36fa8,0x37068,2048,2,1,514,1,true,{3,2,5,2,8,4,2,5,5}},  // Film
+        {222,0x382d1,0x3837f,0x383f8,1024,4,1,18,1,false,{2,2,5,3,8,8,4,2,5,5}},// Song
+        {215,0x3914f,0x39357,0x39357,32768,2,1,18,2,true,{2,2,2,8,8,4,2,5}}      // Joke
+    };
+    Counts totals;
+    for(const auto& item:topics) {
+        const unsigned combinations=item.reactions==2?9:item.reactions?3:1;
+        for(unsigned draw=0;draw<combinations;++draw) for(unsigned ending=0;ending<(item.thanks?12u:1u);++ending) {
+            auto talk=base;
+            const auto trace=talk_sweep::Track(talk,true);
+            Paths path{Draws::zero,false,false};
+            path.quiz_choices=item.widths;
+            TopicProbe visit;
+            visit.entries={first,second};
+            if(item.reactions) visit.draws[0x98fb]={3,draw%3};
+            if(item.reactions==2) visit.draws.at(0x98fb).second=draw/3;
+            if(item.thanks) visit.draws[0x9fda]={12,ending};
+            auto after=std::make_unique<ReturnedVisit>();
+            RunPath(std::move(talk),actor,font,3,base.fallback_list().CandidateCount(),
+                    item.rank,item.entry,path,Answers(item.widths.size()),totals,nullptr,after.get(),&visit);
+            const auto& words=after->talk.vocabulary();
+            Check(after->talk.learned_word_serial()==2 && words.FindWritten(first)==163 &&
+                  words.FindWritten(second)==164 && words.FieldInt(163,7)==item.category &&
+                  words.FieldInt(163,8)==item.detail && words.FieldInt(164,7)==item.next_category &&
+                  words.FieldInt(164,8)==item.next_detail && !words.HasField(165,0),
+                  "Wrong Inu lesson pair");
+            const auto check=[&](unsigned site,const std::string& text,int row,unsigned field) {
+                visit.Expect(site,text);
+                const auto& fields=visit.operands.at(site);
+                Check(std::count_if(fields.begin(),fields.end(),[&](const auto& word) {
+                    return word.row==row && word.field==field;
+                })==1,"Inu used a different word");
+            };
+            check(item.first_site,first,163,1);
+            check(item.second_site,second,164,item.next_category==1?13:1);
+            unsigned response=0,closing=0;
+            for(const auto& op:trace->program) {
+                if(op.site==0x98fc) {
+                    Check(op.opcode==0x13 && op.arm==1+(response?draw/3:draw%3),"Wrong Inu reaction");
+                    ++response;
+                } else if(op.site==0x9fdb) {
+                    Check(op.opcode==0x13 && op.arm==1+ending,"Wrong Inu closing");
+                    ++closing;
+                }
+            }
+            Check(response==item.reactions && closing==unsigned(item.thanks) &&
+                  visit.messages.count(0xa1e2)==closing && visit.messages.count(0xa1f3)==closing &&
+                  visit.messages.count(0xa205)==closing,"Missing Inu reply");
+            RecordProgram(seen,*trace);
+        }
+    }
+    Check(totals.direct==207 && totals.accepted==1710,"Missing paired editor conversations");
+    std::cout<<"Inu paired topics 6 reactions 3 closings 12 entries 414 answers "<<totals.accepted
+             <<" returned "<<totals.direct<<std::endl;
+}
+
 // Busy and free time both open a lesson. Their follow-up references use
 // different word types from the one supplied during this conversation.
 void CheckToroFreeTime(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
