@@ -2847,3 +2847,7 @@ Run the question to the end of its candidate list with alternating replies. The 
 ## The three completed trait histories
 
 Require 118 distinct word and trait combinations across three independent histories. The topics receive 166 replies in all. Their 11,800 intervening draws occupy 11,682 contacts because some conversations select more than one subject. The counts exclude the subsequent retries.
+
+## The name in Kaeru’s childhood story
+
+A local introduction and a received card can have the same name. Only the received card qualifies. All three replies return from both openings, including after a dictionary restore and after deleting the card. The test uses two local profiles and makes no network connection.

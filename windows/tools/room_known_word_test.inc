@@ -312,4 +312,43 @@ void ExhaustTrait(const gameplay::RoomTalkState& original,const gameplay::ColdRo
     std::cout<<"Trait exhaustion rank "<<q.rank<<" bit "<<q.trait<<" words "<<answered.size()
              <<" answers "<<accepted<<" draws "<<intervals<<" contacts "<<gaps<<" retry 1\n";
 }
+
+// Kaeru 1D703 looks for a card received from a peer. A name from a
+// local introduction can occupy the same row without meeting CT49E3.
+void KaeruStory(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+                const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                ObservedProgram& seen) {
+    enum class Entry {none, local, received, restored, removed};
+    unsigned named=0, fallback=0;
+    for(auto source:{Entry::none,Entry::local,Entry::received,Entry::restored,Entry::removed}) {
+        const bool present=source==Entry::received || source==Entry::restored;
+        auto talk=source==Entry::none || source==Entry::local ? original : ReceivedCardFrom(original,dir,0);
+        auto& words=talk.vocabulary();
+        if(source==Entry::local)
+            Check(words.IntroduceVisitor("MINA",14140079)==601,"Wrong local visitor");
+        if(source==Entry::restored)
+            words=original.vocabulary().WithSaveTables(words.DictionarySaveTable(),words.QuestionSaveTable());
+        if(source==Entry::removed) Check(words.EraseFriendCard(1),"The test card was not removable");
+        Check(words.CountMatches(0x49e3)==unsigned(present) && words.MatchesPredicate(601,0x49e3)==present,
+              "Kaeru used the wrong friend filter");
+        for(unsigned answer=0;answer<3;++answer) {
+            TopicProbe visit;
+            timed_question::Visit(talk,actor,font,4,457,0x1d703,false,{answer},visit,seen);
+            Check(visit.messages.count(0x1d725)==unsigned(present) &&
+                  visit.messages.count(0x1d735)==unsigned(!present) && visit.messages.count(0x1d78e),
+                  "The card and fallback greetings did not converge");
+            if(present) {
+                const auto& names=visit.operands.at(0x1d725);
+                Check(names.size()==1 && names[0].row==601 && names[0].field==1 && names[0].local==0,
+                      "The opening did not name the card owner");
+                visit.Expect(0x1d725,"MINA");
+                ++named;
+            } else {
+                Check(visit.messages.at(0x1d735).find("MINA")==std::string::npos,"Stale name after card change");
+                ++fallback;
+            }
+        }
+    }
+    std::cout<<"Kaeru childhood named "<<named<<" fallback "<<fallback<<" restored 3 removed 3\n";
+}
 } // namespace known_word
