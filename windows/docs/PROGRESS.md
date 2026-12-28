@@ -2141,3 +2141,9 @@ Two player profiles each teach one person and answer nineteen property questions
 ## Toro remembers the direction of an action
 
 A lesson distinguishes doing something for someone from having it done for you. Two player profiles each teach the corresponding action and answer the nineteen property questions. Both directions pass their own filter and fail the opposite one. All eight combinations of profile and answers display the spelling from the same word in two prompts and both second-button labels, then return after the closing line.
+
+## Kaeru remembers two kinds of places
+
+Two lessons introduce distinct place names. An ordinary conversation classifies one as a city or a rural area. The resident then completes 99 other conversations, including one retry, to consume the 100 intervening draws before the same question can select the second place. Only this second lookup requests the other word. The history check counts writes from the previous cursor so it still works with a full ring.
+
+Three separate comparisons use the city and country spellings from the returned dictionary. Reversing both classifications swaps the names in all three. The intervening conversations establish the history interval. They do not earn coverage for a retried topic.

@@ -222,7 +222,10 @@ struct SuffixProbe {
 // Select only explicitly named random requests. Word lookups, actor
 // requests, follow-up questions and the return still go through RunPath.
 struct TopicProbe {
-    struct Draw { unsigned bound,value,used{}; };
+    struct Draw {
+        unsigned bound,value,used{};
+        talk_sweep::Kind kind=talk_sweep::Kind::draw;
+    };
     std::map<unsigned,Draw> draws;
     std::map<unsigned,std::string> messages;
     std::map<unsigned,std::vector<gameplay::RoomMessageWord>> operands;
@@ -233,7 +236,7 @@ struct TopicProbe {
         const auto target=draws.find(pause.resume);
         if(target==draws.end()) return;
         auto& draw=target->second;
-        Check(pause.kind==talk_sweep::Kind::draw && draw.bound==bound &&
+        Check(pause.kind==draw.kind && draw.bound==bound &&
               draw.value<bound && !draw.used,"Unexpected profile question draw");
         ++draw.used;
         value=draw.value;
@@ -250,6 +253,10 @@ struct ReturnedVisit {
     gameplay::RoomTalkState talk;
     gameplay::ColdRoomActor body;
 };
+unsigned HistoryCursor(const gameplay::RoomFallbackList& list) {
+    return (list.SaveTable().children.at(0).word>>14)&0x3fffu;
+}
+
 void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
              const recovered::PackageView& font,unsigned species,unsigned count,
              unsigned rank,unsigned selected,Paths& paths,Answers prefix,Counts& counts,
@@ -258,6 +265,9 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
     ++counts.runs;
     const auto visit_log=counts.catalog_outcomes.empty() ? nullptr : talk_sweep::Track(talk,true);
     unsigned message=0,lines=0,editors=0,action=0,previous_buttons=0;
+    // With a full ring the number of nonempty cells no longer measures
+    // attempts in this conversation. Count writes from the previous cursor.
+    const auto prior=paths.catalog ? 0u : HistoryCursor(talk.fallback_list());
     bool first_draw=!paths.catalog,answered=false;
     Answers played;
     SuffixProbe suffix(talk,species,selected);
@@ -394,12 +404,6 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
     } catch (const std::exception& failure) {
         outcome=failure.what();
     }
-    if(next) {
-        Check(paths.catalog && !visit && outcome=="returned",
-              "Catalog entry stopped before the next contact");
-        next->talk=std::move(talk);
-        next->body=std::move(actor);
-    }
     if (visit) {
         const unsigned mask=visit->progress_on_success;
         Check((outcome=="returned" || outcome=="original refusal") &&
@@ -409,14 +413,24 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
     unsigned attempts=1;
     if (!paths.catalog) {
         const auto history=talk.fallback_list().SaveTable();
-        const auto& entries=history.children.at(0).children;
-        attempts=unsigned(std::count_if(entries.begin(),entries.end(),[](const auto& cell){return cell.word!=0;}));
-        Check(attempts && (entries.front().word&0x0fffffffu)==selected,
+        const auto& ring=history.children.at(0);
+        const auto cursor=(ring.word>>14)&0x3fffu;
+        Check(ring.children.size()==100 && cursor<100 && prior<100,"Invalid conversation history");
+        attempts=(cursor+100-prior)%100;
+        Check(attempts && attempts<=3 && ring.children.at(prior).word==(0x70000000u|selected),
               "The actual fallback selector did not draw the expected source entry");
     } else if (outcome=="original refusal") {
+        Check(!next,"Catalog entry declined before the next contact");
         if(visit_log) counts.catalog_outcomes.at(rank)|=2u;
         ++counts.refused;
         return;
+    }
+    if(next) {
+        if(visit || outcome!="returned")
+            throw std::runtime_error("Entry "+std::to_string(selected)+
+                                     " stopped before the next contact: "+outcome);
+        next->talk=std::move(talk);
+        next->body=std::move(actor);
     }
     if (outcome=="returned" && attempts==1) {
         if(visit_log) {
@@ -818,6 +832,7 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
              <<" negative "<<declined<<" serial "<<serial<<std::endl;
 }
 
+#include "room_place_question_test.inc"
 #include "room_talk_revisit_test.inc"
 
 void WriteCalendar(const Counts& totals,const std::vector<unsigned>& entries,
@@ -1266,6 +1281,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             profile=prior;
         }
         if(species==1) CheckBulletins(base,base_actor,font,dir,seen);
+        if(species==4) CheckKaeruPlaces(base,base_actor,font,seen);
         CheckInvitations(base,base_actor,font,species,seen);
         return roster_sweep::WriteCommands(seen,species,Route::invite);
     }

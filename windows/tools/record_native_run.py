@@ -2624,6 +2624,15 @@ def dialogue_measurements(name, output):
                 extra = {"age_profiles": 12, "age_guesses": 67, "age_answers": 280,
                          "age_refusals": 12, "age_returns": 146}
             elif actor == 4:
+                for city, country in ((163, 164), (164, 163)):
+                    require(next(lines, "") == (
+                        "Trait lessons actor 4 subtypes 2 groups 1 positive 38 negative 0 serial 2"),
+                        f"Incomplete Kaeru place lessons in {name}")
+                    require(next(lines, "") == "Kaeru gap draws 100 returns 99 retries 1",
+                            f"Missing place question cooldown in {name}")
+                    require(next(lines, "") == (
+                        f"Kaeru places city {city} country {country} lesson answers 10 classifications 2 comparisons 3"),
+                        f"Missing city and country comparisons in {name}")
                 # The second invitation uses the first match's new move before
                 # the repeated name is rejected. Each pair owns one vocabulary.
                 for side, first, guard, count in (("win", 12, 1, 5), ("loss", 14, 0, 3)):
@@ -2633,7 +2642,9 @@ def dialogue_measurements(name, output):
                             f"repeated {again} row {163+again} reused {count*again} guard {guard*(1+again)} returned 1"),
                             f"Missing completed {side} match {1+again} in {name}")
                 extra = {"battle_matches": 4, "battle_answers": 54, "battle_editors": 6,
-                         "battle_duplicates": 2, "battle_reuses": 8}
+                         "battle_duplicates": 2, "battle_reuses": 8,
+                         "place_words": 4, "place_traits": 76, "place_draws": 200, "place_intervening": 198,
+                         "place_classifications": 4, "place_comparisons": 6}
             if actor in (0, 1):
                 extra.update(calendar_months=12, calendar_answers=keys*12, calendar_returns=visits*12)
             if actor == 0:

@@ -3892,7 +3892,16 @@ class DialogueTests(unittest.TestCase):
                     "Battle loss match 1 answers 14 editors 1 repeated 0 row 163 reused 0 guard 0 returned 1",
                     "Battle loss match 2 answers 15 editors 2 repeated 1 row 164 reused 3 guard 0 returned 1",
                 ]
-                log = "\n".join([*games, log])
+                traits = "Trait lessons actor 4 subtypes 2 groups 1 positive 38 negative 0 serial 2"
+                gap = "Kaeru gap draws 100 returns 99 retries 1"
+                places = ["Kaeru places city 163 country 164 lesson answers 10 classifications 2 comparisons 3",
+                          "Kaeru places city 164 country 163 lesson answers 10 classifications 2 comparisons 3"]
+                log = "\n".join([traits, gap, places[0], traits, gap, places[1], *games, log])
+                expected.update(place_words=4, place_traits=76, place_draws=200, place_intervening=198,
+                                place_classifications=4, place_comparisons=6)
+                self.reject_changes(name, log, (places[1], places[0]), ("positive 38", "positive 37"),
+                                    ("returns 99", "returns 100"), ("draws 100", "draws 99"),
+                                    ("country 164", "country 163"), ("comparisons 3", "comparisons 2"))
                 expected.update(battle_matches=4, battle_answers=54, battle_editors=6, battle_duplicates=2,
                                 battle_reuses=8)
                 self.reject_changes(name, log, (games[1], games[3]), ("reused 5", "reused 3"),
