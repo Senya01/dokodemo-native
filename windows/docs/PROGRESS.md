@@ -2767,3 +2767,7 @@ Each companion learns a word at home and another on a return visit. The first re
 ## The two words and their use counts
 
 Each test records the two selected row numbers and the scene where the character asked the question. The chosen row must gain exactly one use and the other row must remain unchanged. Reject a missing reading, a reversal or a correct row in the wrong scene.
+
+## The five destination selectors
+
+The script index checks both lookup procedures after normalizing the actor-specific table addresses. It also checks the active descriptor, output array and the four predicates independently. Only the data supplied for this installation is read.

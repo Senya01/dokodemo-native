@@ -1,6 +1,8 @@
 """Verify the public script index against the player's five full local KSC files."""
 import argparse
+import hashlib
 import mmap
+import struct
 from pathlib import Path
 
 from extract_bpar import BparArchive
@@ -38,6 +40,44 @@ def verify_layout(data):
             any(rows[i]["code_offset"] in targets or rows[i]["end"] != rows[i]["offset"] + 1 for i in padding)):
         raise ValueError("Expected unreferenced zero alignment after the final stop")
     return header, rows
+
+
+def verify_destination_lookup(data, header, rows, key):
+    """Check the shared 1113 collection rule and its 11B0 callers."""
+    # The five actors have different table slots. Preserve both the opcode
+    # and reuse of a slot when comparing the two procedure bodies.
+    start, stop = 0x1113, 0x123d
+    code = bytearray(data[HEADER_SIZE+start:HEADER_SIZE+stop])
+    slots = {}
+    for row in rows:
+        pc, op = row["code_offset"], row["opcode"]
+        if start <= pc < stop and op in (0x99, 0x95):
+            offset = pc-start+1
+            index = struct.unpack_from("<H", code, offset)[0]
+            role = slots.setdefault((op, index), len(slots))
+            struct.pack_into("<H", code, offset, role)
+    # 1113 tests descriptor[0] before reading descriptor[2], then copies
+    # field 10. Only an empty group continues to the usage and mark scans.
+    # 11B0 tries the combined mask first and retries with the primary mask.
+    if hashlib.sha256(code).hexdigest() != "9eb9b81411c77be7ed4d9a08b69af4d612da5babb789d157314b449069ccab1b":
+        raise ValueError(f"{key} changed its destination word selection")
+    location, related, words, result, low, marked, reset = slots
+    expected = {"NEKO": (0x243f, 0x3dd2), "ROBO": (0x2498, 0x3dd2), "USAGI": (0x2130, 0x3dd3),
+                "INU": (0x2012, 0x3dd3), "KAERU": (0x20b4, 0x3dd6)}
+    if (location[1], words[1]) != expected[key]:
+        raise ValueError(f"{key} changed its destination or dictionary")
+
+    def check(ref, values):
+        at = header.constant_start + 4*ref[1]
+        stored = struct.unpack_from(f"<{1+len(values)}I", data, at)
+        if ref[0] != 0x99 or stored != (0x90000000 | len(values), *values):
+            raise ValueError(f"{key} has a different word selection table at {ref[1]:x}")
+
+    check(location, (0,)*6)
+    check(result, (0,)*700)
+    for ref, terms in ((related, (10, 0, 0, 17, 6, 1)), (low, (4, 4, 5, 17, 6, 1)),
+                       (marked, (17, 6, 1)), (reset, (17, 0, 0))):
+        check(ref, tuple(0x20000000 | v for v in terms))
 
 
 def verify_menu_setup(data, bindings):
@@ -267,6 +307,7 @@ def main():
                 check_program(args.game, args.loaded, key, ACTORS.index(actor), data, header, rows)
             bindings = game_bindings(data)
             verify_menu_setup(data, bindings)
+            verify_destination_lookup(data, header, rows, key)
             verify_profile_reads(data, bindings)
             verify_card_participants(data, bindings, key)
             row = inventory(data)
