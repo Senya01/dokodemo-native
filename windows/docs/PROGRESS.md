@@ -3155,3 +3155,7 @@ The current run requires three separate outcomes per resident. The reader checks
 ## Word classes on a familiar outing
 
 Of 383 invitations for open destinations, 142 ask the player to choose between related word classes. The five familiar-trip tests select all 582 rows on these first category screens from separate copies of the pre-invitation state. The 440 class selections check the new dictionary entry, its subtype, travel and return. The 142 Back rows reopen the editor. Cancelling leaves the next word slot free. These counts include the 142 first answers already used by the title-length checks. Later questions take their first answer.
+
+## The first question at each destination
+
+For each of the five scripts, the familiar-trip test reads the two word filters for the actual destination, decodes the lesson dispatcher and finds its first question. It checks every multi-category reply in screen order against the original question address, category mask and row count. The check covers the first category menu. It does not enumerate every possible sequence of later answers.

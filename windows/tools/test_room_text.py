@@ -130,6 +130,101 @@ def partner_paths(actor, topics):
            f"alternate {alternate} depth {depth}").encode()
 
 
+def outing_prompts(name, script, code):
+    """Match the subtype switch to the first question in each of its handlers."""
+    from package_room_teaching_category import prompted_lesson_entries
+
+    family = prompted_lesson_entries(name, code, script)
+    starts = [i for i, op in enumerate(code) if op["opcode"] == 0x30] + [len(code)]
+    bodies = {code[i]["code_offset"]: code[i:end] for i, end in zip(starts, starts[1:])
+              if code[i]["code_offset"] in family}
+    # A switch record stores its first key after the opcode. The remaining
+    # keys occupy separate records at the start of their respective arms.
+    roots = [body for body in bodies.values()
+             if sum(op["opcode"] in (0x20, 0x21) and op["references"][0]["target"] in family
+                    for op in body) == len(family)-1]
+    if len(roots) != 1 or len(bodies) != 10:
+        raise ValueError(f"Unknown invitation category dispatcher for {name}")
+    menus, key = {}, None
+    for op in roots[0]:
+        if op["opcode"] in (0x13, -1):
+            start = op["offset"] + (op["opcode"] == 0x13)
+            key = int.from_bytes(script[start:start+4], "little")
+        elif op["opcode"] in (0x20, 0x21):
+            if key is None or key >> 28 != 2 or (key & 0x0fffffff) in menus:
+                raise ValueError(f"Repeated or missing invitation class in {name}")
+            target = op["references"][0]["target"]
+            intro = []
+            for item in bodies[target]:
+                if item["opcode"] == 0x48:
+                    intro.append(item["code_offset"])
+                if item["opcode"] == 0x8b and script[item["offset"]+1] == 0x21:
+                    size = script[item["offset"]+2]
+                    if len(intro) != 1 or not 2 <= size <= 19:
+                        raise ValueError(f"Unexpected word prompt in {name}")
+                    menus[key & 0x0fffffff] = (intro[0], size)
+                    break
+            key = None
+    if key != 0 or len(menus) != 9 or len(set(menus.values())) != 9:
+        raise ValueError(f"Incomplete invitation question table for {name}")
+    return menus
+
+
+def check_outing_lessons(data, actor, code, output):
+    """Check all choices of each multi-category invitation against this installation."""
+    from ksc_format import parse_header
+    from package_room_common_topic import OUTING_ACTORS, outing_rows, table
+
+    name, script = original_script(data, actor)
+    header = parse_header(script)
+    menus = outing_prompts(name, script, code)
+    roster = next(spec[6] for spec in OUTING_ACTORS if spec[0] == name)
+    rows = list(outing_rows(script, header, roster))
+    starts = f"Starting familiar actor {actor} descriptor ".encode()
+    log = iter(line for line in output.splitlines()
+               if line.startswith((b"Starting familiar ", b"Lesson route ")))
+    seen = set()
+    questions = choices = 0
+    for line in log:
+        if not line.startswith(starts):
+            raise ValueError("Unexpected category reply outside an invitation")
+        descriptor = int(line[len(starts):])
+        if not 0 < descriptor < len(rows) or descriptor in seen:
+            raise ValueError(f"Invalid invitation index for {name}")
+        seen.add(descriptor)
+        scene, primary, extra = rows[descriptor][:3]
+        if scene >> 28 != 2 or primary >> 16 != 0xb003 or (extra and extra >> 16 != 0xb003):
+            raise ValueError(f"Invalid invitation filters for {name} row {descriptor}")
+        _, groups = table(script, header.constant_start, primary & 65535)
+        _, terms = table(script, header.constant_start, groups[0] & 65535)
+        if len(terms) % 3:
+            raise ValueError(f"Truncated invitation filter for {name}")
+        mask = 0
+        for field, op, value in zip(terms[::3], terms[1::3], terms[2::3]):
+            if field == 0x20000007 and op in (0x20000000, 0x20000008):
+                mask = value & 0x0fffffff
+                break
+            if field == 0x20000009:
+                mask = 15
+                break
+        if not (mask & (mask-1)):
+            continue
+        if mask not in menus:
+            raise ValueError(f"Unknown invitation category {mask} for {name}")
+        intro, count = menus[mask]
+        questions += 1
+        for pick in range(count):
+            prefix = (f"Lesson route actor {actor} descriptor {descriptor} filter {primary & 65535} "
+                      f"extra {extra & 65535} scene {scene & 0x0fffffff} mask {mask} "
+                      f"intro {intro} count {count} pick {pick} editors ")
+            if not next(log, b"").startswith(prefix.encode("ascii")):
+                raise ValueError(f"Missing or misplaced {name} invitation reply {descriptor}/{pick}")
+            choices += 1
+    if len(seen) != (77, 76, 77, 76, 77)[actor]:
+        raise ValueError(f"Incomplete invitation roster for {name}")
+    print(f"Lesson catalog actor {actor} offers {len(seen)} prompts {questions} replies {choices}", flush=True)
+
+
 def original_questions(data: Path, actor: int, *, include_roster=False):
     """Count each ASK once, in the resident's own fallback entry order."""
     import struct
@@ -611,6 +706,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             if actor is not None:
                 _, code, entries = original_questions(data, actor, include_roster=True)
                 evidence = None
+                if profile == 28:
+                    check_outing_lessons(data, actor, code, result.stdout)
                 if profile == 32 or (actor, profile) == (2, 30):
                     from room_game_inventory import word_checks
                     checks = word_checks(code, actor, entries)
