@@ -2490,6 +2490,60 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_actor_command_endings_use_uninterrupted_control_flow(self):
+        from test_room_motion_source import normal_release
+        table = {20: [0x8030, 0x8001, 21, 0x8000], 21: [0x8020, 1, 0x8010, 4, 8, 0x8021, 0x8000],
+                 22: [0x8020, 0, 0x8010, 7, 0, 0x8021, 0x8000],
+                 23: [0x8043, 0x8001, 22, 0x8000], 24: [0x8001, 21], 25: [0x8001, 25]}
+        self.assertEqual("".join(normal_release(table, i) for i in range(20, 25)), "DDRDT")
+        with self.assertRaises(ValueError):
+            normal_release(table, 25)
+
+    def test_actor_admission_and_release_match_each_source_position(self):
+        from native_verification import ASC_ENTRIES, actor_command_summary
+        from record_native_run import command_measurements
+        plans, runs = [], []
+        for i in range(6):
+            row = list(("L"*(12 if i == 5 else 13)).ljust(ASC_ENTRIES, "."))
+            row[19:24] = "DRTNE"
+            if i == 5:
+                row[252:260] = "DDDRDDRR"
+            plan = "".join(row)
+            result = plan.translate(str.maketrans("ELN", "..D"))
+            plans.append(f"Command plan {i} states={plan}")
+            runs.append(f"Command run {i} steps=120 longest=50 states={result}")
+
+        source = command_measurements("\n".join(plans), False)
+        live = command_measurements("\n".join(runs), True)
+        source["commands"] = 77+6*4+8
+        tests = {
+            "game-motion-source": dict(programs=[], scripts=["test_room_motion_source.py"],
+                                       observations=source, state="passed"),
+            "game-actor-commands": dict(programs=["cold-room-actor-tests.exe"], scripts=[],
+                                        observations=live, state="passed"),
+        }
+        groups = actor_command_summary(tests)
+        self.assertEqual([x["requests"] for x in groups], [4]*5+[12])
+        self.assertEqual((groups[0]["empty"], groups[0]["unused"], groups[5]["loops"]), (1, 1, 4))
+        for target, key, value in ((source, "commands", 108), (live, "commands", 31), (live, "asc_grid_0_1", 0),
+                                   (source, "asc_grid_1_0", 0), (live, "asc_grid_3_80", 1 << 42),
+                                   (source, "asc_grid_0_79", 7), (source, "asc_grid_4_79", False),
+                                   (live, "asc_updates_2", 10), (live, "asc_longest_4", 20001),
+                                   (live, "asc_grid_1_0", 1), (live, "loops", 8)):
+            old = target[key]
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                target[key] = value
+                actor_command_summary(tests)
+            target[key] = old
+        # A swap preserves the total number of running loops and returns.
+        swapped = "\n".join(runs).replace("DRTD", "RDTD", 1)
+        tests["game-actor-commands"]["observations"] = command_measurements(swapped, True)
+        with self.assertRaises(ValueError):
+            actor_command_summary(tests)
+        for log in (runs[:-1], [runs[0], *runs], [runs[1], *runs[1:]], [runs[0][:-1], *runs[1:]]):
+            with self.assertRaises(ValueError):
+                command_measurements("\n".join(log), True)
+
     def test_motion_banks_distinguish_direct_calls_from_isolated_entries(self):
         log = """Motion bank 0 commands 89,90,263,264,510,540 isolated 1062,1063,1193,1263
 Motion bank 1 commands 89,90,263,264,510,540,902,903,1023,1024 isolated 1062,1063,1193,1202,1205,1263
@@ -2498,14 +2552,14 @@ Motion bank 3 commands 89,90,263,264 isolated 1062,1063,1263
 Motion bank 4 commands 89,90,263,264,902,903,1023,1024 isolated 1062,1063,1203,1205,1263
 Motion bank 5 commands 255,257,258 isolated 1264,1266,1267
 Motion inventory clips=990 commands=4315 direct=35 effects=24 files=1083 keys=25 textures=119"""
-        name = "game-motion-source"
-        result = measurements(name, log)
+        from record_native_run import motion_source_measurements as read
+        result = read(log)
         self.assertEqual((result["direct"], result["effects"], result["keys"]), (35, 24, 25))
         for before, after in (("bank 0", "bank 1"), ("255,257,258", "255,258,257"), ("1203", "1202"),
                               ("89,90", "89,1062"), ("bank 5", "bank 4"), ("25 textures", "24 textures"),
                               ("textures=119", "textures=118"), (log, log+"\n"+log)):
             with self.subTest(field=before), self.assertRaises(ValueError):
-                measurements(name, log.replace(before, after, 1))
+                read(log.replace(before, after, 1))
 
     def test_effect_index_skips_operands_and_stops_at_the_command_end(self):
         from test_room_motion_source import effect_commands

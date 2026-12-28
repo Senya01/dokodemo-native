@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
+    ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION,
     TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS
@@ -2846,6 +2847,32 @@ def topic_conditions(output):
                 retry_draws=paths-direct+4, declined_topics=paths-direct+5, returned_contacts=paths+2)
 
 
+def command_measurements(output, observed):
+    prefix = "Command run " if observed else "Command plan "
+    alphabet = ASC_EXECUTION if observed else ASC_ALPHABET
+    lines = [line for line in output.splitlines() if line.startswith(prefix.rstrip())]
+    require(len(lines) == 6, "Expected six ASC banks")
+    totals = {}
+    counts = dict(commands=0, loops=0, transfers=0)
+    for actor, line in enumerate(lines):
+        timing = r"steps=([1-9]\d*) longest=([1-9]\d*) " if observed else ""
+        match = re.fullmatch(rf"{prefix}{actor} {timing}states=([{alphabet}]{{{ASC_ENTRIES}}})", line)
+        require(match, "Bad command list or actor ID")
+        states = match.groups()[-1]
+        if observed:
+            totals[f"asc_updates_{actor}"] = int(match[1])
+            totals[f"asc_longest_{actor}"] = int(match[2])
+            counts["commands"] += ASC_ENTRIES-states.count(".")
+            counts["loops"] += states.count("R")
+            counts["transfers"] += states.count("T")
+        for offset in range(0, ASC_ENTRIES, 16):
+            totals[f"asc_grid_{actor}_{offset//16}"] = sum(
+                alphabet.index(code) << (3*i) for i, code in enumerate(states[offset:offset+16]))
+    if observed:
+        totals.update(counts)
+    return totals
+
+
 def motion_source_measurements(output):
     rows = [s for s in output.splitlines() if s.startswith(("Motion bank", "Motion inventory"))]
     require(len(rows) == 7, "Missing actor bank or effect inventory")
@@ -2919,7 +2946,9 @@ def motion_clip_measurements(output):
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-motion-source":
-        return motion_source_measurements(output)
+        return {**motion_source_measurements(output), **command_measurements(output, False)}
+    if name == "game-actor-commands":
+        return command_measurements(output, True)
     if name == "game-motion-effects":
         return {**motion_clip_measurements(output), **motion_sequence_measurements(output)}
     if name == "game-room-actor":

@@ -67,22 +67,45 @@ def packed_controls(path, source):
     return clips, commands
 
 
-def effect_commands(commands, effects):
+def instructions(words):
     widths = {0x8000: 1, 0x8001: 2, 0x8010: 3, 0x8020: 2, 0x8021: 1, 0x8030: 3,
               0x8031: 1, 0x8040: 2, 0x8041: 1, 0x8042: 1, 0x8043: 1}
+    at = 0
+    while at < len(words):
+        op = words[at]
+        require(op in widths and at+widths[op] <= len(words), "Malformed ASC command")
+        yield words[at:at+widths[op]]
+        if op == 0x8000:
+            return
+        at += widths[op]
+    raise ValueError("Missing ASC end")
+
+
+def effect_commands(commands, effects):
     found = {}
     for cmd, words in commands.items():
-        at = 0
-        while at < len(words):
-            op = words[at]
-            require(op in widths and at+widths[op] <= len(words), "Malformed ASC command")
-            if op == 0x8000:
-                break
-            if op == 0x8010 and words[at+1] in effects:
-                found.setdefault(cmd, set()).add(words[at+1])
-            at += widths[op]
+        for inst in instructions(words):
+            if inst[0] == 0x8010 and inst[1] in effects:
+                found.setdefault(cmd, set()).add(inst[1])
     require(set().union(*found.values()) == effects, "Missing a command for a timed motion")
     return found
+
+
+def normal_release(commands, number):
+    """Classify the uninterrupted path from ASC control words only."""
+    chain = set()
+    while number not in chain:
+        chain.add(number)
+        for inst in instructions(commands[number]):
+            if inst[0] in (0x8000, 0x8043):
+                return "D" if len(chain) == 1 else "T"
+            if inst[0] == 0x8020 and inst[1] == 0:
+                require(len(chain) == 1, "Unexpected transfer to an unlimited loop")
+                return "R"
+            if inst[0] == 0x8001:
+                number = inst[1]
+                break
+    raise ValueError("Cyclic ASC transfer")
 
 
 def check_actor(root, main, isolated, actor, species):
@@ -116,6 +139,16 @@ def check_actor(root, main, isolated, actor, species):
     require(effects <= set(clips), "Shipping model omitted a timed key")
     textures = mesh(main/(base+".bin"), group, model, [labels[i] for i in clips], species+"/GIM")
     normal = effect_commands(commands, effects)
+    require(len(asc["blocks"]) == 1294, "Actor command extent changed")
+    states = ["E" if row["words"][0] == 0x8000 else "." for row in asc["blocks"]]
+    for index in commands:
+        if index < 20:
+            states[index-1] = "L"
+        elif commands[index][0] == 0x8000:
+            states[index-1] = "N"
+        else:
+            states[index-1] = normal_release(commands, index)
+    print(f"Command plan {actor} states=" + "".join(states))
 
     # Check only the additional direct entries in the isolated bank. Older
     # local fixtures can have a smaller unrelated command list.

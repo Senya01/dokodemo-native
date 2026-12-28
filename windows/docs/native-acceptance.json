@@ -132,9 +132,10 @@
             "gfx-actor",
             "room-activity"
           ],
-          "expect": "All five actors load, select every activity row under matching conditions, execute its command, report readiness and accept a repeat. Check the row identities against all possible posture and previous-command writes from the same scene. From each finish, turn in place or reach the conversation point on every scene variant without crossing an obstacle.",
+          "expect": "Check each packaged request on six models against its source command, including transfers and repeat handoffs. All five actors load, select every activity row under matching conditions, execute its command, report readiness and accept a repeat. Check the row identities against all possible posture and previous-command writes from the same scene. From each finish, turn in place or reach the conversation point on every scene variant without crossing an obstacle.",
           "tests": [
             "game-room-actor",
+            "game-actor-commands",
             "game-room-curves",
             "game-toro-scene-jobs",
             "game-robo-scene-jobs",

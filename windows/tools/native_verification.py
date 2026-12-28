@@ -526,6 +526,70 @@ def program_summary(tests, maps):
     return summary
 
 
+# ASC numbers are one-based. Store 16 positions per 48-bit word so that
+# the browser can read a journal without rounding a long command mask.
+ASC_ENTRIES = 1294
+ASC_ALPHABET = ".ELNDRT"
+ASC_EXECUTION = ".DRT"
+
+
+def actor_cells(data, actor, observed):
+    alphabet = ASC_EXECUTION if observed else ASC_ALPHABET
+    cells = []
+    for i in range(0, ASC_ENTRIES, 16):
+        value = data.get(f"asc_grid_{actor}_{i//16}")
+        width = min(16, ASC_ENTRIES-i)
+        require(type(value) is int and 0 <= value < (1 << (3*width)), "Bad ASC command word")
+        for bit in range(width):
+            choice = (value >> (3*bit)) & 7
+            require(choice < len(alphabet), "Unknown ASC result")
+            cells.append(alphabet[choice])
+    return "".join(cells)
+
+
+def actor_command_summary(tests):
+    ref = tests.get("game-motion-source")
+    run = tests.get("game-actor-commands")
+    if run is None:
+        require(not ref or not any(k.startswith("asc_grid_") for k in ref["observations"]), "Missing actor run")
+        return []
+    require(ref and
+            ref["scripts"] == ["test_room_motion_source.py"] and not ref["programs"] and
+            run["programs"] == ["cold-room-actor-tests.exe"] and not run["scripts"],
+            "Expected both ASC source and actor checks")
+    if ref["state"] != "passed" or run["state"] != "passed":
+        return []
+    source, actual = ref["observations"], run["observations"]
+    expected = {f"asc_grid_{a}_{i//16}" for a in range(6) for i in range(0, ASC_ENTRIES, 16)}
+    for data in (source, actual):
+        require({k for k in data if k.startswith("asc_grid_")} == expected, "Unexpected ASC command extent")
+    groups = []
+    for actor in range(6):
+        plan = actor_cells(source, actor, False)
+        result = actor_cells(actual, actor, True)
+        selectors = 13 if actor < 5 else 12
+        require(plan.startswith("L"*selectors) and plan.count("L") == selectors and
+                result[:19] == "."*19, "Invalid logical actor selectors")
+        require(result == plan.translate(str.maketrans("ELN", "..D")),
+                f"Command admission or release differs for actor {actor}")
+        require(all((mark != ".") == (actor == 5) for mark in result[252:260]),
+                "Wrong recipient for visiting actor commands")
+        counts = Counter(plan)
+        ticks, longest = (actual.get(f"asc_{k}_{actor}") for k in ("updates", "longest"))
+        requests = ASC_ENTRIES-result.count(".")
+        require(type(ticks) is int and type(longest) is int and 0 < longest <= 20000 and
+                longest+requests-1 <= ticks <= longest*requests, "Invalid ASC update counts")
+        groups.append(dict(requests=requests, selectors=selectors, updates=ticks, longest=longest,
+                           returns=counts["D"], transfers=counts["T"], loops=counts["R"],
+                           empty=counts["N"], unmounted=counts["."], unused=counts["E"]))
+    require(sum(x["requests"]+x["selectors"] for x in groups) == source.get("commands"),
+            "Shipping ASC entries do not match the source inventory")
+    for k in ("loops", "transfers", "requests"):
+        require(sum(x[k] for x in groups) == actual.get("commands" if k == "requests" else k),
+                f"ASC {k} total disagrees with command cells")
+    return groups
+
+
 def validate_record(run):
     """Reject malformed, edited or incomplete records before deriving any green cells."""
     require(run["schema"] == 1 and run["platform"] == "Windows x64" and run["configuration"] == "Release"
@@ -554,6 +618,7 @@ def validate_record(run):
                     for k, n in result["observations"].items()), f"Invalid counters for {name}")
     require(programs == run["binaries"].keys(), "Programs do not match test registrations")
     program_summary(run["tests"], run.get("script_coverage"))
+    actor_command_summary(run["tests"])
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 

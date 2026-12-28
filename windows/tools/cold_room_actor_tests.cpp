@@ -44,6 +44,7 @@ uint64_t PosePixels(const ColdRoomActor &actor) {
 }
 
 #include "room_motion_effect_test.inc"
+#include "room_actor_commands_test.inc"
 
 void VerifyActivities(const std::filesystem::path &dir, const ColdRoomActor &after_farewell) {
     using namespace dokodemo::gameplay;
@@ -479,6 +480,10 @@ void Verify(const std::filesystem::path &dir, unsigned species, int period) {
 int main(int argc,char** argv) try {
     if (argc==4 && std::string_view(argv[2])=="--scene-jobs") {
         scene_jobs::Verify(argv[1],std::stoul(argv[3]));
+        return 0;
+    }
+    if (argc==3 && std::string_view(argv[2])=="--commands") {
+        VerifyAllCommands(argv[1]);
         return 0;
     }
     if (argc==4 && std::string_view(argv[2])=="--motion-effects") {

@@ -2301,3 +2301,9 @@ The command scan uses instruction widths so it cannot mistake an operand for a m
 The delivery script selects the second scene record before it calls ASC255 and ASC256. The packer now checks the call sites in that script before adding an action to the resident's bank. The old scan also included those two visitor actions for Usagi, Inu and Kaeru. Directly requesting ASC256 exposed a loop with no animation to advance on Usagi. No regular session was observed requesting that loop on a resident.
 
 All five companions still complete both deliveries with Kuro. The tests check 90 visitor requests, 60 dialogue panels, ten returns from saved visits and ten placements and removals. A fresh export also picks up Toro's ASC28 from the existing conversation scripts. The latest source comparison covers 4,315 bank entries, including pose selectors, in place of the earlier 4,320.
+
+## What happens after an animation request
+
+The source test reads each of the 1,294 positions on six models. A separate C++ test requests every playable entry on a fresh native actor. It waits for the actor to report readiness, checks transfers and lets repeating poses continue for another 120 updates before handing off to ASC39. The recorder compares the two results for each individual position.
+
+Of 4,238 requests, 3,783 play and return, 380 release control while repeating, 67 transfer and eight end immediately. The other cells represent 77 pose slots, 689 empty entries and 2,760 source entries outside the current game package. Some actions belong to another actor. This test exercises the actor directly. It does not show which actions a story will request or establish that every pose looks right.
