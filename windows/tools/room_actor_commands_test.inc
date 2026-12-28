@@ -130,15 +130,20 @@ inline void VerifyAllCommands(const std::filesystem::path& dir, ActorSoundRun::O
         ColdRoomActor initial;
         std::string error;
         if (!initial.Load(dir,model,1,error)) throw std::runtime_error(error);
+        ActorCueTest::CheckSelectors(initial);
         ActorCueTest cues(dir,model,run);
         auto actor=initial;
         std::string states;
         unsigned total=0,longest=0;
         for (unsigned cmd=1;cmd<=1294;++cmd) {
-            if (!actor.Request(cmd)) {
-                states+='.';
+            const bool placeholder=model==5 ? (cmd==261 || cmd==262) :
+                                                (cmd==256 || cmd==259 || cmd==260);
+            if (placeholder) {
+                ActorCueTest::CheckRefused(initial,cmd);
+                states+='G';
                 continue;
             }
+            Check(actor.Request(cmd),"Missing ASC request in the complete bank");
             unsigned steps=0;
             try {
                 cues.Begin(cmd);
@@ -151,7 +156,8 @@ inline void VerifyAllCommands(const std::filesystem::path& dir, ActorSoundRun::O
             longest=std::max(longest,steps);
             actor=initial;
         }
-        Check(!actor.Request(1295),"Request outside the actor command table succeeded");
+        ActorCueTest::CheckRefused(initial,0);
+        ActorCueTest::CheckRefused(initial,1295);
         cues.Report("base");
         if (model<5) {
             VerifyCueGaits(dir,model,initial,run);

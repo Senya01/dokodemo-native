@@ -2431,3 +2431,7 @@ The sixth ordinary conversation before the school and workplace lessons runs 850
 The primary package now keeps every record in the six ASC tables, including all 1,072 named motions. It binds guest and resident requests to the right script before including direct commands. The separate effect fixture retains its narrower selection. Eleven motion files have no matching ASC name.
 
 BA60 scans 64 words starting at a record payload. Kuro has empty entries before the second animation channel. Reading only the current entry broke command 449. The selector now counts the omitted four-word headers when moving between payloads. A request containing an empty unlimited loop is refused before replacing an active command. That refusal guards against a dispatcher that cannot yield. It does not establish how the original game would handle a direct request for an unused placeholder.
+
+## Empty repeats and busy actors
+
+Exercise commands 1 through 1,294 on each model. Check the logical motions of all six actors against the 102 selectors and distinguish the 17 empty repeats. On each rejection the actor must keep its cursor, advance its current animation, and honour a queued walking command. The same guard checks cover requests 0 and 1,295. An empty repeat differs from a finite no-op that immediately returns.

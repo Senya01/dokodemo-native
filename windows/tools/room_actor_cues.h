@@ -59,6 +59,31 @@ class ActorCueTest {
     unsigned events_ = 0, last_ = 0, between_ = 0, blended_ = 0, restarts_ = 0;
 
   public:
+    // A non-yielding command must leave even a busy actor alone.
+    static void CheckRefused(const ColdRoomActor& initial, unsigned record) {
+        auto actor = initial;
+        if (!actor.Request(39) || !actor.Advance() || !actor.command())
+            throw std::runtime_error("No motion running before rejected command");
+        const auto cursor = actor.cursor_;
+        const auto clip = actor.clip_;
+        const auto time = actor.time_;
+        if (actor.Request(record) || actor.command()!=39 || actor.cursor_!=cursor ||
+            actor.clip_!=clip || actor.time_!=time || !actor.Advance() || actor.command()!=39)
+            throw std::runtime_error("Refused command replaced active motion");
+        if (!actor.RequestConversationControl(157) || actor.Request(record) ||
+            actor.pending_activity_!=157u || !actor.Advance() || actor.command()!=157)
+            throw std::runtime_error("Refused command lost a pending movement");
+    }
+
+    static void CheckSelectors(const ColdRoomActor& initial) {
+        // Compared with the independent BA60 scan from the shipped ASQ headers.
+        constexpr unsigned guest[]{0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,4,4};
+        for (unsigned index=0; index<std::size(guest); ++index) {
+            if (initial.LogicalMotion(index+1)!=(initial.species_==5 ? guest[index] : index))
+                throw std::runtime_error("Wrong logical motion selector");
+        }
+    }
+
     ActorCueTest(const std::filesystem::path& dir, unsigned model, ActorSoundRun& run)
         : run_(run), model_(model) {
         RoomMesh mesh;
