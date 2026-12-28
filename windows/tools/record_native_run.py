@@ -577,7 +577,7 @@ def offer_measurements(name, output):
     start, scene, entry = ((12, 17, 100), (19, 4, 21), (3, 9, 51), (16, 4, 20), (11, 19, 112))[actor]
     # The fixture has a fixed save, clock and draw stream. No text from either
     # the invitation or the displayed choices goes into the public proof.
-    prefixes = ("Trip prompts ", "Place visit actor ", "Personal trip actor ", "Trip dispatch ", "Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
+    prefixes = ("Trip prompts ", "Place visit actor ", "Unlinked reading actor ", "Personal trip actor ", "Trip dispatch ", "Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
                 "Offer save actor ", "Restored invite actor ", "Invitation list actor ",
                 "Visible trip panels actor ", "Visible repeat panels actor ",
                 "Return visit actor ", "Evening actor ", "Planned visit actor ", "Verified actor ",
@@ -631,6 +631,8 @@ def offer_measurements(name, output):
         answers += int(actor == 4 and branch != 0)
         if descriptor:
             order = "165 164 at 9" if not branch else "164 165 at 0"
+            take(f"Unlinked reading actor {actor} descriptor {descriptor} word 166 after "
+                 f"{164 if not branch else 165} scene {9 if not branch else 0}")
             take(f"Personal trip actor {actor} descriptor {descriptor} scene {destination} row 163 home 1 "
                  f"readings {order}")
         take(f"Place visit actor {actor} branch {branch} answers {answers} editors {int(branch != 3)} "
@@ -673,6 +675,7 @@ def offer_measurements(name, output):
     require(not lines, f"Repeated home invitation event for {name}")
     return {**calls, "day_group_paths": 5, "immediate_visits": 2, "immediate_signs": 11, "personal_visits": 2,
             "linked_readings": 1, "fallback_readings": 1, "home_readings": 2,
+            "declined_associations": 2, "unlinked_readings_at_school": 1, "unlinked_readings_at_home": 1,
             "dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
             "new_scene": scene, "invitation_descriptor": entry, "answers": answers,
             "manual_descriptor": manual, "cold_revisits": 1, "menu_places": count, "visible_lines": 6,

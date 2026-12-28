@@ -2879,3 +2879,7 @@ The report checks the active companion, accepted place and number of possible re
 ## Declining a link to the current place
 
 During ten repeat visits, each companion accepts one association and the player declines the next. The declined word stays in the notebook without a place. At school the linked word goes first. Back home the earlier word goes first. Both routes use the new unlinked word third and increment its use count once.
+
+## The third reading at each stop
+
+The test log checks each destination, the previously selected word and the scene where the third word was read. A missing, extra or reordered reading fails validation. These ten readings belong to the same ten visits as the earlier pairs.

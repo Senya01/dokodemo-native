@@ -3406,8 +3406,10 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             f"answers {6 if b==2 else 1} editors {int(b>0)} visited {int(b==2)} word {163 if b==2 else 0}"
             for mode in range(2) for b in range(3)]
         visits = [
+            "Unlinked reading actor 2 descriptor 50 word 166 after 164 scene 9",
             "Personal trip actor 2 descriptor 50 scene 9 row 163 home 1 readings 165 164 at 9",
             "Place visit actor 2 branch 0 answers 5 editors 1 descriptor 50 scene 9 signs 6 home 1",
+            "Unlinked reading actor 2 descriptor 19 word 166 after 165 scene 0",
             "Personal trip actor 2 descriptor 19 scene 4 row 163 home 1 readings 164 165 at 0",
             "Place visit actor 2 branch 1 answers 5 editors 1 descriptor 19 scene 4 signs 5 home 1",
             "Place visit actor 2 branch 2 answers 6 editors 1 descriptor 0 scene 0 signs 0 home 1",
@@ -3440,6 +3442,15 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         self.assertEqual(result["invitation_game_22"], 6)
         self.assertNotIn("invitation_game_12", result)
         self.assertEqual(result["personal_visits"], 2)
+        self.assertEqual((result["declined_associations"], result["unlinked_readings_at_school"],
+                          result["unlinked_readings_at_home"]), (2, 1, 1))
+        for index in (0, 3):
+            line = visits[index]
+            for bad in ("", line+"\n"+line, line.replace("actor 2", "actor 3"),
+                        line.replace("166", "165"), line.replace("after 16", "after 17"),
+                        line.replace("scene ", "scene 1")):
+                with self.subTest(unlinked=bad), self.assertRaises(ValueError):
+                    measurements(name, log.replace(line, bad))
         self.assertEqual((result["linked_readings"], result["fallback_readings"], result["home_readings"]),
                          (1, 1, 2))
         for before, after in (("readings 165 164 at 9", ""), ("165 164 at 9", "164 165 at 9"),
@@ -3459,8 +3470,8 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                               ("50 scene 9", "19 scene 4"), ("scene 9 signs 6", "scene 9 signs 5"),
                               ("scene 4 signs 5", "scene 0 signs 0"), ("home 1", "home 0"),
                               ("branch 3 answers 2 editors 0", "branch 3 answers 2 editors 1"),
-                              (visits[0], ""), (visits[2], visits[2].replace("163", "164")),
-                              (visits[1], ""), (visits[3], visits[3] + "\n" + visits[3])):
+                              (visits[1], ""), (visits[4], visits[4].replace("163", "164")),
+                              (visits[2], ""), (visits[5], visits[5] + "\n" + visits[5])):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
         for before, after in (("6 7 21", "6 7 12 21"), ("6 7 21", "7 21"), ("services 22", "services 7 22"),
