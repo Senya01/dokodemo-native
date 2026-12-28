@@ -2259,3 +2259,9 @@ Across the five companions, the scripts handle 25 refusals, 15 menu cancellation
 The Guest filter follows instructions observed during 19 visitor sessions and six lesson sessions per resident. It includes a comparison answered both ways from independent copies, saved requests, the effects of repeat visits, a new word and the next lesson after loading. The resident reads the six game files on each continuation. Only the measured sessions contribute instruction visits. Preparing the profile, duplicate name checks and subsequent notebook inspections contribute none.
 
 The visit checks use local peers. These results cover script execution in the saved rooms. They do not demonstrate discovery on a second Windows computer.
+
+## What happens when a topic does not fit
+
+The five-resident condition test follows the live selector, the selected procedure, its return and the branch that handles the result. A decline must run the vocabulary reset and loop through the attempt counter before another draw. Each test also compares the cursor and all 100 history entries. A missing procedure or unsupported command fails the check.
+
+Across the original 41 contexts, 705 paths return from the first topic and 1,644 return from the second. Two additional June conversations with Kaeru start with two out-of-season subjects. One accepts the third choice. The other rejects the third choice and returns through the backup conversation. The two controls are independent of the direct command map. These tests choose the requested draws deliberately and make no claim about how often these events happen in play.

@@ -2806,16 +2806,24 @@ def topic_conditions(output):
             for rank, paths in counts.items():
                 direct = paths if month in months[1:3] else 0
                 expected.append((4, rank, month, direct or 85, direct))
-    lines = [s for s in output.splitlines() if s.startswith(("topic_condition", "robo_catalog"))]
-    require(len(lines) == len(expected)+1 and lines.pop(3) == "robo_catalog row=43 visits=17 answers=22",
+    lines = [s for s in output.splitlines() if s.startswith(("topic_condition", "robo_catalog", "topic_retry"))]
+    require(len(lines) == len(expected)+3 and lines.pop(3) == "robo_catalog row=43 visits=17 answers=22",
             "Missing Robo callback or unexpected number of gated topics")
+    require(lines[9:11] == [
+        "topic_retry actor=4 month=6 last=0 declines=2 accepted=1 fallback=0 returned=1",
+        "topic_retry actor=4 month=6 last=409 declines=3 accepted=0 fallback=1 returned=1"],
+        "Missing third selection or exhausted dispatch")
+    del lines[9:11]
     for row, (actor, rank, state, paths, direct) in zip(lines, expected, strict=True):
         require(row == (f"topic_condition actor={actor} rank={rank} state={state} paths={paths} "
-                        f"direct={direct} errors=0"), f"Unexpected return for actor {actor}, rank {rank}")
+                        f"direct={direct} errors=0 accepted={paths} retries={paths-direct} "
+                        f"declines={paths-direct} fallback=0"), f"Unexpected return for actor {actor}, rank {rank}")
     paths = sum(row[3] for row in expected)
     direct = sum(row[4] for row in expected)
     return dict(cases=len(expected), paths=paths, direct=direct, controls=paths-direct,
-                entries=len({row[:2] for row in expected}), catalog_visits=17)
+                entries=len({row[:2] for row in expected}), catalog_visits=17,
+                second_choices=paths-direct, third_choices=1, backup_returns=1,
+                retry_draws=paths-direct+4, declined_topics=paths-direct+5, returned_contacts=paths+2)
 
 
 def measurements(name, output):

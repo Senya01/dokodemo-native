@@ -1420,12 +1420,26 @@ class JournalTests(unittest.TestCase):
                 hits = paths if month in (2, 7, 9, 12) else 0
                 rows.append(f"topic_condition actor=4 rank={rank} state={month} "
                             f"paths={hits or 85} direct={hits} errors=0")
+        for i, row in enumerate(rows):
+            if row.startswith("topic_condition"):
+                paths = int(row.split("paths=")[1].split()[0])
+                retries = paths if "direct=0 " in row else 0
+                rows[i] += f" accepted={paths} retries={retries} declines={retries} fallback=0"
+        rows[10:10] = [
+            "topic_retry actor=4 month=6 last=0 declines=2 accepted=1 fallback=0 returned=1",
+            "topic_retry actor=4 month=6 last=409 declines=3 accepted=0 fallback=1 returned=1"]
         log = "\n".join(rows)
         name = "game-topic-conditions"
         self.assertEqual(measurements(name, log), dict(cases=41, paths=2349, direct=705, controls=1644,
-                                                       entries=13, catalog_visits=17))
+                                                       entries=13, catalog_visits=17,
+                                                       second_choices=1644, third_choices=1, backup_returns=1,
+                                                       retry_draws=1648, declined_topics=1649, returned_contacts=2351))
         for bad in (log+"\n"+rows[0], log.replace("row=43", "row=42"), log.replace("direct=0", "direct=1", 1),
-                    log.replace("state=5", "state=4"), log.replace("state=7", "state=6"), log[:-1]):
+                    log.replace("state=5", "state=4"), log.replace("state=7", "state=6"), log[:-1],
+                    log.replace("accepted=37", "accepted=36"), log.replace("retries=85", "retries=0", 1),
+                    log.replace("declines=2 ", "declines=3 "), log.replace("fallback=1", "fallback=0"),
+                    log.replace(rows[10], ""), log.replace(rows[11], rows[10]),
+                    log.replace("returned=1", "returned=0")):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 

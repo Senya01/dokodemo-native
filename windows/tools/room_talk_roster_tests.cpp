@@ -916,16 +916,22 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
                           const gameplay::ColdRoomActor& body, const gameplay::RoomFallbackList& roster,
                           gameplay::AcceptedProfile& profile, SetUp& initialize) {
     roster_sweep::Counts calls;
+    calls.dispatch.enabled=true;
     unsigned tested=0;
     const auto run=[&](const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& model,
                        unsigned rank,bool accept,unsigned context) {
         auto copy=roster;
         const auto root=copy.Consume(rank);
         const auto before=calls.trials, returned=calls.direct;
+        const auto prior=calls.dispatch;
         roster_sweep::Exercise(font,actor,rank,talk,model,roster,root,calls,true);
         const auto paths=calls.trials-before, direct=calls.direct-returned;
         std::cout<<"topic_condition actor="<<actor<<" rank="<<rank<<" state="<<context
-                 <<" paths="<<paths<<" direct="<<direct<<" errors="<<calls.errors<<std::endl;
+                 <<" paths="<<paths<<" direct="<<direct<<" errors="<<calls.errors
+                 <<" accepted="<<calls.dispatch.accepted-prior.accepted
+                 <<" retries="<<calls.dispatch.reselected-prior.reselected
+                 <<" declines="<<calls.dispatch.declined-prior.declined
+                 <<" fallback="<<calls.dispatch.last_resort-prior.last_resort<<std::endl;
         Check(paths && !calls.errors && (accept ? direct==paths : !direct),"Unexpected ordinary topic outcome");
         ++tested;
     };
@@ -995,6 +1001,32 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
             auto state=std::make_unique<ReturnedVisit>();
             profile.adopted_at[5]=month;
             initialize(state->talk,state->body,2,12);
+            if(month==6) {
+                // In June the three summer questions reject the current date. Pick
+                // in descending order so earlier removals do not shift these ranks.
+                for(bool exhaust:{false,true}) {
+                    auto cold=roster;
+                    const auto first=cold.Consume(417);
+                    auto fresh=roster;
+                    const auto second=cold.Consume(412);
+                    Check(second==fresh.Consume(412),"Second month gate moved");
+                    fresh=roster;
+                    const unsigned last=exhaust ? 409 : 0;
+                    Check(cold.Consume(last)==fresh.Consume(last),"Third month gate moved");
+                    roster_sweep::Counts checks;
+                    checks.dispatch.enabled=true;
+                    roster_sweep::Plan plan{first};
+                    roster_sweep::Trial(font,actor,417,state->talk,state->body,roster,plan,{},checks,
+                                        nullptr,0,{412,last});
+                    const auto& d=checks.dispatch;
+                    Check(checks.trials==1 && !checks.errors && !checks.direct && checks.retried==1 &&
+                          checks.retry_steps==2 && d.accepted==unsigned(!exhaust) && d.reselected==2 &&
+                          d.declined==2u+exhaust && d.last_resort==unsigned(exhaust) && !checks.messages.empty(),
+                          "Expected third topic or fallback and a full return");
+                    std::cout<<"topic_retry actor=4 month=6 last="<<last<<" declines="<<d.declined
+                             <<" accepted="<<d.accepted<<" fallback="<<d.last_resort<<" returned=1"<<std::endl;
+                }
+            }
             if(month>=6 && month<=10) {
                 for(unsigned rank:{409u,412u,417u,418u,421u,427u})
                     run(state->talk,state->body,rank,month==7 || month==9,month);

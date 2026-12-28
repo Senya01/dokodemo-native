@@ -29,7 +29,92 @@ using Sites=std::map<Site,Branches>;
 struct Decision { Sites::value_type* site; unsigned value; };
 using Path=std::vector<Decision>;
 
+// The dispatcher asks for another subject only after the selected procedure
+// has returned and the conditional branch following its call has been taken.
+struct RosterPick { std::size_t draw; unsigned target; };
+struct DispatchCheck {
+    bool enabled=false;
+    unsigned accepted{},reselected{},declined{},last_resort{};
+
+    void Verify(unsigned actor,const gameplay::RoomScriptVisits& log,
+                const std::vector<RosterPick>& picks) {
+        using Outcome=gameplay::RoomScriptVisits::Outcome;
+        const auto& path=log.program;
+        constexpr unsigned dispatchers[]{0x2660,0x2661,0x2676,0x2676,0x2676};
+        const auto base=dispatchers[actor];
+        Check(!picks.empty() && picks.size()<=3,"Unexpected number of F6 selections");
+        auto at=[&](std::size_t i,unsigned delta,unsigned op,Outcome outcome=Outcome::other) {
+            Check(i<path.size() && path[i].site==base+delta && path[i].opcode==op &&
+                  path[i].outcome==outcome,"Unexpected F6 continuation");
+        };
+        bool returned=false;
+        for(std::size_t n=0;n<picks.size();++n) {
+            const auto [i,entry]=picks[n];
+            at(i,23,0xf6);
+            at(i+1,27,0x51);
+            at(i+2,28,0x98);
+            at(i+3,31,0x23,Outcome::target_frame);
+            Check(i+4<path.size() && path[i+4].site==entry && path[i+4].opcode==0x30,
+                  "F6 did not enter the selected procedure");
+            const auto stop=n+1<picks.size()?picks[n+1].draw:path.size();
+            auto j=i+5;
+            while(j<stop && path[j].site!=base+32) ++j;
+            Check(j<stop && path[j-1].opcode==0x31,"Missing F6 procedure return");
+            at(j,32,0x89);
+            if(j+1<stop && path[j+1].outcome==Outcome::fallthrough) {
+                at(j+1,33,0x11,Outcome::fallthrough);
+                at(j+2,37,0x99);
+                at(j+3,40,0x84);
+                at(j+4,41,0x51);
+                at(j+5,42,0x87);
+                at(j+6,43,0x70);
+                at(j+7,44,0x31);
+                Check(n+1==picks.size(),"A successful F6 subject was retried");
+                returned=true;
+                break;
+            }
+            at(j+1,33,0x11,Outcome::jump);
+            // FD1 resets the vocabulary in the native handler and resumes inline.
+            at(j+2,45,0x21,Outcome::no_target_frame);
+            j+=3;
+            at(j,49,0x91);
+            at(j+1,52,0x53);
+            at(j+2,53,0x10);
+            at(j+3,7,0x90);
+            at(j+4,10,0x80);
+            at(j+5,12,0xc2);
+            at(j+6,13,0x11,n==2?Outcome::jump:Outcome::fallthrough);
+            if(n<2) {
+                at(j+7,17,0x99);
+                at(j+8,20,0x90);
+                Check(n+1<picks.size() && j+9==stop,"Missing the next F6 draw");
+                ++reselected;
+            } else {
+                at(j+7,57,0x21,Outcome::target_frame);
+                // The backup starts at a separate local procedure, before the dispatcher.
+                constexpr unsigned backup[]{0x2626,0x2627,0x263c,0x263c,0x263c};
+                Check(j+8<stop && path[j+8].site==backup[actor] && path[j+8].opcode==0x30,
+                      "Wrong fallback after three declines");
+                j+=9;
+                while(j<stop && path[j].site!=base+61) ++j;
+                Check(j<stop && path[j-1].opcode==0x31,"Missing fallback return");
+                at(j,61,0x99);
+                at(j+1,64,0x84);
+                at(j+2,65,0x51);
+                at(j+3,66,0x87);
+                at(j+4,67,0x70);
+                at(j+5,68,0x31);
+                ++last_resort;
+            }
+            ++declined;
+        }
+        Check(returned || picks.size()==3,"Missing the conversation after three declines");
+        accepted+=returned;
+    }
+};
+
 struct Counts {
+    DispatchCheck dispatch;
     gameplay::RoomScriptVisits direct_visits;
     ObservedProgram commands_seen;
     std::set<std::pair<unsigned,unsigned>> direct_answers;
@@ -239,11 +324,13 @@ struct DelayedVisit {
 };
 
 void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk talk,Actor body,
-           gameplay::RoomFallbackList reference,Plan& plan,const Path& prefix,Counts& counts,DelayedVisit* delayed=nullptr,unsigned depth=0) {
+           gameplay::RoomFallbackList reference,Plan& plan,const Path& prefix,Counts& counts,DelayedVisit* delayed=nullptr,
+           unsigned depth=0,std::array<unsigned,2> retry_ranks={}) {
     ++counts.trials;
     const auto serial=talk.learned_word_serial();
     const auto cursor=(reference.SaveTable().children.at(0).word>>14)&0x3fff;
     const auto visits=talk_sweep::Track(talk,true);
+    std::vector<RosterPick> picks;
     Path played;
     SuffixProbe suffix(talk,actor,plan.root);
     std::set<unsigned> targets,commands,messages;
@@ -271,9 +358,13 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
                 const auto p=talk_sweep::Observe(talk);
                 if (p.kind==Kind::roster) {
                     Check(*bound==reference.CandidateCount(),"Wrong ordinary F6 range");
-                    const unsigned pick=attempts ? 0u : rank;
+                    const unsigned pick=attempts ? retry_ranks.at(attempts-1) : rank;
                     const auto target=reference.Consume(pick);
                     Check(attempts || target==plan.root,"Wrong roster rank");
+                    if(counts.dispatch.enabled) {
+                        Check(!visits->program.empty(),"Missing F6 dispatch");
+                        picks.push_back({visits->program.size()-1,target});
+                    }
                     Check(++attempts<=100,"Fallback wrapped its entire history");
                     talk.SupplyRandom(pick);
                 } else {
@@ -357,6 +448,11 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
                   gameplay::EncodeKscSaveGraph(talk.fallback_list().SaveTable().children.at(0)),"Queue changed history");
         }
         else CheckHistory(reference,talk,plan.root,cursor);
+        if(counts.dispatch.enabled) {
+            Check(!depth && talk.ordinary_source_return() && !recovery && attempts==picks.size(),
+                  "Unexpected control exit");
+            counts.dispatch.Verify(actor,*visits,picks);
+        }
         suffix.Finish(talk);
         // Include only contacts that returned on their first attempt.
         // Leave out recovery, repeat speech probes and later contacts.
