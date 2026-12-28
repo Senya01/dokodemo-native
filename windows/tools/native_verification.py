@@ -326,9 +326,29 @@ def contact_lessons(actor):
         ((1, 1),) + ((1, 0),)*3 + ((2, 2),) + ((2, 0),)*3,
         ((2, 0),), (), ((1, 0),),
     )[actor]
-    return traits, dict(history_topics=history, history_intervals=interval, redraws=2*history,
+    forms = (5, 1, 8, 16, 1)[actor]
+    return traits, dict(form_cases=2*forms, partner_visits=6 if actor == 0 else 0,
+                        heartbreak_returns=6 if actor == 0 else 0, birthday_chats=8 if actor == 1 else 0,
+                        occupation_contacts=24 if actor == 1 else 0, age_cutoffs=4 if actor == 1 else 0,
+                        history_topics=history, history_intervals=interval, redraws=2*history,
                         restored_topics=history, repeat_greetings=7 if actor == 1 else 0,
                         follow_up_answers=6 if actor == 1 else 0, word_profiles=len(traits))
+
+
+def check_contact_lessons(actor, obs, has_retries):
+    from native_code_inventory import ACTORS
+
+    _, expected = contact_lessons(list(ACTORS).index(actor))
+    if not has_retries:
+        # The first word-check report predates both selection paths and
+        # profile transcripts. Its history fields are still mandatory.
+        history = {"history_topics", "history_intervals", "redraws", "restored_topics",
+                   "repeat_greetings", "follow_up_answers", "word_profiles"}
+        require(not (expected.keys() - history).intersection(obs),
+                f"Profile outcomes without selection traces for {actor}")
+        expected = {key: expected[key] for key in history}
+    require(all(type(obs.get(k)) is int and obs[k] == v for k, v in expected.items()),
+            f"Missing repeat visit outcomes for {actor}")
 
 
 def program_summary(tests, maps):
@@ -526,9 +546,7 @@ def program_summary(tests, maps):
                 require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
                 if profile == 32 and has_words:
-                    _, results = contact_lessons(list(ACTORS).index(actor))
-                    require(all(type(obs.get(k)) is int and obs[k] == v for k, v in results.items()),
-                            f"Missing repeat visit outcomes for {actor}")
+                    check_contact_lessons(actor, obs, has_retries)
                 if profile == 38:
                     scenes = ("before", "ordinary", "extension", "resume", "eve", "last")
                     counts = [obs.get(key+"_dispatches") for key in scenes]

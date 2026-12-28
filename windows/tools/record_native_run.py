@@ -3881,10 +3881,17 @@ def measurements(name, output):
     if name.endswith("-lesson-categories"):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         traits, details = contact_lessons(actor)
+        forms = []
+        for gender in (1, 2):
+            if actor == 1:
+                forms.append("Robo place actor 1 subtypes 1 groups 1 positive 19 negative 0 serial 1")
+            forms.append(f"Player forms actor {actor} gender {gender} returned {details['form_cases']//2}")
         history, interval = details["history_topics"], details["history_intervals"]
         rows = [line for line in output.splitlines()
                 if line.startswith(("Actor ", "Trait lessons ", "Repeated traits ", "History actor ",
-                                    "Robo greetings ", "Robo series ", "Prompt traits ", "City story "))]
+                                    "Robo greetings ", "Robo series ", "Prompt traits ", "City story ",
+                                    "Robo birthdays ", "Robo work study ", "Robo age checks ", "Robo place ",
+                                    "Player forms ", "Toro heartbreak ", "Toro partner "))]
         require(rows == [
             f"Actor {actor} completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0",
             f"Actor {actor} repeat lessons 76 homophones 19",
@@ -3892,11 +3899,18 @@ def measurements(name, output):
               for yes in (0, 19, 0, 19)),
             f"Repeated traits actor {actor} pools 2 initial 2 draws 88 answers 528 returned 352",
             *(["Robo greetings first 7 interval 700 repeat 7 returns 14",
-               "Robo series cold 3 taught 1 replay 2 opened 6"] if actor == 1 else []),
+               "Robo series cold 3 taught 1 replay 2 opened 6",
+               *(["Actor 1 first card interview row 601 answer 2 relation 66 address 3 keyboard none asks 4 returns 1"] * 2),
+               "Robo birthdays both 2 player 2 visitor 2 neither 2",
+               "Robo work study profiles 4 topics 5 direct 20 replacements 4 age replies 8",
+               "Robo age checks birthdays 2 before 2 on 2"] if actor == 1 else []),
+            *forms,
             *([f"History actor {actor} first {history} interval {interval} redraws {2*history} restored {history}"]
               if history else []),
             *(f"Prompt traits actor {actor} subtypes {n} groups 1 positive {19*n-no} negative {no} serial {n}"
               for n, no in traits),
+            *(["Toro heartbreak learned 1 no 1 cancelled 1 repeated 3 restored 3",
+               "Toro partner new 2 received 2 introduced 2"] if actor == 0 else []),
             *(["City story actor 4 learned 1 row 163 uses 1 returned 1"] if actor == 4 else []),
         ], f"Missing or incomplete lesson paths for {name}")
         return {"categories": 18, "redo": 1, "alternatives": 614, "paths": 633, "answers": 5496,

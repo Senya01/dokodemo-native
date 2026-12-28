@@ -3649,6 +3649,27 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_history_and_selection_reports_require_their_own_lesson_fields(self):
+        from native_verification import check_contact_lessons, contact_lessons
+
+        old = dict(history_topics=3, history_intervals=297, redraws=6, restored_topics=3,
+                   repeat_greetings=0, follow_up_answers=0, word_profiles=3)
+        _, current = contact_lessons(0)
+        check_contact_lessons("Toro", old, False)
+        check_contact_lessons("Toro", current, True)
+        with self.assertRaises(ValueError):
+            check_contact_lessons("Toro", old, True)
+        with self.assertRaises(ValueError):
+            check_contact_lessons("Toro", current, False)
+        for record, selection in ((old, False), (current, True)):
+            for field in record:
+                missing = record.copy()
+                del missing[field]
+                with self.assertRaises(ValueError):
+                    check_contact_lessons("Toro", missing, selection)
+                with self.assertRaises(ValueError):
+                    check_contact_lessons("Toro", dict(record, **{field: True}), selection)
+
     def test_lesson_paths_require_all_answers_from_the_selected_actor(self):
         name = "game-kaeru-lesson-categories"
         log = ("Actor 4 completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0\n"
@@ -3658,12 +3679,15 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                "Trait lessons actor 4 subtypes 1 groups 1 positive 0 negative 19 serial 1\n"
                "Trait lessons actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
                "Repeated traits actor 4 pools 2 initial 2 draws 88 answers 528 returned 352\n"
+               "Player forms actor 4 gender 1 returned 1\n"
+               "Player forms actor 4 gender 2 returned 1\n"
                "History actor 4 first 7 interval 693 redraws 14 restored 7\n"
                "Prompt traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
                "City story actor 4 learned 1 row 163 uses 1 returned 1")
         self.assertEqual(measurements(name, log)["redraws"], 14)
         self.assertEqual(measurements(name, log)["restored_topics"], 7)
-        for receipt in log.splitlines()[-3:]:
+        self.assertEqual(measurements(name, log)["form_cases"], 2)
+        for receipt in log.splitlines()[-5:]:
             for replacement in ("", receipt + "\n" + receipt, receipt.replace("actor 4", "actor 3")):
                 with self.assertRaises(ValueError):
                     measurements(name, log.replace(receipt, replacement))
@@ -3671,7 +3695,14 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(value, value[:-1]+"0"))
         guest = log[:log.index("History actor")].replace("actor 4", "actor 3").replace("Actor 4", "Actor 3")
+        guest = guest.replace("gender 1 returned 1", "gender 1 returned 16").replace(
+            "gender 2 returned 1", "gender 2 returned 16")
         self.assertEqual(measurements("game-inu-lesson-categories", guest)["history_topics"], 0)
+        self.assertEqual(measurements("game-inu-lesson-categories", guest)["form_cases"], 32)
+        for broken in (guest.replace("gender 2", "gender 1"), guest.replace("returned 16", "returned 15"),
+                       guest + "Toro partner new 2 received 2 introduced 2"):
+            with self.assertRaises(ValueError):
+                measurements("game-inu-lesson-categories", broken)
         with self.assertRaises(ValueError):
             measurements("game-inu-lesson-categories", guest + "Robo series cold 3 taught 1 replay 2 opened 6")
         self.assertEqual(measurements(name, log)["paths"], 633)

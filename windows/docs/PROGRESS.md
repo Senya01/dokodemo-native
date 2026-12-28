@@ -2615,3 +2615,7 @@ Run sixteen conversations on each of two profiles. Include a second question aft
 ## Two ways Kaeru addresses the player
 
 Complete the profile set with Kaeru. Use both players, select the same ordinary question in two independent rooms and check the first instruction after the wording decision. Across all five residents the component now checks 31 distinct sites in 30 topics, with an additional friend case for Usagi.
+
+## Lesson and player profile checks in the report
+
+The report checks the companion and count for both player variants and keeps the card interviews ahead of the birthday responses. A missing, extra or altered result invalidates the run. The profile suite includes 62 direct conversations with both forms of address plus separate checks of dating, work, school and birthday replies. These are local component runs.
