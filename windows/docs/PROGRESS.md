@@ -3163,3 +3163,7 @@ For each of the five scripts, the familiar-trip test reads the two word filters 
 ## What each outing answer teaches
 
 Each invitation requires an ordered result for every row of its first category menu. The reader checks the question, follow-up count, written class and subtype, slot, trip outcome and restored word. Back must reopen the editor and release the slot on cancellation. Completed choices are counted separately from the title-length tests. The totals overlap and do not increase the number of registered tests.
+
+## Exploring outing menus
+
+Outing words groups the repeat invitations by resident, then by destination number. Each green square gives a category and the stored word fields after returning home. The blue arrow shows what happened after Back and Cancel. Each selection links to the resident’s own test. Old reports without the ordered choices omit this section.
