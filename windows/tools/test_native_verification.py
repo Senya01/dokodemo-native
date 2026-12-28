@@ -3318,9 +3318,9 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             f"answers {6 if b==2 else 1} editors {int(b>0)} visited {int(b==2)} word {163 if b==2 else 0}"
             for mode in range(2) for b in range(3)]
         visits = [
-            "Personal trip actor 2 descriptor 50 scene 9 row 163 home 1",
+            "Personal trip actor 2 descriptor 50 scene 9 row 163 home 1 readings 165 164 at 9",
             "Place visit actor 2 branch 0 answers 5 editors 1 descriptor 50 scene 9 signs 6 home 1",
-            "Personal trip actor 2 descriptor 19 scene 4 row 163 home 1",
+            "Personal trip actor 2 descriptor 19 scene 4 row 163 home 1 readings 164 165 at 0",
             "Place visit actor 2 branch 1 answers 5 editors 1 descriptor 19 scene 4 signs 5 home 1",
             "Place visit actor 2 branch 2 answers 6 editors 1 descriptor 0 scene 0 signs 0 home 1",
             "Place visit actor 2 branch 3 answers 2 editors 0 descriptor 0 scene 0 signs 0 home 1",
@@ -3352,6 +3352,13 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         self.assertEqual(result["invitation_game_22"], 6)
         self.assertNotIn("invitation_game_12", result)
         self.assertEqual(result["personal_visits"], 2)
+        self.assertEqual((result["linked_readings"], result["fallback_readings"], result["home_readings"]),
+                         (1, 1, 2))
+        for before, after in (("readings 165 164 at 9", ""), ("165 164 at 9", "164 165 at 9"),
+                              ("164 165 at 0", "164 164 at 0"), ("164 165 at 0", "164 165 at 4"),
+                              ("165 164 at 9", "165 164 at 0")):
+            with self.subTest(readings=after), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         self.assertEqual((result["prompt_messages"], result["prompt_motions"], result["prompt_cancels"]), (6, 4, 1))
         for bad in ("", prompt+"\n"+prompt, prompt.replace("messages 6", "messages 5"),
                     prompt.replace("motions 4", "motions 3"), prompt.replace("actor 2", "actor 3"),

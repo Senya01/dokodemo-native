@@ -2763,3 +2763,7 @@ Topic selection uses all seven vocabulary groups. The next comparison of first a
 ## The reading question follows the current destination
 
 Each companion learns a word at home and another on a return visit. The first reading question at school should use the word linked there. Once that reading is confirmed, the same request falls back to the home word. After an employer visit the ordinary home order applies again. All five actors previously used home order while away.
+
+## The two words and their use counts
+
+Each test records the two selected row numbers and the scene where the character asked the question. The chosen row must gain exactly one use and the other row must remain unchanged. Reject a missing reading, a reversal or a correct row in the wrong scene.

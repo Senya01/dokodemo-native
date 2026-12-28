@@ -628,7 +628,9 @@ def offer_measurements(name, output):
     )):
         answers += int(actor == 4 and branch != 0)
         if descriptor:
-            take(f"Personal trip actor {actor} descriptor {descriptor} scene {destination} row 163 home 1")
+            order = "165 164 at 9" if not branch else "164 165 at 0"
+            take(f"Personal trip actor {actor} descriptor {descriptor} scene {destination} row 163 home 1 "
+                 f"readings {order}")
         take(f"Place visit actor {actor} branch {branch} answers {answers} editors {int(branch != 3)} "
              f"descriptor {descriptor} scene {destination} signs {signs} home 1")
     first = []
@@ -668,6 +670,7 @@ def offer_measurements(name, output):
     take(f"Actor {actor} home offers verified with cancellation, acceptance and a cold return visit")
     require(not lines, f"Repeated home invitation event for {name}")
     return {**calls, "day_group_paths": 5, "immediate_visits": 2, "immediate_signs": 11, "personal_visits": 2,
+            "linked_readings": 1, "fallback_readings": 1, "home_readings": 2,
             "dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
             "new_scene": scene, "invitation_descriptor": entry, "answers": answers,
             "manual_descriptor": manual, "cold_revisits": 1, "menu_places": count, "visible_lines": 6,

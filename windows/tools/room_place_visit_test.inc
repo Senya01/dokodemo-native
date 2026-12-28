@@ -92,22 +92,28 @@ void CheckPlaceVisits(const recovered::PackageView& font,unsigned species,const 
             capacity_test::Lesson(talk,body,font,2,165,false,17);
             Check(!words.HasField(164,10) && words.HasField(163,10) && words.HasField(165,10) &&
                   words.FieldInt(165,10)==words.FieldInt(163,10),"Lesson lost its place association");
-            if(!branch) {
-                // Both are eligible. With rank zero, the destination's group
-                // wins before the usual low-usage scan. After confirming that
-                // reading the same request must fall back to the home word.
-                CheckTravelReading(talk,body,font,species,165);
-                CheckTravelReading(talk,body,font,species,164);
-            }
-            DriveTravelMenu(talk,body,font,rng,2,species,{});
-            if(branch) {
-                // Without a current destination, rank zero picks the older
-                // home word even though the other still has a group.
-                CheckTravelReading(talk,body,font,species,164);
-                CheckTravelReading(talk,body,font,species,165);
-            }
+            // Ask twice on the school visit and twice after returning from
+            // the employer. Both words are eligible on the first request.
+            if(branch) DriveTravelMenu(talk,body,font,rng,2,species,{});
+            const unsigned scene=talk.contact_location().scene;
+            const auto active=talk.destination_word();
+            Check(scene==(branch?0:destination) && (branch?!active:active==row),"Wrong place for reading");
+            const auto confirm=[&](int expected) {
+                const int home=words.FieldInt(164,4), linked=words.FieldInt(165,4);
+                CheckTravelReading(talk,body,font,species,expected);
+                const int a=words.FieldInt(164,4)-home, b=words.FieldInt(165,4)-linked;
+                Check(a==(expected==164) && b==(expected==165) && talk.contact_location().scene==scene,
+                      "Reading did not consume exactly one word");
+                return a?164:165;
+            };
+            // At school the linked word wins, then its confirmation leaves
+            // only the home word. Back home the earlier row wins first.
+            const auto first=confirm(branch?164:165);
+            const auto second=confirm(branch?165:164);
+            if(!branch) DriveTravelMenu(talk,body,font,rng,2,species,{});
             std::cout<<"Personal trip actor "<<species<<" descriptor "<<descriptor<<" scene "<<destination
-                     <<" row "<<row<<" home "<<(talk.contact_location().scene==0)<<std::endl;
+                     <<" row "<<row<<" home "<<(talk.contact_location().scene==0)
+                     <<" readings "<<first<<" "<<second<<" at "<<scene<<std::endl;
         }
         std::cout<<"Place visit actor "<<species<<" branch "<<branch<<" answers "<<answers<<" editors "<<editors
                  <<" descriptor "<<(arrived?descriptor:0)<<" scene "<<(arrived?destination:0)
