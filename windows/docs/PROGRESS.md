@@ -2839,3 +2839,7 @@ The check re-enters topic 903 through the live selector. Every answer updates th
 ## Two answers for each of 48 words
 
 In topic 951 Toro asks twice about each word. The second answer records the trait. Forty-eight real visits consume the available words, with 4,800 intervening draws under the ordinary history rule. On the next visit the topic declines before either question.
+
+## The last eligible word in a set of 62
+
+Run the question to the end of its candidate list with alternating replies. The test checks the displayed word, its answer bit, all 62 exclusions and the actual refusal followed by a different subject. The 6,200 intervening selections use the same history as the ordinary contact.
