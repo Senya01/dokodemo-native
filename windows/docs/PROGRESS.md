@@ -2163,3 +2163,7 @@ Teach Robo the katakana spelling of puzzle. If it is chosen first, the script re
 ## Changing a previously answered trait
 
 Teach each companion a liked and a disliked word in separate sessions. Answer all 19 eligible questions consistently, first with negative answers, then in a fresh session with positive answers. Try each of the 22 draws on copies of each completed lesson. Answer directly or request an explanation, then agree or disagree. The three redirected draws, reversed labels on disliked words, stored values, spelling, reading and return to the room are checked on all 1,760 paths. Each path starts from an actual lesson and keeps the original row.
+
+## What Usagi keeps after a second editor
+
+The player can supply a second celebrity, the author of a joke or a singer, or leave the next editor blank. A separate pet question takes one word, with different reactions for owners. Across 17 conversations the test checks 82 answers, 15 successful word registrations and 12 notes in the save graph. It verifies the word classes and trait bits, the first answer after cancellation, both pet replies and which text reaches the screen. The note check is in memory.

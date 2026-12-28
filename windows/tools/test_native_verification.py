@@ -3883,7 +3883,12 @@ class DialogueTests(unittest.TestCase):
                 visits = [item for pair in zip(months, pairs) for item in pair]
                 jobs = ["Usagi jobs profile 0 answers 12 rows 163/164 filter 21187 returned 1",
                         "Usagi jobs profile 1 answers 12 rows 163/164 filter 21169 returned 1"]
-                log = "\n".join([*rankings, *visits, *jobs, *comparisons, log])
+                lesson_log = "Usagi editors topics 5 returns 17 answers 82 learned 15 notes 12"
+                log = "\n".join([*rankings, *visits, lesson_log, *jobs, *comparisons, log])
+                expected.update(editor_topics=5, editor_returns=17, editor_answers=82, editor_words=15, editor_notes=12)
+                self.reject_changes(name, log, (lesson_log, ""), ("topics 5 returns 17", "topics 5 returns 16"),
+                                    ("answers 82 learned", "answers 81 learned"), ("learned 15", "learned 14"),
+                                    ("notes 12", "notes 11"))
                 expected.update(job_profiles=2, job_lessons=4, job_answers=24, job_returns=2)
                 self.reject_changes(name, log, (jobs[1], jobs[0]), ("163/164", "163/163"),
                                     ("filter 21187", "filter 21169"), ("answers 12 rows", "answers 11 rows"))

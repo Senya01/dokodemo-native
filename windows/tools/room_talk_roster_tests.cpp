@@ -227,6 +227,7 @@ struct TopicProbe {
         talk_sweep::Kind kind=talk_sweep::Kind::draw;
     };
     std::map<unsigned,Draw> draws;
+    std::vector<std::string> entries;
     std::map<unsigned,std::string> messages;
     std::map<unsigned,std::vector<gameplay::RoomMessageWord>> operands;
     std::vector<std::vector<std::string>> options;
@@ -311,8 +312,12 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             if (talk.word_entry_requested()) {
                 ++editors;
                 if (paths.catalog && species==1) counts.robo_prompts.insert(selected);
-                const std::string_view word=suffix.stage==SuffixProbe::editor && paths.draws==Draws::seeded ?
+                std::string_view word=suffix.stage==SuffixProbe::editor && paths.draws==Draws::seeded ?
                     "\x82\xc9" : "";
+                if(probe && !probe->entries.empty()) {
+                    Check(editors<=probe->entries.size(),"Unexpected additional editor");
+                    word=probe->entries.at(editors-1);
+                }
                 suffix.Entry(word);
                 talk.FinishWordEntry(word,word);
             }
@@ -396,6 +401,7 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
                 CheckInuAddress(talk,changed?"Na\x82\xe8\x82\xf1":"Nana");
                 ++(changed?counts.renamed:counts.kept_name);
             }
+            if(probe && !probe->entries.empty()) Check(editors==probe->entries.size(),"Missing word editor");
             if (!paths.quiz_choices.empty()) Check(played==prefix,"Different quiz sequence");
             if (talk.ordinary_source_return()) outcome="returned";
             else if (talk.ordinary_rejected()) outcome="original refusal";
@@ -834,6 +840,7 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
 #include "room_place_question_test.inc"
 #include "room_trait_repeat_test.inc"
 #include "room_show_question_test.inc"
+#include "room_editor_question_test.inc"
 #include "room_talk_revisit_test.inc"
 
 void WriteCalendar(const Counts& totals,const std::vector<unsigned>& entries,
@@ -1253,6 +1260,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 calendar_contact::Usagi(state->talk,state->body,font,month,seen);
             }
             profile.adopted_at[5]=11;
+            CheckUsagiEditors(base,base_actor,font,seen);
             CheckUsagiJobs(base,base_actor,font,0,seen);
             CheckUsagiJobs(other,body,font,1,seen);
             CheckUsagiComparison(base,base_actor,font,0,seen);
