@@ -313,6 +313,7 @@ struct GuestNote {
     std::string expected;
     unsigned reply{};
     std::vector<unsigned> seen;
+    bool fallback{};
 
     static auto Notes(const gameplay::RoomTalkState& talk) {
         const auto tables=talk.ContactHistoryTables();
@@ -330,13 +331,19 @@ struct GuestNote {
         return entries;
     }
     void Observe(const gameplay::RoomTalkState& talk,unsigned actor,unsigned pc) {
-        constexpr unsigned at[][4]={
+        constexpr unsigned private_lines[][4]={
             {0xc0fd,0xc003,0xc047,0xc0c4},{0xcc11,0xcb1b,0xcb5a,0xcbd6},
             {0xc001,0xbf04,0xbf47,0xbfc2},{0xcd5c,0xcc68,0xcc9e,0xcd1d},
             {0xca39,0xc943,0xc97d,0xc9f9}};
-        for(unsigned n=0;n<4;++n) if(pc==at[actor][n]) {
+        constexpr unsigned standard[][4]={
+            {0xe975,0xc063,0xc098,0xc0c4},{0xf4c7,0xcb77,0xcbaa,0xcbd6},
+            {0xe8bd,0xbf63,0xbf95,0xbfc2},{0xf73a,0xccbc,0xccef,0xcd1d},
+            {0xf32b,0xc998,0xc9ca,0xc9f9}};
+        const auto* at=fallback?standard[actor]:private_lines[actor];
+        for(unsigned n=0;n<4;++n) if(pc==at[n]) {
             Check(n==seen.size() && Notes(talk).empty(),"Missing or unconsumed private remark");
-            if(n==2) Check(talk.text().find(expected)!=std::string::npos,"Wrong private remark");
+            if(n==2) Check((talk.text().find(expected)!=std::string::npos)==!fallback,
+                           "Private remark was lost or repeated");
             seen.push_back(pc);
         }
     }
@@ -346,8 +353,10 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
                        GuestQuiz* quiz=nullptr,GuestBloodQuestion* blood=nullptr,GuestDelivery* delivery=nullptr,
                        GuestBirthday* birthday=nullptr,GuestNote* note=nullptr) {
     const bool repeat=birthday && birthday->visit==GuestBirthday::Visit::repeat;
-    Check(int(quiz!=nullptr)+int(blood!=nullptr)+int(delivery!=nullptr)+int(repeat)+int(note!=nullptr)<=1 &&
-          (!birthday || blood || repeat),"Conflicting guest questions");
+    Check(int(quiz!=nullptr)+int(blood!=nullptr)+int(delivery!=nullptr)+int(repeat)<=1 &&
+          (!birthday || blood || repeat) &&
+          (!note || (!birthday && !delivery && !blood && (note->fallback==(quiz!=nullptr)))),
+          "Conflicting guest questions");
     constexpr unsigned entry[]{0xc7a8,0xd2c3,0xc688,0xd53d,0xd127};
     std::vector<std::pair<unsigned,unsigned>> menus{
         {3,0},{3,1},{2,1},{quiz?4u:3u,0}
@@ -361,8 +370,8 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     else menus.emplace_back(3,quiz->answer);
     menus.insert(menus.end(),3,{2,1});
     if(note) {
-        menus.at(6).second=note->reply/2;
-        menus.at(7).second=note->reply%2;
+        menus.at(menus.size()-3).second=note->reply/2;
+        menus.at(menus.size()-2).second=note->reply%2;
     }
     if(birthday) menus.back().second=birthday->closing;
     const auto date=birthday?birthday->date:std::array<int32_t,5>{2026,11,19,12,quiz?15:10};
@@ -410,10 +419,10 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
         if(talk.answer_interactive()) {
             Check(questions<std::size(menus),"Unexpected extra guest choice");
             const auto [count,index]=menus[questions];
-            if(note && (talk.answer_options().size()!=count ||
-                        (questions==6 && note->seen.size()!=2) || (questions==7 && note->seen.size()!=4))) throw std::runtime_error(
-                "Private remark menu "+std::to_string(questions)+" had "+
-                std::to_string(talk.answer_options().size())+" options after "+std::to_string(last)+" seen "+std::to_string(note->seen.size()));
+            if(note) {
+                if(questions+3==menus.size()) Check(note->seen.size()==2,"Missing first guest remark prompt");
+                if(questions+2==menus.size()) Check(note->seen.size()==4,"Missing guest promise");
+            }
             Check(talk.answer_options().size()==count && !talk.answer_options().at(index).empty(),
                   "Wrong menu on the return visit");
             button=talk.answer_cursor()==index?0x2000:0x40;
@@ -479,18 +488,39 @@ void CheckGuestNotes(const gameplay::RoomTalkState& guest,const gameplay::ColdRo
         capacity_test::Lesson(room,host,font,1,163,false,1,nullptr,word);
         probe.entries={word};
     }
-    RunPath(std::move(room),std::move(host),font,actor,size[actor],rank[actor],topic[actor],paths,{},counts,nullptr,&next,actor==2?&probe:nullptr);
+    RunPath(std::move(room),std::move(host),font,actor,size[actor],rank[actor],topic[actor],
+            paths,{},counts,nullptr,&next,actor==2?&probe:nullptr);
     const auto notes=GuestNote::Notes(next.talk);
-    if(counts.direct!=1 || notes.size()!=1) throw std::runtime_error(
-        "Private remark direct "+std::to_string(counts.direct)+" answers "+
-        std::to_string(counts.accepted)+" notes "+std::to_string(notes.size()));
+    Check(counts.direct==1 && notes.size()==1,"Ordinary topic did not leave one private remark");
+    const auto full=next.talk.ContactHistoryTables();
+    const auto flags=next.talk.ProgressFlagWords();
     for(unsigned reply=0;reply<4;++reply) {
         auto visit=next.talk;
+        // Restore from the exported contact tables. The same resident's
+        // earlier empty state makes a no-op restore fail this round trip.
+        visit.RestoreContactHistory(guest.ContactHistoryTables(),guest.ProgressFlagWords());
+        Check(GuestNote::Notes(visit).empty(),"Wrong starting notebook for the second visit");
+        visit.RestoreContactHistory(full,flags);
+        Check(GuestNote::Notes(visit)==notes,"Restoring the private remark changed its contents");
         GuestNote note{notes.front(),reply};
         CheckGuestRevisit(visit,font,actor,nullptr,nullptr,nullptr,nullptr,&note);
         Check(note.seen.size()==4 && GuestNote::Notes(visit).empty(),"Private remark did not finish");
+        const auto empty=visit.ContactHistoryTables();
+        const auto after=visit.ProgressFlagWords();
+        visit.RestoreContactHistory(full,flags);
+        Check(GuestNote::Notes(visit)==notes,"Could not reload the earlier remark");
+        visit.RestoreContactHistory(empty,after);
+        Check(GuestNote::Notes(visit).empty(),"Consumed remark returned after restore");
+        // The name from the word lesson is now eligible for the third visit.
+        GuestQuiz quiz{false,0,0};
+        const auto& words=visit.vocabulary();
+        quiz.Plan(GuestPools(words),words,0);
+        GuestNote again{notes.front(),reply,{},true};
+        CheckGuestRevisit(visit,font,actor,&quiz,nullptr,nullptr,nullptr,&again);
+        Check(again.seen.size()==4 && GuestNote::Notes(visit).empty(),"Missing third-visit fallback");
         std::cout<<"Private remark actor "<<actor<<" topic "<<topic[actor]<<" reply "<<reply+1
-                 <<" messages "<<note.seen.size()<<" remaining 0"<<std::endl;
+                 <<" messages "<<note.seen.size()<<" remaining 0 third "<<again.seen.size()
+                 <<" repeats 0"<<std::endl;
     }
 }
 

@@ -3023,3 +3023,7 @@ The visitor and guest lesson tests keep only the save donors they still need. Af
 ## Sharing a remark on the next visit
 
 Start with an empty five-entry notebook and one acquaintance. In each script an ordinary topic writes a private remark. Usagi learns a word and gets the same word back through the editor. On the next visit the guest consumes the note before speaking. Four pairs of answers per resident check the actual text in the third of four messages, the return to play and an empty notebook. Each pair starts from the same saved-in-memory conversation state.
+
+## What the visitor says after telling a secret
+
+Restore the full contact tables before the second visit and the spent tables before the third. All four reply pairs run against the same acquaintance for each of the five residents. The third visit plans its quiz from the current vocabulary, including the word Usagi learned. It takes the four standard messages without repeating the private remark. This checks the table round trip in memory.
