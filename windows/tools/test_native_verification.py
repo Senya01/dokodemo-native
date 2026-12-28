@@ -1174,6 +1174,46 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements("room_input_gate", log.replace(field, ""))
 
+    def test_only_exhaustive_immediate_draws_mark_a_default(self):
+        import struct
+        from ksc_format import HEADER_SIZE
+        from test_room_script_index import draw_defaults
+        from native_verification import checked_draw_defaults
+
+        def example(bound=2, first=0, second=1, builtin=17, target=None, op=0x80):
+            data = bytearray(HEADER_SIZE)
+            rows = []
+
+            def emit(number, args=b"", **attrs):
+                rows.append(dict(opcode=number, offset=len(data), code_offset=len(data)-HEADER_SIZE,
+                                 references=[], **attrs))
+                data.extend(bytes([number])+args)
+
+            emit(op, bound.to_bytes(1 if op == 0x80 else 2, "little"))
+            emit(0x8B, bytes((builtin, 1)))
+            emit(0x89)
+            emit(0x13, switch_arms=3)
+            for tag in first, second:
+                data.extend(struct.pack("<I", 0x20000000+tag))
+                data.extend((len(data)+3-HEADER_SIZE).to_bytes(3, "little"))
+            data.extend(bytes(4))
+            if target is not None:
+                rows[0]["references"] = [dict(kind="code", target=rows[target]["code_offset"])]
+            return draw_defaults(data, rows)
+
+        self.assertEqual(example(), "1")
+        self.assertEqual(example(first=1, second=0, op=0x81), "1")
+        self.assertEqual(example(target=0), "1")
+        for kwargs in (dict(bound=3), dict(bound=0), dict(first=1), dict(second=2), dict(builtin=16),
+                       dict(target=1), dict(target=2), dict(target=3)):
+            self.assertEqual(example(**kwargs), "0")
+        self.assertEqual(checked_draw_defaults(["", "110.11", "000"], "101", 2), 2)
+        for mask, count in (("100", 2), ("10", 1), ("1000", 1), ("12x", 1), ("010", 1), ("101", True)):
+            with self.assertRaises(ValueError):
+                checked_draw_defaults(["", "110.11", "000"], mask, count)
+        with self.assertRaises(ValueError):
+            checked_draw_defaults(["0"], "1", 1)
+
     def test_group_actual_code_ranges_by_script_procedure(self):
         from test_room_script_index import program_layout
         # The second area holds two adjacent procedures. The switch is data.
@@ -4372,6 +4412,26 @@ class PublishedRunTests(unittest.TestCase):
 
     def view(self, local=None):
         return verification(ROOT, self.features, self.plan, self.run, local)
+
+    def test_published_default_classifications_follow_their_switches(self):
+        from native_verification import program_summary
+        maps = self.run.get("script_coverage", {})
+        if not maps or not all(isinstance(row, dict) and "switches" in row for row in maps.values()):
+            self.skipTest("Record predates individual switches")
+        tests = self.run["tests"]
+        before = program_summary(tests, maps)
+        index = tests["game-actor-script-index"]["observations"]
+        for actor, row in maps.items():
+            n = sum(block.count(".")+1 for block in row["switches"] if block)
+            flags = row.setdefault("draw_defaults", "0"*n)
+            index.setdefault(actor.lower()+"_bounded_draws", flags.count("1"))
+        after = program_summary(tests, maps)
+        for actor, summary in after.items():
+            self.assertEqual(summary["bounded_draws"], maps[actor]["draw_defaults"].count("1"))
+            self.assertEqual(summary["selected_arms"], before[actor]["selected_arms"])
+        maps["Toro"]["draw_defaults"] += "0"
+        with self.assertRaises(ValueError):
+            program_summary(tests, maps)
 
     def test_incomplete_or_altered_record_is_rejected(self):
         del self.run["tests"]["native-map-targets"]

@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
-    plan_stamp, plan_tests, require, source_stamp,
+    checked_draw_defaults, plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS
 from room_series import first_series, long_series, sustained_series
@@ -3960,7 +3960,7 @@ def program_map(results, lines):
         entries = index_row["opcodes"]["0x30"]
         match = re.fullmatch(rf"program_layout actor={i} ranges=([1-9]\d*) bytes=([1-9]\d*) "
                              rf"groups={entries} cells=([0-9a-f]{{{3*entries}}}) conditions=([0-9a-f]+) "
-                             r"switches=([0-9a-f]+) calls=([0-9a-f]+)", row)
+                             r"switches=([0-9a-f]+) calls=([0-9a-f]+) draw_defaults=([01]+)", row)
         require(match and int(match[2]) <= index_row["code_size"], f"Wrong layout for {actor}")
         layout = [int(match[3][j:j+3], 16) for j in range(0, 3*entries, 3)]
         groups = sum(bool(v & 1024) for v in layout)
@@ -3999,6 +3999,9 @@ def program_map(results, lines):
         totals[actor.lower()+"_fall_only"] = decisions.edges.count(1)
         totals[actor.lower()+"_jump_only"] = decisions.edges.count(2)
         totals[actor.lower()+"_both"] = decisions.edges.count(3)
+        cells[actor]["draw_defaults"] = match[7]
+        totals[actor.lower()+"_bounded_draws"] = checked_draw_defaults(
+            cells[actor]["switches"], match[7], match[7].count("1"))
         totals[actor.lower()+"_switches"] = len(switches.sites)
         totals[actor.lower()+"_arms"] = switches.count
         totals[actor.lower()+"_selected_arms"] = switches.mask.bit_count()

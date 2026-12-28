@@ -2229,3 +2229,7 @@ Run the same Kaeru question with both player profiles, starting without lessons 
 ## The three condiment choices
 
 Kaeru topic 355 requests a number below three. All three values reach different literal replies. Each run also offers the exclusive upper bound and verifies that the request remains pending before supplying a valid draw. The switch default would look up another word. That path has no matching draw in the tested sequence and receives no visit credit.
+
+## Defaults after a bounded draw
+
+The script index recognizes a narrow sequence. A literal positive bound feeds the random builtin, its result goes straight to the switch, and every possible integer has a distinct case. A separate jump into the sequence disqualifies it. The five scripts contain 498 such defaults. The recorded bit for each switch describes that input path only. It never gives credit for a selected case or a completed procedure. An observed default on such a switch requires investigation and stops the report.

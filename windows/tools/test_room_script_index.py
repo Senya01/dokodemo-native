@@ -147,6 +147,41 @@ def call_layout(rows, groups):
     return "".join(calls)
 
 
+def draw_defaults(data, rows):
+    """Mark defaults excluded by the immediately preceding bounded draw.
+
+    Match push N, builtin 17 with one argument, load its result, switch.
+    Reject a jump into the middle or a case list that misses any in-range
+    integer. The mark describes this sequence only. It adds no coverage.
+    """
+    import struct
+
+    destinations = {ref["target"] for row in rows for ref in row["references"] if ref["kind"] == "code"}
+    flags = []
+    for pos, row in enumerate(rows):
+        if row["opcode"] != 0x13:
+            continue
+        flags.append("0")
+        if pos < 3 or row["switch_arms"] < 2:
+            continue
+        bound, draw, result = rows[pos-3:pos]
+        if (bound["opcode"] not in (0x80, 0x81) or draw["opcode"] != 0x8B or result["opcode"] != 0x89
+                or any(step["code_offset"] in destinations for step in (draw, result, row))
+                or data[draw["offset"]:result["offset"]] != bytes((0x8B, 0x11, 1))):
+            continue
+        n = int.from_bytes(data[bound["offset"]+1:draw["offset"]], "little")
+        if n != row["switch_arms"]-1:
+            continue
+        at = row["offset"]+1
+        tags = set()
+        for _ in range(n):
+            tags.add(struct.unpack_from("<I", data, at)[0])
+            at = HEADER_SIZE+int.from_bytes(data[at+4:at+7], "little")
+        if not struct.unpack_from("<I", data, at)[0] and tags == set(range(0x20000000, 0x20000000+n)):
+            flags[-1] = "1"
+    return "".join(flags)
+
+
 def check_program(game, executable, key, number, data, header, rows):
     # Feed this actor's code directly to the loaded native reader. It checks
     # every byte before returning its ranges. No game files go into the report.
@@ -188,7 +223,7 @@ def check_program(game, executable, key, number, data, header, rows):
             conditions[site//8] |= 1 << (site%8)
     print(f"program_layout actor={number} ranges={len(spans)} bytes={sum(hi-lo for lo, hi in spans)} "
           f"groups={len(groups)} cells={fields} conditions={conditions.hex()} switches={''.join(switches)} "
-          f"calls={call_layout(rows, groups)}")
+          f"calls={call_layout(rows, groups)} draw_defaults={draw_defaults(data, rows)}")
 
 
 def main():

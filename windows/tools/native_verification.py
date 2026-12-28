@@ -185,6 +185,17 @@ def route_observations(tests, actor, *, decisions=True, endings=True, openings=T
         yield group, name, profile, t["observations"]
 
 
+def checked_draw_defaults(switches, flags, expected):
+    """Check one bit per switch, including switches outside the current image."""
+    groups = [part for row in switches if row for part in row.split(".")]
+    require(isinstance(flags, str) and len(flags) == len(groups) and re.fullmatch("[01]*", flags)
+            and type(expected) is int and flags.count("1") == expected, "Wrong bounded draw layout")
+    for group, bit in zip(groups, flags):
+        if bit == "1":
+            require(len(group) >= 2 and group.endswith("0"), "Selected default after a bounded draw")
+    return expected
+
+
 def program_summary(tests, maps):
     """Check the contributing runs and their union before drawing the procedure map."""
     if not maps:
@@ -215,6 +226,8 @@ def program_summary(tests, maps):
     has_decisions = any(key.endswith("_conditionals") for key in index)
     has_switches = any(key.endswith("_switches") for key in index)
     has_calls = any(key.endswith("_call_sites") for key in index)
+    has_bounds = any(key.endswith("_bounded_draws") for key in index)
+    require(not has_bounds or has_calls, "Missing call counts in bounded draw record")
     require(not has_calls or has_switches, "Missing switch counts in call record")
     require(not has_switches or has_decisions, "Missing branch counts in switch record")
     require(not has_decisions or digits >= 8, "Missing route profiles in conditional map")
@@ -236,6 +249,8 @@ def program_summary(tests, maps):
             fields = {"procedures", "decisions", "switches"} if has_switches else {"procedures", "decisions"}
             if has_calls:
                 fields.add("calls")
+            if has_bounds:
+                fields.add("draw_defaults")
             require(isinstance(packed, dict) and set(packed) == fields and
                     isinstance(packed["decisions"], list) and len(packed["decisions"]) == entries,
                     f"Incomplete conditional map for {actor}")
@@ -406,6 +421,9 @@ def program_summary(tests, maps):
                             for key, value in observed.items()), f"Switch totals disagree for {actor}")
             summary[actor].update(observed, loaded_switches=loaded_switches, loaded_arms=loaded_arms,
                                   complete_switches=whole, used_switches=touched, default_arms=defaults)
+            if has_bounds:
+                summary[actor]["bounded_draws"] = checked_draw_defaults(
+                    switches, maps[actor]["draw_defaults"], index.get(name+"_bounded_draws"))
         if has_calls:
             opcodes = info["opcodes"]
             observed = dict(call_sites=call_sites, call_targets=call_targets, call_other=call_other,
