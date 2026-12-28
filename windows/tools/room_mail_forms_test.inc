@@ -392,6 +392,10 @@ void RepeatedForm(const std::filesystem::path& media,const recovered::PackageVie
         check->Ask(2,3-choice);
         check->Finish(3);
         check->CheckReport(other,fresh);
+        std::cout<<"card-retry sender="<<check->actor<<" recipient="<<peer->actor
+                 <<" form="<<form.menu<<" previous="<<form.choice<<" first_reaction="<<choice
+                 <<" replacement="<<other.choice<<" next_reaction="<<3-choice
+                 <<" visits="<<check->returns<<','<<peer->returns<<" queues=0,0\n";
         RecordProgram(requests,*retry);
         RecordProgram(replies,*inbox);
     }

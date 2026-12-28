@@ -457,6 +457,7 @@ class JournalTests(unittest.TestCase):
         rows.append("Question routing draws 2 empty 2 local 601 remote 602 full 20 rejected 18")
         rows.extend(f"Actor {i} mail forms birthday 3 previews 3 phone 4 relationship 4 reports 11 "
                     "visits 23 asks 185 returns 46" for i in range(5))
+        rows.extend(self.returning_card_rows())
         for actor, counts in enumerate(((0, 2), (1, 2), (0, 1), (0, 1), (0, 1))):
             for sender, answers, memo, mentions in ((-1, counts[0], 2, 0), ((actor-1) % 5, counts[1], 1, 3)):
                 rows.append(f"sender-greeting actor={actor} sender={sender} greeting_answers={answers} "
@@ -488,6 +489,8 @@ class JournalTests(unittest.TestCase):
             "partner_topics": 182, "partner_refusals": 7, "partner_reports": 20, "forgotten_cards": 20,
             "sender_profiles": 10, "memo_lessons": 30, "sender_mentions": 15, "memo_choices": 20,
             "question_reports": 55, "question_visits": 115, "mail_asks": 925, "mail_returns": 230,
+            "card_unread_pairs": 20, "card_replies_changed": 40,
+            "card_birthday_reversals": 20, "card_relationship_reversals": 20,
             "routing_refusals": 18, "routing_capacity": 20,
             "request_picks": 35, "request_asks": 220, "created_requests": 30, "reused_requests": 30,
             "restored_requests": 30, "prior_reply_cases": 10,
@@ -1983,6 +1986,29 @@ class JournalTests(unittest.TestCase):
                 checked_trace(name, payload, command)
         with self.assertRaises(ValueError):
             checked_trace(name, valid, {**command, "scripts": ["test_room_text.py"]})
+
+    @staticmethod
+    def returning_card_rows():
+        return [f"card-retry sender={sender} recipient={peer} form={menu} previous={first} "
+                f"first_reaction={read} replacement={last} next_reaction={end} visits=3,5 queues=0,0"
+                for sender, peer in [(1, 0), (2, 1), (3, 2), (4, 3), (0, 4)]
+                for menu, first, last in [(2, 1, 2), (2, 2, 1), (4, 1, 4), (4, 4, 1)]
+                for read, end in [(1, 2), (2, 1)]]
+
+    def test_returning_card_orders_each_pair_and_both_reactions(self):
+        from record_native_run import repeated_forms
+        rows = self.returning_card_rows()
+        def parse(lines):
+            return repeated_forms("\n".join(lines))
+        self.assertEqual(parse(["other checks", *rows]), {
+            "card_unread_pairs": 20, "card_replies_changed": 40,
+            "card_birthday_reversals": 20, "card_relationship_reversals": 20})
+        for i, row in enumerate(rows):
+            for bad in ("", row + "\n" + row, rows[(i+8)%40], rows[i^1],
+                        row.replace("3,5", "5,3"), row.replace("0,0", "0,1"),
+                        row.replace("previous=", "previous=0"), row.replace("replacement=", "replacement=0")):
+                with self.assertRaises(ValueError):
+                    parse([*rows[:i], bad, *rows[i+1:]])
 
     def test_partner_visits_keep_five_programs_separate(self):
         from native_code_inventory import ACTORS, read_script_index

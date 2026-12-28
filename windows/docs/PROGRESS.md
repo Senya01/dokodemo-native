@@ -2999,3 +2999,7 @@ The sender removes a card while another resident holds a reply. The returning ca
 ## The second reply can change
 
 The recipient gives a different answer to the same question. A date replaces a refusal or a refusal removes the date. The two relationship replies also switch places. Each pair reports the new reply back at visit counts three and five, reacts and checks both question queues are empty. The 40 continuations verify the new text and the birthday field on the sender's card.
+
+## Counting a changed reply on a returning card
+
+The log reader requires the exact resident pairing, original and replacement responses, both reactions, visit counts and two empty queues. There are 20 unread cases, 20 birthday reversals and 20 relationship reversals. The original 55 immediate reports and 20 deferred requests have their own counts.

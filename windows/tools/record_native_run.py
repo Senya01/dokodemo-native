@@ -3212,6 +3212,22 @@ def trait_histories(actor, output):
     return trait_expiry({"game-toro-lesson-categories": {"state": "passed", "observations": obs}})
 
 
+def repeated_forms(output):
+    """Match both reactions to a previously unread reply and its replacement."""
+    records = [line for line in output.splitlines() if line.startswith("card-retry")]
+    expected = []
+    for host in range(len(ACTORS)):
+        for question, original, changed in ((2, 1, 2), (2, 2, 1), (4, 1, 4), (4, 4, 1)):
+            for response in (1, 2):
+                expected.append(
+                    f"card-retry sender={(host+1)%5} recipient={host} form={question} "
+                    f"previous={original} first_reaction={response} replacement={changed} "
+                    f"next_reaction={3-response} visits=3,5 queues=0,0")
+    require(records == expected, "Missing, reordered or incorrect repeat card exchange")
+    return {"card_unread_pairs": len(records)//2, "card_replies_changed": len(records),
+            "card_birthday_reversals": len(records)//2, "card_relationship_reversals": len(records)//2}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-motion-source":
@@ -3317,6 +3333,7 @@ def measurements(name, output):
                 "sender_mentions": 3 * len(greetings) // 2, "memo_choices": 2 * len(greetings),
                 "question_reports": 11 * len(forms), "question_visits": 23 * len(forms),
                 "mail_asks": 185 * len(forms), "mail_returns": 46 * len(forms),
+                **repeated_forms(output),
                 "routing_refusals": 18, "routing_capacity": 20,
                 "request_picks": 7 * len(requests), "request_asks": 44 * len(requests),
                 "created_requests": 6 * len(requests), "reused_requests": 6 * len(requests),
