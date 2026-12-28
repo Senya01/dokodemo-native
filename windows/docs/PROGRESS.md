@@ -2555,3 +2555,7 @@ The first and later meetings enter the same topic and return directly in each of
 ## Robo's follow-up conversations
 
 The three ordinary questions require bit 70 in Robo's first flag table. Before the lesson they return a refusal and a replacement topic runs. After learning the name of a shop other than a restaurant, rank 269 is deferred and the new word is present but the flag is still clear. Both replies in the later story set it. Each of the six follow-ups must select a direct answer and display the correct message.
+
+## Contact history in the verification report
+
+The report checks the order, actor and counts for the repeat visits, including the number of intervening conversations and the restored histories. It also checks the trait answers on the way to a word request, Kaeru's follow-up after the city lesson and the two sets of Robo follow-ups. A record with word checks must report these observations for the same companion. Inu participates in the lesson sweep but has no single-use topics in this group.

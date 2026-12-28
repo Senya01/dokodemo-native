@@ -3597,7 +3597,23 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                "Trait lessons actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
                "Trait lessons actor 4 subtypes 1 groups 1 positive 0 negative 19 serial 1\n"
                "Trait lessons actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
-               "Repeated traits actor 4 pools 2 initial 2 draws 88 answers 528 returned 352")
+               "Repeated traits actor 4 pools 2 initial 2 draws 88 answers 528 returned 352\n"
+               "History actor 4 first 7 interval 693 redraws 14 restored 7\n"
+               "Prompt traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
+               "City story actor 4 learned 1 row 163 uses 1 returned 1")
+        self.assertEqual(measurements(name, log)["redraws"], 14)
+        self.assertEqual(measurements(name, log)["restored_topics"], 7)
+        for receipt in log.splitlines()[-3:]:
+            for replacement in ("", receipt + "\n" + receipt, receipt.replace("actor 4", "actor 3")):
+                with self.assertRaises(ValueError):
+                    measurements(name, log.replace(receipt, replacement))
+        for value in ("interval 693", "redraws 14", "restored 7", "row 163"):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(value, value[:-1]+"0"))
+        guest = log[:log.index("History actor")].replace("actor 4", "actor 3").replace("Actor 4", "Actor 3")
+        self.assertEqual(measurements("game-inu-lesson-categories", guest)["history_topics"], 0)
+        with self.assertRaises(ValueError):
+            measurements("game-inu-lesson-categories", guest + "Robo series cold 3 taught 1 replay 2 opened 6")
         self.assertEqual(measurements(name, log)["paths"], 633)
         self.assertEqual(measurements(name, log)["repeats"], 76)
         self.assertEqual(measurements(name, log)["trait_returns"], 352)

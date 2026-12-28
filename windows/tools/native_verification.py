@@ -276,6 +276,19 @@ def word_counts(actor, layout, patterns, mask):
                 word_missing=counts["1"] + counts["3"], word_both=counts["3"])
 
 
+def contact_lessons(actor):
+    # History and word suitability depend on which companion owns the table.
+    history, interval = ((3, 297), (5, 500), (21, 2100), (0, 0), (7, 693))[actor]
+    traits = (
+        ((1, 0), (1, 0), (2, 0)),
+        ((1, 1),) + ((1, 0),)*3 + ((2, 2),) + ((2, 0),)*3,
+        ((2, 0),), (), ((1, 0),),
+    )[actor]
+    return traits, dict(history_topics=history, history_intervals=interval, redraws=2*history,
+                        restored_topics=history, repeat_greetings=7 if actor == 1 else 0,
+                        follow_up_answers=6 if actor == 1 else 0, word_profiles=len(traits))
+
+
 def program_summary(tests, maps):
     """Check the contributing runs and their union before drawing the procedure map."""
     if not maps:
@@ -463,6 +476,10 @@ def program_summary(tests, maps):
                 hits, gain = obs.get("route_commands"), obs.get("additional_commands")
                 require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
+                if profile == 32 and has_words:
+                    _, results = contact_lessons(list(ACTORS).index(actor))
+                    require(all(type(obs.get(k)) is int and obs[k] == v for k, v in results.items()),
+                            f"Missing repeat visit outcomes for {actor}")
                 if profile == 38:
                     scenes = ("before", "ordinary", "extension", "resume", "eve", "last")
                     counts = [obs.get(key+"_dispatches") for key in scenes]

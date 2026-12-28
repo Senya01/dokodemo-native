@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
-    ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, word_counts,
+    ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
     TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
@@ -3880,18 +3880,28 @@ def measurements(name, output):
                 "reused": 165, "cancellations": 1, "snapshots": 6}
     if name.endswith("-lesson-categories"):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
+        traits, details = contact_lessons(actor)
+        history, interval = details["history_topics"], details["history_intervals"]
         rows = [line for line in output.splitlines()
-                if line.startswith(("Actor ", "Trait lessons ", "Repeated traits "))]
+                if line.startswith(("Actor ", "Trait lessons ", "Repeated traits ", "History actor ",
+                                    "Robo greetings ", "Robo series ", "Prompt traits ", "City story "))]
         require(rows == [
             f"Actor {actor} completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0",
             f"Actor {actor} repeat lessons 76 homophones 19",
             *(f"Trait lessons actor {actor} subtypes 1 groups 1 positive {yes} negative {19-yes} serial 1"
               for yes in (0, 19, 0, 19)),
             f"Repeated traits actor {actor} pools 2 initial 2 draws 88 answers 528 returned 352",
+            *(["Robo greetings first 7 interval 700 repeat 7 returns 14",
+               "Robo series cold 3 taught 1 replay 2 opened 6"] if actor == 1 else []),
+            *([f"History actor {actor} first {history} interval {interval} redraws {2*history} restored {history}"]
+              if history else []),
+            *(f"Prompt traits actor {actor} subtypes {n} groups 1 positive {19*n-no} negative {no} serial {n}"
+              for n, no in traits),
+            *(["City story actor 4 learned 1 row 163 uses 1 returned 1"] if actor == 4 else []),
         ], f"Missing or incomplete lesson paths for {name}")
         return {"categories": 18, "redo": 1, "alternatives": 614, "paths": 633, "answers": 5496,
                 "repeats": 76, "homophones": 19, "trait_pools": 2, "trait_draws": 88,
-                "trait_answers": 528, "trait_returns": 352}
+                "trait_answers": 528, "trait_returns": 352, **details}
     if name.endswith(("-room-wake", "-sleep-replies")):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         if name.endswith("-sleep-replies"):
