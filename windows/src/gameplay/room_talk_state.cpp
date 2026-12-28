@@ -4394,7 +4394,17 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 Require(selected.kind==Kind::code,"Invalid indirect KSC call");
                 target=selected.data;
             }
+            // The handler may satisfy the request in C++, yield, redirect it
+            // or push a script frame. An address match alone cannot tell.
+            const auto prior_depth=callers_.size();
+            const auto resume=pc_;
+            const auto dispatch=trace?visits_->program.size()-1:0;
             Call(target,std::move(args),op==0x23);
+            if(trace && phase_!=Phase::frontier && phase_!=Phase::failed) {
+                const bool entered=callers_.size()==prior_depth+1 && callers_.back().resume==resume && pc_==target;
+                visits_->program.at(dispatch).outcome=entered?RoomScriptVisits::Outcome::target_frame:
+                                                          RoomScriptVisits::Outcome::no_target_frame;
+            }
             if(phase_!=Phase::running || named_outing_stage_!=NamedOutingStage::inactive) return;
             break;
         }

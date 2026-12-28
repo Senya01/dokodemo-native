@@ -107,6 +107,9 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     conditionals = [i for i, r in enumerate(instructions) if r["opcode"] in (0x11, 0x12)]
     branches = {site: n for n, site in enumerate(conditionals)}
     edges = bytearray((len(branches)+3)//4)
+    calls = {site: n for n, site in enumerate(i for i, row in enumerate(instructions)
+                                             if 0x20 <= row["opcode"] <= 0x23)}
+    frames = bytearray((len(calls)+3)//4)
     switches = {}
     choices = 0
     for i, op in enumerate(instructions):
@@ -131,11 +134,11 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
             if pc <= previous or item != f"{value:08x}".encode() or pc not in by_pc or by_pc[pc][1] != op:
                 raise ValueError(f"Unknown, repeated or mismatched command {pc} for actor {actor}")
             index, _ = by_pc[pc]
-            if bool(outcome) != (index in branches):
-                raise ValueError(f"Missing or misplaced branch outcome at {pc} for actor {actor}")
+            if bool(outcome) != (index in branches or index in calls):
+                raise ValueError(f"Missing or misplaced instruction outcome at {pc} for actor {actor}")
             if outcome:
-                n = branches[index]
-                edges[n // 4] |= outcome << (2 * (n % 4))
+                n, target = (branches[index], edges) if index in branches else (calls[index], frames)
+                target[n // 4] |= outcome << (2 * (n % 4))
             if index in switches:
                 first, width = switches[index]
                 field = row[offset:offset+16]
@@ -156,6 +159,8 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     outcomes = f" edges={edges.hex()}" if edges else ""
     if choices:
         outcomes += " switches=" + selected.to_bytes((choices+7)//8, "little").hex()
+    if calls:
+        outcomes += " calls=" + frames.hex()
     return f"{label} total={len(instructions)} seen={total} mask={result.hex()}{outcomes}"
 
 

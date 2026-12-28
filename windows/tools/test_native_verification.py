@@ -1185,6 +1185,64 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 program_layout(script, 8, bad, topics)
 
+    def test_call_forms_and_frame_outcomes_follow_their_own_sites(self):
+        from test_room_script_index import call_layout
+        from test_room_text import trace_masks
+        from record_native_run import CallCoverage, ConditionalCoverage, SwitchCoverage, join_procedures, trace_members
+
+        def command(pc, op, target=None, **extra):
+            refs = [] if target is None else [dict(kind="code", target=target)]
+            return dict(code_offset=pc, opcode=op, references=refs, **extra)
+
+        code = [command(0, 0x30), command(2, 0x20, 16), command(7, 0x21, 48), command(11, 0x11),
+                command(16, 0x30), command(18, 0x22), command(20, 0x23),
+                command(21, 0x13, switch_arms=2), command(29, -1), command(48, 0x30)]
+        layout = [1028, 1028, 1]
+        forms = dict.fromkeys(("0x20", "0x21", "0x22", "0x23"), 1)
+        packed = call_layout(code, layout)
+        self.assertEqual(packed, "00000c00001100002a000033")
+        for index, row in ((1, command(2, 0x20)), (2, command(7, 0x21, 18)), (5, command(18, 0x22, 16))):
+            with self.assertRaises(ValueError):
+                call_layout([*code[:index], row, *code[index+1:]], layout)
+        for malformed in (packed[:-1], packed[:6]*2+packed[12:], packed[:-1]+"7", packed[:-1]+"2",
+                          packed[:12]+"000032"+packed[18:], packed[:18]+"00004b"):
+            with self.subTest(data=malformed), self.assertRaises(ValueError):
+                CallCoverage(malformed, 9, forms)
+
+        def fresh(calls=packed):
+            switches = SwitchCoverage("0001c1", 9, 1, 1)
+            return ConditionalCoverage("0800", 9, 1, switches, CallCoverage(calls, 9, forms))
+
+        for overlap in ("00000c00001900002a000033", "00000c00001100002a00003b"):
+            with self.assertRaises(ValueError):
+                fresh(overlap)
+
+        def line(first, second=2):
+            trace = (f"room_trace 0 21 00000030{first<<30|0x220:08x}{second<<30|0x721:08x}"
+                     "40000b11000010304000122280001423000015130000000000000002")
+            return trace_masks(0, code, [trace.encode()], conditions=True)
+
+        def collect(profile, *logs):
+            for entry in logs:
+                self.assertEqual(trace_members([entry], "Toro", 0, 1, 9, decisions=profile), 255)
+            return join_procedures(layout, 9, 255, 0, 0, 0, [0]*3, [0]*len(ROUTE_PROFILES), profile)
+
+        target, other = line(1), line(2)
+        self.assertTrue(target.endswith(" calls=99"))
+        cells = collect(fresh(), target, other, target)
+        self.assertEqual(cells["calls"], ["36", "9a", ""])
+        self.assertEqual(cells["decisions"], ["1", "", ""])
+        self.assertEqual(cells["switches"], ["", "01", ""])
+        with self.assertRaises(ValueError):
+            line(0)
+        with self.assertRaises(ValueError):
+            collect(fresh(), line(1, 1))
+        for bad in ("", " calls=9", " calls=98", " calls=9900"):
+            with self.assertRaises(ValueError):
+                collect(fresh(), target.split(" calls=")[0]+bad)
+        with self.assertRaises(ValueError):
+            fresh().calls.procedures([1, 7, 1])
+
     def test_selected_switch_arms_must_match_each_dispatch_and_script(self):
         from test_room_text import trace_masks
         from record_native_run import ConditionalCoverage, SwitchCoverage, join_procedures, trace_members

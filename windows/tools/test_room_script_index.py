@@ -129,6 +129,24 @@ def program_layout(rows, size, spans, topics):
             for pc, n in zip(starts, counts, strict=True)]
 
 
+def call_layout(rows, groups):
+    """Bind direct calls to whole procedures. Indirect targets come from the stack."""
+    entries = [r["code_offset"] for r in rows if r["opcode"] == 0x30]
+    mounted = {pc: bool(n & 1024) for pc, n in zip(entries, groups, strict=True)}
+    calls = []
+    for i, row in enumerate(r for r in rows if r["opcode"] >= 0):
+        op = row["opcode"]
+        if not 0x20 <= op <= 0x23:
+            continue
+        direct = op < 0x22
+        references = [r["target"] for r in row["references"] if r["kind"] == "code"]
+        if len(references) != int(direct) or (direct and references[0] not in mounted) or i >= 1 << 18:
+            raise ValueError("Invalid companion call layout")
+        live = direct and mounted[references[0]]
+        calls.append(f"{(i<<3) | (live<<2) | (op-0x20):06x}")
+    return "".join(calls)
+
+
 def check_program(game, executable, key, number, data, header, rows):
     # Feed this actor's code directly to the loaded native reader. It checks
     # every byte before returning its ranges. No game files go into the report.
@@ -169,7 +187,8 @@ def check_program(game, executable, key, number, data, header, rows):
         if op in (0x11, 0x12):
             conditions[site//8] |= 1 << (site%8)
     print(f"program_layout actor={number} ranges={len(spans)} bytes={sum(hi-lo for lo, hi in spans)} "
-          f"groups={len(groups)} cells={fields} conditions={conditions.hex()} switches={''.join(switches)}")
+          f"groups={len(groups)} cells={fields} conditions={conditions.hex()} switches={''.join(switches)} "
+          f"calls={call_layout(rows, groups)}")
 
 
 def main():

@@ -9,9 +9,15 @@ void RecordProgram(ObservedProgram& program,const gameplay::RoomScriptVisits& vi
     auto& sites=program.sites;
     for(const auto& item:visits.program) {
         const auto pc=item.site, value=unsigned(item.opcode)+1;
-        const auto outcome=static_cast<unsigned>(item.outcome);
-        Check((item.opcode==0x11 || item.opcode==0x12)==bool(outcome) && outcome<=2,
+        using Outcome=gameplay::RoomScriptVisits::Outcome;
+        const bool conditional=item.opcode==0x11 || item.opcode==0x12;
+        const bool call=item.opcode>=0x20 && item.opcode<=0x23;
+        Check(conditional==(item.outcome==Outcome::fallthrough || item.outcome==Outcome::jump),
               "Conditional edge missing or recorded on the wrong instruction");
+        Check(call==(item.outcome==Outcome::target_frame || item.outcome==Outcome::no_target_frame),
+              "Call result missing or recorded on the wrong instruction");
+        const auto outcome=item.outcome==Outcome::other ? 0u :
+            item.outcome==Outcome::fallthrough || item.outcome==Outcome::target_frame ? 1u : 2u;
         Check((item.opcode==0x13)==bool(item.arm) && item.arm<=64,
               "Missing or misplaced switch result");
         if(item.arm) program.switches[pc]|=std::uint64_t{1}<<(item.arm-1);
@@ -37,7 +43,7 @@ void WriteCommands(const ObservedProgram& program,unsigned actor,Profile profile
     for(unsigned pc=0;pc<sites.size();++pc) {
         if(!sites[pc]) continue;
         // The private trace uses 22 bits for the byte position, two for
-        // the observed conditional edges and eight for the opcode.
+        // conditional edges or call outcomes and eight for the opcode.
         Check(pc<(1u<<22) && sites[pc]<2048,"Invalid dispatch trace position");
         const auto edges=unsigned(sites[pc])>>9;
         const auto item=(edges<<30)|(pc<<8)|((sites[pc]&511)-1);

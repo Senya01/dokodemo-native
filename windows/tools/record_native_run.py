@@ -3608,10 +3608,66 @@ class SwitchCoverage:
         return packed
 
 
+def merge_outcomes(sites, outcomes, size, seen, raw, label):
+    require(raw and len(raw) == 2*((len(sites)+3)//4) and re.fullmatch("[0-9a-f]+", raw),
+            f"Missing or malformed {label} outcomes")
+    bits = bytes.fromhex(raw)
+    if len(sites) % 4:
+        require(not bits[-1] >> (2*(len(sites)%4)), f"Nonzero {label} padding")
+    locations = seen.to_bytes((size+7)//8, "little")
+    for i, site in enumerate(sites):
+        outcome = (bits[i//4] >> (2*(i%4))) & 3
+        require(bool(outcome) == bool(locations[site//8] & (1 << (site%8))),
+                f"{label} outcome disagrees with command coverage")
+        outcomes[i] |= outcome
+
+
+class CallCoverage:
+    """Group each main script's four call forms by the procedure making the call."""
+
+    def __init__(self, data, size, opcodes):
+        expected = [opcodes.get(f"0x{op:02x}", 0) for op in range(0x20, 0x24)]
+        require(len(data) == 6*sum(expected) and re.fullmatch("[0-9a-f]+", data), "Malformed call layout")
+        self.sites, self.kinds, self.size = [], [], size
+        inventory = [0]*4
+        last = -1
+        for offset in range(0, len(data), 6):
+            value = int(data[offset:offset+6], 16)
+            site, op, mounted = value >> 3, value & 3, bool(value & 4)
+            require(last < site < size and not (op >= 2 and mounted), "Invalid call site")
+            inventory[op] += 1
+            self.sites.append(site)
+            # Direct to a packaged procedure, direct to another target or indirect.
+            self.kinds.append(2 if op >= 2 else int(not mounted))
+            last = site
+        require(inventory == expected, "Call forms disagree with companion index")
+        self.outcomes = bytearray(len(self.sites))
+
+    def add(self, seen, raw):
+        merge_outcomes(self.sites, self.outcomes, self.size, seen, raw, "call")
+
+    def procedures(self, layout):
+        result = []
+        first = start = 0
+        for group in layout:
+            stop = start + (group & 1023)
+            row = []
+            while first < len(self.sites) and self.sites[first] < stop:
+                kind, value = self.kinds[first], self.outcomes[first]
+                require(self.sites[first] > start and (kind != 1 or not (value & 1)),
+                        "Invalid call position or entry into an unpackaged target")
+                row.append(f"{(kind<<2)|value:x}")
+                first += 1
+            result.append("".join(row))
+            start = stop
+        require(first == len(self.sites) and start == self.size, "Unbound call sites")
+        return result
+
+
 class ConditionalCoverage:
     """Fold private per-run outcomes into anonymous counts for each procedure."""
 
-    def __init__(self, mask, size, expected, switches=None):
+    def __init__(self, mask, size, expected, switches=None, calls=None):
         self.switches = switches
         require(len(mask) == 2*((size+7)//8) and re.fullmatch("[0-9a-f]+", mask),
                 "Malformed conditional layout")
@@ -3624,20 +3680,16 @@ class ConditionalCoverage:
         if switches is not None:
             require(switches.size == size and not set(self.sites).intersection(p for p, _, _ in switches.sites),
                     "Switch and conditional layouts overlap")
+        if calls is not None:
+            require(switches is not None and calls.size == size and
+                    not set(calls.sites).intersection(self.sites) and
+                    not set(calls.sites).intersection(p for p, _, _ in switches.sites),
+                    "Call, switch or conditional layouts overlap")
+        self.calls = calls
         self.edges = bytearray(expected)
 
     def add(self, seen, raw):
-        require(raw and len(raw) == 2*((len(self.edges)+3)//4) and re.fullmatch("[0-9a-f]+", raw),
-                "Missing or malformed conditional outcomes")
-        bits = bytes.fromhex(raw)
-        if len(self.edges) % 4:
-            require(not bits[-1] >> (2*(len(self.edges)%4)), "Nonzero conditional padding")
-        locations = seen.to_bytes((self.size+7)//8, "little")
-        for i, site in enumerate(self.sites):
-            outcome = (bits[i//4] >> (2*(i%4))) & 3
-            require(bool(outcome) == bool(locations[site//8] & (1 << (site%8))),
-                    "Conditional outcome disagrees with command coverage")
-            self.edges[i] |= outcome
+        merge_outcomes(self.sites, self.edges, self.size, seen, raw, "conditional")
 
     def procedures(self, layout):
         # Publish one outcome digit per conditional, grouped by the
@@ -3663,7 +3715,7 @@ def trace_members(records, actor, number, expected, size, *, route=False, decisi
     header = f"route_commands actor={number} profile" if route else f"direct_commands actor={number} reports"
     match = re.fullmatch(rf"{header}={expected} total={size} "
                          rf"seen=([1-9]\d*) mask=([0-9a-f]{{{2*((size+7)//8)}}})"
-                         r"(?: edges=([0-9a-f]+))?(?: switches=([0-9a-f]+))?", rows[0])
+                         r"(?: edges=([0-9a-f]+))?(?: switches=([0-9a-f]+))?(?: calls=([0-9a-f]+))?", rows[0])
     require(match, f"Wrong command record for {actor}")
     seen = int.from_bytes(bytes.fromhex(match[2]), "little")
     require(seen.bit_length() <= size and seen.bit_count() == int(match[1]),
@@ -3674,6 +3726,10 @@ def trace_members(records, actor, number, expected, size, *, route=False, decisi
             decisions.switches.add(seen, match[4])
         else:
             require(match[4] is None, "Unbound switch result")
+        if decisions.calls is not None:
+            decisions.calls.add(seen, match[5])
+        else:
+            require(match[5] is None, "Unbound call result")
     return seen
 
 
@@ -3718,6 +3774,8 @@ def join_procedures(layout, size, primary, later, conditions, calendar, callback
                   "decisions": decisions.procedures(layout)}
         if decisions.switches is not None:
             bundle["switches"] = decisions.switches.procedures(layout)
+        if decisions.calls is not None:
+            bundle["calls"] = decisions.calls.procedures(layout)
         return bundle
     return "".join(f"{cell:0{digits}x}" for cell in cells)
 
@@ -3788,7 +3846,7 @@ def program_map(results, lines):
         entries = index_row["opcodes"]["0x30"]
         match = re.fullmatch(rf"program_layout actor={i} ranges=([1-9]\d*) bytes=([1-9]\d*) "
                              rf"groups={entries} cells=([0-9a-f]{{{3*entries}}}) conditions=([0-9a-f]+) "
-                             r"switches=([0-9a-f]+)", row)
+                             r"switches=([0-9a-f]+) calls=([0-9a-f]+)", row)
         require(match and int(match[2]) <= index_row["code_size"], f"Wrong layout for {actor}")
         layout = [int(match[3][j:j+3], 16) for j in range(0, 3*entries, 3)]
         groups = sum(bool(v & 1024) for v in layout)
@@ -3798,7 +3856,8 @@ def program_map(results, lines):
                 f"Unexpected grouped ranges or missing topics for {actor}")
         binary_count = sum(index_row["opcodes"][op] for op in ("0x11", "0x12"))
         switches = SwitchCoverage(match[5], size, index_row["opcodes"]["0x13"], index_row["switch_cases"])
-        decisions = ConditionalCoverage(match[4], size, binary_count, switches)
+        calls = CallCoverage(match[6], size, index_row["opcodes"])
+        decisions = ConditionalCoverage(match[4], size, binary_count, switches, calls)
         a, b = names[2*i:2*i+2]
         initial = trace_members(lines[a], actor, i, 6, size, decisions=decisions)
         repeat = trace_members(lines[b], actor, i, (11, 13, 9, 9, 7)[i], size, decisions=decisions)
@@ -3829,6 +3888,11 @@ def program_map(results, lines):
         totals[actor.lower()+"_switches"] = len(switches.sites)
         totals[actor.lower()+"_arms"] = switches.count
         totals[actor.lower()+"_selected_arms"] = switches.mask.bit_count()
+        totals[actor.lower()+"_call_sites"] = len(calls.sites)
+        totals[actor.lower()+"_call_targets"] = calls.outcomes.count(1)
+        totals[actor.lower()+"_call_other"] = calls.outcomes.count(2)
+        totals[actor.lower()+"_call_mixed"] = calls.outcomes.count(3)
+        totals[actor.lower()+"_call_unmounted"] = calls.kinds.count(1)
         controls[actor.lower()+"_direct_commands"] = extra.bit_count()
         controls[actor.lower()+"_additional_commands"] = (extra & ~(initial | repeat)).bit_count()
         for tag, count in (("loaded_commands", compiled), ("loaded_procedures", groups),

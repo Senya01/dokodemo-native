@@ -2119,3 +2119,9 @@ The day 13 tests verify the saved event flag and reload the slot to check that t
 ## The first room after adoption
 
 The **First day** filter follows the resident from the completed title profile through the first contact, inventory and diary, ending with the first independent activity and its scheduled pause. It records only commands after the profile loads. The observer copies the dispatches before the first System save. The map also checks that the save transfers into day two and the same test completes the 24 days and cold return. An introductory check by itself earns no public progress.
+
+## What happened at each script call
+
+The five main scripts contain 27,705 call sites across the four forms 0x20 through 0x23. Each site belongs to the procedure containing the call. The private checks distinguish a packaged target, an unmounted direct target and an indirect call. They match every direct reference to a procedure start, and every observation to one original instruction. Registered modules have their own address spaces.
+
+A frame match requires a new stack entry for this call, the expected resume address and the requested target after dispatch. The other outcome includes C++ handling, suspension or a redirect. A site may produce both. Dispatch by itself cannot certify a later return. A missing procedure or failed handler is ineligible for a successful trace. The public file contains only grouped status digits and totals. No game code or destination addresses are published.

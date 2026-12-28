@@ -211,6 +211,8 @@ def program_summary(tests, maps):
     scenarios = counters("game-topic-conditions", "test_room_text.py")
     has_decisions = any(key.endswith("_conditionals") for key in index)
     has_switches = any(key.endswith("_switches") for key in index)
+    has_calls = any(key.endswith("_call_sites") for key in index)
+    require(not has_calls or has_switches, "Missing switch counts in call record")
     require(not has_switches or has_decisions, "Missing branch counts in switch record")
     require(not has_decisions or digits >= 8, "Missing route profiles in conditional map")
     require(not endings or has_switches, "Missing switch counts in the ending map")
@@ -229,6 +231,8 @@ def program_summary(tests, maps):
         packed = maps[actor]
         if has_decisions:
             fields = {"procedures", "decisions", "switches"} if has_switches else {"procedures", "decisions"}
+            if has_calls:
+                fields.add("calls")
             require(isinstance(packed, dict) and set(packed) == fields and
                     isinstance(packed["decisions"], list) and len(packed["decisions"]) == entries,
                     f"Incomplete conditional map for {actor}")
@@ -236,6 +240,10 @@ def program_summary(tests, maps):
                 switches = packed["switches"]
                 require(isinstance(switches, list) and len(switches) == entries, f"Bad switch groups for {actor}")
                 switch_count = loaded_switches = arms = loaded_arms = taken = whole = touched = defaults = 0
+            if has_calls:
+                calls = packed["calls"]
+                require(isinstance(calls, list) and len(calls) == entries, f"Bad call groups for {actor}")
+                call_sites = loaded_calls = call_targets = call_other = call_mixed = indirect = unmounted = 0
             patterns, packed = packed["decisions"], packed["procedures"]
         require(isinstance(packed, str) and len(packed) == digits*entries and re.fullmatch("[0-9a-f]+", packed),
                 f"Incomplete procedures for {actor}")
@@ -288,6 +296,23 @@ def program_summary(tests, maps):
                     whole += sum("0" not in b for b in blocks)
                     touched += reached_sites
                     defaults += sum(b.endswith("1") for b in blocks)
+                    if has_calls:
+                        encoded = calls[start//digits]
+                        # Values 5 and 7 would enter a direct target outside this program.
+                        require(isinstance(encoded, str) and re.fullmatch("[0-4689ab]*", encoded),
+                                f"Invalid call results for {actor}")
+                        covered = len(encoded)-sum(encoded.count(c) for c in "048")
+                        marked = sites + len(blocks) + len(encoded)
+                        hit = tested + reached_sites + covered
+                        require(marked < size and hit <= count and marked-hit <= size-count,
+                                f"Calls disagree with command coverage for {actor}")
+                        call_sites += len(encoded)
+                        loaded_calls += present*len(encoded)
+                        indirect += sum(encoded.count(c) for c in "89ab")
+                        unmounted += sum(encoded.count(c) for c in "46")
+                        call_targets += sum(encoded.count(c) for c in "19")
+                        call_other += sum(encoded.count(c) for c in "26a")
+                        call_mixed += sum(encoded.count(c) for c in "3b")
             for n in range(len(ROUTE_PROFILES)):
                 if routes & (1 << n):
                     route_sizes[n] += count
@@ -372,6 +397,15 @@ def program_summary(tests, maps):
                             for key, value in observed.items()), f"Switch totals disagree for {actor}")
             summary[actor].update(observed, loaded_switches=loaded_switches, loaded_arms=loaded_arms,
                                   complete_switches=whole, used_switches=touched, default_arms=defaults)
+        if has_calls:
+            opcodes = info["opcodes"]
+            observed = dict(call_sites=call_sites, call_targets=call_targets, call_other=call_other,
+                            call_mixed=call_mixed, call_unmounted=unmounted)
+            require(indirect == opcodes.get("0x22", 0) + opcodes.get("0x23", 0)
+                    and call_sites-indirect == opcodes["0x20"] + opcodes["0x21"]
+                    and all(type(index.get(name+"_"+key)) is int and index[name+"_"+key] == value
+                            for key, value in observed.items()), f"Call totals disagree for {actor}")
+            summary[actor].update(observed, loaded_calls=loaded_calls, indirect_calls=indirect)
     return summary
 
 
