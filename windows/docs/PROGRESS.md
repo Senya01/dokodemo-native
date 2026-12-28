@@ -2101,3 +2101,7 @@ We check both replies in two conversations on the ninth, tenth, twentieth and tw
 ## Toro talks about the time of day
 
 Four room entries check the hour and minute in the second choice and consume both replies. The cases include noon, the four offsets into the future and five into the past. They require the right day on either side of midnight and each of the three conclusions about an earlier hour. Across 24 hour profiles that is 1,872 answers in 1,392 visits. The tests set only the room clock.
+
+## Robo follows the clock for five room events
+
+The room clock changes the tense of the fireworks question after 20:59. Other conversations refer to sports day, the marathon or plans three to six hours away. The checks include all five star directions and both replies to the sighting. The second time choice shows the hour and minute from the room. All 2,448 visits with 4,704 answers reach the room again. The fixture uses one minute value for each hour, cycling through 0, 7 and 59.

@@ -138,4 +138,68 @@ void Clock(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& ac
     }
     std::cout<<"Clock "<<hour<<" minute "<<minute<<" answers "<<answers<<" returned "<<visits<<'\n';
 }
+
+void RoboClock(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+               const recovered::PackageView& font,unsigned hour,unsigned minute,ObservedProgram& seen) {
+    const auto& pool=talk_sweep::ReadSpeech(talk).pool;
+    const auto label="\x16"+std::to_string(hour)+"\x16\x8e\x9e\x16"+std::to_string(minute)+"\x16\x95\xaa";
+    unsigned answers=0,visits=0;
+    auto run=[&](unsigned rank,unsigned topic,const Answers& buttons,TopicProbe& probe,
+                 const std::map<unsigned,unsigned>& arms=std::map<unsigned,unsigned>{}) {
+        CheckProfileTopic(talk,actor,font,1,rank,topic,buttons,probe,arms,seen);
+        probe.Expect(0x56dc7,"\x16"+std::to_string(hour)+"\x16\x8e\x9e");
+        Check(probe.options.size()==buttons.size() && probe.options.front().size()==2 &&
+              probe.options.front()[1].find(label)==0,"Wrong time on Robo's second button");
+        answers+=unsigned(buttons.size());
+        ++visits;
+    };
+    constexpr unsigned directions[]{0xd470,0xde1f,0xde24,0xde2b,0xde30};
+    for(unsigned timeAnswer:{0u,1u}) {
+        for(unsigned draw=0;draw<4;++draw) {
+            const unsigned next=hour+3+draw;
+            const auto time=std::to_string(next%24)+"\x8e\x9e";
+            TopicProbe tomorrow;
+            tomorrow.draws[0x57d93]={4,draw};
+            run(1,0x57d4d,{timeAnswer},tomorrow);
+            tomorrow.Expect(0x57dfd,time);
+            for(unsigned heading=0;heading<5;++heading) for(unsigned reply:{0u,1u}) {
+                TopicProbe stars;
+                stars.draws[0x57e89]={4,draw};
+                stars.draws[0x57e94]={5,heading};
+                run(0,0x57e58,{timeAnswer,reply},stars,{{0x57e95,heading+1}});
+                const auto prefix=pool.at(next>=24?0xde37:0xde3c)+"\x82\xcc "+time;
+                stars.Expect(0x57f5f,prefix+"\x8d\xa0\x82\xc9 "+pool.at(directions[heading]));
+                Check(stars.messages.count(0x57f23)==(next>=24) &&
+                      stars.messages.count(0x57f42)==(next<24),"Wrong day of the star sighting");
+            }
+        }
+        for(unsigned reply=0;reply<3;++reply) {
+            TopicProbe show;
+            run(2,0x57bb0,{timeAnswer,reply},show);
+            const bool over=hour>20;
+            Check(show.messages.count(0x57c10)==!over && show.messages.count(0x57c2b)==over &&
+                  show.messages.count(0x57c5e)==!over && show.messages.count(0x57c93)==over &&
+                  show.options.back().size()==3 &&
+                  show.options.back()[0]==pool.at(over?0xde11:0xddfd),
+                  "The fireworks question has the wrong tense");
+            Check(show.messages.count(0x57ce0)==(reply==0) &&
+                  show.messages.count(0x57d22)==(reply!=0),"Wrong fireworks reply");
+        }
+        constexpr unsigned sports[]{0x57aa1,0x57a5d,0x57b20,0x57ae9};
+        constexpr unsigned marathon[]{0x578f6,0x578a5,0x57980,0x57943};
+        const unsigned sport=hour<10?0:hour<15?1:hour<=16?2:3;
+        const unsigned race=hour<8?0:hour<=12?1:hour<=14?2:3;
+        for(unsigned reply:{0u,1u}) {
+            TopicProbe games,runway;
+            run(3,0x57a16,{timeAnswer,reply},games);
+            run(4,0x57855,{timeAnswer,reply},runway);
+            for(unsigned i=0;i<4;++i)
+                Check(games.messages.count(sports[i])==(sport==i) &&
+                      runway.messages.count(marathon[i])==(race==i),"Wrong sports event for this hour");
+            Check(games.messages.count(0x57b8b) && runway.messages.count(0x579f1),
+                  "Missing Robo's follow-up on the event");
+        }
+    }
+    std::cout<<"Robo clock "<<hour<<" minute "<<minute<<" answers "<<answers<<" returned "<<visits<<'\n';
+}
 } // namespace calendar_contact

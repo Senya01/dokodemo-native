@@ -3790,6 +3790,13 @@ class DialogueTests(unittest.TestCase):
                                     ("answers 78 returned 58", "answers 78 returned 57"))
                 self.reject_changes(name, log, ("2024-2-29", "2024-2-28"), (rows[1], rows[2]),
                                     ("prompts 2 answers 4", "prompts 1 answers 4"))
+            if actor == 1:
+                clocks = [f"Robo clock {h} minute {(0, 7, 59)[h % 3]} answers 196 returned 102"
+                          for h in range(24)]
+                log = "\n".join([*clocks, log])
+                expected.update(clock_hours=24, clock_answers=4704, clock_returns=2448)
+                self.reject_changes(name, log, (clocks[23], clocks[0]), ("minute 0", "minute 59"),
+                                    ("answers 196 returned 102", "answers 195 returned 102"))
             self.assertEqual(measurements(name, log), expected)
             self.reject_changes(name, log, (f"Actor {actor}", f"Actor {(actor + 1) % 5}"),
                                 (f"paths {paths}", "paths 9"), ("errors 0", "errors 1"),
