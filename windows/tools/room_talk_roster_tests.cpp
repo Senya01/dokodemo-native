@@ -777,7 +777,7 @@ enum class TraitPolicy { general, roles, mixed, later, negative };
 // excludes three questions according to the word's relationship flags.
 void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                      const recovered::PackageView& font,unsigned actor,unsigned per_group,unsigned groups,
-                     TraitPolicy policy=TraitPolicy::general) {
+                     TraitPolicy policy=TraitPolicy::general,const char* label="Trait lessons") {
     constexpr unsigned question[]{0xabe9,0xb6cb,0xab1c,0xb815,0xb4f1};
     const auto& words=talk.vocabulary();
     const auto serial=talk.learned_word_serial();
@@ -850,7 +850,7 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
               "A trait answer changed the word or left a property unanswered");
     }
     Check(accepted+declined==19*groups*per_group,"Not all repeat lessons were counted");
-    std::cout<<"Trait lessons actor "<<actor<<" subtypes "<<per_group<<" groups "<<groups<<" positive "<<accepted
+    std::cout<<label<<" actor "<<actor<<" subtypes "<<per_group<<" groups "<<groups<<" positive "<<accepted
              <<" negative "<<declined<<" serial "<<serial<<std::endl;
 }
 
@@ -1383,6 +1383,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckLessonChoices(base,base_actor,font,species);
         CheckRepeatedTrait(base,base_actor,font,species);
         CheckSecondWord(base,base_actor,font,species,seen);
+        CheckWordAfterTraits(base,base_actor,font,species,seen);
     });
     if(mode=="readings") return verify(Route::reading,[&]{
         CheckReadingRoutes(base,base_actor,font,species,game);

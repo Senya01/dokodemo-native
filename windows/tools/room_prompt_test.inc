@@ -139,3 +139,25 @@ void CheckSecondWord(const gameplay::RoomTalkState& base,const gameplay::ColdRoo
     }
     Check(selected.size()==expected[species],"Missing second word cases");
 }
+
+// The first lookup in these six topics also requires an opinion about
+// the taught word. Obtain every trait through the repeat lesson prompts.
+void CheckWordAfterTraits(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                          const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
+    struct Topic { unsigned model,rank; Answers answers; TraitPolicy policy; };
+    static const Topic cases[]{
+        {0,172,{5,0,0,4,0,0},TraitPolicy::roles},
+        {0,818,{4,0,1,0},TraitPolicy::roles},
+        {1,18,{6,3,0,4},TraitPolicy::mixed},
+        {1,19,{6,3,0,0},TraitPolicy::roles},
+        {1,20,{6,3,0,0},TraitPolicy::roles},
+        {1,24,{6,3,0,0},TraitPolicy::roles},
+    };
+    for(const auto& item:cases) if(item.model==species) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+        const auto& path=item.answers;
+        capacity_test::Lesson(state->talk,state->body,font,0,163,false,path.front()+1,&path);
+        RepeatForTraits(state->talk,state->body,font,species,1,1,item.policy,"Prompt traits");
+        CheckUnfinishedWord(*state,font,species,item.rank,1,seen);
+    }
+}

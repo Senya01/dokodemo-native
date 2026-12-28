@@ -2487,3 +2487,7 @@ A turn can last longer than its animation. B5FC and B624 seek the two controller
 ## A missing second word after a free lesson
 
 The second lookup in a conversation can fail even after the first succeeds. The lesson checks use ordinary category answers and draw 52 Toro, 13 Robo, 22 Usagi and two Kaeru topics through their resident selectors. For each of these 89 topics one visit declines and a separate visit opens the editor and cancels. Both must consume exactly one answer and return without queuing a replay. The known row retains its spelling and reading, gains one use and keeps the dictionary serial. The editor case observes a fresh reservation for the next row. Both paths leave the row available for a future lesson. The checks read the ordered returns of the word-status helper in each trace. They do not set a script flag, select an alternate entry point or seed a dictionary row.
+
+## A requested word depends on a remembered opinion
+
+Two Toro and four Robo conversations need a prior opinion as well as a matching word class. Each starts with one ordinary lesson, then repeats the word to answer the 19 eligible questions. Robo's rank 18 (zero based) also needs a negative answer to trait nine. The tests check both refusal and cancellation of the next word. Each must return directly, record one use of the original word and leave row 164 free.
