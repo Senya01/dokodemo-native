@@ -1,3 +1,40 @@
+std::unique_ptr<ReturnedVisit> FirstDayRobo(const std::filesystem::path& dir,
+                                            const recovered::PackageView& font,
+                                            const gameplay::RoomTalkState& base,
+                                            const gameplay::ColdRoomActor& base_actor,
+                                            bool second,bool report) {
+    constexpr unsigned actor=1;
+    gameplay::RoomTopicTable table;
+    std::string error;
+    if(!table.Load(dir,gameplay::RoomTopicTable::Actor::robo,0,error))
+        throw std::runtime_error(error);
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(20261221+actor,1,"Robo first day topics");
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,base_actor});
+    std::set<unsigned> selected;
+    Counts log;
+    for(unsigned n=0;n<21;++n) {
+        const auto next=table.Select(1,false,rng);
+        if(!next.topic_pc) break;
+        const auto pc=*next.topic_pc;
+        Check(next.selected_row && selected.insert(pc).second,"Catalog callback repeated");
+        Answers prefix;
+        if(pc==0x1258d) prefix={unsigned(second)};
+        if(pc==0x12630) prefix={second ? 0u : 2u};
+        Paths paths{Draws::zero,false,true};
+        RunPath(state->talk,state->body,font,actor,0,*next.selected_row,pc,paths,prefix,log,nullptr,state.get());
+        if(report) std::cout<<"room_catalog actor=1 pair="<<unsigned(second)<<" row="<<*next.selected_row
+                 <<" choices="<<log.runs<<" returned="<<log.direct
+                 <<" refused="<<log.refused<<" flags="<<state->talk.vocabulary().FieldInt(600,9)<<std::endl;
+        Check(log.direct+log.refused==log.runs,"Catalog callback did not return");
+    }
+    Check(selected.size()==20 && selected.count(0x1258d) && selected.count(0x12630) &&
+          selected.count(0x6360e),"Missing first day callback");
+    const auto flags=state->talk.vocabulary().FieldInt(600,9);
+    Check((flags&0xf00000)==(second ? 0x600000 : 0x900000),"Wrong player row after catalog");
+    return state;
+}
+
 // Follow group-one callbacks into the same resident's ordinary list.
 // The two questions write different bits of the player row. A refusal
 // in the catalog must not be interpreted as a selected ordinary root.
@@ -8,34 +45,7 @@ void AfterRoboCalendar(const std::filesystem::path& dir,const recovered::Package
     roster_sweep::Counts calls;
     unsigned tested=0;
     for(bool second:{false,true}) {
-        gameplay::RoomTopicTable table;
-        std::string error;
-        if(!table.Load(dir,gameplay::RoomTopicTable::Actor::robo,0,error))
-            throw std::runtime_error(error);
-        recovered::RngNativeOwner rng;
-        rng.ApplyInitializerTimeT32(20261221+actor,1,"Robo first day topics");
-        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,base_actor});
-        std::set<unsigned> selected;
-        Counts log;
-        for(unsigned n=0;n<21;++n) {
-            const auto next=table.Select(1,false,rng);
-            if(!next.topic_pc) break;
-            const auto pc=*next.topic_pc;
-            Check(next.selected_row && selected.insert(pc).second,"Catalog callback repeated");
-            Answers prefix;
-            if(pc==0x1258d) prefix={unsigned(second)};
-            if(pc==0x12630) prefix={second ? 0u : 2u};
-            Paths paths{Draws::zero,false,true};
-            RunPath(state->talk,state->body,font,actor,0,*next.selected_row,pc,paths,prefix,log,nullptr,state.get());
-            std::cout<<"room_catalog actor=1 pair="<<unsigned(second)<<" row="<<*next.selected_row
-                     <<" choices="<<log.runs<<" returned="<<log.direct
-                     <<" refused="<<log.refused<<" flags="<<state->talk.vocabulary().FieldInt(600,9)<<std::endl;
-            Check(log.direct+log.refused==log.runs,"Catalog callback did not return");
-        }
-        Check(selected.size()==20 && selected.count(0x1258d) && selected.count(0x12630) &&
-              selected.count(0x6360e),"Missing first day callback");
-        const auto flags=state->talk.vocabulary().FieldInt(600,9);
-        Check((flags&0xf00000)==(second ? 0x600000 : 0x900000),"Wrong player row after catalog");
+        auto state=FirstDayRobo(dir,font,base,base_actor,second,true);
         for(unsigned index:{252u,452u,453u,498u}) {
             auto copy=roster;
             const auto root=copy.Consume(index);
@@ -47,6 +57,55 @@ void AfterRoboCalendar(const std::filesystem::path& dir,const recovered::Package
           0x37c5e,0x1c489,0x1c508,0x1c0cc,0x15fc7,0x16020} && calls.direct_answers.size()==14 &&
           calls.direct==calls.trials,"Missing ordinary answers from the first two catalog choices");
     roster_history::CheckRun(actor,roster_sweep::Profile::calendar,tested,calls);
+}
+
+// The answers from the first two catalog topics take precedence
+// over the age calculation. Without those answers try the day before
+// the 21st birthday and the birthday itself.
+template<class Initialize>
+void CheckRoboClasses(const std::filesystem::path& dir,gameplay::AcceptedProfile& profile,
+                      const Initialize& initialize,const recovered::PackageView& font,ObservedProgram& seen) {
+    const auto prior=profile;
+    const std::string taught="\x82\xc8\x82\xc2\x82\xdf";
+    for(unsigned mode:{0u,1u,2u,3u}) {
+        profile=gameplay::AdoptProfile(1,prior.nickname,prior.player,2,2005,11,mode==3?20:19,1,prior.phone,
+                                       {0,0,0,12,19,11,2026});
+        auto state=std::make_unique<ReturnedVisit>();
+        initialize(state->talk,state->body,2,12);
+        profile=prior;
+        if(mode<2) state=FirstDayRobo(dir,font,state->talk,state->body,mode!=0,false);
+        const auto& words=state->talk.vocabulary();
+        constexpr unsigned occupations[]{0x900000,0x600000,0,0};
+        Check((words.FieldInt(600,9)&0xf00000)==occupations[mode],"Wrong work or study flags");
+        const auto ask=[&](unsigned rank,unsigned pc,const Answers& replies,unsigned line,bool direct=true) {
+            auto talk=state->talk;
+            const auto trace=talk_sweep::Track(talk,true);
+            auto pool=talk.fallback_list();
+            const auto count=pool.CandidateCount();
+            const auto root=pool.Consume(rank);
+            Check(root==pc,"Different ordinary question at this rank");
+            Counts totals;
+            Paths path{Draws::zero,false,false};
+            TopicProbe test;
+            if(rank==457 || rank==501) test.entries={taught};
+            RunPath(std::move(talk),state->body,font,1,count,rank,root,path,replies,totals,nullptr,nullptr,&test);
+            Check(totals.direct==direct && totals.retried==!direct &&
+                  test.messages.count(line)==unsigned(direct),"Wrong question after Robo's first-day answers");
+            if(rank==457) Check(totals.accepted==7 && test.options.back().size()==2 &&
+                                test.messages.count(0x1b518),"Missing response to Robo's age check");
+            RecordProgram(seen,*trace);
+        };
+        ask(444,0x1db79,{0},mode==0?0x1dc2c:0x1dc65);
+        ask(452,0x1c3c8,{},0x1c44d,mode<2);
+        ask(453,0x1bfe0,{},0x1c06c,mode<2);
+        ask(501,0x157fa,{},mode==0?0x15949:mode==1?0x15914:0x15978);
+        constexpr unsigned reply[4][2]{
+            {0x1b5d7,0x1b606},{0x1b55a,0x1b585},{0x1b645,0x1b670},{0x1b6af,0x1b6de}
+        };
+        for(unsigned answer:{0u,1u})
+            ask(457,0x1b46b,{0,0,0,0,0,0,answer},reply[mode][answer]);
+    }
+    std::cout<<"Robo work study profiles 4 topics 5 direct 20 replacements 4 age replies 8\n";
 }
 
 // More than one role can share the same primary and secondary word classes.

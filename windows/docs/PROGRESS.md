@@ -2591,3 +2591,7 @@ Answer both relationship questions with a new name, an existing local visitor an
 ## Two birthdays in a Robo conversation
 
 Robo asks about a birthday from the local card interview. Run both answers with the birthday of the visitor, the player, both or neither on the current room date. Set the profile at adoption and move the component calendar over New Year. Check the different lines and the final prompt that is skipped on the birthday of the player.
+
+## What Robo learns about school and work
+
+Use two sets of answers to the group one questions. Each runs the full catalog of 20 selections. Then ask about school, work, adulthood and a meal. Repeat the ordinary questions with no catalog answers just before and on the 21st birthday. Check the two alternatives at each of four age prompts, 20 direct conversations and four replacement topics.
