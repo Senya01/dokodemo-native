@@ -250,6 +250,50 @@ void CheckRepeatExit(const gameplay::RoomScriptVisits& trace,unsigned pc,bool se
     }
 }
 
+// The same name can be new, from an exchanged card or from a local
+// introduction. The last two must keep their original card row.
+void CheckKnownPartner(const std::filesystem::path& dir,const gameplay::RoomTalkState& base,
+                       const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                       ObservedProgram& seen) {
+    constexpr unsigned topic=0x14e59;
+    enum Source {unknown,received,introduced};
+    for(auto type:{unknown,received,introduced}) for(unsigned reply:{0u,1u}) {
+        auto talk=type==received?ReceivedCardFrom(base,dir,1):base;
+        const std::string name=type==received?"MINA":"\x82\xc8\x82\xc2\x82\xdf";
+        if(type==introduced) Check(talk.vocabulary().IntroduceVisitor(name,14140079)==601,"Missing visitor");
+        const auto& before=talk.vocabulary();
+        Check(!before.HasField(163,0) && !before.MatchesPredicate(601,0x3f4b) &&
+              !TopicRead(talk,7),"Already a partner before the question");
+        const auto count=talk.fallback_list().CandidateCount();
+        const auto rank=PlaceRank(talk,topic);
+        const auto trace=talk_sweep::Track(talk,true);
+        auto state=std::make_unique<ReturnedVisit>();
+        Counts result;
+        TopicProbe visit;
+        visit.entries={name};
+        Paths path{Draws::zero,false,false};
+        RunPath(std::move(talk),actor,font,0,count,rank,topic,path,{reply},result,nullptr,state.get(),&visit);
+        const auto& vocab=state->talk.vocabulary();
+        const bool known=type!=unknown;
+        const auto row=known?601u:163u;
+        Check(result.direct==1 && result.accepted==(known?2u:reply?8u:6u) &&
+              visit.messages.count(0x14ec1) && visit.messages.count(reply?0x14f81:0x14f06) &&
+              TopicRead(state->talk,7) && TopicRead(state->talk,7,2)==!reply,
+              "Partner story lost the initial choice");
+        Check(vocab.FieldText(row,1)==name && vocab.HasField(163,0)==!known &&
+              (vocab.FieldInt(row,0)&0x300)==(type==received?0x200:type==introduced?0x100:0) &&
+              state->talk.learned_word_serial()==unsigned(!known) &&
+              vocab.MatchesPredicate(row,0x3f4b)==!reply &&
+              (!reply || (vocab.FieldInt(row,12)&4)),"Partner classification or card changed");
+        Check(visit.messages.count(0x15043)==!known && visit.messages.count(0x150e1)==known &&
+              visit.messages.count(0x1507a)==(known && !reply) &&
+              visit.messages.count(0x1509a)==(known && reply),
+              "Toro used the wrong response for a known partner");
+        RecordProgram(seen,*trace);
+    }
+    std::cout<<"Toro partner new 2 received 2 introduced 2\n";
+}
+
 // NEKO 14A3F. Declining to say who it was must not set the
 // "already asked" latch. Only a finished exchange enables the callback.
 void CheckHeartbreak(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

@@ -2583,3 +2583,7 @@ The After a decline strip on the README map covers 107 procedures in 2,351 contr
 ## Toro remembers the answer about heartbreak
 
 Give Toro an action through a regular lesson, then answer the question about a breakup. Accept a name, say no or back out of the editor. On cancellation Toro remembers the initial answer but leaves the question open. After 100 other draws, verify both recollections and the new offer on a cancellation. Each case runs with current room state and again from the exported contact, selection and dictionary tables. This is a component restore within the test.
+
+## Toro recognizes a visitor in the partner question
+
+Answer both relationship questions with a new name, an existing local visitor and the name on a received card. The ordinary editor learns a new name only in the first case. Check the relationship fields, answer history and the different replies for an introduction and a reunion. All six exchanges use the selector and return to the room on local component data.

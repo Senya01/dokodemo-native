@@ -1407,6 +1407,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         if(!species) {
             CheckLaterPerson(base,base_actor,font,seen);
             CheckHeartbreak(base,base_actor,font,seen);
+            CheckKnownPartner(dir,base,base_actor,font,seen);
         }
         if(species==4) CheckCityOnly(base,base_actor,font,seen);
         if(species<2) {
