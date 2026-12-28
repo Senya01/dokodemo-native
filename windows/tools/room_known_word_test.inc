@@ -61,4 +61,38 @@ void KaeruHome(const gameplay::RoomTalkState& original,const gameplay::ColdRoomA
     }
     std::cout<<"Kaeru family named "<<named<<" fallback "<<plain<<'\n';
 }
+
+// The same question addresses a school, a company and two other
+// groups. The final description comes from the actual lesson subtype.
+void ToroBonus(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+               const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned phrases[]{0x82cd,0x7753,0xea12,0xea12};
+    unsigned shown=0;
+    for(unsigned group=0;group<4;++group) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+        const Answers path{6,1,group,0,0};
+        capacity_test::Lesson(state->talk,state->body,font,0,163,false,7,&path);
+        const auto& words=state->talk.vocabulary();
+        constexpr int types[]{20480,12288,36864,69632};
+        Check(words.FieldInt(163,7)==64 && words.FieldInt(163,8)==types[group] &&
+              words.MatchesPredicate(163,0x97ad),"Missing organization in the bonus question");
+        for(unsigned answer:{0u,1u}) {
+            TopicProbe visit;
+            CheckProfileTopic(state->talk,state->body,font,0,367,0x576d0,{answer},visit,{},seen);
+            const auto word=std::string(words.FieldText(163,1));
+            visit.Expect(0x57753,word);
+            Check(visit.messages.count(0x577c3)==1-answer && visit.messages.count(0x57849)==answer,
+                  "Wrong bonus reply");
+            if(answer) {
+                visit.Expect(0x57849,word);
+                visit.Expect(0x57849,talk_sweep::ReadSpeech(state->talk).pool.at(phrases[group]));
+                const auto& use=visit.operands.at(0x57849);
+                Check(!use.empty() && use.front().local==1 && use.front().row==163 && use.front().field==1,
+                      "Wrong organization in the bonus reply");
+            }
+            ++shown;
+        }
+    }
+    std::cout<<"Toro bonus groups 4 returned "<<shown<<'\n';
+}
 } // namespace known_word

@@ -1417,6 +1417,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             timed_question::Television(base,base_actor,font,seen);
             timed_question::Recipe(profile,initialize,font,seen);
             first_day::Toro(dir,font,base,base_actor,seen);
+            known_word::ToroBonus(base,base_actor,font,seen);
         }
         if(species==2) first_day::Usagi(dir,font,base,base_actor,seen);
         if(species==4) known_word::KaeruHome(base,base_actor,font,seen);

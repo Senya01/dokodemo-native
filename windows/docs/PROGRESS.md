@@ -2703,3 +2703,7 @@ Run all three purchases before and after the station lesson. Require the second 
 ## Kaeru remembers an activity and a family name
 
 Teach an activity, answer its trait questions and add a name. Test four relationships and distinguish the actual name operand from the default term for a family member while keeping the activity unchanged.
+
+## Toro names the organization in the bonus story
+
+Teach a name through each of the four organization choices. Follow both replies, check the selected noun in the closing line and verify the word still belongs to the same learned record.
