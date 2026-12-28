@@ -113,7 +113,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VB", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -513,6 +513,20 @@ def map_svg(data: dict) -> str:
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         card_tests = verification["run"]["tests"]
+        from native_verification import outing_lessons
+        excursions = outing_lessons(card_tests, current=False)
+        if excursions:
+            palette = {"V": ("#39b873", "Trip and return"), "B": ("#84bdc8", "Back and cancel")}
+            grid = {actor: "".join("V" if row[1] else "B" for menu in group.values() for row in menu["rows"])
+                    for actor, group in excursions.items()}
+            paths = sum(map(len, grid.values()))
+            total = sum(map(len, excursions.values()))
+            top = section(bottom+18, f"Outing words    {total} menus · {paths} choices", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 8, "excursion")
+            caption = ("One square per first category choice, in invitation order. "
+                       "Each blue square ends a menu and checks that cancellation freed the word slot.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
         interviews = partner_replies(card_tests, current=False)
         if interviews:
             palette = {"S": ("#84bdc8", "Statement"), "Q": ("#39b873", "One question"),

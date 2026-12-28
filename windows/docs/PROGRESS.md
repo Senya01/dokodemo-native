@@ -3167,3 +3167,7 @@ Each invitation requires an ordered result for every row of its first category m
 ## Exploring outing menus
 
 Outing words groups the repeat invitations by resident, then by destination number. Each green square gives a category and the stored word fields after returning home. The blue arrow shows what happened after Back and Cancel. Each selection links to the resident’s own test. Old reports without the ordered choices omit this section.
+
+## The outing choices in the README
+
+Each resident’s block uses destination order and the menu order within an invitation. Green squares cover the chosen word, trip and return. A blue square ends each menu with Back and an empty editor. These local runs exercise 142 category screens from 383 invitations. They do not measure every conversation branch or a physical controller.
