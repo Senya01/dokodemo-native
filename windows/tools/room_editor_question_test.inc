@@ -82,16 +82,7 @@ void CheckUsagiShowplace(const gameplay::RoomTalkState& base,const gameplay::Col
           student->talk.learned_word_serial()==1 && words.FindWritten(place)==163 &&
           words.FieldInt(163,7)==64 && words.FieldInt(163,8)==0x120 && words.MatchesPredicate(163,0x7199),
           "Wrong location after the lesson");
-    const auto pending=student->talk.TakeTopicEnqueues();
-    Check(pending==std::vector<std::optional<unsigned>>{topic},"Missing queued show invitation");
-    gameplay::RoomPendingTopics queue;
-    queue.Enqueue(pending.front());
-    gameplay::RoomEventSelection request;
-    recovered::RngNativeOwner rng;
-    rng.ApplyInitializerTimeT32(20261221+119,1,"Deferred show invitation");
-    for(unsigned attempt=0;!request.topic_pc && attempt<500;++attempt) request.topic_pc=queue.Pop(rng);
-    Check(request.topic_pc==topic && !queue.Pop(rng),"Show invitation did not leave the queue");
-    request.queued=true;
+    const auto request=TakeDeferred(student->talk,topic,119);
     RecordProgram(seen,*initial);
     unsigned returned=0;
     for(unsigned phrase=0;phrase<std::size(phrases);++phrase) for(unsigned intro=0;intro<2;++intro) {

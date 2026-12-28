@@ -2187,3 +2187,7 @@ The player can describe an activity or leave the keyboard empty after both the b
 ## Toro remembers the lottery question
 
 Leave the purchase editor empty on the first visit. The next 99 conversations consume the 100 remaining draws in the exclusion interval, including one retry. The returning question uses all three greetings in separate continuations. Giving the same spelling for clothing and a name exercises two dictionary fields. Each of the six replies uses the selected word twice and fills the second note slot without changing the other four.
+
+## Kaeru's TV question after a lesson
+
+The first meeting teaches an entertainer or a show. Only the next meeting draws the invitation from the queue. Six generated titles run with each lesson, including both answers when the show offers a choice. The 18 continuations check 48 uses of the taught name across the two conversations. Usagi now uses the same queue and removal check for the show venue.

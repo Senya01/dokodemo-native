@@ -432,7 +432,8 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
         return;
     }
     if(next) {
-        if(visit || outcome!="returned")
+        if((visit && (!visit->queued || visit->topic_pc!=selected || visit->progress_on_success)) ||
+           outcome!="returned")
             throw std::runtime_error("Entry "+std::to_string(selected)+
                                      " stopped before the next contact: "+outcome);
         next->talk=std::move(talk);
@@ -1299,7 +1300,10 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckRoboPuzzle(base,base_actor,font,seen);
             CheckBulletins(base,base_actor,font,dir,seen);
         }
-        if(species==4) CheckKaeruPlaces(base,base_actor,font,seen);
+        if(species==4) {
+            CheckKaeruShows(base,base_actor,font,seen);
+            CheckKaeruPlaces(base,base_actor,font,seen);
+        }
         CheckInvitations(base,base_actor,font,species,seen);
         return roster_sweep::WriteCommands(seen,species,Route::invite);
     }

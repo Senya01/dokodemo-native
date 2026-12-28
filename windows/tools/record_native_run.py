@@ -2655,6 +2655,9 @@ def dialogue_measurements(name, output):
                 extra = {"age_profiles": 12, "age_guesses": 67, "age_answers": 280,
                          "age_refusals": 12, "age_returns": 146}
             elif actor == 4:
+                require(next(lines, "") == (
+                    "Kaeru TV lessons 2 titles 6 followups 18 names 48 answers 20 returned 20"),
+                    f"Missing Kaeru television replies in {name}")
                 for city, country in ((163, 164), (164, 163)):
                     require(next(lines, "") == (
                         "Trait lessons actor 4 subtypes 2 groups 1 positive 38 negative 0 serial 2"),
@@ -2680,7 +2683,9 @@ def dialogue_measurements(name, output):
                          "place_words": 4, "place_traits": 76, "place_draws": 200, "place_intervening": 198,
                          "place_classifications": 4, "place_comparisons": 6,
                          "neighbor_lessons": 6, "neighbor_answers": 32, "neighbor_substitutions": 12,
-                         "neighbor_returns": 8}
+                         "neighbor_returns": 8, "television_lessons": 2, "television_titles": 6,
+                         "television_replies": 18, "television_names": 48, "television_answers": 20,
+                         "television_returns": 20}
             if actor in (0, 1):
                 extra.update(calendar_months=12, calendar_answers=keys*12, calendar_returns=visits*12)
             if actor == 0:

@@ -110,6 +110,77 @@ void CheckToroLottery(const gameplay::RoomTalkState& base,const gameplay::ColdRo
              <<" returned "<<totals.direct<<std::endl;
 }
 
+gameplay::RoomEventSelection TakeDeferred(gameplay::RoomTalkState& talk,unsigned topic,unsigned rank) {
+    const auto pending=talk.TakeTopicEnqueues();
+    Check(pending==std::vector<std::optional<unsigned>>{topic},"Missing queued question");
+    gameplay::RoomPendingTopics queue;
+    queue.Enqueue(pending.front());
+    gameplay::RoomEventSelection request;
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(20261221+rank,1,"Deferred question");
+    for(unsigned attempt=0;!request.topic_pc && attempt<500;++attempt) request.topic_pc=queue.Pop(rng);
+    Check(request.topic_pc==topic && !queue.Pop(rng),"Question did not leave the queue");
+    request.queued=true;
+    return request;
+}
+
+// An entertainer or a TV show starts with an editor. The question comes
+// back through the queue once the answer is available in the vocabulary.
+void CheckKaeruShows(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                     const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned phrases[]{0xa665,0xa69e,0xa6c5,0xa70c,0xa732,0xa759};
+    const std::string choice="\x82\xdd\x82\xb3";
+    Counts totals;
+    for(unsigned show=0;show<2;++show) {
+        const auto rank=show?277u:278u,topic=show?0x313abu:0x31203u;
+        auto talk=base;
+        const auto start=talk_sweep::Track(talk,true);
+        Paths lesson{Draws::zero,false,false};
+        lesson.quiz_choices=show?Answers{3,2,3}:Answers{3,8,4,2,5};
+        TopicProbe entry;
+        entry.entries={choice};
+        auto student=std::make_unique<ReturnedVisit>();
+        RunPath(std::move(talk),actor,font,4,base.fallback_list().CandidateCount(),rank,topic,lesson,
+                Answers(lesson.quiz_choices.size()),totals,nullptr,student.get(),&entry);
+        const auto& words=student->talk.vocabulary();
+        Check(student->talk.learned_word_serial()==1 && words.FindWritten(choice)==163 &&
+              words.FieldInt(163,7)==(show?2:1) && words.FieldInt(163,8)==(show?2:66) &&
+              words.MatchesPredicate(163,show?0x5be0:0x5bb9) &&
+              !entry.messages.count(show?0x31428:0x3128f),"Missing Kaeru lesson");
+        const auto request=TakeDeferred(student->talk,topic,rank);
+        RecordProgram(seen,*start);
+        for(unsigned phrase=0;phrase<std::size(phrases);++phrase) for(unsigned answer=0;answer<=show;++answer) {
+            auto replay=student->talk;
+            replay.vocabulary().BeginConversation();
+            const auto trace=talk_sweep::Track(replay,true);
+            TopicProbe visit;
+            visit.draws[0xa647]={6,phrase};
+            Paths queued{Draws::zero,false,true};
+            if(show) queued.quiz_choices={2};
+            auto after=std::make_unique<ReturnedVisit>();
+            RunPath(std::move(replay),student->body,font,4,0,0,topic,queued,show?Answers{answer}:Answers{},
+                    totals,&request,after.get(),&visit);
+            const auto announcement=show?0x3149cu:0x3128fu;
+            Check(after->talk.learned_word_serial()==1 && after->talk.TakeTopicEnqueues().empty() &&
+                  visit.draws.at(0xa647).used==1 && visit.messages.count(announcement) &&
+                  std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& item) {
+                      return item.site==phrases[phrase] && item.opcode==0x8e;
+                  }),"Wrong Kaeru program title");
+            for(const auto pc:show?std::vector<unsigned>{0x31428,0x314bb,0x31532}:
+                                   std::vector<unsigned>{0x312bb,0x312df}) {
+                visit.Expect(pc,choice);
+                const auto& fields=visit.operands.at(pc);
+                Check(!fields.empty() && fields[0].row==163 && fields[0].local==1 &&
+                      fields[0].field==(words.HasField(163,13)?13u:1u),"Wrong name in Kaeru TV reply");
+            }
+            RecordProgram(seen,*trace);
+        }
+    }
+    Check(totals.direct==20 && totals.accepted==20,"Missing Kaeru answers");
+    std::cout<<"Kaeru TV lessons 2 titles 6 followups 18 names 48 answers "<<totals.accepted
+             <<" returned "<<totals.direct<<std::endl;
+}
+
 // Start with two places the player has already classified. Reuse the
 // city, then teach a show, a job and an activity one at a time.
 void CheckKaeruNeighbors(const ReturnedVisit& places,const recovered::PackageView& font,
