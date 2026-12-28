@@ -250,6 +250,78 @@ void CheckRepeatExit(const gameplay::RoomScriptVisits& trace,unsigned pc,bool se
     }
 }
 
+// The first question requests a word. Only the deferred story with a
+// real answer sets bit 70 and enables the other three questions.
+void CheckRoboSeries(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                     const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x35628, rank=269;
+    const std::string taught="\x82\xc8\x82\xc2\x82\xdf";
+    struct Followup {unsigned rank,topic,gate,message;};
+    constexpr Followup items[]{
+        {266,0x35da6,0x35dba,0x35e13},
+        {267,0x35bdd,0x35bf1,0x35c55},
+        {268,0x359cb,0x359df,0x35a35},
+    };
+    using Outcome=gameplay::RoomScriptVisits::Outcome;
+    auto visit=[&](const ReturnedVisit& before,bool active) {
+        for(const auto& item:items) {
+            auto talk=before.talk;
+            const auto select=PlaceRank(talk,item.topic);
+            Check(TopicRead(talk,70)==active && select==item.rank,"Wrong prerequisite history or rank");
+            const auto count=talk.fallback_list().CandidateCount();
+            const auto trace=talk_sweep::Track(talk,true);
+            auto after=std::make_unique<ReturnedVisit>();
+            Counts result;
+            TopicProbe test;
+            Paths path{Draws::zero,false,false};
+            RunPath(std::move(talk),before.body,font,1,count,select,item.topic,path,{},result,nullptr,after.get(),&test);
+            const auto& code=trace->program;
+            const auto gate=std::find_if(code.begin(),code.end(),[&](const auto& step) {
+                return step.site==item.gate;
+            });
+            Check(gate!=code.end() && gate->opcode==0x12 &&
+                  gate->outcome==(active?Outcome::jump:Outcome::fallthrough) &&
+                  test.messages.count(item.message)==unsigned(active) && result.direct==active &&
+                  result.retried==!active && TopicRead(after->talk,70)==active,
+                  "Wrong Robo follow-up before or after the deferred question");
+            RecordProgram(seen,*trace);
+        }
+    };
+    auto first=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+    visit(*first,false);
+    const auto trace=talk_sweep::Track(first->talk,true);
+    Counts totals;
+    Paths lesson{Draws::zero,false,false};
+    TopicProbe entry;
+    entry.entries={taught};
+    RunPath(first->talk,actor,font,1,base.fallback_list().CandidateCount(),rank,topic,lesson,{0,1},
+            totals,nullptr,first.get(),&entry);
+    const auto& learned=first->talk.vocabulary();
+    Check(totals.direct==1 && !TopicRead(first->talk,70) && !entry.messages.count(0x356dc),
+          "Robo set the flag before returning to the queued question");
+    Check(learned.FindWritten(taught)==163 && learned.FieldInt(163,7)==64 &&
+          learned.FieldInt(163,8)==10 && learned.MatchesPredicate(163,0x7d96),
+          "Missing non-food shop before the deferred story");
+    const auto request=TakeDeferred(first->talk,topic,rank);
+    RecordProgram(seen,*trace);
+    for(unsigned reply:{0u,1u}) {
+        auto talk=first->talk;
+        talk.vocabulary().BeginConversation();
+        const auto replay=talk_sweep::Track(talk,true);
+        Counts result;
+        TopicProbe test;
+        Paths path{Draws::zero,false,true};
+        auto accepted=std::make_unique<ReturnedVisit>();
+        RunPath(std::move(talk),first->body,font,1,0,0,topic,path,{reply},result,&request,accepted.get(),&test);
+        Check(result.direct==1 && result.accepted==1 && TopicRead(accepted->talk,70) &&
+              test.messages.count(0x356dc) && test.messages.count(0x35768)==unsigned(!reply) &&
+              accepted->talk.TakeTopicEnqueues().empty(),"Missing Robo answer before later questions");
+        RecordProgram(seen,*replay);
+        visit(*accepted,true);
+    }
+    std::cout<<"Robo series cold 3 taught 1 replay 2 opened 6\n";
+}
+
 // Unlike the guards that ask for a new subject, Robo's 14312 helper
 // changes the greeting and continues the same topic.
 void CheckRoboRepeat(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

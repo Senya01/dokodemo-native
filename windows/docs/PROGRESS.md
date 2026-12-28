@@ -2551,3 +2551,7 @@ In each of seven separate conversations Kaeru opens a word editor. Leaving it em
 ## Robo's second greeting
 
 The first and later meetings enter the same topic and return directly in each of seven cases. After the ordinary exclusion interval, Robo reaches 9FF6 and skips the first greeting. Five cases continue on a line shared with the first meeting. The other two give returning players their own line. The test checks the actual message positions, history bit and direction of the conditional.
+
+## Robo's follow-up conversations
+
+The three ordinary questions require bit 70 in Robo's first flag table. Before the lesson they return a refusal and a replacement topic runs. After learning the name of a shop other than a restaurant, rank 269 is deferred and the new word is present but the flag is still clear. Both replies in the later story set it. Each of the six follow-ups must select a direct answer and display the correct message.

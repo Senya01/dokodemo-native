@@ -1382,7 +1382,10 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="categories") return verify(Route::lessons,[&]{
         CheckLessonChoices(base,base_actor,font,species);
         CheckRepeatedTrait(base,base_actor,font,species);
-        if(species==1) CheckRoboRepeat(base,base_actor,font,seen);
+        if(species==1) {
+            CheckRoboRepeat(base,base_actor,font,seen);
+            CheckRoboSeries(base,base_actor,font,seen);
+        }
         CheckSingleUse(base,base_actor,font,species,seen);
         CheckSecondWord(base,base_actor,font,species,seen);
         CheckWordAfterTraits(base,base_actor,font,species,seen);
