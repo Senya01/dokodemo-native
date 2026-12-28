@@ -428,7 +428,9 @@ void CheckUsagiShowplace(const gameplay::RoomTalkState& base,const gameplay::Col
         TopicProbe visit;
         visit.draws[0x41d72]={7,phrase,0,talk_sweep::Kind::phrase};
         visit.draws[0x9b34]={2,intro};
-        RunPath(std::move(talk),student->body,font,2,0,0,topic,path,{},result,&request,nullptr,&visit);
+        std::unique_ptr<ReturnedVisit> after;
+        if(!phrase && !intro) after=std::make_unique<ReturnedVisit>();
+        RunPath(std::move(talk),student->body,font,2,0,0,topic,path,{},result,&request,after.get(),&visit);
         Check(result.direct==1 && !result.accepted && visit.draws.at(0x41d72).used==1 &&
               visit.draws.at(0x9b34).used==1 && visit.messages.count(intro?0x9b5c:0x9b3d),
               "Missing show announcement");
@@ -439,6 +441,16 @@ void CheckUsagiShowplace(const gameplay::RoomTalkState& base,const gameplay::Col
                   "Wrong place in show announcement");
         }
         visit.Expect(0x41ded,pool.at(phrases[phrase]));
+        if(after) {
+            // The show has occurred. The current place now satisfies the
+            // first filter of a separate topic, but its second filter is empty.
+            auto roster=base.fallback_list();
+            constexpr unsigned followup=0x2c540;
+            const auto& retained=after->talk.vocabulary();
+            Check(roster.Consume(296)==followup && retained.MatchesPredicate(163,0x598c) &&
+                  !retained.CountMatches(0x599b),"Unexpected words after the announcement");
+            CheckUnfinishedWord(*after,font,2,PlaceRank(after->talk,followup),1,seen);
+        }
         RecordProgram(seen,*trace);
         ++returned;
     }

@@ -857,8 +857,8 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
 #include "room_place_question_test.inc"
 #include "room_trait_repeat_test.inc"
 #include "room_show_question_test.inc"
-#include "room_editor_question_test.inc"
 #include "room_prompt_test.inc"
+#include "room_editor_question_test.inc"
 #include "room_talk_revisit_test.inc"
 
 void WriteCalendar(const Counts& totals,const std::vector<unsigned>& entries,

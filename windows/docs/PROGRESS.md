@@ -2507,3 +2507,7 @@ Toro's first visit to rank 970 stores an answer in two independent flags at bit 
 ## One classified city in Kaeru's notebook
 
 One free place lesson and its trait answers start with an unclassified place. Kaeru asks about the place and the city answer changes its detail from 32 to 96. A new city-only story consumes the row and returns directly. Three different city and country comparisons now make it past the city lookup and need the missing second word. The six refusal and cancellation paths are separate visits from this state.
+
+## A learned place after Usagi's deferred announcement
+
+The original show lesson is followed by the queued announcement. One of the fourteen announcement cases keeps the actor and word table at the actual return. The ordinary selector then draws a separate conversation whose initial rank was 296. Row 163 matches the location lookup, while the second filter is empty. The later question must allow declining or leaving the editor without losing the place.
