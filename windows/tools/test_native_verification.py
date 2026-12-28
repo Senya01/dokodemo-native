@@ -3970,8 +3970,13 @@ class DialogueTests(unittest.TestCase):
                 neighbors = [f"Kaeru neighbors city {row} answers 16 learned 6 returned 4" for row in (163, 164)]
                 tv = "Kaeru TV lessons 2 titles 6 followups 18 names 48 answers 20 returned 20"
                 area = "Kaeru area lessons 2 queued 2 classified 2 revisits 2 new 3 known 4 dishes 3 answers 29 returned 13"
-                log = "\n".join([tv, area, traits, gap, places[0], neighbors[0], traits, gap, places[1], neighbors[1],
-                                  *games, log])
+                food = "Kaeru restaurant ratings 2 draws 200 revisits 2 answers 5 returned 5"
+                log = "\n".join([tv, area, food, traits, gap, places[0], neighbors[0], traits,
+                                  gap, places[1], neighbors[1], *games, log])
+                expected.update(restaurant_ratings=2, restaurant_draws=200, restaurant_revisits=2,
+                                restaurant_returns=5)
+                self.reject_changes(name, log, (food, ""), ("draws 200", "draws 100"),
+                                    ("revisits 2 answers 5", "revisits 1 answers 5"))
                 expected.update(neighbor_lessons=6, neighbor_answers=32, neighbor_substitutions=12, neighbor_returns=8)
                 expected.update(television_lessons=2, television_titles=6, television_replies=18,
                                 television_names=48, television_answers=20, television_returns=20)

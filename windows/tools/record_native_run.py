@@ -2680,6 +2680,9 @@ def dialogue_measurements(name, output):
                 require(next(lines, "") == (
                     "Kaeru area lessons 2 queued 2 classified 2 revisits 2 new 3 known 4 dishes 3 answers 29 returned 13"),
                     f"Missing Kaeru town recognition or specialty in {name}")
+                require(next(lines, "") == (
+                    "Kaeru restaurant ratings 2 draws 200 revisits 2 answers 5 returned 5"),
+                    f"Missing restaurant repeat in {name}")
                 for city, country in ((163, 164), (164, 163)):
                     require(next(lines, "") == (
                         "Trait lessons actor 4 subtypes 2 groups 1 positive 38 negative 0 serial 2"),
@@ -2709,7 +2712,8 @@ def dialogue_measurements(name, output):
                          "television_replies": 18, "television_names": 48, "television_answers": 20,
                          "television_returns": 20, "area_lessons": 2, "area_classifications": 2,
                          "area_revisits": 2, "area_new": 3, "area_known": 4, "area_dishes": 3,
-                         "area_answers": 29, "area_returns": 13}
+                         "area_answers": 29, "area_returns": 13, "restaurant_ratings": 2,
+                         "restaurant_draws": 200, "restaurant_revisits": 2, "restaurant_returns": 5}
             if actor in (0, 1):
                 extra.update(calendar_months=12, calendar_answers=keys*12, calendar_returns=visits*12)
             if actor == 0:

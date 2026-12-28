@@ -124,6 +124,79 @@ gameplay::RoomEventSelection TakeDeferred(gameplay::RoomTalkState& talk,unsigned
     return request;
 }
 
+// A restaurant rating is stored on the word. Revisit the question after
+// the normal exclusion interval and check the lookup selected by that rating.
+void CheckKaeruRestaurant(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                          const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x437b8,rank=138;
+    const std::string shop="\x82\xdd\x82\xb3";
+    Counts totals;
+    auto talk=base;
+    const auto initial=talk_sweep::Track(talk,true);
+    auto student=std::make_unique<ReturnedVisit>();
+    TopicProbe entry;
+    entry.entries={shop};
+    Paths lesson{Draws::zero,false,false};
+    lesson.quiz_choices={3,2,5};
+    RunPath(std::move(talk),actor,font,4,base.fallback_list().CandidateCount(),rank,
+            topic,lesson,{0,0,0},totals,nullptr,student.get(),&entry);
+    const auto& learned=student->talk.vocabulary();
+    Check(!base.vocabulary().CountMatches(0x7113) && learned.FindWritten(shop)==163 &&
+          learned.FieldInt(163,7)==64 && learned.FieldInt(163,8)==0x120 &&
+          learned.MatchesPredicate(163,0x7113) && !entry.messages.count(0x43966),
+          "Wrong restaurant lesson");
+    const auto request=TakeDeferred(student->talk,topic,rank);
+    RecordProgram(seen,*initial);
+    for(unsigned bad=0;bad<2;++bad) {
+        auto replay=student->talk;
+        replay.vocabulary().BeginConversation();
+        const auto trace=talk_sweep::Track(replay,true);
+        Paths classify{Draws::zero,false,true};
+        classify.quiz_choices={2};
+        TopicProbe ask;
+        auto state=std::make_unique<ReturnedVisit>();
+        RunPath(std::move(replay),student->body,font,4,0,0,topic,classify,{bad},
+                totals,&request,state.get(),&ask);
+        ask.Expect(0x43966,shop);
+        const int flags=0x120 | (bad?0x40:0x80);
+        Check(state->talk.vocabulary().FieldInt(163,8)==flags &&
+              ask.messages.count(bad?0x43a65:0x43a00) &&
+              state->talk.TakeTopicEnqueues().empty(),"Wrong restaurant rating");
+        RecordProgram(seen,*trace);
+
+        unsigned draws=0;
+        const auto gap=WaitForRepeat(state,font,4,topic,draws);
+        const auto position=PlaceRank(state->talk,topic);
+        Check(draws==100 && gap.runs==99 && gap.retried==1 && gap.direct==98,
+              "Wrong restaurant repeat interval");
+        state->talk.vocabulary().BeginConversation();
+        const auto later=talk_sweep::Track(state->talk,true);
+        Paths again{Draws::zero,false,false};
+        TopicProbe visit;
+        auto done=std::make_unique<ReturnedVisit>();
+        RunPath(state->talk,state->body,font,4,state->talk.fallback_list().CandidateCount(),position,
+                topic,again,{},totals,nullptr,done.get(),&visit);
+        const auto place=bad?0x4382eu:0x438c8u;
+        const auto reaction=bad?0x43883u:0x4391bu;
+        const auto& fields=visit.operands.at(place);
+        visit.Expect(place,shop);
+        Check(fields.size()==1 && fields.front().row==163 && fields.front().field==1 &&
+              fields.front().local==1 && visit.messages.count(reaction) &&
+              !visit.messages.count(bad?0x4391b:0x43883) && visit.options.empty() &&
+              !visit.messages.count(0x43966) && done->talk.learned_word_serial()==1 &&
+              done->talk.vocabulary().FieldInt(163,8)==flags,
+              "Kaeru forgot the restaurant or its rating");
+        const auto& extra=visit.operands.at(reaction);
+        Check(extra.size()==1 && extra.front().field==1 && extra.front().row==(bad?134:1) &&
+              extra.front().local==(bad?3:4),"Wrong follow-up after the restaurant rating");
+        visit.Expect(reaction,std::string(done->talk.vocabulary().FieldText(extra.front().row,1)));
+        RecordProgram(seen,*later);
+    }
+    Check(totals.direct==5 && totals.accepted==5,"Incomplete restaurant conversations");
+    std::cout<<"Kaeru restaurant ratings 2 draws 200 revisits 2 answers "<<totals.accepted
+             <<" returned "<<totals.direct<<std::endl;
+}
+
 // An entertainer or a TV show starts with an editor. The question comes
 // back through the queue once the answer is available in the vocabulary.
 void CheckKaeruShows(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

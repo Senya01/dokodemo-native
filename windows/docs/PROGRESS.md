@@ -2217,3 +2217,7 @@ Inu learns a different kind of place in each of three ordinary topics. After the
 ## Inu returns to a familiar station
 
 After the station lesson, 100 ordinary draws return the topic to the eligible pool. Inu now talks about filming at the learned station. The tests keep each of sixteen generated show titles distinct. A separate TV lesson then makes a seventeenth title available. On the five possible draws the script chooses that title once and a generated one four times. Both the text and the word backing the title are checked.
+
+## Kaeru remembers the restaurant rating
+
+A real lesson registers a restaurant. Its queued question asks whether the food is good. Each answer updates a different bit in the word. After 100 ordinary draws, Kaeru returns to the same restaurant without asking again. The test checks the restaurant, the second word chosen for that rating and the actual return to the room for each answer.
