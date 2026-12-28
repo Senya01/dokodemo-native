@@ -43,9 +43,9 @@ An ID with both kinds of link counts once. A green controller covers the
 specified behavior and inputs. It does not certify every call site,
 outcome, hardware device or timing sequence.
 
-The score is scoped to the listed requirements. It cannot establish complete playability. The desktop, physical XInput, rendering, sound, script branches, vocabulary, two-host networking and completeness of the route model still have gaps. Complete enrollment of the current code and full behavioral coverage are separate properties.
+The score covers the requirements listed on the map. The remaining checks concern the Windows desktop, a physical XInput controller, sound events and mixing, alternate script branches, two Windows hosts and the inventory of reachable routes. The tests cover specific inputs and reference frames. Some rendering details and vocabulary combinations can still differ during play.
 
-The matrix groups eight tests per companion. A test can support several requirements and appears once in the test total. The target comparison is a prerequisite for the entire run. It compares all three game targets with the CMake-generated source lists and Visual Studio project entries. A file link indicates ownership or supporting code. It gives no line or branch coverage credit.
+The matrix groups tests by companion. One test can support several requirements and counts once in the total. Before accepting a run, the reader compares all three game targets with the CMake source lists and Visual Studio project entries. A file link identifies the implementation or supporting code. Line and branch coverage require separate measurements.
 
 ### Reproduce the report
 
@@ -2911,3 +2911,7 @@ Choose the second gift with only the final slot open. Decline the discard questi
 ## Which souvenir was removed
 
 The report connects each second gift to the declined question, the subsequent discard event and the empty slot the conversation observes. This is a separate script and inventory check alongside the two independent cold visits.
+
+## Counting souvenir outcomes
+
+The five gift checks include 49 script trials. Toro has 13 and each of the other four companions has nine. The room tests also use two cold visits per companion, one for each answer. The slot number in a script trial is zero-based. The first 169 gifts occupy slots 0 through 168.
