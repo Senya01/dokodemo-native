@@ -2585,7 +2585,7 @@ def dialogue_measurements(name, output):
                         f"Robo clock {hour} minute {minute} answers 196 returned 102"),
                         f"Incomplete Robo clock questions in {name}")
             if actor in (0, 1):
-                keys, visits = ((4, 2), (14, 8))[actor]
+                keys, visits = ((6, 4), (14, 8))[actor]
                 for month in range(1, 13):
                     require(next(lines, "") == (
                         f"Calendar actor {actor} month {month} season {month%12//3} answers {keys} returned {visits}"),

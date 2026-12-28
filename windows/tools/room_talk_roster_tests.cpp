@@ -1273,7 +1273,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 if(species) calendar_contact::Robo(state->talk,state->body,font,month,seen);
                 else calendar_contact::Toro(state->talk,state->body,font,month,seen);
                 std::cout<<"Calendar actor "<<species<<" month "<<month<<" season "<<(month%12)/3
-                         <<(species?" answers 14 returned 8\n":" answers 4 returned 2\n");
+                         <<(species?" answers 14 returned 8\n":" answers 6 returned 4\n");
             }
             profile.adopted_at[5]=11;
         }

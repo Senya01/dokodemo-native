@@ -2619,3 +2619,7 @@ Complete the profile set with Kaeru. Use both players, select the same ordinary 
 ## Lesson and player profile checks in the report
 
 The report checks the companion and count for both player variants and keeps the card interviews ahead of the birthday responses. A missing, extra or altered result invalidates the run. The profile suite includes 62 direct conversations with both forms of address plus separate checks of dating, work, school and birthday replies. These are local component runs.
+
+## What Toro wears in September
+
+Teach clothes and an illness in separate rooms each month. The script starts asking for autumn clothing in September while still warning about heat at night. Check the learned spelling, return and exact line in each branch. The calendar subset now covers 48 conversations and 72 answers.

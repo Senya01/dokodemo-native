@@ -1,8 +1,32 @@
 // The menu dates in these tests belong to separate room fixtures. The
 // twelve month numbers map to the game's four season table entries.
 namespace calendar_contact {
+// NEKO uses different month ranges in the two topics. In September
+// the nights can still be hot even as Toro asks for autumn clothes.
+void LessonMonths(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                  const recovered::PackageView& font,unsigned month,ObservedProgram& seen) {
+    for(bool clothes:{false,true}) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+        const Answers path{clothes?13u:17u,0,0};
+        capacity_test::Lesson(state->talk,state->body,font,0,163,false,path.front()+1,&path);
+        const auto& words=state->talk.vocabulary();
+        Check(words.MatchesPredicate(163,clothes?0x65db:0x61dd),"Missing clothing or illness lesson");
+        TopicProbe visit;
+        CheckProfileTopic(state->talk,state->body,font,0,clothes?753u:790u,clothes?0x348d6:0x314e4,
+                          {0},visit,{},seen);
+        const unsigned nights[]{0x3158d,0x315b3,0x315e7,0x31606};
+        const unsigned items[]{0x34b1c,0x349ba,0x34a36,0x34ab5};
+        const auto season=!clothes && month==9 ? 2u : (month%12)/3;
+        for(unsigned i=0;i<4;++i)
+            Check(visit.messages.count(clothes?items[i]:nights[i])==(i==season),
+                  "Wrong seasonal comment for the current month");
+        visit.Expect(clothes?0x34966:0x31678,std::string(words.FieldText(163,1)));
+    }
+}
+
 void Toro(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
           const recovered::PackageView& font,unsigned month,ObservedProgram& seen) {
+    LessonMonths(talk,actor,font,month,seen);
     const auto& pool=talk_sweep::ReadSpeech(talk).pool;
     const unsigned season=(month%12)/3;
     constexpr unsigned weather[]{0xcb1d,0xcb03,0x0daa,0xcb0d};
