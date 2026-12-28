@@ -1402,6 +1402,88 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             profile.switches.procedures([1027])
 
+    def test_word_requests_exclude_unrelated_and_calendar_branches(self):
+        from room_game_inventory import WORD_STATUS, word_checks
+        from test_room_script_index import word_layout
+
+        rows = [dict(code_offset=p, opcode=op, references=[]) for p, op in (
+            (0, 0x30), (1, 0x20), (6, 0x89), (7, 0x11), (11, 0x12),
+            (15, 0x30), (16, 0x20), (21, 0x89), (22, 0x11),
+            (26, 0x30), (27, 0x12), (31, 0x30))]
+        for call in (1, 6):
+            rows[call]["references"] = [dict(kind="code", target=WORD_STATUS[1])]
+        roster = [31, 26, 0]
+        self.assertEqual(word_checks(rows, 1, roster), {31: [], 26: [], 0: [7]})
+        self.assertEqual(word_layout(rows, 1, roster), "10.0.")
+        self.assertEqual(word_layout(rows, 0, roster), "00.0.")
+        for at, field, value in ((1, "opcode", 0x21), (2, "opcode", 0x90), (3, "opcode", 0x12),
+                                 (2, "code_offset", 5), (3, "code_offset", 8)):
+            broken = deepcopy(rows)
+            broken[at][field] = value
+            with self.assertRaises(ValueError):
+                word_checks(broken, 1, roster)
+        for entries in ([], [0, 0], [1]):
+            with self.assertRaises(ValueError):
+                word_checks(rows, 1, entries)
+
+    def test_refusal_and_empty_editor_must_reach_the_same_word(self):
+        from test_room_text import prompt_pairs
+
+        first = b"room_prompt 2 0 42 1 0 0 104 115"
+        second = b"room_prompt 2 0 42 1 1 0 104 115"
+        checks = {80: [], 42: [104, 115, 303]}
+        evidence, label = prompt_pairs(2, 30, [first, second], checks)
+        self.assertEqual(evidence, {104: 2, 115: 1})
+        self.assertIn("pairs=1 first=0 second=1 third=0 sites=1", label)
+        for tail in ([], [first], [second, first], [second.replace(b" 115", b" 303")],
+                     [second.replace(b"2 0", b"2 1")], [second.replace(b" 42 ", b" 80 ")],
+                     [second.replace(b" 104 ", b" ")], [second.replace(b" 2 ", b" 1 ")]):
+            with self.assertRaises(ValueError):
+                prompt_pairs(2, 30, [first, *tail], checks)
+
+    def test_prompt_trace_needs_the_target_return_read_and_branch(self):
+        from test_room_text import trace_masks
+
+        code = [dict(code_offset=pc, opcode=op) for pc, op in
+                ((0, 0x30), (1, 0x20), (6, 0x89), (7, 0x11), (11, 0x31))]
+        trace = b"room_trace 0 32 0000003040000120000006894000071100000b31"
+        seen = trace_masks(0, code, [trace], route=32, word_evidence={7: 1})
+        self.assertIn("edges=01 calls=01", seen)
+        for bad, bits in ((trace, 2), (trace, 3), (trace.replace(b"40000120", b"80000120"), 1),
+                          (trace.replace(b"00000689", b""), 1), (trace.replace(b"40000711", b""), 1)):
+            with self.assertRaises(ValueError):
+                trace_masks(0, code, [bad], route=32, word_evidence={7: bits})
+
+    def test_word_counts_keep_topic_boundaries_and_use_both_outcomes(self):
+        from hashlib import sha256
+        from native_verification import WORD_LAYOUTS, word_counts
+
+        mask = "10.11."
+        groups = [2048, 1024, 2048, 2048]
+        outcomes = ["13", "33", "23", ""]
+        pin = (3, 2, 3, sha256(mask.encode()).hexdigest())
+        with patch.dict(WORD_LAYOUTS, {"Robo": pin}):
+            self.assertEqual(word_counts("Robo", groups, outcomes, mask), dict(
+                word_sites=3, word_topics=2, word_known=2, word_missing=2, word_both=1))
+            for broken in ("01.11.", "10.11", "10.21.", None):
+                with self.assertRaises(ValueError):
+                    word_counts("Robo", groups, outcomes, broken)
+            for values in (["1", "33", "323", ""], ["43", "33", "23", ""]):
+                with self.assertRaises(ValueError):
+                    word_counts("Robo", groups, values, mask)
+
+    def test_word_requests_are_adjacent_to_their_own_route(self):
+        from record_native_run import check_word_requests
+        name = "game-inu-lesson-categories"
+        row = ("word_requests actor=3 profile=32 pairs=0 first=0 second=0 third=0 sites=0 sha256="
+               "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945")
+        trace = "route_commands actor=3 profile=32 total=40"
+        check_word_requests(name, ["other", row, trace, ""])
+        for bad in ([row], [trace], [trace, row], [row, "other", trace], [row, trace, "extra"],
+                    [row, trace.replace("actor=3", "actor=4")], [row.replace("pairs=0", "pairs=1"), trace]):
+            with self.assertRaises(ValueError):
+                check_word_requests(name, bad)
+
     def test_program_conditionals_use_evaluated_edges_and_match_dispatch(self):
         from test_room_text import trace_masks
         from record_native_run import ConditionalCoverage, join_procedures, trace_members

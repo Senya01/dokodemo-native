@@ -4314,6 +4314,11 @@ def check_word_requests(name, rows):
             expected.append(f"word_requests actor={actor} profile={profile} pairs={a+b+c} "
                             f"first={a} second={b} third={c} sites={sites} sha256={digest}")
     require(observed == expected, f"Missing or misplaced paired word requests in {name}")
+    if expected:
+        tail = [s for s in rows if s][-2:]
+        require(len(tail) == 2 and tail[0] == expected[0]
+                and tail[1].startswith(f"route_commands actor={actor} profile={profile} "),
+                f"Word requests separated from their own route in {name}")
 
 
 def checked_trace(name, output, command):

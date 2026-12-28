@@ -2519,3 +2519,7 @@ The headless room tests now pair declining a word request with opening the edito
 ## Word requests in ordinary conversations
 
 The topic reader finds 1,361 checks in 1,197 of the 3,118 ordinary topics. It accepts a direct call to the resident's word helper followed by the result read and the zero test. A known word takes the jump. A missing word continues to the request. The map uses the original conditional outcomes and an ordered position mask with a boundary for every ordinary topic. Calendar and helper procedures are outside this subset. The additional breakdown contributes no new sites to the parent count.
+
+## Word request regression checks
+
+The source reader checks the five lookup continuations and their owners. Each supplemental request summary must immediately precede the matching command trace. Synthetic regressions reject crossed topics, skipped lookups, a missing editor exit, another actor's call frame, changed branch results and the same number of word checks moved to different positions.
