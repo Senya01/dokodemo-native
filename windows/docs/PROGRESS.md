@@ -2527,3 +2527,7 @@ The source reader checks the five lookup continuations and their owners. Each su
 ## Find a word check on the coverage map
 
 Select Word checks in Conditional jumps to see only the ordinary topic branches that ask for vocabulary. The grid preserves the resident, original procedure and conditional ordinal. Keyboard navigation, the procedure link and the return link stay in this subset when available. Totals distinguish a known word, a missing word and both outcomes.
+
+## Vocabulary checks on the README map
+
+The README plots each word lookup below its parent conditional grid. Green means both the known and missing paths ran, blue means only the known path ran and amber means only the missing path ran. Each resident has a separate panel. The script totals and the top badge continue to count the original conditional once.

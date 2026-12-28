@@ -113,7 +113,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "topic": "ABG", "question": "ABC", "procedure": "AB", "decision": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "topic": "ABG", "question": "ABC", "procedure": "AB", "decision": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
                     text(left+panel-padding, top+16, f"{reached:,}/{len(cells):,}", 11, "#d0e0ec", end=True)))
@@ -155,6 +155,16 @@ def decision_states(procedures, outcomes):
         stages = {"0": "-" if proc == "-" else "C", "1": "B", "2": "B", "3": "A"}
         states.extend(stages[digit] for digit in row)
     return "".join(states)
+
+
+def word_states(script, digits):
+    """Filter original branch outcomes to the ordinary word lookup positions."""
+    packed = script["procedures"]
+    ordinary = (row for i, row in enumerate(script["decisions"])
+                if int(packed[i*digits:(i+1)*digits], 16) & 2048)
+    stages = {"0": "C", "1": "F", "2": "J", "3": "A"}
+    return "".join(stages[taken] for flags, row in zip(script["word_checks"].split("."), ordinary, strict=True)
+                   for bit, taken in zip(flags, row, strict=True) if bit == "1")
 
 
 def switch_states(procedures, outcomes, draw_defaults=None):
@@ -464,6 +474,14 @@ def map_svg(data: dict) -> str:
             top = section(bottom+18, label, palette.values())
             decisions = {actor: decision_states(grid[actor], packed[actor]["decisions"]) for actor in grid}
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, decisions, palette, 4, "decision")
+        if all("word_sites" in row for row in programs.values()):
+            palette = {"A": ("#39b873", "Known and missing"), "J": ("#7abfff", "Known only"),
+                       "F": ("#efbe60", "Missing only"), "C": ("#8090a1", "Unseen")}
+            label = (f'Word checks    {total("word_both"):,}/{total("word_sites"):,} tested both ways'
+                     f'    ·    Subset of jumps in {total("word_topics"):,} ordinary topics')
+            top = section(bottom+18, label, palette.values())
+            words = {actor: word_states(packed[actor], row["digits"]) for actor, row in programs.items()}
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, words, palette, 6, "word")
         if all("switches" in row for row in programs.values()):
             palette = {"A": ("#39b873", "Selected"), "B": ("#efbe60", "Other case selected"),
                        "C": ("#8090a1", "Switch unseen"), "-": ("#344152", "Outside this runner")}
