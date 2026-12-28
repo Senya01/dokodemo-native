@@ -2611,3 +2611,7 @@ Play seven topics with both player profiles. One asks about a friend. The first 
 ## Wording in the Inu conversations
 
 Run sixteen conversations on each of two profiles. Include a second question after the game chooses the middle variant and teach an occupation when asked about a partner. Verify the selected message and exclude the other one in both cases. The setups supply answers and bounded draws in a local test.
+
+## Two ways Kaeru addresses the player
+
+Complete the profile set with Kaeru. Use both players, select the same ordinary question in two independent rooms and check the first instruction after the wording decision. Across all five residents the component now checks 31 distinct sites in 30 topics, with an additional friend case for Usagi.

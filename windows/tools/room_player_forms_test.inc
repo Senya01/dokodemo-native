@@ -47,6 +47,9 @@ std::vector<Form> Questions(unsigned actor,unsigned gender) {
         {210,0x39e0d,0x39f2f,0x39f3f,2,{},{}},
         {207,0x3a518,0x3a52b,0x3a53d,2,{},{}},
     };
+    case 4: return {
+        {401,0x2298a,0x22999,0x229ad,2,{},{}},
+    };
     default: return {};
     }
 }
