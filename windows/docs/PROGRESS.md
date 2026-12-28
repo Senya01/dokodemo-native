@@ -2675,3 +2675,7 @@ Let each of four first-day calendars finish all 19 callbacks. Use those player r
 ## Inu asks what helps the player relax
 
 Teach an activity after the first-day interview and answer all nineteen trait questions. Submit it in the two free-time conversations. Check both player profiles and the exact operand that supplies the written word.
+
+## Toro talks about next month
+
+Verify the current and following month in the conversation about feeling low. Follow both prompts to a real return for each combination of replies, with all twelve calendar months in separate fixtures.

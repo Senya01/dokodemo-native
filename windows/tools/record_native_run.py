@@ -2594,7 +2594,7 @@ def dialogue_measurements(name, output):
                         f"Inu clock {hour} minute {minute} wrapped {wrapped} answers 8 returned 8"),
                         f"Incomplete Inu clock estimates in {name}")
             if actor in (0, 1):
-                keys, visits = ((6, 4), (14, 8))[actor]
+                keys, visits = 14, 8
                 for month in range(1, 13):
                     require(next(lines, "") == (
                         f"Calendar actor {actor} month {month} season {month%12//3} answers {keys} returned {visits}"),

@@ -38,6 +38,18 @@ void Toro(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& act
         visit.Expect(0x32c7d,pool.at(weather[season]));
         visit.Expect(answer?0x32d43:0x32cf1,pool.at(effect[season]));
         Check(!visit.messages.count(answer?0x32cf1:0x32d43),"Both endings of Toro's question ran");
+        // The second prompt offers two replies. Both must lead to the
+        // same next month, including the wrap from December to January.
+        for(unsigned follow:{0u,1u}) {
+            TopicProbe mood;
+            CheckProfileTopic(talk,actor,font,0,820,0x2e60e,{answer,follow},mood,{},seen);
+            const auto now=std::to_string(month)+"\x8c\x8e";
+            const auto next=std::to_string(month%12+1)+"\x8c\x8e";
+            mood.Expect(answer?0x2e6d6:0x2e6a7," "+now);
+            Check(!mood.messages.count(answer?0x2e6a7:0x2e6d6),"Both month replies ran");
+            Check(mood.messages.at(0x2e760).find(now)==0 && mood.messages.at(0x2e78b).find(next)==0,
+                  "Wrong consecutive months in Toro's advice");
+        }
     }
 }
 

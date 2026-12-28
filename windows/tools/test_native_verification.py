@@ -4635,7 +4635,7 @@ class DialogueTests(unittest.TestCase):
                                     ("detail 18", "detail 34"), ("row 163 field 1 ", "row 163 field 2 "),
                                     ("answers 8 returned 4", "answers 4 returned 2"))
             if actor in (0, 1):
-                count, visits = ((6, 4), (14, 8))[actor]
+                count, visits = 14, 8
                 year = [f"Calendar actor {actor} month {m} season {s} answers {count} returned {visits}"
                         for m, s in enumerate((0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 0), 1)]
                 log = "\n".join([*year, log])
