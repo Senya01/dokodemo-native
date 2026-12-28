@@ -108,8 +108,9 @@ struct RoomAudioFrameTests {
         }
     }
 
+    enum class RotationCase { none, menu, invitation };
     static void Arrival(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects, const TitleEffects& reference,
-                        audio::ScopedNullClock& clock, unsigned display, unsigned release, bool rotation);
+                        audio::ScopedNullClock& clock, unsigned display, unsigned release, RotationCase rotation);
 
 #include "room_music_rotation_test.inc"
 
@@ -117,7 +118,7 @@ struct RoomAudioFrameTests {
 #include "room_absent_notes_test.inc"
 
     static void Natural(StartupCoordinator& session, BootToDisplay& boot, const std::filesystem::path& directory,
-                        const TitleEffects& reference, bool rotation = false) {
+                        const TitleEffects& reference, RotationCase rotation = RotationCase::none) {
         audio::ScopedNullClock clock;
         TitleBgm music(session, directory);
         TitleEffects effects(directory);

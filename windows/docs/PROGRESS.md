@@ -2807,3 +2807,7 @@ This queue test distributes all 283 available effect keys over 84 changes. One m
 ## The music transition report
 
 Check the numeric report against the queue and sample totals, including every tail and every independent character start. Reject missing or duplicated sections, altered fields and noninteger counters. Earlier records still load as history.
+
+## Who controls the room at the next music change
+
+Separate a menu request with free controls from the same deadline during an invitation. Finish an expiring idle pause before advancing the component calendar for the menu. In the independent invitation scene the same conversation retains control and the previous music queue continues. Record the before and after playback positions for each timed draw.

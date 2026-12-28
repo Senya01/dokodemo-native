@@ -7,11 +7,21 @@
         reference.LoadRoomNotes();
         CheckPicker();
         CheckRotationQueues(session,directory,reference);
-        Natural(session, boot, directory, reference, true);
+        Natural(session, boot, directory, reference, RotationCase::menu);
+
+        // Independent local calendar input. The first idle pause expires just
+        // before the next deadline, so an invitation owns the room controls.
+        auto invited = std::make_unique<BootToDisplay>();
+        const std::array<std::uint8_t,16> date{0xea,0x07,12,0,28,0,17,0,13,0,6};
+        check(invited->Initialize() && invited->InitializeClock(date,1798477986u) &&
+              invited->MountDataArchive(game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP") &&
+              invited->PrepareTitle(), "Cannot start the independent rotation scene");
+        Natural(session, *invited, directory, reference, RotationCase::invitation);
     }
 
     static void Rotation(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects,
-                         audio::ScopedNullClock& clock, unsigned display, int previous, unsigned since) {
+                         audio::ScopedNullClock& clock, unsigned display, int previous, unsigned since,
+                         RotationCase scenario) {
         auto calendar = boot.Calendar();
         const auto initial = Inspect(music.player_);
         const auto base = Time(display);
@@ -80,15 +90,45 @@
 
         // A new 10-minute interval begins at the actual start, including
         // its fractional second. Slot 0 sees the old input phase first.
+        const auto ticks=boot.RoomActivity().remaining_ticks;
+        // A 10-minute calendar jump can also cross the room invitation timer.
+        // On the menu path, finish a pause that would end on these two frames
+        // before advancing the calendar. No change to either owner's deadline.
+        if (scenario==RotationCase::menu && ticks>0 && ticks<=2) {
+            for(unsigned i=1;i<=ticks;++i) {
+                check(clock.SetMicroseconds(drained+33367*i), "Cannot finish the idle pause");
+                boot.SetUpdateCalendar(calendar,456789+33367*i);
+                Step(boot,music,effects);
+                check(!boot.RoomConversation().running && boot.PreloadMusic()==-1 &&
+                      music.playing_bank_==next,"Room changed before the second deadline");
+            }
+        }
         calendar[2] = 23;
         check(clock.SetMicroseconds(drained + 599999999), "Cannot approach next selection");
         boot.SetUpdateCalendar(calendar, 456788);
         Step(boot, music, effects);
         check(boot.PreloadMusic() == -1 && music.playing_bank_ == next, "Rearmed timer fired early");
+        const auto before=boot.RoomConversation();
+        std::cout<<"Rearm state invitation "<<(scenario==RotationCase::invitation)
+                 <<" ticks "<<ticks<<" running "<<before.running<<" argument "<<before.argument
+                 <<" current "<<next<<" activity "<<boot.RoomActivity().started_command.value_or(0)<<'\n';
         check(clock.SetMicroseconds(drained + 600000000), "Cannot reach next selection");
         boot.SetUpdateCalendar(calendar, 456789);
         Step(boot, music, effects, 0x20);
         const int third = boot.PreloadMusic();
+        if (scenario==RotationCase::invitation) {
+            const auto after=boot.RoomConversation();
+            check(before.running && before.argument==6 && after.running && after.argument==6 &&
+                  before.serial==after.serial && !boot.RoomTeaching().menu_open,
+                  "A due invitation lost the room controls");
+            check(third==-1 && boot.PendingMusic()==-1 && !boot.SceneMusicFade() &&
+                  music.playing_bank_==next && music.Playing() &&
+                  Inspect(music.player_).generation==tail.generation+1,"An invitation failed to postpone music");
+            Cursor(music.player_,tail.generation+1,600000000);
+            std::cout<<"Invitation held controls "<<after.argument<<" music "<<next<<" menu 0 preload 0\n";
+            return;
+        }
+        check(!before.running, "Menu test reached a busy conversation");
         check(boot.RoomTeaching().menu_open && third >= 9 && third <= 14 && third != next &&
               music.PreparedClip(third) && !boot.SceneMusicFade() && music.playing_bank_ == next,
               "Menu press on the deadline suppressed the earlier music owner");
@@ -238,6 +278,7 @@
                       "Rotation changed or skipped the selected track");
                 const auto incoming=bounds(next);
                 Cursor(music.player_,original.generation,period);
+                const auto offset=Inspect(music.player_).cursor_frame;
                 const auto [begin,end]=current;
                 const auto first=begin+(Frames(period,44100)-begin)%(end-begin);
                 check(tick()==Cue::fade && music.FadeOut(Change::rotation),"Missing timed rotation fade");
@@ -260,6 +301,9 @@
                 const auto wrap=Due(queued.loop->end_frame,44100);
                 check(clock.SetMicroseconds(drained+wrap),"Cannot reach the next song loop");
                 Cursor(music.player_,tail.generation+1,wrap);
+                std::cout<<"Room rotation from "<<old<<" draw "<<pick-lo<<" to "<<music.playing_bank_
+                         <<" offset "<<offset<<" fade "<<tail.clip->FrameCount()
+                         <<" restart "<<Inspect(music.player_).cursor_frame<<" simultaneous "<<voices.active.size()<<'\n';
                 music.Stop();
                 check(!music.Playing(),"Rotated song outlived its scene");
                 pairs.emplace(old,next);

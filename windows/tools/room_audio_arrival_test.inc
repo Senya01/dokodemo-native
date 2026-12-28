@@ -2,7 +2,7 @@
 // VerifyStartupRoom, followed by a visit to the gift's action menu.
 void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects,
                                   const TitleEffects& reference, audio::ScopedNullClock& clock,
-                                  unsigned display, unsigned release, bool rotation) {
+                                  unsigned display, unsigned release, RotationCase rotation) {
     auto calendar = boot.Calendar();
     calendar[1] = calendar[2] = 0;
     calendar[3] = 12;
@@ -190,12 +190,14 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
             check(visited && !boot.RoomBag().visible && !boot.RoomConversation().running &&
                   activity.actor_wait_released && starts == 3 && preloads == 3 && generation == 9 &&
                   confirms == 1 && bag_cues == 8 && music.Playing(), "Incomplete room audio return");
-            std::cout << "Audio arrival banks " << day << " 2 " << day << " starts " << starts
+            const auto prefix=rotation==RotationCase::invitation?"Invitation ":"";
+            std::cout << prefix << "Audio arrival banks " << day << " 2 " << day << " starts " << starts
                       << " music_queues " << generation << " editor_voices " << editor
                       << " room_voices " << room_voices << " silent_keys " << silent_keys << '\n'
-                      << "Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1\n";
+                      << prefix << "Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1\n";
 
-            if (rotation) return Rotation(boot, music, effects, clock, display, day, music_since);
+            if (rotation!=RotationCase::none)
+                return Rotation(boot, music, effects, clock, display, day, music_since, rotation);
 
             // 23C6C posts (0,0) at the end of the press update. On the next
             // update 8DA44 calls 8D4CC(2,0), whose 8D507 cue uses GAME73.
