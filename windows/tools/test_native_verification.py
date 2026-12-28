@@ -4545,7 +4545,11 @@ class DialogueTests(unittest.TestCase):
                           "references 162 returned 147")
                 station = ("Inu station lessons 3 gap 100 titles 16 program draws 5 "
                            "answers 14 returned 24")
-                log = "\n".join([*ages, pairs, places, station, *profiles, log])
+                market = "Inu market anonymous 3 named 3"
+                log = "\n".join([*ages, pairs, places, market, station, *profiles, log])
+                expected.update(market_named=3, market_anonymous=3)
+                self.reject_changes(name, log, (market, ""), ("anonymous 3 named 3", "anonymous 2 named 4"),
+                                    (market, market + "\n" + market))
                 expected.update(station_draws=100, station_titles=16, station_answers=14,
                                 station_returns=24)
                 self.reject_changes(name, log, (station, ""), ("gap 100 titles", "gap 99 titles"),

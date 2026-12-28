@@ -2715,3 +2715,7 @@ Teach two names in separate rooms and verify the profile filter. For each answer
 ## Robo asks who won the match
 
 Teach a large animal and a small robot. Provide a different animal either immediately or after Robo rejects the familiar name. Check all four combinations of guess and winner in both cases and require the new animal in the result.
+
+## The market is part of the invitation test
+
+Read all three choices with a name and all three without it from the invitation test. Reject a missing or duplicated line and any reallocation of the six visits between cases.
