@@ -48,4 +48,21 @@ void Robo(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& act
         Check(visit.messages.count(path==2?0x33644:0x336ff),"Missing Robo answer after weather choice");
     }
 }
+
+void Usagi(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+           const recovered::PackageView& font,unsigned month,ObservedProgram& seen) {
+    // Entry 282 prints two different lines per season with no answer prompt.
+    constexpr unsigned lines[][2]{
+        {0x2e2b4,0x2e2c3},{0x2e1dd,0x2e1fc},{0x2e228,0x2e233},{0x2e271,0x2e280}
+    };
+    const unsigned season=(month%12)/3;
+    TopicProbe visit;
+    CheckProfileTopic(talk,actor,font,2,282,0x2e115,{},visit,{},seen);
+    visit.Expect(0x2e13b,talk_sweep::ReadSpeech(talk).pool.at(0x9696+season*3));
+    for(unsigned group=0;group<4;++group)
+        for(auto line:lines[group])
+            Check(visit.messages.count(line)==(group==season),"Wrong pair of Usagi seasonal lines");
+    Check(visit.messages.count(0x2e2fa),"Missing closing seasonal message");
+    std::cout<<"Usagi month "<<month<<" season "<<season<<" lines 2 answers 0 returned 1\n";
+}
 } // namespace calendar_contact

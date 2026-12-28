@@ -2089,3 +2089,7 @@ A room fixture for each month exercises both answers to the seasonal question at
 ## Robo's seasonal questions
 
 Two different questions use the same local game calendar. Entry 287 checks the season name, two substitutions, the early exit and both endings for each follow-up answer. Entry 284 uses a different word during the summer months. The recorded controls include both answers and the short reply. Across the year 96 conversations used 168 answers.
+
+## Usagi changes two lines at the start of each season
+
+For each month, Usagi's account starts with the season name, follows the corresponding pair of message positions and reaches the common last message. The other three pairs stay unused in that visit. The room returns twelve times with no questions or injected answers.

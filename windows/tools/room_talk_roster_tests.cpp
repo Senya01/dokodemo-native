@@ -1167,6 +1167,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 auto state=std::make_unique<ReturnedVisit>();
                 initialize(state->talk,state->body,2,12);
                 CheckSeasonQuestion(state->talk,state->body,font,month,seen);
+                calendar_contact::Usagi(state->talk,state->body,font,month,seen);
             }
             profile.adopted_at[5]=11;
             CheckUsagiComparison(base,base_actor,font,0,seen);

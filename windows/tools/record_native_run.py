@@ -2550,6 +2550,10 @@ def dialogue_measurements(name, output):
                     require(next(lines, "") == (
                         f"Season month {month} phrases {count} answers {2*count} returned {2*count}"),
                         f"Missing or incomplete seasonal visit for month {month} in {name}")
+                    require(next(lines, "") == (
+                        f"Usagi month {month} season {month%12//3} lines 2 answers 0 returned 1"),
+                        f"Incomplete seasonal account for month {month} in {name}")
+                extra.update(season_lines=24, season_accounts=12)
                 extra.update(season_months=12, season_phrases=14, season_answers=114, season_returns=114)
                 for row in (-1, 163):
                     for gender in (0, 1):

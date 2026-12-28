@@ -3726,7 +3726,12 @@ class DialogueTests(unittest.TestCase):
                     "Comparison lesson profile 1 answers 9 returned 1",
                     "Usagi comparison profile 1 word 163 answers 8 returned 8",
                 ]
-                log = "\n".join([*rankings, *months, *comparisons, log])
+                pairs = [f"Usagi month {m} season {s} lines 2 answers 0 returned 1"
+                         for m, s in enumerate((0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 0), 1)]
+                visits = [item for pair in zip(months, pairs) for item in pair]
+                log = "\n".join([*rankings, *visits, *comparisons, log])
+                expected.update(season_lines=24, season_accounts=12)
+                self.reject_changes(name, log, (pairs[3], pairs[6]), ("lines 2 answers 0", "lines 2 answers 1"))
                 expected.update(comparison_profiles=2, comparison_lessons=2, comparison_lesson_answers=18,
                                 comparison_returns=32, comparison_names=8)
                 self.reject_changes(name, log, (comparisons[3], comparisons[1]),
