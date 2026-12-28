@@ -2687,3 +2687,7 @@ Use a new word for a person and compare the title, clock and show start time aft
 ## Inu subtracts four years from the player age
 
 Try the third, fourth and fifth birthdays. For both follow-up replies check the printed age and the exact branch after subtraction. Ages three and four both give zero for different reasons.
+
+## Inu asks about old comedy routines
+
+Add the comedy conversation to the birthday checks. Declining to enter a line at age fourteen should mention the current age. The same choice at fifteen should ask about interest in old jokes.
