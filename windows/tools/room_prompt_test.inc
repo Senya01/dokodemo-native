@@ -253,6 +253,9 @@ void CheckRepeatExit(const gameplay::RoomScriptVisits& trace,unsigned pc,bool se
 void CheckSingleUse(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
                     const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
     constexpr HistoryTopic refs[]{
+        {0,1053,0x14036,0x1404a,3},
+        {0,1052,0x142c2,0x142d6,4},
+        {0,975,0x1df4f,0x1df63,81},
         {2,473,0x1673f,0x16752,0},
         {2,471,0x16bc6,0x16bda,1},
         {2,433,0x1b2bb,0x1b2cf,2},
