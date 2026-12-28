@@ -1076,7 +1076,7 @@ def guest_topic_measurements(name, output):
     require(name in {f"game-{a}-guest-topics" for a in actors}, f"Unknown guest topic actor in {name}")
     actor = actors.index(name.split("-")[1])
     markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ",
-               "Guest teacher ", "Guest gesture ", "Guest editor ")
+               "Guest teacher ", "Guest gesture ", "Guest editor ", "Guest delivery ")
     log = iter(line for line in output.splitlines() if line.startswith(markers))
     require(next(log, "") == (f"Guest blood actor {actor} row 601 choices 6 values 4 clear 1 retain 1 "
                               "restores 6 rejected 4"), f"Missing blood type updates and refusals in {name}")
@@ -1084,15 +1084,20 @@ def guest_topic_measurements(name, output):
                               "answers 10 duplicates 0"), f"Missing repeat lessons about the guest's word in {name}")
     # A guest taught a word and attached a free-form question. Each path
     # begins from a copy of that visit and finishes the next conversation.
-    selections = messages_after_prompt = 0
+    selections = messages_after_prompt = delivered_lines = 0
     variants = (("gesture", "choice 1", 5, 89, 42, 4), ("gesture", "choice 2", 5, 90, 51, 4 + (actor == 2)),
                 ("editor", "canceled 0 entries 1", 5, 69, 41, 5), ("editor", "canceled 1 entries 2", 6, 69, 41, 6))
-    for mode, option, count, motion, reply, lines in variants:
+    for index, (mode, option, count, motion, reply, lines) in enumerate(variants, 1):
         expected = (f"Guest {mode} actor {actor} {option} source 601 word 163 answers {count} "
                     f"motion {motion} reply {reply} lines {lines} restored 1")
         require(next(log, "") == expected, f"Missing guest {mode} {option} for {name}")
         selections += count
         messages_after_prompt += lines
+        size = 5 if index == 1 else 6
+        require(next(log, "") == (f"Guest delivery actor {actor} path {index} source 601 visit 2 lines {size} "
+                                  "cleared 1 reused 1 canceled 1"),
+                f"Missing delivery or slot reuse after {mode} {option} for {name}")
+        delivered_lines += size
     require(next(log, "") == (f"Guest lessons actor {actor} entries 9 answers 112 contacts 9 "
                               "words 8 questions 6 canceled 3"), f"Missing guest lesson outcomes in {name}")
     visits = messages = answers = 0
@@ -1135,7 +1140,9 @@ def guest_topic_measurements(name, output):
             "guest_blood_types": 4, "guest_privacy": 1, "guest_retained": 1, "guest_card_reads": 6,
             "guest_write_refusals": 4, "guest_attributions": 5, "guest_unnamed": 5, "guest_repeat_answers": 10,
             "guest_reply_actions": 2, "guest_reply_texts": 2, "guest_reply_retries": 1,
-            "guest_reply_choices": selections, "guest_reply_lines": messages_after_prompt, "guest_reply_restores": 4}
+            "guest_reply_choices": selections, "guest_reply_lines": messages_after_prompt, "guest_reply_restores": 4,
+            "guest_delivery_returns": len(variants), "guest_delivery_lines": delivered_lines,
+            "guest_delivery_reuses": len(variants), "guest_delivery_cancels": len(variants)}
 
 
 def visitor_retry(log, name, actor, row):

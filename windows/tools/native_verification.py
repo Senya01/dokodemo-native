@@ -1023,13 +1023,21 @@ def guest_responses(tests, *, current=True):
               if tests.get(name, {}).get("state") == "passed"}
     result = {actor: {k: v for k, v in obs.items() if k.startswith("guest_reply_")}
               for actor, obs in active.items()}
-    if not current and not any(result.values()):
+    has_delivery = any(k.startswith("guest_delivery_") for obs in active.values() for k in obs)
+    if not current and not any(result.values()) and not has_delivery:
         return {}
     for actor, fields in result.items():
+        deliveries = {k: v for k, v in active[actor].items() if k.startswith("guest_delivery_")}
+        if current or has_delivery:
+            require(deliveries == {"guest_delivery_returns": 4, "guest_delivery_lines": 23,
+                                   "guest_delivery_reuses": 4, "guest_delivery_cancels": 4}
+                    and all(type(n) is int for n in deliveries.values()),
+                    f"Invalid delivery or slot reuse for {actor}")
         require(fields == {"guest_reply_actions": 2, "guest_reply_texts": 2, "guest_reply_retries": 1,
                            "guest_reply_choices": 21, "guest_reply_lines": 20 if actor == "Usagi" else 19,
                            "guest_reply_restores": 4} and all(type(n) is int for n in fields.values()),
                 f"Invalid guest answers or returns for {actor}")
+        fields.update(deliveries)
     return result
 
 

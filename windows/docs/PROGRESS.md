@@ -2931,3 +2931,7 @@ The reader checks the four reports in order for every companion. It requires the
 ## Returning visitors hear the stored reply
 
 After each of the four player responses, the test invites the visitor back through the normal local menus. The visitor hears the actual question and the matching pat, flick or quoted text. The script clears all seven fields before the next menu. Opening a new question then uses the released slot with no old answer. Canceling it leaves the word, the visitor's second contact and the unrelated question intact. These 20 returns run in memory with no peer or device requirement.
+
+## Matching deliveries to the reply that produced them
+
+Each reply must be followed by its own second visit in the trace. The single-line pat ending gives five messages including the question sequence. A flick or text reply gives six. The verifier checks 23 messages per companion across four visits and rejects a missing, duplicated, reordered or mismatched return. Clearing, reuse and cancellation are verified separately from the original question.

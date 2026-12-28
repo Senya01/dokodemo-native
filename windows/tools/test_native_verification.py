@@ -199,7 +199,10 @@ class JournalTests(unittest.TestCase):
             "Guest gesture actor 2 choice 2 source 601 word 163 answers 5 motion 90 reply 51 lines 5 restored 1",
             "Guest editor actor 2 canceled 0 entries 1 source 601 word 163 answers 5 motion 69 reply 41 lines 5 restored 1",
             "Guest editor actor 2 canceled 1 entries 2 source 601 word 163 answers 6 motion 69 reply 41 lines 6 restored 1"]
-        log = "\n".join([card, teacher, *replies, lesson, revisit, quiz, groups, names, *lines])
+        deliveries = [f"Guest delivery actor 2 path {i} source 601 visit 2 lines {n} cleared 1 reused 1 canceled 1"
+                      for i, n in enumerate((5, 6, 6, 6), 1)]
+        reports = [event for pair in zip(replies, deliveries) for event in pair]
+        log = "\n".join([card, teacher, *reports, lesson, revisit, quiz, groups, names, *lines])
         actual = measurements(test, log)
         self.assertEqual((actual["guest_cases"], actual["guest_answers"], actual["guest_contacts"]), (392, 2896, 392))
         self.assertEqual((actual["player_traits"], actual["clarifications"]), (19, 152))
@@ -218,6 +221,14 @@ class JournalTests(unittest.TestCase):
         self.assertEqual((actual["guest_reply_actions"], actual["guest_reply_texts"], actual["guest_reply_retries"],
                           actual["guest_reply_choices"], actual["guest_reply_lines"], actual["guest_reply_restores"]),
                          (2, 2, 1, 21, 20, 4))
+        self.assertEqual((actual["guest_delivery_returns"], actual["guest_delivery_lines"],
+                          actual["guest_delivery_reuses"], actual["guest_delivery_cancels"]), (4, 23, 4, 4))
+        for line in deliveries:
+            for replacement in ("", line + "\n" + line, line.replace("source 601", "source 602"),
+                                line.replace("cleared 1", "cleared 0"), line.replace("reused 1", "reused 0"),
+                                line.replace("canceled 1", "canceled 0"), line.replace("visit 2", "visit 3")):
+                with self.assertRaises(ValueError):
+                    measurements(test, log.replace(line, replacement))
         for line in replies:
             for replacement in ("", line + "\n" + line, line.replace("source 601", "source 602"),
                                 line.replace("restored 1", "restored 0"), line.replace("word 163", "word 164")):
@@ -225,7 +236,7 @@ class JournalTests(unittest.TestCase):
                     measurements(test, log.replace(line, replacement))
         for before, after in (("motion 89", "motion 90"), ("canceled 1 entries 2", "canceled 1 entries 1"),
                               ("reply 51 lines 5", "reply 51 lines 4"), ("answers 6 motion 69", "answers 5 motion 69"),
-                              ("\n".join(replies), "\n".join(reversed(replies)))):
+                              ("\n".join(reports), "\n".join(reversed(reports)))):
             with self.assertRaises(ValueError):
                 measurements(test, log.replace(before, after))
         robo = log.replace("actor 2", "actor 1").replace("reply 51 lines 5", "reply 51 lines 4")
