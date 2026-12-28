@@ -3595,7 +3595,18 @@ class DialogueTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, log + "\n" + bad + learned + paired + extended)
         log += "\n" + dispatch + learned + paired + extended
+        ranks = "1" * 153 + "5" + "1" * (490-154)
+        profiles = [f"topic_outcomes actor=2 profile={i} accepted={n} declined=0 resumed=0 guarded=2 ranks={ranks}"
+                    for i, n in enumerate((43807, 35337, 43289, 43601, 55075, 56232))]
+        log += "\n" + "\n".join(profiles)
         counts = measurements(name, log)
+        self.assertEqual((counts["topic_grid_0_9"] >> 27) & 7, 5)
+        self.reject_changes(name, log, (profiles[0], ""), (profiles[4], profiles[5]),
+                            ("actor=2 profile=3", "actor=1 profile=3"),
+                            ("resumed=0", "resumed=1"), ("declined=0", "declined=2"),
+                            ("guarded=2", "guarded=0"), ("accepted=35337", "accepted=35339"),
+                            (ranks, ranks[1:]+"1"), (ranks, "1" * 490), (ranks, ranks+"1"),
+                            (ranks, "0"+ranks[1:]), (ranks, "3"+ranks[1:]))
         self.assertEqual((counts["distinct_opcodes"], counts["distinct_builtins"],
                           counts["distinct_game_services"]), (64, 11, 2))
         self.assertEqual(counts["visited_opcodes_80"], 1)
@@ -3655,6 +3666,27 @@ class DialogueTests(unittest.TestCase):
         for other in ("game-robo-roster-sweep", "game-unknown-roster-sweep"):
             with self.assertRaises(ValueError):
                 measurements(other, log)
+
+    def test_per_rank_results_retain_declines_and_survive_word_boundaries(self):
+        from native_verification import TOPIC_STATES, topic_states
+
+        histories = [{}, {}]
+        for i, prefix in enumerate(TOPIC_STATES):
+            stats = histories[i == 6]
+            for field, n in (("paths", 18), ("direct", 16), ("retry", 2), ("recovered", 0)):
+                stats[prefix + field] = n
+            stats[f"topic_grid_{i}_0"] = sum(1 << (3*bit) for bit in range(15)) + (3 << 45)
+            stats[f"topic_grid_{i}_1"] = 2
+        grids = topic_states("Robo", 17, *histories)
+        self.assertEqual(grids, [[1]*15+[3, 2]]*7)
+        for key, value in (("topic_grid_6_1", 10), ("topic_grid_6_1", 0), ("topic_grid_6_2", 1),
+                           ("topic_grid_6_0", False), ("roles_retry", 0), ("roles_paths", 19)):
+            with self.assertRaises(ValueError):
+                topic_states("Robo", 17, histories[0], dict(histories[1], **{key: value}))
+        incomplete = dict(histories[0])
+        del incomplete["topic_grid_2_1"]
+        with self.assertRaises(ValueError):
+            topic_states("Robo", 17, incomplete, histories[1])
 
     def test_followup_identity_includes_empty_passes_and_late_roles(self):
         from test_room_text import question_profiles, report_questions, revisit_profiles

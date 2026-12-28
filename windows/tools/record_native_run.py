@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
-    checked_draw_defaults, plan_stamp, plan_tests, require, source_stamp,
+    TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS
 from room_series import first_series, long_series, sustained_series
@@ -2358,6 +2358,24 @@ def checked_guard(actor, output):
     return dict(guard_ordinal=1130, guard_entries=2, guard_writes=1, guard_skips=2) if reports else {}
 
 
+def topic_outcomes(actor, result, output, revisit=False):
+    """Keep ordered outcomes for each rank. Only direct paths supply command coverage."""
+    lines = [s for s in output.splitlines() if s.startswith("topic_outcomes")]
+    width = FIRST_ROSTER[actor][0]
+    for state, line in zip((6,) if revisit else range(6), lines, strict=True):
+        prefix = TOPIC_STATES[state]
+        direct, retry, guarded = (result[prefix+k] for k in ("direct", "retry", "recovered"))
+        header = (f"topic_outcomes actor={actor} profile={state} accepted={direct+retry} "
+                  f"declined={retry} resumed={retry} guarded={guarded} ranks=")
+        require(line.startswith(header) and len(line) == len(header)+width and
+                re.fullmatch("[1-7]+", line[len(header):]), f"Bad topic returns for {TALK_ACTORS[actor]}")
+        cells = list(map(int, line[len(header):]))
+        checked_topic_states(ACTORS[actor], state, result, cells)
+        for offset in range(0, width, 16):
+            result[f"topic_grid_{state}_{offset//16}"] = sum(
+                flags << (3*i) for i, flags in enumerate(cells[offset:offset+16]))
+
+
 def revisit_measurements(name, output):
     match = re.fullmatch(r"game-([a-z]+)-roster-revisit", name)
     require(match and match[1] in TALK_ACTORS, f"Unknown revisit test {name}")
@@ -2383,6 +2401,7 @@ def revisit_measurements(name, output):
     require(result["history_draws"] == result["history_returns"] + result["history_retries"]
             and result["replayed_paths"] == sum(result["replayed_" + k] for k in ("direct", "retry", "refused", "recover")),
             "Invalid replay or history accounting")
+    topic_outcomes(actor, result, output, revisit=True)
     result["direct_questions"] = values("revisit_map", "direct_sites")[0]
     result["direct_answers"] = values("revisit_map", "direct_answers")[0]
     # Two 24-bit values per number, exact in the offline JavaScript viewer.
@@ -2441,6 +2460,7 @@ def sweep_measurements(name, output):
                 f"Trait lessons actor {actor} subtypes 81 groups 5 positive 3857 negative 3838 serial 405",
                 *replay, *rated_traits,
             ], f"Missing or incomplete conversation sweep in {name}")
+    topic_outcomes(actor, result, output)
     check_question_map(actor, result, events[-1])
     result.update(dispatch_measurements(actor, result['direct'], output))
     return {**result, "preparation_lessons": 18, "preparation_answers": 82,

@@ -206,6 +206,45 @@ def checked_draw_defaults(switches, flags, expected):
     return expected
 
 
+# Every sixteenth rank starts a new 48-bit word. Each three-bit cell
+# records a direct return, selection of another subject, or protected exit.
+TOPIC_STATES = ("", "after_lessons_", "subtype_", "traits_", "ratings_", "rated_traits_", "roles_")
+
+
+def checked_topic_states(actor, state, row, cells):
+    name = TOPIC_STATES[state]
+    paths, direct, retry, guarded = [row.get(name + k) for k in ("paths", "direct", "retry", "recovered")]
+    require(all(type(n) is int and n >= 0 for n in (paths, direct, retry, guarded))
+            and paths == direct + retry + guarded, f"Bad topic totals for {actor}")
+    require(cells and all(type(n) is int and 1 <= n <= 7 for n in cells), f"Unobserved topic for {actor}")
+    for bit, count in zip((1, 2, 4), (direct, retry, guarded)):
+        entries = sum(bool(n & bit) for n in cells)
+        require(0 < entries <= count if count else entries == 0, f"Wrong topic outcomes for {actor}")
+    expected = [153] if actor == "Usagi" else []
+    require(guarded == 2*len(expected) and [i for i,n in enumerate(cells) if n & 4] == expected,
+            f"Wrong protected topic for {actor}")
+
+
+def topic_states(actor, size, early, later):
+    """Check all ranks against seven independent sweeps before showing results."""
+    cols = []
+    for stats, states in ((early, range(6)), (later, (6,))):
+        keys = set()
+        for state in states:
+            cells = []
+            for offset in range(0, size, 16):
+                key = f"topic_grid_{state}_{offset//16}"
+                keys.add(key)
+                value = stats.get(key)
+                length = min(16, size-offset)
+                require(type(value) is int and 0 <= value < 1 << (3*length), f"Invalid topic grid for {actor}")
+                cells.extend((value >> (3*i)) & 7 for i in range(length))
+            checked_topic_states(actor, state, stats, cells)
+            cols.append(cells)
+        require(keys == {k for k in stats if k.startswith("topic_grid_")}, f"Unexpected topic cells for {actor}")
+    return cols
+
+
 def program_summary(tests, maps):
     """Check the contributing runs and their union before drawing the procedure map."""
     if not maps:
@@ -239,6 +278,12 @@ def program_summary(tests, maps):
 
     index = counters("game-actor-script-index", "test_room_script_index.py")
     scenarios = counters("game-topic-conditions", "test_room_text.py")
+    has_selections = "returned_contacts" in scenarios
+    if has_selections:
+        require(all(scenarios.get(k) == n for k,n in {
+            "direct": 705, "controls": 1644, "second_choices": 1644, "third_choices": 1,
+            "backup_returns": 1, "retry_draws": 1648, "declined_topics": 1649,
+            "returned_contacts": 2351}.items()), "Incomplete topic return controls")
     has_decisions = any(key.endswith("_conditionals") for key in index)
     has_switches = any(key.endswith("_switches") for key in index)
     has_calls = any(key.endswith("_call_sites") for key in index)
@@ -443,6 +488,14 @@ def program_summary(tests, maps):
                               digits=digits, gain=second+extra+new_commands+route_gain, route_gain=route_gain,
                               conditions=extra, calendar=callbacks,
                               trained=trained, mixed=mixed, calendar_gain=new_commands)
+        require(has_selections == any(k.startswith("topic_grid_") for r in (original, later) for k in r),
+                f"Incomplete selection results for {actor}")
+        if has_selections:
+            cells = topic_states(actor, ordinary, original, later)
+            summary[actor].update(first_direct=sum(bool(n & 1) for n in cells[0]),
+                                  ever_direct=sum(any(n & 1 for n in group) for group in zip(*cells)),
+                                  ever_retry=sum(any(n & 2 for n in group) for group in zip(*cells)),
+                                  ever_guarded=sum(any(n & 4 for n in group) for group in zip(*cells)))
         if has_decisions:
             expected = info["opcodes"]["0x11"] + info["opcodes"]["0x12"]
             observed = dict(conditionals=conditions, fall_only=fall_only, jump_only=jump_only, both=both)

@@ -37,7 +37,7 @@ struct DispatchCheck {
     unsigned accepted{},reselected{},declined{},last_resort{};
 
     void Verify(unsigned actor,const gameplay::RoomScriptVisits& log,
-                const std::vector<RosterPick>& picks) {
+                const std::vector<RosterPick>& picks,std::optional<unsigned> recovery) {
         using Outcome=gameplay::RoomScriptVisits::Outcome;
         const auto& path=log.program;
         constexpr unsigned dispatchers[]{0x2660,0x2661,0x2676,0x2676,0x2676};
@@ -59,6 +59,15 @@ struct DispatchCheck {
             const auto stop=n+1<picks.size()?picks[n+1].draw:path.size();
             auto j=i+5;
             while(j<stop && path[j].site!=base+32) ++j;
+            if(recovery) {
+                // Both nil-word exits in Usagi bypass the subject return. A
+                // subsequent contact must begin again from the room handler.
+                Check(actor==2 && entry==0x3ea2a && picks.size()==1 && j==stop &&
+                      (*recovery==0x3ebd6 || *recovery==0x3ec84) &&
+                      path.back().site==*recovery-5 && path.back().opcode==0x20 &&
+                      path.back().outcome==Outcome::no_target_frame,"Unexpected guarded contact exit");
+                return;
+            }
             Check(j<stop && path[j-1].opcode==0x31,"Missing F6 procedure return");
             at(j,32,0x89);
             if(j+1<stop && path[j+1].outcome==Outcome::fallthrough) {
@@ -449,9 +458,9 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
         }
         else CheckHistory(reference,talk,plan.root,cursor);
         if(counts.dispatch.enabled) {
-            Check(!depth && talk.ordinary_source_return() && !recovery && attempts==picks.size(),
+            Check(!depth && (talk.ordinary_source_return() || recovery) && attempts==picks.size(),
                   "Unexpected control exit");
-            counts.dispatch.Verify(actor,*visits,picks);
+            counts.dispatch.Verify(actor,*visits,picks,recovery);
         }
         suffix.Finish(talk);
         // Include only contacts that returned on their first attempt.
@@ -590,13 +599,21 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
         limit=first+1;
     }
     Counts counts;
+    counts.dispatch.enabled=true;
+    std::string outcomes;
     std::set<unsigned> roots;
     for (unsigned rank=first;rank<limit;++rank) {
         auto source=roster;
         const auto target=source.Consume(rank);
         Check(roots.insert(target).second,"Duplicate fallback root");
+        const auto direct=counts.direct, retry=counts.retried, recovery=counts.recovered;
         Exercise(font,actor,rank,base,body,roster,target,counts,
                  profile==Profile::rated_traits || profile==Profile::roles);
+        // Keep all outcomes of each rank. An alternate answer can make the
+        // same question return, decline or transfer to a recovery handler.
+        const unsigned flags=unsigned(counts.direct!=direct) | (unsigned(counts.retried!=retry)<<1) |
+                             (unsigned(counts.recovered!=recovery)<<2);
+        outcomes.push_back(char('0'+flags));
     }
     // Per-script counts include sites that this profile may never expose.
     // The numerator counts only exercised, completed edges in the original root.
@@ -645,6 +662,16 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
               "Both first writes after the Usagi timeout must hit the protected transfer");
     if (suffix.empty()) Check(counts.menus && counts.labels && counts.draws && counts.messages.size() &&
                               counts.commands.size(),"Empty branch evidence");
+    const auto& d=counts.dispatch;
+    Check(d.accepted==counts.direct+counts.retried && d.last_resort==0 &&
+          d.reselected==counts.retry_steps && d.declined==d.reselected &&
+          counts.retry_steps==counts.retried && !counts.refused &&
+          outcomes.find('0')==std::string::npos,"Unaccounted ordinary selection");
+    if(suffix.empty()) {
+        std::cout<<"topic_outcomes actor="<<actor<<" profile="<<unsigned(profile)
+                 <<" accepted="<<d.accepted<<" declined="<<d.declined<<" resumed="<<d.reselected
+                 <<" guarded="<<counts.recovered<<" ranks="<<outcomes<<std::endl;
+    }
     if (suffix.empty() && profile==Profile::initial) {
         using talk_sweep::DispatchIds;
         const auto& v=counts.direct_visits;

@@ -2265,3 +2265,7 @@ The visit checks use local peers. These results cover script execution in the sa
 The five-resident condition test follows the live selector, the selected procedure, its return and the branch that handles the result. A decline must run the vocabulary reset and loop through the attempt counter before another draw. Each test also compares the cursor and all 100 history entries. A missing procedure or unsupported command fails the check.
 
 Across the original 41 contexts, 705 paths return from the first topic and 1,644 return from the second. Two additional June conversations with Kaeru start with two out-of-season subjects. One accepts the third choice. The other rejects the third choice and returns through the backup conversation. The two controls are independent of the direct command map. These tests choose the requested draws deliberately and make no claim about how often these events happen in play.
+
+## What the first choice actually did
+
+Each of the five residents has a conversation list. For every position, the sweep records whether the first script returned directly, asked for another selection or used a guarded exit. It repeats that observation for seven vocabulary states. The three outcomes can occur at the same position in different conversations. The result reader checks the roster lengths, counts, guard locations and unused bits. The separate condition tests that target retries do not contribute to these sweeps.
