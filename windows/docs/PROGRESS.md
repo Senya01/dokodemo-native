@@ -2739,3 +2739,7 @@ Teach Inu a gift and its positive traits, then introduce two people in separate 
 ## The same reading with two spellings
 
 Give Toro the same reading in two free lessons. The hiragana form leads to a replacement conversation. The katakana form reaches the original question and both answers use the learned row. The kanji form already belongs to the starting dictionary.
+
+## The thread and romance reports
+
+Check the spelling decline and the two accepted answers separately. The Inu report requires the nineteen positive gift traits and an even split between the two story versions. Reject missing, duplicated or mislabeled results before crediting their outcomes.

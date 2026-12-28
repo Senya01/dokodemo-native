@@ -356,13 +356,15 @@ def ordinary_counts(layout, decisions):
 def follow_up_lessons(actor):
     return (
         dict(recipe_returns=4, recipe_retries=1, missed_shows=288, previous_evening=36,
-             interview_profiles=4, interview_callbacks=72, interview_returns=16, bonus_visits=8),
+             interview_profiles=4, interview_callbacks=72, interview_returns=16, bonus_visits=8,
+             romance_declines=1, romance_replies=2),
         dict(contest_visits=8, contest_traits=38),
         dict(interview_profiles=2, interview_callbacks=40, interview_returns=8,
              party_named=2, party_fallback=2),
         dict(memories_younger=9, memories_older=9, interview_profiles=4, interview_callbacks=76,
              interview_returns=20, pastime_visits=4, pastime_callbacks=38, age_replies=12,
-             age_clamps=2, partner_asked=4, partner_reselected=2),
+             age_clamps=2, partner_asked=4, partner_reselected=2, thread_traits=19,
+             thread_with_name=2, thread_without_name=2),
         dict(family_named=2, family_fallback=2, family_traits=19),
     )[actor]
 

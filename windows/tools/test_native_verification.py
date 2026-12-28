@@ -3744,11 +3744,17 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                   "Break traits actor 3 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
                   "Inu free time profiles 2 callbacks 38 returned 4\n"
                   "Inu age replies original 6 adjusted 6 clamped 2\n"
-                  "Inu partner names asked 4 retried 2\n")
+                  "Inu partner names asked 4 retried 2\n"
+                  "Gift traits actor 3 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
+                  "Inu thread story named 2 plain 2\n")
+        self.assertEqual(measurements("game-inu-lesson-categories", guest)["thread_with_name"], 2)
         self.assertEqual(measurements("game-inu-lesson-categories", guest)["age_clamps"], 2)
         self.assertEqual(measurements("game-inu-lesson-categories", guest)["history_topics"], 0)
         self.assertEqual(measurements("game-inu-lesson-categories", guest)["form_cases"], 32)
         for broken in (guest.replace("gender 2", "gender 1"), guest.replace("returned 16", "returned 15"),
+                       guest.replace("named 2 plain 2", "named 1 plain 3"),
+                       guest.replace("Gift traits actor 3", "Gift traits actor 2"),
+                       guest + "Toro romance spellings declined 1 answered 2",
                        guest + "Toro partner new 2 received 2 introduced 2"):
             with self.assertRaises(ValueError):
                 measurements("game-inu-lesson-categories", broken)

@@ -3912,7 +3912,8 @@ def measurements(name, output):
                                     "Recipe age ", "First day ", "Toro bonus ", "Contest traits ",
                                     "Robo contest ", "Usagi party ", "Inu memories ", "Break traits ",
                                     "Inu free time ", "Inu age replies ", "Inu partner names ",
-                                    "Family traits ", "Kaeru family "))]
+                                    "Family traits ", "Kaeru family ", "Gift traits ",
+                                    "Inu thread story ", "Toro romance spellings "))]
         require(rows == [
             f"Actor {actor} completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0",
             f"Actor {actor} repeat lessons 76 homophones 19",
@@ -3936,14 +3937,17 @@ def measurements(name, output):
                "Missed show returned 288 yesterday 36",
                "Recipe age 20 retried 1 age 21 returned 4",
                "First day Toro profiles 4 callbacks 72 returned 16",
-               "Toro bonus groups 4 returned 8"] if actor == 0 else []),
+               "Toro bonus groups 4 returned 8",
+               "Toro romance spellings declined 1 answered 2"] if actor == 0 else []),
             *(["First day Usagi profiles 2 callbacks 40 returned 8",
                "Usagi party named 2 fallback 2"] if actor == 2 else []),
             *(["First day Inu profiles 4 callbacks 76 returned 20",
                *(["Break traits actor 3 subtypes 1 groups 1 positive 19 negative 0 serial 1"] * 2),
                "Inu free time profiles 2 callbacks 38 returned 4",
                "Inu age replies original 6 adjusted 6 clamped 2",
-               "Inu partner names asked 4 retried 2"] if actor == 3 else []),
+               "Inu partner names asked 4 retried 2",
+               "Gift traits actor 3 subtypes 1 groups 1 positive 19 negative 0 serial 1",
+               "Inu thread story named 2 plain 2"] if actor == 3 else []),
             *(["Family traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1",
                "Kaeru family named 2 fallback 2"] if actor == 4 else []),
             *([f"History actor {actor} first {history} interval {interval} redraws {2*history} restored {history}"]
