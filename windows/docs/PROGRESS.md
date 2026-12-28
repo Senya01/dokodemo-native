@@ -3075,3 +3075,7 @@ Each reader has twenty return-letter traces. Check the sender-specific page agai
 ## Day-four letters on the interactive map
 
 The row identifies the current resident and response. The column identifies the earlier companion. Both tables link to that reader’s own test. Letter and first gift choices share the same keyboard controls. Actor totals are unions of commands over the whole set of twenty visits.
+
+## Day-four letters in the README
+
+The first pair shows both replies after loading day four. The second shows them after midnight in the active room. Each of the five readers has one set for each possible sender. Every visit includes a manual save and an independent cold boot reading the slot without replay.
