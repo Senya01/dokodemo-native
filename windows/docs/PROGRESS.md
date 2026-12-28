@@ -2871,3 +2871,7 @@ All five companions ask for a town, accept the edited name and use it in the fir
 ## The town in Kaeru's creature question
 
 After each of the two answers to the calendar prompt, declining to name a creature makes Kaeru refer to the current town. A fresh profile skips the two location lines. The two paths rejoin at the same closing line.
+
+## Evidence for the place the player lives
+
+The report checks the active companion, accepted place and number of possible responses. Kaeru also requires two town references and one conversation on a profile without the town. Each lesson result carries its own counts.

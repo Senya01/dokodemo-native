@@ -3855,6 +3855,38 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                         check_contact_lessons(name, bad, True, True)
 
     @staticmethod
+    def town_reports(actor):
+        lines = ["Kaeru creature residence 2 unregistered 1 mentions 2"] if actor == 4 else []
+        lines.append(f"Residence actor {actor} town 163 class 64 detail 288 answers {[1, 1, 2, 1, 2][actor]}")
+        return "\n".join(lines)+"\n"
+
+    def test_town_is_used_only_after_the_lesson(self):
+        from native_verification import town_lessons
+        from record_native_run import town_lesson
+        names = ["toro", "robo", "usagi", "inu", "kaeru"]
+        tests = {}
+        for actor, name in enumerate(names):
+            lines = self.town_reports(actor)
+            counts = town_lesson(actor, lines)
+            tests[f"game-{name}-lesson-categories"] = {"state": "passed", "observations": counts}
+            for invalid in [lines+lines, lines.replace(" 288 ", " 32 "), lines.replace(" 163 ", " 164 "),
+                            self.town_reports((actor+1) % 5), ""]:
+                with self.assertRaises(ValueError):
+                    town_lesson(actor, invalid)
+        self.assertEqual(len(town_lessons(tests)), 5)
+        for record in tests.values():
+            values = record["observations"]
+            for key, n in values.items():
+                for changed in [True, 3-n]:
+                    record["observations"] = {**values, key: changed}
+                    with self.assertRaises(ValueError):
+                        town_lessons(tests)
+            record["observations"] = {}
+            with self.assertRaises(ValueError):
+                town_lessons(tests, current=False)
+            record["observations"] = values
+
+    @staticmethod
     def letter_reports(actor):
         lines = []
         for prior in [-1, 0, 1, 2, 3, 4]:
@@ -3911,7 +3943,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                "History actor 4 first 7 interval 693 redraws 14 restored 7\n"
                "Prompt traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
                "City story actor 4 learned 1 row 163 uses 1 returned 1")
-        log = self.letter_reports(4) + log
+        log = self.letter_reports(4) + self.town_reports(4) + log
         self.assertEqual(measurements(name, log)["redraws"], 14)
         self.assertEqual(measurements(name, log)["restored_topics"], 7)
         self.assertEqual(measurements(name, log)["form_cases"], 2)
@@ -3942,8 +3974,9 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         for bad in (log.replace("88 retried 2", "89 retried 1"), log.replace("hours 24", "hours 23")):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
-        guest = log[:log.index("Snack actor")].replace("actor 4", "actor 3").replace("Actor 4", "Actor 3")
+        guest = log[:log.index("Snack actor")].replace(self.town_reports(4), self.town_reports(3))
         guest = guest.replace(self.letter_reports(4), self.letter_reports(3))
+        guest = guest.replace("actor 4", "actor 3").replace("Actor 4", "Actor 3")
         guest = guest.replace("gender 1 returned 1", "gender 1 returned 16").replace(
             "gender 2 returned 1", "gender 2 returned 16")
         guest = guest.replace("Player forms actor 3 gender 1",

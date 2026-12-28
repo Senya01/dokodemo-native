@@ -1011,6 +1011,28 @@ def trait_expiry(tests, *, current=True):
     return counts
 
 
+def town_lessons(tests, *, current=True):
+    """Check all the town replies and Kaeru's subsequent creature question."""
+    from native_code_inventory import ACTORS
+    names = {actor: f"game-{actor.lower()}-lesson-categories" for actor in ACTORS}
+    fields = {actor: {k: v for k, v in tests.get(name, {}).get("observations", {}).items()
+                      if k.startswith("town_")} for actor, name in names.items()}
+    if not current and not any(fields.values()):
+        return {}
+    result = {}
+    for actor, name in names.items():
+        if tests.get(name, {}).get("state") != "passed":
+            continue
+        row = fields[actor]
+        expected = {"town_lesson_answers": 2 if actor in ("Usagi", "Kaeru") else 1}
+        if actor == "Kaeru":
+            expected.update(town_creature_named=2, town_creature_skipped=1)
+        require(row == expected and all(type(n) is int for n in row.values()),
+                f"Invalid calendar town lesson for {actor}")
+        result[actor] = row
+    return result
+
+
 def sender_lessons(tests, *, current=True):
     """Return each actor's lesson index for no letter and for all five senders."""
     from native_code_inventory import ACTORS
@@ -1138,6 +1160,7 @@ def validate_record(run):
     trait_expiry(run["tests"], current=False)
     kaeru_childhood(run["tests"], current=False)
     sender_lessons(run["tests"], current=False)
+    town_lessons(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -1170,6 +1193,7 @@ def verification(root, features, plan, run=None, local=None):
         trait_expiry(results)
         kaeru_childhood(results)
         sender_lessons(results)
+        town_lessons(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)

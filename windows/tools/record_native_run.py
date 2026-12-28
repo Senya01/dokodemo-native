@@ -3071,6 +3071,19 @@ def motion_clip_measurements(output):
             "rendered": keys, "retired": keys}
 
 
+def town_lesson(actor, output):
+    """Read the actual town lesson and, for Kaeru, both later uses and a control."""
+    rows = [s for s in output.splitlines() if s.startswith(("Residence actor ", "Kaeru creature residence "))]
+    replies = 2 if actor in (2, 4) else 1
+    expected = [f"Residence actor {actor} town 163 class 64 detail 288 answers {replies}"]
+    details = {"town_lesson_answers": replies}
+    if actor == 4:
+        expected.insert(0, "Kaeru creature residence 2 unregistered 1 mentions 2")
+        details.update(town_creature_named=2, town_creature_skipped=1)
+    require(rows == expected, "Missing or inconsistent reply about the player's town")
+    return details
+
+
 def sender_history(actor, output):
     """Match the five prior companions and the independent no-letter case."""
     rows = [s for s in output.splitlines() if s.startswith("sender-lessons ")]
@@ -3975,6 +3988,7 @@ def measurements(name, output):
         details.update(follow_up_lessons(actor))
         details.update(trait_histories(actor, output))
         details.update(sender_history(actor, output))
+        details.update(town_lesson(actor, output))
         if actor == 4:
             details.update(childhood_named=6, childhood_fallback=9, childhood_restored=3, childhood_removed=3)
         forms = []
