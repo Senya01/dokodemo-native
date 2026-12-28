@@ -3099,3 +3099,7 @@ The left table follows the initial six decisions for each companion. On the righ
 ## The invitation strip in the README
 
 Each resident gets twelve squares. For each of three subjects, show the first Yes and No and the return after each answer. The strip stays hidden without five complete local invitation reports. A repeat is successful when the game skips the old offer and records a different question.
+
+## Remembering a relationship answer
+
+Give a local guest two real questions on separate visits. Identify the guest through the request picker, hear the other report first and open the remaining relationship answer. Check all three lines and the actual decision in all five scripts, including all four original answers. Dismissing the reminder clears both questions. Asking again keeps just one new request on the original card after a restore. These are local guest records without peer transport.

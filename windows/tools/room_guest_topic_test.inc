@@ -468,6 +468,8 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
                        GuestInvitation* invitation=nullptr) {
     const bool repeat=birthday && birthday->visit==GuestBirthday::Visit::repeat;
     const unsigned priorVisits=talk.vocabulary().FieldInt(601,20);
+    const bool relationship=talk.vocabulary().QuestionField(0,0)==0x20020014;
+    const bool knownPair=relationship && (talk.vocabulary().FieldInt(601,8)&0x20);
     Check(int(quiz!=nullptr)+int(blood!=nullptr)+int(delivery!=nullptr)+int(repeat)+int(invitation!=nullptr)<=1 &&
           (!birthday || blood || repeat) &&
           (!note || (!invitation && !birthday && !delivery && !blood && (note->fallback==(quiz!=nullptr)))),
@@ -500,12 +502,12 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
         if(auto bound=talk.random_requested()) {
             unsigned choice=0;
             if(!delivery && !repeat && questions==4 && !picked) {
-                if(!prompt || *bound!=(invitation?6u:quiz?5u:blood?7u:4u))
+                if(!prompt || *bound!=(invitation?6u:quiz?5u:blood?7u:knownPair?3u:4u))
                     throw std::runtime_error("Guest automatic topic list after "+std::to_string(priorVisits)+
                         " visits has "+std::to_string(*bound)+" entries, last message "+std::to_string(last));
                 picked=true;
                 if(quiz) choice=quiz->odd?4:3;
-                if(blood) choice=1;
+                if(blood || (relationship && !knownPair)) choice=1;
                 if(invitation) choice=2;
             } else if(quiz) choice=quiz->Choose(talk,actor,*bound);
             else if(invitation) choice=invitation->Choose(talk,actor,*bound);
@@ -583,8 +585,8 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     if(blood) return blood->Verify(vocab,birthday && birthday->marked());
     if(invitation) return invitation->Verify(vocab);
     Check(card.size()==30 && card[1].text=="A" && card[20].word==(0x20000000u+(quiz?quiz->visit:2u)) &&
-          card[29].word==0x20000018 &&
-          vocab.QuestionField(0,0)==0x20004014 && vocab.QuestionField(1,0)==0x20002014 &&
+          card[29].word==(relationship?0x20000050u:0x20000018u) &&
+          vocab.QuestionField(0,0)==(relationship?0x20020014u:0x20004014u) && vocab.QuestionField(1,0)==0x20002014 &&
           vocab.QuestionField(1,1)==0x20000259 && !vocab.QuestionText(1,4).empty() &&
           vocab.QuestionField(2,0)==(quiz && quiz->empty?0x20010014u:0u),
           "Wrong guest or question history on return");
@@ -593,6 +595,117 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
               quiz->lookups==(quiz->grouped ? quiz->selected.size() : quiz->empty?0u:3u) &&
               quiz->question==!quiz->empty &&
               quiz->reply==quiz->question,"Missing quiz resolution");
+    }
+}
+
+// Start with two answers from the same guest. Opening the request picker
+// shows one report first. Select the other question from the six choices.
+void CheckRememberedReply(gameplay::RoomTalkState prior,const recovered::PackageView& font,unsigned actor,
+                          unsigned initial,const gameplay::RoomScriptVisits& trace) {
+    CheckGuestRevisit(prior,font,actor);
+    const auto& original=prior.vocabulary();
+    Check(original.QuestionField(0,0)==0x20020014 && original.QuestionField(1,0)==0x20002014,
+          "Missing relationship and opinion before asking again");
+    const auto saved=original.QuestionText(0,4);
+    Check(!saved.empty(),"Missing guest answer for a repeat request");
+    for(bool replace:{false,true}) {
+        auto visit=prior;
+        auto& words=visit.vocabulary();
+        words.RestoreSaveTables(original.DictionarySaveTable(),original.QuestionSaveTable());
+        Check(visit.BeginFriendsIntroduction(),"Missing question picker for returning guest");
+        constexpr unsigned recall[][3]{
+            {0xc94c,0xc97a,0xc998},{0xd471,0xd49d,0xd4bb},{0xc858,0xc884,0xc8a2},
+            {0xd6cf,0xd6fb,0xd722},{0xd2da,0xd308,0xd325}
+        };
+        constexpr unsigned decision[]{0x1042f,0x10f81,0x10377,0x111f4,0x10de5};
+        constexpr unsigned accepted[]{0xc9f3,0xd520,0xc8fd,0xd78d,0xd388};
+        constexpr unsigned draw[]{0xa69c,0xb17a,0xa5d8,0xb2d3,0xafa4};
+        const auto mark=trace.program.size();
+        // Identify the local guest, answer the preference and name questions,
+        // acknowledge the opinion, then ask about the saved relationship.
+        const unsigned counts[]{3,3,2,5,7,2,6,2,6,3};
+        const unsigned choices[]{1,1,0,0,0,0,3,unsigned(replace),0,2};
+        unsigned memory=0;
+        unsigned questions=0,last=0;
+        bool picked=false,reported=false,recalled=false,prepared=false;
+        for(unsigned tick=0;tick<15000 && !visit.finished();++tick) {
+            if(auto bound=visit.random_requested()) {
+                const auto pause=talk_sweep::Observe(visit);
+                if(pause.resume==draw[actor] && questions==5) {
+                    Check(picked && !reported && *bound==2,"Missing the two answered questions");
+                    visit.SupplyRandom(1);
+                    reported=true;
+                } else visit.SupplyRandom(0);
+            }
+            if(visit.choosing_visitor()) {
+                Check(!picked && questions==2,"Unexpected guest choice");
+                visit.FinishVisitorChoice(601);
+                picked=true;
+                continue;
+            }
+            if(visit.visible() && visit.message_revealed() && last!=visit.message_pc()) {
+                last=visit.message_pc();
+                if(questions==7) {
+                    Check(memory<3 && last==recall[actor][memory],"Wrong order of remembered replies");
+                    ++memory;
+                }
+                if(last==recall[actor][1]) {
+                    Check(!recalled && visit.text().find(saved)!=std::string::npos,"Wrong previous answer");
+                    recalled=true;
+                }
+                if(last==accepted[actor]) {
+                    Check(questions==8 && !prepared && replace,"Unexpected repeated question");
+                    prepared=true;
+                }
+            }
+            unsigned button=0;
+            if(visit.answer_interactive()) {
+                const auto n=visit.answer_options().size();
+                if(questions>=std::size(counts) || n!=counts[questions]) {
+                    std::cout<<"Question menu "<<questions<<" actual "<<n<<" last "<<last<<" flags "
+                             <<words.QuestionField(0,0)<<" "<<words.QuestionField(1,0)<<std::endl;
+                    throw std::runtime_error("Wrong question history menu");
+                }
+                if(questions==6)
+                    Check(reported && words.QuestionField(0,0)==0x20020014 && !words.QuestionField(1,0),
+                          "Picker consumed the wrong saved question");
+                if(questions==7)
+                    Check(recalled && memory==3 && !words.QuestionField(0,0) &&
+                          talk_sweep::Observe(visit).resume==decision[actor] &&
+                          visit.answer_options().front()!=visit.answer_options().back(),
+                          "Old reply remained or the repeat menu did not open");
+                button=visit.answer_cursor()==choices[questions]?0x2000:0x40;
+            }
+            visit.TakeFriendsBanner();
+            visit.Step(button,true,true,&font);
+            if(button==0x2000) {
+                Check(visit.last_answer()==int(choices[questions]+1),"Lost repeated question choice");
+                ++questions;
+                visit.Step(0,true,true,&font);
+            }
+            if(!visit.error().empty()) throw std::runtime_error(visit.error());
+            if(auto pc=visit.ordinary_frontier()) throw std::runtime_error("Repeat request stopped at "+std::to_string(*pc));
+        }
+        Check(visit.finished() && visit.ordinary_source_return() && questions==10 && picked && reported &&
+              recalled && prepared==replace,"Incomplete guest request");
+        unsigned branches=0;
+        for(auto i=mark;i<trace.program.size();++i) {
+            const auto& d=trace.program[i];
+            if(d.site!=decision[actor]+4) continue;
+            using Result=gameplay::RoomScriptVisits::Outcome;
+            Check(d.opcode==0x11 && d.outcome==(replace?Result::jump:Result::fallthrough),
+                  "Wrong branch for asking the guest again");
+            ++branches;
+        }
+        Check(branches==1,"Missing or repeated guest confirmation");
+        const auto restored=original.WithSaveTables(words.DictionarySaveTable(),words.QuestionSaveTable());
+        Check(restored.QuestionField(0,0)==(replace?0x20220002u:0u) &&
+              restored.QuestionField(0,1)==(replace?0x20000259u:0u) &&
+              restored.QuestionText(0,4).empty() && !restored.QuestionField(1,0) &&
+              !restored.QuestionField(2,0) && restored.FieldInt(601,29)==0x50 &&
+              restored.FieldInt(601,20)==2,"Unexpected pending guest request after restore");
+        std::cout<<"Known reply actor "<<actor<<" initial "<<initial<<" replace "<<replace
+                 <<" recalled "<<memory<<" pending "<<unsigned(replace)<<" restored 1"<<std::endl;
     }
 }
 
@@ -1377,6 +1490,7 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
         for(unsigned retry=0;retry<=(topic==4?1u:0u);++retry) {
             try {
                 auto guest=CheckGuestPlay(original,font,{gender,greeting,topic,answer,trait,retry},totals);
+                if(topic==3 && !gender && !greeting) CheckRememberedReply(guest,font,actor,answer,trace);
                 if(!topic && !gender && !greeting && !answer && !retry) {
                     CheckGuestNotes(guest,body,font,actor);
                     CheckGuestRevisit(guest,font,actor);
