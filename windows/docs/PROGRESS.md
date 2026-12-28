@@ -2827,3 +2827,7 @@ Read the current track down the left side and the draw across the top. Each tile
 ## The music matrix on the README map
 
 The overview carries the same 84 cases as the interactive map, grouped by the time of day. Blue means the random draw matched the current song and the next track played instead. Each square represents one draw, including draws that finish on the same pair of tracks.
+
+## The scope of the silent music tests
+
+The queue checks compare the music and effect samples sent by the game. They cover the first wrap of each replacement track and the end of each voice. Other scene triggers and the final operating system mix stay open.

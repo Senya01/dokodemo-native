@@ -268,7 +268,7 @@
           "tiles": [
             "audio-bgm"
           ],
-          "expect": "Start music at the title event and change tracks. Check the original PCM and queue envelopes for all 25 music banks, including the finite ending. Verify title dispatch, voice ducking, the transition to the first room, the gift menu and the return to the same midday track. Check the home timer, menu postponement and the next two selections.",
+          "expect": "Start music at the title event and change tracks. Check the original PCM and queue envelopes for all 25 music banks, including the finite ending. Verify title dispatch, voice ducking, the transition to the first room, the gift menu and the return to the same midday track. Follow all 84 room music draws through the timer, the fade and the next loop. Check the three-minute retry for an open menu, the next two track selections and the invitation that retains control.",
           "tests": [
             "game-title-transition",
             "game-music-banks",
@@ -305,7 +305,7 @@
             "prx-codec"
           ],
           "expect": "Compare reference PCM across game event groups, voice completion and concurrent audio channels.",
-          "gap": "The title, first room, gift menu, card preview and receipt, timed music, two-note deliveries for all five characters, a six-channel overlap and four motion cues without samples run through the null sink. The effect test checks all 283 dry clips and their centered stereo output at gain 93 against six bank checksums derived independently from the local disc. All fourteen stand-alone port stops left nine unrelated voices intact. Remaining comparisons include scene triggers and the mix delivered by the operating system."
+          "gap": "The title, first room, gift menu, card preview and receipt, timed music, two-note deliveries for all five characters, a six-channel overlap and four motion cues without samples run through the null sink. The effect test checks all 283 dry clips and their centered stereo output at gain 93 against six bank checksums derived independently from the local disc. Stopping each of fourteen individual ports left nine other voices intact. The timed music checks follow 283 effects and 84 character sounds to completion across 73 different track pairs. Scene triggers outside these cases and the final operating system mix still need comparison."
         }
       ]
     },
