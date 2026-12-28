@@ -1189,6 +1189,22 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             }
             profile.adopted_at[5]=11;
         }
+        if(species==1) {
+            const auto prior=profile.gender;
+            for(unsigned gender:{0u,1u}) {
+                profile.gender=gender;
+                auto state=std::make_unique<ReturnedVisit>();
+                initialize(state->talk,state->body,2,12);
+                const auto trace=talk_sweep::Track(state->talk,true);
+                const Answers path{0u,0u,0u,0u,1-gender,0u,0u,0u,0u};
+                const auto answers=capacity_test::Lesson(state->talk,state->body,font,0,163,false,1,&path);
+                Check(answers==path.size(),"Missing a Robo name answer");
+                RepeatForTraits(state->talk,state->body,font,1,1,1);
+                CheckRoboComparison(state->talk,state->body,font,gender,seen);
+                RecordProgram(seen,*trace);
+            }
+            profile.gender=prior;
+        }
         if(species==2) {
             CheckMonthlyRanking(base,base_actor,font,0,seen);
             profile.gender=1;

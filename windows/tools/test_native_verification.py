@@ -3825,7 +3825,17 @@ class DialogueTests(unittest.TestCase):
                                     ("editor 0", "editor 1"), ("returned 1", "returned 0"))
             elif actor == 1:
                 news = "Robo news returned 248 selected 246 stories 63 phrases 216 previous 124 fallback 2"
-                log = news + "\n" + log
+                traits = "Trait lessons actor 1 subtypes 1 groups 1 positive 19 negative 0 serial 1"
+                comparisons = [
+                    "Robo comparison profile 0 filter 18874 row 163 field 13 answers 2 returned 2",
+                    "Robo comparison profile 1 filter 18844 row 163 field 13 answers 2 returned 2",
+                ]
+                log = "\n".join([traits, comparisons[0], traits, comparisons[1], news, log])
+                expected.update(comparison_names=2, comparison_traits=38, comparison_answers=4,
+                                comparison_returns=4)
+                self.reject_changes(name, log, (comparisons[1], comparisons[0]), ("positive 19", "positive 18"),
+                                    ("filter 18874", "filter 18844"), ("field 13", "field 1"),
+                                    ("answers 2 returned 2", "answers 1 returned 1"))
                 expected.update(news_shows=248, news_stories=6, news_selected=246, news_phrases=216,
                                 news_previous=124, news_fallback=2)
                 self.reject_changes(name, log, ("stories 63", "stories 62"), ("previous 124", "previous 0"),

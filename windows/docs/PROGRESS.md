@@ -2133,3 +2133,7 @@ In **Script calls**, one square is one call instruction. Green marks sites that 
 ## Call sites in the README
 
 The **Script calls** grid follows each companion's program order. A site visited by several tests gets one square even when it used both outcomes. The percentages in the badge continue to count unique instruction positions and branch outcomes. Adding the call view cannot raise either total. These script calls are distinct from the 743 requests to GAME services.
+
+## Robo compares a person from the current dictionary
+
+Two player profiles each teach one person and answer nineteen property questions through the ordinary repeat lesson. Each run admits one name to the matching comparison filter and none to the other. In all four returned conversations the displayed name comes from field 13 of the taught row. The second answer also changes a later line according to the same player profile. The command map counts a position only once even if both responses use it.

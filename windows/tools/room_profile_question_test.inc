@@ -99,6 +99,38 @@ void CheckUsagiComparison(const gameplay::RoomTalkState& talk,const gameplay::Co
              <<" answers "<<visits<<" returned "<<visits<<'\n';
 }
 
+// The comparison uses the player's profile twice, once to filter names
+// and again to choose a line. Test both against the same taught row.
+void CheckRoboComparison(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+                         const recovered::PackageView& font,unsigned profile,ObservedProgram& seen) {
+    constexpr unsigned topic=0x1b876;
+    constexpr unsigned reply[]{0x1ba2a,0x1bb02};
+    const auto& words=talk.vocabulary();
+    const auto subject=std::string(words.FieldText(163,13));
+    const unsigned filter=profile?0x499c:0x49ba;
+    const auto traits=(1<<19)|(profile?1<<6:1<<20);
+    Check(words.FieldInt(600,9)==(profile?1:2) && words.CountMatches(filter)==1 &&
+          words.MatchesPredicate(163,filter) && !words.MatchesPredicate(163,profile?0x49ba:0x499c) &&
+          (words.FieldInt(163,14)&traits)==traits && (words.FieldInt(163,15)&traits)==traits &&
+          !subject.empty(),"Wrong Robo comparison profile or name");
+    for(unsigned answer:{0u,1u}) {
+        TopicProbe visit;
+        CheckProfileTopic(talk,actor,font,1,455,topic,{answer},visit,{{0x1b9d4,answer+1}},seen);
+        const auto& fields=visit.operands.at(0x1b96e);
+        visit.Expect(0x1b96e,subject);
+        Check(fields.size()==1 && fields[0].row==163 && fields[0].field==13,
+              "Robo compared someone other than the taught person");
+        Check(visit.options.size()==1 && visit.options[0].size()==2 &&
+              visit.messages.count(profile?0x1b9a0:0x1b9b6) &&
+              !visit.messages.count(profile?0x1b9b6:0x1b9a0) &&
+              visit.messages.count(reply[answer]) && !visit.messages.count(reply[1-answer]) &&
+              visit.messages.count(profile?0x1baac:0x1bab6)==answer &&
+              !visit.messages.count(profile?0x1bab6:0x1baac),"Wrong comparison prompt or reply");
+    }
+    std::cout<<"Robo comparison profile "<<profile<<" filter "<<filter
+             <<" row 163 field 13 answers 2 returned 2\n";
+}
+
 void CheckAgeQuestion(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
                       const recovered::PackageView& font,int year,int day,ObservedProgram& seen) {
     // The test room is at noon on 19 November 2026.

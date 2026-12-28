@@ -2562,11 +2562,20 @@ def dialogue_measurements(name, output):
                          "chain_replies": replies, "ending_choices": 4, "ending_revisits": 40,
                          "ending_resets": 4, "ending_answers": 120, "ending_returns": 48}
             elif actor == 1:
+                for gender, predicate in enumerate((0x49ba, 0x499c)):
+                    require(next(lines, "") == (
+                        "Trait lessons actor 1 subtypes 1 groups 1 positive 19 negative 0 serial 1"),
+                        f"Incomplete Robo traits in {name}")
+                    require(next(lines, "") == (
+                        f"Robo comparison profile {gender} filter {predicate} row 163 field 13 answers 2 returned 2"),
+                        f"Missing Robo profile question in {name}")
                 require(next(lines, "") == (
                     "Robo news returned 248 selected 246 stories 63 phrases 216 previous 124 fallback 2"),
                     f"Incomplete Robo news dispatch in {name}")
                 extra = {"news_shows": 248, "news_stories": 6, "news_selected": 246,
-                         "news_phrases": 216, "news_previous": 124, "news_fallback": 2}
+                         "news_phrases": 216, "news_previous": 124, "news_fallback": 2,
+                         "comparison_names": 2, "comparison_traits": 38, "comparison_answers": 4,
+                         "comparison_returns": 4}
             elif actor == 2:
                 for gender in (0, 1):
                     require(next(lines, "") == (
