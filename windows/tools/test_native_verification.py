@@ -1843,20 +1843,20 @@ class JournalTests(unittest.TestCase):
             ("roof", 6, 227, 2673, 2080, 3, 1385, 165),
             ("effects", 5, 19, 128, 85, 3, 37, 0),
         ]
-        for i, (n, k, active) in enumerate(((1553,16878,11722), (1751,18495,12687),
-                                           (1483,28977,23966), (1642,18459,12118), (2103,22170,15018))):
+        for i, (n, k, active) in enumerate(((1622,17850,12438), (1808,19101,13103),
+                                           (1570,31347,26039), (1723,19302,12652), (2163,22644,15285))):
             rows.append((f"actor-{i}", 1, n, k, k-3*n, 0, active, 0))
-        rows.append(("actor-5", 1, 143, 1377, 1008, 0, 977, 0))
+        rows.append(("actor-5", 1, 200, 1871, 1359, 0, 1308, 0))
         name = "game-room-curves"
         lines = [f"Curves {g} models {m} tracks {t} keys {k} spans {s} holds {h} "
                  f"active {a} probes {s*5} lighting {l}" for g,m,t,k,s,h,a,l in rows]
         log = "\n".join(lines)
         result = measurements(name, log)
         self.assertEqual((result["intermediate_samples"], result["ambient_samples"], result["held_values"]),
-                         (527360, 2806, 636))
-        for source in ("models 54", "tracks 1553", "keys 2673", "holds 21", "active 977",
-                       "tracks 1751", "spans 24528", "keys 18459", "active 15018",
-                       "probes 61095", "lighting 2585", "actor-3", lines[-1]):
+                         (550130, 2806, 636))
+        for source in ("models 54", "tracks 1622", "keys 2673", "holds 21", "active 1308",
+                       "tracks 1808", "spans 26637", "keys 19302", "active 15285",
+                       "probes 64920", "lighting 2585", "actor-3", lines[-1]):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(source, "", 1))
         with self.assertRaises(ValueError):

@@ -2447,3 +2447,7 @@ The 61 additional motions have 91 sound positions. Reference data now identifies
 ## Full command and sound measurements
 
 Require all 7,747 admitted commands to release the caller, count the 17 refusals separately, and check their exact positions against the original plan. Include every source entry in the activity comparison. The sound reader verifies the six new timelines and continues to read the earlier partial-bank report. In the complete package, direct actor requests reach all 1,860 sound positions inside an animation. Four positions are past the end and nine are on files with no ASC label. Controlled command playback and ordinary encounters have different scopes.
+
+## Curves in all labelled actor motions
+
+The actor inventory now includes the extra motions for all five residents and the guest. Independently count the channels, keys, changing intervals and stepped values from the original DAK records. Together with the room, destinations, roofs and effects, the interpolation test checks 550,130 interior samples. The actor activity checks also compare the 6,470 resident command records and start, release and repeat the 7,318 scheduled rows.
