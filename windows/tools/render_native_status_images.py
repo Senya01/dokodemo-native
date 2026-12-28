@@ -372,12 +372,17 @@ def map_svg(data: dict) -> str:
         palette = {"D": ("#39b873", "Return"), "R": ("#70d9bf", "Repeat"),
                    "T": ("#7abfff", "Transfer"), "N": ("#efbe60", "No-op"),
                    "L": ("#ce99ec", "Pose slot"), ".": ("#7b8998", "Source only"),
-                   "E": ("#374457", "Empty")}
-        label = f"Actor commands    {requests:,} requests tested    ·    {slots:,} source positions"
+                   "E": ("#374457", "Empty"), "G": ("#ff8468", "Empty loop")}
+        palette = {m: v for m, v in palette.items() if any(m in s for s in grid.values())}
+        refused = sum(row.get("guarded", 0) for row in verification["actor_commands"])
+        results = f"{requests:,} admitted    ·    {refused:,} refused" if refused else f"{requests:,} requests tested"
+        label = f"Actor commands    {results}    ·    {slots:,} source positions"
         top = section(bottom+18, label, palette.values())
         bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 5, "motion")
-        svg.append(text(margin, bottom+10, "One square per ASC entry. Tests request commands directly. "
-                        "A source-only entry is absent from that model’s package.", 12, "#aec6db"))
+        explanation = ("Empty loops are refused before they can replace the current action." if refused else
+                       "A source-only entry is absent from that model’s package.")
+        svg.append(text(margin, bottom+10, "One square per ASC entry. Tests request commands directly. " +
+                        explanation, 12, "#aec6db"))
         bottom += 19
     if verification.get("motion_sounds") and not progress["stale"]:
         from native_verification import cue_cells, cue_key_counts, cue_roles
@@ -399,6 +404,7 @@ def map_svg(data: dict) -> str:
                    "U": ("#465365", "No ASC name")}
         if any("M" in marks for marks in grid.values()):
             palette["M"] = ("#ff8468", "Untested")
+        palette = {m: v for m, v in palette.items() if any(m in s for s in grid.values())}
         label = f"Motion sounds    {counted:,} triggered    ·    {total:,} source positions"
         top = section(bottom+18, label, palette.values())
         bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 6, "cue")

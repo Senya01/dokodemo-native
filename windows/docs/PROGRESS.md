@@ -2455,3 +2455,7 @@ The actor inventory now includes the extra motions for all five residents and th
 ## Empty repeats in the interactive command map
 
 The map shows 7,747 admitted requests and 17 refusals. Select an empty repeat to compare the same number on the other actors, including Kuro. A selector still works as a direct ASC request. Gait, interruption and approach controls also find the sound positions reached by those tests when a direct command already has credit for the first hit.
+
+## README coverage for the full ASC tables
+
+The README uses every original record number as a position in the actor grid. Totals exclude the commands refused by the player. A no-op remains distinct from an empty loop. The adjacent sound grid counts first triggers separately from positions without a label and keys past the end. Additional exercises at the same positions remain accessible in the interactive map.
