@@ -2471,3 +2471,7 @@ The DAK reader keeps the destination joint with each sound key. The source test 
 ## Sounds from the visible motion
 
 When an expression shares a model with a seated pose, each motion can author sounds for the same joint. The player follows the complementary weights set at BE90 and checked at 8A120. The 686 test hears the upper-body sounds on each resident and excludes five sound keys on joints held by the seat. The second track also contributes its own keys when Kuro uses a shared lower-body motion. The actor and null player compare complete ordered event streams across all six banks.
+
+## In-place turns during conversation
+
+The command dispatcher and the in-place conversation approach share the same turn request. A heading difference of at least one degree selects logical idle with eight blend ticks. B990 supplies the lower-body turn while standing, B9D0 and BA00 use full-body turns for postures 3 and 5, and posture 4 keeps the chair pose. The test visits both entry paths, eight postures and six models, then checks the return to idle and a second request at the settled heading. Rotation still uses the Windows angular step. Exact original frame timing remains unverified.

@@ -99,6 +99,48 @@ class ActorCueTest {
         }
     }
 
+    static void CheckTurns(const std::filesystem::path& dir) {
+        RoomMesh room;
+        std::string error;
+        if (!room.Load(dir/"assets/game/post-profile/bg_room.bin",error,true)) throw std::runtime_error(error);
+        for (unsigned model=0; model<6; ++model) {
+            ColdRoomActor initial;
+            if (!initial.Load(dir,model,1,error)) throw std::runtime_error(error);
+            for (unsigned mode=0; mode<8; ++mode) {
+                for (bool approach:{false,true}) {
+                    auto actor=initial;
+                    actor.SetMood(2);
+                    if (!actor.Parameter(0,mode) || !actor.StartLogical(9))
+                        throw std::runtime_error("No pre-turn pose");
+                    actor.heading_=0;
+                    const auto check=[&](unsigned upper, int lower) {
+                        if (actor.clip_!=actor.clips_.at(upper) ||
+                            actor.secondary_clip_!=(lower<0 ? -1 : int(actor.clips_.at(unsigned(lower)))))
+                            throw std::runtime_error("Incorrect turn tracks for posture "+std::to_string(mode));
+                    };
+                    const unsigned idle=model==5 ? 2 : 10;
+                    const int seat=mode==3 ? 12 : mode==4 || mode==5 ? 13 : -1;
+                    const int after=seat>=0 && model==5 ? 3 : seat;
+                    check(idle,after);
+                    if (!(approach ? actor.BeginConversationApproach(room,{true,{}}) : actor.Parameter(2,0)) ||
+                        !actor.turning_) throw std::runtime_error("In-place turn refused");
+                    if (mode<2) check(idle,model==5 ? 3 : 14);
+                    else if (mode==3 || mode==5) check(model==5 ? 4 : mode==3 ? 15 : 16,-1);
+                    else check(idle,after);
+                    unsigned steps=0;
+                    while (!actor.ConversationApproachDone())
+                        if (++steps>36 || !actor.Advance()) throw std::runtime_error("Unfinished in-place turn");
+                    if (steps<2 || actor.field50_!=(mode==0 ? 1 : mode))
+                        throw std::runtime_error("Incorrect posture after turn");
+                    check(idle,after);
+                    // Repeating the target does not start a second turn clip.
+                    if (!actor.Parameter(2,0)) throw std::runtime_error("Settled heading refused");
+                    check(idle,after);
+                }
+            }
+        }
+    }
+
     static void CheckSeats(const std::filesystem::path& dir) {
         for (unsigned model=0; model<6; ++model) {
             ColdRoomActor actor;

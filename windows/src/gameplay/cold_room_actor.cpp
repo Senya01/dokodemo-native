@@ -143,18 +143,37 @@ bool ColdRoomActor::StartClip(uint32_t motion, unsigned blend_ticks) {
                 motion = LogicalMotion(logical + variant);
         }
     }
+    // The actor's posture and movement mode are independent. B990
+    // turns only the feet, B9D0 and BA00 use a full-body seated turn.
+    unsigned lower = 0;
+    switch (field50_) {
+    case 0:
+    case 1:
+        if (turning_) lower = 15;
+        break;
+    case 3:
+        if (turning_) motion = LogicalMotion(16);
+        else lower = 13;
+        break;
+    case 4:
+        lower = 14;
+        break;
+    case 5:
+        if (turning_) motion = LogicalMotion(17);
+        else lower = 14;
+        break;
+    }
     const auto it = clips_.find(motion);
     if (it == clips_.end())
         return false;
     const int previous_secondary = secondary_clip_;
     blend_ = {clip_, time_, 0, previous_secondary, secondary_time_};
     secondary_clip_ = -1;
-    // B9B8, B9E4 and B9F0 keep the legs seated while the upper body
-    // plays the expression. BCB0 wakes ASC from the first channel only.
-    if (field50_ == 3 || field50_ == 4 || field50_ == 5) {
-        const auto lower = LogicalMotion(field50_ == 3 ? 13 : 14);
-        if (lower != motion)
-            secondary_clip_ = int(clips_.at(lower));
+    // BCB0 checks the primary channel alone to wake ASC.
+    if (lower && commands_.count(lower)) {
+        const auto track = LogicalMotion(lower);
+        if (track != motion)
+            secondary_clip_ = int(clips_.at(track));
     }
     secondary_time_ = 0;
     const bool same = clip_started_ && clip_ == it->second && previous_secondary == secondary_clip_;
@@ -296,11 +315,8 @@ bool ColdRoomActor::BeginConversationApproach(const RoomMesh& room, const RoomAc
     moving_ = -1;
     turning_ = false;
     approach_waypoints_.clear();
-    if (saved_query.inside) {
-        target_heading_ = pi; // 8B5C converts zero degrees by its +180 convention.
-        turning_ = true;
-        return true;
-    }
+    if (saved_query.inside)
+        return BeginTurn(pi); // 8B5C converts zero degrees by its +180 convention.
     // A278 chooses logical walk 1 or run 5 once for the whole route.
     float length=0;
     auto previous=position();
@@ -329,6 +345,15 @@ bool ColdRoomActor::FinishTravel() {
         field50_ = 1;
     conversation_approach_ = false;
     return StartLogical(9);
+}
+bool ColdRoomActor::BeginTurn(float direction) {
+    target_heading_ = Wrap(direction);
+    turning_ = true;
+    // A624, B69C and B678 select logical idle with a 0x500 blend when
+    // the actor still needs to turn. A settled heading skips this motion.
+    if (std::abs(Wrap(target_heading_ - heading_)) < pi / 180)
+        return true;
+    return StartClip(LogicalMotion(9), 8);
 }
 bool ColdRoomActor::AdvanceTurn() {
     const float difference = Wrap(target_heading_ - heading_);
@@ -383,9 +408,7 @@ bool ColdRoomActor::Parameter(uint32_t key, uint32_t value) {
         field58_ = value;
         return true;
     case 2:
-        target_heading_ = Wrap((float(int32_t(value)) + 180) * pi / 180);
-        turning_ = true;
-        return true;
+        return BeginTurn((float(int32_t(value)) + 180) * pi / 180);
     case 3: {
         const auto p = points_.at(value);
         x_ = p[0];

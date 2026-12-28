@@ -64,6 +64,7 @@ class ColdRoomActor {
     bool QueueCommand(unsigned command);
     bool FinishTravel();
     bool AdvanceMovement();
+    bool BeginTurn(float direction);
     bool AdvanceTurn();
     std::array<float,16> World() const;
     bool Parameter(uint32_t key, uint32_t value);
