@@ -2614,6 +2614,10 @@ def dialogue_measurements(name, output):
                         f"Incomplete seasonal account for month {month} in {name}")
                 extra.update(season_lines=24, season_accounts=12)
                 extra.update(season_months=12, season_phrases=14, season_answers=114, season_returns=114)
+                require(next(lines, "") == (
+                    "Usagi showplace answers 3 row 163 queued 1 phrases 7 introductions 2 returned 14"),
+                    f"Incomplete queued show invitation in {name}")
+                extra.update(showplace_lesson=1, showplace_phrases=7, showplace_intros=2, showplace_returns=14)
                 require(next(lines, "") == "Usagi editors topics 5 returns 17 answers 82 learned 15 notes 12",
                         f"Missing Usagi editor answers, lessons or saved notes in {name}")
                 extra.update(editor_topics=5, editor_returns=17, editor_answers=82, editor_words=15, editor_notes=12)

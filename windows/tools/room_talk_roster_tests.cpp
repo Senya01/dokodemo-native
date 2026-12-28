@@ -1260,6 +1260,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 calendar_contact::Usagi(state->talk,state->body,font,month,seen);
             }
             profile.adopted_at[5]=11;
+            CheckUsagiShowplace(base,base_actor,font,seen);
             CheckUsagiEditors(base,base_actor,font,seen);
             CheckUsagiJobs(base,base_actor,font,0,seen);
             CheckUsagiJobs(other,body,font,1,seen);

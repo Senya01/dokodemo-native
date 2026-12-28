@@ -3884,7 +3884,12 @@ class DialogueTests(unittest.TestCase):
                 jobs = ["Usagi jobs profile 0 answers 12 rows 163/164 filter 21187 returned 1",
                         "Usagi jobs profile 1 answers 12 rows 163/164 filter 21169 returned 1"]
                 lesson_log = "Usagi editors topics 5 returns 17 answers 82 learned 15 notes 12"
-                log = "\n".join([*rankings, *visits, lesson_log, *jobs, *comparisons, log])
+                hall = "Usagi showplace answers 3 row 163 queued 1 phrases 7 introductions 2 returned 14"
+                log = "\n".join([*rankings, *visits, hall, lesson_log, *jobs, *comparisons, log])
+                expected.update(showplace_lesson=1, showplace_phrases=7, showplace_intros=2, showplace_returns=14)
+                self.reject_changes(name, log, (hall, ""), ("queued 1 phrases 7", "queued 0 phrases 7"),
+                                    ("phrases 7 introductions", "phrases 6 introductions"),
+                                    ("introductions 2 returned 14", "introductions 2 returned 13"))
                 expected.update(editor_topics=5, editor_returns=17, editor_answers=82, editor_words=15, editor_notes=12)
                 self.reject_changes(name, log, (lesson_log, ""), ("topics 5 returns 17", "topics 5 returns 16"),
                                     ("answers 82 learned", "answers 81 learned"), ("learned 15", "learned 14"),

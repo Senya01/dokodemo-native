@@ -1,3 +1,65 @@
+// An invitation to a show starts by asking for the name of a place.
+// Only the queued contact gets to use that place and announce the show.
+void CheckUsagiShowplace(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                         const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned phrases[]{0x920d,0x9214,0x921d,0x9226,0x922f,0x923c,0x9243};
+    constexpr unsigned topic=0x41cff;
+    const auto& pool=talk_sweep::ReadSpeech(base).pool;
+    const std::string place="\x82\xdd\x82\xb3";
+    auto first=base;
+    const auto initial=talk_sweep::Track(first,true);
+    auto student=std::make_unique<ReturnedVisit>();
+    auto list=base.fallback_list();
+    const auto count=list.CandidateCount();
+    Check(list.Consume(119)==topic && !base.vocabulary().CountMatches(0x7199),"Wrong show invitation");
+    Counts totals;
+    Paths lesson{Draws::zero,false,false};
+    TopicProbe entry;
+    entry.entries={place};
+    RunPath(std::move(first),actor,font,2,count,119,topic,lesson,{},totals,nullptr,student.get(),&entry);
+    const auto& words=student->talk.vocabulary();
+    Check(totals.direct==1 && totals.accepted==3 && !entry.messages.count(0x41d7d) &&
+          student->talk.learned_word_serial()==1 && words.FindWritten(place)==163 &&
+          words.FieldInt(163,7)==64 && words.FieldInt(163,8)==0x120 && words.MatchesPredicate(163,0x7199),
+          "Wrong location after the lesson");
+    const auto pending=student->talk.TakeTopicEnqueues();
+    Check(pending==std::vector<std::optional<unsigned>>{topic},"Missing queued show invitation");
+    gameplay::RoomPendingTopics queue;
+    queue.Enqueue(pending.front());
+    gameplay::RoomEventSelection request;
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(20261221+119,1,"Deferred show invitation");
+    for(unsigned attempt=0;!request.topic_pc && attempt<500;++attempt) request.topic_pc=queue.Pop(rng);
+    Check(request.topic_pc==topic && !queue.Pop(rng),"Show invitation did not leave the queue");
+    request.queued=true;
+    RecordProgram(seen,*initial);
+    unsigned returned=0;
+    for(unsigned phrase=0;phrase<std::size(phrases);++phrase) for(unsigned intro=0;intro<2;++intro) {
+        auto talk=student->talk;
+        talk.vocabulary().BeginConversation();
+        const auto trace=talk_sweep::Track(talk,true);
+        Counts result;
+        Paths path{Draws::zero,false,true};
+        TopicProbe visit;
+        visit.draws[0x41d72]={7,phrase,0,talk_sweep::Kind::phrase};
+        visit.draws[0x9b34]={2,intro};
+        RunPath(std::move(talk),student->body,font,2,0,0,topic,path,{},result,&request,nullptr,&visit);
+        Check(result.direct==1 && !result.accepted && visit.draws.at(0x41d72).used==1 &&
+              visit.draws.at(0x9b34).used==1 && visit.messages.count(intro?0x9b5c:0x9b3d),
+              "Missing show announcement");
+        for(unsigned site:{0x41da0u,0x41dbbu}) {
+            visit.Expect(site,place);
+            const auto& fields=visit.operands.at(site);
+            Check(fields.size()==1 && fields[0].row==163 && fields[0].local==1 && fields[0].field==1,
+                  "Wrong place in show announcement");
+        }
+        visit.Expect(0x41ded,pool.at(phrases[phrase]));
+        RecordProgram(seen,*trace);
+        ++returned;
+    }
+    std::cout<<"Usagi showplace answers 3 row 163 queued 1 phrases 7 introductions 2 returned "<<returned<<std::endl;
+}
+
 // Keep the first word if the player leaves the second editor blank.
 // A topic can quote either word, or save the first one in a contact note
 // while displaying the second. Inline strings are separate from messages.

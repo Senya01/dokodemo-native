@@ -2171,3 +2171,7 @@ The player can supply a second celebrity, the author of a joke or a singer, or l
 ## The neighbors in the chosen city
 
 Choose either of two real place lessons as the city, with the other one in the countryside. Kaeru then talks about neighbors in that city. Repeat after adding a show, an occupation and an activity one at a time. Eight visits check the same city and the final reply, including 12 uses of the three newly taught words. The new occupation supplies its display name. The built-in occupation supplies the spelling instead.
+
+## The invitation after a place lesson
+
+First teach Usagi a location in the invitation dialogue. The initial contact records the word and enqueues the same topic. The test consumes that queue slot, then tries two introductions with each of seven phrases on copies of the resulting state. Both mentions of the venue use the spelling from row 163 on all 14 returns. These checks cover the queue and conversation, without scheduling a calendar event.
