@@ -3199,3 +3199,7 @@ For 200 invitations the destination already sets the class. The next question ca
 ## The first prompt on every repeat trip
 
 The script check now covers the first word question in all 383 invitations. Seven kinds of follow-up cover the 200 fixed classes. Names in the list use the current draft. The test removes that prefix before comparing the five suffixes in order with the original menu. A custom suffix needs another editor even after replacing the draft. There are 2,059 pairs of visits and 383 cancellations. These choices do not enumerate all later decisions.
+
+## Comparing all repeat invitations
+
+The interactive map has resident and menu filters for 41 open lists, 142 limited lists and 200 fixed categories. The first row of a fixed prompt may confirm the proposed word or choose a qualifier. The map keeps the first and replacement visits together, with a separate cancellation at the end of each menu. The README shows all 4,501 outcomes.

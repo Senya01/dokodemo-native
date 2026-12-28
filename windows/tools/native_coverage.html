@@ -310,7 +310,9 @@ dialog #close {display:block}
 #excursion-mode {display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px}
 #excursion-mode input {accent-color:#ce99ec;width:18px;height:18px;margin:0}
 .excursion-controls {display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;font-size:13px}
-#excursion-picker {font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:5px 8px;margin-left:4px}
+.excursion-controls select {font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:5px 8px;margin-left:4px}
+#excursion-grid .questions-group:only-child {grid-column:1/-1}
+#excursion-grid .questions-group:only-child .caption {min-height:0}
 #partners {container:partners / inline-size}
 #partner-grid {display:grid;grid-template-columns:2.4fr 1.35fr 1.55fr 1fr 1fr;gap:7px;margin:12px 0}
 #partner-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(25px,1fr));grid-auto-rows:25px}
@@ -622,14 +624,18 @@ dialog #close {display:block}
 
 <section id="excursions" aria-labelledby="excursion-heading" hidden>
   <div class="header-line"><h2 id="excursion-heading">Words for a repeat outing</h2><span id="excursion-total" class="muted"></span></div>
-  <p class="description" id="excursion-help">A number is a category on the first word menu. A blue arrow reopens the editor and cancels. Choose a square or use the arrow keys to see the result. Later questions use the first reply.</p>
+  <p class="description" id="excursion-help">Each number is a row on the first word prompt. Some invitations already specify the class. A blue arrow reopens the editor and cancels. Choose a square or use the arrow keys to see the result. Later questions use the first reply.</p>
   <div class="excursion-controls">
     <label id="excursion-filter">Word menu
       <select id="excursion-picker" aria-controls="excursion-grid">
         <option value="all">All invitations</option>
+        <option value="fixed">Fixed category</option>
         <option value="class">Limited categories</option>
         <option value="open">All 18 categories</option>
       </select>
+    </label>
+    <label>Resident
+      <select id="excursion-resident" aria-controls="excursion-grid"><option value="">All residents</option></select>
     </label>
     <label id="excursion-mode"><input type="checkbox" id="excursion-retry" aria-controls="excursion-grid">Show the replacement word</label>
   </div>
@@ -1528,8 +1534,13 @@ dialog #close {display:block}
     const actors=Object.entries(v.outing_lessons||{});
     if(!fresh || !actors.length) return;
     const mode=$("#excursion-retry"), picker=$("#excursion-picker");
+    const resident=$("#excursion-resident");
+    for(const [actor] of actors) resident.append(new Option(actor,actor));
     const cases=actors.flatMap(([,menus])=>Object.values(menus));
-    $("#excursion-filter").hidden=!cases.some(m=>!m.mask) || !cases.some(m=>m.mask);
+    const listType=m=>m.fixed?"fixed":m.mask?"class":"open";
+    const sets=new Set(cases.map(listType));
+    $("#excursion-filter").hidden=sets.size<2;
+    for(const opt of picker.options) opt.disabled=opt.value!=="all" && !sets.has(opt.value);
     $("#excursion-mode").hidden=!cases.every(m=>m.retries===m.rows.length-1);
     picker.value="all";
     mode.checked=false;
@@ -1538,8 +1549,8 @@ dialog #close {display:block}
       const refresh=[];
       $("#excursion-grid").replaceChildren();
       for(const [actor,menus] of actors) {
-        const cases=Object.entries(menus).filter(([,m])=>
-          picker.value==="all" || (picker.value==="class"?!!m.mask:!m.mask));
+        if(resident.value && resident.value!==actor) continue;
+        const cases=Object.entries(menus).filter(([,m])=>picker.value==="all" || listType(m)===picker.value);
         if(!cases.length) continue;
         addGroup(actor,cases);
       }
@@ -1608,7 +1619,7 @@ dialog #close {display:block}
     };
     $("#excursions").hidden=$("#excursions-link").hidden=false;
     $("#excursion-code").href=source+"tools/room_familiar_trip_test.inc";
-    picker.onchange=draw;
+    picker.onchange=resident.onchange=draw;
     draw();
   }
   outingLessons();
