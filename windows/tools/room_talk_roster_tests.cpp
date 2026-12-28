@@ -226,6 +226,7 @@ struct TopicProbe {
     std::map<unsigned,Draw> draws;
     std::map<unsigned,std::string> messages;
     std::map<unsigned,std::vector<gameplay::RoomMessageWord>> operands;
+    std::vector<std::vector<std::string>> options;
 
     void Pick(const gameplay::RoomTalkState& talk,unsigned bound,unsigned& value) {
         const auto pause=talk_sweep::Observe(talk);
@@ -313,6 +314,7 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
                 else {
                     buttons=0x2000;
                     answered=true;
+                    if(probe) probe->options.push_back(talk.answer_options());
                     suffix.Answer(talk,target+1);
                     played.push_back(target);
                 }
@@ -1102,7 +1104,8 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         talk.vocabulary().StartActorScript(rng.NextC3234(),&rng);
         talk.EnterWithoutIntroduction();
         talk.SetRoomDay(1);
-        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,int(profile.adopted_at[5]),19,hour,0})));
+        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({
+            int(profile.adopted_at[6]),int(profile.adopted_at[5]),int(profile.adopted_at[4]),hour,0})));
         body.EnterWithoutInvitation();
         for (unsigned i=0;i<512 && !body.entrance_finished();++i)
             if (!body.Advance()) throw std::runtime_error(body.error());
@@ -1142,6 +1145,23 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckTravelPeriods(base,base_actor,font,species,tracked);
     });
     if(mode=="invitation") {
+        if(species==0) {
+            const auto prior=profile.adopted_at;
+            const auto date=[&](unsigned year,unsigned month,unsigned day) {
+                profile.adopted_at={0,0,0,12,day,month,year};
+                auto state=std::make_unique<ReturnedVisit>();
+                initialize(state->talk,state->body,2,12);
+                calendar_contact::MonthBoundary(state->talk,state->body,font,month,day,seen);
+                std::cout<<"Calendar date "<<year<<'-'<<month<<'-'<<day<<" prompts 2 answers 4 returned 4\n";
+            };
+            for(unsigned month=1;month<=12;++month)
+                for(unsigned day:{9u,10u,20u,21u}) date(2026,month,day);
+            date(2024,2,29);
+            date(2026,2,28);
+            date(2026,3,1);
+            date(2026,12,31);
+            profile.adopted_at=prior;
+        }
         if(species==0 || species==1) {
             for(unsigned month=1;month<=12;++month) {
                 profile.adopted_at[5]=month;

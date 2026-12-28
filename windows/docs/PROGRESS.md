@@ -2093,3 +2093,7 @@ Two different questions use the same local game calendar. Entry 287 checks the s
 ## Usagi changes two lines at the start of each season
 
 For each month, Usagi's account starts with the season name, follows the corresponding pair of message positions and reaches the common last message. The other three pairs stay unused in that visit. The room returns twelve times with no questions or injected answers.
+
+## Toro at the start, middle and end of the month
+
+We check both replies in two conversations on the ninth, tenth, twentieth and twenty-first of each month, plus February 29, February 28 in a common year, March 1 and December 31. Each visit uses the current day in the question and the full date on the second button. The message path must agree with the part of the month. Across 52 dates the room regains control after all 208 visits.

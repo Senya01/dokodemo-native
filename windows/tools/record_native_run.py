@@ -2503,6 +2503,13 @@ def dialogue_measurements(name, output):
         require(test and test[1] in TALK_ACTORS, f"Unknown dialogue test {name}")
         actor, mode = TALK_ACTORS.index(test[1]), test[2]
         if mode == "invitation-answers":
+            if actor == 0:
+                dates = [(2026, m, d) for m in range(1, 13) for d in (9, 10, 20, 21)]
+                dates += [(2024, 2, 29), (2026, 2, 28), (2026, 3, 1), (2026, 12, 31)]
+                for year, month, day in dates:
+                    require(next(lines, "") == (
+                        f"Calendar date {year}-{month}-{day} prompts 2 answers 4 returned 4"),
+                        f"Incomplete pair of date questions in {name}")
             if actor in (0, 1):
                 keys, visits = ((4, 2), (14, 8))[actor]
                 for month in range(1, 13):
@@ -2590,6 +2597,8 @@ def dialogue_measurements(name, output):
                          "battle_duplicates": 2, "battle_reuses": 8}
             if actor in (0, 1):
                 extra.update(calendar_months=12, calendar_answers=keys*12, calendar_returns=visits*12)
+            if actor == 0:
+                extra.update(date_profiles=52, date_prompts=104, date_answers=208, date_returns=208)
             # CheckInvitations exhausts every answer prefix at eight fixed draws.
             expected = ((16, 16, 10, 0), (24, 40, 27, 0), (22, 34, 18, 0),
                         (50, 100, 104, 0), (63200, 692104, 62, 24300))[actor]

@@ -65,4 +65,30 @@ void Usagi(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& ac
     Check(visit.messages.count(0x2e2fa),"Missing closing seasonal message");
     std::cout<<"Usagi month "<<month<<" season "<<season<<" lines 2 answers 0 returned 1\n";
 }
+
+void MonthBoundary(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+                   const recovered::PackageView& font,unsigned month,unsigned day,ObservedProgram& seen) {
+    constexpr unsigned question[]{0x75369,0x753bb,0x75399};
+    constexpr unsigned start[]{0x74c50,0x74d4e,0x74cd0};
+    constexpr unsigned end[]{0x74c95,0x74dcb,0x74d14};
+    const auto period=day<10 ? 0u : day>20 ? 2u : 1u;
+    const auto monthText=std::to_string(month)+"\x8c\x8e";
+    const auto dayText=std::to_string(day)+"\x93\xfa";
+    for(unsigned rank:{29u,36u}) for(unsigned answer:{0u,1u}) {
+        TopicProbe visit;
+        CheckProfileTopic(talk,actor,font,0,rank,rank==29?0x7531c:0x74c0c,{answer},visit,{},seen);
+        visit.Expect(0x74bc7,dayText);
+        Check(visit.options.size()==1 && visit.options.front().size()==2 &&
+              visit.options.front().at(1).find(monthText+dayText)==0,
+              "Toro offered a date different from the one in the room");
+        visit.Expect(rank==29?question[period]:start[period],monthText);
+        for(unsigned i=0;i<3;++i) {
+            Check(visit.messages.count(question[i])==(rank==29 && i==period) &&
+                  visit.messages.count(start[i])==(rank==36 && i==period) &&
+                  visit.messages.count(end[i])==(rank==36 && i==period),
+                  "Wrong part of the month in Toro's reply");
+        }
+        Check(visit.messages.count(0x75435)==(rank==29),"Missing the season in the follow-up");
+    }
+}
 } // namespace calendar_contact
