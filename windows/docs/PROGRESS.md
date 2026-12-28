@@ -2891,3 +2891,7 @@ Respond to Toro with the same spelling and reading as the active location. Both 
 ## One more gift trial and its services
 
 The first ten trials remain separate. The additional case contains the original name check, the second souvenir, one editor and a single return. The reader checks the actual service list, including GAME21, and refuses swapped gifts and duplicate lines.
+
+## The last free space in the bag
+
+Each of the five outing scripts faces both limits. With 170 gifts it refuses the delivery before the visitor arrives. With 169 the first souvenir fills slot 169, the inventory opens at that slot and the four warning lines precede the common farewell. The tests compare the fields and both strings of every earlier item.

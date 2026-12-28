@@ -22,9 +22,12 @@ void PrepareOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageVie
 }
 
 
+enum class GiftSetup { usual, full, repeat_place, last_slot };
+
 struct OutingGiftCase {
     unsigned draw,answer;
-    bool prepared=true,linked=false,full=false,repeat_place=false;
+    bool prepared=true,linked=false;
+    GiftSetup setup=GiftSetup::usual;
 };
 
 constexpr OutingGiftCase outing_gift_cases[]{
@@ -33,8 +36,9 @@ constexpr OutingGiftCase outing_gift_cases[]{
     {35,2},{69,1},               // no group, use the location itself
     {70,1},{99,2},
     {0,1,false},                 // no suitable word, cancel the proposed lesson
-    {70,1,true,false,true},      // full bag
-    {0,2,true,false,false,true}, // the player gives the location itself
+    {70,1,true,false,GiftSetup::full},
+    {0,2,true,false,GiftSetup::repeat_place},
+    {70,1,true,false,GiftSetup::last_slot},
 };
 
 void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView& font,
@@ -47,10 +51,19 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
     std::string error;
     if(!inventory->Load(game,error)) throw std::runtime_error(error);
     Check(inventory->AwardGift(0,0,"Toro",2026,1,1)==0,"Expected opening inventory slot");
-    if(route.full) {
-        for(int i=1;i<gameplay::RoomInventory::slot_count;++i)
-            inventory->StoreOutingGift(i,18,0,0x0260101,"Existing","Kept");
+    constexpr int capacity=gameplay::RoomInventory::slot_count;
+    const bool full=route.setup==GiftSetup::full;
+    const bool last_slot=route.setup==GiftSetup::last_slot;
+    const bool repeat_place=route.setup==GiftSetup::repeat_place;
+    const int occupied=full ? capacity : last_slot ? capacity-1 : 1;
+    std::vector<gameplay::RoomInventoryItem> originals;
+    for(int i=0;i<occupied;++i) {
+        if(i) inventory->StoreOutingGift(i,18,0,0x0260101,"Existing","Kept");
+        const auto* old=inventory->slot_item(i);
+        Check(old && old->slot==i,"Missing original gift");
+        originals.push_back(*old);
     }
+    if(!full) Check(!inventory->slot_item(occupied),"Expected a vacant delivery slot");
     const auto source=talk.outing_descriptor()->word;
     if(route.linked) {
         Check(source==163,"Expected the learned location");
@@ -73,7 +86,7 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         }
         if(talk.word_entry_requested()) {
             ++editors;
-            if(route.repeat_place) {
+            if(repeat_place) {
                 Check(!actor && source==163 && editors==1,"Missing place for the repeated answer");
                 const auto& words=talk.vocabulary();
                 const std::string name(words.FieldText(source,1)),reading(words.FieldText(source,2));
@@ -100,7 +113,7 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         if(talk.message_pc() && last!=talk.message_pc()) {
             last=talk.message_pc();
             seen.push_back(last);
-            if(last==0x121ec && route.repeat_place) {
+            if(last==0x121ec && repeat_place) {
                 const auto& title=talk.vocabulary().FieldText(source,1);
                 const auto first=talk.text().find(title);
                 Check(!title.empty() && first!=std::string::npos &&
@@ -133,20 +146,45 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         }
         if(talk.outing_inventory_restore_requested()) Check(talk.FinishOutingInventoryRestore(),"Restore");
         if(auto slot=talk.inventory_requested()) {
-            Check(*slot==1 && inventory_visits==0,"Opened the wrong received gift");
+            Check(!full && *slot==occupied && inventory_visits==0,"Opened the wrong received gift");
             ++inventory_visits;
             talk.FinishInventory(false);
         }
     }
     const auto count=[&](unsigned site) { return std::count(seen.begin(),seen.end(),site); };
-    const auto item=inventory->slot_item(1);
-    if(route.repeat_place) {
+    const auto item=inventory->slot_item(full?1:occupied);
+    for(const auto& old:originals) {
+        const auto* kept=inventory->slot_item(old.slot);
+        Check(kept && kept->slot==old.slot && kept->id==old.id && kept->fields==old.fields &&
+              kept->name==old.name && kept->description==old.description,"Overwrote an existing item");
+    }
+    for(int i=occupied+1;i<capacity;++i) Check(!inventory->slot_item(i),"Delivered an extra gift");
+    if(repeat_place) {
         const auto& words=talk.vocabulary();
         Check(count(0x121e3)==1 && count(0x121ec)==1 && count(0x12210)==1 &&
               !words.HasField(163,10) && !words.HasField(165,1) && talk.learned_word_serial()==serial,
               "Repeating a place created a link or allocated another word");
     }
-    std::cout<<(route.repeat_place?"Repeated place gift draw ":"Gift draw ")
+    // Each story has different text for a refusal before the visit and a warning after it.
+    constexpr unsigned refused[]{0x1235e,0x12d91,0x1296a,0x133d0,0x12edc};
+    constexpr unsigned warnings[][4]{
+        {0x1238a,0x1239a,0x123d7,0x12405},{0x12dcd,0x12ddd,0x12e18,0x12e46},
+        {0x129a9,0x129b9,0x129f4,0x12a22},{0x1340c,0x1341c,0x13457,0x13485},
+        {0x12f1e,0x12f2e,0x12f6a,0x12f98}
+    };
+    Check(count(refused[actor])==int(full),"Unexpected pre-visit capacity message");
+    for(unsigned line:warnings[actor]) Check(count(line)==int(last_slot),"Incorrect last-slot warning");
+    if(last_slot) {
+        // The four lines belong to the gift owner. Its return still runs the common farewell.
+        constexpr unsigned goodbye[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
+        Check(answers==3 && seen.size()>=5 && seen.back()==goodbye[actor] &&
+              std::equal(seen.end()-5,seen.end()-1,warnings[actor]),"Missing warning or farewell");
+    }
+    if(full || last_slot)
+        std::cout<<"Gift capacity actor "<<actor<<" retained "<<originals.size()
+                 <<" received "<<(inventory_visits?occupied:-1)<<" home "<<scenes
+                 <<" refused "<<count(refused[actor])<<" warning "<<count(warnings[actor][3])<<std::endl;
+    std::cout<<(repeat_place?"Repeated place gift draw ":last_slot?"Last slot gift draw ":"Gift draw ")
              <<route.draw<<" answer "<<route.answer<<" editors "<<editors
              <<" choices "<<answers<<" linked "<<count(0x12129)<<" returns "<<returns<<" item "
              <<(item?item->id:-1)<<" services "<<talk_sweep::DispatchIds(visits->services)<<std::endl;
@@ -154,30 +192,23 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
     Check(!visits->program.empty() && visits->program.front().site==expected.entry,
           "Wrong outing gift script entry");
     delivery_program::RecordProgram(delivered,*visits);
+    if(!route.prepared || full) {
+        Check(commands.empty() && !gift_choices && !scenes && !inventory_visits &&
+              talk.contact_location().scene==expected.scene,"Unexpected gift with no word or no vacancy");
+        if(!route.prepared) Check(!item && editors==1,"Missing or uncancelled offer to learn a word");
+        return;
+    }
     if(actor) {
         const auto delta=route.answer-1;
         Check(scenes==1 && gift_choices==1 && inventory_visits==1 &&
               item && item->id==int(expected.first_eligible.at(delta)) && !item->name.empty() &&
-              !item->description.empty() && !inventory->slot_item(2) && count(expected.home)==1 &&
+              !item->description.empty() && count(expected.home)==1 &&
               selections==std::vector<unsigned>{1,0,1,0,1,0} &&
               commands==std::vector<unsigned>{212+expected.scene,232+expected.scene,39,41,255,256,
                                              257+delta,259+delta,253+delta} &&
               std::count(host.begin(),host.end(),87)==1 && talk.contact_location().scene==0,
               "Incomplete actor gift");
         for(auto line:expected.panels) Check(count(line)==1,"Missing speaker change");
-        return;
-    }
-    if(!route.prepared || route.full) {
-        Check(commands.empty() && !gift_choices && !scenes && !inventory_visits &&
-              talk.contact_location().scene==12,"Unexpected gift with no word or no vacancy");
-        if(route.full) {
-            Check(count(0x1235e)==1,"No explanation for full inventory");
-            for(int i=1;i<gameplay::RoomInventory::slot_count;++i) {
-                const auto* old=inventory->slot_item(i);
-                Check(old && old->id==18 && old->name=="Existing" && old->description=="Kept",
-                      "Overwrote an existing item");
-            }
-        } else Check(!item && editors==1,"Missing or uncancelled offer to learn a word");
         return;
     }
     if(route.draw<35) Check(count(0x11e53)==1 && editors==1,"Missing word question");
@@ -192,8 +223,8 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
           selections==std::vector<unsigned>{1,0,1,0,1,0} &&
           std::count(host.begin(),host.end(),87)==1 &&
           commands==std::vector<unsigned>{224,244,39,41,255,256,257+delta,259+delta,253+delta} &&
-          item && item->id==(delta?117:112) && !item->name.empty() && !item->description.empty() &&
-          !inventory->slot_item(2),"Incorrect gift, actor commands or transfer");
+          item && item->id==(delta?117:112) && !item->name.empty() && !item->description.empty(),
+          "Incorrect gift, actor commands or transfer");
 }
 
 void CheckNamedDelivery(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor) {
@@ -206,7 +237,11 @@ void CheckNamedDelivery(const std::filesystem::path& dir,const recovered::Packag
     profile.nickname.Assign("Pokepi");
     profile.player.Assign("Nana");
     delivery_program::ObservedProgram delivered;
-    for(unsigned draw:{0u,35u,70u}) for(unsigned answer:{1u,2u}) {
+    constexpr OutingGiftCase routes[]{
+        {0,1},{0,2},{35,1},{35,2},{70,1},{70,2},
+        {70,1,true,false,GiftSetup::full},{70,1,true,false,GiftSetup::last_slot}
+    };
+    for(const auto route:routes) {
         gameplay::RoomTalkState talk;
         std::string error;
         if(!talk.Load(dir,profile,error)) throw std::runtime_error(error);
@@ -248,8 +283,8 @@ void CheckNamedDelivery(const std::filesystem::path& dir,const recovered::Packag
         }
         Check(accepted && arrived && talk.finished() && talk.ordinary_source_return() &&
               talk.contact_location().scene==expected.scene,"No handoff at first destination");
-        std::cout<<"Actor "<<actor<<" scene "<<expected.scene<<" draw "<<draw<<" answer "<<answer<<std::endl;
-        CheckOutingGift(talk,font,game,{draw,answer},delivered,actor);
+        std::cout<<"Actor "<<actor<<" scene "<<expected.scene<<" draw "<<route.draw<<" answer "<<route.answer<<std::endl;
+        CheckOutingGift(talk,font,game,route,delivered,actor);
     }
     delivery_program::roster_sweep::WriteCommands(delivered,actor,delivery_program::roster_sweep::Profile::outing_gifts);
 }
