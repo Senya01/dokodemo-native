@@ -1,3 +1,99 @@
+// An empty station list opens an editor. The next eligible appearance
+// uses the station in the shooting-location story without a second editor.
+void CheckInuStation(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                     const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x1793a;
+    constexpr unsigned reactions[]{0x17aec,0x17b26,0x17b62};
+    constexpr unsigned titles[2][8]{
+        {0xaa05,0xaa1d,0xaa39,0xaa5b,0xaa7d,0xaaa1,0xaabf,0xaae7},
+        {0xa8f5,0xa911,0xa92d,0xa945,0xa96a,0xa98e,0xa9b0,0xa9d0}
+    };
+    const std::string station="\x82\xdd\x82\xb3";
+    const auto mention=[&](const TopicProbe& visit,unsigned site) {
+        visit.Expect(site,station);
+        const auto& fields=visit.operands.at(site);
+        Check(fields.size()==1 && fields[0].row==163 && fields[0].local==0 && fields[0].field==1,
+              "Wrong station in Inu story");
+    };
+    Counts totals;
+    auto state=std::make_unique<ReturnedVisit>();
+    Check(!base.vocabulary().CountMatches(0x3ee4) && PlaceRank(base,topic)==483,
+          "Unexpected initial station");
+    for(unsigned choice=0;choice<3;++choice) {
+        auto talk=base;
+        const auto trace=talk_sweep::Track(talk,true);
+        TopicProbe visit;
+        visit.entries={station};
+        visit.draws[0x17ace]={3,choice};
+        Paths path{Draws::zero,false,false};
+        path.quiz_choices={3,2,5};
+        auto after=std::make_unique<ReturnedVisit>();
+        RunPath(std::move(talk),actor,font,3,base.fallback_list().CandidateCount(),483,topic,
+                path,{0,0,0},totals,nullptr,after.get(),&visit);
+        const auto& words=after->talk.vocabulary();
+        Check(visit.draws.at(0x17ace).used==1 && visit.messages.count(reactions[choice]) &&
+              !visit.messages.count(0x17960) && after->talk.learned_word_serial()==1 &&
+              words.FindWritten(station)==163 && words.FieldInt(163,7)==64 &&
+              words.FieldInt(163,8)==512 && words.MatchesPredicate(163,0x3ee4),
+              "Missing Inu station lesson");
+        mention(visit,0x17ab7);
+        RecordProgram(seen,*trace);
+        if(!choice) state=std::move(after);
+    }
+    unsigned draws=0;
+    const auto gap=WaitForRepeat(state,font,3,topic,draws);
+    Check(gap.direct==100 && gap.runs==100 && draws==100 && state->talk.learned_word_serial()==1,
+          "Unexpected Inu station repeat interval");
+    const auto rank=PlaceRank(state->talk,topic);
+    std::set<std::string> lines;
+    for(unsigned side=0;side<2;++side) for(unsigned title=0;title<8;++title) {
+        auto talk=state->talk;
+        const auto trace=talk_sweep::Track(talk,true);
+        TopicProbe visit;
+        visit.draws[0xa8df]={2,side};
+        visit.draws[side?0xa8ec:0xa9fc]={8,title};
+        Paths path{Draws::zero,false,false};
+        auto after=std::make_unique<ReturnedVisit>();
+        RunPath(std::move(talk),state->body,font,3,state->talk.fallback_list().CandidateCount(),
+                rank,topic,path,{},totals,nullptr,after.get(),&visit);
+        Check(after->talk.learned_word_serial()==1 && !visit.messages.count(0x17ab7) &&
+              visit.messages.count(0x179e4) && visit.messages.count(0x17a0b),"Wrong station story");
+        mention(visit,0x17960);
+        for(const auto& pick:visit.draws) Check(pick.second.used==1,"Missing station title draw");
+        Check(std::count_if(trace->program.begin(),trace->program.end(),[&](const auto& op) {
+            return op.site==titles[side][title] && op.opcode==0x8e;
+        })==1 && lines.insert(visit.messages.at(0x1798e)).second,"Wrong title on the station shoot");
+        RecordProgram(seen,*trace);
+    }
+
+    const Answers tv{10,1,1,0};
+    const std::string show="\x82\xca\x82\xcc";
+    const auto lesson=talk_sweep::Track(state->talk,true);
+    const auto answers=capacity_test::Lesson(state->talk,state->body,font,1,164,false,11,&tv,show);
+    Check(state->talk.vocabulary().MatchesPredicate(164,0x269e),"Missing TV program");
+    RecordProgram(seen,*lesson);
+    for(unsigned pick=0;pick<5;++pick) {
+        auto talk=state->talk;
+        const auto trace=talk_sweep::Track(talk,true);
+        TopicProbe visit;
+        visit.draws[0xa8b7]={5,pick};
+        Paths path{Draws::zero,false,false};
+        RunPath(std::move(talk),state->body,font,3,state->talk.fallback_list().CandidateCount(),
+                rank,topic,path,{},totals,nullptr,nullptr,&visit);
+        mention(visit,0x17960);
+        const auto& line=visit.messages.at(0x1798e);
+        const auto& fields=visit.operands.at(0x1798e);
+        Check(visit.draws.at(0xa8b7).used==1 && fields.size()==1 && fields[0].local==2 &&
+              fields[0].field==1 && fields[0].row==(pick==1?164:1) &&
+              (line.find(show)!=std::string::npos)==(pick==1) &&
+              lines.count(line)==unsigned(pick!=1),"Wrong show at the station");
+        RecordProgram(seen,*trace);
+    }
+    Check(totals.direct==24 && totals.accepted==9 && answers==5,"Missing station visit");
+    std::cout<<"Inu station lessons 3 gap "<<draws<<" titles "<<lines.size()
+             <<" program draws 5 answers "<<totals.accepted+answers<<" returned "<<totals.direct<<std::endl;
+}
+
 // The editor supplies the place. Only the later, queued visit may
 // introduce it in the story, regardless of the greeting or the closing.
 void CheckInuPlaces(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

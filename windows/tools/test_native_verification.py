@@ -3935,7 +3935,13 @@ class DialogueTests(unittest.TestCase):
                             for gender in range(2)]
                 places = ("Inu places 3 greetings 3 endings 20 numbers 6 answers 8 "
                           "references 162 returned 147")
-                log = "\n".join([*ages, pairs, places, *profiles, log])
+                station = ("Inu station lessons 3 gap 100 titles 16 program draws 5 "
+                           "answers 14 returned 24")
+                log = "\n".join([*ages, pairs, places, station, *profiles, log])
+                expected.update(station_draws=100, station_titles=16, station_answers=14,
+                                station_returns=24)
+                self.reject_changes(name, log, (station, ""), ("gap 100 titles", "gap 99 titles"),
+                                    ("titles 16 program", "titles 15 program"))
                 expected.update(place_lessons=3, place_endings=20, place_references=162, place_returns=147)
                 self.reject_changes(name, log, (places, ""), ("references 162", "references 161"),
                                     ("numbers 6 answers 8", "numbers 5 answers 8"))

@@ -2213,3 +2213,7 @@ The same eleven ordinary topics run with each player gender. The test checks the
 ## Inu stories about places
 
 Inu learns a different kind of place in each of three ordinary topics. After the queued question returns, the test follows all three greetings, both reactions where used and all twenty versions of the camping ending. The queue outside the store uses a literal zero after a random number. All six displayed lengths from 50 to 100 are checked. Across 144 returns from the queue the script shows the registered place 162 times.
+
+## Inu returns to a familiar station
+
+After the station lesson, 100 ordinary draws return the topic to the eligible pool. Inu now talks about filming at the learned station. The tests keep each of sixteen generated show titles distinct. A separate TV lesson then makes a seventeenth title available. On the five possible draws the script chooses that title once and a generated one four times. Both the text and the word backing the title are checked.

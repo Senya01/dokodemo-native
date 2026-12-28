@@ -2658,6 +2658,9 @@ def dialogue_measurements(name, output):
                 require(next(lines, "") == (
                     "Inu places 3 greetings 3 endings 20 numbers 6 answers 8 references 162 returned 147"),
                     f"Missing Inu place stories in {name}")
+                require(next(lines, "") == (
+                    "Inu station lessons 3 gap 100 titles 16 program draws 5 answers 14 returned 24"),
+                    f"Missing Inu station conversations in {name}")
                 for gender in range(2):
                     require(next(lines, "") == (
                         f"Inu profile {gender} topics 11 lessons 6 queued 4 answers 35 returned 15"),
@@ -2667,7 +2670,9 @@ def dialogue_measurements(name, output):
                          "paired_entries": 414, "paired_answers": 1710, "paired_returns": 207,
                          "profile_topics": 11, "profile_lessons": 12, "profile_queued": 8,
                          "profile_answers": 70, "profile_returns": 30, "place_lessons": 3,
-                         "place_endings": 20, "place_references": 162, "place_returns": 147}
+                         "place_endings": 20, "place_references": 162, "place_returns": 147,
+                         "station_draws": 100, "station_titles": 16, "station_answers": 14,
+                         "station_returns": 24}
             elif actor == 4:
                 require(next(lines, "") == (
                     "Kaeru TV lessons 2 titles 6 followups 18 names 48 answers 20 returned 20"),
