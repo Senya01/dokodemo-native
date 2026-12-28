@@ -3071,6 +3071,23 @@ def motion_clip_measurements(output):
             "rendered": keys, "retired": keys}
 
 
+def sender_history(actor, output):
+    """Match the five prior companions and the independent no-letter case."""
+    rows = [s for s in output.splitlines() if s.startswith("sender-lessons ")]
+    require(len(rows) == 6, "Expected six sender histories")
+    obs = {}
+    for sender, line in enumerate(rows, -1):
+        prior = sender >= 0
+        answer_count = 1 + (actor < 2) if prior else int(actor == 1)
+        lesson = 1 if prior else 2
+        require(line == f"sender-lessons actor={actor} sender={sender} greeting_answers={answer_count} "
+                f"gifts=1 diaries=1 lessons=3 memo_lesson={lesson} memo_answers=2 "
+                f"name_lines={3 if prior else 0} repeats=0 flags=65", "Unexpected sender or memo lesson")
+        key = str(sender) if prior else "none"
+        obs[f"sender_memo_{key}"] = lesson
+    return obs
+
+
 def trait_histories(actor, output):
     rows = [s for s in output.splitlines() if s.startswith("Trait exhaustion ")]
     require(len(rows) == (0 if actor else len(TORO_TRAIT_QUESTIONS)), "Missing or unexpected trait history")
@@ -3957,6 +3974,7 @@ def measurements(name, output):
         traits, details = contact_lessons(actor)
         details.update(follow_up_lessons(actor))
         details.update(trait_histories(actor, output))
+        details.update(sender_history(actor, output))
         if actor == 4:
             details.update(childhood_named=6, childhood_fallback=9, childhood_restored=3, childhood_removed=3)
         forms = []

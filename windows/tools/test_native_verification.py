@@ -3854,6 +3854,45 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                     with self.assertRaises(ValueError):
                         check_contact_lessons(name, bad, True, True)
 
+    @staticmethod
+    def letter_reports(actor):
+        lines = []
+        for prior in [-1, 0, 1, 2, 3, 4]:
+            answers = [0, 1, 0, 0, 0] if prior == -1 else [2, 2, 1, 1, 1]
+            lines.append(f"sender-lessons actor={actor} sender={prior} greeting_answers={answers[actor]} "
+                         f"gifts=1 diaries=1 lessons=3 memo_lesson={2 if prior == -1 else 1} memo_answers=2 "
+                         f"name_lines={0 if prior == -1 else 3} repeats=0 flags=65")
+        return "\n".join(lines)+"\n"
+
+    def test_sender_histories_belong_to_one_companion_and_one_lesson(self):
+        from native_verification import sender_lessons
+        from record_native_run import sender_history
+        names = ["toro", "robo", "usagi", "inu", "kaeru"]
+        tests = {}
+        for actor, name in enumerate(names):
+            lines = self.letter_reports(actor)
+            counts = sender_history(actor, lines)
+            tests[f"game-{name}-lesson-categories"] = {"state": "passed", "observations": counts}
+            for row in lines.splitlines():
+                for change in ("", row+"\n"+row, row.replace("repeats=0", "repeats=1"),
+                               row.replace("memo_lesson=", "memo_lesson=4")):
+                    with self.subTest(row=row, change=change), self.assertRaises(ValueError):
+                        sender_history(actor, lines.replace(row, change))
+            with self.assertRaises(ValueError):
+                sender_history((actor + 1) % 5, lines)
+        self.assertEqual(list(sender_lessons(tests).values()), [[2, 1, 1, 1, 1, 1]]*5)
+        for record in tests.values():
+            values = record["observations"]
+            for key, n in values.items():
+                for changed in [True, 3-n]:
+                    record["observations"] = {**values, key: changed}
+                    with self.subTest(key=key, n=n), self.assertRaises(ValueError):
+                        sender_lessons(tests)
+            record["observations"] = {}
+            with self.assertRaises(ValueError):
+                sender_lessons(tests, current=False)
+            record["observations"] = values
+
     def test_lesson_paths_require_all_answers_from_the_selected_actor(self):
         name = "game-kaeru-lesson-categories"
         log = ("Actor 4 completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0\n"
@@ -3872,6 +3911,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                "History actor 4 first 7 interval 693 redraws 14 restored 7\n"
                "Prompt traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
                "City story actor 4 learned 1 row 163 uses 1 returned 1")
+        log = self.letter_reports(4) + log
         self.assertEqual(measurements(name, log)["redraws"], 14)
         self.assertEqual(measurements(name, log)["restored_topics"], 7)
         self.assertEqual(measurements(name, log)["form_cases"], 2)
@@ -3903,6 +3943,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             with self.assertRaises(ValueError):
                 measurements(name, bad)
         guest = log[:log.index("Snack actor")].replace("actor 4", "actor 3").replace("Actor 4", "Actor 3")
+        guest = guest.replace(self.letter_reports(4), self.letter_reports(3))
         guest = guest.replace("gender 1 returned 1", "gender 1 returned 16").replace(
             "gender 2 returned 1", "gender 2 returned 16")
         guest = guest.replace("Player forms actor 3 gender 1",

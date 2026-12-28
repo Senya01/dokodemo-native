@@ -1011,6 +1011,27 @@ def trait_expiry(tests, *, current=True):
     return counts
 
 
+def sender_lessons(tests, *, current=True):
+    """Return each actor's lesson index for no letter and for all five senders."""
+    from native_code_inventory import ACTORS
+    result = {}
+    indices = ("none", "0", "1", "2", "3", "4")
+    names = {actor: f"game-{actor.lower()}-lesson-categories" for actor in ACTORS}
+    if not current and not any(k.startswith("sender_memo_") for name in names.values()
+                               for k in tests.get(name, {}).get("observations", {})):
+        return result
+    for actor, name in names.items():
+        record = tests.get(name)
+        if not record or record["state"] != "passed":
+            continue
+        row = {k: v for k, v in record["observations"].items() if k.startswith("sender_memo_")}
+        expected = {f"sender_memo_{key}": 2 if key == "none" else 1 for key in indices}
+        require(row == expected and all(type(n) is int for n in row.values()),
+                f"Missing or invalid introductory memo for {actor}")
+        result[actor] = [row[f"sender_memo_{k}"] for k in indices]
+    return result
+
+
 def kaeru_childhood(tests, *, current=True):
     record = tests.get("game-kaeru-lesson-categories")
     if not record or record["state"] != "passed":
@@ -1116,6 +1137,7 @@ def validate_record(run):
     rotation_summary(run["tests"], current=False)
     trait_expiry(run["tests"], current=False)
     kaeru_childhood(run["tests"], current=False)
+    sender_lessons(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -1147,6 +1169,7 @@ def verification(root, features, plan, run=None, local=None):
         rotation_summary(results)
         trait_expiry(results)
         kaeru_childhood(results)
+        sender_lessons(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)

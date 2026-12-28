@@ -2859,3 +2859,7 @@ Require six answers after receiving or reloading a card and nine answers without
 ## The first lessons after a companion leaves
 
 Every companion can arrive with a letter from any of the five, including a previous companion of the same species. Five controls start without a letter. The one-time memo appears during lesson one with a sender and lesson two without one. The greeting, gift and first diary check finish before the lesson trace starts.
+
+## The five sender histories and a control
+
+All five profiles check the slot without a letter and each of the five senders. An early or late memo, repeated answer, missing sender or changed greeting count prevents a successful result.
