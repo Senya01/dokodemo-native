@@ -92,6 +92,29 @@ void CheckPlaceVisits(const recovered::PackageView& font,unsigned species,const 
             capacity_test::Lesson(talk,body,font,2,165,false,17);
             Check(!words.HasField(164,10) && words.HasField(163,10) && words.HasField(165,10) &&
                   words.FieldInt(165,10)==words.FieldInt(163,10),"Lesson lost its place association");
+            // The same trip has one word learned at home, one accepted
+            // link and one declined link. Declining must keep the new
+            // word in the notebook without assigning a place to it.
+            constexpr unsigned prompt[]{0x449d,0x44d5,0x44ae,0x43bb,0x436d};
+            constexpr unsigned negative[]{0x451c,0x4555,0x4528,0x4437,0x43f6};
+            const auto group=words.FieldInt(163,10);
+            const auto serial=talk.learned_word_serial();
+            const Answers decline{16,0,0,1};
+            TopicProbe exchange;
+            const auto asked=capacity_test::Lesson(talk,body,font,3,166,false,17,&decline,{},{},&exchange);
+            Check(asked==decline.size() && exchange.options.size()==asked && exchange.options.back().size()==2 &&
+                  exchange.messages.count(negative[species]) && talk.learned_word_serial()==serial+1 &&
+                  !words.HasField(166,10) && !words.HasField(164,10) &&
+                  words.FieldInt(163,10)==group && words.FieldInt(165,10)==group &&
+                  talk.destination_word()==row && talk.contact_location().scene==destination,
+                  "Declining the location changed another link, the current place or the lesson");
+            const auto& question=exchange.messages.at(prompt[species]);
+            const auto term=words.FieldText(166,1);
+            const auto offset=question.find(term);
+            Check(!term.empty() && offset!=std::string::npos &&
+                  question.find(spelling,offset+term.size())!=std::string::npos,
+                  "Wrong word or destination in the association prompt");
+            const auto before=words.FieldInt(166,4);
             // Ask twice on the school visit and twice after returning from
             // the employer. Both words are eligible on the first request.
             if(branch) DriveTravelMenu(talk,body,font,rng,2,species,{});
@@ -110,6 +133,14 @@ void CheckPlaceVisits(const recovered::PackageView& font,unsigned species,const 
             // only the home word. Back home the earlier row wins first.
             const auto first=confirm(branch?164:165);
             const auto second=confirm(branch?165:164);
+            Check(words.FieldInt(166,4)==before && !words.HasField(166,10),
+                  "The declined link took priority over an earlier word");
+            CheckTravelReading(talk,body,font,species,166);
+            Check(words.FieldInt(166,4)==before+1 && !words.HasField(166,10) &&
+                  words.FieldInt(163,10)==group && words.FieldInt(165,10)==group,
+                  "The unlinked word did not remain available for the next reading");
+            std::cout<<"Unlinked reading actor "<<species<<" descriptor "<<descriptor
+                     <<" word 166 after "<<second<<" scene "<<scene<<std::endl;
             if(!branch) DriveTravelMenu(talk,body,font,rng,2,species,{});
             std::cout<<"Personal trip actor "<<species<<" descriptor "<<descriptor<<" scene "<<destination
                      <<" row "<<row<<" home "<<(talk.contact_location().scene==0)

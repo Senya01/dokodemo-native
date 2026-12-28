@@ -18,7 +18,7 @@ std::string Word(unsigned index) {
 unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
             const recovered::PackageView& font,unsigned index,unsigned expected,bool cancel=false,
             unsigned category=0,const Answers* path=nullptr,const std::string& kana={},
-            const std::string& converted={}) {
+            const std::string& converted={},TopicProbe* probe=nullptr) {
     const auto reading=kana.empty()?Word(index):kana;
     const auto name=converted.empty()?(kana.empty()?std::string("\x96\xbc")+reading.substr(2):kana):converted;
     Check(talk.BeginTeaching(),"Could not start the next lesson");
@@ -51,6 +51,7 @@ unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                               questions ? 0u : category ? category-1 : 16u;
             Check(option<talk.answer_options().size(),"The learned subtype offered different answers");
             if(talk.answer_cursor()==option) {
+                if(probe) probe->options.push_back(talk.answer_options());
                 ++questions;
                 answered=true;
                 buttons=0x2000;
@@ -58,6 +59,8 @@ unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
         }
         previous=buttons;
         talk.Step(buttons,true,body.command_ready(),&font);
+        if(probe && talk.message_revealed() && talk.message_pc())
+            probe->messages[talk.message_pc()]=talk.text();
         if(!talk.error().empty()) throw std::runtime_error(talk.error());
         if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Unhandled capacity PC "+std::to_string(*pc));
         if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported capacity motion");

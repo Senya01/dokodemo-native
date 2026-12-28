@@ -2875,3 +2875,7 @@ After each of the two answers to the calendar prompt, declining to name a creatu
 ## Evidence for the place the player lives
 
 The report checks the active companion, accepted place and number of possible responses. Kaeru also requires two town references and one conversation on a profile without the town. Each lesson result carries its own counts.
+
+## Declining a link to the current place
+
+During ten repeat visits, each companion accepts one association and the player declines the next. The declined word stays in the notebook without a place. At school the linked word goes first. Back home the earlier word goes first. Both routes use the new unlinked word third and increment its use count once.
