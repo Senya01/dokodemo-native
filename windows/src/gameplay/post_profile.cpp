@@ -83,23 +83,30 @@ constexpr std::array<NamedSelector,4> named_selectors{{
     {0x67c6c,0x664ab,0x2589,0x67b00, 0x29fb,0x2a0a,0x25c1, 0x4c17,0x66399},
 }};
 
+enum class NoticePosition { center, below_card, above_gift };
+
 void DrawRoomNotice(const recovered::PackageView& font, std::vector<std::uint8_t>& vram,
-                    std::size_t offset, const std::array<std::string_view,3>& lines) {
+                    std::size_t offset, const std::array<std::string_view,3>& lines,
+                    NoticePosition position=NoticePosition::center) {
+    // At 480x272 the card speaker faces the camera in the centre. The
+    // gift speaker stands in the lower right, below the waiting panel.
+    const bool card=position==NoticePosition::below_card;
+    const int top=card ? 204 : position==NoticePosition::above_gift ? 16 : 100;
     int half_width = 0;
     for (auto line : lines)
         half_width = std::max(half_width, int(std::ceil(MeasureUiText(line,font) / 2.f)));
     half_width = std::min(240, half_width + 12);
-    for (int y=100; y<173; ++y) {
+    for (int y=top; y<top+(card?64:73); ++y) {
         for (int x=240-half_width; x<240+half_width; ++x) {
             const auto p=offset + 4*(512*y+x);
             vram[p]=28; vram[p+1]=34; vram[p+2]=44; vram[p+3]=255;
         }
     }
-    int y=106;
+    int y=top+(card?3:6);
     for (auto line : lines) {
         const int left=240-int(MeasureUiText(line,font)/2.f);
         DrawUiText(line,left,y,font,vram,offset,{255,255,255});
-        y+=21;
+        y+=card?19:21;
     }
 }
 
@@ -2373,11 +2380,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         const bool waiting=record_exchange->state()==RecordExchangeState::waiting;
         DrawRoomNotice(*font,vram,offset,{waiting ? "Waiting for another player" :
                        gifts ? "Exchanging gifts" : "Exchanging cards",
-                       "Choose the same meeting place on the local network.","Esc: return to room"});
+                       "Choose the same place on this network.","Esc: return to room"},
+                       gifts ? NoticePosition::above_gift : NoticePosition::below_card);
     } else if (font && active_meeting && talk.card_phase()==RoomTalkState::CardPhase::consent) {
         DrawRoomNotice(*font,vram,offset,{"Include your phone number?",
                        share_phone ? "No     [Yes]" : "[No]     Yes",
-                       "Left/Right   Send [Enter]   Back [Esc]"});
+                       "Left/Right   Send [Enter]   Back [Esc]"}, NoticePosition::below_card);
     } else if (font && meeting_result_ticks) {
         --meeting_result_ticks;
         if (meeting_received && meeting_mode==MeetingMode::shiritori) {

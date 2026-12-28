@@ -476,30 +476,34 @@ void CheckMeetingCarry(const dokodemo::gameplay::RoomSaveOwners& before,
         for (unsigned row=163;row<166;++row) check_row(row);
 }
 
-void CheckCardChoice(const ResumeDayRoom& run,bool share) {
+void CheckMeetingNotice(const ResumeDayRoom& run,const std::array<std::string_view,3>& lines,
+                        int y,int step) {
     using namespace dokodemo::gameplay;
     const auto offset=((run.frames-1)%2)*surface;
     std::vector<std::uint8_t> expected(surface);
     for(std::size_t p=0;p<expected.size();p+=4) {
         expected[p]=28; expected[p+1]=34; expected[p+2]=44; expected[p+3]=255;
     }
-    const std::string_view lines[]{"Include your phone number?",share ? "No     [Yes]" : "[No]     Yes",
-                                   "Left/Right   Send [Enter]   Back [Esc]"};
-    int y=106;
+    Require(y>0 && y+2*step+18<=272,"Clipped meeting notice");
     for(const auto line:lines) {
         const auto left=240-int(MeasureUiText(line,run.font)/2.f);
-        Require(left>=8,"Clipped card question");
+        Require(left>=8,"Clipped meeting text");
         DrawUiText(line,left,y,run.font,expected,0,{255,255,255});
         unsigned ink=0;
-        for(int row=y;row<y+20;++row) for(int col=left;col<480-left;++col) {
+        for(int row=y;row<y+18;++row) for(int col=left;col<480-left;++col) {
             const auto index=(row*512+col)*4;
             if(expected[index]!=28) ++ink;
             Require(std::equal(expected.begin()+index,expected.begin()+index+4,
-                               run.frame.begin()+offset+index),"Unexpected phone decision panel");
+                               run.frame.begin()+offset+index),"Unexpected meeting panel");
         }
-        Require(ink>36,"Blank card choice");
-        y+=21;
+        Require(ink>36,"Blank meeting text");
+        y+=step;
     }
+}
+
+void CheckCardChoice(const ResumeDayRoom& run,bool share) {
+    CheckMeetingNotice(run,{"Include your phone number?",share ? "No     [Yes]" : "[No]     Yes",
+                            "Left/Right   Send [Enter]   Back [Esc]"},207,19);
 }
 
 // Event 30 is exercised from the saved list. Both players decline first.
@@ -751,6 +755,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     CardViewCheck card_view;
     const bool willing=side==((retry || forgotten || mail_stage) ? 2u : 1u);
     unsigned phone_frame=0,questions=0,interviews=0;
+    unsigned waiting_frames=0;
     std::vector<std::string> played;
     unsigned own_rows=0;
     const auto expected_interviews=exchanges && mode==MeetingMode::cards ? 1u : 0u;
@@ -797,7 +802,11 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                 }
             }
         }
-        const bool waiting_cancel=!side && i%23==0;
+        // Keep the unpaired process idle until the transition has opened.
+        if(!side && !words && meeting && !closed && ++waiting_frames==50)
+            CheckMeetingNotice(run,{"Waiting for another player","Choose the same place on this network.",
+                                    "Esc: return to room"},gifts?22:207,gifts?21:19);
+        const bool waiting_cancel=!side && (words ? i%23==0 : waiting_frames==60);
         const bool ready_cancel=cancel_pair && side==1 && fs::exists(ready_gate/"1") && fs::exists(ready_gate/"2");
         const bool cancel=meeting && !closed && (waiting_cancel || ready_cancel);
         const auto prompt_time=i-phone_frame;

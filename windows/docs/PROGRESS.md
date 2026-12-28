@@ -2327,3 +2327,9 @@ The test covers a successful exchange, cancellation while waiting and cancellati
 The meeting now runs ASC266 and waits for the actor to settle at point 341 before opening the card. Previewing a card no longer keeps the pose from the previous room activity. The interrupted actor returns before event 33 on completion, or when the player cancels.
 
 Two local participants and a separate cancellation exercise three entries and three restorations. The checks bind the placement to the original command, coordinates and ready event. The peer card is shown only after both participants have agreed.
+
+## Keep meeting prompts in the visible frame
+
+The waiting hint previously ran off both sides of the screen and the phone question covered the speaker's face. The shorter network instruction fits the 480-pixel frame. Card prompts sit below the face, and the gift prompt sits above the speaker. Other notices keep the centre layout.
+
+The unpaired participants wait for the transition to finish before cancelling. The tests compare the rendered letters in all three lines of each waiting notice against the UI font. The card decision is checked separately, including the selected phone option.
