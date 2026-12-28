@@ -2559,3 +2559,7 @@ The three ordinary questions require bit 70 in Robo's first flag table. Before t
 ## Contact history in the verification report
 
 The report checks the order, actor and counts for the repeat visits, including the number of intervening conversations and the restored histories. It also checks the trait answers on the way to a word request, Kaeru's follow-up after the city lesson and the two sets of Robo follow-ups. A record with word checks must report these observations for the same companion. Inu participates in the lesson sweep but has no single-use topics in this group.
+
+## Room contacts after an initial refusal
+
+The condition runner separates 705 first-choice returns from 1,644 contacts that finish on the second choice. It also checks one June contact that succeeds on the third choice and another that requires the backup. The program trace covers each contact from the initial selection through the return, including the declined subjects. Protected exits and later replacement answers cannot satisfy a first-choice case.

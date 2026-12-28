@@ -925,6 +925,8 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
                           gameplay::AcceptedProfile& profile, SetUp& initialize) {
     roster_sweep::Counts calls;
     calls.dispatch.enabled=true;
+    ObservedProgram second,third,backup;
+    calls.after_decline=&second;
     unsigned tested=0;
     const auto run=[&](const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& model,
                        unsigned rank,bool accept,unsigned context) {
@@ -1023,6 +1025,7 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
                     Check(cold.Consume(last)==fresh.Consume(last),"Third month gate moved");
                     roster_sweep::Counts checks;
                     checks.dispatch.enabled=true;
+                    checks.after_decline=exhaust?&backup:&third;
                     roster_sweep::Plan plan{first};
                     roster_sweep::Trial(font,actor,417,state->talk,state->body,roster,plan,{},checks,
                                         nullptr,0,{412,last});
@@ -1045,7 +1048,18 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
         }
     }
     Check(tested && calls.direct && !calls.errors && !calls.unreached && !calls.sampled_out,"Incomplete conditions");
-    roster_sweep::WriteCommands(calls.commands_seen,actor,roster_sweep::Profile::conditions);
+    constexpr unsigned replacements[]{131,37,0,31,1445};
+    Check(calls.retried==replacements[actor] && calls.retry_steps==calls.retried &&
+          calls.dispatch.accepted==calls.direct+calls.retried && !calls.dispatch.last_resort &&
+          second.sites.empty()==!calls.retried && third.sites.empty()==(actor!=4) &&
+          backup.sites.empty()==(actor!=4),"Unexpected replacement conversation trace");
+    using roster_sweep::Profile;
+    roster_sweep::WriteCommands(calls.commands_seen,actor,Profile::conditions);
+    if(calls.retried) roster_sweep::WriteCommands(second,actor,Profile::second_choice);
+    if(actor==4) {
+        roster_sweep::WriteCommands(third,actor,Profile::third_choice);
+        roster_sweep::WriteCommands(backup,actor,Profile::backup);
+    }
 }
 
 

@@ -124,6 +124,7 @@ struct DispatchCheck {
 
 struct Counts {
     DispatchCheck dispatch;
+    ObservedProgram* after_decline{};
     gameplay::RoomScriptVisits direct_visits;
     ObservedProgram commands_seen;
     std::set<std::pair<unsigned,unsigned>> direct_answers;
@@ -463,6 +464,13 @@ void Trial(const recovered::PackageView& font,unsigned actor,unsigned rank,Talk 
             counts.dispatch.Verify(actor,*visits,picks,recovery);
         }
         suffix.Finish(talk);
+        // Keep a separate trace for the whole conversation when a subject
+        // declined. Never add its choices to the first-attempt counters.
+        if (counts.after_decline && attempts>1) {
+            Check(counts.dispatch.enabled && !depth && !recovery && talk.ordinary_source_return(),
+                  "A replacement subject needs the full dispatch and return");
+            RecordProgram(*counts.after_decline,*visits);
+        }
         // Include only contacts that returned on their first attempt.
         // Leave out recovery, repeat speech probes and later contacts.
         if (attempts==1 && talk.ordinary_source_return()) {

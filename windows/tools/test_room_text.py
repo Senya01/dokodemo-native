@@ -131,10 +131,20 @@ def prompt_pairs(actor, profile, prompts, checks):
     return evidence, label
 
 
+# Second selection, third selection and backup after three declines.
+# Only Kaeru's June controls exhaust all three draws.
+RETRIES = ((46,), (46,), (), (46,), (46, 47, 48))
+
+
 def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog=False, route=None,
-                word_evidence=None):
+                word_evidence=None, retry=None):
     """Match the native dispatch PCs to decoded commands. Exclude switch data."""
     expected = (21,) if conditions else revisit_profiles(actor) if revisit else range(6)
+    if retry is not None:
+        if (not conditions or revisit or catalog or word_evidence is not None or route is not None
+                or retry not in RETRIES[actor]):
+            raise ValueError("Invalid replacement conversation")
+        expected = (retry,)
     if catalog:
         expected = (22, 23, 24)
     if route is not None:
@@ -214,6 +224,8 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
         raise ValueError("Empty program trace")
     label = f"route_commands actor={actor} profile={route}" if route is not None else (
         f"direct_commands actor={actor} reports={len(traces)}")
+    if retry is not None:
+        label = f"retry_commands actor={actor} profile={retry}"
     outcomes = f" edges={edges.hex()}" if edges else ""
     if choices:
         outcomes += " switches=" + selected.to_bytes((choices+7)//8, "little").hex()
@@ -425,9 +437,14 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
                 _, code = original_questions(data, actor)
                 print(trace_masks(actor, code, [line], route=37))
         if conditions:
-            for actor, line in zip(range(5), traces, strict=True):
+            if len(traces) != sum(1+len(batch) for batch in RETRIES):
+                raise ValueError("Incomplete topic condition traces")
+            stream = iter(traces)
+            for actor, retries in enumerate(RETRIES):
                 _, code = original_questions(data, actor)
-                print(trace_masks(actor, code, [line], conditions=True))
+                print(trace_masks(actor, code, [next(stream)], conditions=True))
+                for profile in retries:
+                    print(trace_masks(actor, code, [next(stream)], conditions=True, retry=profile))
         if answers is not None:
             _, code = original_questions(data, answers)
             print(trace_masks(answers, code, traces, route=40))
