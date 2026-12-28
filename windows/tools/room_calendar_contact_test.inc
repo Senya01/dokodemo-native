@@ -90,6 +90,25 @@ void Usagi(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& ac
     std::cout<<"Usagi month "<<month<<" season "<<season<<" lines 2 answers 0 returned 1\n";
 }
 
+void InuDate(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+             const recovered::PackageView& font,unsigned month,unsigned day,ObservedProgram& seen) {
+    constexpr unsigned lines[]{0x58742,0x58864,0x587d4};
+    const auto period=day<10 ? 0u : day>20 ? 2u : 1u;
+    const auto monthText=std::to_string(month)+"\x8c\x8e";
+    const auto dayText=std::to_string(day)+"\x93\xfa";
+    for(unsigned answer:{0u,1u}) {
+        TopicProbe visit;
+        CheckProfileTopic(talk,actor,font,3,9,0x586fe,{answer},visit,{},seen);
+        visit.Expect(0x586b3,dayText);
+        Check(visit.options.size()==1 && visit.options.front().size()==2 &&
+              visit.options.front()[1].find(monthText+dayText)==0,
+              "Inu offered a date different from the one in the room");
+        visit.Expect(lines[period],monthText);
+        for(unsigned i=0;i<3;++i)
+            Check(visit.messages.count(lines[i])==unsigned(i==period),"Wrong month segment in Inu's study plan");
+    }
+}
+
 void MonthBoundary(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
                    const recovered::PackageView& font,unsigned month,unsigned day,ObservedProgram& seen) {
     constexpr unsigned question[]{0x75369,0x753bb,0x75399};

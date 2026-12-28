@@ -4636,10 +4636,18 @@ class DialogueTests(unittest.TestCase):
                 expected.update(calendar_months=12, calendar_answers=count*12, calendar_returns=visits*12)
                 self.reject_changes(name, log, (year[11], year[0]), ("season 2", "season 3"),
                                     (year[4], year[4].replace("returned", "missing")))
-            if actor == 0:
+            if actor in (0, 3):
                 dates = [f"2026-{m}-{d}" for m in range(1, 13) for d in [9, 10, 20, 21]]
                 dates.extend(["2024-2-29", "2026-2-28", "2026-3-1", "2026-12-31"])
-                rows = [f"Calendar date {date} prompts 2 answers 4 returned 4" for date in dates]
+                prompts = 2 if actor == 0 else 1
+                rows = [f"Calendar date {date} prompts {prompts} answers {2*prompts} returned {2*prompts}"
+                        for date in dates]
+                if actor == 3:
+                    log = "\n".join([*rows, log])
+                    expected.update(date_profiles=52, date_prompts=52, date_answers=104, date_returns=104)
+                    self.reject_changes(name, log, (rows[0], rows[2]), ("2024-2-29", "2024-2-28"),
+                                        ("prompts 1 answers 2", "prompts 2 answers 2"))
+            if actor == 0:
                 clocks = [f"Clock {h} minute {(0, 7, 59)[h % 3]} answers 78 returned 58" for h in range(24)]
                 log = "\n".join([*rows, *clocks, log])
                 expected.update(date_profiles=52, date_prompts=104, date_answers=208, date_returns=208)

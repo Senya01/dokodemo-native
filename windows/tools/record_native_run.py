@@ -2566,13 +2566,15 @@ def dialogue_measurements(name, output):
         require(test and test[1] in TALK_ACTORS, f"Unknown dialogue test {name}")
         actor, mode = TALK_ACTORS.index(test[1]), test[2]
         if mode == "invitation-answers":
-            if actor == 0:
+            if actor in (0, 3):
+                prompts = 2 if actor == 0 else 1
                 dates = [(2026, m, d) for m in range(1, 13) for d in (9, 10, 20, 21)]
                 dates += [(2024, 2, 29), (2026, 2, 28), (2026, 3, 1), (2026, 12, 31)]
                 for year, month, day in dates:
                     require(next(lines, "") == (
-                        f"Calendar date {year}-{month}-{day} prompts 2 answers 4 returned 4"),
-                        f"Incomplete pair of date questions in {name}")
+                        f"Calendar date {year}-{month}-{day} prompts {prompts} answers {2*prompts} returned {2*prompts}"),
+                        f"Incomplete date questions in {name}")
+            if actor == 0:
                 for hour in range(24):
                     minute = (0, 7, 59)[hour % 3]
                     require(next(lines, "") == (
@@ -2776,8 +2778,10 @@ def dialogue_measurements(name, output):
                          "condiment_labels": 3, "condiment_rejected": 3, "condiment_returns": 3}
             if actor in (0, 1):
                 extra.update(calendar_months=12, calendar_answers=keys*12, calendar_returns=visits*12)
+            if actor in (0, 3):
+                extra.update(date_profiles=52, date_prompts=52*prompts, date_answers=104*prompts,
+                             date_returns=104*prompts)
             if actor == 0:
-                extra.update(date_profiles=52, date_prompts=104, date_answers=208, date_returns=208)
                 extra.update(lottery_returns=7, lottery_greetings=3, lottery_draws=100,
                              lottery_intervening=99, lottery_notes=6, lottery_answers=31)
                 extra.update(free_time_preparation=12, free_time_answers=32, free_time_lessons=4,

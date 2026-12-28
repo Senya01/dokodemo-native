@@ -1233,14 +1233,16 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckTravelPeriods(base,base_actor,font,species,tracked);
     });
     if(mode=="invitation") {
-        if(species==0) {
+        if(species==0 || species==3) {
             const auto prior=profile.adopted_at;
             const auto date=[&](unsigned year,unsigned month,unsigned day) {
                 profile.adopted_at={0,0,0,12,day,month,year};
                 auto state=std::make_unique<ReturnedVisit>();
                 initialize(state->talk,state->body,2,12);
-                calendar_contact::MonthBoundary(state->talk,state->body,font,month,day,seen);
-                std::cout<<"Calendar date "<<year<<'-'<<month<<'-'<<day<<" prompts 2 answers 4 returned 4\n";
+                const auto check=species==0 ? calendar_contact::MonthBoundary : calendar_contact::InuDate;
+                check(state->talk,state->body,font,month,day,seen);
+                std::cout<<"Calendar date "<<year<<'-'<<month<<'-'<<day
+                         <<(species==0?" prompts 2 answers 4 returned 4\n":" prompts 1 answers 2 returned 2\n");
             };
             for(unsigned month=1;month<=12;++month)
                 for(unsigned day:{9u,10u,20u,21u}) date(2026,month,day);

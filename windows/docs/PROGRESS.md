@@ -2623,3 +2623,7 @@ The report checks the companion and count for both player variants and keeps the
 ## What Toro wears in September
 
 Teach clothes and an illness in separate rooms each month. The script starts asking for autumn clothing in September while still warning about heat at night. Check the learned spelling, return and exact line in each branch. The calendar subset now covers 48 conversations and 72 answers.
+
+## Inu checks the date before discussing study plans
+
+Offer Inu both replies on days 9, 10, 20 and 21 of each month, plus four dates around February and the year boundary. All 104 visits check the day prompt, the date on the second button, one of three study plans and the return to play.
