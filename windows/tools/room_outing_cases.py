@@ -78,8 +78,56 @@ _LESSONS = {
 }
 
 
+# A fixed class skips the class list. Its first question either narrows
+# the meaning, chooses a form of address, or confirms the proposed word.
+_ADDRESS = ("No suffix", "San", "Chan", "Kun", "Sama", "Sensei", "Custom suffix")
+_FIXED = {}
+
+
+def _add_fixed(destinations, kind, labels, details, answers, last="Back"):
+    rows = list(zip(labels, (kind,)*len(labels), details, answers, strict=True))
+    for destination in destinations:
+        if destination in _FIXED or destination in _LESSONS:
+            raise ValueError(f"Duplicate invitation {destination}")
+        _FIXED[destination] = kind, rows + [(last, 0, 0, 2)]
+
+
+for _ids, _kind, _answers in (
+    ((17, 24, 40, 53, 76), 1, 7), ((84, 85), 1, 8),
+    ((10, 14, 15, 54, 60, 71, 103), 8, 5),
+    ((23, 69, 77, 115), 8, 6), ((34, 47, 72), 8, 7),
+):
+    _add_fixed(_ids, _kind, _ADDRESS, (18 if _kind == 1 else 4,)*7,
+               (_answers,)*6 + (_answers+1,), "Start over")
+
+_DIRECTION = ("Act on someone", "Receive the action", "Both")
+_FOOD = ("Dish", "Ingredient", "Other")
+_OBJECT = ("Item to use", "Item to wear", "Other")
+_add_fixed((42,), 32, _DIRECTION, (80, 96, 112), (5, 5, 5))
+_add_fixed((96,), 32, _DIRECTION, (18, 34, 50), (5, 5, 5))
+_add_fixed((2, 94), 64, ("Restaurant", "Brand store", "Other shop"), (6, 10, 18), (4, 4, 4))
+_add_fixed((30, 44, 48), 64, ("Place name", "Organization", "Shop", "Foreign country", "Event", "Other"),
+           (32, 20480, 6, 1024, 2048, 1), (5, 6, 6, 5, 5, 5))
+_add_fixed((7, 67, 89), 128, _FOOD, (2, 4, 1), (5, 5, 5))
+_add_fixed((88,), 128, _FOOD, (2, 4, 1), (4, 4, 4))
+_add_fixed((78,), 8192, _OBJECT, (2, 8, 1), (5, 4, 4))
+_add_fixed((114,), 8192, _OBJECT, (2, 8, 1), (6, 5, 5))
+for _ids, _kind, _detail, _answers in (
+    ((8,), 64, 6, 3), ((20,), 64, 12288, 4), ((51, 57), 64, 20480, 4),
+    ((26,), 256, 0, 3), ((58, 92), 512, 2, 3), ((98,), 4096, 2, 4),
+    ((5, 66), 8192, 8, 4), ((32, 39, 80, 86, 107), 65536, 0, 4),
+):
+    _add_fixed(_ids, _kind, ("Confirm",), (_detail,), (_answers,), "Start over")
+
+
+def fixed_class(descriptor):
+    return descriptor in _FIXED
+
+
 def lesson_menu(descriptor):
     """Return the invitation mask and ordered (label, class, detail, answers) rows."""
+    if fixed_class(descriptor):
+        return _FIXED[descriptor]
     if descriptor not in _LESSONS:
         return 0, []
     mask, answers = _LESSONS[descriptor]

@@ -1125,7 +1125,7 @@ def partner_replies(tests, *, current=True):
 def outing_lessons(tests, *, current=True):
     """Reconstruct only category screens with all replies and the independent source check."""
     from native_code_inventory import ACTORS
-    from room_outing_cases import familiar_offers, lesson_menu
+    from room_outing_cases import familiar_offers, fixed_class, lesson_menu
 
     records = {actor: tests.get(f"game-{actor.lower()}-familiar-trips", {}) for actor in ACTORS}
     fields = {a: {k: v for k, v in record.get("observations", {}).items() if k.startswith("outing_lesson_")}
@@ -1133,6 +1133,7 @@ def outing_lessons(tests, *, current=True):
     retries = {a: {k: v for k, v in record.get("observations", {}).items() if k.startswith("outing_retry_")}
                for a, record in records.items()}
     with_retry = current or any(retries.values())
+    has_fixed = current or any(2 in data.values() for data in fields.values())
     full_menu = current or any(19 in data.values() for data in fields.values())
     if not with_retry and not any(fields.values()):
         return {}
@@ -1145,8 +1146,8 @@ def outing_lessons(tests, *, current=True):
         menus = {}
         for key in sorted(offers):
             mask, rows = lesson_menu(key)
-            if rows and (mask or full_menu):
-                menus[key] = {"scene": offers[key], "mask": mask, "rows": rows}
+            if rows and (mask or full_menu) and (has_fixed or not fixed_class(key)):
+                menus[key] = {"scene": offers[key], "mask": mask, "rows": rows, "fixed": fixed_class(key)}
         expected = {f"outing_lesson_{k}": len(menu["rows"]) for k, menu in menus.items()}
         require(fields[actor] == expected and all(type(n) is int for n in fields[actor].values())
                 and record["observations"].get("offers") == len(offers),

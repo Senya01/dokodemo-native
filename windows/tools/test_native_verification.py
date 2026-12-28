@@ -3649,7 +3649,8 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
 
     def test_familiar_offers_distinguish_length_and_repeat_word_outcomes(self):
         from native_verification import outing_lessons
-        from room_outing_cases import lesson_menu
+        from room_outing_cases import fixed_class, lesson_menu
+        labels = {}
         sizes = {1:"58554", 2:"58665", 3:"66566", 4:"875656", 5:"47865",
                  6:"66665", 7:"54555", 8:"76556", 9:"86667", 10:"85666",
                  11:"77777", 12:"75456", 13:"666666", 17:"65766", 18:"66556"}
@@ -3660,31 +3661,39 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             for key, limit in enumerate(group, offsets[scene]):
                 lines.append(f"Starting familiar actor 0 descriptor {key}")
                 mask, rows = lesson_menu(key)
+                fixed = fixed_class(key)
+                tag = "Follow" if fixed else "Lesson"
+                identity = tuple(row[0] for row in rows)
+                intro = labels.setdefault(identity, 100000+key if fixed else mask or 77777)
                 for pick, (_, kind, detail, answers) in enumerate(rows):
                     away = int(bool(kind))
-                    lines.append(f"Lesson route actor 0 descriptor {key} filter 7 extra 0 scene {scene} "
-                                 f"mask {mask} intro {mask or 77777} count {len(rows)} pick {pick} editors {2-away} "
+                    edits = 2-away + int(fixed and len(rows) == 8 and pick == 6)
+                    lines.append(f"{tag} route actor 0 descriptor {key} filter 7 extra 0 scene {scene} "
+                                 f"mask {mask} intro {intro} count {len(rows)} pick {pick} editors {edits} "
                                  f"answers {answers} away {away} row {177*away} type {kind} subtype {detail} restored 1")
                     if kind:
-                        lines.append(f"Lesson retry actor 0 descriptor {key} filter 7 extra 0 scene {scene} "
-                                     f"mask {mask} intro {mask or 77777} count {len(rows)} pick {pick} editors 2 "
+                        lines.append(f"{tag} retry actor 0 descriptor {key} filter 7 extra 0 scene {scene} "
+                                     f"mask {mask} intro {intro} count {len(rows)} pick {pick} editors {edits+1} "
                                      f"answers {answers+1} away 1 row 177 type {kind} subtype {detail} restored 1")
                 if rows:
-                    lines.append(f"Lesson labels actor 0 descriptor {key} count {len(rows)} sha256 {mask:064x}")
+                    lines.append(f"{tag} labels actor 0 descriptor {key} count {len(rows)} sha256 {intro:064x}")
                 lines.append(f"Familiar actor 0 scene {scene} descriptor {key} limit {limit} reuse {int(key in reused)}")
         lines.append("Familiar actor 0 covered 77 offers in 418 paths")
-        lines.append("Lesson catalog actor 0 offers 77 prompts 39 replies 320 retries 281")
+        lines.append("Lesson catalog actor 0 offers 77 prompts 77 replies 529 retries 452")
         name, log = "game-toro-familiar-trips", "\n".join(lines)
         result = measurements(name, log)
         self.assertEqual((result["offers"], result["paths"], result["second_editors"]), (77,418,56))
         self.assertEqual((result["over_limit_stays"], result["maximum_length_visits"]), (71,6))
         receipt = {name: {"state": "passed", "observations": result}}
         choices = outing_lessons(receipt)["Toro"]
-        self.assertEqual(len(choices), 39)
+        self.assertEqual(len(choices), 77)
+        self.assertEqual(sum(m["fixed"] for m in choices.values()), 38)
+        self.assertEqual(choices[17]["rows"][6], ("Custom suffix", 1, 18, 8))
+        self.assertEqual(choices[42]["rows"][2], ("Both", 32, 112, 5))
         self.assertEqual(len(choices[13]["rows"]), 19)
         self.assertEqual(choices[13]["rows"][3], ("Description", 8, 26, 7))
         self.assertEqual(choices[102]["rows"][3], ("Description", 8, 26, 8))
-        self.assertEqual(sum(m["retries"] for m in choices.values()), 281)
+        self.assertEqual(sum(m["retries"] for m in choices.values()), 452)
         first = {k: n for k, n in result.items() if not k.startswith("outing_retry_")}
         before = {name: {"state": "passed", "observations": first}}
         self.assertNotIn("retries", outing_lessons(before, current=False)["Toro"][35])
@@ -3693,12 +3702,12 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         copy = dict(result, outing_retry_35=True)
         with self.assertRaises(ValueError):
             outing_lessons({name: {"state": "passed", "observations": copy}})
-        for prefix in ("Lesson retry", "Lesson labels"):
+        for prefix in ("Lesson retry", "Lesson labels", "Follow retry", "Follow labels"):
             index = next(i for i, line in enumerate(lines) if line.startswith(prefix))
             for change in ([], [lines[index]]*2, [lines[index]+"0"]):
                 with self.assertRaises(ValueError):
                     measurements(name, "\n".join(lines[:index]+change+lines[index+1:]))
-        self.assertEqual(sum(len(menu["rows"]) for menu in choices.values()), 320)
+        self.assertEqual(sum(len(menu["rows"]) for menu in choices.values()), 529)
         self.assertEqual(choices[35]["rows"], [("With others", 32, 26, 6), ("Without others", 16, 40, 5),
                                                ("Back", 0, 0, 2)])
         old = {name: {"state": "passed", "observations": {"offers": 77}}}
@@ -3712,8 +3721,8 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         for before, after in (("subtype 26", "subtype 18"), ("answers 7", "answers 6"),
                               ("editors 2", "editors 1"), ("away 0", "away 1"), ("pick 1", "pick 0"),
                               ("row 177", "row 178"), ("restored 1", "restored 0"), ("extra 0", "extra 2"),
-                              ("intro 48", "intro 47"), ("count 3", "count 4"), ("replies 320", "replies 319"),
-                              ("retries 281", "retries 280"), ("Lesson retry", "Lesson route")):
+                              ("intro 48", "intro 47"), ("count 3", "count 4"), ("replies 529", "replies 528"),
+                              ("retries 452", "retries 451"), ("editors 3", "editors 2"), ("Lesson retry", "Lesson route")):
             self.assertIn(before, log)
             with self.subTest(before=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))

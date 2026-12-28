@@ -200,19 +200,90 @@ def outing_prompts(name, script, code):
     return menus
 
 
+def fixed_prompts(actor, script, code):
+    """Match the first question after a fixed class to its original labels."""
+    import hashlib
+    from ksc_format import parse_header
+
+    # Address form, direction, shop, place, food, object, confirmation.
+    # Inu has no open invitation for an unqualified object.
+    messages = (
+        (0x42e7, 0x5978, 0x5d90, 0x5f89, 0x608f, 0x6831, 0x7d7c),
+        (0x4334, 0x598f, 0x5daf, 0x5faa, 0x60b2, 0x6864, 0x7dc7),
+        (0x430b, 0x59c5, 0x5ddd, 0x5fd6, 0x60dc, 0x687e, 0x7dc7),
+        (0x4202, 0x58df, 0x5cfd, 0x5ef6, 0x5ffc, None,   0x7d65),
+        (0x41c3, 0x58a7, 0x5cc5, 0x5ec4, 0x5fd0, 0x678d, 0x7cec),
+    )[actor]
+    pc = {op["code_offset"]: i for i, op in enumerate(code)}
+    header = parse_header(script)
+    menus = {}
+    for family, (message, count) in enumerate(zip(messages, (8, 4, 4, 7, 4, 4, 2))):
+        if message is None:
+            continue
+        i = pc[message]
+        if code[i]["opcode"] != 0x48:
+            raise ValueError(f"Expected introduction at {message:x}")
+        if family == 0:
+            # One helper asks about the name. The eight labels are in its caller.
+            owner = next(op["code_offset"] for op in reversed(code[:i]) if op["opcode"] == 0x30)
+            calls = [j for j, op in enumerate(code)
+                     if op["opcode"] in (0x20, 0x21) and op["references"][0]["target"] == owner]
+            if len(calls) != 1:
+                raise ValueError("Ambiguous name menu")
+            i = calls[0]
+        ask = next(j for j in range(i+1, len(code)) if code[j]["opcode"] == 0x31 or
+                   (code[j]["opcode"] == 0x8b and script[code[j]["offset"]+1] == 0x21))
+        if code[ask]["opcode"] == 0x31 or script[code[ask]["offset"]+2] != count:
+            raise ValueError(f"Unexpected invitation list at {message:x}")
+        labels = []
+        for n, op in enumerate(code[ask-count:ask]):
+            offset = op["offset"]
+            if family == 0 and 1 <= n <= 5:
+                if script[offset:offset+4] != b"\x8e\x14\x06\0":
+                    raise ValueError("Missing word before the suffix")
+                start = offset+4
+            elif op["opcode"] == 0x88:
+                start = header.pool_start + int.from_bytes(script[offset+1:offset+3], "little")
+            else:
+                raise ValueError("Unexpected invitation label")
+            labels.append(script[start:script.index(0, start)+1])
+        menus[family] = (message, count, hashlib.sha256(b"".join(labels)).hexdigest())
+    return menus
+
+
+def fixed_family(mask, terms):
+    if mask in (1, 8):
+        return 0
+    if mask == 32:
+        return 1
+    qualifiers = {n & 0x0fffffff for field, op, n in zip(terms[::3], terms[1::3], terms[2::3])
+                  if field == 0x20000008 and op == 0x20000006}
+    if mask == 64 and 2 in qualifiers:
+        return 2
+    if mask == 64 and not qualifiers:
+        return 3
+    if mask == 128:
+        return 4
+    if mask == 8192 and not qualifiers:
+        return 5
+    return 6
+
+
 def check_outing_lessons(data, actor, code, output):
-    """Check all choices of each flexible invitation against this installation."""
+    """Check all choices of each invitation against this installation."""
     from ksc_format import parse_header
     from package_room_common_topic import OUTING_ACTORS, outing_rows, table
 
     name, script = original_script(data, actor)
     header = parse_header(script)
     menus = outing_prompts(name, script, code)
+    fixed = fixed_prompts(actor, script, code)
     roster = next(spec[6] for spec in OUTING_ACTORS if spec[0] == name)
     rows = list(outing_rows(script, header, roster))
     starts = f"Starting familiar actor {actor} descriptor ".encode()
     log = iter(line for line in output.splitlines()
-               if line.startswith((b"Starting familiar ", b"Lesson route ", b"Lesson labels ", b"Lesson retry ")))
+               if line.startswith((b"Starting familiar ", b"Lesson route ", b"Lesson labels ", b"Lesson retry ",
+                                   b"Follow route ", b"Follow labels ", b"Follow retry ")))
     seen = set()
     questions = choices = retries = 0
     for line in log:
@@ -238,24 +309,28 @@ def check_outing_lessons(data, actor, code, output):
                 mask = 15
                 break
         if mask and not (mask & (mask-1)):
-            continue
-        if mask not in menus:
-            raise ValueError(f"Unknown invitation category {mask} for {name}")
-        intro, count, labels = menus[mask]
+            tag = "Follow"
+            intro, count, labels = fixed[fixed_family(mask, terms)]
+        else:
+            tag = "Lesson"
+            if mask not in menus:
+                raise ValueError(f"Unknown invitation category {mask} for {name}")
+            intro, count, labels = menus[mask]
         questions += 1
         for pick in range(count):
-            prefix = (f"Lesson route actor {actor} descriptor {descriptor} filter {primary & 65535} "
+            prefix = (f"{tag} route actor {actor} descriptor {descriptor} filter {primary & 65535} "
                       f"extra {extra & 65535} scene {scene & 0x0fffffff} mask {mask} "
                       f"intro {intro} count {count} pick {pick} editors ")
             if not next(log, b"").startswith(prefix.encode("ascii")):
                 raise ValueError(f"Missing or misplaced {name} invitation reply {descriptor}/{pick}")
             choices += 1
             if pick < count-1:
-                retry = prefix.replace("Lesson route ", "Lesson retry ") + "2 "
+                edits = 3 if tag == "Follow" and count == 8 and pick == 6 else 2
+                retry = prefix.replace(" route ", " retry ") + f"{edits} "
                 if not next(log, b"").startswith(retry.encode("ascii")):
                     raise ValueError(f"Missing replacement word for {name} row {descriptor}/{pick}")
                 retries += 1
-        expected = f"Lesson labels actor {actor} descriptor {descriptor} count {count} sha256 {labels}"
+        expected = f"{tag} labels actor {actor} descriptor {descriptor} count {count} sha256 {labels}"
         if next(log, b"") != expected.encode("ascii"):
             raise ValueError(f"Incorrect invitation choices for {name} row {descriptor}")
     if len(seen) != (77, 76, 77, 76, 77)[actor]:

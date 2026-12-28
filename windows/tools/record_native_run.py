@@ -21,7 +21,7 @@ from native_verification import (
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
     TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
-from room_outing_cases import EXTRA_OUTINGS, SCENE_START, earned_places, familiar_offers, lesson_menu
+from room_outing_cases import EXTRA_OUTINGS, SCENE_START, earned_places, familiar_offers, fixed_class, lesson_menu
 from room_series import first_series, long_series, sustained_series
 
 
@@ -432,12 +432,16 @@ def tour_measurements(name, output):
 def read_lesson_menu(lines, actor, key, scene, prompts, labels):
     """Require one observed outcome per row, including Back followed by cancel."""
     mask, rows = lesson_menu(key)
+    fixed = fixed_class(key)
+    tag = "Follow" if fixed else "Lesson"
+    identity = tuple(row[0] for row in rows)
     filters = None
     for pick, (_, kind, detail, answers) in enumerate(rows):
         accepts = int(kind != 0)
+        edits = 2-accepts + int(fixed and len(rows) == 8 and pick == 6)
         match = re.fullmatch(
-            rf"Lesson route actor {actor} descriptor {key} filter ([1-9]\d*) extra (\d+) scene {scene} "
-            rf"mask {mask} intro ([1-9]\d*) count {len(rows)} pick {pick} editors {2-accepts} "
+            rf"{tag} route actor {actor} descriptor {key} filter ([1-9]\d*) extra (\d+) scene {scene} "
+            rf"mask {mask} intro ([1-9]\d*) count {len(rows)} pick {pick} editors {edits} "
             rf"answers {answers} away {accepts} row {177*accepts} type {kind} subtype {detail} restored 1",
             next(lines, ""))
         require(match, f"Wrong invitation reply for actor {actor}, descriptor {key}, choice {pick}")
@@ -445,16 +449,16 @@ def read_lesson_menu(lines, actor, key, scene, prompts, labels):
         if not pick:
             filters = (primary, extra)
         require(filters == (primary, extra) and max(filters) <= 65535
-                and intro == prompts.setdefault(mask, intro) and len(set(prompts.values())) == len(prompts),
+                and intro == prompts.setdefault(identity, intro) and len(set(prompts.values())) == len(prompts),
                 f"Inconsistent invitation question for actor {actor}, descriptor {key}")
         if accepts:
-            retry = (match[0].replace("Lesson route ", "Lesson retry ")
-                     .replace(f"editors 1 answers {answers} ", f"editors 2 answers {answers+1} "))
+            retry = (match[0].replace(" route ", " retry ")
+                     .replace(f"editors {edits} answers {answers} ", f"editors {edits+1} answers {answers+1} "))
             require(next(lines, "") == retry, f"Wrong re-entry for invitation {actor}/{key}/{pick}")
     if rows:
-        digest = re.fullmatch(rf"Lesson labels actor {actor} descriptor {key} count {len(rows)} sha256 ([0-9a-f]{{64}})",
+        digest = re.fullmatch(rf"{tag} labels actor {actor} descriptor {key} count {len(rows)} sha256 ([0-9a-f]{{64}})",
                               next(lines, ""))
-        require(digest and labels.setdefault(mask, digest[1]) == digest[1]
+        require(digest and labels.setdefault(identity, digest[1]) == digest[1]
                 and len(set(labels.values())) == len(labels), f"Inconsistent menu labels for {actor}/{key}")
     return len(rows)
 
@@ -473,7 +477,8 @@ def familiar_measurements(name, output):
               8: (2,8,20,28,51,57,94)}
     length = {entry: n for n, ids in limits.items() for entry in ids}
     lines = iter(s for s in output.splitlines() if s.startswith((
-        "Starting familiar ", "Familiar actor ", "Lesson route ", "Lesson retry ", "Lesson labels ", "Lesson catalog ")))
+        "Starting familiar ", "Familiar actor ", "Lesson route ", "Lesson retry ", "Lesson labels ",
+        "Follow route ", "Follow retry ", "Follow labels ", "Lesson catalog ")))
     prompts, lessons, labels, retries = {}, {}, {}, {}
     visited = set()
     paths = reused = over = maximum = 0

@@ -3195,3 +3195,7 @@ The map separates the 41 invitations offering every category from the 142 with a
 ## The first question when the class is fixed
 
 For 200 invitations the destination already sets the class. The next question can change a shop, place, action, food, object, or form of address. Some invitations go straight to confirmation. The five tests follow all 881 travel choices on both drafts and all 200 cancellations. The name menus check the five displayed suffixes against the current word and the saved form, including the separate editor for a custom ending.
+
+## The first prompt on every repeat trip
+
+The script check now covers the first word question in all 383 invitations. Seven kinds of follow-up cover the 200 fixed classes. Names in the list use the current draft. The test removes that prefix before comparing the five suffixes in order with the original menu. A custom suffix needs another editor even after replacing the draft. There are 2,059 pairs of visits and 383 cancellations. These choices do not enumerate all later decisions.
