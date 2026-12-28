@@ -1409,6 +1409,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         }
         player_forms::Verify(profile,initialize,font,species,seen);
         if(species==0 || species==4) timed_question::Snack(profile,initialize,font,species,seen);
+        if(!species) timed_question::Anniversary(base,base_actor,font,seen);
         CheckSingleUse(base,base_actor,font,species,seen);
         CheckSecondWord(base,base_actor,font,species,seen);
         CheckWordAfterTraits(base,base_actor,font,species,seen);

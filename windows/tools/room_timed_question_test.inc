@@ -30,6 +30,39 @@ void Visit(gameplay::RoomTalkState talk,const gameplay::ColdRoomActor& body,
     RecordProgram(seen,*trace);
 }
 
+// Ranks 846 and 847 count calendar days since adoption. The two
+// alternatives to the final question remain distinct on and after day 3.
+void Anniversary(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                 const recovered::PackageView& font,ObservedProgram& seen) {
+    const auto midnight=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,0,0}));
+    unsigned skipped=0,shown=0;
+    for(unsigned rank:{846u,847u}) for(unsigned minute:{2879u,2880u,4319u,4320u}) {
+        auto talk=original;
+        const unsigned day=minute/1440+1;
+        talk.SetRoomDay(day);
+        talk.SetCalendarMinute(midnight+minute);
+        const bool early=day<3;
+        const auto text=rank==846?0x2c26bu:0x2c069u;
+        const auto yes=rank==846?0x2c346u:0x2c0f9u;
+        const auto no=rank==846?0x2c36du:0x2c16fu;
+        for(unsigned answer=0;answer<(early?1u:2u);++answer) {
+            TopicProbe probe;
+            Visit(talk,actor,font,0,rank,rank==846?0x2c1f8:0x2c00b,early,
+                  early?Answers{}:Answers{0,answer},probe,seen);
+            if(early) {
+                Check(!probe.messages.count(text),"Early anniversary");
+                ++skipped;
+            } else {
+                probe.Expect(text," "+std::to_string(day)+"\x93\xfa");
+                Check(probe.messages.count(yes)==unsigned(!answer) && probe.messages.count(no)==answer,
+                      "Wrong reply to an elapsed-day question");
+                ++shown;
+            }
+        }
+    }
+    std::cout<<"Time together topics 2 returned "<<shown<<" retried "<<skipped<<'\n';
+}
+
 template<class Initialize>
 void Snack(gameplay::AcceptedProfile& profile,const Initialize& initialize,const recovered::PackageView& font,
            unsigned actor,ObservedProgram& seen) {

@@ -2639,3 +2639,7 @@ Both answers must show the room clock. Exercise all four duration draws at each 
 ## The two hours when a snack topic is declined
 
 At 03:00 and 15:00, Toro and Kaeru decline the topic. Trace the first return, the next draw and the replacement's return to the dispatcher. At the other 22 hours, check the hour in both lines and all four combinations of clock and snack answers for each speaker.
+
+## The first minute of day three
+
+Follow both subjects across the last minute of day two, the first and last minutes of day three and the first minute of day four. Both early visits must select another topic. Each of the twelve later visits must show the correct day and follow the selected answer to its own line.
