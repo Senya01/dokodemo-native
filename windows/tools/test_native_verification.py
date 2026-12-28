@@ -2462,8 +2462,8 @@ Motion absent 4 audible 1 bgm_queues 1"""
         name = "game-effect-voices"
         log = """Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1
 Effect motion 4/5 banks 5 volume 80 ticks 2560 1920 1280 1600 1920
-Effect cue timeline 1749 past_end 4 sha256 75f6ae564a8fdae4045e0f2659ee32383f0fc2bc24685de5599e5f3e29655c25
-Effect DAK commands 1749 keys 198 dry_variants 527 absent 4 scaled 2635 stereo 24450440
+Effect cue timeline 1769 past_end 4 sha256 6dfea18fa8f5d37c573362baa6403101b66bf13d0fdb5521e19148e7599e8488
+Effect DAK commands 1769 keys 200 dry_variants 535 absent 4 scaled 2675 stereo 24648120
 Effect bank 0 dry 57 samples 766444 absent 1
 Effect bank 1 dry 44 samples 595224 absent 1
 Effect bank 2 dry 48 samples 594524 absent 0
@@ -2472,7 +2472,7 @@ Effect bank 4 dry 51 samples 649012 absent 0
 Effect bank 5 dry 36 samples 472740 absent 1
 Effect reference banks 6 dry 283 stereo 283 frames 3716288 gain 93
 Effect motion 4/5 completed 5 frames 159880
-Effect catalogue extra 71 frames 914424 zero_gain 27 zero_frames 268884
+Effect catalogue extra 69 frames 907424 zero_gain 27 zero_frames 268884
 Effect CComCap sequence 1 second 3925 stops 70075 73162 frames 76249 ended 5 muted 1
 Effect CComCap sequence 3 second 0 stops 16660 33320 frames 33320 ended 5 muted 1
 Effect standalone D1 keys 14 requests 140 parallel 9 new_frames 0
@@ -2481,12 +2481,12 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
         self.assertEqual((result["stereo_frames"], result["absent_keys"], result["se_settings"]),
                          (186970660, 4, 5))
         self.assertEqual((result["dak_keys"], result["dak_dry_variants"], result["dak_stereo_frames"]),
-                         (198, 527, 24450440))
+                         (200, 535, 24648120))
         self.assertEqual((result["reference_banks"], result["reference_clips"], result["reference_frames"],
                           result["reference_gain"]), (6, 283, 3716288, 93))
         self.assertEqual((result["motion_45_completions"], result["motion_45_frames"]), (5, 159880))
         self.assertEqual((result["catalogue_extra"], result["zero_gain_notes"], result["zero_gain_frames"]),
-                         (71, 27, 268884))
+                         (69, 27, 268884))
         self.assertEqual((result["stop_keys"], result["stop_calls"], result["parallel_voices"],
                           result["stop_frames"]), (14, 140, 9, 0))
         self.assertEqual((result["cap_sequences"], result["cap_completed"], result["cap_muted"],
@@ -2501,12 +2501,12 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
                               ("dry 36 samples 472740", "dry 23 samples 382916"),
                               ("reference banks 6", "reference banks 5"), ("dry 283", "dry 282"),
                               ("stereo 283", "stereo 282"), ("3716288", "3716287"), ("gain 93", "gain 92"),
-                              ("commands 1749", "commands 1723"), ("dry_variants 527", "dry_variants 521"),
-                              ("scaled 2635", "scaled 2634"), ("24450440", "24450439"),
-                              ("sha256 75f6", "sha256 75f5"), ("past_end 4", "past_end 3"),
+                              ("commands 1769", "commands 1749"), ("dry_variants 535", "dry_variants 527"),
+                              ("scaled 2675", "scaled 2674"), ("24648120", "24648119"),
+                              ("sha256 6dfe", "sha256 6dfd"), ("past_end 4", "past_end 3"),
                               ("volume 80", "volume 100"), ("1280 1600", "1600 1280"),
                               ("completed 5", "completed 4"), ("159880", "159879"),
-                              ("extra 71", "extra 75"), ("zero_gain 27", "zero_gain 26"),
+                              ("extra 69", "extra 71"), ("zero_gain 27", "zero_gain 26"),
                               ("zero_frames 268884", "zero_frames 0"),
                               ("second 3925", "second 0"), ("70075 73162", "70075 70075"),
                               ("frames 76249", "frames 73162"), ("16660 33320", "16660 16660"),
@@ -2608,14 +2608,14 @@ Motion bank 2 commands 89,90,263,264 isolated 1062,1063,1263
 Motion bank 3 commands 89,90,263,264 isolated 1062,1063,1263
 Motion bank 4 commands 89,90,263,264,902,903,1023,1024 isolated 1062,1063,1203,1205,1263
 Motion bank 5 commands 255,257,258 isolated 1264,1266,1267
-Motion cue timeline 1749 past_end 4 sha256 75f6ae564a8fdae4045e0f2659ee32383f0fc2bc24685de5599e5f3e29655c25
+Motion cue timeline 1769 past_end 4 sha256 6dfea18fa8f5d37c573362baa6403101b66bf13d0fdb5521e19148e7599e8488
 Motion inventory clips=1011 commands=4351 direct=35 effects=24 files=1083 keys=25 textures=119"""
         from record_native_run import motion_source_measurements as read
         result = read(log)
         self.assertEqual((result["direct"], result["effects"], result["keys"]), (35, 24, 25))
         for before, after in (("bank 0", "bank 1"), ("255,257,258", "255,258,257"), ("1203", "1202"),
                               ("89,90", "89,1062"), ("bank 5", "bank 4"), ("25 textures", "24 textures"),
-                              ("textures=119", "textures=118"), ("sha256 75f6", "sha256 75f7"),
+                              ("textures=119", "textures=118"), ("sha256 6dfe", "sha256 6df0"),
                               ("past_end 4", "past_end 5"), (log, log+"\n"+log)):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 read(log.replace(before, after, 1))

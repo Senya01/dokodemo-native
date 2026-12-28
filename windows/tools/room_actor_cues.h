@@ -52,6 +52,7 @@ class ActorCueTest {
     struct Clip { unsigned length; std::vector<Key> keys; };
     ActorSoundRun& run_;
     unsigned model_;
+    bool first_pass_=true;
     std::vector<Clip> clips_;
     std::string hits_;
     std::set<unsigned> moving_;
@@ -75,11 +76,13 @@ class ActorCueTest {
     }
 
     void Begin(unsigned command, unsigned branch=0) {
+        first_pass_=true;
         run_.Begin(model_,command,branch);
     }
 
     void Step(ColdRoomActor& actor) {
-        const auto& clip=clips_.at(actor.clip_);
+        const auto slot=actor.clip_;
+        const auto& clip=clips_.at(slot);
         if (!actor.command_ready() && actor.source_field50()==0)
             moving_.insert(actor.clip_);
         const unsigned tick=actor.time_;
@@ -90,6 +93,9 @@ class ActorCueTest {
             throw std::runtime_error("Invalid motion cursor");
         if (!actor.Advance()) throw std::runtime_error("Actor update failed: "+actor.error());
         const auto& sounds=actor.sounds();
+        // Observe the next cursor without consulting the production pass flag.
+        const bool changed=slot!=actor.clip_;
+        const bool seek=!changed && tick==clip.length && actor.time_==0;
         if (blend) ++blended_;
         else if (restart) ++restarts_;
         size_t used=0;
@@ -97,7 +103,10 @@ class ActorCueTest {
             // Positive ticks belong to 1..160, 161..320, etc. A final key
             // counts on the last advancing update, never on a held tail.
             if (blend || k.tick>clip.length) continue;
-            const bool due=k.tick ? tick<clip.length && (k.tick-1)/160==tick/160 : start;
+            const bool first_only=k.word>>24==7;
+            if (first_only && !first_pass_) continue;
+            const bool due=first_only && seek ? k.tick==160 :
+                           k.tick ? tick<clip.length && (k.tick-1)/160==tick/160 : start;
             if (!due) continue;
             if (used==sounds.size()) throw std::runtime_error("Motion skipped a scheduled cue");
             const auto& actual=sounds[used++];
@@ -111,6 +120,8 @@ class ActorCueTest {
             between_+=k.tick%160!=0;
         }
         if (used!=sounds.size()) throw std::runtime_error("Unexpected motion cue");
+        if (changed) first_pass_=true;
+        else if (seek) first_pass_=false;
         run_.Frame(sounds);
     }
 

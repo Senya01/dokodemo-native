@@ -55,6 +55,8 @@ class ColdRoomActor {
   private:
     friend class ActorCueTest;
     bool StartClip(uint32_t motion, unsigned blend_ticks = 0);
+    void QueueMotionSound(uint32_t word);
+    void RepeatMotionSounds();
     unsigned MotionVariant() const;
     uint32_t LogicalMotion(unsigned record) const;
     bool StartLogical(unsigned record);
@@ -72,7 +74,7 @@ class ColdRoomActor {
     unsigned secondary_time_ = 0;
     RoomPoseBlend blend_{};
     unsigned blend_ticks_ = 0, blend_elapsed_ = 0, species_ = 0, invite_motion_ = 0, anchor_ = 0;
-    bool clip_started_ = false, first_sample_ = false;
+    bool clip_started_ = false, first_sample_ = false, repeated_clip_ = false;
     std::vector<std::vector<std::pair<unsigned, uint32_t>>> sound_keys_;
     std::vector<std::vector<RoomMotionEffectKey>> effect_keys_;
     std::vector<RoomSound> sounds_;

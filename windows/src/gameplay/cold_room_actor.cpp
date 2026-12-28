@@ -114,6 +114,20 @@ bool ColdRoomActor::Load(const std::filesystem::path &dir, unsigned actor, int p
         return false;
     }
 }
+void ColdRoomActor::QueueMotionSound(uint32_t word) {
+    sounds_.push_back({species_, (word >> 16) & 255, word & 255, (word >> 8) & 255, true});
+}
+
+void ColdRoomActor::RepeatMotionSounds() {
+    // At B624 the same-motion path seeks to 160. The callback at 899E0
+    // sees the old pass counter. B63C marks the repeated pass afterwards.
+    if (!repeated_clip_ && time_ >= mesh_.Duration(clip_)) {
+        for (const auto& [at,word] : sound_keys_.at(clip_))
+            if (at == 160 && word >> 24 == 7) QueueMotionSound(word);
+    }
+    repeated_clip_ = true;
+}
+
 bool ColdRoomActor::StartClip(uint32_t motion, unsigned blend_ticks) {
     // BA30/BA20/BA10 resolve all three standard requests using A690(+54).
     const auto variant = MotionVariant();
@@ -135,7 +149,10 @@ bool ColdRoomActor::StartClip(uint32_t motion, unsigned blend_ticks) {
         secondary_clip_ = int(clips_.at(LogicalMotion(13)));
     }
     secondary_time_ = 0;
-    blend_ticks_ = clip_started_ && (clip_ != it->second || previous_secondary != secondary_clip_) ? blend_ticks : 0;
+    const bool same = clip_started_ && clip_ == it->second && previous_secondary == secondary_clip_;
+    blend_ticks_ = clip_started_ && !same ? blend_ticks : 0;
+    if (same) RepeatMotionSounds();
+    else repeated_clip_ = false;
     blend_elapsed_ = 0;
     clip_started_ = true;
     first_sample_ = true;
@@ -441,6 +458,7 @@ bool ColdRoomActor::Advance(std::optional<uint32_t> calendar_minute) {
             if (time_ < duration)
                 time_ = std::min(duration, time_ + 160);
             else if (!wait_clip_) {
+                RepeatMotionSounds();
                 time_ = 0;
                 first_sample_ = true;
             }
@@ -462,8 +480,11 @@ bool ColdRoomActor::Advance(std::optional<uint32_t> calendar_minute) {
                 effect_spawns_.push_back({resource,position});
             }
             for (const auto &[at, word] : sound_keys_.at(clip_)) {
+                // 8850 dispatches both types through 889C. Only type 7
+                // consults the active motion's pass counter at 8974.
+                if (word >> 24 == 7 && repeated_clip_) continue;
                 if ((at > previous || first_sample_) && at <= time_)
-                    sounds_.push_back({species_, (word >> 16) & 255, word & 255, (word >> 8) & 255, true});
+                    QueueMotionSound(word);
             }
             first_sample_ = false;
         }

@@ -1126,7 +1126,7 @@ std::vector<std::pair<unsigned,uint32_t>> RoomMesh::SoundKeys(unsigned clip) con
                 continue;
             for (size_t i = 0; i + 1 < track.keyWords.size(); i += 2) {
                 const auto word = track.keyWords[i + 1];
-                if ((word >> 24) == 6)
+                if ((word >> 24) == 6 || (word >> 24) == 7)
                     keys.emplace_back(track.keyWords[i], word);
             }
         }

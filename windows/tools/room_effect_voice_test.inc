@@ -109,8 +109,8 @@ struct TitleEffectTests {
                 }
             }
         }
-        check(commands == 1749 && past_end == 4 && requests.size() == 198 && dry.size() == 194 &&
-              variants == 527 && missing == 4 && renders == 2635 && frames == 24450440,
+        check(commands == 1769 && past_end == 4 && requests.size() == 200 && dry.size() == 196 &&
+              variants == 535 && missing == 4 && renders == 2675 && frames == 24648120,
               "Incomplete motion sound volume matrix");
         std::cout << "Effect cue timeline " << commands << " past_end " << past_end
                   << " sha256 " << core::hex_digest(timeline.digest()) << '\n';
@@ -254,7 +254,7 @@ struct TitleEffectTests {
             ++ended;
         }
         check(motions45 == 5 && frames45 == 159880, "Incomplete 4/5 motion queue check");
-        check(ended - motions45 == 71 && frames == 914424 && zero == 27 && zero_frames == 268884,
+        check(ended - motions45 == 69 && frames == 907424 && zero == 27 && zero_frames == 268884,
               "Incomplete catalogue-only queue check");
         std::cout << "Effect motion 4/5 completed "
                   << motions45 << " frames " << frames45 << '\n';

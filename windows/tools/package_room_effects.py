@@ -100,7 +100,7 @@ def motion_sounds(mesh):
             for track in obj["sections"]:
                 if track["type"] == 0x40:
                     for tick, word in track["key_words"]:
-                        if tick <= motion["duration_word"] and word >> 24 == 6:
+                        if tick <= motion["duration_word"] and word >> 24 in (6, 7):
                             sounds.add(((word >> 16) & 255, word & 255))
     return sounds
 

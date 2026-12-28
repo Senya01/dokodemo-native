@@ -1527,8 +1527,8 @@ def audio_frame_measurements(output):
 
 
 # Read once from the source motions and once through the native mesh.
-MOTION_CUES = ("cue timeline 1749 past_end 4 sha256 "
-               "75f6ae564a8fdae4045e0f2659ee32383f0fc2bc24685de5599e5f3e29655c25")
+MOTION_CUES = ("cue timeline 1769 past_end 4 sha256 "
+               "6dfea18fa8f5d37c573362baa6403101b66bf13d0fdb5521e19148e7599e8488")
 
 
 def effect_measurements(output):
@@ -1543,13 +1543,13 @@ def effect_measurements(output):
     expected = ["Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1",
                 "Effect motion 4/5 banks 5 volume 80 ticks 2560 1920 1280 1600 1920",
                 "Effect " + MOTION_CUES,
-                "Effect DAK commands 1749 keys 198 dry_variants 527 absent 4 scaled 2635 stereo 24450440"]
+                "Effect DAK commands 1769 keys 200 dry_variants 535 absent 4 scaled 2675 stereo 24648120"]
     expected.extend(f"Effect bank {i} dry {count} samples {size} absent {skipped}"
                     for i, (count, size, skipped) in enumerate(roster))
     reference_frames = sum(row[1] for row in roster)
     expected.append(f"Effect reference banks 6 dry {notes} stereo {notes} frames {reference_frames} gain 93")
     expected.append("Effect motion 4/5 completed 5 frames 159880")
-    expected.append("Effect catalogue extra 71 frames 914424 zero_gain 27 zero_frames 268884")
+    expected.append("Effect catalogue extra 69 frames 907424 zero_gain 27 zero_frames 268884")
     expected.append("Effect CComCap sequence 1 second 3925 stops 70075 73162 frames 76249 ended 5 muted 1")
     expected.append("Effect CComCap sequence 3 second 0 stops 16660 33320 frames 33320 ended 5 muted 1")
     expected.append("Effect standalone D1 keys 14 requests 140 parallel 9 new_frames 0")
@@ -1561,8 +1561,8 @@ def effect_measurements(output):
     return {"banks": 6, "notes": notes, "absent_keys": absent, "se_settings": 5, "menu_clips": 75,
             "reference_banks": 6, "reference_clips": notes, "reference_frames": reference_frames,
             "reference_gain": 93,
-            "dak_commands": 1749, "dak_keys": 198, "dak_dry_variants": 527, "dak_scaled_clips": 2635,
-            "dak_past_end": 4, "dak_stereo_frames": 24450440, "catalogue_extra": 71, "catalogue_extra_frames": 914424,
+            "dak_commands": 1769, "dak_keys": 200, "dak_dry_variants": 535, "dak_scaled_clips": 2675,
+            "dak_past_end": 4, "dak_stereo_frames": 24648120, "catalogue_extra": 69, "catalogue_extra_frames": 907424,
             "motion_45_completions": 5, "motion_45_frames": 159880,
             "zero_gain_notes": 27, "zero_gain_frames": 268884,
             "stop_keys": 14, "stop_calls": 140, "parallel_voices": 9, "stop_frames": 0,
@@ -2915,7 +2915,7 @@ def motion_source_measurements(output):
               "keys": 25, "textures": 119}
     require(rows[-1] == "Motion inventory " + " ".join(f"{key}={value}" for key, value in totals.items()),
             "Unexpected source or shipping motion inventory")
-    return dict(totals, dak_commands=1749, dak_past_end=4)
+    return dict(totals, dak_commands=1769, dak_past_end=4)
 
 
 def motion_sequence_measurements(output):

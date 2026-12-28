@@ -26,6 +26,50 @@ void Step(ColdRoomActor &actor) {
     Check(actor.Advance(), "ASC/DAK update failed");
 }
 
+// The three repeating conversation poses each have one type-7 sound.
+// The first pass has an eight-update blend. On a same-motion restart,
+// B624 seeks to 160 before B63C marks the new pass. Only a key exactly
+// at that seek position can fire again in this transition.
+void VerifyFirstPassSounds(const std::filesystem::path& dir) {
+    unsigned wrong=0, checked=0, heard=0;
+    for (unsigned bank=0;bank<5;++bank) {
+        ColdRoomActor actor;
+        std::string error;
+        if (!actor.Load(dir,bank,1,error)) throw std::runtime_error(error);
+        for (unsigned round=0;round<2;++round) {
+            for (unsigned command:{37u,44u,49u}) {
+                const unsigned key=command==37 ? 4 : command==44 ? (bank==1?6:1) : (bank==3?8:4);
+                const unsigned duration=command==37 ? 8 : command==44 ? 16 : 12;
+                Check(actor.Request(command),"First-pass request refused");
+                std::vector<unsigned> frames;
+                unsigned release=0;
+                for (unsigned update=1;update<=100;++update) {
+                    Step(actor);
+                    if (!release && actor.command_ready()) release=update;
+                    for (const auto& sound:actor.sounds()) {
+                        Check(sound.bank==bank && sound.group==3 && sound.scaled && sound.volume,
+                              "First-pass voice has the wrong bank or gain");
+                        frames.push_back(update);
+                    }
+                }
+                std::vector<unsigned> expected{9+key};
+                if (key==1) expected.push_back(10+duration);
+                Check(release==10+duration && actor.command_ready() && actor.command()==command,
+                      "Unexpected conversation pose release");
+                std::cout<<"First-pass actor "<<bank<<" command "<<command<<" round "<<round
+                         <<" release "<<release<<" sounds";
+                for (auto frame:frames) std::cout<<' '<<frame;
+                std::cout<<'\n';
+                wrong+=frames!=expected;
+                heard+=unsigned(frames.size());
+                ++checked;
+            }
+        }
+    }
+    std::cout<<"First-pass poses "<<checked<<" events "<<heard<<" wrong "<<wrong<<'\n';
+    Check(checked==30 && heard==38 && wrong==0,"Missing or repeating first-pass sound");
+}
+
 // Fixed Z-up orthographic camera for an isolated raster check. All activity
 // frames here use the same model, placement, viewport and lighting parameters.
 uint64_t PosePixels(const ColdRoomActor &actor) {
@@ -496,6 +540,7 @@ int main(int argc,char** argv) try {
     const auto path = std::filesystem::path(argv[1]) / "assets/game/post-profile/bg_room.bin";
     if (!room.Load(path,error,true)) throw std::runtime_error(error);
     Check(room.ContainsActor({600,-300}) && !room.ContainsActor({9000,9000}),"GAME19 DVS region query");
+    VerifyFirstPassSounds(argv[1]);
     VerifyBlockedApproach(argv[1],false);
     VerifyBlockedApproach(argv[1],true);
     for (unsigned species = 0; species < 5; ++species)

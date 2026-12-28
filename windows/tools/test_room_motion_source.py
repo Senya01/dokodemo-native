@@ -120,7 +120,7 @@ def cue_order(group, labels, clips, actor, timeline):
                 if section["type"] != 0x40:
                     continue
                 for tick, word in section["key_words"]:
-                    if word >> 24 == 6:
+                    if word >> 24 in (6, 7):
                         timeline["hash"].update(struct.pack("<5I", actor, slot, duration, tick, word))
                         timeline["past_end" if tick > duration else "commands"] += 1
 
