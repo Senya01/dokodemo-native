@@ -2947,3 +2947,7 @@ Remove exactly one guest from the full notebook at absolute row 601, 650 or 699.
 ## Full notebook records by companion
 
 The reader separates refusal with no contact from a successful new introduction after deleting one guest. Across five companions it checks 10 full-book paths and 15 replacements with 1,470 comparisons of unaffected neighbors. The same 98 neighbors are checked per replacement. They are local synthetic identities, not a population of network users.
+
+## Local guest tiles
+
+The Guests section has one row per companion. Use the arrow keys to inspect four deliveries, two full-book responses and three replacements. Each tile leads to the corresponding guest topic test. Its source link opens the tested C++ scenario. These are parts of existing tests, so they add no requirements to the headline counts. The section hides when results no longer match the source.

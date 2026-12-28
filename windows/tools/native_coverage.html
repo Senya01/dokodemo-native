@@ -229,6 +229,33 @@ dialog #close {display:block}
 @media (max-width:980px) {#rotation-grid {grid-template-columns:3fr 7fr}}
 @media (max-width:515px) {#rotation-grid {grid-template-columns:1fr}}
 @media (forced-colors:active) {#rotation-grid button {border:1px solid ButtonText}}
+#visits {container:visits / inline-size}
+#visit-body {display:grid;grid-template-columns:minmax(0, 7fr) minmax(255px,3fr);gap:24px;align-items:start}
+#visit-grid {table-layout:fixed;border-spacing:3px;border-collapse:separate;width:100%;margin:0}
+#visit-grid td,#visit-grid th {padding:0;text-align:center;border:0}
+#visit-grid th {font-size:13px;font-weight:600;white-space:nowrap;color:var(--muted)}
+#visit-grid th:first-child {text-align:left;color:var(--ink);width:66px}
+#visit-grid th[colspan] {white-space:normal;color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:5px}
+#visit-grid button {display:block;width:100%;min-height:28px;border:none;padding:0;background:var(--green);
+  color:var(--bg);font:700 16px/1 var(--mono);position:relative;cursor:pointer}
+#visit-grid [data-kind=kept] {background:var(--blue)}
+#visit-grid [data-kind=filled] {background:#ce99ec}
+#visit-grid button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--bg)}
+#visit-grid button:is(:hover,:focus-visible,[aria-pressed=true]) {outline:2px solid white;outline-offset:0;z-index:1}
+#visit-info {border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+#visit-info p {color:var(--muted);margin:7px 0}
+#visit-info a {overflow-wrap:anywhere}
+#visits .description {margin:9px 0}
+@container visits (max-width:815px) {
+  #visit-body {grid-template-columns:minmax(0,1fr);gap:8px}
+}
+@container visits (max-width:530px) {
+  #visit-grid {border-spacing:2px}
+  #visit-grid th {font-size:12px}
+  #visit-grid th:first-child {width:48px}
+  #visit-grid thead tr+tr th:not(:first-child) {writing-mode:vertical-rl;transform:rotate(180deg);height:54px}
+}
+@media (forced-colors:active) {#visit-grid button {border:1px solid ButtonText}}
 
 #topics [data-result=direct] {--shade:var(--green)}
 #topics [data-result=both] {--shade:#67b8f5}
@@ -346,6 +373,7 @@ dialog #close {display:block}
     <a id="motion-link" href="#motion" hidden>Actors</a>
     <a id="cues-link" href="#cues" hidden>Sounds</a>
     <a id="rotation-link" href="#rotation" hidden>Music</a>
+    <a id="visits-link" href="#visits" hidden>Guests</a>
     <a id="topic-link" href="#topics" hidden>Topics</a><a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a>
     <a id="decision-link" href="#decisions" hidden>Branches</a><a id="switch-link" href="#switches" hidden>Switches</a>
     <a id="call-link" href="#calls" hidden>Calls</a><a href="#code">Code</a><a href="#run">Run details</a>
@@ -429,6 +457,24 @@ dialog #close {display:block}
     <a id="rotation-log">Timer and queue test</a>
     <a id="rotation-music">Music references</a>
     <a id="rotation-effects">Effect references</a>
+  </div>
+</section>
+
+<section id="visits" aria-labelledby="visits-heading" hidden>
+  <div class="header-line"><h2 id="visits-heading">Local guest visits</h2><span id="visit-total" class="muted"></span></div>
+  <p class="description" id="visit-help">Each tile follows one conversation through its outcome. Select a tile or use the arrow keys to inspect the result. These checks run locally without a network partner.</p>
+  <div id="visit-body">
+    <table id="visit-grid" aria-labelledby="visits-heading" aria-describedby="visit-help">
+      <thead>
+        <tr><th></th><th colspan="4" scope="colgroup">Reply delivered</th><th colspan="2" scope="colgroup">Full book</th><th colspan="3" scope="colgroup">Row filled</th></tr>
+        <tr><th scope="col">Actor</th><th scope="col">Pat</th><th scope="col">Flick</th><th scope="col">Text</th><th scope="col">Retry</th><th scope="col">Cancel</th><th scope="col">Add</th><th scope="col">601</th><th scope="col">650</th><th scope="col">699</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div id="visit-info">
+      <div role="status"><strong id="visit-title"></strong><p id="visit-result"></p><p id="visit-note"></p></div>
+      <div class="question-actions"><a id="visit-test">Test details</a><a id="visit-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
   </div>
 </section>
 
@@ -1020,6 +1066,88 @@ dialog #close {display:block}
       " seconds. An invitation kept track "+obs.timed_invitation_bank+" playing.";
   }
   rotationMap();
+
+  function localVisits() {
+    if(!fresh || !run) return;
+    const people=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const tests=people.map(name=>"game-"+name.toLowerCase()+"-guest-topics");
+    const rows=tests.map(key=>run.tests[key]);
+    if(!rows.every(row=>row?.state==="passed" && row.observations?.guest_book_friends===99 &&
+       row.observations?.guest_delivery_returns===4 && row.observations?.guest_book_full_cases===2 &&
+       row.observations?.guest_book_replacements===3)) return;
+    $("#visits").hidden=$("#visits-link").hidden=false;
+    const total=key=>rows.reduce((n,row)=>n+row.observations[key],0);
+    $("#visit-total").textContent=total("guest_delivery_returns")+" deliveries · "+
+      total("guest_book_full_cases")+" full books · "+total("guest_book_replacements")+" replacements";
+    $("#visit-code").href=source+"tools/room_guest_topic_test.inc";
+    const titles=["Pat","Flick","Typed reply","Cancel and retype","Cancel the introduction","Try to add a guest",
+                  "First free row","Middle row","Last row"];
+    const buttons=[];
+    const width=titles.length;
+    let active;
+    rows.forEach(({observations:obs},i)=>{
+      const actor=people[i], tr=el("tr"), name=el("th",actor);
+      name.scope="row";
+      tr.append(name);
+      const note=["The guest heard the pat response on the next visit.",
+                  "The guest heard both lines of the flick response on the next visit.",
+                  "The guest heard the typed answer in quotation marks. The saved field kept only the input.",
+                  "Canceling reopened the same question with an empty answer. The next visit delivered the retry."];
+      titles.forEach((title,j)=>{
+        const id=buttons.length, slot=[601,650,699][j-6];
+        const kind=j<4?"reply":j<6?"kept":"filled";
+        const cell=el("td"), button=el("button",j<4?"✓":j<6?"=":"+");
+        const label=actor+" · "+title+(slot?" "+slot:"");
+        button.dataset.kind=kind;
+        button.title=label;
+        button.type="button";
+        button.setAttribute("aria-label",label);
+        button.setAttribute("aria-pressed","false");
+        button.tabIndex=-1;
+        const show=()=>{
+          if(active) {
+            active.tabIndex=-1;
+            active.setAttribute("aria-pressed","false");
+          }
+          active=button;
+          button.tabIndex=0;
+          button.setAttribute("aria-pressed","true");
+          $("#visit-title").textContent=label;
+          $("#visit-test").href="#"+testId(tests[i]);
+          let result,detail;
+          if(j<4) {
+            result=note[j];
+            detail="All seven question fields cleared. A new draft used the same slot and was canceled.";
+          } else if(j<6) {
+            result=j===4?"The player backed out after the notebook warning.":
+              "The player continued. "+actor+" refused the new entry in "+obs.guest_book_refusal_lines+" lines.";
+            detail="All "+obs.guest_book_friends+" existing guests stayed in the notebook. No new contact was recorded.";
+          } else {
+            result="The first name already belonged to row "+(slot===699?698:699)+". Only the next name occupied row "+slot+".";
+            detail="One contact was counted. All "+(obs.guest_book_friends-1)+" neighboring cards were unchanged after restoring the tables.";
+          }
+          $("#visit-result").textContent=result;
+          $("#visit-note").textContent=detail;
+        };
+        button.addEventListener("focus",show);
+        button.addEventListener("click",show);
+        button.addEventListener("keydown",event=>{
+          const next={ArrowLeft:j?id-1:id,ArrowRight:j+1<width?id+1:id,
+                      ArrowUp:i?id-width:id,ArrowDown:i+1<rows.length?id+width:id,
+                      Home:id-j,End:id-j+width-1}[event.key];
+          if(next===undefined) return;
+          event.preventDefault();
+          buttons[next].focus();
+        });
+        buttons.push(button);
+        cell.append(button);
+        tr.append(cell);
+        if(id===0) show();
+      });
+      $("#visit-grid tbody").append(tr);
+    });
+  }
+  localVisits();
   const vocabulary=["Starting words","Categories","Paired words","Traits","Preferences","Traits + preferences","Word roles"];
   function retryTotals(state) {
     const prefixes=["","after_lessons_","subtype_","traits_","ratings_","rated_traits_","roles_"];
@@ -2012,13 +2140,14 @@ dialog #close {display:block}
     $("#motion").hidden=$("#motion-link").hidden || only.checked || !!query;
     $("#cues").hidden=$("#cues-link").hidden || only.checked || !!query;
     $("#rotation").hidden=$("#rotation-link").hidden || only.checked || !!query;
+    $("#visits").hidden=$("#visits-link").hidden || only.checked || !!query;
     $("#topics").hidden=$("#topic-link").hidden || only.checked || !!query;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
     $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
