@@ -90,22 +90,33 @@ void Usagi(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& ac
     std::cout<<"Usagi month "<<month<<" season "<<season<<" lines 2 answers 0 returned 1\n";
 }
 
-void InuDate(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
-             const recovered::PackageView& font,unsigned month,unsigned day,ObservedProgram& seen) {
-    constexpr unsigned lines[]{0x58742,0x58864,0x587d4};
+void StudyOrSale(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+                 const recovered::PackageView& font,unsigned species,unsigned month,unsigned day,
+                 ObservedProgram& seen) {
+    const bool study=species==3;
+    Check(study || species==4,"Wrong speaker for a monthly topic");
+    constexpr unsigned plans[]{0x58742,0x58864,0x587d4};
+    constexpr unsigned sales[]{0x592d6,0x59326,0x59303};
+    const auto lines=study?plans:sales;
     const auto period=day<10 ? 0u : day>20 ? 2u : 1u;
     const auto monthText=std::to_string(month)+"\x8c\x8e";
     const auto dayText=std::to_string(day)+"\x93\xfa";
     for(unsigned answer:{0u,1u}) {
         TopicProbe visit;
-        CheckProfileTopic(talk,actor,font,3,9,0x586fe,{answer},visit,{},seen);
-        visit.Expect(0x586b3,dayText);
+        CheckProfileTopic(talk,actor,font,species,study?9:6,study?0x586fe:0x59289,{answer},visit,{},seen);
+        visit.Expect(study?0x586b3:0x58fac,dayText);
         Check(visit.options.size()==1 && visit.options.front().size()==2 &&
               visit.options.front()[1].find(monthText+dayText)==0,
-              "Inu offered a date different from the one in the room");
+              "Offered a date different from the one in the room");
         visit.Expect(lines[period],monthText);
+        if(!study) {
+            const auto& item=visit.operands.at(0x5935e);
+            Check(item.size()==1 && item[0].local==0 && item[0].row>=0 && item[0].field==1,
+                  "Wrong sale item");
+            visit.Expect(0x5935e,std::string(talk.vocabulary().FieldText(item[0].row,1)));
+        }
         for(unsigned i=0;i<3;++i)
-            Check(visit.messages.count(lines[i])==unsigned(i==period),"Wrong month segment in Inu's study plan");
+            Check(visit.messages.count(lines[i])==unsigned(i==period),"Wrong month segment in the study plan or sale");
     }
 }
 

@@ -2566,7 +2566,7 @@ def dialogue_measurements(name, output):
         require(test and test[1] in TALK_ACTORS, f"Unknown dialogue test {name}")
         actor, mode = TALK_ACTORS.index(test[1]), test[2]
         if mode == "invitation-answers":
-            if actor in (0, 3):
+            if actor in (0, 3, 4):
                 prompts = 2 if actor == 0 else 1
                 dates = [(2026, m, d) for m in range(1, 13) for d in (9, 10, 20, 21)]
                 dates += [(2024, 2, 29), (2026, 2, 28), (2026, 3, 1), (2026, 12, 31)]
@@ -2778,7 +2778,7 @@ def dialogue_measurements(name, output):
                          "condiment_labels": 3, "condiment_rejected": 3, "condiment_returns": 3}
             if actor in (0, 1):
                 extra.update(calendar_months=12, calendar_answers=keys*12, calendar_returns=visits*12)
-            if actor in (0, 3):
+            if actor in (0, 3, 4):
                 extra.update(date_profiles=52, date_prompts=52*prompts, date_answers=104*prompts,
                              date_returns=104*prompts)
             if actor == 0:

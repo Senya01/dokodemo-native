@@ -2627,3 +2627,7 @@ Teach clothes and an illness in separate rooms each month. The script starts ask
 ## Inu checks the date before discussing study plans
 
 Offer Inu both replies on days 9, 10, 20 and 21 of each month, plus four dates around February and the year boundary. All 104 visits check the day prompt, the date on the second button, one of three study plans and the return to play.
+
+## The sale sign in Kaeru's date question
+
+Kaeru asks for the date, describes the start, middle or end of the month and advertises a sale. Both replies on 52 dates must name the month and use the spelling of the selected item. Inu's 104 study-plan visits run alongside the 104 sale visits.
