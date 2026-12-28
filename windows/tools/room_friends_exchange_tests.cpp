@@ -17,6 +17,7 @@ void Check(bool value,const char* reason) {
     if(!value) throw std::runtime_error(reason);
 }
 
+#include "room_talk_program_test.inc"
 #include "room_friends_custom_question_test.inc"
 
 const std::vector<std::string> places{
@@ -184,14 +185,17 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
     if(!bag.Load(dir.parent_path(),error)) throw std::runtime_error(error);
     auto& words=talk.vocabulary();
     Check(gameplay::CountIntroductionFriends(words)==0,"Expected an empty address book");
+    ObservedProgram questions,meetings;
+    const auto custom=talk_sweep::Track(talk,true);
     PreparedCustomQuestion(talk,font,actor);
+    RecordProgram(questions,*custom);
     std::cout<<"Actor "<<actor<<" prepared, kept and withdrew the custom question"<<std::endl;
     recovered::RngNativeOwner rng;
     rng.ApplyInitializerTimeT32(168,1,"Local friends menu");
     talk.EnablePeerMeetings();
     unsigned refused=0,cancelled=0,handoffs=0,commands=0,balloons=0;
     auto visit=[&](unsigned arg,int choice,int missing=0) {
-        const auto visits=talk_sweep::Track(talk);
+        const auto visits=talk_sweep::Track(talk,true);
         std::cout<<"Exchange "<<actor<<" action "<<arg<<" venue "<<choice<<" missing "<<missing<<std::endl;
         Check(talk.BeginFriendsExchange(arg,bag) && !talk.BeginFriendsExchange(arg,bag),
               "Local exchange unavailable or started twice");
@@ -247,6 +251,7 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
               "Wrong meeting contact or timer");
         Check(!confirmed || (offered && declined),"Activity name absent from meeting or cancellation");
         Check(!missing || shortage,"Wrong missing-word count");
+        RecordProgram(meetings,*visits);
         balloons+=lines;
         if(!confirmed) ++refused;
         else if(waiting) ++handoffs;
@@ -266,10 +271,12 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
         visit(arg,4);
         for(int venue=0;venue<4;++venue) visit(arg,venue);
     }
+    const auto first=talk_sweep::Track(talk,true);
     CheckCardInterview(dir,font,actor,talk,body,bag);
-    CheckCardRepeatVisit(dir,font,actor);
-    CheckCardAwards(dir,font,actor);
-    CheckCardAwards(dir,font,actor,true);
+    RecordProgram(meetings,*first);
+    CheckCardRepeatVisit(dir,font,actor,meetings);
+    CheckCardAwards(dir,font,actor,meetings);
+    CheckCardAwards(dir,font,actor,meetings,true);
     for(unsigned row=602;row<700;++row) words.WriteText(row,1,"Card");
     visit(7,-1);
     Check(gameplay::CountIntroductionFriends(words)==99 && bag.slot_item(slot) &&
@@ -277,4 +284,6 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
     Check(refused==5 && cancelled==3 && handoffs==12 && commands>0,"Missing meeting outcomes");
     std::cout<<"Actor "<<actor<<" local meetings refused "<<refused<<" cancelled "<<cancelled
              <<" tickets withdrawn "<<handoffs<<" lines "<<balloons<<" commands "<<commands<<std::endl;
+    roster_sweep::WriteCommands(meetings,actor,roster_sweep::Profile::meetings);
+    roster_sweep::WriteCommands(questions,actor,roster_sweep::Profile::questions);
 }

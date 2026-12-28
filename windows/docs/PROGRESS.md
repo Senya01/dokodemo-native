@@ -2247,3 +2247,9 @@ The static map uses the same purple squares as the interactive panel. A note rep
 The Trips filter now includes the gift conversation at each companion's first destination. Recording starts at the delivery entry after preparation and the outward journey. Each choice checks the two speakers, the trip home, the visitor's motions and the actual inventory item. The negative cases on the roof also check a cancelled lesson and a full bag.
 
 The five outing tests check 34 script cases. Each test also exercises both item choices in the room and reopens the inventory from the saved files. Only the component's script commands contribute to this trace. The two cold visits per actor are separate checks. The map counts a command once even when several gifts use it.
+
+## Friends menu and custom questions in the script map
+
+The guest filter counts two separate sets of commands from the friends menu. One includes the eligibility checks, venue choices, local handoffs, card interviews, repeat greetings and rewards. The other follows the custom editor through the saved question preview, withdrawal and the timed introduction. The runner checks both traces and reports only the one belonging to each test.
+
+Across the five companions, the scripts handle 25 refusals, 15 menu cancellations and 60 withdrawn requests. Each companion also completes eight repeat greetings and two sets of notebook awards. The first question room checks save, reopen and withdraw a birthday request. A withdrawn local request gives no evidence about another computer.

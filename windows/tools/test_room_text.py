@@ -94,7 +94,7 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     if catalog:
         expected = (22, 23, 24)
     if route is not None:
-        if revisit or catalog or conditions or not 25 <= route <= 41:
+        if revisit or catalog or conditions or not 25 <= route <= 43:
             raise ValueError("Invalid route program trace")
         expected = (route,)
     if len(traces) != len(expected):
@@ -276,7 +276,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
           catalog=None, invitation=None, sleep=None, categories=None, readings=None, rumors=None,
           outing_gifts=False, home_offers=None, actor_gifts=None, earned_trips=None, trip_series=None,
           familiar_trips=None, meetings=None, guest_topics=None, travel_periods=None, capacity=None, vm_branches=None,
-          vm_situations=None, roster_sweep=None, roster_history=False, roster_revisit=None, conditions=False):
+          vm_situations=None, roster_sweep=None, roster_history=False, roster_revisit=None, conditions=False,
+          questions=False):
     data = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     assets = game / "assets/game"
     with TemporaryDirectory(prefix="dokodemo-xft-") as temporary:
@@ -368,6 +369,13 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         if answers is not None:
             _, code = original_questions(data, answers)
             print(trace_masks(answers, code, traces, route=40))
+        if meetings is not None:
+            _, code = original_questions(data, meetings)
+            # Both cases check the complete component. Attribute only the
+            # matching part to each of the two independent room scenarios.
+            masks = [trace_masks(meetings, code, [line], route=profile)
+                     for line, profile in zip(traces, (42, 43), strict=True)]
+            print(masks[int(questions)], flush=True)
         if outing_gifts or actor_gifts is not None:
             actor = 0 if outing_gifts else actor_gifts
             _, code = original_questions(data, actor)

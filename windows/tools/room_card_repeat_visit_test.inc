@@ -1,6 +1,7 @@
 // Each pair of replies starts from the same saved notebook. GAME49 is
 // the handoff point to the existing vocabulary transfer in this component.
-void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor) {
+void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::PackageView& font,
+                          unsigned actor,ObservedProgram& meetings) {
     using namespace gameplay;
     constexpr unsigned greetings[]{0x8a1f9,0x6811d,0x64050,0x6826c,0x6803c};
     constexpr unsigned closings[]{0xbb4a,0xc68e,0xba8d,0xc7ee,0xc4a3};
@@ -48,6 +49,7 @@ void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::Pack
     };
     unsigned prior=1,numbered=0,short_form=0,choices[2]{},returns=0;
     std::string other_reply;
+    const auto script=talk_sweep::Track(talk,true);
     for(unsigned visit:{2u,10u,11u,20u}) {
         while(prior<visit-1) {
             history.SetCalendarMinute(600+prior);
@@ -168,6 +170,7 @@ void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::Pack
     }
     Check(numbered==6 && short_form==2 && choices[0]==4 && choices[1]==4 && returns==8,
           "Incomplete repeat card branches");
+    RecordProgram(meetings,*script);
     std::cout<<"Actor "<<actor<<" repeat card row "<<row<<" visits 2,10,11,20 numbered "<<numbered
              <<" short "<<short_form<<" choices "<<choices[0]<<","<<choices[1]<<" returns "<<returns<<std::endl;
 }

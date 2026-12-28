@@ -160,7 +160,7 @@ def main():
     if not args.visitors and not args.lessons:
         if args.talk is None:
             parser.error("The combined check requires the component runner")
-        check(package, args.talk.resolve(strict=True), False, meetings=args.actor)
+        check(package, args.talk.resolve(strict=True), False, meetings=args.actor, questions=args.questions)
     with TemporaryDirectory(prefix="friends-menu-", dir=package.parent) as directory:
         root = Path(directory)
         first, second = root/"first", root/"second"

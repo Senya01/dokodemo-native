@@ -2,7 +2,7 @@
 // Bulk contacts use the real card receiver, each boundary card goes through
 // the meeting, the interview and the ordinary contact return.
 void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor,
-                     bool away=false) {
+                     ObservedProgram& meetings,bool away=false) {
     using gameplay::KscSaveValue;
     using gameplay::RoomInventory;
     using gameplay::RoomVocabulary;
@@ -324,6 +324,8 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
         meet(tiers[0],tiers[0].count,true,"awarded");
         return;
     }
+    // Keep the optional trip used to set up the destination out of this record.
+    const auto script=talk_sweep::Track(talk,true);
     for(const auto& tier:tiers) {
         fill(tier.count-2);
         meet(tier,tier.count-1,false,"below");
@@ -352,6 +354,7 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
     }
     Check(flags==0xf000 && modals==4 && returns==14 && bag.count()==5 &&
           gameplay::CountIntroductionFriends(words)==99,"Incomplete notebook award sequence");
+    RecordProgram(meetings,*script);
     std::cout<<"Actor "<<actor<<" notebook awards "<<modals<<" returns "<<returns
              <<" flags "<<flags<<" items "<<bag.count()<<std::endl;
 }

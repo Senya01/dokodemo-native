@@ -1439,7 +1439,7 @@ class JournalTests(unittest.TestCase):
                 ((0, 0x30), (2, -1), (6, 0x31), (7, 0x30), (12, 0x31))]
         logs, results = {}, {}
         cases = list(route_tests("toro"))
-        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39, 40, 41])
+        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39, 40, 41, 42, 43])
         for group, name, profile, programs, script in cases:
             # One shared instruction, plus different replies on two visits.
             tail = {25: "00000631", 27: "00000730", 31: "00000c31"}.get(profile, "")
@@ -1474,6 +1474,16 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             procedure_states(packed[:-1], 9)
         from native_verification import route_observations
+        meetings, questions = "game-toro-friends-menu", "game-toro-first-questions"
+        for profile, case, other in ((42, meetings, questions), (43, questions, meetings)):
+            self.assertEqual(results[case]["observations"]["route_profile"], profile)
+            self.assertEqual(results[case]["scripts"], ["test_room_friends_menu.py"])
+            with self.assertRaises(ValueError):
+                route_map(results, {**logs, case: logs[other]}, "Toro", 0, 4, 3)
+        former = {name: result for name, result in results.items() if name not in (meetings, questions)}
+        self.assertEqual(len(list(route_observations(former, "toro", friends=False))), 16)
+        with self.assertRaises(ValueError):
+            route_map(former, logs, "Toro", 0, 4, 3)
         gifts = "game-toro-outing-gifts"
         self.assertEqual(results[gifts]["observations"]["route_profile"], 41)
         self.assertEqual(results[gifts]["scripts"], ["test_room_outing_gifts.py"])
