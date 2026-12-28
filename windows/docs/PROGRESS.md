@@ -2819,3 +2819,7 @@ Recompute the ten-minute sample cursor from the nineteen loop boundaries. Match 
 ## The menu and invitation checks in the run log
 
 Tie the free menu to its current live track. Require the independent invitation to retain the controls, with the same song and no pending replacement. Missing rows, mixed sessions and a swapped menu result invalidate the record.
+
+## The room soundtrack by time of day
+
+Read the current track down the left side and the draw across the top. Each tile contains the next track. Fifteen draws skip the current song. The selected tile shows the observed cursor, fade and loop in PCM frames and the number of simultaneous effects.

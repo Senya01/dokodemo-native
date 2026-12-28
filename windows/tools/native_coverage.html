@@ -208,6 +208,28 @@ dialog #close {display:block}
 #cues-observed {margin:4px 0;color:var(--muted)}
 @media (max-width:1220px) {#cues-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:685px) {#cues-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+#rotation-grid {display:grid;grid-template-columns:3fr 6fr 3fr 7fr;align-items:start;gap:8px;margin:12px 0}
+#rotation-grid table {width:100%;margin:0;border-collapse:separate;border-spacing:2px;table-layout:fixed}
+#rotation-grid caption {font-size:13px;font-weight:600;text-align:left;padding:6px 0 3px}
+#rotation-grid th,#rotation-grid td {text-align:center;padding:0;border:0;height:24px;
+  min-width:0;background:transparent;font:12px/1.2 var(--mono);color:var(--muted)}
+#rotation-grid tr>*:first-child {width:30px}
+#rotation-grid tbody th {font-weight:bold;color:var(--ink)}
+#rotation-grid button {width:100%;height:28px;display:block;background:var(--shade);position:relative;
+  font:700 13px/1 var(--mono);color:#091721}
+#rotation [data-pick=direct] {--shade:var(--green)}
+#rotation [data-pick=skip] {--shade:var(--blue)}
+#rotation-grid button[data-pick=skip]::after {content:"";position:absolute;top:3px;right:3px;
+  border:3px solid transparent;border-color:#10232b #10232b transparent transparent}
+#rotation-grid button:is(:hover,:focus-visible,[aria-pressed=true]) {outline:2px solid white;outline-offset:0;z-index:1}
+#rotation-grid button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--bg)}
+#rotation-detail {font-size:14px}
+#rotation-observed {margin:4px 0;color:var(--muted)}
+#rotation .description {margin:9px 0}
+@media (max-width:980px) {#rotation-grid {grid-template-columns:3fr 7fr}}
+@media (max-width:515px) {#rotation-grid {grid-template-columns:1fr}}
+@media (forced-colors:active) {#rotation-grid button {border:1px solid ButtonText}}
+
 #topics [data-result=direct] {--shade:var(--green)}
 #topics [data-result=both] {--shade:#67b8f5}
 #topics [data-result=retry] {--shade:#eab65a}
@@ -323,6 +345,7 @@ dialog #close {display:block}
     <a href="#features">Features</a><a href="#checks">Windows checks</a><a href="#cases">Tests</a>
     <a id="motion-link" href="#motion" hidden>Actors</a>
     <a id="cues-link" href="#cues" hidden>Sounds</a>
+    <a id="rotation-link" href="#rotation" hidden>Music</a>
     <a id="topic-link" href="#topics" hidden>Topics</a><a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a>
     <a id="decision-link" href="#decisions" hidden>Branches</a><a id="switch-link" href="#switches" hidden>Switches</a>
     <a id="call-link" href="#calls" hidden>Calls</a><a href="#code">Code</a><a href="#run">Run details</a>
@@ -395,6 +418,20 @@ dialog #close {display:block}
     <a id="cue-player-link">Silent playback</a>
   </div>
 </section>
+<section id="rotation" aria-labelledby="rotation-heading" hidden>
+  <div class="header-line"><h2 id="rotation-heading">Room music</h2><span id="rotation-total" class="muted"></span></div>
+  <p class="description" id="rotation-help">Find the current track at left and the random draw above. The tile shows which track plays next. Use the arrow keys to compare draws.</p>
+  <div class="legend" id="rotation-key"></div>
+  <div id="rotation-grid"></div>
+  <div id="rotation-detail" role="status"><strong id="rotation-now"></strong><p id="rotation-observed"></p></div>
+  <p id="rotation-voices" class="description"></p>
+  <div class="question-actions">
+    <a id="rotation-log">Timer and queue test</a>
+    <a id="rotation-music">Music references</a>
+    <a id="rotation-effects">Effect references</a>
+  </div>
+</section>
+
 <section id="topics" aria-labelledby="topics-heading" hidden>
   <div class="header-line"><h2 id="topics-heading">Topic selection</h2><span id="topic-total" class="muted"></span></div>
   <div class="legend" aria-label="Outcomes observed for each topic">
@@ -895,6 +932,94 @@ dialog #close {display:block}
     select(all.find(c=>c.type==="7") || all[0]);
   }
   soundMap();
+  function rotationMap() {
+    const obs=run?.tests["game-music-rotation"]?.observations;
+    if(!fresh || !obs?.timed_pick_6_0) return;
+    $("#rotation").hidden=$("#rotation-link").hidden=false;
+    const fmt=n=>n.toLocaleString("en-US");
+    $("#rotation-total").textContent=obs.timed_draws+" draws · "+obs.timed_pairs+" track pairs";
+    for(const [id,test] of [["log","music-rotation"],["music","music-banks"],["effects","effect-voices"]]) {
+      $("#rotation-"+id).href="#"+testId("game-"+test);
+    }
+    const grid=$("#rotation-grid");
+    let last=null, skipped=0;
+    for(const [period,first,end] of [["Morning",6,9],["Daytime",9,15],["Evening",15,18],["Night",18,25]]) {
+      const table=el("table"), caption=el("caption",period);
+      table.append(caption);
+      const headings=table.createTHead().insertRow();
+      const width=end-first-1, height=end-first, buttons=[];
+      for(let d=-1;d<width;++d) {
+        const th=el("th",d<0?"Now":String(d));
+        th.scope="col";
+        headings.append(th);
+      }
+      const body=table.createTBody();
+      for(let i=0;i<height;++i) {
+        const current=first+i, row=body.insertRow(), label=el("th",String(current));
+        label.scope="row";
+        row.append(label);
+        for(let d=0;d<width;++d) {
+          const key=current+"_"+d, target=obs["timed_pick_"+key], skip=d===i;
+          const node=el("button",String(target));
+          const title=period+" · Track "+current+" · Draw "+d+" → "+target;
+          node.dataset.pick=skip?"skip":"direct";
+          node.title=title+(skip?" · Skipped the current track":"");
+          node.setAttribute("aria-label",node.title);
+          node.setAttribute("aria-pressed","false");
+          node.tabIndex=buttons.length?-1:0;
+          row.insertCell().append(node);
+          buttons.push(node);
+          if(skip) ++skipped;
+          const choose=()=>{
+            last?.setAttribute("aria-pressed","false");
+            last=node;
+            node.setAttribute("aria-pressed","true");
+            $("#rotation-now").textContent=title;
+            $("#rotation-observed").textContent=(skip?"The draw landed on the current track, so the next track played. ":"")+
+              "At 10 minutes the fade began at frame "+fmt(obs["timed_offset_"+current])+
+              " and ran for "+fmt(obs.tail_frames)+" frames. Track "+target+
+              " looped back to frame "+fmt(obs["timed_restart_"+target])+
+              ". "+obs["timed_voices_"+key]+" effects played alongside the music.";
+          };
+          node.addEventListener("click",choose);
+          node.addEventListener("focus",()=>{
+            for(const other of buttons) other.tabIndex=other===node?0:-1;
+            choose();
+          });
+          node.addEventListener("keydown",event=>{
+            let r=i, c=d;
+            switch(event.key) {
+              case "ArrowUp": --r; break;
+              case "ArrowDown": ++r; break;
+              case "ArrowLeft": --c; break;
+              case "ArrowRight": ++c; break;
+              case "Home": c=0; if(event.ctrlKey) r=0; break;
+              case "End": c=width-1; if(event.ctrlKey) r=height-1; break;
+              case "PageUp": r=0; break;
+              case "PageDown": r=height-1; break;
+              default: return;
+            }
+            event.preventDefault();
+            if(r>=0 && r<height && c>=0 && c<width) buttons[r*width+c].focus();
+          });
+          if(!last) choose();
+        }
+      }
+      grid.append(table);
+    }
+    for(const [result,txt] of [["direct","Direct pick · "+(obs.timed_draws-skipped)],
+                               ["skip","Skipped current track · "+skipped]]) {
+      const key=el("span",txt), icon=el("i",undefined,"swatch");
+      icon.dataset.pick=result;
+      key.prepend(icon);
+      $("#rotation-key").append(key);
+    }
+    $("#rotation-voices").textContent="The silent test followed "+obs.timed_effects+
+      " effects and "+obs.timed_character+" character sounds to completion before system mixing."+
+      " An open menu delayed the change by "+obs.retry_seconds+
+      " seconds. An invitation kept track "+obs.timed_invitation_bank+" playing.";
+  }
+  rotationMap();
   const vocabulary=["Starting words","Categories","Paired words","Traits","Preferences","Traits + preferences","Word roles"];
   function retryTotals(state) {
     const prefixes=["","after_lessons_","subtype_","traits_","ratings_","rated_traits_","roles_"];
@@ -1721,7 +1846,7 @@ dialog #close {display:block}
     const record = fresh && run.tests[item.name];
     detail.append(el("code",item.name));
     if (record) {
-      const evidence = Object.entries(record.observations).filter(([key])=>!/^(?:\w+_cells_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+))$/.test(key));
+      const evidence = Object.entries(record.observations).filter(([key])=>!/^(?:\w+_cells_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
       detail.append(el("p",secs(record.duration_ms)+" · Windows x64 Release · "+short(v.source_revision),"muted"));
       if (evidence.length) {
         detail.append(el("h3","Observed in this test"),definitionList(evidence.map(
@@ -1886,13 +2011,14 @@ dialog #close {display:block}
     $("#cases .description").hidden=noActors;
     $("#motion").hidden=$("#motion-link").hidden || only.checked || !!query;
     $("#cues").hidden=$("#cues-link").hidden || only.checked || !!query;
+    $("#rotation").hidden=$("#rotation-link").hidden || only.checked || !!query;
     $("#topics").hidden=$("#topic-link").hidden || only.checked || !!query;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
     $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
