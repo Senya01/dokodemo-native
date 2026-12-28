@@ -189,14 +189,78 @@ struct GuestBloodQuestion {
 
 // Ask the returning guest to let the companion choose a question.
 // Each visit starts with the card earned in the previous one, with no row edits.
+// A returning visitor hears the answer before the regular topic menu.
+// The player then opens another question in the released slot and cancels.
+struct GuestDelivery {
+    unsigned route;
+    std::string answer;
+    std::vector<unsigned> replies;
+    bool cleared=false, started=false, canceled=false;
+
+    void Observe(const gameplay::RoomTalkState& talk,unsigned actor,unsigned pc,unsigned choices) {
+        constexpr unsigned forward[]{0xc776,0xd290,0xc662,0xd511,0xd0ff};
+        const auto& words=talk.vocabulary();
+        if(pc==forward[actor]) {
+            Check(!cleared && choices==3 && !replies.empty(),"Unexpected return to the guest menu");
+            for(unsigned i=0;i<7;++i)
+                Check(!words.QuestionField(1,i) && words.QuestionText(1,i).empty(),"Delivered reply stayed in the queue");
+            cleared=true;
+        }
+        if(!cleared && choices==3) {
+            Check(words.QuestionField(1,0)==0x20200112 && words.QuestionText(1,6)==answer,
+                  "Guest reply changed before delivery");
+            replies.push_back(pc);
+            if(replies.size()==3) {
+                const auto question=std::string(words.FieldText(163,1))+"\x82\xc1\x82\xc4\x81\x63\nB\x81\x48\n";
+                Check(talk.text()==question,"Returning guest heard the wrong question");
+            }
+            if(replies.size()==5 && route>=2)
+                Check(talk.text().find("\x81\x75"+answer+"\x81\x76")==0,"Returning guest missed the typed reply");
+        }
+        if(choices==4 && !started) {
+            Check(cleared && words.QuestionField(1,0)==0x20200105 && !words.QuestionField(1,6),
+                  "New question carried an old reply");
+            started=true;
+        }
+        if(choices==6 && !canceled) {
+            Check(started && !words.QuestionField(1,0),"Canceled question still pending");
+            canceled=true;
+        }
+    }
+
+    void Verify(const gameplay::RoomVocabulary& words,unsigned actor) const {
+        constexpr unsigned intro[][4]{{0xb816,0xb560,0xb56d,0xb582},{0xc33f,0xc04f,0xc05c,0xc071},
+                                      {0xb74b,0xb488,0xb495,0xb4aa},{0xc4a0,0xc1c4,0xc1d1,0xc1e6},
+                                      {0xc14c,0xbe7e,0xbe8b,0xbea0}};
+        constexpr unsigned pat[]{0xb604,0xc0f7,0xb538,0xc26e,0xbf28};
+        constexpr unsigned flick[][2]{{0xb627,0xb647},{0xc11b,0xc140},{0xb55d,0xb57d},{0xc294,0xc2b1},{0xbf45,0xbf64}};
+        constexpr unsigned custom[][2]{{0xb65e,0xb67a},{0xc158,0xc176},{0xb595,0xb5b3},{0xc2ce,0xc2ec},{0xbf7b,0xbf9c}};
+        std::vector<unsigned> expected(std::begin(intro[actor]),std::end(intro[actor]));
+        if(!route) expected.push_back(pat[actor]);
+        else for(auto pc : (route==1 ? flick[actor] : custom[actor])) expected.push_back(pc);
+        Check(cleared && started && canceled && replies==expected,"Incomplete reply on the next visit");
+        const auto saved=words.WithSaveTables(words.DictionarySaveTable(),words.QuestionSaveTable());
+        const auto card=saved.FriendCard(601).children;
+        Check(card.size()==30 && card[1].text=="A" && card[20].word==0x20000002 && card[29].word==0x20000008 &&
+              saved.FieldInt(163,16)==601 && saved.QuestionField(0,0)==0x20004014 &&
+              saved.QuestionField(0,1)==0x20000259 && !saved.QuestionField(1,0) && !saved.QuestionField(2,0),
+              "Guest card, word or unrelated question changed on delivery");
+        std::cout<<"Guest delivery actor "<<actor<<" path "<<route+1<<" source 601 visit 2 lines "<<replies.size()
+                 <<" cleared 1 reused 1 canceled 1"<<std::endl;
+    }
+};
+
 void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageView& font,unsigned actor,
-                       GuestQuiz* quiz=nullptr,GuestBloodQuestion* blood=nullptr) {
-    Check(!quiz || !blood,"Conflicting guest questions");
+                       GuestQuiz* quiz=nullptr,GuestBloodQuestion* blood=nullptr,GuestDelivery* delivery=nullptr) {
+    Check(int(quiz!=nullptr)+int(blood!=nullptr)+int(delivery!=nullptr)<=1,"Conflicting guest questions");
     constexpr unsigned entry[]{0xc7a8,0xd2c3,0xc688,0xd53d,0xd127};
     std::vector<std::pair<unsigned,unsigned>> menus{
         {3,0},{3,1},{2,1},{quiz?4u:3u,0}
     };
-    if(blood) menus.insert(menus.end(),{{2,1},{6,blood->answer}});
+    if(delivery) {
+        menus.back().second=2;
+        menus.insert(menus.end(),{{3,2},{7,6}});
+    } else if(blood) menus.insert(menus.end(),{{2,1},{6,blood->answer}});
     else if(!quiz) menus.insert(menus.end(),{{2,1},{8,7}});
     else if(quiz->empty) menus.insert(menus.end(),{{2,1},{3,2},{2,1}});
     else menus.emplace_back(3,quiz->answer);
@@ -208,7 +272,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     for(unsigned tick=0;tick<15000 && !talk.finished();++tick) {
         if(auto bound=talk.random_requested()) {
             unsigned choice=0;
-            if(questions==4 && !picked) {
+            if(!delivery && questions==4 && !picked) {
                 Check(*bound==(quiz?5u:blood?7u:4u) && prompt,"Unexpected automatic topic list");
                 picked=true;
                 if(quiz) choice=quiz->odd?4:3;
@@ -223,9 +287,10 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
         if(updates && talk.waiting_for_introduction()) ++resumed;
         if(talk.visible() && talk.message_revealed() && last!=talk.message_pc()) {
             last=talk.message_pc();
+            if(delivery) delivery->Observe(talk,actor,last,questions);
             if(quiz) quiz->Response(actor,last);
             if(blood) blood->Response(actor,last);
-            if(last==entry[actor]+8) {
+            if(!delivery && last==entry[actor]+8) {
                 Check(questions==4 && !prompt,"Guest prompt out of order");
                 prompt=true;
             }
@@ -267,9 +332,11 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     }
     const auto& vocab=talk.vocabulary();
     const auto card=vocab.FriendCard(601).children;
-    Check(talk.finished() && talk.ordinary_source_return() && called && selected && prompt && picked &&
+    Check(talk.finished() && talk.ordinary_source_return() && called && selected &&
+          (delivery || (prompt && picked)) &&
           updates==1 && resumed>=3600 && questions==std::size(menus) && lines>=16,
           "Incomplete guest return");
+    if(delivery) return delivery->Verify(vocab,actor);
     if(blood) return blood->Verify(vocab);
     Check(card.size()==30 && card[1].text=="A" && card[20].word==(quiz?0x20000003u:0x20000002u) &&
           card[29].word==0x20000018 &&
@@ -776,6 +843,8 @@ void GuestResponse(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
     else std::cout<<"Guest gesture actor "<<actor<<" choice "<<answer+1;
     std::cout<<" source 601 word 163 answers "<<answers
              <<" motion "<<motions[0]<<" reply "<<motions[1]<<" lines "<<lines.size()<<" restored 1"<<std::endl;
+    GuestDelivery delivery{answer,restore.QuestionText(1,6),{}};
+    CheckGuestRevisit(talk,font,actor,nullptr,nullptr,&delivery);
 }
 
 void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor,

@@ -2927,3 +2927,7 @@ Each companion also accepts an answer through the third choice. The test supplie
 ## Verifying each guest response
 
 The reader checks the four reports in order for every companion. It requires the guest row, the taught word, both motion requests and the exact message count. That includes Usagi's extra line after the flick. Together the 20 paths contain 105 accepted choices, 96 lines from the question to the closing remark and 20 checks after restoring the tables. Their counts stay separate from the original guest visit matrix.
+
+## Returning visitors hear the stored reply
+
+After each of the four player responses, the test invites the visitor back through the normal local menus. The visitor hears the actual question and the matching pat, flick or quoted text. The script clears all seven fields before the next menu. Opening a new question then uses the released slot with no old answer. Canceling it leaves the word, the visitor's second contact and the unrelated question intact. These 20 returns run in memory with no peer or device requirement.
