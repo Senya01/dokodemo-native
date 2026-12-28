@@ -6,6 +6,7 @@
         TitleEffects reference(directory);
         reference.LoadRoomNotes();
         CheckPicker();
+        CheckRotationQueues(session,directory);
         Natural(session, boot, directory, reference, true);
     }
 
@@ -94,6 +95,91 @@
         std::cout << "Music rotation banks " << previous << ' ' << next << ' ' << third
                   << " waits 600 180 600 outgoing 53 incoming 27 frames " << length
                   << " queues " << tail.generation + 1 << '\n';
+    }
+
+    // The title path above exercises real room inputs. Here we enumerate the
+    // timer draws with a private sample clock and the same two queued streams.
+    static void CheckRotationQueues(StartupCoordinator& session,const std::filesystem::path& directory) {
+        using Cue = RoomMusicTimer::Cue;
+        using Change = TitleBgm::Change;
+        audio::ScopedNullClock clock;
+        TitleBgm music(session,directory);
+        std::set<int> verified;
+        const auto bounds = [&](int bank) {
+            const auto& want=TitleMusicTests::Bank(bank);
+            const auto* source=music.PreparedClip(bank);
+            check(bank>=6 && source && source->sample_rate==44100 && source->channels==2 &&
+                  source->FrameCount()==want.frames && want.loop_begin>=0 &&
+                  U64(want.loop_begin)<want.frames,"Unexpected room soundtrack");
+            if(verified.insert(bank).second) {
+                check(core::sha256_hex(reinterpret_cast<const std::uint8_t*>(source->samples.data()),
+                                       source->samples.size()*2)==want.digest,"Different rotation source PCM");
+            }
+            return audio::SampleLoop{U64(want.loop_begin),want.frames};
+        };
+
+        // Include draws that resolve to the same bank by different routes.
+        constexpr int edges[]{6,9,15,18,25};
+        constexpr U64 period=600000000, tail_frames=(44100ULL*1001*53+29999)/30000;
+        std::set<std::pair<int,int>> pairs;
+        std::set<int> started;
+        unsigned cases=0,draws=0;
+        U64 steady=0,fades=0,arrivals=0;
+        for(unsigned group=0;group<4;++group) {
+            const int lo=edges[group],hi=edges[group+1];
+            for(int old=lo;old<hi;++old) for(int pick=lo;pick+1<hi;++pick) {
+                const auto origin=clock.Microseconds();
+                check(music.Start(old),"Cannot queue the current room music");
+                const auto current=bounds(old);
+                Music(music,old,0,105,105,current);
+                const auto original=Inspect(music.player_);
+                steady+=original.clip->FrameCount();
+                RoomMusicTimer timer;
+                timer.Arm(origin);
+                const auto tick=[&] {
+                    return timer.Advance(clock.Microseconds(),old,true,music.Playing(),
+                                         music.PreparedClip(timer.NextBank())!=nullptr,
+                                         [&] {++draws;return unsigned(pick-lo);});
+                };
+                const auto due=origin+period;
+                check(clock.SetMicroseconds(due-1) && tick()==Cue::none &&
+                      clock.SetMicroseconds(due) && tick()==Cue::preload,"Wrong rotation deadline");
+                const int next=timer.NextBank();
+                check(next==pick+int(pick==old) && music.Prepare(next) && tick()==Cue::none,
+                      "Rotation changed or skipped the selected track");
+                const auto incoming=bounds(next);
+                Cursor(music.player_,original.generation,period);
+                const auto [begin,end]=current;
+                const auto first=begin+(Frames(period,44100)-begin)%(end-begin);
+                check(tick()==Cue::fade && music.FadeOut(Change::rotation),"Missing timed rotation fade");
+                Music(music,old,first,105,0,current,2);
+                const auto tail=Inspect(music.player_);
+                fades+=tail.clip->FrameCount();
+                const auto drained=due+Due(tail_frames,44100);
+                check(tail.generation==original.generation+1 && tail.clip->FrameCount()==tail_frames &&
+                      clock.SetMicroseconds(drained-1) && tick()==Cue::none,"Live tail was replaced");
+                Cursor(music.player_,tail.generation,drained-due-1);
+                check(clock.SetMicroseconds(drained) && tick()==Cue::start &&
+                      timer.NextBank()==next && draws==cases+1,"Missing or repeated replacement draw");
+                Cursor(music.player_,tail.generation,drained-due);
+                check(music.Start(next,Change::rotation) && music.playing_bank_==next,"Wrong replacement music");
+                Music(music,next,0,0,105,incoming,4,true);
+                const auto queued=Inspect(music.player_);
+                arrivals+=queued.clip->FrameCount();
+                const auto wrap=Due(queued.loop->end_frame,44100);
+                check(clock.SetMicroseconds(drained+wrap),"Cannot reach the next song loop");
+                Cursor(music.player_,tail.generation+1,wrap);
+                music.Stop();
+                check(!music.Playing(),"Rotated song outlived its scene");
+                pairs.emplace(old,next);
+                started.insert(next);
+                ++cases;
+            }
+        }
+        check(verified.size()==19 && started==verified && cases==84 && pairs.size()==73 &&
+              draws==cases,"Incomplete rotation coverage");
+        std::cout<<"Timed music banks "<<verified.size()<<" draws "<<draws<<" pairs "<<pairs.size()
+                 <<" steady "<<steady<<" fades "<<fades<<" arrivals "<<arrivals<<" loops "<<cases<<'\n';
     }
 
     static void CheckPicker() {

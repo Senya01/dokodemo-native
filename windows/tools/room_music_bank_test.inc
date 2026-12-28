@@ -69,8 +69,7 @@ struct TitleMusicTests {
         return length*2;
     }
 
-    static void Run(StartupCoordinator& session,const Path& directory) {
-        TitleBgm music(session,directory);
+    static const Reference& Bank(int index) {
         static constexpr Reference references[]{
             {"BGM_TITLE",8921024,"ac72953c2b7a3232f9d44dd322763d25a60644d288c8c4ee0965ca98b548f805",151170},
             {"BGM_GUIDE",1607043,"6a4027b8f526e8da91022a142103ed1f1b4c9f6b73190e53c7f70d75866a64be",77804},
@@ -98,10 +97,16 @@ struct TitleMusicTests {
             {"yoru6",1562103,"ac1d646337ffa3bed5eac9d1b3e241afc24a781d05dbb37247c0f44e9669b888",0},
             {"yoru7",1672083,"2d7a1050f23feddd5742dd8759149a6bcc632ec2817358a3d8f7880f1258f663",195},
         };
+        check(index>=0 && index<static_cast<int>(std::size(references)),"Reference music bank");
+        return references[index];
+    }
+
+    static void Run(StartupCoordinator& session,const Path& directory) {
+        TitleBgm music(session,directory);
         check(!music.Prepare(-1) && !music.Prepare(25) && !music.Playing(),"Music bounds");
         std::uint64_t total=0, scaled=0;
         for(int index=0;index<25;++index) {
-            const auto& want=references[index];
+            const auto& want=Bank(index);
             if(!music.Prepare(index))
                 throw std::runtime_error(std::string("Music preparation failed at ")+want.bank+" "+music.Error());
             const auto* clip=music.PreparedClip(index);

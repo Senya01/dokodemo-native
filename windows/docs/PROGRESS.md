@@ -2795,3 +2795,7 @@ For both answers, compare two profiles with birthdays one day apart. Before turn
 ## Feeling older
 
 For the first answer, Inu adds ten to nineteen but subtracts ten from twenty. The second answer quotes the actual age. Check both calculations, all four replies and the common ending about getting hurt.
+
+## Timed changes between all 19 room tracks
+
+The timer has 84 combinations of a current track and a draw across four groups. Skipping the current track gives 73 distinct ordered pairs. For each draw, advance the private sample clock to ten minutes, prepare the chosen track and inspect the two consecutive streams. Compare the dry track with its reference hash and check both channels of the steady loop, the outgoing tail and the new track. Check the last sample of the tail, the replacement queue and the first wrap in the new loop. The comparison covers 254,239,301 stereo frames before device playback. The separate room input test still exercises the menu delay and the two following selections.
