@@ -143,12 +143,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 
 #include "roof_scene_test.inc"
 #include "room_solar_test.inc"
-#include "room_day_resume_test.inc"
-#include "room_continuity_test.inc"
-#include "room_away_timer_test.inc"
-#include "room_trip_inventory_test.inc"
-#include "room_night_test.inc"
-// Track only the four explicitly attached rooms, even when the same
+// Track only the six explicitly attached rooms, even when the same
 // executable later loads a different actor or an independent save.
 namespace ending_program {
 namespace gameplay = dokodemo::gameplay;
@@ -156,9 +151,11 @@ void Check(bool ok,const char* why) { Require(ok,why); }
 #include "room_talk_program_test.inc"
 
 struct Visits {
+    enum Scene : unsigned { before, departure, extension, resume, eve, last, count };
     unsigned actor;
-    std::array<std::shared_ptr<const gameplay::RoomScriptVisits>,4> rooms{};
-    void Start(PostProfile& room,unsigned which) {
+    std::array<std::shared_ptr<const gameplay::RoomScriptVisits>,count> rooms{};
+    template<class Owner>
+    void Start(Owner& room,Scene which) {
         auto& current=rooms.at(which);
         Require(!current,"Duplicate ending room");
         current=room.TraceCurrentScript(actor);
@@ -177,6 +174,11 @@ struct Visits {
 };
 }
 
+#include "room_day_resume_test.inc"
+#include "room_continuity_test.inc"
+#include "room_away_timer_test.inc"
+#include "room_trip_inventory_test.inc"
+#include "room_night_test.inc"
 #include "room_final_day_test.inc"
 #include "room_title_clock_test.inc"
 #include "room_earned_stay_test.inc"
@@ -1492,7 +1494,7 @@ enum class ActorSlotCheck { none, save, penultimate, final_day, contact_save, me
 void CheckRoboPenultimate(const std::filesystem::path& game,
                           const dokodemo::gameplay::RetailUtilityContents& source,
                           dokodemo::gameplay::RetailSaveProfile::Calendar calendar,
-                          ActorSlotCheck check) {
+                          ActorSlotCheck check,ending_program::Visits* visits) {
     using namespace dokodemo::gameplay;
     const auto slot=game/"savedata"/"UCJS10002000";
     const auto day_one=ReadRetailSlot(slot);
@@ -1513,6 +1515,10 @@ void CheckRoboPenultimate(const std::filesystem::path& game,
             start_date[3]=23; start_date[2]=59; start_date[1]=59;
         }
         ResumeDayRoom run(game,input,start_date);
+        if(visits) {
+            Require(start==Start::cold_circle,"Wrong penultimate day test");
+            visits->Start(run.room,ending_program::Visits::before);
+        }
         if (live) {
             run.Start(12,12);
             ++run.calendar[4];
@@ -1706,7 +1712,8 @@ int CheckColdContactSlot(const std::filesystem::path& game,unsigned menu_actor=0
 void CheckRoboSlot(const std::filesystem::path& game,PostProfile& room,
                    const dokodemo::recovered::PackageView& font,dokodemo::recovered::RngNativeOwner& rng,
                    const dokodemo::gameplay::TitleRenderer& keyboard,std::vector<uint8_t>& vram,
-                   dokodemo::gameplay::RetailSaveProfile::Calendar calendar,ActorSlotCheck check) {
+                   dokodemo::gameplay::RetailSaveProfile::Calendar calendar,ActorSlotCheck check,
+                   ending_program::Visits* visits) {
     using namespace dokodemo::gameplay;
     const auto slot=game/"savedata"/"UCJS10002000";
     Require(!std::filesystem::exists(slot.parent_path()),"Robo slot test requires a fresh private installation");
@@ -1749,7 +1756,7 @@ void CheckRoboSlot(const std::filesystem::path& game,PostProfile& room,
         return;
     }
     if (check==ActorSlotCheck::penultimate || check==ActorSlotCheck::final_day) {
-        CheckRoboPenultimate(game,saved,calendar,check);
+        CheckRoboPenultimate(game,saved,calendar,check,visits);
         return;
     }
     ++calendar[1];
@@ -1858,7 +1865,8 @@ void CheckNamedFirstDaySlot(const std::filesystem::path& game, PostProfile& room
     std::cout<<profile.nickname.text()<<" protected slot and cold room returns on days 1 and 2 verified\n";
 }
 
-void CheckNamedPenultimate(const std::filesystem::path& game, dokodemo::gameplay::RetailSaveProfile::Calendar calendar) {
+void CheckNamedPenultimate(const std::filesystem::path& game, dokodemo::gameplay::RetailSaveProfile::Calendar calendar,
+                          ending_program::Visits* visits=nullptr) {
     using namespace dokodemo::gameplay;
     const auto slot=game/"savedata"/"UCJS10002000";
     const auto baseline=ReadRetailSlot(slot);
@@ -1872,6 +1880,7 @@ void CheckNamedPenultimate(const std::filesystem::path& game, dokodemo::gameplay
     calendar[3]=14;
     calendar[2]=53;
     ResumeDayRoom run(game,saved,calendar);
+    if(visits) visits->Start(run.room,ending_program::Visits::before);
     unsigned buttons=0, choices=0, nav_on=0, nav_off=0;
     bool offered=false, returned=false;
     std::vector<int> records, companion;
@@ -1920,7 +1929,7 @@ void CheckNamedPenultimate(const std::filesystem::path& game, dokodemo::gameplay
 
 int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,bool menus=false,unsigned dated_answer=0,
                           std::optional<RoomMenuLesson> menu_lesson={},ActorSlotCheck slot_check=ActorSlotCheck::none,
-                          unsigned actor=1) {
+                          unsigned actor=1,ending_program::Visits* visits=nullptr) {
     using namespace dokodemo::gameplay;
     constexpr unsigned circle=0x2000,cross=0x4000;
     std::array<uint32_t,7> calendar{0,0,32,11,18,11,2026};
@@ -2041,7 +2050,7 @@ int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,boo
                 if(!dated_answer && !menu_lesson && slot_check!=ActorSlotCheck::none) {
                     CheckNamedFirstDaySlot(game,room,font,rng,vram,profile,calendar);
                     if (slot_check==ActorSlotCheck::penultimate || slot_check==ActorSlotCheck::final_day)
-                        CheckNamedPenultimate(game,calendar);
+                        CheckNamedPenultimate(game,calendar,visits);
                 }
                 if(menus) CheckRoboHomeMenus(room,font,rng,vram,calendar,frame+1);
                 if(dated_answer || menu_lesson) {
@@ -2058,7 +2067,7 @@ int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,boo
                     if(slot_check==ActorSlotCheck::menu_save)
                         CheckNamedFirstDaySlot(game,room,font,rng,vram,profile,calendar,true);
                     else if(slot_check!=ActorSlotCheck::none)
-                        CheckRoboSlot(game,room,font,rng,keyboard,vram,calendar,slot_check);
+                        CheckRoboSlot(game,room,font,rng,keyboard,vram,calendar,slot_check,visits);
                 }
                 return 0;
             }
@@ -2345,12 +2354,13 @@ int main(int argc, char **argv) try {
             else if (penultimate[i]==argv[2]) return CheckNamedIntroduction(argv[1],0,false,0,{},ActorSlotCheck::penultimate,i+2);
             else if (final_day[i]==argv[2]) {
                 const std::filesystem::path game=argv[1];
-                if (const int status=CheckNamedIntroduction(game,0,false,0,{},ActorSlotCheck::final_day,i+2)) return status;
+                ending_program::Visits visits{i+2};
+                if (const int status=CheckNamedIntroduction(game,0,false,0,{},ActorSlotCheck::final_day,i+2,&visits))
+                    return status;
                 const auto slot=game/"savedata"/"UCJS10002000";
                 const auto baseline=game/"penultimate-slot"/slot.filename();
                 std::filesystem::create_directories(baseline.parent_path());
                 std::filesystem::copy(slot,baseline,std::filesystem::copy_options::recursive);
-                ending_program::Visits visits{i+2};
                 CheckFinalDaySlot(game,baseline,StayBranch::ordinary,&visits);
                 CheckDepartedRoom(game);
                 WriteRetailSlot(slot,game,ReadRetailSlot(baseline));
@@ -2466,14 +2476,15 @@ int main(int argc, char **argv) try {
         if (operation=="--robo-final-day") {
             using namespace dokodemo::gameplay;
             const std::filesystem::path game=argv[1];
-            const int prepared=CheckNamedIntroduction(game,0,false,2,RoomMenuLesson::film,ActorSlotCheck::final_day);
+            ending_program::Visits visits{1};
+            const int prepared=CheckNamedIntroduction(game,0,false,2,RoomMenuLesson::film,
+                                                      ActorSlotCheck::final_day,1,&visits);
             if (prepared) return prepared;
             const auto slot=game/"savedata"/"UCJS10002000";
             const auto baseline=game/"penultimate-slot"/slot.filename();
             std::filesystem::create_directories(baseline.parent_path());
             std::filesystem::copy(slot,baseline,std::filesystem::copy_options::recursive);
             std::cout<<"Robo day 14, ordinary departure"<<std::endl;
-            ending_program::Visits visits{1};
             CheckFinalDaySlot(game,baseline,StayBranch::ordinary,&visits);
             CheckDepartedRoom(game);
             WriteRetailSlot(slot,game,ReadRetailSlot(baseline));

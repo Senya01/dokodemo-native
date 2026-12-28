@@ -1882,7 +1882,7 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
         self.assertEqual(measurements("game-seam-calendar", playback(0, 0))["credits"], 1)
         for actor, key in enumerate(("toro", "robo", "usagi", "inu", "kaeru")):
             name = f"game-{key}-ending"
-            trace = f"Ending commands actor {actor} 9 10 11 12"
+            trace = f"Ending commands actor {actor} 8 9 10 13 11 12"
             log = "\n".join([*(playback(actor, i) for i in range(3)), trace])
             if not actor:
                 followups = [
@@ -1924,9 +1924,10 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                 self.assertEqual(measurements(name, log)["new_stays"], 2)
             result = measurements(name, log)
             self.assertEqual(result["credits"], 3)
-            self.assertEqual([result[k+"_dispatches"] for k in ("ordinary", "extension", "eve", "last")],
-                             [9, 10, 11, 12])
+            scenes = ("before", "ordinary", "extension", "resume", "eve", "last")
+            self.assertEqual([result[k+"_dispatches"] for k in scenes], [8, 9, 10, 13, 11, 12])
             for bad in ("", trace[:-3], trace+" 1", trace.replace(" 11 ", " 0 "),
+                        trace.replace(" 13 ", " "), trace.replace(" 8 ", " 0 "),
                         trace.replace(f"actor {actor}", "actor 5"), trace+"\n"+trace):
                 with self.assertRaises(ValueError):
                     measurements(name, log.replace(trace, bad))

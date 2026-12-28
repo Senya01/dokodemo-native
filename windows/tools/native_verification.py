@@ -315,7 +315,8 @@ def program_summary(tests, maps):
                 require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
                 if profile == 38:
-                    counts = [obs.get(key+"_dispatches") for key in ("ordinary", "extension", "eve", "last")]
+                    scenes = ("before", "ordinary", "extension", "resume", "eve", "last")
+                    counts = [obs.get(key+"_dispatches") for key in scenes]
                     require(all(type(total) is int and total > 0 for total in counts)
                             and hits <= sum(counts), f"Invalid ending totals for {actor}")
                 combined[n] += hits

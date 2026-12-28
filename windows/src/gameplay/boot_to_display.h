@@ -55,6 +55,9 @@ public:
     unsigned RequestedEffects() const { return title_.se_mask() | editor_sounds_; }
     const std::vector<RoomSound>& RoomEffects() const { return next_scene_.requested_effects(); }
     RoomActivitySnapshot RoomActivity() const { return next_scene_.activity_snapshot(); }
+    std::shared_ptr<const RoomScriptVisits> TraceCurrentScript(unsigned actor) {
+        return next_scene_.TraceCurrentScript(actor);
+    }
     RoomConversationSnapshot RoomConversation() const { return next_scene_.conversation_snapshot(); }
     const std::vector<RoomDepartureEvent>& DepartureEvents() const { return next_scene_.departure_events(); }
     bool SceneMusicFade() const { return room_fade_ || rotation_ == MusicCue::fade; }

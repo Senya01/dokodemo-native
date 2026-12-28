@@ -643,7 +643,7 @@ int MakePenultimateWindowSlot(const std::filesystem::path& install, const std::f
 }
 
 int CheckPenultimateSlot(const std::filesystem::path& install, const std::filesystem::path& original,
-                         bool press_circle, bool linked=false) {
+                         bool press_circle, bool linked=false,ending_program::Visits* visits=nullptr) {
     using namespace dokodemo::gameplay;
     namespace fs=std::filesystem;
     const auto input=fs::canonical(original);
@@ -669,6 +669,7 @@ int CheckPenultimateSlot(const std::filesystem::path& install, const std::filesy
     const auto date=saved.profile.SavedAt();
     const auto choice=0x2000u;
     ResumeDayRoom run(directory,saved,{0,0,53,14,date[4]+1,date[5],date[6]});
+    if(visits) visits->Start(run.room,ending_program::Visits::before);
     unsigned navigation_on=0, navigation_off=0, offers=0, answers=0;
     unsigned event_cues=0, circle_cues=0, returns=0;
     std::vector<int> selected, primary, secondary;

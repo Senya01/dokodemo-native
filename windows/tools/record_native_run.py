@@ -1946,10 +1946,11 @@ def ending_measurements(name, output):
         replacements = {}
     if cards:
         samples = [s for s in output.splitlines() if s.startswith("Ending commands")]
-        match = re.fullmatch(rf"Ending commands actor {actor}" + r" ([1-9]\d*)"*4,
+        match = re.fullmatch(rf"Ending commands actor {actor}" + r" ([1-9]\d*)"*6,
                              samples[0] if len(samples) == 1 else "")
         require(match, f"Missing distinct ending scenes in {name}")
-        for key, value in zip(("ordinary", "extension", "eve", "last"), match.groups(), strict=True):
+        for key, value in zip(("before", "ordinary", "extension", "resume", "eve", "last"),
+                              match.groups(), strict=True):
             replacements[key + "_dispatches"] = int(value)
     return {**replacements, "menu_restrictions": sum(s.startswith("Departure menu write ") for s in actual),
             "extension_menu_kept": cards, "departures": modes, "credits": modes, "music_starts": modes,

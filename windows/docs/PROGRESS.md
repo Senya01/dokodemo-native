@@ -2108,6 +2108,10 @@ The room clock changes the tense of the fireworks question after 20:59. Other co
 
 ## The five ending paths on the procedure map
 
-Select **Endings** under Companion programs. Each selected square belongs to a procedure the room actually entered in an ending test. For each of the five residents, the observer attaches to four loaded rooms. They cover normal departure, the choice to stay longer, the next to last day of the extension and the extended departure. It stops following that room on replacement. The test checks the final saves, credits and closing transitions before reporting. The filter excludes the independent restart after the extension and the subsequent adoption.
+Select **Endings** under Companion programs. Each selected square belongs to a procedure the room actually entered in an ending test. For each of the five residents the observer attaches to six rooms. They cover day 13, normal departure on day 14, the choice to stay longer, the return after reloading the extension, day 23 and the extended departure. It stops following a room on replacement. Before observing the return, the test checks that the first update has not already started its scheduled event. The test checks the final saves, credits and closing transitions before reporting. A subsequent adoption uses different rooms and contributes no commands to this filter.
 
-The reader matches each dispatch, comparison and switch selection to that resident's script from the local disc. The four counts describe execution including loops. The map counts each command position once, even if a different check already visited it. These cases use controlled dates and branch fixtures. The 24-day tests that earn an extension through lessons give separate evidence.
+The reader matches each dispatch, comparison and switch selection to that resident's script from the local disc. The six counts describe execution including loops. The map counts each command position once, even if a different check already visited it. These cases use controlled dates and branch fixtures. The 24-day tests that earn an extension through lessons give separate evidence.
+
+## The scene before departure and the return after an extension
+
+The day 13 tests verify the saved event flag and reload the slot to check that the scene stays finished. The extension tests save the decision and start a different room from the new slot. Each room reports its own command count. If either episode is missing, the map declines the ending evidence for that resident.

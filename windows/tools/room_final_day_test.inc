@@ -193,7 +193,7 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
     calendar[3]=14;
     calendar[2]=53;
     ResumeDayRoom run(install,saved,calendar);
-    if(visits) visits->Start(run.room,extended?1:0);
+    if(visits) visits->Start(run.room,extended?ending_program::Visits::extension:ending_program::Visits::departure);
     const std::array<std::string_view,4> sequence{
         "farewell-cover-closed","farewell-save-written",
         "farewell-save-acknowledged","scheduled-farewell-complete"};
@@ -488,7 +488,7 @@ int CheckExpiredStay(const std::filesystem::path& game, const std::filesystem::p
     return CheckDepartedRoom(game,true);
 }
 
-int CheckExtendedReturn(const std::filesystem::path& install) {
+int CheckExtendedReturn(const std::filesystem::path& install,ending_program::Visits* visits=nullptr) {
     using namespace dokodemo::gameplay;
     const auto slot=install/"savedata"/"UCJS10002000";
     const auto request=ReadRetailSlot(slot);
@@ -519,6 +519,13 @@ int CheckExtendedReturn(const std::filesystem::path& install) {
     std::vector<std::uint8_t> diary;
     for (unsigned i=0;i<(species>=2?8500u:3300u) && !(returned && boot.RoomActivity().started_command);++i) {
         step(next);
+        if (!i && visits) {
+            // AdvanceTitle mounted the saved room. The script starts only
+            // after its actor has finished entering on a later update.
+            for(const auto& event:boot.DepartureEvents())
+                Require(std::string_view(event.name)!="scheduled-room-event","Missed start of the return scene");
+            visits->Start(boot,ending_program::Visits::resume);
+        }
         next=0;
         for (const auto& entry : boot.DepartureEvents()) {
             const std::string_view name=entry.name;
@@ -778,7 +785,7 @@ int CheckExtendedPenultimate(const std::filesystem::path& install, const std::fi
     now[3]=14;
     now[2]=53;
     ResumeDayRoom run(install,saved,now);
-    if(visits) visits->Start(run.room,2);
+    if(visits) visits->Start(run.room,ending_program::Visits::eve);
     unsigned next=0, answers=0;
     bool deadline=false, returned=false, secondary=false;
     for (unsigned i=0;i<(species>=2?10000u:3800u) && !(returned && run.room.first_activity());++i) {
@@ -837,7 +844,7 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
     now[3]=14;
     now[2]=53;
     ResumeDayRoom run(install,saved,now);
-    if(visits) visits->Start(run.room,3);
+    if(visits) visits->Start(run.room,ending_program::Visits::last);
     const std::array<std::string_view,4> sequence{
         "farewell-cover-closed","farewell-save-written","farewell-save-acknowledged","scheduled-farewell-complete"};
     unsigned next=0, choices=0, stage=0, motions=0, return_day=0;
@@ -925,7 +932,7 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
 int CheckExtendedDays(const std::filesystem::path& game, const std::filesystem::path& baseline,
                       ending_program::Visits* visits=nullptr) {
     CheckFinalDaySlot(game,baseline,StayBranch::extend_and_save,visits);
-    CheckExtendedReturn(game/"cold-extension");
+    CheckExtendedReturn(game/"cold-extension",visits);
     const auto later_install=[&](const char* name) {
         const auto path=game/name;
         std::filesystem::create_directory(path);
