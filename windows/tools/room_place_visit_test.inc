@@ -120,6 +120,7 @@ static void WordGameAtSchool(const gameplay::RoomTalkState& source,const gamepla
                   talk.finished() && talk.ordinary_source_return() && talk.contact_location().scene==9 &&
                   talk.destination_word()==163 && talk.learned_word_serial()==serial && bag->count()==limit,
                   "Incomplete school word game");
+            talk.BindOutingGiftReturn({});
             Check(editors==unsigned(input!=0),"Incorrect number of school word entries");
             return spoken;
         };

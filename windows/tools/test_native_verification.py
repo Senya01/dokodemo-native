@@ -3522,7 +3522,17 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             "Place visit actor 2 branch 3 answers 2 editors 0 descriptor 0 scene 0 signs 0 home 1",
             "Place visit actor 2 branch 4 answers 6 editors 1 descriptor 0 scene 0 signs 0 home 1",
         ]
-        lines[:0] = visits
+        school = [
+            "School game actor 2 draw 35 place 163 linked 3 spoken 3 labels 3 scene 9 returns 1",
+            "School game actor 2 draw 69 place 163 linked 15 spoken 11 labels 11 scene 9 returns 1",
+            "School answer actor 2 draw 0 place 163 word 163 paired 0 messages 3 restores 1 scene 9 returns 1",
+            "School replay actor 2 draw 0 place 163 linked 1 spoken 1 labels 1 scene 9 returns 1",
+            "School answer actor 2 draw 34 place 163 word 164 paired 1 messages 1 restores 1 scene 9 returns 1",
+            "School replay actor 2 draw 34 place 163 linked 2 spoken 2 labels 2 scene 9 returns 1",
+            "School answer actor 2 draw 1 place 163 word 166 paired 1 messages 1 restores 1 scene 9 returns 1",
+            "School replay actor 2 draw 1 place 163 linked 2 spoken 2 labels 2 scene 9 returns 1",
+        ]
+        lines[:0] = school + visits
         prompt = "Trip prompts actor 2 refusals 1 greetings 1 messages 6 motions 4 cancel 1"
         lines.append(prompt)
         start = "Home offer actor 2 before 19 clock 1234 interval 10"
@@ -3548,6 +3558,20 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         self.assertEqual(result["invitation_game_22"], 6)
         self.assertNotIn("invitation_game_12", result)
         self.assertEqual(result["personal_visits"], 2)
+        self.assertEqual([result["school_" + key] for key in
+                          ("rounds", "words", "editor_answers", "new_links", "replays", "replay_words")],
+                         [2, 14, 3, 2, 3, 5])
+        for line in school:
+            for bad in ("", line + "\n" + line, line.replace("actor 2", "actor 1"),
+                        line.replace("scene 9", "scene 4"), line.replace("returns 1", "returns 0")):
+                with self.subTest(school=bad), self.assertRaises(ValueError):
+                    measurements(name, log.replace(line, bad))
+        for before, after in (("draw 69", "draw 70"), ("linked 15", "linked 11"), ("spoken 11", "spoken 12"),
+                              ("labels 11", "labels 10"), ("word 166 paired", "word 165 paired"),
+                              ("paired 0", "paired 1"), ("restores 1 scene", "restores 0 scene"),
+                              ("linked 2 spoken 2", "linked 2 spoken 1"), (school[0], school[1])):
+            with self.subTest(school=after), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         self.assertEqual((result["declined_associations"], result["unlinked_readings_at_school"],
                           result["unlinked_readings_at_home"]), (2, 1, 1))
         for index in (0, 3):

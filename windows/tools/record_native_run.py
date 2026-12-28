@@ -577,7 +577,8 @@ def offer_measurements(name, output):
     start, scene, entry = ((12, 17, 100), (19, 4, 21), (3, 9, 51), (16, 4, 20), (11, 19, 112))[actor]
     # The fixture has a fixed save, clock and draw stream. No text from either
     # the invitation or the displayed choices goes into the public proof.
-    prefixes = ("Trip prompts ", "Place visit actor ", "Unlinked reading actor ", "Personal trip actor ", "Trip dispatch ", "Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
+    prefixes = ("Trip prompts ", "School game ", "School answer ", "School replay ",
+                "Place visit actor ", "Unlinked reading actor ", "Personal trip actor ", "Trip dispatch ", "Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
                 "Offer save actor ", "Restored invite actor ", "Invitation list actor ",
                 "Visible trip panels actor ", "Visible repeat panels actor ",
                 "Return visit actor ", "Evening actor ", "Planned visit actor ", "Verified actor ",
@@ -622,6 +623,22 @@ def offer_measurements(name, output):
                 "answers": sum(c[1] for c in conversations), "editors": sum(c[2] for c in conversations),
                 "daytime_places": 13, "evening_places": 1, "visible_lines": 87,
                 "departures": len(durations), "covered_frames": sum(durations)}
+
+    # A full bag lets each school game finish in the same scene.
+    rounds = ((35, 3, 3), (69, 15, 11))
+    for draw, linked, spoken in rounds:
+        take(f"School game actor {actor} draw {draw} place 163 linked {linked} spoken {spoken} "
+             f"labels {spoken} scene 9 returns 1")
+    answers_at_school = ((0, 163), (34, 164), (1, 166))
+    replays = 0
+    for draw, word in answers_at_school:
+        paired = int(word != 163)
+        take(f"School answer actor {actor} draw {draw} place 163 word {word} paired {paired} "
+             f"messages {1 if paired else 3} restores 1 scene 9 returns 1")
+        count = paired + 1
+        take(f"School replay actor {actor} draw {draw} place 163 linked {count} spoken {count} "
+             f"labels {count} scene 9 returns 1")
+        replays += count
 
     # The first day has one school entry and four workplace choices. Kaeru
     # asks an extra question on every workplace route.
@@ -676,6 +693,9 @@ def offer_measurements(name, output):
     return {**calls, "day_group_paths": 5, "immediate_visits": 2, "immediate_signs": 11, "personal_visits": 2,
             "linked_readings": 1, "fallback_readings": 1, "home_readings": 2,
             "declined_associations": 2, "unlinked_readings_at_school": 1, "unlinked_readings_at_home": 1,
+            "school_rounds": len(rounds), "school_words": sum(count for _, _, count in rounds),
+            "school_editor_answers": len(answers_at_school), "school_new_links": 2,
+            "school_replays": len(answers_at_school), "school_replay_words": replays,
             "dialogue_paths": 6, "cancelled_edits": 1, "learned_row": 163,
             "new_scene": scene, "invitation_descriptor": entry, "answers": answers,
             "manual_descriptor": manual, "cold_revisits": 1, "menu_places": count, "visible_lines": 6,

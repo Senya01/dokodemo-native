@@ -2983,3 +2983,7 @@ The companion asks for a related word at school. Giving the place itself trigger
 ## The next round uses the answer
 
 The player can offer the word whose link was declined during its lesson. This attaches that word to the school. Play another round after restoring the dictionary and questions. A repeated school yields the one original linked word. Giving either the home word or the previously declined word yields two linked words, including the answer. Across five companions the test checks 15 replays and their 25 spoken words.
+
+## The school checks in each invitation test
+
+The five home offer tests check ten independent rounds, fifteen answers to the editor and fifteen subsequent rounds. After reloading the tables, each game speaks exactly the words linked to the school. The reader rejects missing or repeated records, mismatched places, a wrong spoken count or a return on another scene. These local runs exercise the controller with the inventory at capacity.
