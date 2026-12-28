@@ -354,7 +354,8 @@ struct GuestNote {
 // together. Keep the question and its reply paired across both save tables.
 struct GuestInvitation {
     unsigned type,answer;
-    bool picked=false,called=false,lookedUp=false,intro=false,responded=false;
+    bool again=false;
+    bool picked=false,called=false,lookedUp=false,alternate=false,intro=false,responded=false;
     std::string question,choice;
     unsigned row=0;
     static unsigned Start(unsigned actor) {
@@ -364,6 +365,12 @@ struct GuestInvitation {
     unsigned Choose(const gameplay::RoomTalkState& talk,unsigned actor,unsigned bound) {
         const auto pause=talk_sweep::Observe(talk);
         if(picked && !called && pause.kind==talk_sweep::Kind::lookup) {
+            if(again && lookedUp && !alternate && pause.block==Start(actor)+0x21e &&
+               pause.resume==Start(actor)+0x26e) {
+                Check(bound==19,"Wrong number of alternative player traits");
+                alternate=true;
+                return 0;
+            }
             if(lookedUp || !bound || pause.block!=0x123d || pause.resume!=0x124e)
                 throw std::runtime_error("Invitation word list at "+std::to_string(pause.resume));
             lookedUp=true;
@@ -380,7 +387,7 @@ struct GuestInvitation {
     void Observe(const gameplay::RoomTalkState& talk,unsigned actor,unsigned pc) {
         constexpr unsigned yes[]{0xc4f1,0xcfc3,0xc3c9,0xd1ef,0xce13};
         constexpr unsigned no[]{0xc518,0xcffa,0xc3f0,0xd219,0xce3f};
-        if(!called || responded) return;
+        if(again || !called || responded) return;
         if(!intro) {
             Check(lookedUp && pc==Start(actor)+0x1c2,"Missing invitation introduction");
             intro=true;
@@ -413,19 +420,45 @@ struct GuestInvitation {
             called=true;
             return;
         }
+        if(again) {
+            Check(labels.size()==3 && pause.block!=Start(actor),"Missing alternative to an old invitation");
+            return;
+        }
         Check(!question.empty() && choice.empty() && pause.resume==Start(actor)+0x1dd &&
               labels.size()==2 && labels[0]!=labels[1],"Wrong invitation answer menu");
         choice=labels.at(answer);
     }
+    void VerifyRoute(const gameplay::RoomScriptVisits& trace,std::size_t mark,unsigned actor) const {
+        using Outcome=gameplay::RoomScriptVisits::Outcome;
+        const auto start=Start(actor);
+        unsigned tests=0,declines=0,offers=0,retries=0,other=0;
+        for(auto i=mark;i<trace.program.size();++i) {
+            const auto& d=trace.program[i];
+            if(d.site==start+0x1ae) {
+                Check(!tests && d.opcode==0x11 &&
+                      d.outcome==(again?Outcome::fallthrough:Outcome::jump),
+                      "Wrong test of a previously recorded invitation");
+                ++tests;
+            }
+            if(d.site==start+0x1b2 && tests) ++declines;
+            if(d.site==start+0x1c2 && tests) ++offers;
+            if(d.site==start+0x5f0 && declines) ++retries;
+            if(d.site==start+0x21e && retries) ++other;
+        }
+        Check(tests==1 && offers==unsigned(!again) && declines==unsigned(again) &&
+              retries==unsigned(again) && other==unsigned(again),"Wrong path after invitation check");
+    }
     void Verify(const gameplay::RoomVocabulary& v) const {
         const auto card=v.FriendCard(601).children;
         const unsigned topic=0x40000u<<type;
-        Check(responded && card.size()==30 && card.at(20).word==0x20000006 && card.at(29).word==0x20000018 &&
+        Check((again?(called && alternate && !responded):responded) && card.size()==30 && card.at(20).word==(again?0x20000007u:0x20000006u) && card.at(29).word==0x20000018 &&
               v.QuestionField(0,0)==0x20004014 && v.QuestionField(1,0)==0x20002014 &&
               v.QuestionField(2,0)==(0x20000014u|topic) &&
               v.QuestionField(2,1)==0x20000259 && question=="\x16"+v.QuestionText(2,3)+"\x16" &&
               v.QuestionText(2,4)==choice && !v.QuestionField(2,5) && !v.QuestionField(2,6) &&
-              !v.QuestionField(3,0),"Guest invitation was not preserved");
+              v.QuestionField(3,0)==(again?0x20010014u:0u),"Guest invitation was not preserved");
+        if(again) Check(v.QuestionField(3,1)==0x20000259 && !v.QuestionText(3,3).empty() &&
+                        !v.QuestionText(3,4).empty() && !v.QuestionField(4,0),"Missing replacement question");
     }
 };
 
@@ -447,6 +480,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
         menus.back()={repeat?4u:3u,2u};
         menus.insert(menus.end(),{{3,2},{7,6}});
     } else if(blood) menus.insert(menus.end(),{{2,1},{6,blood->answer}});
+    else if(invitation && invitation->again) menus.insert(menus.end(),{{2,1},{3,2},{2,1}});
     else if(invitation) menus.insert(menus.end(),{{2,1},{2,invitation->answer}});
     else if(!quiz) menus.insert(menus.end(),{{2,1},{8,7}});
     else if(quiz->empty) menus.insert(menus.end(),{{2,1},{3,2},{2,1}});
@@ -562,7 +596,8 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     }
 }
 
-void CheckGuestInvitations(const gameplay::RoomTalkState& prior,const recovered::PackageView& font,unsigned actor) {
+void CheckGuestInvitations(const gameplay::RoomTalkState& prior,const recovered::PackageView& font,unsigned actor,
+                           const gameplay::RoomScriptVisits& trace) {
     // The automatic list gains its invitation only after five visits.
     auto guest=prior;
     Check(guest.vocabulary().FieldInt(601,20)==2,"Invitations need the guest from visit two");
@@ -575,11 +610,25 @@ void CheckGuestInvitations(const gameplay::RoomTalkState& prior,const recovered:
     for(unsigned type=0;type<3;++type) for(unsigned answer=0;answer<2;++answer) {
         auto visit=guest;
         GuestInvitation invite{type,answer};
+        const auto before=trace.program.size();
         CheckGuestRevisit(visit,font,actor,nullptr,nullptr,nullptr,nullptr,nullptr,&invite);
+        invite.VerifyRoute(trace,before,actor);
         const auto& v=visit.vocabulary();
-        invite.Verify(prior.vocabulary().WithSaveTables(v.DictionarySaveTable(),v.QuestionSaveTable()));
+        visit.vocabulary()=prior.vocabulary().WithSaveTables(v.DictionarySaveTable(),v.QuestionSaveTable());
+        invite.Verify(v);
         std::cout<<"Guest invitation actor "<<actor<<" subject "<<type<<" visit 6 word "<<invite.row
                  <<" answer "<<answer<<" return 1 restored 1"<<std::endl;
+        const int earlier=v.FieldInt(invite.row,4);
+        const auto next=trace.program.size();
+        GuestInvitation repeat{type,answer,true};
+        repeat.question=invite.question;
+        repeat.choice=invite.choice;
+        CheckGuestRevisit(visit,font,actor,nullptr,nullptr,nullptr,nullptr,nullptr,&repeat);
+        repeat.VerifyRoute(trace,next,actor);
+        Check(v.FieldInt(invite.row,4)==earlier+1,"The old invitation used a different word");
+        repeat.Verify(prior.vocabulary().WithSaveTables(v.DictionarySaveTable(),v.QuestionSaveTable()));
+        std::cout<<"Guest repeat actor "<<actor<<" subject "<<type<<" visit 7 word "<<invite.row
+                 <<" answer "<<answer<<" offered 0 alternative 1 restored 1"<<std::endl;
     }
 }
 
@@ -1290,7 +1339,8 @@ void GuestResponse(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
 }
 
 void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor,
-                      const std::filesystem::path& media,const gameplay::ColdRoomActor& body) {
+                      const std::filesystem::path& media,const gameplay::ColdRoomActor& body,
+                      const gameplay::RoomScriptVisits& trace) {
     CheckReceivedGuest(original,font,media,actor);
     GuestNotebookLimit(original,font,media,actor);
     GuestTotals lessons;
@@ -1330,7 +1380,7 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
                 if(!topic && !gender && !greeting && !answer && !retry) {
                     CheckGuestNotes(guest,body,font,actor);
                     CheckGuestRevisit(guest,font,actor);
-                    CheckGuestInvitations(guest,font,actor);
+                    CheckGuestInvitations(guest,font,actor,trace);
                     std::cout<<"Guest return actor "<<actor<<" row 601 visits 2 answers 9 flags 24 contacts 1"<<std::endl;
                     CheckGuestQuizzes(guest,font,actor);
                     CheckNameQuizzes(guest,body,font,actor);

@@ -3083,3 +3083,7 @@ The first pair shows both replies after loading day four. The second shows them 
 ## The sixth visit
 
 After an introduction and a second meeting, the same visitor completes quizzes on visits three, four and five. The automatic question list then grows from five to six options. For each of the five companions, try an activity, a destination and a meal. Match the dictionary spelling inside the question and both responses to the saved guest and question tables. Each of the six alternatives starts from the same five-visit state. No peer is involved.
+
+## The seventh visit
+
+Restore both tables after each sixth visit and submit the same invitation again. Check the actual branch that recognizes the earlier question, the skipped offer and the call that picks one of nineteen player traits. The same word's usage increases once. The old reply remains in slot two and the new question occupies slot three after another table restore. These are local guest visits.
