@@ -121,6 +121,31 @@ void CheckUsagiFeatures(const gameplay::RoomTalkState& base,const gameplay::Cold
     }
 }
 
+void CheckInuActionFilm(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                        const recovered::PackageView& font,ObservedProgram& seen) {
+    const EditorQuestion film{3,224,0x37c85,0x37e80,0x37f26,
+                              {"\x82\xdd\x82\xb3","\x82\xe4\x82\xe8"}};
+    for(unsigned written=0;written<=2;++written) {
+        TopicProbe visit;
+        Answers menus{2};
+        if(written) menus.insert(menus.end(),{8,4,2,5,5,2});
+        if(written==2) menus.insert(menus.end(),{2,5});
+        const auto saved=film.Run(base,actor,font,seen,written,menus,{},visit);
+        const auto& words=saved->talk.vocabulary();
+        Check(visit.messages.count(0x37e15)==unsigned(written>0),"Wrong transition to the film editor");
+        if(written) {
+            Check(words.FieldInt(163,7)==1 && words.FieldInt(163,8)==130 &&
+                  words.FieldInt(163,9)==265,"Missing action star");
+            film.Expect(visit,0x37da8,0,13);
+            film.Expect(visit,0x37dfe,0,13);
+        }
+        if(written==2) {
+            Check(words.FieldInt(164,7)==2048 && words.FieldInt(164,8)==2,"Missing film title");
+            film.Expect(visit,0x37ea8,1);
+        }
+    }
+}
+
 // An empty station list opens an editor. The next eligible appearance
 // uses the station in the shooting-location story without a second editor.
 void CheckInuStation(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

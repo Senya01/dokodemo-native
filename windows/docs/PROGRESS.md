@@ -2783,3 +2783,7 @@ The next shopping question accepts an item and then a destination. Cancelling ju
 ## What the player likes about their face
 
 The two lessons put opposite answers to the same trait questions on different body parts. Check both masks, the last spoken word and the two editors separately. Cancelling the second question leaves the traits of the first word intact.
+
+## The action star and the title
+
+Inu asks who starred in an action film and what it was called. Check both name substitutions against the name field, then the title against the spelling of a separate word. The test stops at each editor on independent visits before completing both.

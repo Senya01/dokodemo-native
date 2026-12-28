@@ -1389,6 +1389,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckKaeruPlaces(base,base_actor,font,seen);
         }
         if(species==3) {
+            CheckInuActionFilm(base,base_actor,font,seen);
             CheckInuReplies(base,base_actor,font,seen);
             CheckInuPlaces(base,base_actor,font,seen);
             CheckInuStation(base,base_actor,font,seen);
