@@ -14,6 +14,7 @@ class ActorCueTest {
     unsigned model_;
     std::vector<Clip> clips_;
     std::string hits_;
+    std::set<unsigned> moving_;
     unsigned events_ = 0, last_ = 0, between_ = 0, blended_ = 0, restarts_ = 0;
 
   public:
@@ -34,6 +35,8 @@ class ActorCueTest {
 
     void Step(ColdRoomActor& actor) {
         const auto& clip=clips_.at(actor.clip_);
+        if (!actor.command_ready() && actor.source_field50()==0)
+            moving_.insert(actor.clip_);
         const unsigned tick=actor.time_;
         const bool blend=actor.blend_elapsed_<actor.blend_ticks_;
         const bool restart=tick==clip.length && !actor.wait_clip_;
@@ -65,8 +68,14 @@ class ActorCueTest {
         if (used!=sounds.size()) throw std::runtime_error("Unexpected motion cue");
     }
 
-    void Report() const {
-        std::cout<<"Command cues "<<model_<<" events="<<events_<<" last="<<last_<<" off_grid="<<between_
+    void CheckGait(unsigned clip) {
+        if (moving_!=std::set<unsigned>{clip})
+            throw std::runtime_error("Wrong movement clip for mood");
+        moving_.clear();
+    }
+
+    void Report(const char* role) const {
+        std::cout<<"Command cues "<<role<<' '<<model_<<" events="<<events_<<" last="<<last_<<" off_grid="<<between_
                  <<" blend="<<blended_<<" restarts="<<restarts_<<" states="<<hits_<<'\n';
     }
 };

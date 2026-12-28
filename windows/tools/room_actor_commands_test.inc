@@ -27,6 +27,27 @@ char ExerciseCommand(ColdRoomActor& actor, unsigned original, unsigned& steps, A
     return 'R';
 }
 
+// SetMood is the same input as GAME21. The door path and the walk to
+// point 16 are ordinary commands. Do not select a DAK directly.
+void VerifyCueGaits(const std::filesystem::path& dir, unsigned model, const ColdRoomActor& initial) {
+    ActorCueTest gait(dir,model);
+    for (unsigned cmd:{157u,175u}) {
+        for (int mood:{0,1,2,3,4,5}) {
+            auto actor=initial;
+            actor.SetMood(mood);
+            const auto prior=actor.position();
+            unsigned steps=0;
+            Check(actor.Request(cmd),"Missing movement command");
+            Check(ExerciseCommand(actor,cmd,steps,gait)=='D' && actor.position()!=prior &&
+                  actor.source_field50()==1 && actor.command_ready(),"Movement did not retire");
+            // First eight source DAKs are walk 0..3, then run 0..3.
+            constexpr unsigned variant[]{0,1,2,3,3,2};
+            gait.CheckGait((cmd==157?0u:4u)+variant[mood]);
+        }
+    }
+    gait.Report("gait");
+}
+
 void VerifyAllCommands(const std::filesystem::path& dir) {
     for (unsigned model=0;model<6;++model) {
         ColdRoomActor initial;
@@ -53,7 +74,8 @@ void VerifyAllCommands(const std::filesystem::path& dir) {
             actor=initial;
         }
         Check(!actor.Request(1295),"Request outside the actor command table succeeded");
-        cues.Report();
+        cues.Report("base");
+        if (model<5) VerifyCueGaits(dir,model,initial);
         std::cout<<"Command run "<<model<<" steps="<<total<<" longest="<<longest<<" states="<<states<<'\n';
     }
 }

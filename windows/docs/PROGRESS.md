@@ -2375,3 +2375,9 @@ The native check covers 1,749 keys up to the final tick, plus four keys beyond t
 The command test checks the sounds emitted by each actor against a fresh read of its motion bank. It checks every update, including empty queues, holds, blends, loop restarts and the handoff to ASC39. The comparison uses the motion cursor before the update because the script can already be on a different clip when the caller resumes.
 
 Across 4,274 requests and 1,004,561 updates, the default starting conditions trigger 39,907 events at 1,688 of the 1,749 available positions. They include 460 events on a clip's last tick and four events on a key between frame boundaries. There are also four keys past the end of their clips. Repeated keys and identical sound IDs retain separate positions. This is coverage of the actor's requests before mixing.
+
+## Walk and run sounds across moods
+
+The five residents each walk to point 16 and run to the exit under all six mood values. Each route uses the regular actor request. The check follows the movement cursor, verifies the selected clip, compares each sound with its own timeline and waits for the standing pose at the destination.
+
+The 60 requests include mood 4 selecting variant 3 and mood 5 selecting variant 2. They emit 766 sound events at 80 positions. These add 42 distinct positions to the starting conditions, bringing observed actor requests to 1,730 of 1,749 playable keys.
