@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
-def run_case(test, root, *arguments, milestones=(), ending_actor=None):
+def run_case(test, root, *arguments, milestones=(), ending_actor=None, opening_actor=None):
     run = subprocess.run([test, root, *arguments], creationflags=subprocess.CREATE_NO_WINDOW,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
     traces = []
@@ -28,13 +28,15 @@ def run_case(test, root, *arguments, milestones=(), ending_actor=None):
         for marker in milestones:
             _, found, remaining = remaining.partition(marker)
             require(found, f"Missing or out-of-order ending milestone {marker!r}")
-        if ending_actor is not None:
+        if ending_actor is not None or opening_actor is not None:
+            require(ending_actor is None or opening_actor is None, "Overlapping room traces")
+            actor = opening_actor if ending_actor is None else ending_actor
             from test_room_text import original_questions, trace_masks
             data = root / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
-            _, code = original_questions(data, ending_actor)
-            print(trace_masks(ending_actor, code, traces, route=38), flush=True)
+            _, code = original_questions(data, actor)
+            print(trace_masks(actor, code, traces, route=39 if ending_actor is None else 38), flush=True)
         else:
-            require(not traces, "Unexpected ending trace")
+            require(not traces, "Unexpected stay trace")
     return run.returncode
 
 

@@ -2392,7 +2392,7 @@ int main(int argc, char **argv) try {
         Require(actor>=1 && actor<=std::size(companion_stay::scenes),"Invalid companion for an earned stay");
         if (argc==4) return CheckEarnedContinue(argv[1],actor);
         const auto day=unsigned(std::stoul(argv[4]));
-        if (day==1) return companion_stay::Play(argv[1],actor,day);
+        if (day==1) return companion_stay::Play(argv[1],actor,day,false,true);
         if (day>=13) return CheckEarnedChapter(argv[1],day,actor);
         return CheckEarnedStayDay(argv[1],day,actor);
     }
@@ -2401,7 +2401,7 @@ int main(int argc, char **argv) try {
     if(argc==4 && std::string_view(argv[2])=="--earned-stay-day") {
         const auto day=unsigned(std::stoul(argv[3]));
         if(day==1) {
-            SaveLinkedFirstDay(argv[1]);
+            SaveLinkedFirstDay(argv[1],3,0,true);
             return 0;
         }
         if(day>=13) return CheckEarnedChapter(argv[1],day);

@@ -94,7 +94,7 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     if catalog:
         expected = (22, 23, 24)
     if route is not None:
-        if revisit or catalog or conditions or not 25 <= route < 39:
+        if revisit or catalog or conditions or not 25 <= route < 40:
             raise ValueError("Invalid route program trace")
         expected = (route,)
     if len(traces) != len(expected):

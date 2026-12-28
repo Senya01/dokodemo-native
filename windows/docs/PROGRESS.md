@@ -2115,3 +2115,7 @@ The reader matches each dispatch, comparison and switch selection to that reside
 ## The scene before departure and the return after an extension
 
 The day 13 tests verify the saved event flag and reload the slot to check that the scene stays finished. The extension tests save the decision and start a different room from the new slot. Each room reports its own command count. If either episode is missing, the map declines the ending evidence for that resident.
+
+## The first room after adoption
+
+The **First day** filter follows the resident from the completed title profile through the first contact, inventory and diary, ending with the first independent activity and its scheduled pause. It records only commands after the profile loads. The observer copies the dispatches before the first System save. The map also checks that the save transfers into day two and the same test completes the 24 days and cold return. An introductory check by itself earns no public progress.

@@ -110,7 +110,8 @@ void AdoptCompanion(BootToDisplay& boot, unsigned actor, bool replace_departed) 
 }
 }
 
-void VerifyStartupRoom(BootToDisplay& boot, unsigned actor, bool replace_departed) {
+void VerifyStartupRoom(BootToDisplay& boot, unsigned actor, bool replace_departed,
+                       std::shared_ptr<const RoomScriptVisits>* greeting) {
     // Keep the room in the midday period while advancing the test's frames.
     // The startup worker still used the Windows clock to initialize the session.
     auto calendar = boot.Calendar();
@@ -118,6 +119,7 @@ void VerifyStartupRoom(BootToDisplay& boot, unsigned actor, bool replace_departe
     calendar[3] = 12;
     boot.SetUpdateCalendar(calendar);
     AdoptCompanion(boot,actor,replace_departed);
+    if(greeting) *greeting=boot.TraceCurrentScript(actor);
     std::vector<unsigned> questions;
     unsigned shown_pc=0;
 

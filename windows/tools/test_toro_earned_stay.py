@@ -42,7 +42,8 @@ def _advance(test, fresh, actor, milestones):
         else:
             args = ("--earned-stay-continue",) if revisit else ("--earned-stay-day", str(day))
         markers = milestones(actor, day, revisit) if milestones else ()
-        require(run_case(test, install, *args, milestones=markers) == 0, f"Failed during {stage} {day}")
+        result = run_case(test, install, *args, milestones=markers, opening_actor=actor if number == 1 else None)
+        require(result == 0, f"Failed during {stage} {day}")
         if source:
             require(snapshot(source) == data, "An isolated process wrote to an earlier installation")
         current = snapshot(slot)

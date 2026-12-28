@@ -8,7 +8,7 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from native_verification import (
-    MEDIA_INPUTS, ROOT, check_plan, digest, load_json, parts, plan_stamp, plan_tests,
+    MEDIA_INPUTS, ROOT, ROUTE_PROFILES, check_plan, digest, load_json, parts, plan_stamp, plan_tests,
     requirement_states, source_stamp, validate_record, verification,
 )
 from record_native_run import command_links, folder_stamp, measurements, read_logs
@@ -1208,7 +1208,7 @@ class JournalTests(unittest.TestCase):
         right = line(4, 1)
         for record in (left, right, left):
             self.assertEqual(trace_members([record], "Toro", 0, 1, 5, decisions=profile), 31)
-        cells = join_procedures([3075, 1026], 5, 31, 0, 0, 0, [0, 0], [0]*5, profile)
+        cells = join_procedures([3075, 1026], 5, 31, 0, 0, 0, [0, 0], [0]*len(ROUTE_PROFILES), profile)
         self.assertEqual(cells["switches"], ["011", "1"+"0"*34+"1"])
         self.assertEqual(cells["decisions"], ["1", ""])
         self.assertEqual(profile.switches.procedures([1029]), ["011.1"+"0"*34+"1"])
@@ -1264,7 +1264,7 @@ class JournalTests(unittest.TestCase):
         for observed in (first, other, other):
             trace_members([observed], "Toro", 0, 1, 4, decisions=decisions)
         self.assertEqual(list(decisions.edges), [3, 2])
-        result = join_procedures([3076], 4, 15, 11, 0, 0, [0], [0]*5, decisions)
+        result = join_procedures([3076], 4, 15, 11, 0, 0, [0], [0]*len(ROUTE_PROFILES), decisions)
         self.assertEqual(result["decisions"], ["32"])
         self.assertEqual(len(result["procedures"]), 9)
         self.assertEqual(procedure_states(result["procedures"], 9), "A")
@@ -1341,7 +1341,7 @@ class JournalTests(unittest.TestCase):
                 ((0, 0x30), (2, -1), (6, 0x31), (7, 0x30), (12, 0x31))]
         logs, results = {}, {}
         cases = list(route_tests("toro"))
-        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38])
+        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39])
         for group, name, profile, programs, script in cases:
             # One shared instruction, plus different replies on two visits.
             tail = {25: "00000631", 27: "00000730", 31: "00000c31"}.get(profile, "")
@@ -1358,16 +1358,16 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 trace_members([line], "Toro", 0, profile, 4)
         masks = route_map(results, logs, "Toro", 0, 4, 3)
-        self.assertEqual(masks, [3, 5, 1, 9, 1])
+        self.assertEqual(masks, [3, 5, 1, 9, 1, 1])
         self.assertEqual(sum(run["observations"]["additional_commands"] for run in results.values()), 2)
         self.assertEqual(results["game-toro-trip-series"]["observations"]["additional_commands"], 1)
         self.assertEqual(results["game-toro-guest-topics"]["observations"]["additional_commands"], 0)
         packed = join_procedures([3074, 1026], 4, 3, 0, 0, 4, [0, 2], masks)
-        self.assertEqual(int(packed[:9], 16) >> 28, 31)
+        self.assertEqual(int(packed[:9], 16) >> 28, 63)
         self.assertEqual(int(packed[9:], 16) >> 28, 10)
         self.assertEqual((int(packed[9:], 16) >> 26) & 3, 2)
         self.assertEqual(procedure_states(packed, 9), "AA")
-        for broken in (masks[:-1], [3, 21, 1, 9, 1], [3, 5, 1, -1, 1], [3, 5, 1, 9, 16]):
+        for broken in (masks[:-1], [3, 21, 1, 9, 1, 1], [3, 5, 1, -1, 1, 1], [3, 5, 1, 9, 1, 16]):
             with self.assertRaises(ValueError):
                 join_procedures([3074, 1026], 4, 3, 0, 0, 4, [0, 2], broken)
         with self.assertRaises(ValueError):
@@ -1375,6 +1375,16 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             procedure_states(packed[:-1], 9)
         from native_verification import route_observations
+        opening = "game-toro-earned-stay"
+        self.assertEqual(results[opening]["programs"], ["post-profile-tests.exe"])
+        self.assertEqual(results[opening]["scripts"], ["test_toro_earned_stay.py"])
+        self.assertEqual(results[opening]["observations"]["route_profile"], 39)
+        early = {name: result for name, result in results.items() if name != opening}
+        self.assertEqual(len(list(route_observations(early, "toro", openings=False))), 13)
+        with self.assertRaises(ValueError):
+            route_map(early, logs, "Toro", 0, 4, 3)
+        with self.assertRaises(ValueError):
+            route_map(results, {**logs, opening: logs["game-toro-ending"]}, "Toro", 0, 4, 3)
         ending = "game-toro-ending"
         self.assertEqual(results[ending]["programs"], ["post-profile-tests.exe"])
         self.assertEqual(results[ending]["scripts"], ["test_toro_ending.py"])
@@ -1765,10 +1775,13 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
         lines = []
         for day in range(1, 25):
             lines.append(f"Stay start {day} day {day} files {0 if day == 1 else 6}")
-            if day == 1 and actor:
-                lines.extend((f"verified_profile actor={actor} at_frame=1000",
+            if day == 1:
+                tag = f"verified_profile actor={actor}" if actor else "verified_toro_profile"
+                lines.extend((f"{tag} at_frame=1000",
                               "verified_first_room_activity serial=1 asc=370 pause=42 at_frame=2400",
-                              f"Linked stay adopted actor {actor} introduction 1 gift 1 diary 1 saves 1",
+                              f"Opening commands actor {actor} 234"))
+            if day == 1 and actor:
+                lines.extend((f"Linked stay adopted actor {actor} introduction 1 gift 1 diary 1 saves 1",
                               f"Companion stay actor {actor} day 1 active 1 save system gift 1 diary 1"))
             elif day == 1:
                 lines.append("Linked stay adopted Toro, finished the introduction and saved day 1 through System")
@@ -1838,6 +1851,19 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             for other in (0, 1 if actor == 4 else actor + 1):
                 with self.assertRaises(ValueError):
                     measurements(name, self.earned_stay_log(other))
+
+    def test_earned_stay_requires_commands_in_the_opening_room(self):
+        for actor, key in enumerate(("toro", "robo", "usagi", "inu", "kaeru")):
+            name = f"game-{key}-earned-stay"
+            log = self.earned_stay_log(actor)
+            self.assertEqual(measurements(name, log)["opening_dispatches"], 234)
+            line = f"Opening commands actor {actor} 234"
+            for bad in ("", line + "\n" + line, line.replace("234", "0"),
+                        f"Opening commands actor {(actor+1)%5} 234"):
+                with self.subTest(actor=key, bad=bad), self.assertRaises(ValueError):
+                    measurements(name, log.replace(line, bad))
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace("at_frame=2400", "at_frame=999", 1))
 
     def test_earned_stay_needs_each_transfer_and_both_late_days(self):
         name = "game-toro-earned-stay"

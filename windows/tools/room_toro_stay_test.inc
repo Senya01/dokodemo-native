@@ -1,7 +1,8 @@
 #include "room_session_controls.inc"
 #include "room_sender_camera_test.inc"
 
-void SaveLinkedFirstDay(const std::filesystem::path& install, std::uint8_t day=3, unsigned actor=0) {
+void SaveLinkedFirstDay(const std::filesystem::path& install, std::uint8_t day=3, unsigned actor=0,
+                        bool report_opening=false) {
     using namespace dokodemo::gameplay;
     const auto slot=install/"savedata"/"UCJS10002000";
     Require(!std::filesystem::exists(slot.parent_path()),"A new stay requires an empty installation");
@@ -10,7 +11,17 @@ void SaveLinkedFirstDay(const std::filesystem::path& install, std::uint8_t day=3
     Require(boot->Initialize() && boot->InitializeClock(date,168) &&
             boot->MountDataArchive(install/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP") && boot->PrepareTitle(),
             "Could not start a new stay");
-    VerifyStartupRoom(*boot,actor);
+    std::shared_ptr<const RoomScriptVisits> greeting;
+    VerifyStartupRoom(*boot,actor,false,report_opening?&greeting:nullptr);
+    // Keep only commands through the pause after the first room activity.
+    // The following System save can trigger additional script dispatches.
+    if(report_opening) {
+        Require(greeting && !greeting->program.empty(),"Missing introduction trace");
+        ending_program::ObservedProgram seen;
+        ending_program::RecordProgram(seen,*greeting);
+        std::cout<<"Opening commands actor "<<actor<<' '<<greeting->program.size()<<'\n';
+        ending_program::roster_sweep::WriteCommands(seen,actor,ending_program::roster_sweep::Profile::opening);
+    }
     unsigned saves=0;
     const auto step=[&](unsigned buttons=0) {
         if (!boot->AdvanceTitle(buttons))

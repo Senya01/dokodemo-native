@@ -1765,8 +1765,9 @@ def earned_stay_measurements(output, actor=0):
     labels = (*stages, "Stay ", "Earned ", "Linked stay ", "Staff ", "Extended ", "Endcard ",
               "Live save actor ", "After Continue ", "Continue opened ", "GAME75 ", "Event 5 ",
               "System save bit ", "event 1, day ", "Companion ", "Selection ", "Rejected ")
+    labels += ("verified_profile ", "verified_toro_profile ", "verified_first_room_activity ", "Opening commands")
     if actor:
-        labels += ("Farewell choices ", "verified_profile ", "verified_first_room_activity ")
+        labels += ("Farewell choices ",)
     rows = iter(line for line in output.splitlines() if line.startswith(labels))
     visit, farewell, reunion, penultimate, final = (
         (4, 7, 4, 4, 8), (5, 2, 2, 2, 1), (12, 1, 6, 6, 2), (5, 1, 1, 3, 5), (2, 0, 2, 5, 1)
@@ -1802,11 +1803,13 @@ def earned_stay_measurements(output, actor=0):
     for day in range(1, 25):
         take(f"Stay start {day} day {day} files {0 if day == 1 else 6}")
         if day == 1:
+            tag = f"verified_profile actor={actor}" if actor else "verified_toro_profile"
+            profile = take(rf"{tag} at_frame=([1-9]\d*)")
+            activity = take(r"verified_first_room_activity serial=1 asc=[1-9]\d* pause=(?:[3-5]\d|60) "
+                            r"at_frame=([1-9]\d*)")
+            require(int(activity[1]) > int(profile[1]), "Activity preceded the profile")
+            opening = int(take(rf"Opening commands actor {actor} ([1-9]\d*)")[1])
             if actor:
-                profile = take(rf"verified_profile actor={actor} at_frame=([1-9]\d*)")
-                activity = take(r"verified_first_room_activity serial=1 asc=[1-9]\d* pause=(?:[3-5]\d|60) "
-                                r"at_frame=([1-9]\d*)")
-                require(int(activity[1]) > int(profile[1]), "Activity preceded the profile")
                 take(f"Linked stay adopted actor {actor} introduction 1 gift 1 diary 1 saves 1")
                 take(f"Companion stay actor {actor} day 1 active 1 save system gift 1 diary 1")
             else:
@@ -1863,7 +1866,7 @@ def earned_stay_measurements(output, actor=0):
     return {"days": 24, "processes": 25, "slot_transfers": 24, "slot_files": 144,
             "lessons": words, "lesson_days": 11, "lesson_day_frames": frames, "contacts": 435,
             "diary_pages": 6, "extension_days": 10, "credits": 2, "illustrations": 1,
-            "cold_revisits": 1, "retained_words": words}
+            "cold_revisits": 1, "retained_words": words, "opening_dispatches": opening}
 
 
 def ending_measurements(name, output):

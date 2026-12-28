@@ -128,14 +128,14 @@ Keepsakes CheckSlot(const fs::path& slot,unsigned actor,unsigned day,bool depart
     return {adopted,first->text,EncodeKscSaveGraph(owners.inventory.children.at(0))};
 }
 
-int Play(const fs::path& install,unsigned actor,unsigned day,bool revisit=false) {
+int Play(const fs::path& install,unsigned actor,unsigned day,bool revisit=false,bool report_opening=false) {
     Require(actor>=1 && actor<=std::size(scenes) && day>=1 && day<=14 && (!revisit || day==14),
             "Expected a companion numbered 1 to 4 and a day from 1 to 14");
     const auto slot=install/"savedata"/"UCJS10002000";
     std::optional<Keepsakes> before;
     if (day>1) before=CheckSlot(slot,actor,revisit?day:day-1);
     if (day==1) {
-        SaveLinkedFirstDay(install,first_date,actor);
+        SaveLinkedFirstDay(install,first_date,actor,report_opening);
     } else if (day<=12) {
         AdvanceLinkedStayDays(install,int(day)-1,int(day));
     } else if (day==13) {
