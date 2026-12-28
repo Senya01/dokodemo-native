@@ -3119,3 +3119,7 @@ Each actor now has four pairs of local relationship decisions in the code map. E
 ## Two missing words for roof souvenirs
 
 Start on the roof with an opening gift and no words for the two souvenir groups. Teach a place and a person, either in one contact or by cancelling the second editor and finishing on the next contact. Check the intervening message, the menus, the two word matches and the unchanged bag across each dictionary restore. A subsequent gift contact can deliver item 112 with the place in its name and description or item 115 with the person in its description. Both choices reach the ordinary home transfer and inventory. The component selects the later contacts directly and does not measure their scheduling interval.
+
+## Counting gift lessons and deliveries
+
+The Toro gift test now has 23 script contacts. Six handle the lessons and four later contacts deliver the resulting items. Check each editor, restored word count, answer, intervening prompt and service list in order. The original cases, including cancelling without teaching either word, remain separate. The two cold inventory visits still come from the independent session test. Historical runs keep their original counts.

@@ -4212,6 +4212,21 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                       "Souvenir discard slot 169 item 117 declined 1 action 16 kept 169",
                       "Discard gift draw 70 answer 2 editors 0 choices 2 linked 0 returns 1 item -1 "
                       "services 6,12,22,23,27,36,37,41,44,45,73"))
+        lessons = []
+        for first in (1, 2):
+            for answer in (1, 2):
+                if first == 1:
+                    lessons.extend(("Souvenir lesson first 1 previous 0 editors 2 prompts 2 bridge 1 choices 4 "
+                                    "words 1 restored 1 scene 12 services 21,22,36",
+                                    "Souvenir lesson first 1 previous 1 editors 1 prompts 1 bridge 0 choices 5 "
+                                    "words 2 restored 1 scene 12 services 21,22,36"))
+                else:
+                    lessons.append("Souvenir lesson first 2 previous 0 editors 2 prompts 2 bridge 1 choices 8 "
+                                   "words 2 restored 1 scene 12 services 21,22,36")
+                item, word = (112, 163) if answer == 1 else (115, 164)
+                lessons.append(f"Souvenir follow-up first {first} answer {answer} item {item} word {word} "
+                               "editors 0 returns 1 services 6,12,22,23,27,36,37,41,44,45,73")
+        lines.extend(lessons)
         start = "Input outing count 19 clock 420 interval 5 places 4096"
         lines.extend([start, "Away scene 12",
                       "Contact 3 topic 12c61 last 7d5fa messages 4 answers 1 editors 1 completed 1 frame 3000",
@@ -4242,13 +4257,31 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         self.assertEqual(measurements(name, log)["cold_visits"], 2)
         seen = measurements(name, log)
         self.assertEqual([seen["gift_game_" + str(service)] for service in (12, 22, 27, 36, 37, 41, 44, 45, 73)],
-                         [11, 13, 11, 12, 11, 11, 11, 11, 11])
+                         [15, 23, 15, 22, 15, 15, 15, 15, 15])
         from native_verification import repeated_destination
         self.assertTrue(repeated_destination({name: {"state": "passed", "observations": seen}}))
-        self.assertEqual((seen["repeated_place"], seen["gift_game_21"], seen["script_cases"]), (1, 1, 13))
+        self.assertEqual((seen["repeated_place"], seen["gift_game_21"], seen["script_cases"]), (1, 7, 23))
         from native_verification import gift_capacity
         combined = gift_capacity({name: {"state": "passed", "observations": seen}})
         self.assertEqual(combined["Toro"]["bag_limit_retained"], 169)
+        self.assertEqual([seen["roof_lesson_" + field] for field in
+                          ("rounds", "prompts", "resumes", "bridges", "112", "115")], [6, 10, 2, 4, 2, 2])
+        for before, after in (("first 1", "first 2"), ("previous 0", "previous 1"), ("prompts 1", "prompts 2"),
+                              ("bridge 1", "bridge 0"), ("choices 4", "choices 5"), ("words 2", "words 1"),
+                              ("restored 1", "restored 0"), ("item 115", "item 112"), ("word 163", "word 164"),
+                              ("editors 0", "editors 1"), ("returns 1", "returns 0"), ("21,22,36", "22,36")):
+            original = "\n".join(lessons)
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(original, original.replace(before, after, 1)))
+        for i in range(len(lessons)):
+            altered = lessons[:i] + lessons[i+1:]
+            for rows in (altered, [*altered, lessons[i], lessons[i]]):
+                with self.assertRaises(ValueError):
+                    measurements(name, log.replace("\n".join(lessons), "\n".join(rows)))
+        for key in (k for k in seen if k.startswith("roof_lesson_")):
+            for value in (True, seen[key]+1, 0):
+                with self.assertRaises(ValueError):
+                    gift_capacity({name: {"state": "passed", "observations": {**seen, key: value}}})
         for key in ("repeated_place", "gift_game_21", "gift_game_22", "gift_game_36", "gift_game_37", "script_cases"):
             for value in (True, seen[key]+1, 0):
                 with self.assertRaises(ValueError):

@@ -703,7 +703,7 @@ def program_summary(tests, maps):
                             f"Incomplete conversation replies for {actor}")
                 if profile == 41:
                     if "bag_limit_slot" in obs:
-                        cases = 13 if name == "toro" else 9
+                        cases, _, _ = gift_trial_counts(name, obs, current=False)
                     else:
                         cases = 10 if name == "toro" else 6
                     require(obs.get("script_cases") == cases
@@ -1204,6 +1204,21 @@ def guest_responses(tests, *, current=True):
     return result
 
 
+def gift_trial_counts(name, obs, *, current=True):
+    """Return contact scripts, inventory transfers and word events in the gift test."""
+    fields = {k: v for k, v in obs.items() if k.startswith("roof_lesson_")}
+    if name != "toro":
+        require(not fields, f"Unexpected roof lessons for {name}")
+        return 9, 8, 0
+    if not fields and not current:
+        return 13, 11, 1
+    require(fields == {"roof_lesson_rounds": 6, "roof_lesson_prompts": 10, "roof_lesson_resumes": 2,
+                       "roof_lesson_bridges": 4, "roof_lesson_112": 2, "roof_lesson_115": 2}
+            and all(type(n) is int for n in fields.values()),
+            "Invalid word lessons or follow-up souvenirs on the roof")
+    return 23, 15, 7
+
+
 def gift_capacity(tests, *, current=True):
     """Distinguish a bag that starts full from one filled by this visit."""
     from native_code_inventory import ACTORS
@@ -1224,13 +1239,12 @@ def gift_capacity(tests, *, current=True):
                            "bag_limit_declines": 1, "bag_limit_discard": removed[actor]}
                 and all(type(n) is int for n in fields.values()),
                 f"Invalid full bag or final vacancy for {actor}")
-        visits = 11 if actor == "Toro" else 8
-        cases = 13 if actor == "Toro" else 9
+        cases, visits, words = gift_trial_counts(actor.lower(), obs, current=current)
         expected = {"script_cases": cases, "gift_game_22": cases, "gift_game_36": cases - 1}
         for service in (6, 23, 27, 37, 41, 44, 45, 73):
             expected[f"gift_game_{service}"] = visits
         if actor == "Toro":
-            expected.update(gift_game_12=visits, gift_game_21=1, repeated_place=1)
+            expected.update(gift_game_12=visits, gift_game_21=words, repeated_place=1)
         actual = {k: v for k, v in obs.items()
                   if k.startswith("gift_game_") or k in ("script_cases", "repeated_place")}
         require(actual == expected and all(type(n) is int for n in actual.values()),
@@ -1248,8 +1262,9 @@ def repeated_destination(tests, *, current=True):
     if not current and "repeated_place" not in obs and "gift_game_21" not in obs:
         require(obs.get("script_cases") == 10, "Invalid historical gift trial count")
         return False
-    required = {"script_cases": 13, "repeated_place": 1, "gift_game_21": 1,
-                "gift_game_22": 13, "gift_game_36": 12, "gift_game_37": 11}
+    cases, visits, words = gift_trial_counts("toro", obs, current=current)
+    required = {"script_cases": cases, "repeated_place": 1, "gift_game_21": words,
+                "gift_game_22": cases, "gift_game_36": cases - 1, "gift_game_37": visits}
     require(all(type(obs.get(k)) is int and obs[k] == n for k, n in required.items()),
             "Invalid repeated-place trial or gift dispatch counts")
     return True

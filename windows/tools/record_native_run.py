@@ -773,7 +773,7 @@ def gift_measurements(name, output):
     )[actor]
     who = actors[actor].title()
     prefixes = ("Room effects ", "Gift draw ", "Repeated place gift draw ", "Gift capacity actor ",
-                "Last slot gift draw ", "Souvenir discard ", "Discard gift draw ",
+                "Last slot gift draw ", "Souvenir discard ", "Discard gift draw ", "Souvenir lesson ", "Souvenir follow-up ",
                 "Input outing count ", "Away scene ",
                 "Learned ", "Contact 3 topic ", "After answer ", "Opened slot ",
                 "DOKODEMO_NULL_PCM", "Audio delivery ", "Roof ", "Trip ", "After reward ", "Bag ",
@@ -836,6 +836,31 @@ def gift_measurements(name, output):
     take("Discard gift draw 70 answer 2 editors 0 choices 2 linked 0 returns 1 "
          f"item -1 services {expected}")
     record_services(expected)
+    lesson_cases = 0
+    if not actor:
+        prompts = resumes = bridges = rounds = 0
+        for first in (1, 2):
+            for answer, item in ((1, 112), (2, 115)):
+                for previous in range(0, 2, first):
+                    total = first + previous
+                    choices = 5 if previous else (4 if first == 1 else 8)
+                    take(f"Souvenir lesson first {first} previous {previous} editors {2-previous} "
+                         f"prompts {2-previous} bridge {1-previous} choices {choices} words {total} "
+                         "restored 1 scene 12 services 21,22,36")
+                    record_services("21,22,36")
+                    prompts += 2 - previous
+                    resumes += previous
+                    bridges += 1 - previous
+                    rounds += 1
+                take(f"Souvenir follow-up first {first} answer {answer} item {item} "
+                     f"word {162+answer} editors 0 returns 1 services {expected}")
+                record_services(expected)
+                key = f"roof_lesson_{item}"
+                dispatch[key] = dispatch.get(key, 0) + 1
+                lesson_cases += 1
+        dispatch.update(roof_lesson_rounds=rounds, roof_lesson_prompts=prompts,
+                        roof_lesson_resumes=resumes, roof_lesson_bridges=bridges)
+        lesson_cases += rounds
     dispatch.update(bag_limit_refused=170, bag_limit_retained=169, bag_limit_slot=169,
                     bag_limit_warnings=1, bag_limit_declines=1, bag_limit_discard=unit[1])
     # The script test requests the first eligible item. In the actual room,
@@ -903,7 +928,7 @@ def gift_measurements(name, output):
                 trips += 1
     take(f"{who} outing gift completed both answers, two cold inventory visits and one declined lesson")
     require(next(lines, None) is None, "Duplicate outing observations")
-    return {**dispatch, "script_cases": len(cases) + 2 + int(actor == 0),
+    return {**dispatch, "script_cases": len(cases) + 2 + int(actor == 0) + lesson_cases,
             "linked_paths": sum(bool(c[4]) for c in cases),
             "cancelled_lessons": 1, "deliveries": 2, "visitor_commands": 18, "speaker_panels": 12,
             "two_note_frames": 50416, "second_note_tail": 1192, "delivery_events": 2,
