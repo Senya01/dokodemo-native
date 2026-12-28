@@ -2635,3 +2635,7 @@ Kaeru asks for the date, describes the start, middle or end of the month and adv
 ## Inu estimates a finish time
 
 Both answers must show the room clock. Exercise all four duration draws at each hour and check the finish time in the actual line. Of 192 conversations, 36 cross midnight, including a finish exactly at midnight.
+
+## The two hours when a snack topic is declined
+
+At 03:00 and 15:00, Toro and Kaeru decline the topic. Trace the first return, the next draw and the replacement's return to the dispatcher. At the other 22 hours, check the hour in both lines and all four combinations of clock and snack answers for each speaker.
