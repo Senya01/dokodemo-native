@@ -98,6 +98,29 @@ void CheckToroShoppingTrip(const gameplay::RoomTalkState& base,const gameplay::C
     }
 }
 
+void CheckUsagiFeatures(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                        const recovered::PackageView& font,ObservedProgram& seen) {
+    // A liked feature and a disliked one answer the same two trait questions.
+    const EditorQuestion face{2,169,0x3c39c,0x3c504,0x3c5b2,
+                              {"\x82\xcd\x82\xc8","\x82\xad\x82\xbf"}};
+    for(unsigned written=0;written<=2;++written) {
+        TopicProbe visit;
+        Answers menus{3};
+        if(written) menus.insert(menus.end(),{2,2});
+        if(written==2) menus.push_back(2);
+        const auto saved=face.Run(base,actor,font,seen,written,menus,{},visit);
+        Check(visit.messages.count(0x3c3d3) && visit.messages.count(0x3c488)==unsigned(written>0),
+              "Missing face question or continued after cancellation");
+        const auto& words=saved->talk.vocabulary();
+        for(unsigned i=0;i<written;++i) {
+            Check(words.FieldInt(163+i,7)==65536 && words.FieldInt(163+i,8)==0 &&
+                  words.FieldInt(163+i,14)==(i?0:192) && words.FieldInt(163+i,15)==192,
+                  "Usagi mixed up the liked and disliked features");
+        }
+        if(written) face.Expect(visit,0x7dc7,written-1);
+    }
+}
+
 // An empty station list opens an editor. The next eligible appearance
 // uses the station in the shooting-location story without a second editor.
 void CheckInuStation(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

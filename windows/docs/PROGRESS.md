@@ -2779,3 +2779,7 @@ When the player has not bought anything recently, Toro can ask what they plan to
 ## Where to buy it
 
 The next shopping question accepts an item and then a destination. Cancelling just the second editor keeps the item. Finishing both leaves two different words. The test checks the rows and spelling used when Toro mentions the place and then the purchase.
+
+## What the player likes about their face
+
+The two lessons put opposite answers to the same trait questions on different body parts. Check both masks, the last spoken word and the two editors separately. Cancelling the second question leaves the traits of the first word intact.
