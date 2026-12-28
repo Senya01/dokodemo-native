@@ -12,7 +12,7 @@ from ksc_format import parse_code, parse_header
 from package_room_teaching_category import (category_entries, guest_lesson_credit, location_lesson_entries,
                                             prompted_lesson_entries)
 from package_room_common_topic import (GIFT_SOURCES, collect_named_contacts, gift_entries, introduction_wait, named_contact_labels,
-                                       place_visit_entries, robo_hour_callbacks, script_text_fallback,
+                                       outing_prompts, place_visit_entries, robo_hour_callbacks, script_text_fallback,
                                        room_invitation, room_sleep_check, rumor_callbacks, table,
                                        visitor_question_lists, visitor_replies)
 
@@ -505,7 +505,8 @@ def project_robo_intro(bits, boot):
     meetings, meeting_labels, endings = exchange_entries(bits,h,"ROBO")
     contact_phrases.update(endings)
     blocks = robo_room_blocks(bits, instructions)
-    blocks.update(named_room_blocks(bits,instructions,contacts | meetings))
+    prompts, _ = outing_prompts(bits, "ROBO", instructions)
+    blocks.update(named_room_blocks(bits,instructions,contacts | meetings | set(prompts)))
     offsets = {ref["target"] for op in contact_rows(instructions,blocks)
                for ref in op["references"] if ref["kind"]=="pool"}
     offsets.update(offset for _, _, offset in diary_entries)
@@ -554,7 +555,9 @@ def project_named_intro(bits, boot, species):
     contacts, _, contact_phrases = collect_named_contacts(bits,species,instructions)
     meetings, meeting_labels, endings = exchange_entries(bits,h,species)
     contact_phrases.update(endings)
-    blocks = named_room_blocks(bits, instructions, set(named_actor_entries(species, instructions, bits)) | contacts | meetings)
+    prompts, _ = outing_prompts(bits, species, instructions)
+    entries = set(named_actor_entries(species, instructions, bits)) | contacts | meetings | set(prompts)
+    blocks = named_room_blocks(bits, instructions, entries)
     selected = contact_rows(instructions,blocks)
     selected_pc = {row["code_offset"] for row in selected}
     offsets = {ref["target"] for row in selected

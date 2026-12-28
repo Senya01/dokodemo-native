@@ -1467,13 +1467,16 @@ bool RoomTalkState::BeginNamedOuting(unsigned period,bool returning,recovered::R
         offered|=bit;
         if(named_outing_options_.size()==3) break;
     }
-    named_outing_stage_=named_outing_options_.empty()?NamedOutingStage::finish:NamedOutingStage::menu;
-    NamedOutingSpeech(named_outing_options_.empty()?0:1);
+    named_outing_stage_=NamedOutingStage::prompt;
     return true;
 }
 
 void RoomTalkState::RunTravelScript(unsigned entry,unsigned end,std::vector<Value> args,NamedOutingStage next) {
-    Require(!travel_caller_ && outing_snapshot_ && HasCodeAt(entry),"Incomplete travel script");
+    const bool prompt=named_outing_stage_==NamedOutingStage::prompt;
+    Require(!travel_caller_ && HasCodeAt(entry) && (prompt ?
+            !outing_snapshot_ && !outing_current_scene_ && args.empty() &&
+            next==(named_outing_options_.empty()?NamedOutingStage::finish:NamedOutingStage::menu)
+            : bool(outing_snapshot_)),"Incomplete travel script");
     travel_caller_=TravelCaller{callers_.size()+1,stack_.size(),excursion_,end,next};
     named_outing_stage_=NamedOutingStage::inactive;
     excursion_=true;
@@ -1489,6 +1492,31 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
         return label;
     };
     switch(named_outing_stage_) {
+    case NamedOutingStage::prompt: {
+        // NOU indexes the last MSG in the refusal and the first MSG before
+        // SELECT. Run their owning procedures, including waits and motions.
+        const bool empty=named_outing_options_.empty();
+        const auto next=empty?NamedOutingStage::finish:NamedOutingStage::menu;
+        const auto& line=named_outing_messages_[empty?0:1];
+        Require(!ActiveModule(),"Outing prompt belongs to the resident script");
+        const bool scripted=HasCodeAt(named_outing_messages_[0].site);
+        Require(scripted==HasCodeAt(named_outing_messages_[1].site),"Incomplete outing prompts");
+        if(!scripted) {
+            // Previous packs contain just the two lines.
+            named_outing_stage_=next;
+            NamedOutingSpeech(empty?0:1);
+            return;
+        }
+        const auto& [entry,body]=*std::prev(code_.upper_bound(line.site));
+        const auto offset=line.site-entry;
+        Require(body.size()>=3 && body[0]==0x30 && body[1]==0 && body.back()==0x31 &&
+                offset+line.pattern.size()+2<body.size() && body[offset]==0x48 &&
+                body[offset+line.pattern.size()+1]==0 &&
+                line.pattern.compare(0,std::string::npos,reinterpret_cast<const char*>(body.data()+offset+1),
+                                     line.pattern.size())==0,"Invalid outing prompt owner");
+        RunTravelScript(entry,entry+unsigned(body.size())-1,{},next);
+        return;
+    }
     case NamedOutingStage::menu:
         answer_options_.clear();
         for(const auto id:named_outing_options_) answer_options_.push_back(option(id));

@@ -931,6 +931,34 @@ def room_outing_media(root, boot):
     return files
 
 
+def outing_prompts(bits, species, instructions):
+    # The empty-list and destination prompts are adjacent procedures. The
+    # latter runs before SELECT. Both issue motion requests to actor zero.
+    departure = next(spec[4] for spec in OUTING_ACTORS[1:] if spec[0] == species)
+    script = bits[28:parse_header(bits).pool_start]
+    def target(offset):
+        pc = departure + offset
+        require(script[pc] == 0x21, "Unknown outing prompt call")
+        return int.from_bytes(script[pc+1:pc+4], "little")
+
+    empty, offered = target(0x29), target(0x3a)
+    require(0 < empty < offered < departure and script[offered-1] == 0x31 and
+            script[empty:empty+2] == script[offered:offered+2] == b"\x30\x00",
+            "Changed outing prompts")
+    actions = []
+    for row in instructions:
+        pc = row["code_offset"]
+        if pc < empty:
+            continue
+        if pc > offered and row["opcode"] == 0x30:
+            break
+        if row["opcode"] == 0x80 and script[pc+2:pc+6] == b"\x84\x8b\x22\x02":
+            actions.append((pc >= offered, script[pc+1]))
+    require(actions == [(False, 48), (False, 52), (False, 36), (True, 41)],
+            "Changed outing prompt motions")
+    return (empty, offered), {action for _, action in actions}
+
+
 def named_outing_media(root, spec):
     data, h, _, periods, _indices, rows = actor_outing_source(root, spec)
     depart, back = spec[4:6]

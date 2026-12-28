@@ -10,7 +10,7 @@ from package_post_profile import mesh_blob
 from package_room_activity_selector import project_activity_rows
 from package_room_activity_topic import project_topic_bodies, scheduled_room_row
 from package_room_common_topic import (GIFT_SOURCES, OUTING_ACTORS, WAKE_CHECKS, collect_named_contacts,
-                                       gift_procedures, introduction_wait, room_invitation, room_sleep_check)
+                                       gift_procedures, introduction_wait, outing_prompts, room_invitation, room_sleep_check)
 from package_room_talk import (EXCHANGE_ROUTES, NAMED_INTROS, NAMED_PENULTIMATE, actor_event_row, named_actor_entries,
                                named_room_blocks, robo_event_row, robo_room_blocks)
 
@@ -210,6 +210,8 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                 if in_selection and op["opcode"] == 0x80 and at(pc+2, "84 8b 22 02"):
                     requests.add(script[pc+1])
         if 1 <= actor <= 4:
+            _, prompts = outing_prompts(script_file, species, instructions)
+            requests.update(prompts)
             depart = OUTING_ACTORS[actor][4]
             require(script[depart+0x1df] == 0x21, "Unknown actor outing preparation")
             preparation = int.from_bytes(script[depart+0x1e0:depart+0x1e3], "little")

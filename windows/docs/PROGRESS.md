@@ -2351,3 +2351,9 @@ The journal checks that a successful pair used opposite seats and completed both
 The repeat-visit component used to register the other card immediately at the venue request. It now runs the live actor and the script through placement, the phone question, approach, two messages, return to the centre, receipt and closing. The test supplies two independently populated cards and the display events. It uses no sockets.
 
 Each companion takes both positions on visits 2, 10, 11 and 20. The 40 presentations include 80 messages with the local names. They return to 30 numbered greetings and ten short greetings, the corresponding choices and the existing notebook checks. The component observes the script bodies and motion requests. Pixel checks for both greeting positions use Toro in the two-process test.
+
+## The outing menu plays each companion's full prompt
+
+Robo, Usagi, Inu and Kaeru now run the two procedures called by their outing menu. With no available destination the actor explains why in five messages, changing pose three times. With a choice available, the actor asks the question with motion 41 before the list opens. The menu still owns the shuffled destination list. Older packages with only the final message retain the previous fallback.
+
+In a headless room test at 17:00, a new Usagi slot with no lesson showed just the apology on the previous build. The updated package shows all five messages and returns to a new home activity without leaving the room. Noon checks on separate profiles covered the four initial trips and the roof, with manual and automatic returns. The new Kaeru motion adds one clip and one looping command to the verified animation bank.
