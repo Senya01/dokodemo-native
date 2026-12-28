@@ -2823,3 +2823,7 @@ Tie the free menu to its current live track. Require the independent invitation 
 ## The room soundtrack by time of day
 
 Read the current track down the left side and the draw across the top. Each tile contains the next track. Fifteen draws skip the current song. The selected tile shows the observed cursor, fade and loop in PCM frames and the number of simultaneous effects.
+
+## The music matrix on the README map
+
+The overview carries the same 84 cases as the interactive map, grouped by the time of day. Blue means the random draw matched the current song and the next track played instead. Each square represents one draw, including draws that finish on the same pair of tracks.

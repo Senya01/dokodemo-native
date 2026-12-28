@@ -113,7 +113,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -446,6 +446,24 @@ def map_svg(data: dict) -> str:
                         f"    ·    {player['cue_missing']:,} without a sample    ·    {player['cue_peak']} simultaneous voices",
                         12, "#aec6db"))
         bottom += 19
+    if verification.get("run") and not progress["stale"]:
+        track = verification["run"]["tests"].get("game-music-rotation", {})
+        obs = track.get("observations", {})
+        if track.get("state") == "passed" and "timed_pick_6_0" in obs:
+            grid = {}
+            for period, first, end in (("Morning", 6, 9), ("Daytime", 9, 15),
+                                       ("Evening", 15, 18), ("Night", 18, 25)):
+                grid[period] = "".join(
+                    "A" if obs[f"timed_pick_{old}_{draw}"] == first + draw else "B"
+                    for old in range(first, end) for draw in range(end-first-1))
+            palette = {"A": ("#39b873", "Direct pick"), "B": ("#7abfff", "Skipped current track")}
+            label = f"Room music    {obs['timed_draws']} draws    ·    {obs['timed_pairs']} track pairs"
+            top = section(bottom+18, label, palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 12, "rotation")
+            note = (f"Every draw reached the next loop. During the changes, {obs['timed_effects']} effects and "
+                    f"{obs['timed_character']} character sounds finished in the silent test.")
+            svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
+            bottom += 19
     if programs and not progress["stale"] and all("ever_direct" in row for row in programs.values()):
         from native_verification import topic_states
         tests = verification["run"]["tests"]
