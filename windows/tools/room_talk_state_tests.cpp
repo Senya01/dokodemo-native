@@ -4567,6 +4567,11 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
     gameplay::RoomTalkState talk;
     std::string error;
     Check(talk.Load(dir,profile,error),error.c_str());
+    if(gifts && outing_gift_cases[gifts-1].first_lessons) {
+        recovered::RngNativeOwner draws;
+        draws.ApplyInitializerTimeT32(168,1,"Outing vocabulary");
+        talk.vocabulary().StartActorScript(draws.NextC3234(),&draws);
+    }
     talk.Step(0,true,true,&font,true);
     for(unsigned i=0;i<8000 && !talk.finished();++i) {
         if(talk.gift_requested()) talk.SupplyGift(-1);

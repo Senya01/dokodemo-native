@@ -3115,3 +3115,7 @@ Choose an actor, the relationship answer on the card and the next action. The Re
 ## The reminder pairs in the README
 
 Each actor now has four pairs of local relationship decisions in the code map. Each pair starts after the player has heard the other report. Dismissing the reminder clears both questions, while asking again retains one. These forty cases have their own legend and never add to the count of distinct script outcomes.
+
+## Two missing words for roof souvenirs
+
+Start on the roof with an opening gift and no words for the two souvenir groups. Teach a place and a person, either in one contact or by cancelling the second editor and finishing on the next contact. Check the intervening message, the menus, the two word matches and the unchanged bag across each dictionary restore. A subsequent gift contact can deliver item 112 with the place in its name and description or item 115 with the person in its description. Both choices reach the ordinary home transfer and inventory. The component selects the later contacts directly and does not measure their scheduling interval.
