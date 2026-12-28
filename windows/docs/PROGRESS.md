@@ -3031,3 +3031,7 @@ Restore the full contact tables before the second visit and the spent tables bef
 ## Checks on the guest remarks
 
 Every guest test reports its own ordinary topic and the two answers for each of four return visits. The checks reject a wrong resident, missing or reordered pairs, a remaining note, a repeated secret, or an incomplete third visit. Historical results without this check do not contribute these counts.
+
+## Shared secrets on the guest map
+
+Four columns next to the birthday checks show all pairs of answers. Selecting a tile identifies the ordinary topic, the guest and the later visit after the contact tables were restored. The two grids use the same keyboard controls.

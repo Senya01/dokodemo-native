@@ -249,6 +249,11 @@ dialog #close {display:block}
 #card-repeat [data-kind=birthday] {background:#f2c66b}
 #birthday-grid [data-kind=day] {background:#f2c66b}
 #birthday-grid [data-kind=skip] {background:#84bdc8}
+#birthday-grid [data-kind=remark] {background:#f6ae86}
+#visit-body {grid-template-columns:repeat(2,minmax(0,1fr))}
+@container visits (max-width:1110px) {
+  #visit-body {grid-template-columns:minmax(0,1fr)}
+}
 :is(#visit-info,#card-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
 :is(#visit-info,#card-info) p {color:var(--muted);margin:7px 0}
 :is(#visit-info,#card-info) a {overflow-wrap:anywhere}
@@ -471,7 +476,7 @@ dialog #close {display:block}
 
 <section id="visits" aria-labelledby="visits-heading" hidden>
   <div class="header-line"><h2 id="visits-heading">Local guest visits</h2><span id="visit-total" class="muted"></span></div>
-  <p class="description" id="visit-help">Select a tile with the mouse or arrow keys. Stars mark greetings. A dash means the birthday check correctly stayed silent. All visits use local cards.</p>
+  <p class="description" id="visit-help">Select a tile with the mouse or arrow keys. Stars mark greetings. A dash means the birthday check correctly stayed silent. Numbers show the two answers chosen after a guest shares a secret. All visits use local cards.</p>
   <div id="visit-body">
     <table class="visit-table" id="visit-grid" aria-labelledby="visits-heading" aria-describedby="visit-help">
       <thead>
@@ -480,10 +485,10 @@ dialog #close {display:block}
       </thead>
       <tbody></tbody>
     </table>
-    <table class="visit-table" id="birthday-grid" aria-labelledby="guest-birthdays" aria-describedby="visit-help">
+    <table class="visit-table" id="birthday-grid" aria-labelledby="guest-birthdays guest-secrets" aria-describedby="visit-help">
       <thead>
-        <tr><th></th><th colspan="5" scope="colgroup" id="guest-birthdays">January 1 birthday</th></tr>
-        <tr><th scope="col">Actor</th><th scope="col">Dec 31</th><th scope="col">00:00</th><th scope="col">Repeat</th><th scope="col">23:59</th><th scope="col">Jan 2</th></tr>
+        <tr><th></th><th colspan="5" scope="colgroup" id="guest-birthdays">January 1 birthday</th><th colspan="4" scope="colgroup" id="guest-secrets">Shared secret</th></tr>
+        <tr><th scope="col">Actor</th><th scope="col">Dec 31</th><th scope="col">00:00</th><th scope="col">Repeat</th><th scope="col">23:59</th><th scope="col">Jan 2</th><th scope="col">1 / 1</th><th scope="col">1 / 2</th><th scope="col">2 / 1</th><th scope="col">2 / 2</th></tr>
       </thead>
       <tbody></tbody>
     </table>
@@ -1116,16 +1121,18 @@ dialog #close {display:block}
     if(!rows.every(row=>row?.state==="passed" && row.observations?.guest_book_friends===99 &&
        row.observations?.guest_delivery_returns===4 && row.observations?.guest_book_full_cases===2 &&
        row.observations?.guest_book_replacements===3 && row.observations?.guest_birthday_exits===5 &&
-       row.observations?.guest_birthday_greetings===2 && row.observations?.guest_birthday_duplicates===0)) return;
+       row.observations?.guest_birthday_greetings===2 && row.observations?.guest_birthday_duplicates===0 &&
+       row.observations?.guest_note_pairs===4 && row.observations?.guest_note_repeats===0)) return;
     $("#visits").hidden=$("#visits-link").hidden=false;
     const total=key=>rows.reduce((n,row)=>n+row.observations[key],0);
     $("#visit-total").textContent=total("guest_delivery_returns")+" deliveries · "+
       total("guest_book_full_cases")+" full books · "+total("guest_book_replacements")+" replacements · "+
-      total("guest_birthday_exits")+" birthday checks";
+      total("guest_birthday_exits")+" birthday checks · "+total("guest_note_pairs")+" secret replies";
     $("#visit-code").href=source+"tools/room_guest_topic_test.inc";
     const main=["Pat","Flick","Typed reply","Cancel and retype","Cancel the introduction","Try to add a guest",
                   "First free row","Middle row","Last row"];
     const dates=["Dec 31, 23:59","Jan 1, 00:00","Jan 1, noon revisit","Jan 1, 23:59","Jan 2, 00:00"];
+    const pairs=["1 / 1","1 / 2","2 / 1","2 / 2"];
     let active;
     function populate(table,titles,calendar) {
       const buttons=[];
@@ -1140,10 +1147,11 @@ dialog #close {display:block}
                     "The guest heard the typed answer in quotation marks. The saved field kept only the input.",
                     "Canceling reopened the same question with an empty answer. The next visit delivered the retry."];
         titles.forEach((title,j)=>{
-          const id=buttons.length, slot=[601,650,699][j-6];
+          const id=buttons.length, slot=calendar?null:[601,650,699][j-6];
+          const pair=calendar && j>=dates.length?pairs[j-dates.length]:null;
           const greeted=calendar && (j===1 || j===3);
-          const kind=calendar?(greeted?"day":"skip"):j<4?"reply":j<6?"kept":"filled";
-          const symbol=calendar?(greeted?"★":"–"):j<4?"✓":j<6?"=":"+";
+          const kind=pair?"remark":calendar?(greeted?"day":"skip"):j<4?"reply":j<6?"kept":"filled";
+          const symbol=pair?"✓":calendar?(greeted?"★":"–"):j<4?"✓":j<6?"=":"+";
           const cell=el("td"), button=el("button",symbol);
           const label=actor+" · "+title+(slot?" "+slot:"");
           button.dataset.kind=kind;
@@ -1161,7 +1169,11 @@ dialog #close {display:block}
             $("#visit-title").textContent=label;
             $("#visit-test").href="#"+testId(tests[i]);
             let result,detail;
-            if(calendar) {
+            if(pair) {
+              result="Answers "+pair+". "+actor+" shared the saved remark in the third line. The note was then gone.";
+              const pc=obs.guest_note_topic.toString(16).toUpperCase();
+              detail="Room topic 0x"+pc+" supplied the text. After restoring the contact tables, the next visit used the standard reply.";
+            } else if(calendar) {
               result=greeted?actor+" greeted the guest by name in "+(obs.guest_birthday_lines/2)+" lines.":
                 j===2?"The guest returned after the greeting at midnight. The greeting did not repeat.":
                 "The guest came "+(j===0?"a minute before the birthday":"just after the birthday ended")+". Only the regular farewell played.";
@@ -1197,7 +1209,7 @@ dialog #close {display:block}
       });
     }
     populate($("#visit-grid tbody"),main,false);
-    populate($("#birthday-grid tbody"),dates,true);
+    populate($("#birthday-grid tbody"),[...dates,...pairs.map(pair=>"Secret · "+pair)],true);
   }
   localVisits();
 
