@@ -2451,3 +2451,7 @@ Require all 7,747 admitted commands to release the caller, count the 17 refusals
 ## Curves in all labelled actor motions
 
 The actor inventory now includes the extra motions for all five residents and the guest. Independently count the channels, keys, changing intervals and stepped values from the original DAK records. Together with the room, destinations, roofs and effects, the interpolation test checks 550,130 interior samples. The actor activity checks also compare the 6,470 resident command records and start, release and repeat the 7,318 scheduled rows.
+
+## Empty repeats in the interactive command map
+
+The map shows 7,747 admitted requests and 17 refusals. Select an empty repeat to compare the same number on the other actors, including Kuro. A selector still works as a direct ASC request. Gait, interruption and approach controls also find the sound positions reached by those tests when a direct command already has credit for the first hit.

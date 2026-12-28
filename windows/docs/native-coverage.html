@@ -176,6 +176,7 @@ dialog #close {display:block}
 #motion [data-asc=T] {--shade:var(--blue)}
 #motion [data-asc=N] {--shade:var(--amber)}
 #motion [data-asc=L] {--shade:#ce99ec}
+#motion [data-asc=G] {--shade:#ff8468}
 #motion [data-asc=E] {--shade:#374457}
 #motion [data-asc="."] {--shade:var(--open)}
 #motion .description {margin:9px 0}
@@ -342,7 +343,7 @@ dialog #close {display:block}
 </section>
 <section id="motion" aria-labelledby="motion-heading" hidden>
   <div class="header-line"><h2 id="motion-heading">Actor commands</h2><span id="motion-total" class="muted"></span></div>
-  <p class="description" id="motion-help">Each model has the same 1,294 positions in its ASC table. Pick a square to compare that command across models. Arrow keys move the selection. The tests request commands directly, outside dialogue.</p>
+  <p class="description" id="motion-help">Each model has the same 1,294 positions in its ASC table. Pick a square to compare that command across models. Arrow keys move the selection. The tests request commands directly, outside dialogue. A no-op returns immediately. An empty loop would never yield a frame, so the actor refuses it and keeps its current action.</p>
   <div id="motion-legend" class="legend" aria-label="Command outcomes"></div>
   <div class="question-actions">
     <form id="motion-form">
@@ -351,6 +352,7 @@ dialog #close {display:block}
     </form>
     <button class="link" id="next-loop">Find repeat</button>
     <button class="link" id="next-transfer">Find transfer</button>
+    <button class="link" id="next-guard">Find empty loop</button>
     <button class="link" id="next-omitted">Find source only</button>
     <a id="actor-run-link">Command test</a>
     <a id="actor-index-link">Source check</a>
@@ -670,7 +672,7 @@ dialog #close {display:block}
     if(!fresh || !run || !v.actor_commands?.length) return;
     const plan=run.tests["game-motion-source"].observations;
     const actors=["Toro","Robo","Usagi","Inu","Kaeru","Kuro"];
-    const labels={D:"Return",R:"Repeat",T:"Transfer",N:"No-op",L:"Pose slot",".":"Source only",E:"Empty"};
+    const labels={D:"Return",R:"Repeat",T:"Transfer",N:"No-op",G:"Empty loop",L:"Pose slot",".":"Source only",E:"Empty"};
     const fmt=n=>n.toLocaleString("en-US");
     const counts={}, groups=[], all=[];
     let current=null;
@@ -699,7 +701,7 @@ dialog #close {display:block}
     v.actor_commands.forEach((stats,a)=>{
       const group=el("div",undefined,"questions-group");
       const heading=el("h3",actors[a]);
-      const count=el("p",fmt(stats.requests)+" tested");
+      const count=el("p",fmt(stats.requests)+(stats.guarded?" admitted":" tested"));
       const field=el("div",undefined,"questions-field");
       field.tabIndex=0;
       field.setAttribute("role","slider");
@@ -710,7 +712,7 @@ dialog #close {display:block}
       const cells=[];
       for(let i=0;i<1294;i++) {
         const word=plan["asc_grid_"+a+"_"+Math.floor(i/16)];
-        const code=".ELNDRT"[Math.floor(word/2**(3*(i%16)))%8];
+        const code=".ELNDRTG"[Math.floor(word/2**(3*(i%16)))%8];
         const node=el("span");
         const cell={actor:actors[a],number:i+1,node,field,code};
         counts[code]=(counts[code]||0)+1;
@@ -731,19 +733,21 @@ dialog #close {display:block}
       $("#motion-grid").append(group);
     });
     for(const [code,label] of Object.entries(labels)) {
+      if(!counts[code]) continue;
       const item=el("span"),dot=el("i",undefined,"swatch");
       paint(dot,code);
       item.append(dot,label+" "+fmt(counts[code]||0));
       $("#motion-legend").append(item);
     }
     const checks=v.actor_commands.reduce((n,x)=>n+x.requests,0);
-    $("#motion-total").textContent=fmt(checks)+" requests tested · "+fmt(all.length)+" source positions";
+    const status=counts.G?fmt(checks)+" admitted · "+fmt(counts.G)+" refused":fmt(checks)+" requests tested";
+    $("#motion-total").textContent=status+" · "+fmt(all.length)+" source positions";
     function reveal(c) {
       c.field.focus({preventScroll:true});
       select(c);
       c.node.scrollIntoView({block:"nearest"});
     }
-    for(const [id,kind] of [["next-loop","R"],["next-transfer","T"],["next-omitted","."]]) {
+    for(const [id,kind] of [["next-loop","R"],["next-transfer","T"],["next-guard","G"],["next-omitted","."]]) {
       const matches=all.filter(c=>c.code===kind);
       $("#"+id).hidden=!matches.length;
       $("#"+id).onclick=()=>reveal(matches[(matches.indexOf(current)+1)%matches.length]);
@@ -801,13 +805,14 @@ dialog #close {display:block}
       const exercises=a<5?[["base","B"],["gait","G"],["tail","T"]]:[["base","B"],["approach","A"]];
       for(let i=0;i<stats.source;i++) {
         const type=code(plan,"plan",a,i,"67XSU");
-        const reports=[];
+        const reports=[],triggers=[];
         let mark=type;
         if(type==="6" || type==="7") {
           mark="M";
           for(const [role,id] of exercises) {
             const result=code(hits,role,a,i,".1RX");
             if(result==="1" || result==="R") {
+              triggers.push(id);
               if(mark==="M") mark=id;
               reports.push(labels[id]+(result==="1"?" once":" more than once"));
             }
@@ -821,7 +826,7 @@ dialog #close {display:block}
         node.dataset.sound=mark;
         node.dataset.index=i;
         node.setAttribute("aria-hidden","true");
-        const c={field,node,number:i+1,type,mark,summary,detail};
+        const c={field,node,number:i+1,type,mark,summary,detail,triggers};
         field.append(node);
         cells.push(c);
         all.push(c);
@@ -841,7 +846,7 @@ dialog #close {display:block}
     }
     for(const [id,kind] of [["first","7"],["gait","G"],["tail","T"],["guest","A"],
                             ["missing","M"],["end","X"],["other","SU"]]) {
-      const matches=all.filter(c=>kind==="7"?c.type==="7":kind.includes(c.mark));
+      const matches=all.filter(c=>kind==="7"?c.type==="7":kind.includes(c.mark) || c.triggers.includes(kind));
       const button=$("#cue-"+id);
       button.hidden=!matches.length;
       button.onclick=()=>{
