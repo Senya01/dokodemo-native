@@ -337,6 +337,8 @@ void CheckMailForms(const std::filesystem::path& media,const recovered::PackageV
     Exchange(*sender,*receiver,visit,{},false,false);
     sender->Finish(visit);
     receiver->Finish(visit);
+    const auto sent=sender->talk.TraceProgram();
+    const auto received=receiver->talk.TraceProgram();
     constexpr Form forms[]{
         {2,1,false},{2,2,false},{2,3,false},
         {3,1,false},{3,2,false},{3,1,true},{3,2,true},
@@ -370,6 +372,13 @@ void CheckMailForms(const std::filesystem::path& media,const recovered::PackageV
     }
     Check(visit==23 && delivered==11 && sender->asks==110 && receiver->asks==75 &&
           sender->returns==23 && receiver->returns==23,"Incomplete card mail forms");
+    // The question and report live in the sender's script. The other
+    // resident receives the request and owns the reply across the same visits.
+    ObservedProgram requests,replies;
+    RecordProgram(requests,*sent);
+    RecordProgram(replies,*received);
+    roster_sweep::WriteCommands(requests,sender->actor,roster_sweep::Profile::form_sender);
+    roster_sweep::WriteCommands(replies,receiver->actor,roster_sweep::Profile::form_recipient);
     std::cout<<"Actor "<<actor<<" mail forms birthday 3 previews 3 phone 4 relationship 4 reports "<<delivered
              <<" visits "<<visit<<" asks "<<sender->asks+receiver->asks
              <<" returns "<<sender->returns+receiver->returns<<std::endl;

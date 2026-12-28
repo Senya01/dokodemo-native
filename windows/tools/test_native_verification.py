@@ -1997,31 +1997,39 @@ class JournalTests(unittest.TestCase):
         for i, actor in enumerate(ACTORS):
             size = source[actor]["instructions"]
             mask = b"\x01" + bytes((size+7)//8 - 1)
-            lines.append(f"route_commands actor={i} profile=37 total={size} seen=1 mask={mask.hex()}")
-        self.assertEqual(partner_traces(lines), lines)
+            for p in (37, 56, 57, 58, 59):
+                lines.append(f"route_commands actor={i} profile={p} total={size} seen=1 mask={mask.hex()}")
+        self.assertEqual(partner_traces(lines), [lines[i:i+5] for i in range(0, 25, 5)])
         def read(rows, runner=command):
             return checked_trace(PARTNER_TEST, prefix+"accepted\n"+"\n".join(rows), runner)
         self.assertEqual(read(lines), "accepted")
-        for rows in (lines[1:], lines + lines[:1], lines[::-1], [lines[0]]*5,
+        for rows in (lines[1:], lines + lines[:1], lines[::-1], [lines[0]]*25,
+                     [lines[0], lines[2], lines[1], *lines[3:]], lines[:5]*5,
+                     [*lines[:-1], lines[4]], [*lines, "roster_commands"], [*lines, "retry_commands"],
                      [lines[0].replace("=37 ", "=36 "), *lines[1:]], [*lines, "direct_commands"],
                      [*lines[:-1], lines[-1].replace("seen=1", "seen=2")]):
             with self.assertRaises(ValueError):
                 read(rows)
         with self.assertRaises(ValueError):
             read(lines, {**command, "scripts": ["test_room_friends_menu.py"]})
-        # The command at index 0 was already in Lessons and 2 in Sweep.
-        # Only index 1 adds to the overall visit count.
+        # Indices 0 and 2 have prior owners. Four forms overlap the pool
+        # and one another. Index 1 is new to the pool, 3 to the sender and
+        # 4 to the recipient of a deferred request. No double credit.
         counts, groups = {}, [0, 0, 1, 0]
         edges = ConditionalCoverage("04", 5, 1)
-        record = "route_commands actor=0 profile=37 total=5 seen=3 mask=07 edges=02"
-        add_partner_visits(counts, record, "Toro", 0, 5, 4, groups, edges)
-        self.assertEqual(counts, {"toro_partner_commands": 3, "toro_partner_additional": 1})
-        self.assertEqual(groups, [7, 0, 1, 0])
-        self.assertEqual(edges.edges, bytes([2]))
+        records = [f"route_commands actor=0 profile={p} total=5 seen=3 mask={mask} edges={outcome}"
+                   for p, mask, outcome in ((37, "07", "02"), (56, "0e", "01"), (57, "07", "02"),
+                                            (58, "0d", "01"), (59, "16", "01"))]
+        add_partner_visits(counts, records, "Toro", 0, 5, 4, groups, edges)
+        roles = ("partner", "form_sender", "form_recipient", "deferred_sender", "deferred_recipient")
+        self.assertEqual([counts[f"toro_{k}_commands"] for k in roles], [3]*5)
+        self.assertEqual([counts[f"toro_{k}_additional"] for k in roles], [1, 1, 0, 0, 1])
+        self.assertEqual(groups, [31, 0, 1, 0])
+        self.assertEqual(edges.edges, bytes([3]))
         with self.assertRaises(ValueError):
-            add_partner_visits({}, record, "Robo", 1, 5, 4, groups, edges)
+            add_partner_visits({}, records, "Robo", 1, 5, 4, groups, edges)
         with self.assertRaises(ValueError):
-            add_partner_visits({}, record[:-1]+"0", "Toro", 0, 5, 4, groups, edges)
+            add_partner_visits({}, [*records[:-1], records[-1][:-1]+"0"], "Toro", 0, 5, 4, groups, edges)
 
     def test_calendar_programs_match_the_same_source_entries(self):
         from test_room_text import catalog_outcomes

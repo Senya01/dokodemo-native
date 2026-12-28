@@ -140,6 +140,16 @@ def valid_stamp(stamp):
         SHA256.fullmatch(stamp["sha256"])
 
 
+# All five traces below belong to game-room-talk-state. The two sides
+# of an exchange have distinct scripts, even when they take the same action.
+PARTNER_PROGRAMS = {
+    37: "partner",
+    56: "form_sender",
+    57: "form_recipient",
+    58: "deferred_sender",
+    59: "deferred_recipient",
+}
+
 # Profile numbers follow roster_sweep::Profile after the three calendar runs.
 # Each group occupies one bit in the per-procedure command map.
 ROUTE_PROFILES = (
@@ -509,10 +519,14 @@ def program_summary(tests, maps):
     require(not has_switches or has_decisions, "Missing branch counts in switch record")
     require(not has_decisions or digits >= 8, "Missing route profiles in conditional map")
     require(not endings or has_switches, "Missing switch counts in the ending map")
-    # Only current records include the five ordered partner masks. Earlier
-    # decision maps carry no partner counts in the shared room transcript.
+    # Older reports contain only the partner pool, or no partner masks.
     room = tests.get("game-room-talk-state", {}).get("observations", {})
-    partners = any(key.endswith(("_partner_commands", "_partner_additional")) for key in room)
+    roles = tuple(PARTNER_PROGRAMS.values())
+    def has_role(role):
+        return any(key.endswith((f"_{role}_commands", f"_{role}_additional")) for key in room)
+    if not any(map(has_role, roles[1:])):
+        roles = roles[:1]
+    partners = any(map(has_role, roles))
     if partners:
         require(has_decisions and counters("game-room-talk-state", "test_room_text.py") == room
                 and room.get("partner_topics") == 182, "Incomplete partner transcript")
@@ -709,12 +723,13 @@ def program_summary(tests, maps):
                 combined[n] += hits
                 added[n] += gain
             if partners:
-                hits = room.get(name+"_partner_commands")
-                gain = room.get(name+"_partner_additional")
-                require(type(hits) is int and type(gain) is int and hits > 0 and 0 <= gain <= hits <= route_sizes[0],
-                        f"Bad partner counts for {actor}")
-                combined[0] += hits
-                added[0] += gain
+                for role in roles:
+                    hits = room.get(f"{name}_{role}_commands")
+                    gain = room.get(f"{name}_{role}_additional")
+                    require(type(hits) is int and type(gain) is int and 0 < hits <= route_sizes[0]
+                            and 0 <= gain <= hits, f"Bad {role} counts for {actor}")
+                    combined[0] += hits
+                    added[0] += gain
             for n, union in enumerate(route_sizes):
                 require(route_rows[n] <= combined[n] and added[n] <= union, f"Bad route union for {actor}")
             route_gain = sum(added)

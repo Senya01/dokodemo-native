@@ -143,6 +143,8 @@ void EmptyPhone(Side& host,const KscSaveValue& peer,const std::string& question)
     for(unsigned i=0;i<8000 && !host.talk.answer_interactive() && !host.talk.finished();++i) host.Tick();
     Check(host.talk.answer_interactive() && host.talk.answer_options().size()==3,"Missing phone prompt");
     auto copy=std::make_unique<RoomTalkState>(host.talk);
+    // The cancelled keypad belongs to an independent continuation.
+    talk_sweep::Track(*copy,false);
     auto rng=host.rng;
     bool opened=false;
     for(unsigned i=0;i<12000 && !copy->finished();++i) {
@@ -174,7 +176,8 @@ void EmptyPhone(Side& host,const KscSaveValue& peer,const std::string& question)
 // consequently reaches the first-visit interview, which does not answer it.
 // DF94 must take this row before mode 3 on the next ordinary contact.
 void Deferred(const std::filesystem::path& media,const recovered::PackageView& font,unsigned actor,
-              const RoomActivityEvent& start,const mail_forms::Form& form) {
+              const RoomActivityEvent& start,const mail_forms::Form& form,
+              ObservedProgram& requests,ObservedProgram& replies) {
     using namespace mail_forms;
     const auto peer=std::make_unique<Side>(media,font,(actor+1)%5,false);
     const auto host=std::make_unique<Side>(media,font,actor,true);
@@ -185,6 +188,8 @@ void Deferred(const std::filesystem::path& media,const recovered::PackageView& f
     Check(talk.PartnerTopic()==scripts[actor].entry && talk.ForgetFriend(1) &&
           !talk.PartnerTopic() && !talk.vocabulary().HasField(601,1),"Forgotten card still selected");
     host->returns=0; // Test counter for this card's visits, now starting again.
+    const auto sent_trace=peer->talk.TraceProgram();
+    const auto received_trace=host->talk.TraceProgram();
     RoomFriendNotebook book;
     std::string error;
     if(!book.Load(media.parent_path()/"notebook",error)) throw std::runtime_error(error);
@@ -263,6 +268,10 @@ void Deferred(const std::filesystem::path& media,const recovered::PackageView& f
               "Missing deferred phone acknowledgment");
     } else peer->CheckReport(form,answer);
     Check(!peer->talk.vocabulary().HasField(601,25),"Unshared phone appeared in the recipient's card");
+    // Stop at the completed exchange. The separate birthday probe below
+    // exercises the partner pool and can legitimately decline its topic.
+    RecordProgram(requests,*sent_trace);
+    RecordProgram(replies,*received_trace);
     if(form.menu==2 && form.choice==2) {
         // The report itself clears field 23. Only NEKO guards the date
         // before calling the month/day decoders on the next contact.
@@ -337,16 +346,19 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
         }
     }
     History(host->talk);
+    ObservedProgram requests,replies;
     constexpr mail_forms::Form forms[]{{2,1,false},{2,2,false},{3,2,false},{4,1,false}};
     for(const auto& form:forms) {
         try {
-            Deferred(media,font,actor,start,form);
+            Deferred(media,font,actor,start,form,requests,replies);
         } catch(const std::exception& e) {
             throw std::runtime_error("Deferred partner actor "+std::to_string(actor)+
                                      " form "+std::to_string(form.menu)+" reply "+std::to_string(form.choice)+" "+e.what());
         }
     }
     roster_sweep::WriteCommands(seen,actor,roster_sweep::Profile::partner);
+    roster_sweep::WriteCommands(requests,peer->actor,roster_sweep::Profile::deferred_sender);
+    roster_sweep::WriteCommands(replies,host->actor,roster_sweep::Profile::deferred_recipient);
     std::cout<<"partner-topics actor="<<actor<<" accepted="<<visited.size()<<" rejected="<<rejected
              <<" retained="<<rejected<<" deferred=4 reports=4 forgotten=4 birthday-peer="<<(actor+1)%5<<"\n";
 }

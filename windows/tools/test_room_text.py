@@ -180,7 +180,7 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     if catalog:
         expected = (22, 23, 24)
     if route is not None:
-        if revisit or catalog or conditions or not 25 <= route <= 45:
+        if revisit or catalog or conditions or not (25 <= route <= 45 or 56 <= route <= 59):
             raise ValueError("Invalid route program trace")
         # First visit, repeat visits and answers run in fresh processes.
         expected = (route,) * {44: 19, 45: 6}.get(route, 1)
@@ -485,10 +485,18 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         elif returns:
             raise ValueError("Unrequested callback traces")
         if len(args) == 2 and not title:
-            # One shared room test exercises the partner pool of every resident.
-            for actor, line in zip(range(5), traces, strict=True):
+            # The partners in each exchange own different scripts. Assign
+            # by the runner's pair order, then check each raw owner and role
+            # against that actor's decoded program before printing its mask.
+            pairs = [((host + 1) % 5, host) for host in range(5)]
+            order = [(owner, role) for peer, host in pairs for owner, role in ((peer, 56), (host, 57))]
+            order += [(owner, role) for peer, host in pairs
+                      for owner, role in ((host, 37), (peer, 58), (host, 59))]
+            by_role = dict(zip(order, traces, strict=True))
+            for actor in range(5):
                 _, code = original_questions(data, actor)
-                print(trace_masks(actor, code, [line], route=37))
+                for role in (37, 56, 57, 58, 59):
+                    print(trace_masks(actor, code, [by_role[actor, role]], route=role))
         if conditions:
             if len(traces) != sum(1+len(batch) for batch in RETRIES):
                 raise ValueError("Incomplete topic condition traces")

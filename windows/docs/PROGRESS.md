@@ -2987,3 +2987,7 @@ The player can offer the word whose link was declined during its lesson. This at
 ## The school checks in each invitation test
 
 The five home offer tests check ten independent rounds, fifteen answers to the editor and fifteen subsequent rounds. After reloading the tables, each game speaks exactly the words linked to the school. The reader rejects missing or repeated records, mismatched places, a wrong spoken count or a return on another scene. These local runs exercise the controller with the inventory at capacity.
+
+## Two sides of a card exchange
+
+The room test follows both residents through eleven card forms and four deferred requests per pairing. The sender and recipient each have a native program trace. The owner check uses the two script identities in the meeting and the return from each conversation. A separate keypad cancellation and a subsequent birthday probe stay outside those traces. Each actor has five masks including the original partner topic pool. Overlapping instructions count once in the coverage map.
