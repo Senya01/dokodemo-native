@@ -3019,3 +3019,7 @@ The static map shows one partner pool, both sides of two request paths and eight
 ## Shorter lifetimes for visitor test data
 
 The visitor and guest lesson tests keep only the save donors they still need. After checking both sets of files, they release the previous installation, retaining shared parents through the last branch. ExitStack also cleans up on errors. A failure during the third launch tests that the original save and the shared media survive.
+
+## Sharing a remark on the next visit
+
+Start with an empty five-entry notebook and one acquaintance. In each script an ordinary topic writes a private remark. Usagi learns a word and gets the same word back through the editor. On the next visit the guest consumes the note before speaking. Four pairs of answers per resident check the actual text in the third of four messages, the return to play and an empty notebook. Each pair starts from the same saved-in-memory conversation state.

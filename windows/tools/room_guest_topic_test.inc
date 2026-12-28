@@ -307,11 +307,46 @@ struct GuestBirthday {
     }
 };
 
+// A returning visitor can repeat a private remark from an earlier room
+// conversation. The note is selected and consumed before the first line.
+struct GuestNote {
+    std::string expected;
+    unsigned reply{};
+    std::vector<unsigned> seen;
+
+    static auto Notes(const gameplay::RoomTalkState& talk) {
+        const auto tables=talk.ContactHistoryTables();
+        const auto& ref=tables.front();
+        Check(ref.word==0xb0000000u && ref.children.size()==1,"Missing contact notebook");
+        const auto& table=ref.children.front();
+        Check(table.word==0x90000005u && table.children.size()==5,"Invalid contact notebook");
+        std::vector<std::string> entries;
+        for(const auto& item:table.children) {
+            if(!item.word) continue;
+            Check(item.word==0x60000000u && !item.text.empty() && item.text.size()<=64,
+                  "Guest note was not ordinary conversation text");
+            entries.push_back(item.text);
+        }
+        return entries;
+    }
+    void Observe(const gameplay::RoomTalkState& talk,unsigned actor,unsigned pc) {
+        constexpr unsigned at[][4]={
+            {0xc0fd,0xc003,0xc047,0xc0c4},{0xcc11,0xcb1b,0xcb5a,0xcbd6},
+            {0xc001,0xbf04,0xbf47,0xbfc2},{0xcd5c,0xcc68,0xcc9e,0xcd1d},
+            {0xca39,0xc943,0xc97d,0xc9f9}};
+        for(unsigned n=0;n<4;++n) if(pc==at[actor][n]) {
+            Check(n==seen.size() && Notes(talk).empty(),"Missing or unconsumed private remark");
+            if(n==2) Check(talk.text().find(expected)!=std::string::npos,"Wrong private remark");
+            seen.push_back(pc);
+        }
+    }
+};
+
 void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageView& font,unsigned actor,
                        GuestQuiz* quiz=nullptr,GuestBloodQuestion* blood=nullptr,GuestDelivery* delivery=nullptr,
-                       GuestBirthday* birthday=nullptr) {
+                       GuestBirthday* birthday=nullptr,GuestNote* note=nullptr) {
     const bool repeat=birthday && birthday->visit==GuestBirthday::Visit::repeat;
-    Check(int(quiz!=nullptr)+int(blood!=nullptr)+int(delivery!=nullptr)+int(repeat)<=1 &&
+    Check(int(quiz!=nullptr)+int(blood!=nullptr)+int(delivery!=nullptr)+int(repeat)+int(note!=nullptr)<=1 &&
           (!birthday || blood || repeat),"Conflicting guest questions");
     constexpr unsigned entry[]{0xc7a8,0xd2c3,0xc688,0xd53d,0xd127};
     std::vector<std::pair<unsigned,unsigned>> menus{
@@ -325,6 +360,10 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     else if(quiz->empty) menus.insert(menus.end(),{{2,1},{3,2},{2,1}});
     else menus.emplace_back(3,quiz->answer);
     menus.insert(menus.end(),3,{2,1});
+    if(note) {
+        menus.at(6).second=note->reply/2;
+        menus.at(7).second=note->reply%2;
+    }
     if(birthday) menus.back().second=birthday->closing;
     const auto date=birthday?birthday->date:std::array<int32_t,5>{2026,11,19,12,quiz?15:10};
     talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(date)));
@@ -353,6 +392,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
             if(quiz) quiz->Response(actor,last);
             if(blood) blood->Response(actor,last);
             if(birthday) birthday->Observe(talk,actor,last,questions);
+            if(note) note->Observe(talk,actor,last);
             if(!delivery && last==entry[actor]+8) {
                 Check(questions==4 && !prompt,"Guest prompt out of order");
                 prompt=true;
@@ -370,6 +410,10 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
         if(talk.answer_interactive()) {
             Check(questions<std::size(menus),"Unexpected extra guest choice");
             const auto [count,index]=menus[questions];
+            if(note && (talk.answer_options().size()!=count ||
+                        (questions==6 && note->seen.size()!=2) || (questions==7 && note->seen.size()!=4))) throw std::runtime_error(
+                "Private remark menu "+std::to_string(questions)+" had "+
+                std::to_string(talk.answer_options().size())+" options after "+std::to_string(last)+" seen "+std::to_string(note->seen.size()));
             Check(talk.answer_options().size()==count && !talk.answer_options().at(index).empty(),
                   "Wrong menu on the return visit");
             button=talk.answer_cursor()==index?0x2000:0x40;
@@ -415,6 +459,38 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
               quiz->lookups==(quiz->grouped ? quiz->selected.size() : quiz->empty?0u:3u) &&
               quiz->question==!quiz->empty &&
               quiz->reply==quiz->question,"Missing quiz resolution");
+    }
+}
+
+void CheckGuestNotes(const gameplay::RoomTalkState& guest,const gameplay::ColdRoomActor& body,
+                     const recovered::PackageView& font,unsigned actor) {
+    constexpr unsigned size[]{1057,512,490,512,547};
+    constexpr unsigned rank[]{239,437,156,120,439};
+    constexpr unsigned topic[]{0x61f5e,0x1f007,0x3e502,0x46089,0x1f795};
+    Check(GuestNote::Notes(guest).empty(),"A new guest already had a private remark");
+    Paths paths{Draws::zero,false,false};
+    Counts counts;
+    ReturnedVisit next;
+    auto room=guest;
+    auto host=body;
+    TopicProbe probe;
+    if(actor==2) {
+        const auto word=capacity_test::Word(1);
+        capacity_test::Lesson(room,host,font,1,163,false,1,nullptr,word);
+        probe.entries={word};
+    }
+    RunPath(std::move(room),std::move(host),font,actor,size[actor],rank[actor],topic[actor],paths,{},counts,nullptr,&next,actor==2?&probe:nullptr);
+    const auto notes=GuestNote::Notes(next.talk);
+    if(counts.direct!=1 || notes.size()!=1) throw std::runtime_error(
+        "Private remark direct "+std::to_string(counts.direct)+" answers "+
+        std::to_string(counts.accepted)+" notes "+std::to_string(notes.size()));
+    for(unsigned reply=0;reply<4;++reply) {
+        auto visit=next.talk;
+        GuestNote note{notes.front(),reply};
+        CheckGuestRevisit(visit,font,actor,nullptr,nullptr,nullptr,nullptr,&note);
+        Check(note.seen.size()==4 && GuestNote::Notes(visit).empty(),"Private remark did not finish");
+        std::cout<<"Private remark actor "<<actor<<" topic "<<topic[actor]<<" reply "<<reply+1
+                 <<" messages "<<note.seen.size()<<" remaining 0"<<std::endl;
     }
 }
 
@@ -1110,6 +1186,7 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
             try {
                 auto guest=CheckGuestPlay(original,font,{gender,greeting,topic,answer,trait,retry},totals);
                 if(!topic && !gender && !greeting && !answer && !retry) {
+                    CheckGuestNotes(guest,body,font,actor);
                     CheckGuestRevisit(guest,font,actor);
                     std::cout<<"Guest return actor "<<actor<<" row 601 visits 2 answers 9 flags 24 contacts 1"<<std::endl;
                     CheckGuestQuizzes(guest,font,actor);
