@@ -1,5 +1,80 @@
 // Each pair of replies starts from the same saved notebook. GAME49 is
 // the handoff point to the existing vocabulary transfer in this component.
+// The presentation and script run here without a socket. The two
+// participants own independent cards and the test supplies events 32/33.
+void CheckRepeatHandoff(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor body,
+                        const recovered::PackageView& font,recovered::RngNativeOwner& rng,
+                        unsigned actor,unsigned seat,const gameplay::KscSaveValue& offer,unsigned row) {
+    using namespace gameplay;
+    using Phase=RoomTalkState::CardPhase;
+    constexpr unsigned exchanges[]{0x8a16b,0x6808b,0x63fb3,0x681d1,0x67fab};
+    const unsigned actions[]{266,66,267+seat,273,269+seat,271,41};
+    const unsigned start=exchanges[actor];
+    const int x=seat ? -600 : 600;
+    RoomCardSeats seats(talk.vocabulary().OfferFriendCard(false,0x1000u+actor));
+    seats.Pair(offer,!seat);
+    Check(seats.local()==seat && seats.other()==1-seat,"Incorrect participant order");
+    const auto room=body;
+    bool opened=false,approved=false,closing=false;
+    unsigned next=0,lines=0;
+    talk.BeginCardPreview();
+    for(unsigned tick=0;tick<4000;++tick) {
+        if(!body.Advance()) throw std::runtime_error(body.error());
+        Check(!talk.random_requested() && !talk.answer_interactive(),"Unexpected card presentation choice");
+        talk.Step(0,true,body.command_ready(),&font,false,{},&rng);
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Card handoff stopped at "+std::to_string(*pc));
+        if(auto command=talk.actor_command()) {
+            if(!closing) {
+                if(next>=7 || *command!=actions[next])
+                    throw std::runtime_error("Card action "+std::to_string(next)+" was "+std::to_string(*command));
+                const auto point=body.position();
+                if(next) Check(point[0]==(next<=2 || next==6 ? 0 : x) && !point[1],"Card position");
+                ++next;
+            }
+            Check(body.Request(*command),"Missing presentation action");
+        }
+        if(talk.card_phase()==Phase::preview && !opened) {
+            Check(next==1 && body.command_ready() && !body.position()[0] && !body.position()[1],
+                  "Card displayed before the actor was ready");
+            talk.SignalCardView(32);
+            opened=true;
+        }
+        if(talk.card_phase()==Phase::consent) {
+            Check(opened && !approved && next==2 && talk.vocabulary().ReceiveFriendCard(offer)==row,
+                  "Card registration before the phone decision");
+            talk.ApproveCard(row,seats,false);
+            approved=true;
+        }
+        if(talk.card_phase()==Phase::approved && talk.visible() && talk.message_revealed()) {
+            const unsigned pc=talk.message_pc();
+            if(pc==start+2 && !lines) {
+                Check(next==5 && talk.message_style()==(seat?0:3),"Mismatched greeting side");
+                ++lines;
+            }
+            if(pc==start+0x1f && lines==1) {
+                Check(next==5 && talk.message_style()==(seat?0:3) &&
+                      talk.text().find("NANA")!=std::string_view::npos &&
+                      talk.text().find("KUMA")!=std::string_view::npos,"Wrong card greeting names");
+                ++lines;
+            }
+        }
+        if(talk.card_phase()==Phase::showing)
+            Check(lines==2 && next==7 && !talk.message_style(),"Announcement before the local greetings");
+        if(talk.card_phase()==Phase::closing && !closing) {
+            Check(lines==2 && next==7 && approved,"Missing card handoff");
+            body=room;
+            talk.SignalCardView(33);
+            closing=true;
+        }
+        if(talk.card_phase()==Phase::returned) {
+            Check(closing && talk.approved_card()==row,"Missing card close or incorrect row");
+            return;
+        }
+    }
+    throw std::runtime_error("Repeat card presentation did not finish");
+}
+
 void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::PackageView& font,
                           unsigned actor,ObservedProgram& meetings) {
     using namespace gameplay;
@@ -85,8 +160,10 @@ void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::Pack
                     talk.SupplyRandom(rng.NextC3234()%*bound);
                 }
                 if(auto ticket=talk.meeting_request()) {
-                    Check(!received && asks==1 && ticket->mode==MeetingMode::cards && ticket->venue==0 &&
-                          words.ReceiveFriendCard(offer)==row && EncodeKscSaveGraph(snapshot(words))==after,
+                    Check(!received && asks==1 && ticket->mode==MeetingMode::cards && ticket->venue==0,
+                          "Wrong repeat meeting request");
+                    CheckRepeatHandoff(talk,body,font,rng,actor,choice,offer,row);
+                    Check(EncodeKscSaveGraph(snapshot(words))==after,
                           "Repeat exchange changed another card or reset its history");
                     received=true;
                     talk.FinishPeerMeeting(true,row);
@@ -171,6 +248,8 @@ void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::Pack
     Check(numbered==6 && short_form==2 && choices[0]==4 && choices[1]==4 && returns==8,
           "Incomplete repeat card branches");
     RecordProgram(meetings,*script);
+    std::cout<<"Actor "<<actor<<" card handoffs across visits "<<returns<<" seats "
+             <<choices[0]<<","<<choices[1]<<" messages "<<returns*2<<std::endl;
     std::cout<<"Actor "<<actor<<" repeat card row "<<row<<" visits 2,10,11,20 numbered "<<numbered
              <<" short "<<short_form<<" choices "<<choices[0]<<","<<choices[1]<<" returns "<<returns<<std::endl;
 }

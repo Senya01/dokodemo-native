@@ -908,6 +908,9 @@ def meeting_measurements(name, output):
     relation, address, keyboard = ((132, 1, "none"), (66, 3, "none"), (33, 5, "none"),
                                    (264, 7, "manual"), (528, 7, "cancel"))[actor]
     count = 5 if keyboard == "manual" else 4
+    handoffs = [row for row in output.splitlines() if " card handoffs across " in row]
+    require(handoffs == [f"Actor {actor} card handoffs across visits 8 seats 4,4 messages 16"],
+            f"Missing card presentations across both seats for {name}")
     repeat = [line for line in output.splitlines() if " repeat card row " in line]
     require(repeat == [f"Actor {actor} repeat card row 602 visits 2,10,11,20 numbered 6 short 2 choices 4,4 returns 8"],
             f"Missing repeat greeting, visit number or close for {name}")
@@ -945,6 +948,7 @@ def meeting_measurements(name, output):
             "messages": lines, "commands": commands, "room_actions": 3, "room_messages": balloons,
             "activity_returns": 3, "saved_contacts": 2, "save_files": 6, "card_interviews": 1,
             "numbered_visits": 6, "short_visits": 2, "repeat_returns": 8,
+            "repeat_handoffs": 8, "repeat_seats": 2, "repeat_messages": 16,
             "card_dialogues": count - 1, "card_editors": int(address == 7), **notebook_gifts(actor, output)}
 
 

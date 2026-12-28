@@ -2345,3 +2345,9 @@ The two speakers use different sides of DIALOG. Style 3 follows the offset, pane
 The tests follow the actual actor coordinates from the centre to opposite points and back. They compare the glyphs from the two on-screen introductions with the local player's name, the companion nickname and the game's font. Reading the card still requires both approvals. A separate process cancels before pairing and returns to the room without receiving a card.
 
 The journal checks that a successful pair used opposite seats and completed both handoffs. The tests reject missing greetings, misplaced actions, an extra participant and a missing room restoration. Across the first visit, repeat visit, removal and mail tests, eight pairs completed 16 handoffs and rendered 32 messages. Each pair used two processes on a single Windows host.
+
+## The five companions exchange greetings on repeat visits
+
+The repeat-visit component used to register the other card immediately at the venue request. It now runs the live actor and the script through placement, the phone question, approach, two messages, return to the centre, receipt and closing. The test supplies two independently populated cards and the display events. It uses no sockets.
+
+Each companion takes both positions on visits 2, 10, 11 and 20. The 40 presentations include 80 messages with the local names. They return to 30 numbered greetings and ten short greetings, the corresponding choices and the existing notebook checks. The component observes the script bodies and motion requests. Pixel checks for both greeting positions use Toro in the two-process test.

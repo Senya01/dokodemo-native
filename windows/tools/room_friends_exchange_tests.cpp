@@ -1,4 +1,5 @@
 #include "gameplay/room_friends.h"
+#include "gameplay/room_record_exchange.h"
 #include "room_talk_sweep.h"
 #include "gameplay/cold_room_actor.h"
 #include "recovered/rng_native.h"
