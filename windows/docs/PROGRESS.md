@@ -2995,3 +2995,7 @@ The room test follows both residents through eleven card forms and four deferred
 ## An unanswered report on a new friend card
 
 The sender removes a card while another resident holds a reply. The returning card starts a first interview and leaves that answer pending. Four cases per pairing cover a disclosed date, a declined birthday and two relationship answers. From each unread row, both reactions show the prior reply, clear the old row and offer a fresh request. The two sides then meet at visit counts two and four. The recipient answers again. These 40 continuations use local game state and the card handoff, with no network or disk transfer.
+
+## The second reply can change
+
+The recipient gives a different answer to the same question. A date replaces a refusal or a refusal removes the date. The two relationship replies also switch places. Each pair reports the new reply back at visit counts three and five, reacts and checks both question queues are empty. The 40 continuations verify the new text and the birthday field on the sender's card.

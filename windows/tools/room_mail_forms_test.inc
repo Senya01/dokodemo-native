@@ -317,18 +317,22 @@ struct Side {
 
 // Offer both records before either notebook is updated. On the third
 // meeting the reply goes back with a fresh, independent card decision.
-void Exchange(Side& from,Side& to,unsigned visit,const Note& outgoing,bool from_shares,bool to_shares) {
+void Transfer(Side& from,Side& to,unsigned time,unsigned source_visit,unsigned target_visit,
+              const Note& outgoing,bool from_shares=false,bool to_shares=false) {
     from.Queue(outgoing);
     to.Queue();
-    const unsigned time=14140080+4*visit;
     from.Open(time);
     to.Open(time+1);
     const auto source=from.talk.vocabulary().OfferFriendCard(from_shares,from.id);
     const auto target=to.talk.vocabulary().OfferFriendCard(to_shares,to.id);
     const auto sent=from.Offer(target,outgoing);
     const auto empty=to.Offer(source,{});
-    from.Receive(target,empty,outgoing.Sent(),visit,from_shares,to_shares);
-    to.Receive(source,sent,outgoing.Received(),visit,to_shares,from_shares);
+    from.Receive(target,empty,outgoing.Sent(),source_visit,from_shares,to_shares);
+    to.Receive(source,sent,outgoing.Received(),target_visit,to_shares,from_shares);
+}
+
+void Exchange(Side& from,Side& to,unsigned visit,const Note& outgoing,bool from_shares,bool to_shares) {
+    Transfer(from,to,14140080+4*visit,visit,visit,outgoing,from_shares,to_shares);
 }
 
 // The sender loses this card after sending a request. The answer still
@@ -356,14 +360,7 @@ void RepeatedForm(const std::filesystem::path& media,const recovered::PackageVie
     Check(from->talk.ForgetFriend(1) && !from->talk.vocabulary().HasField(601,1) &&
           to->talk.vocabulary().HasField(601,1),"Failed to remove just the sender's card");
     from->marks=from->returns=0;
-    to->Open(14140092);
-    from->Open(14140093);
-    const auto a=to->talk.vocabulary().OfferFriendCard(false,to->id);
-    const auto b=from->talk.vocabulary().OfferFriendCard(false,from->id);
-    const auto reply=to->Offer(b,answer);
-    const auto blank=from->Offer(a,{});
-    to->Receive(b,blank,answer.Sent(),3,false,false);
-    from->Receive(a,reply,answer.Received(),1,false,false);
+    Transfer(*to,*from,14140092,3,1,answer);
     to->Finish(3);
     from->Finish(1);
     to->Queue();
@@ -380,21 +377,21 @@ void RepeatedForm(const std::filesystem::path& media,const recovered::PackageVie
         const auto inbox=talk_sweep::Track(peer->talk,true);
         const auto label=check->Prepare(book,form,14140094,choice,answer);
         Check(label==topic,"Reopened a different form");
-        check->Queue(request);
-        peer->Queue();
-        check->Open(14140096);
-        peer->Open(14140097);
-        const auto source=check->talk.vocabulary().OfferFriendCard(false,check->id);
-        const auto target=peer->talk.vocabulary().OfferFriendCard(false,peer->id);
-        const auto again=check->Offer(target,request);
-        const auto none=peer->Offer(source,{});
-        check->Receive(target,none,request.Sent(),2,false,false);
-        peer->Receive(source,again,request.Received(),4,false,false);
+        Transfer(*check,*peer,14140096,2,4,request);
         check->Finish(2);
         check->Queue();
-        auto fresh=peer->Answer(form,label);
+        // Change the answer so a stale report cannot satisfy this check.
+        const Form other{form.menu,(form.menu==2?3u:5u)-form.choice,false};
+        auto fresh=peer->Answer(other,label);
         peer->Finish(4);
-        peer->CheckAnswer(form,label,fresh);
+        peer->CheckAnswer(other,label,fresh);
+        Check(fresh.subject==answer.subject && fresh.reply!=answer.reply,"Repeated the old card answer");
+        Transfer(*peer,*check,14140100,5,3,fresh);
+        peer->Finish(5);
+        peer->Queue();
+        check->Ask(2,3-choice);
+        check->Finish(3);
+        check->CheckReport(other,fresh);
         RecordProgram(requests,*retry);
         RecordProgram(replies,*inbox);
     }
