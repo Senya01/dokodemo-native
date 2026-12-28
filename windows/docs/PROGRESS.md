@@ -2899,3 +2899,7 @@ Each of the five outing scripts faces both limits. With 170 gifts it refuses the
 ## Two capacity outcomes per companion
 
 The reader checks the companion, previous count, slot, refusal, warning, service list and home transition for each visit. A refused gift retains 170 items. The last vacancy case adds exactly one. The two existing saved visits still track their own item IDs.
+
+## Temporary installations during souvenir tests
+
+Four private installations suffice for a branch that used to keep up to sixteen. The test removes the cold viewer before placement, releases each trip on return and rechecks the input save between branches. An interrupted trip also releases its files.

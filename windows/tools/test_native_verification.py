@@ -36,6 +36,53 @@ def altered_cue_hash(log):
 
 
 class JournalTests(unittest.TestCase):
+    def test_outing_visits_release_each_branch_and_preserve_the_donors(self):
+        import test_room_outing_gifts as gifts
+        from test_slot_recovery import FILES, SLOT
+
+        with tempfile.TemporaryDirectory() as test:
+            root = Path(test).resolve()
+            package = root / "package"
+            assets = package / "assets"
+            assets.mkdir(parents=True)
+            fixed = assets / "read-only.txt"
+            fixed.write_bytes(b"fixture")
+            existing = root / "outing-gift-existing"
+            existing.mkdir()
+            for actor, stop, total in ((0, False, 16), (2, False, 10), (0, True, 7)):
+                visits = []
+
+                def visit(program, install, action, *args):
+                    self.assertTrue(fixed.samefile(install / "assets" / fixed.name))
+                    self.assertFalse((install / "savedata").exists())
+                    if visits and action == "--session-away-threshold":
+                        self.assertTrue(all(not path.exists() for path in visits[1:]))
+                    if action == "--session-trip-inventory":
+                        self.assertFalse(visits[-1].exists())
+                    self.assertLessEqual(fixed.stat().st_nlink, 5)
+                    visits.append(install)
+                    if len(visits) > 1:
+                        self.assertEqual(set(gifts.snapshot(args[0])), set(FILES))
+                    if stop and action == "--session-trip-inventory":
+                        raise RuntimeError("interrupted during visit")
+                    if action != "--session-away-cold":
+                        slot = install / "savedata" / SLOT
+                        slot.mkdir(parents=True)
+                        for name in FILES:
+                            (slot / name).write_bytes(action.encode())
+
+                with patch.object(gifts, "run", visit):
+                    if stop:
+                        with self.assertRaisesRegex(RuntimeError, "interrupted during visit"):
+                            gifts.gift_visits(package, "room", actor, "toro")
+                    else:
+                        gifts.gift_visits(package, "room", actor, None if actor else "toro")
+                self.assertEqual(len(visits), total)
+                self.assertTrue(all(not path.exists() for path in visits))
+                self.assertEqual(set(root.iterdir()), {existing, package})
+                self.assertEqual(fixed.read_bytes(), b"fixture")
+                self.assertEqual(fixed.stat().st_nlink, 1)
+
     def test_stay_releases_all_but_the_current_and_previous_visit(self):
         from stay_installations import stay_installations
 

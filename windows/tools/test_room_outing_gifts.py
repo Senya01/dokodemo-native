@@ -4,9 +4,9 @@ import hashlib
 import struct
 import os
 from pathlib import Path
-import shutil
 from tempfile import TemporaryDirectory
 
+from stay_installations import installation
 from test_room_reading_slots import copy_slot, run
 from test_room_text import check
 from test_slot_recovery import SLOT, require, snapshot
@@ -38,6 +38,54 @@ def check_effects(package):
     print("Room effects 4 present, dual note 50416 frames matched before SE gain", flush=True)
 
 
+def check_souvenir(root, package, room, donor, receipt, choice, toro):
+    with installation(root, package, "cold-") as cold:
+        run(room, cold, "--session-away-cold", donor, choice)
+        require(not (cold / "savedata").exists(), "Viewing the inventory wrote a new slot")
+    with installation(root, package, "placed-") as placed:
+        run(room, placed, "--session-away-place", donor, choice)
+        active, mounted, attached = copy_slot(placed, root / "model" / SLOT)
+        require(attached != receipt, "Placing the souvenir did not save its model")
+        with installation(root, package, "stored-") as stored:
+            run(room, stored, "--session-away-store", mounted, choice)
+            require(attached == snapshot(active) == snapshot(mounted), "Storing changed the mounted source")
+            restored = snapshot(stored / "savedata" / SLOT)
+            require(restored.keys() == receipt.keys() and restored != attached,
+                    "Storing the souvenir did not update a complete slot")
+        if toro:
+            for command in (0, 15, 16):
+                with installation(root, package, "roof-") as trip:
+                    run(room, trip, "--session-trip-inventory", mounted, command)
+                    require(snapshot(trip / "savedata" / SLOT).keys() == attached.keys(),
+                            "The outing action did not write the whole slot")
+                    require(attached == snapshot(active) == snapshot(mounted),
+                            "Opening the bag on the roof changed the source slot")
+
+
+def gift_visits(package, room, actor, toro):
+    """Keep the original, answer and placed donors only while their copies are being used."""
+    with TemporaryDirectory(prefix="outing-gift-", dir=package.parent) as directory:
+        root = Path(directory)
+        with installation(root, package, "initial-") as initial:
+            if toro:
+                run(toro, initial, "lesson", "before")
+            else:
+                name = ("", "robo-initial", "usagi", "inu", "kaeru")[actor]
+                run(room, initial, f"--{name}-save")
+            source, donor, before = copy_slot(initial, root / "input" / SLOT)
+            for choice in range(3):
+                with TemporaryDirectory(prefix=f"answer-{choice}-", dir=root) as branch:
+                    folder = Path(branch)
+                    with installation(folder, package, "story-") as story:
+                        run(room, story, "--session-away-threshold", donor, choice)
+                        require(before == snapshot(source) == snapshot(donor), "An input save changed")
+                        saved, copy, receipt = copy_slot(story, folder / "slot" / SLOT)
+                        if choice:
+                            check_souvenir(folder, package, room, copy, receipt, choice, toro)
+                        require(receipt == snapshot(saved) == snapshot(copy), "An outing save changed on reload")
+                require(before == snapshot(source) == snapshot(donor), "A branch changed the input save")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("room", type=Path)
@@ -56,49 +104,7 @@ def main():
         check(package, talk, False, actor_gifts=args.actor)
     else:
         check(package, talk, False, outing_gifts=True)
-    with TemporaryDirectory(prefix="outing-gift-", dir=package.parent) as directory:
-        root = Path(directory)
-
-        def install(phase):
-            path = root / phase
-            shutil.copytree(package / "assets", path / "assets", copy_function=os.link)
-            return path
-
-        initial = install("initial")
-        if args.toro:
-            run(args.toro.resolve(strict=True), initial, "lesson", "before")
-        else:
-            name = ("", "robo-initial", "usagi", "inu", "kaeru")[args.actor]
-            run(room, initial, f"--{name}-save")
-        source, donor, before = copy_slot(initial, root / "input" / SLOT)
-        for choice in range(3):
-            story = install(f"answer-{choice}")
-            run(room, story, "--session-away-threshold", donor, choice)
-            require(before == snapshot(source) == snapshot(donor), "An input save changed")
-            saved, copy, receipt = copy_slot(story, root / f"slot-{choice}" / SLOT)
-            if choice:
-                cold = install(f"cold-{choice}")
-                run(room, cold, "--session-away-cold", copy, choice)
-                require(not (cold / "savedata").exists(), "Viewing the inventory wrote a new slot")
-                placed = install(f"placed-{choice}")
-                run(room, placed, "--session-away-place", copy, choice)
-                active, donor2, attached = copy_slot(placed, root / f"model-{choice}" / SLOT)
-                require(attached != receipt, "Placing the souvenir did not save its model")
-                stored = install(f"stored-{choice}")
-                run(room, stored, "--session-away-store", donor2, choice)
-                require(attached == snapshot(active) == snapshot(donor2), "Storing changed the mounted source")
-                restored = snapshot(stored / "savedata" / SLOT)
-                require(restored.keys() == receipt.keys() and restored != attached,
-                        "Storing the souvenir did not update a complete slot")
-                if args.actor == 0:
-                    for command in (0, 15, 16):
-                        trip = install(f"roof-{choice}-{command}")
-                        run(room, trip, "--session-trip-inventory", donor2, command)
-                        require(snapshot(trip / "savedata" / SLOT).keys() == attached.keys(),
-                                "The outing action did not write the whole slot")
-                        require(attached == snapshot(active) == snapshot(donor2),
-                                "Opening the bag on the roof changed the source slot")
-            require(receipt == snapshot(saved) == snapshot(copy), "An outing save changed on reload")
+    gift_visits(package, room, args.actor, args.toro.resolve(strict=True) if args.toro else None)
     who = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")[args.actor]
     print(f"{who} outing gift completed both answers, two cold inventory visits and one declined lesson")
 
