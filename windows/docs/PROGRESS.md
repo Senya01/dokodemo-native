@@ -2711,3 +2711,7 @@ Teach a name through each of the four organization choices. Follow both replies,
 ## Usagi remembers who went to the party
 
 Teach two names in separate rooms and verify the profile filter. For each answer confirm either the same learned record in both lines or the generic phrase followed by a pronoun.
+
+## Robo asks who won the match
+
+Teach a large animal and a small robot. Provide a different animal either immediately or after Robo rejects the familiar name. Check all four combinations of guess and winner in both cases and require the new animal in the result.

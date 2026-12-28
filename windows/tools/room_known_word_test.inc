@@ -127,4 +127,46 @@ void UsagiParty(const gameplay::RoomTalkState& original,const gameplay::ColdRoom
     }
     std::cout<<"Usagi party named "<<named<<" fallback "<<plain<<'\n';
 }
+
+// The first robot is the small one. Two endings instead ask for a
+// large robot, so those lines cannot assume the same dictionary row.
+void RoboContest(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                 const recovered::PackageView& font,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    const Answers animal{8,0,0,0},robot{4,0,0,0};
+    capacity_test::Lesson(state->talk,state->body,font,0,163,false,9,&animal);
+    capacity_test::Lesson(state->talk,state->body,font,1,164,false,5,&robot);
+    RepeatForTraits(state->talk,state->body,font,1,1,2,TraitPolicy::roles,"Contest traits");
+    const auto& words=state->talk.vocabulary();
+    Check(words.MatchesPredicate(163,0x4167) && words.MatchesPredicate(164,0x4152) &&
+          !words.MatchesPredicate(164,0x418b),"Incorrect size filters for the contest");
+    unsigned matches=0;
+    const auto newAnimal=capacity_test::Word(3);
+    for(bool repeat:{false,true}) for(unsigned result:{0u,1u}) for(unsigned reply:{0u,1u}) {
+        TopicProbe visit;
+        if(repeat) visit.entries.push_back(std::string(words.FieldText(163,1)));
+        visit.entries.push_back(newAnimal);
+        Answers buttons(repeat?4u:3u);
+        buttons.push_back(reply);
+        visit.draws[0x1647e]={2,result};
+        CheckProfileTopic(state->talk,state->body,font,1,496,0x16302,buttons,visit,{{0x1647f,result+1}},seen);
+        constexpr unsigned endings[]{0x164c9,0x164f6,0x1655c,0x16589};
+        const auto ending=endings[result*2+reply];
+        for(auto line:endings)
+            Check(visit.messages.count(line)==unsigned(ending==line),"Wrong contest winner");
+        Check(visit.messages.count(0x41c5)==unsigned(repeat) &&
+              visit.messages.count(0x16495)==1-result && visit.messages.count(0x16532)==result,
+              "Wrong response after giving Robo an animal name");
+        if(repeat) visit.Expect(0x3fce,std::string(words.FieldText(163,1)));
+        visit.Expect(ending,newAnimal);
+        bool mentioned=false;
+        for(const auto& part:visit.operands.at(ending))
+            if(part.local==5 && part.row==165 && part.field==1) mentioned=true;
+        Check(mentioned,"Robo used the old animal in the result");
+        visit.Expect(ending,result==reply ? std::string(words.FieldText(164,1)) :
+                     talk_sweep::ReadSpeech(state->talk).pool.at(0x36c4));
+        ++matches;
+    }
+    std::cout<<"Robo contest returned "<<matches<<'\n';
+}
 } // namespace known_word
