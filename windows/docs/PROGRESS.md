@@ -2743,3 +2743,7 @@ Give Toro the same reading in two free lessons. The hiragana form leads to a rep
 ## The thread and romance reports
 
 Check the spelling decline and the two accepted answers separately. The Inu report requires the nineteen positive gift traits and an even split between the two story versions. Reject missing, duplicated or mislabeled results before crediting their outcomes.
+
+## The full conversation after a declined subject
+
+The conversation runner records commands only after the subject and its replacement return to the dispatcher. It checks the original choice, the decline, the second draw and its return. Protected exits stay separate from retries.

@@ -163,9 +163,15 @@ def check_selection_ends(actor, profile, by_pc, result, branches, edges, calls, 
 
 
 def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog=False, route=None,
-                word_evidence=None, retry=None, check_returns=False):
+                word_evidence=None, retry=None, check_returns=False, replacement=None):
     """Match the native dispatch PCs to decoded commands. Exclude switch data."""
     expected = (21,) if conditions else revisit_profiles(actor) if revisit else range(6)
+    if replacement is not None:
+        if (actor == 2 or conditions or catalog or word_evidence is not None or route is not None
+                or retry is not None or check_returns or replacement not in (0, 1, 2, 3, 4, 5, 6)
+                or revisit != (replacement == 6)):
+            raise ValueError("Invalid vocabulary group for a replacement trace")
+        expected = (49 + replacement,)
     if retry is not None:
         if (not conditions or revisit or catalog or word_evidence is not None or route is not None
                 or retry not in RETRIES[actor]):
@@ -232,8 +238,8 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
                 offset += 16
             result[index // 8] |= 1 << (index % 8)
             previous = pc
-    if check_returns or retry is not None:
-        if not conditions or catalog or revisit or route is not None:
+    if check_returns or retry is not None or replacement is not None:
+        if replacement is None and (not conditions or catalog or revisit or route is not None):
             raise ValueError("Wrong selection trace owner")
         check_selection_ends(actor, expected[0], by_pc, result, branches, edges, calls, frames)
     if word_evidence:
@@ -256,6 +262,8 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
         f"direct_commands actor={actor} reports={len(traces)}")
     if retry is not None:
         label = f"retry_commands actor={actor} profile={retry}"
+    if replacement is not None:
+        label = f"roster_commands actor={actor} profile={replacement}"
     outcomes = f" edges={edges.hex()}" if edges else ""
     if choices:
         outcomes += " switches=" + selected.to_bytes((choices+7)//8, "little").hex()
@@ -270,6 +278,21 @@ def revisit_profiles(actor):
     lessons = (16, 17) if actor != 4 else ()
     early = {0: (20,), 1: (19,)}.get(actor, ())
     return early + shared + personal + lessons + ((18,) if actor == 0 else ())
+
+
+def roster_traces(actor, code, traces, revisit):
+    """Keep the original direct visits separate from a decline and its replacement."""
+    order = revisit_profiles(actor) if revisit else range(6)
+    requests = [] if actor == 2 else [p for p in order if p <= 6]
+    if len(traces) != len(order) + len(requests):
+        raise ValueError("Unexpected number of ordinary conversation traces")
+    direct, replaced = [], []
+    stream = iter(traces)
+    for profile in order:
+        direct.append(next(stream))
+        if profile in requests:
+            replaced.append(trace_masks(actor, code, [next(stream)], revisit=revisit, replacement=profile))
+    return [trace_masks(actor, code, direct, revisit=revisit), *replaced]
 
 
 def guard_decisions(code, reports):
@@ -513,7 +536,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
                 print(report_guard(sites, code, guard))
             elif guard:
                 raise ValueError("Guard observed on the wrong resident")
-            print(trace_masks(actor, code, traces, revisit=revisit))
+            for mask in roster_traces(actor, code, traces, revisit):
+                print(mask)
             rows = question_profiles(actor, sites, result.stdout.decode("utf-8", errors="replace"), revisit=revisit)
             print(report_questions(actor, rows, revisit=revisit))
 

@@ -33,7 +33,8 @@ enum class Profile { initial, categories, pairs, traits, ratings, rated_traits,
                      roles, after_roles, mixed, after_mixed, pending, fifth, after_fifth, evening, after_evening, card,
                      words, after_words, first_words, calendar, alternate, conditions, catalog_first, catalog_seeded, catalog_resident,
                      guests, earned, series, familiar, periods, invite, sleep, lessons, reading, capacity, places, rumors, partner, ending, opening, answers, outing_gifts,
-                     meetings, questions, visitors, visitor_lessons, second_choice, third_choice, backup };
+                     meetings, questions, visitors, visitor_lessons, second_choice, third_choice, backup,
+                     retry_initial, retry_categories, retry_pairs, retry_traits, retry_ratings, retry_rated_traits, retry_roles };
 
 void WriteCommands(const ObservedProgram& program,unsigned actor,Profile profile) {
     const auto& sites=program.sites;

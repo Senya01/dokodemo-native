@@ -608,6 +608,8 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
     }
     Counts counts;
     counts.dispatch.enabled=true;
+    ObservedProgram replacements;
+    if(suffix.empty()) counts.after_decline=&replacements;
     std::string outcomes;
     std::set<unsigned> roots;
     for (unsigned rank=first;rank<limit;++rank) {
@@ -689,7 +691,20 @@ Counts Verify(const recovered::PackageView& font,unsigned actor,const Talk& base
                  <<" services="<<DispatchIds(v.services)<<std::endl;
     }
 
-    if(suffix.empty()) WriteQuestions(counts,actor,profile);
+    counts.after_decline=nullptr;
+    if(suffix.empty()) {
+        WriteQuestions(counts,actor,profile);
+        Check(bool(counts.retried)==!replacements.sites.empty(),"Unaccounted replacement conversations");
+        if(counts.retried) {
+            // Profile order follows the seven sets of ordinary topic outcomes.
+            constexpr Profile retry[]{
+                Profile::retry_initial,Profile::retry_categories,Profile::retry_pairs,Profile::retry_traits,
+                Profile::retry_ratings,Profile::retry_rated_traits,Profile::retry_roles
+            };
+            Check(unsigned(profile)<std::size(retry),"Not an ordinary vocabulary profile");
+            WriteCommands(replacements,actor,retry[unsigned(profile)]);
+        }
+    }
     return counts;
 }
 
