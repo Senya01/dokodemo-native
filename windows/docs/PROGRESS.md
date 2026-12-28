@@ -2179,3 +2179,7 @@ First teach Usagi a location in the invitation dialogue. The initial contact rec
 ## Answer paths in the procedure map
 
 Select Answer paths in the procedure map to find code reached by the two quick answer policies. The runner begins each path with the ordinary dispatcher and checks that the selected procedure ran. Only first-attempt returns contribute commands, calls and branch outcomes. Across all five companions the two policies returned directly on 23,102 paths and retried on 167. The 185,464 distinct commands in this group include overlap with other groups. The overall total counts each position once. The longer Usagi quiz suites retain their own completion checks.
+
+## Toro's free time question
+
+The player can describe an activity or leave the keyboard empty after both the busy and the free reply. The six conversations check cancellation before any registration and the written form of each new activity. Four lessons lead to a second word. The checks distinguish a built-in suggestion from the word taught immediately before the question, even when the new activity moves to the next dictionary row.

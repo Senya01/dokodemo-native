@@ -3967,7 +3967,12 @@ class DialogueTests(unittest.TestCase):
                     "Toro action profile 0 detail 18 row 163 field 1 answers 8 returned 4",
                     "Toro action profile 1 detail 34 row 163 field 1 answers 8 returned 4",
                 ]
-                log = "\n".join([traits, actions[0], traits, actions[1], log])
+                free_time = "Toro free time replies 2 prep 12 answers 32 editor words 4 cancelled 2 returned 6"
+                log = "\n".join([traits, actions[0], traits, actions[1], free_time, log])
+                expected.update(free_time_preparation=12, free_time_answers=32, free_time_lessons=4,
+                                free_time_cancels=2, free_time_returns=6)
+                self.reject_changes(name, log, (free_time, ""), ("cancelled 2", "cancelled 1"),
+                                    ("editor words 4", "editor words 2"))
                 expected.update(action_words=2, action_traits=38, action_answers=16, action_returns=8)
                 self.reject_changes(name, log, (actions[1], actions[0]), ("positive 19", "positive 18"),
                                     ("detail 18", "detail 34"), ("row 163 field 1 ", "row 163 field 2 "),

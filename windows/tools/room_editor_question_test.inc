@@ -1,3 +1,63 @@
+// Busy and free time both open a lesson. Their follow-up references use
+// different word types from the one supplied during this conversation.
+void CheckToroFreeTime(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                       const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x16fb9;
+    const std::string action="\x82\xdd\x82\xb3";
+    unsigned answers=0,lessons=0;
+    for(unsigned idle=0;idle<2;++idle) for(unsigned mode=0;mode<3;++mode) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+        const auto trace=talk_sweep::Track(state->talk,true);
+        const auto& before=state->talk.vocabulary();
+        unsigned prep=0;
+        if(mode==2) {
+            prep=capacity_test::Lesson(state->talk,state->body,font,0,163,false,idle?8:17);
+            Check(before.MatchesPredicate(163,idle?0x417d:0x4159),"Wrong free time lesson");
+        }
+        TopicProbe visit;
+        visit.entries={mode?action:std::string{}};
+        auto list=state->talk.fallback_list();
+        const auto count=list.CandidateCount();
+        Check(list.Consume(1032)==topic,"Wrong free time rank");
+        Counts result;
+        Paths path{Draws::zero,false,false};
+        auto after=std::make_unique<ReturnedVisit>();
+        path.quiz_choices=mode?Answers{2,3,3,4,6,2,5}:Answers{2,3};
+        Answers choices(path.quiz_choices.size());
+        choices.front()=idle;
+        RunPath(state->talk,state->body,font,0,count,1032,topic,path,choices,result,nullptr,after.get(),&visit);
+        const auto& words=after->talk.vocabulary();
+        Check(result.direct==1 && after->talk.learned_word_serial()==mode &&
+              result.accepted==choices.size() && visit.messages.count(idle?0x170e1:0x16ff9),
+              "Missing free time question or reply");
+        if(mode) {
+            const int row=162+mode;
+            const int related=mode==2?163:idle?23:60;
+            Check(words.FindWritten(action)==row && words.FieldInt(row,7)==32 && words.FieldInt(row,8)==18 &&
+                  words.MatchesPredicate(row,idle?0x416e:0x414d) &&
+                  words.MatchesPredicate(related,idle?0x417d:0x4159),"Wrong activity or follow-up class");
+            const auto used=[&](unsigned site,int expected,unsigned local) {
+                visit.Expect(site,std::string(words.FieldText(expected,1)));
+                const auto& fields=visit.operands.at(site);
+                Check(fields.size()==1 && fields[0].row==expected && fields[0].field==1 &&
+                      fields[0].local==local,"Wrong word in Toro's reply");
+            };
+            used(idle?0x17161:0x17064,row,2);
+            used(idle?0x17179:0x170ae,related,3);
+            if(idle) used(0x171aa,row,2);
+        } else {
+            Check(words.FindWritten(action)==-1 && !words.HasField(163,0) &&
+                  !visit.messages.count(0x17064) && !visit.messages.count(0x17161),
+                  "The cancelled lesson still produced a reply");
+        }
+        RecordProgram(seen,*trace);
+        answers+=result.accepted;
+        lessons+=prep;
+    }
+    std::cout<<"Toro free time replies 2 prep "<<lessons<<" answers "<<answers
+             <<" editor words 4 cancelled 2 returned 6"<<std::endl;
+}
+
 // An invitation to a show starts by asking for the name of a place.
 // Only the queued contact gets to use that place and announce the show.
 void CheckUsagiShowplace(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
