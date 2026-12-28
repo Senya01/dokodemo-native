@@ -1385,6 +1385,17 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckSecondWord(base,base_actor,font,species,seen);
         CheckWordAfterTraits(base,base_actor,font,species,seen);
         CheckThirdWord(base,base_actor,font,species,seen);
+        if(species<2) {
+            // Profile bit 1 selects the other action or name list. Test the
+            // empty list before teaching the corresponding word elsewhere.
+            const auto prior=profile.gender;
+            profile.gender=1;
+            auto cold=std::make_unique<ReturnedVisit>();
+            initialize(cold->talk,cold->body,2,12);
+            profile.gender=prior;
+            Check(cold->talk.vocabulary().FieldInt(600,9)==1,"Wrong profile for an empty word request");
+            CheckUnfinishedWord(*cold,font,species,species==0?128u:455u,0,seen);
+        }
     });
     if(mode=="readings") return verify(Route::reading,[&]{
         CheckReadingRoutes(base,base_actor,font,species,game);

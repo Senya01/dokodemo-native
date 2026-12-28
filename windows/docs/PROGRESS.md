@@ -2495,3 +2495,7 @@ Two Toro and four Robo conversations need a prior opinion as well as a matching 
 ## A third lookup in an ordinary conversation
 
 Two Toro, five Robo and four Usagi conversations have a third word check that earlier profiles only continued past. Each case teaches two separate words. Six cases also answer 19 questions for each word. Two independent continuations reach the third lookup after using both retained rows. Declining the request and cancelling its editor both return to the owning caller and leave row 165 available.
+
+## Empty requests in the second player profile
+
+The profile's row 600 changes the direction of Toro's verb question and the name filter in Robo's comparison. Other tests already exercised the replies with matching lessons for both profiles. Here a newly entered room with the second profile has neither word. Each topic must allow an immediate refusal or a cancelled editor and return with the first free row still available.
