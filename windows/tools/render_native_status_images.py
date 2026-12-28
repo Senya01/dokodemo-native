@@ -113,7 +113,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDE", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDE", "card": "PSRBL", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -484,6 +484,28 @@ def map_svg(data: dict) -> str:
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, guest_grid, palette, 11, "guest")
             caption = ("Each row follows four replies, two full-book choices, three refills and "
                        "five visits around a January 1 birthday.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+        from native_verification import card_reports
+        card_tests = verification["run"]["tests"]
+        roles = card_reports(card_tests, current=False)
+        if roles:
+            fields = card_tests["game-room-talk-state"]["observations"]
+            paths = fields["card_replies_changed"]
+            # Role order mirrors the interactive view. The eight replies are
+            # grouped by the resident who answers the repeated question.
+            keys = {"partner": "P", "form_sender": "S", "form_recipient": "R",
+                    "deferred_sender": "S", "deferred_recipient": "R"}
+            replies = ("B" * (fields["card_birthday_reversals"] // len(roles)) +
+                       "L" * (fields["card_relationship_reversals"] // len(roles)))
+            card_grid = {actor: "".join(keys[k] for k in row) + replies for actor, row in roles.items()}
+            palette = {"P": ("#84bdc8", "Partner topics"), "S": ("#39b873", "Ask"), "R": ("#7abfff", "Reply"),
+                       "B": ("#f2c66b", "Birthday changed"), "L": ("#ce99ec", "Relationship changed")}
+            count = sum(len(row) for row in roles.values())
+            top = section(bottom+18, f"Card exchanges    {count} program traces · {paths} changed answers", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, card_grid, palette, 11, "card")
+            caption = ("Each group starts with the partner pool, then both sides of direct and deferred requests. "
+                       "The last eight tiles track new answers.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
     if programs and not progress["stale"] and all("ever_direct" in row for row in programs.values()):

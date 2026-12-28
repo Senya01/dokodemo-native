@@ -3011,3 +3011,7 @@ A current run needs the topic pool and four exchange roles for each resident. Th
 ## Exploring card exchanges
 
 The Cards section has 25 program tiles and 40 changed answers. Select Ask or Reply under Direct or Deferred to see the resident, the other participant and the number of commands reached. The changed answer grid names each respondent. Both reactions link to the room test and its source. Use arrow keys within a group or Tab to move between them.
+
+## The card exchange strip in the README
+
+The static map shows one partner pool, both sides of two request paths and eight changes of answer per resident. The colors distinguish those five roles and outcomes. This strip shares its observations with the interactive Cards section. It adds no features, Windows requirements or test registrations.
