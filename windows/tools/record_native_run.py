@@ -3557,13 +3557,18 @@ def measurements(name, output):
                 "reused": 165, "cancellations": 1, "snapshots": 6}
     if name.endswith("-lesson-categories"):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
-        rows = [line for line in output.splitlines() if line.startswith("Actor ")]
+        rows = [line for line in output.splitlines()
+                if line.startswith(("Actor ", "Trait lessons ", "Repeated traits "))]
         require(rows == [
             f"Actor {actor} completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0",
             f"Actor {actor} repeat lessons 76 homophones 19",
+            *(f"Trait lessons actor {actor} subtypes 1 groups 1 positive {yes} negative {19-yes} serial 1"
+              for yes in (0, 19, 0, 19)),
+            f"Repeated traits actor {actor} pools 2 initial 2 draws 88 answers 528 returned 352",
         ], f"Missing or incomplete lesson paths for {name}")
         return {"categories": 18, "redo": 1, "alternatives": 614, "paths": 633, "answers": 5496,
-                "repeats": 76, "homophones": 19}
+                "repeats": 76, "homophones": 19, "trait_pools": 2, "trait_draws": 88,
+                "trait_answers": 528, "trait_returns": 352}
     if name.endswith(("-room-wake", "-sleep-replies")):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         if name.endswith("-sleep-replies"):

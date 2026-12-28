@@ -2159,3 +2159,7 @@ Each profile teaches two occupations with different gender flags. Both titles qu
 ## Robo and the two puzzle spellings
 
 Teach Robo the katakana spelling of puzzle. If it is chosen first, the script requests a second activity that excludes both spellings. The test hears the built-in substitute with one spelling or both, a different learned activity when present, and the original word when the player starts with hiragana. Three replies and three draws in each setup give 36 returns. Each checks both substitutions, the reaction and the optional extra line.
+
+## Changing a previously answered trait
+
+Teach each companion a liked and a disliked word in separate sessions. Answer all 19 eligible questions consistently, first with negative answers, then in a fresh session with positive answers. Try each of the 22 draws on copies of each completed lesson. Answer directly or request an explanation, then agree or disagree. The three redirected draws, reversed labels on disliked words, stored values, spelling, reading and return to the room are checked on all 1,760 paths. Each path starts from an actual lesson and keeps the original row.

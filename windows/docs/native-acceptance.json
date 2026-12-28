@@ -472,9 +472,10 @@
           "id": "lesson",
           "title": "Learning and reusing a word",
           "tiles": [
-            "words-learn"
+            "words-learn",
+            "words-trait-repeat"
           ],
-          "expect": "Exercise all 18 categories, redo and cancellation with each companion. Check follow-up answers, refusal, editing, repeat lessons and homophones. Decline one link to the destination and accept another. Teach a third word at home. Return after a restart, repeat the first word and verify its trait and the three saved entries.",
+          "expect": "Exercise all 18 categories, redo and cancellation with each companion. Check follow-up answers, refusal, editing, repeat lessons and homophones. Revisit all 22 draws after each set of 19 questions, both directly and after an explanation. Decline one link to the destination and accept another. Teach a third word at home. Return after a restart, repeat the first word and verify its trait and the three saved entries.",
           "tests": [
             "game-room-talk-state",
             "game-post-profile",

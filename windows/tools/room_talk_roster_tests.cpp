@@ -748,7 +748,7 @@ void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRo
 #include "room_talk_sweep_test.inc"
 #include "room_talk_history_test.inc"
 
-enum class TraitPolicy { general, roles, mixed, later };
+enum class TraitPolicy { general, roles, mixed, later, negative };
 
 // Re-teach each spelling through the editor. The game's selector
 // excludes three questions according to the word's relationship flags.
@@ -773,7 +773,7 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
             // The question script exchanges the labels and their recorded
             // meanings for traits 6 through 12 on disliked words.
             const bool positive=policy==TraitPolicy::general ? general :
-                (group==0 || group==2) && (policy==TraitPolicy::roles || trait!=9) &&
+                policy!=TraitPolicy::negative && (group==0 || group==2) && (policy==TraitPolicy::roles || trait!=9) &&
                 (policy!=TraitPolicy::later || trait!=4);
             const bool reversed=(relation & 0x18)!=0 && trait>=6 && trait<=12;
             const unsigned pick=(positive!=reversed)?1:2;
@@ -832,6 +832,7 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
 }
 
 #include "room_place_question_test.inc"
+#include "room_trait_repeat_test.inc"
 #include "room_show_question_test.inc"
 #include "room_talk_revisit_test.inc"
 
@@ -1296,6 +1297,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     });
     if(mode=="categories") return verify(Route::lessons,[&]{
         CheckLessonChoices(base,base_actor,font,species);
+        CheckRepeatedTrait(base,base_actor,font,species);
     });
     if(mode=="readings") return verify(Route::reading,[&]{
         CheckReadingRoutes(base,base_actor,font,species,game);

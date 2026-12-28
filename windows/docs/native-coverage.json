@@ -749,6 +749,18 @@
           ]
         },
         {
+          "id": "words-trait-repeat",
+          "status": "basic",
+          "title": "Revising an answered trait",
+          "detail": "Once all 19 traits have answers, teaching the same word again can change a previous answer. All five companions handle both sets of traits, including the choices that reverse for disliked words. Ask for an explanation or answer directly. Only the selected trait can change.",
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_word_traits.cpp",
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_vocabulary.cpp"
+          ]
+        },
+        {
           "id": "words-editor",
           "status": "basic",
           "title": "On-screen layouts and cancel",

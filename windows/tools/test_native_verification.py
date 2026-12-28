@@ -3157,9 +3157,21 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
     def test_lesson_paths_require_all_answers_from_the_selected_actor(self):
         name = "game-kaeru-lesson-categories"
         log = ("Actor 4 completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0\n"
-               "Actor 4 repeat lessons 76 homophones 19")
+               "Actor 4 repeat lessons 76 homophones 19\n"
+               "Trait lessons actor 4 subtypes 1 groups 1 positive 0 negative 19 serial 1\n"
+               "Trait lessons actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
+               "Trait lessons actor 4 subtypes 1 groups 1 positive 0 negative 19 serial 1\n"
+               "Trait lessons actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
+               "Repeated traits actor 4 pools 2 initial 2 draws 88 answers 528 returned 352")
         self.assertEqual(measurements(name, log)["paths"], 633)
         self.assertEqual(measurements(name, log)["repeats"], 76)
+        self.assertEqual(measurements(name, log)["trait_returns"], 352)
+        for old, new in (("pools 2", "pools 1"), ("draws 88", "draws 87"),
+                         ("initial 2", "initial 1"), ("negative 19", "negative 18"),
+                         ("answers 528", "answers 527"), ("returned 352", "returned 351"),
+                         ("positive 19", "positive 18"), ("traits actor 4", "traits actor 3")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(old, new, 1))
         for bad in (log.replace("Actor 4", "Actor 1"), log.replace("19", "18"), log.replace("614", "0"),
                     log.replace("633", "632"), log.replace("5496", "5495"), log.replace("errors 0", "errors 1"),
                     log.splitlines()[0], log.replace("76", "75"), log.replace("homophones 19", "homophones 18"),
@@ -4066,6 +4078,15 @@ class MapTests(unittest.TestCase):
                  if quiz["id"] in part["tiles"] for test in part.get("tests", ())}
         for actor in ("toro", "robo", "usagi", "inu", "kaeru"):
             self.assertIn(f"game-{actor}-guest-topics", tests)
+
+    def test_repeated_traits_require_every_companion(self):
+        items = {item["id"]: item for group in self.features["groups"] for item in group["items"]}
+        trait = items["words-trait-repeat"]
+        self.assertIn("src/gameplay/room_word_traits.cpp", trait["sources"])
+        tests = {test for module in self.plan["modules"] for part in module["parts"]
+                 if trait["id"] in part["tiles"] for test in part.get("tests", ())}
+        for actor in ("toro", "robo", "usagi", "inu", "kaeru"):
+            self.assertIn(f"game-{actor}-lesson-categories", tests)
 
     def test_missing_proof_never_preserves_passes(self):
         view = verification(ROOT, self.features, self.plan)

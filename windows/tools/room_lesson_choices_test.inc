@@ -1,8 +1,9 @@
 // The lookup uses spelling. A different proposed reading must not replace
 // the stored one. A new spelling with the same reading needs its own row.
 enum class AnotherWord { agree,disagree,explain_yes,explain_no,homophone };
-void RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
-                  const recovered::PackageView& font,unsigned actor,AnotherWord choice) {
+unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
+                  const recovered::PackageView& font,unsigned actor,AnotherWord choice,
+                  std::optional<unsigned> redraw={}) {
     constexpr unsigned question[]{0xabe9,0xb6cb,0xab1c,0xb815,0xb4f1};
     constexpr unsigned registered[]{0x466d,0x468e,0x9695,0x4597,0x4568};
     constexpr unsigned closing[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
@@ -12,6 +13,15 @@ void RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
     const bool positive=choice==AnotherWord::agree || choice==AnotherWord::explain_yes;
     const auto& words=talk.vocabulary();
     const int kind=words.FieldInt(163,7),detail=words.FieldInt(163,8),relation=words.FieldInt(163,12);
+    const auto known=words.FieldInt(163,15),properties=words.FieldInt(163,14);
+    const bool disliked=(relation&0x18)!=0;
+    constexpr unsigned redirect[2][6]{{0,1,2,0,1,2},{3,4,5,3,4,5}};
+    const auto draw=redraw.value_or(0);
+    Check(draw<22,"Repeated trait outside the script range");
+    if(!redraw) Check(known==0 && properties==0 && !disliked,"First trait already answered");
+    const auto trait=draw<6?redirect[disliked][draw]:draw;
+    const bool reversed=disliked && trait>=6 && trait<=12;
+    bool redrawn=false;
     Check(talk.BeginTeaching() && !talk.BeginTeaching(),"Repeat lesson owner");
     unsigned editors=0,previous=0,questions=0,last=0;
     bool answered=false;
@@ -19,7 +29,11 @@ void RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
         if(!body.Advance()) throw std::runtime_error(body.error());
         if(auto bound=talk.random_requested()) {
             Check(*bound>0,"Invalid repeated lesson draw");
-            talk.SupplyRandom(0);
+            if(redraw && *bound==22) {
+                Check(!redrawn && editors==1 && !questions,"Unexpected repeated question draw");
+                redrawn=true;
+                talk.SupplyRandom(draw);
+            } else talk.SupplyRandom(0);
         }
         if(talk.word_entry_requested()) {
             Check(++editors==1,"Unexpected second editor for an existing word");
@@ -35,7 +49,7 @@ void RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
                     option=17;
                 }
             } else {
-                option=explain && !questions ? 3 : (positive ? 1 : 2);
+                option=explain && !questions ? 3 : (positive!=reversed ? 1 : 2);
                 Check(last==question[actor] && talk.answer_options().size()==(questions?2u:3u),
                       "Missing trait question or explanation");
             }
@@ -67,9 +81,11 @@ void RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
               words.FieldInt(164,7)==65536 && !words.FieldInt(163,15),"No separate homophone row");
     } else {
         Check(questions==(explain?2u:1u) && talk.learned_word_serial()==1 && !words.HasField(164,0) &&
-              words.FieldInt(163,15)==1 && words.FieldInt(163,14)==int(positive),
+              redrawn==redraw.has_value() && words.FieldInt(163,15)==(known|(1<<trait)) &&
+              words.FieldInt(163,14)==(positive?properties|(1<<trait):properties&~(1<<trait)),
               "Wrong repeated word trait or response");
     }
+    return questions;
 }
 
 // Keep the clock and dictionary fixed. Drive each category once, then replay
