@@ -3035,3 +3035,7 @@ Every guest test reports its own ordinary topic and the two answers for each of 
 ## Shared secrets on the guest map
 
 Four columns next to the birthday checks show all pairs of answers. Selecting a tile identifies the ordinary topic, the guest and the later visit after the contact tables were restored. The two grids use the same keyboard controls.
+
+## The guest strip in the README
+
+The guest strip now has 18 tiles per companion. The last four cover both replies to each of two prompts and the follow-up visit. These are paths in the five existing guest tests. They do not change the overall feature count.

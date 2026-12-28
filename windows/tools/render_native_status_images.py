@@ -113,7 +113,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDE", "card": "PSRBL", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "card": "PSRBL", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -470,20 +470,22 @@ def map_svg(data: dict) -> str:
             fields = item.get("observations", {})
             if (item.get("state") == "passed" and fields.get("guest_book_friends") == 99
                     and fields.get("guest_birthday_exits") == 5 and fields.get("guest_birthday_greetings") == 2
-                    and fields.get("guest_birthday_duplicates") == 0):
+                    and fields.get("guest_birthday_duplicates") == 0 and fields.get("guest_note_pairs") == 4
+                    and fields.get("guest_note_repeats") == 0):
                 # December 31, first minute, repeat, last minute, January 2.
                 guest_grid[actor] = ("A" * fields["guest_delivery_returns"] +
                                      "B" * fields["guest_book_full_cases"] +
-                                     "C" * fields["guest_book_replacements"] + "EDEDE")
+                                     "C" * fields["guest_book_replacements"] + "EDEDE" +
+                                     "F" * fields["guest_note_pairs"])
         if len(guest_grid) == 5:
-            palette = {"A": ("#39b873", "Reply delivered"), "B": ("#7abfff", "Full book kept"),
-                       "C": ("#ce99ec", "Free row filled"), "D": ("#f2c66b", "Birthday greeting"),
-                       "E": ("#84bdc8", "Regular farewell")}
+            palette = {"A": ("#39b873", "Reply"), "B": ("#7abfff", "Full book"),
+                       "C": ("#ce99ec", "Refill"), "D": ("#f2c66b", "Birthday"),
+                       "E": ("#84bdc8", "Farewell"), "F": ("#f6ae86", "Secret")}
             paths = sum(map(len, guest_grid.values()))
             top = section(bottom+18, f"Local guest visits    {paths} outcomes", palette.values())
-            bottom = dense_panels(svg, margin, top, width-2*margin, gap, guest_grid, palette, 11, "guest")
-            caption = ("Each row follows four replies, two full-book choices, three refills and "
-                       "five visits around a January 1 birthday.")
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, guest_grid, palette, 8, "guest")
+            caption = ("Each row follows four replies, two full-book choices, three refills, "
+                       "five birthday checks and four answers to a secret.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         from native_verification import card_reports
