@@ -1417,7 +1417,10 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             first_day::Toro(dir,font,base,base_actor,seen);
         }
         if(species==2) first_day::Usagi(dir,font,base,base_actor,seen);
-        if(species==3) first_day::Inu(dir,font,base,base_actor,seen);
+        if(species==3) {
+            first_day::Inu(dir,font,base,base_actor,seen);
+            first_day::InuBreaks(dir,font,base,base_actor,seen);
+        }
         CheckSingleUse(base,base_actor,font,species,seen);
         CheckSecondWord(base,base_actor,font,species,seen);
         CheckWordAfterTraits(base,base_actor,font,species,seen);

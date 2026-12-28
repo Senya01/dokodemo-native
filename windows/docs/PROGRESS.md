@@ -2671,3 +2671,7 @@ Answer all twenty first-day callbacks in two rooms. Usagi uses past or present t
 ## Inu remembers the player's routine
 
 Let each of four first-day calendars finish all 19 callbacks. Use those player records for five ordinary conversations, including different replies about family, taking a break and snacking at work or while studying. Check the actual branch or displayed word in each response.
+
+## Inu asks what helps the player relax
+
+Teach an activity after the first-day interview and answer all nineteen trait questions. Submit it in the two free-time conversations. Check both player profiles and the exact operand that supplies the written word.

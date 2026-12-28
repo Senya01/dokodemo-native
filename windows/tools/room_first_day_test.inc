@@ -110,4 +110,47 @@ void Inu(const std::filesystem::path& dir,const recovered::PackageView& font,
     }
     std::cout<<"First day Inu profiles 4 callbacks 76 returned "<<questions<<'\n';
 }
+
+// An existing activity has to pass the predicate on the way back
+// from the editor. Verify the inserted word, not just the topic.
+void InuBreaks(const std::filesystem::path& dir,const recovered::PackageView& font,
+               const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,ObservedProgram& seen) {
+    unsigned used=0;
+    for(bool works:{false,true}) {
+        auto after=Survey(dir,font,base,actor,{3,0x12b5b,0x12ba0,0x12c43,19},works,false,seen);
+        const Answers answers{5,1,0,0,0,0};
+        capacity_test::Lesson(after->talk,after->body,font,0,163,false,6,&answers);
+        RepeatForTraits(after->talk,after->body,font,3,1,1,TraitPolicy::roles,"Break traits");
+        const auto& words=after->talk.vocabulary();
+        Check(words.MatchesPredicate(163,0x5ea7) && words.MatchesPredicate(163,0x5ec2),
+              "Missing both traits for Inu's free time questions");
+        for(unsigned rank:{250u,251u}) {
+            const bool rest=rank==251;
+            auto talk=after->talk;
+            const auto trace=talk_sweep::Track(talk,true);
+            auto pool=talk.fallback_list();
+            const auto count=pool.CandidateCount();
+            const auto pc=pool.Consume(rank);
+            Check(pc==(rest?0x33bc4u:0x33e1bu),"Wrong free time question");
+            TopicProbe test;
+            test.entries={std::string(words.FieldText(163,1))};
+            Counts totals;
+            Paths path{Draws::zero,false,false};
+            RunPath(std::move(talk),after->body,font,3,count,rank,pc,path,{0},totals,nullptr,nullptr,&test);
+            Check(totals.direct==1 && totals.accepted==1,"Missing answer on return from Inu's editor");
+            const auto job=rest?0x33c9au:0x33f17u;
+            const auto study=rest?0x33ca6u:0x33f0du;
+            Check(test.messages.count(job)==unsigned(works) && test.messages.count(study)==unsigned(!works),
+                  "Wrong activity after the first day interview");
+            const auto line=rest?0x33d13u:0x33f6eu;
+            test.Expect(line,test.entries.front());
+            Check(!test.operands.at(line).empty(),"Missing activity operand");
+            const auto& use=test.operands.at(line).back();
+            Check(use.row==163 && use.field==1,"Inu used a different activity");
+            RecordProgram(seen,*trace);
+            ++used;
+        }
+    }
+    std::cout<<"Inu free time profiles 2 callbacks 38 returned "<<used<<'\n';
+}
 } // namespace first_day
