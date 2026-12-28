@@ -1309,6 +1309,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         }
         if(species==3) {
             CheckInuReplies(base,base_actor,font,seen);
+            CheckInuPlaces(base,base_actor,font,seen);
             CheckInuProfileReplies(base,base_actor,font,0,seen);
             profile.gender=1;
             auto other=std::make_unique<ReturnedVisit>();

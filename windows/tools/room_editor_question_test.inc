@@ -1,3 +1,93 @@
+// The editor supplies the place. Only the later, queued visit may
+// introduce it in the story, regardless of the greeting or the closing.
+void CheckInuPlaces(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                    const recovered::PackageView& font,ObservedProgram& seen) {
+    const std::string place="\x82\xdd\x82\xb3";
+    const auto& pool=talk_sweep::ReadSpeech(base).pool;
+    constexpr unsigned greetings[]{0x9be3,0x9c02,0x9c2b};
+    constexpr unsigned phrases[]{0x968f,0x969c,0x96a9,0x96b8,0x96bf,0x96ca,0x96d3,0x96dc,0x96e5,0x96f0};
+    constexpr unsigned ends[]{0x9c6b,0x9ca3,0x9cca,0x9ced,0x9d45,0x9d77,0x9da9,0x9e1f,0x9e57};
+    constexpr unsigned nested[]{0x9dc8,0x9ddb,0x9dee};
+    struct Topic { unsigned rank,entry,filter,line; int detail; };
+    Counts totals;
+    unsigned references=0;
+    for(const Topic item:std::array<Topic,3>{{
+        {400,0x1f720,0x4a4c,0x1f797,160},{163,0x4032b,0x69a6,0x403a0,96},
+        {96,0x488de,0x7360,0x4894a,288}
+    }}) {
+        auto talk=base;
+        const auto initial=talk_sweep::Track(talk,true);
+        const bool camp=item.rank==400,shop=item.rank==163;
+        Paths lesson{Draws::zero,false,false};
+        lesson.quiz_choices=camp?Answers{3,2}:Answers{3,2,5};
+        auto student=std::make_unique<ReturnedVisit>();
+        TopicProbe entry;
+        entry.entries={place};
+        Check(!base.vocabulary().CountMatches(item.filter),"Expected an empty place category");
+        RunPath(std::move(talk),actor,font,3,base.fallback_list().CandidateCount(),item.rank,item.entry,
+                lesson,Answers(lesson.quiz_choices.size()),totals,nullptr,student.get(),&entry);
+        const auto& words=student->talk.vocabulary();
+        Check(student->talk.learned_word_serial()==1 && words.FindWritten(place)==163 &&
+              words.FieldInt(163,7)==64 && words.FieldInt(163,8)==item.detail &&
+              words.MatchesPredicate(163,item.filter) && !entry.messages.count(item.line),
+              "Wrong place after the Inu lesson");
+        const auto request=TakeDeferred(student->talk,item.entry,item.rank);
+        RecordProgram(seen,*initial);
+
+        // Only the camp story has a second set of endings. Endings 6 and
+        // 7 contain a three-way choice and a ten-phrase list respectively.
+        for(unsigned intro=0;intro<3;++intro) for(unsigned draw=0;draw<(shop?6u:2u);++draw)
+        for(unsigned end=0;end<(camp?9u:1u);++end) {
+            const unsigned count=end==6?3:end==7?10:1;
+            for(unsigned extra=0;extra<count;++extra) {
+                auto replay=student->talk;
+                replay.vocabulary().BeginConversation();
+                const auto trace=talk_sweep::Track(replay,true);
+                TopicProbe visit;
+                visit.draws[0x9bda]={3,intro};
+                if(shop) visit.draws[0x2954]={6,draw};
+                else visit.draws[0x984a]={2,draw};
+                if(camp) visit.draws[0x9c62]={9,end};
+                if(end==6) visit.draws[0x9dbf]={3,extra};
+                if(end==7) visit.draws[0x9e1e]={10,extra,0,talk_sweep::Kind::phrase};
+                Paths queued{Draws::zero,false,true};
+                auto done=std::make_unique<ReturnedVisit>();
+                RunPath(std::move(replay),student->body,font,3,0,0,item.entry,queued,{},
+                        totals,&request,done.get(),&visit);
+                Check(done->talk.learned_word_serial()==1 && done->talk.TakeTopicEnqueues().empty() &&
+                      visit.messages.count(greetings[intro]),"Missing Inu place introduction");
+                for(const auto& pick:visit.draws) Check(pick.second.used==1,"Missing Inu place draw");
+                const auto mention=[&](unsigned site) {
+                    visit.Expect(site,place);
+                    const auto& fields=visit.operands.at(site);
+                    Check(std::count_if(fields.begin(),fields.end(),[](const auto& word) {
+                        return word.row==163 && word.local==1 && word.field==1;
+                    })==1,"Wrong place in Inu story");
+                    ++references;
+                };
+                mention(item.line);
+                if(shop) {
+                    mention(0x40499);
+                    // The message adds a literal zero after the numeric local.
+                    const auto value=std::to_string(10*(5+draw));
+                    const auto& line=visit.messages.at(0x4044b);
+                    Check(line.rfind(value,0)==0 && line.size()>value.size() &&
+                          static_cast<unsigned char>(line[value.size()])>=0x80,"Wrong queue length");
+                } else {
+                    Check(visit.messages.count(draw?0x9852:0x9861),"Missing Inu reaction");
+                }
+                if(camp) Check(visit.messages.count(ends[end]),"Wrong camp closing");
+                if(end==6) Check(visit.messages.count(nested[extra]),"Wrong camp follow-up");
+                if(end==7) visit.Expect(0x9e1f,pool.at(phrases[extra]));
+                RecordProgram(seen,*trace);
+            }
+        }
+    }
+    Check(totals.direct==147 && totals.accepted==8 && references==162,"Missing Inu place stories");
+    std::cout<<"Inu places 3 greetings 3 endings 20 numbers 6 answers "<<totals.accepted
+             <<" references "<<references<<" returned "<<totals.direct<<std::endl;
+}
+
 // Field 9 of the player controls which of two lookups or lessons runs.
 // A displayed string alone is ambiguous when both choose the same word.
 void CheckInuProfileReplies(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

@@ -2209,3 +2209,7 @@ Six topics ask for two different words. The tests teach a comic, a store, an ani
 ## Inu questions for both player profiles
 
 The same eleven ordinary topics run with each player gender. The test checks the actual lookup or editor chosen from the player attributes, including lines where both lookups return the same word. Six lessons per profile validate the category, detail and gender flags of the new entry. Two of them queue a later question. Each question returns through both answer buttons with the registered name in its opening line. The two profiles account for 30 conversations and 70 accepted answers.
+
+## Inu stories about places
+
+Inu learns a different kind of place in each of three ordinary topics. After the queued question returns, the test follows all three greetings, both reactions where used and all twenty versions of the camping ending. The queue outside the store uses a literal zero after a random number. All six displayed lengths from 50 to 100 are checked. Across 144 returns from the queue the script shows the registered place 162 times.

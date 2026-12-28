@@ -3933,7 +3933,12 @@ class DialogueTests(unittest.TestCase):
                 pairs = "Inu paired topics 6 reactions 3 closings 12 entries 414 answers 1710 returned 207"
                 profiles = [f"Inu profile {gender} topics 11 lessons 6 queued 4 answers 35 returned 15"
                             for gender in range(2)]
-                log = "\n".join([*ages, pairs, *profiles, log])
+                places = ("Inu places 3 greetings 3 endings 20 numbers 6 answers 8 "
+                          "references 162 returned 147")
+                log = "\n".join([*ages, pairs, places, *profiles, log])
+                expected.update(place_lessons=3, place_endings=20, place_references=162, place_returns=147)
+                self.reject_changes(name, log, (places, ""), ("references 162", "references 161"),
+                                    ("numbers 6 answers 8", "numbers 5 answers 8"))
                 expected.update(profile_topics=11, profile_lessons=12, profile_queued=8,
                                 profile_answers=70, profile_returns=30)
                 self.reject_changes(name, log, (profiles[1], profiles[0]), (profiles[0], ""),
