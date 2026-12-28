@@ -988,6 +988,33 @@ def cue_summary(tests):
     return groups
 
 
+# (PCM frames, original loop start) for the nineteen room tracks in disc order.
+ROOM_LOOPS = (
+    (1368419, 2390), (1305549, 594), (1211886, 26133),
+    (1372984, 778), (1304239, 21677), (1513704, 1647), (1295383, 2210), (1274440, 711), (1584603, 1558),
+    (1392550, 4511), (1355904, 4612), (1314457, 1500),
+    (1474305, 466), (1675076, 2925), (1360269, 273), (1710832, 1125), (1444075, 814),
+    (1562103, 0), (1672083, 195),
+)
+
+
+def rotation_routes():
+    """Expected draws and sample positions, independent of the C++ voice player."""
+    index = 0
+    for start, limit in ((6, 9), (9, 15), (15, 18), (18, 25)):
+        for old in range(start, limit):
+            end, begin = ROOM_LOOPS[old-6]
+            offset = begin + (600*44100-begin) % (end-begin)
+            for draw in range(limit-start-1):
+                target = start+draw
+                if target == old:
+                    target += 1
+                restart = max(ROOM_LOOPS[target-6][1], (44100*1001*27+29999)//30000)
+                simultaneous = 1 + len(range(index, 283, 84))
+                yield old, draw, target, offset, 77988, restart, simultaneous
+                index += 1
+
+
 def rotation_summary(tests, *, current=True):
     """Include actual timer transitions and the separate simultaneous queue test."""
     test = tests.get("game-music-rotation")
@@ -1004,6 +1031,11 @@ def rotation_summary(tests, *, current=True):
         "timed_effects": 283, "timed_effect_frames": 3716288, "timed_character": 84,
         "timed_character_frames": 84*67704, "timed_completed": 283+84,
     }
+    for old, draw, target, offset, _, restart, voices in rotation_routes():
+        expected[f"timed_pick_{old}_{draw}"] = target
+        expected[f"timed_offset_{old}"] = offset
+        expected[f"timed_restart_{target}"] = restart
+        expected[f"timed_voices_{old}_{draw}"] = voices
     names = ("room_bank", "next_bank", "rearmed_bank")
     require(obs.keys() == expected.keys() | set(names) and
             all(type(value) is int for value in obs.values()) and

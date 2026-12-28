@@ -8,7 +8,7 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from native_verification import (
-    rotation_summary,
+    rotation_routes, rotation_summary,
     MEDIA_INPUTS, ROOT, ROUTE_PROFILES, check_plan, digest, load_json, parts, plan_stamp, plan_tests,
     requirement_states, source_stamp, validate_record, verification,
 )
@@ -2500,7 +2500,18 @@ Timed music banks 19 draws 84 pairs 73 steady 123016753 fades 6550992 arrivals 1
 Audio arrival banks 13 2 13 starts 3 music_queues 9 editor_voices 35 room_voices 49 silent_keys 0
 Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
 Music rotation banks 13 14 13 waits 600 180 600 outgoing 53 incoming 27 frames 77988 queues 11"""
+        routes = [f"Room rotation from {a} draw {b} to {c} offset {d} fade {e} restart {f} simultaneous {g}"
+                  for a, b, c, d, e, f, g in rotation_routes()]
+        self.assertEqual(len(routes), 84)
+        log += "\n" + "\n".join(routes)
         result = measurements(name, log)
+        self.assertEqual([result["timed_pick_6_0"], result["timed_pick_6_1"],
+                          result["timed_pick_23_5"], result["timed_restart_24"]], [7, 7, 24, 39730])
+        for bad in [routes[0], "", routes[1].replace("to 7", "to 8"),
+                    routes[1].replace("simultaneous 5", "simultaneous 4"),
+                    routes[1].replace("restart 39730", "restart 39729")]:
+            with self.subTest(draw=bad), self.assertRaises(ValueError):
+                measurements(name, log.replace(routes[1], bad))
         self.assertEqual((result["music_choices"], result["next_bank"], result["tail_frames"]), (84, 14, 77988))
         self.assertEqual((result["timed_pairs"], result["timed_completed"]), (73, 367))
         entry = {"state": "passed", "observations": result}

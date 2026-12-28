@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
-    rotation_summary,
+    rotation_routes, rotation_summary,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
@@ -3767,6 +3767,17 @@ def measurements(name, output):
                   "banks", "draws", "pairs", "steady", "fades", "arrivals", "loops")
         obs.update(("timed_"+field, int(value)) for field, value in
                    zip(fields, overlap.groups()+transitions.groups(), strict=True))
+        routes = [line for line in output.splitlines() if line.startswith("Room rotation ")]
+        require(len(routes) == obs["timed_draws"] == 84, "Missing timer draw")
+        for line, expected in zip(routes, rotation_routes(), strict=True):
+            pair = re.fullmatch(r"Room rotation from (\d+) draw (\d+) to (\d+) offset (\d+) "
+                                r"fade (\d+) restart (\d+) simultaneous (\d+)", line)
+            require(pair and tuple(map(int, pair.groups())) == expected, "Unexpected timed room transition")
+            old, draw, target, offset, _, restart, voices = map(int, pair.groups())
+            obs[f"timed_pick_{old}_{draw}"] = target
+            obs[f"timed_offset_{old}"] = offset
+            obs[f"timed_restart_{target}"] = restart
+            obs[f"timed_voices_{old}_{draw}"] = voices
         return rotation_summary({name: {"state": "passed", "observations": obs}})
     if name == "game-roster-history":
         return history_measurements(output)

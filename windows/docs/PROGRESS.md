@@ -2811,3 +2811,7 @@ Check the numeric report against the queue and sample totals, including every ta
 ## Who controls the room at the next music change
 
 Separate a menu request with free controls from the same deadline during an invitation. Finish an expiring idle pause before advancing the component calendar for the menu. In the independent invitation scene the same conversation retains control and the previous music queue continues. Record the before and after playback positions for each timed draw.
+
+## The sample cursor for every room track
+
+Recompute the ten-minute sample cursor from the nineteen loop boundaries. Match each draw in order to the track, outgoing frames, first restart and simultaneous voices. A missing row, a substituted neighbor or a wrong sample offset leaves the run unverified.
