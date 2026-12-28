@@ -3095,3 +3095,7 @@ The reader checks the first eligible activity, place and meal for the resident. 
 ## The guest invitation tiles
 
 The left table follows the initial six decisions for each companion. On the right each arrow opens the matching seventh visit. The detail names the word row and the outcome after restoring both tables. Arrow keys move within each table. Tab crosses between them. The section requires a complete current record for all five residents.
+
+## The invitation strip in the README
+
+Each resident gets twelve squares. For each of three subjects, show the first Yes and No and the return after each answer. The strip stays hidden without five complete local invitation reports. A repeat is successful when the game skips the old offer and records a different question.

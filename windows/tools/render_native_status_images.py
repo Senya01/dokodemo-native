@@ -113,7 +113,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -488,7 +488,20 @@ def map_svg(data: dict) -> str:
                        "five birthday checks and four answers to a secret.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
-        from native_verification import card_reports
+        from native_verification import card_reports, guest_responses
+        visits = guest_responses(verification["run"]["tests"], current=False)
+        if len(visits) == 5 and all(v.get("guest_invite_alternatives") == 6 for v in visits.values()):
+            palette = {"A": ("#39b873", "Yes"), "B": ("#f2c66b", "No"),
+                       "C": ("#7abfff", "After yes"), "D": ("#ce99ec", "After no")}
+            # Group the two answers and their next encounters for each subject.
+            grid = {actor: "ABCD" * v["guest_invite_accept"] for actor, v in visits.items()}
+            paths = sum(map(len, grid.values()))
+            top = section(bottom+18, f"Guest invitations    {paths} outcomes", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 8, "invite")
+            caption = ("Each group of four follows the first two answers and both returns. "
+                       "The groups cover an activity, a place and a meal.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
         card_tests = verification["run"]["tests"]
         roles = card_reports(card_tests, current=False)
         if roles:
