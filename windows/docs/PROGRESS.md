@@ -3007,3 +3007,7 @@ The log reader requires the exact resident pairing, original and replacement res
 ## The five conversation traces for each resident
 
 A current run needs the topic pool and four exchange roles for each resident. The record checks the native runner, reply totals, visits and changes of answer. The map can report how many commands each role ran and which of them had no earlier owner. A zero contribution can mean all those commands already ran in other tests.
+
+## Exploring card exchanges
+
+The Cards section has 25 program tiles and 40 changed answers. Select Ask or Reply under Direct or Deferred to see the resident, the other participant and the number of commands reached. The changed answer grid names each respondent. Both reactions link to the room test and its source. Use arrow keys within a group or Tab to move between them.

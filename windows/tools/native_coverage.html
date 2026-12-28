@@ -229,35 +229,41 @@ dialog #close {display:block}
 @media (max-width:980px) {#rotation-grid {grid-template-columns:3fr 7fr}}
 @media (max-width:515px) {#rotation-grid {grid-template-columns:1fr}}
 @media (forced-colors:active) {#rotation-grid button {border:1px solid ButtonText}}
-#visits {container:visits / inline-size}
-#visit-body {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
-:is(#visit-grid,#birthday-grid) {table-layout:fixed;border-spacing:3px;border-collapse:separate;width:100%;margin:0}
-:is(#visit-grid,#birthday-grid) td,:is(#visit-grid,#birthday-grid) th {padding:0;text-align:center;border:0}
-:is(#visit-grid,#birthday-grid) th {font-size:13px;font-weight:600;white-space:nowrap;color:var(--muted)}
-:is(#visit-grid,#birthday-grid) th:first-child {text-align:left;color:var(--ink);width:66px}
-:is(#visit-grid,#birthday-grid) th[colspan] {white-space:normal;color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:5px}
-:is(#visit-grid,#birthday-grid) button {display:block;width:100%;min-height:28px;border:none;padding:0;background:var(--green);
+:is(#visits,#cards) {container:visits / inline-size}
+:is(#visit-body,#card-body) {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
+.visit-table {table-layout:fixed;border-spacing:3px;border-collapse:separate;width:100%;margin:0}
+.visit-table td,.visit-table th {padding:0;text-align:center;border:0}
+.visit-table th {font-size:13px;font-weight:600;white-space:nowrap;color:var(--muted)}
+.visit-table th:first-child {text-align:left;color:var(--ink);width:66px}
+.visit-table th[colspan] {white-space:normal;color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:5px}
+.visit-table button {display:block;width:100%;min-height:28px;border:none;padding:0;background:var(--green);
   color:var(--bg);font:700 16px/1 var(--mono);position:relative;cursor:pointer}
-:is(#visit-grid,#birthday-grid) [data-kind=kept] {background:var(--blue)}
-:is(#visit-grid,#birthday-grid) [data-kind=filled] {background:#ce99ec}
-:is(#visit-grid,#birthday-grid) button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--bg)}
-:is(#visit-grid,#birthday-grid) button:is(:hover,:focus-visible,[aria-pressed=true]) {outline:2px solid white;outline-offset:0;z-index:1}
+.visit-table [data-kind=kept] {background:var(--blue)}
+.visit-table [data-kind=filled] {background:#ce99ec}
+.visit-table button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--bg)}
+.visit-table button:is(:hover,:focus-visible,[aria-pressed=true]) {outline:2px solid white;outline-offset:0;z-index:1}
+#card-body {grid-template-columns:minmax(0, 2fr) minmax(0, 3fr)}
+#card-paths [data-kind=pool] {background:#84bdc8}
+#card-paths [data-kind=receiver] {background:var(--blue)}
+#card-repeat [data-kind=relationship] {background:#ce99ec}
+#card-repeat [data-kind=birthday] {background:#f2c66b}
 #birthday-grid [data-kind=day] {background:#f2c66b}
 #birthday-grid [data-kind=skip] {background:#84bdc8}
-#visit-info {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-#visit-info p {color:var(--muted);margin:7px 0}
-#visit-info a {overflow-wrap:anywhere}
-#visits .description {margin:9px 0}
+:is(#visit-info,#card-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#card-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#card-info) a {overflow-wrap:anywhere}
+:is(#visits,#cards) .description {margin:9px 0}
 @container visits (max-width:868px) {
-  #visit-body {grid-template-columns:minmax(0,1fr);gap:14px}
+  :is(#visit-body,#card-body) {grid-template-columns:minmax(0,1fr);gap:14px}
 }
 @container visits (max-width:544px) {
-  :is(#visit-grid,#birthday-grid) {border-spacing:2px}
-  :is(#visit-grid,#birthday-grid) th {font-size:12px}
-  :is(#visit-grid,#birthday-grid) th:first-child {width:48px}
-  :is(#visit-grid,#birthday-grid) thead tr+tr th:not(:first-child) {writing-mode:vertical-rl;transform:rotate(180deg);height:54px}
+  .visit-table {border-spacing:2px}
+  #card-repeat th[colspan] {overflow-wrap:anywhere}
+  .visit-table th {font-size:12px}
+  .visit-table th:first-child {width:48px}
+  .visit-table thead tr+tr th:not(:first-child) {writing-mode:vertical-rl;transform:rotate(180deg);height:54px}
 }
-@media (forced-colors:active) {:is(#visit-grid,#birthday-grid) button {border:1px solid ButtonText}}
+@media (forced-colors:active) {.visit-table button {border:1px solid ButtonText}}
 
 #topics [data-result=direct] {--shade:var(--green)}
 #topics [data-result=both] {--shade:#67b8f5}
@@ -376,6 +382,7 @@ dialog #close {display:block}
     <a id="cues-link" href="#cues" hidden>Sounds</a>
     <a id="rotation-link" href="#rotation" hidden>Music</a>
     <a id="visits-link" href="#visits" hidden>Guests</a>
+    <a id="cards-link" href="#cards" hidden>Cards</a>
     <a id="topic-link" href="#topics" hidden>Topics</a><a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a>
     <a id="decision-link" href="#decisions" hidden>Branches</a><a id="switch-link" href="#switches" hidden>Switches</a>
     <a id="call-link" href="#calls" hidden>Calls</a><a href="#code">Code</a><a href="#run">Run details</a>
@@ -466,14 +473,14 @@ dialog #close {display:block}
   <div class="header-line"><h2 id="visits-heading">Local guest visits</h2><span id="visit-total" class="muted"></span></div>
   <p class="description" id="visit-help">Select a tile with the mouse or arrow keys. Stars mark greetings. A dash means the birthday check correctly stayed silent. All visits use local cards.</p>
   <div id="visit-body">
-    <table id="visit-grid" aria-labelledby="visits-heading" aria-describedby="visit-help">
+    <table class="visit-table" id="visit-grid" aria-labelledby="visits-heading" aria-describedby="visit-help">
       <thead>
         <tr><th></th><th colspan="4" scope="colgroup">Reply delivered</th><th colspan="2" scope="colgroup">Full book</th><th colspan="3" scope="colgroup">Row filled</th></tr>
         <tr><th scope="col">Actor</th><th scope="col">Pat</th><th scope="col">Flick</th><th scope="col">Text</th><th scope="col">Retry</th><th scope="col">Cancel</th><th scope="col">Add</th><th scope="col">601</th><th scope="col">650</th><th scope="col">699</th></tr>
       </thead>
       <tbody></tbody>
     </table>
-    <table id="birthday-grid" aria-labelledby="guest-birthdays" aria-describedby="visit-help">
+    <table class="visit-table" id="birthday-grid" aria-labelledby="guest-birthdays" aria-describedby="visit-help">
       <thead>
         <tr><th></th><th colspan="5" scope="colgroup" id="guest-birthdays">January 1 birthday</th></tr>
         <tr><th scope="col">Actor</th><th scope="col">Dec 31</th><th scope="col">00:00</th><th scope="col">Repeat</th><th scope="col">23:59</th><th scope="col">Jan 2</th></tr>
@@ -483,6 +490,31 @@ dialog #close {display:block}
     <div id="visit-info">
       <div role="status"><strong id="visit-title"></strong><p id="visit-result"></p><p id="visit-note"></p></div>
       <div class="question-actions"><a id="visit-test">Test details</a><a id="visit-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="cards" aria-labelledby="card-heading" hidden>
+  <div class="header-line"><h2 id="card-heading">Card exchanges</h2><span id="card-total" class="muted"></span></div>
+  <p class="description" id="card-help">Select a role to see the script commands it ran. For a changed reply, choose the first reaction (1 or 2) to follow the exchange. These tests run both sides locally.</p>
+  <div id="card-body">
+    <table class="visit-table" id="card-paths" aria-labelledby="card-heading" aria-describedby="card-help">
+      <thead>
+        <tr><th></th><th scope="col">Topics</th><th colspan="2" scope="colgroup">Direct</th><th colspan="2" scope="colgroup">Deferred</th></tr>
+        <tr><th scope="col">Actor</th><th scope="col">Pool</th><th scope="col">Ask</th><th scope="col">Reply</th><th scope="col">Ask</th><th scope="col">Reply</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <table class="visit-table" id="card-repeat" aria-label="Changed answers by recipient" aria-describedby="card-help">
+      <thead>
+        <tr><th></th><th colspan="4" scope="colgroup">Birthday</th><th colspan="4" scope="colgroup">Relationship</th></tr>
+        <tr><th scope="col">Reply by</th><th colspan="2" scope="colgroup">Refuse</th><th colspan="2" scope="colgroup">Share</th><th colspan="2" scope="colgroup">1 → 4</th><th colspan="2" scope="colgroup">4 → 1</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div id="card-info">
+      <div role="status"><strong id="card-title"></strong><p id="card-result"></p><p id="card-note"></p></div>
+      <div class="question-actions"><a id="card-test">Test details</a><a id="card-code" target="_blank" rel="noreferrer">Test source</a></div>
     </div>
   </div>
 </section>
@@ -1151,14 +1183,7 @@ dialog #close {display:block}
           };
           button.addEventListener("focus",show);
           button.addEventListener("click",show);
-          button.addEventListener("keydown",event=>{
-            const next={ArrowLeft:j?id-1:id,ArrowRight:j+1<width?id+1:id,
-                        ArrowUp:i?id-width:id,ArrowDown:i+1<rows.length?id+width:id,
-                        Home:id-j,End:id-j+width-1}[event.key];
-            if(next===undefined) return;
-            event.preventDefault();
-            buttons[next].focus();
-          });
+          button.addEventListener("keydown",event=>visitCursor(event,buttons,id,width));
           buttons.push(button);
           cell.append(button);
           tr.append(cell);
@@ -1175,6 +1200,97 @@ dialog #close {display:block}
     populate($("#birthday-grid tbody"),dates,true);
   }
   localVisits();
+
+  function visitCursor(event,buttons,id,width) {
+    const j=id%width;
+    const next={ArrowLeft:j?id-1:id,ArrowRight:j+1<width?id+1:id,
+                ArrowUp:id>=width?id-width:id,ArrowDown:id+width<buttons.length?id+width:id,
+                Home:id-j,End:id-j+width-1}[event.key];
+    if(next===undefined) return;
+    event.preventDefault();
+    buttons[next].focus();
+  }
+
+  function cardExchanges() {
+    const key="game-room-talk-state";
+    const test=run?.tests?.[key], obs=test?.observations;
+    if(!fresh || test?.state!=="passed" || obs?.card_unread_pairs!==20 || obs.card_replies_changed!==40 ||
+       obs.card_birthday_reversals!==20 || obs.card_relationship_reversals!==20) return;
+    const actors=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const roles=["partner","form_sender","form_recipient","deferred_sender","deferred_recipient"];
+    const title=["Partner topics","Direct question","Direct reply","Deferred question","Deferred reply"];
+    const changes=["Birthday shared → declined","Birthday declined → shared","Relationship 1 → 4","Relationship 4 → 1"];
+    const values=actors.map(actor=>roles.map(role=>{
+      const prefix=actor.toLowerCase()+"_"+role;
+      return [obs[prefix+"_commands"],obs[prefix+"_additional"]];
+    }));
+    if(values.flat().some(([hits,extra])=>!Number.isInteger(hits) || !Number.isInteger(extra) ||
+       hits<1 || extra<0 || extra>hits)) return;
+    $("#cards").hidden=$("#cards-link").hidden=false;
+    $("#card-total").textContent=obs.card_unread_pairs+" unread replies · "+obs.card_replies_changed+" changed answers";
+    $("#card-test").href="#"+testId(key);
+    let active;
+    function populate(table,width,retry) {
+      const buttons=[];
+      let tab;
+      actors.forEach((actor,i)=>{
+        const tr=el("tr"), name=el("th",actor);
+        name.scope="row";
+        tr.append(name);
+        for(let j=0;j<width;j++) {
+          const index=buttons.length, reaction=j%2+1;
+          const cell=el("td"), button=el("button",retry?String(reaction):["✓","↗","↙","↗","↙"][j]);
+          const label=actor+" · "+(retry?changes[Math.floor(j/2)]+" · Reaction "+reaction:title[j]);
+          button.dataset.kind=retry?(j<4?"birthday":"relationship"):!j?"pool":j%2?"sender":"receiver";
+          button.title=label;
+          button.type="button";
+          button.setAttribute("aria-label",label);
+          button.setAttribute("aria-pressed","false");
+          button.tabIndex=-1;
+          const show=()=>{
+            if(active) active.setAttribute("aria-pressed","false");
+            if(tab) tab.tabIndex=-1;
+            tab=active=button;
+            button.tabIndex=0;
+            button.setAttribute("aria-pressed","true");
+            $("#card-title").textContent=label;
+            $("#card-code").href=source+"tools/room_"+(retry || j===1 || j===2?"mail_forms":"partner_topics")+"_test.inc";
+            if(retry) {
+              const sender=actors[(i+1)%actors.length];
+              $("#card-result").textContent=sender+" read the old answer from "+actor+" and asked again. "+
+                (j<2?"The date was removed.":j<4?"The date appeared on the card.":"The new wording replaced the first answer.");
+              $("#card-note").textContent="Reactions "+reaction+" → "+(3-reaction)+". "+
+                sender+" had three visits and "+actor+" had five. Both queues ended empty.";
+            } else {
+              const [hits,extra]=values[i][j];
+              $("#card-result").textContent=hits.toLocaleString("en-US")+" commands reached · "+
+                extra.toLocaleString("en-US")+" added to coverage";
+              const pair=actors[(i+(j%2?4:1))%5];
+              const role=j%2?actor+" asked "+pair:actor+" replied to "+pair;
+              $("#card-note").textContent=(j?role+(j>2?" after a first visit left a request pending.":"."):
+                "The partner topic pool ran after the first interview.")+
+                " Only commands missing from earlier groups count as added.";
+            }
+          };
+          button.addEventListener("focus",show);
+          button.addEventListener("click",show);
+          button.addEventListener("keydown",event=>visitCursor(event,buttons,index,width));
+          buttons.push(button);
+          cell.append(button);
+          tr.append(cell);
+          if(!tab) {
+            tab=button;
+            tab.tabIndex=0;
+            if(!active) show();
+          }
+        }
+        table.append(tr);
+      });
+    }
+    populate($("#card-paths tbody"),roles.length,false);
+    populate($("#card-repeat tbody"),8,true);
+  }
+  cardExchanges();
   const vocabulary=["Starting words","Categories","Paired words","Traits","Preferences","Traits + preferences","Word roles"];
   function retryTotals(state) {
     const prefixes=["","after_lessons_","subtype_","traits_","ratings_","rated_traits_","roles_"];
@@ -2168,13 +2284,14 @@ dialog #close {display:block}
     $("#cues").hidden=$("#cues-link").hidden || only.checked || !!query;
     $("#rotation").hidden=$("#rotation-link").hidden || only.checked || !!query;
     $("#visits").hidden=$("#visits-link").hidden || only.checked || !!query;
+    $("#cards").hidden=$("#cards-link").hidden || only.checked || !!query;
     $("#topics").hidden=$("#topic-link").hidden || only.checked || !!query;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
     $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
