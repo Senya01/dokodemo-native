@@ -753,7 +753,8 @@ def gift_measurements(name, output):
     )[actor]
     who = actors[actor].title()
     prefixes = ("Room effects ", "Gift draw ", "Repeated place gift draw ", "Gift capacity actor ",
-                "Last slot gift draw ", "Input outing count ", "Away scene ",
+                "Last slot gift draw ", "Souvenir discard ", "Discard gift draw ",
+                "Input outing count ", "Away scene ",
                 "Learned ", "Contact 3 topic ", "After answer ", "Opened slot ",
                 "DOKODEMO_NULL_PCM", "Audio delivery ", "Roof ", "Trip ", "After reward ", "Bag ",
                 "Restored gift ", "Souvenir actor ", "Curtain actor ", "Trip inventory ") + tuple(a.title()+" outing gift " for a in actors)
@@ -776,6 +777,12 @@ def gift_measurements(name, output):
                  (70, 1, 0, 2, 0, 112), (99, 2, 0, 2, 0, 117),
                  (0, 1, 1, 1, 0, -1), (70, 1, 0, 2, 0, 18))
     dispatch = {}
+
+    def record_services(sequence):
+        for value in sequence.split(","):
+            key = "gift_game_" + value
+            dispatch[key] = dispatch.get(key, 0) + 1
+
     for draw, answer, editors, options, linked, item in cases:
         if actor:
             take(f"Actor {actor} scene {scene} draw {draw} answer {answer}")
@@ -790,15 +797,11 @@ def gift_measurements(name, output):
         else:
             expected = ("6," if actor else "6,12,") + "22,23,27,36,37,41,44,45,73"
         require(services == expected, f"Unexpected gift services for {name}, draw {draw}, answer {answer}")
-        for value in services.split(","):
-            key = "gift_game_" + value
-            dispatch[key] = dispatch.get(key, 0) + 1
+        record_services(services)
     if actor == 0:
         extra = take("Repeated place gift draw 0 answer 2 editors 1 choices 2 linked 0 returns 1 "
                      "item 117 services (6,12,21,22,23,27,36,37,41,44,45,73)")[1]
-        for value in extra.split(","):
-            key = "gift_game_" + value
-            dispatch[key] = dispatch.get(key, 0) + 1
+        record_services(extra)
         dispatch["repeated_place"] = 1
     else:
         take(f"Actor {actor} scene {scene} draw 70 answer 1")
@@ -806,10 +809,15 @@ def gift_measurements(name, output):
     expected = ("6," if actor else "6,12,") + "22,23,27,36,37,41,44,45,73"
     take("Last slot gift draw 70 answer 1 editors 0 choices 3 linked 0 returns 1 "
          f"item {unit[0]} services {expected}")
-    for value in expected.split(","):
-        key = "gift_game_" + value
-        dispatch[key] = dispatch.get(key, 0) + 1
-    dispatch.update(bag_limit_refused=170, bag_limit_retained=169, bag_limit_slot=169, bag_limit_warnings=1)
+    record_services(expected)
+    if actor:
+        take(f"Actor {actor} scene {scene} draw 70 answer 2")
+    take(f"Souvenir discard slot 169 item {unit[1]} declined 1 action 16 kept 169")
+    take("Discard gift draw 70 answer 2 editors 0 choices 2 linked 0 returns 1 "
+         f"item -1 services {expected}")
+    record_services(expected)
+    dispatch.update(bag_limit_refused=170, bag_limit_retained=169, bag_limit_slot=169,
+                    bag_limit_warnings=1, bag_limit_declines=1, bag_limit_discard=unit[1])
     # The script test requests the first eligible item. In the actual room,
     # selecting sign text consumes draws before the school gift is selected.
     eligible = ((50, 52, 53, 57, 58, 60), (49, 51, 54, 55, 59, 61)) if actor == 2 else ((unit[0],), (unit[1],))
@@ -875,7 +883,7 @@ def gift_measurements(name, output):
                 trips += 1
     take(f"{who} outing gift completed both answers, two cold inventory visits and one declined lesson")
     require(next(lines, None) is None, "Duplicate outing observations")
-    return {**dispatch, "script_cases": len(cases) + 1 + int(actor == 0),
+    return {**dispatch, "script_cases": len(cases) + 2 + int(actor == 0),
             "linked_paths": sum(bool(c[4]) for c in cases),
             "cancelled_lessons": 1, "deliveries": 2, "visitor_commands": 18, "speaker_panels": 12,
             "two_note_frames": 50416, "second_note_tail": 1192, "delivery_events": 2,

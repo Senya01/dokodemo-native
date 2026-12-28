@@ -2907,3 +2907,7 @@ Four private installations suffice for a branch that used to keep up to sixteen.
 ## Discarding a souvenir on arrival
 
 Choose the second gift with only the final slot open. Decline the discard question once, return to that action and confirm it. Event 16 frees the same slot. The script sees the missing item, uses the companion's discard line and closes the conversation. The other 169 items keep their original data.
+
+## Which souvenir was removed
+
+The report connects each second gift to the declined question, the subsequent discard event and the empty slot the conversation observes. This is a separate script and inventory check alongside the two independent cold visits.

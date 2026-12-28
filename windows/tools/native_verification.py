@@ -684,7 +684,7 @@ def program_summary(tests, maps):
                             f"Incomplete conversation replies for {actor}")
                 if profile == 41:
                     if "bag_limit_slot" in obs:
-                        cases = 12 if name == "toro" else 8
+                        cases = 13 if name == "toro" else 9
                     else:
                         cases = 10 if name == "toro" else 6
                     require(obs.get("script_cases") == cases
@@ -1027,14 +1027,16 @@ def gift_capacity(tests, *, current=True):
                     "Missing capacity details for a recent gift run")
         return {}
     result = {}
+    removed = {"Toro": 117, "Robo": 157, "Usagi": 49, "Inu": 132, "Kaeru": 108}
     for actor, obs in active.items():
         fields = {k: v for k, v in obs.items() if k.startswith("bag_limit_")}
         require(fields == {"bag_limit_refused": 170, "bag_limit_retained": 169,
-                           "bag_limit_slot": 169, "bag_limit_warnings": 1}
+                           "bag_limit_slot": 169, "bag_limit_warnings": 1,
+                           "bag_limit_declines": 1, "bag_limit_discard": removed[actor]}
                 and all(type(n) is int for n in fields.values()),
                 f"Invalid full bag or final vacancy for {actor}")
-        visits = 10 if actor == "Toro" else 7
-        cases = 12 if actor == "Toro" else 8
+        visits = 11 if actor == "Toro" else 8
+        cases = 13 if actor == "Toro" else 9
         expected = {"script_cases": cases, "gift_game_22": cases, "gift_game_36": cases - 1}
         for service in (6, 23, 27, 37, 41, 44, 45, 73):
             expected[f"gift_game_{service}"] = visits
@@ -1057,8 +1059,8 @@ def repeated_destination(tests, *, current=True):
     if not current and "repeated_place" not in obs and "gift_game_21" not in obs:
         require(obs.get("script_cases") == 10, "Invalid historical gift trial count")
         return False
-    required = {"script_cases": 12, "repeated_place": 1, "gift_game_21": 1,
-                "gift_game_22": 12, "gift_game_36": 11, "gift_game_37": 10}
+    required = {"script_cases": 13, "repeated_place": 1, "gift_game_21": 1,
+                "gift_game_22": 13, "gift_game_36": 12, "gift_game_37": 11}
     require(all(type(obs.get(k)) is int and obs[k] == n for k, n in required.items()),
             "Invalid repeated-place trial or gift dispatch counts")
     return True
