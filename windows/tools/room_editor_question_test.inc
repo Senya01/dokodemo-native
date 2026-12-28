@@ -1,3 +1,79 @@
+// Field 9 of the player controls which of two lookups or lessons runs.
+// A displayed string alone is ambiguous when both choose the same word.
+void CheckInuProfileReplies(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                            const recovered::PackageView& font,unsigned gender,ObservedProgram& seen) {
+    const std::string first="\x82\xdd\x82\xb3";
+    struct Topic {
+        unsigned rank,entry,site0,site1;
+        Answers widths;
+        int category{},detail{};
+        unsigned deferred_line{};
+    };
+    Check(base.vocabulary().FieldInt(600,9)==(gender?1:2),"Wrong Inu player attributes");
+    Counts totals;
+    for(const auto& item:std::array<Topic,11>{{
+        {511,0x1493c,0x149d3,0x149ec,{}},
+        {452,0x1a578,0x1a5c8,0x1a5e1,{}},
+        {368,0x232ef,0x23573,0x2358c,{2}},
+        {267,0x310db,0x31345,0x3135b,{3}},
+        {107,0x47755,0x4788f,0x478c9,{}},
+        {261,0x3244e,0x324ff,0x3250b,{2,8,5,2},4,34},
+        {253,0x33788,0x33856,0x33862,{3,8,7,5},4,6},
+        {237,0x35cfa,0x35d96,0x35da2,{2,8,8,4,5},1,18},
+        {231,0x36b49,0x36c14,0x36c20,{2,8,8,4,5},1,18},
+        {318,0x2abfa,0x2ac5e,0x2ac77,{3,3,8,8,4,5},1,18,0x2ac95},
+        {314,0x2b2ea,0x2b352,0x2b36b,{3,8,8,4,5},1,18,0x2b389}
+    }}) {
+        auto talk=base;
+        const auto trace=talk_sweep::Track(talk,true);
+        Paths path{Draws::zero,false,false};
+        path.quiz_choices=item.widths;
+        auto after=std::make_unique<ReturnedVisit>();
+        TopicProbe visit;
+        if(item.category) visit.entries={first};
+        RunPath(std::move(talk),actor,font,3,base.fallback_list().CandidateCount(),
+                item.rank,item.entry,path,Answers(item.widths.size()),totals,nullptr,after.get(),&visit);
+        unsigned choices=0;
+        for(const auto& op:trace->program) if(op.site==item.site0 || op.site==item.site1) {
+            Check(op.opcode==0x20 && op.site==(gender?item.site1:item.site0),"Wrong Inu profile call");
+            ++choices;
+        }
+        Check(choices==1 && after->talk.learned_word_serial()==unsigned(item.category!=0),
+              "Missing Inu profile choice");
+        const auto& words=after->talk.vocabulary();
+        if(item.category) {
+            const int expected=item.rank==253?(gender?261:262):(gender?266:265);
+            Check(words.FindWritten(first)==163 && words.FieldInt(163,7)==item.category &&
+                  words.FieldInt(163,8)==item.detail && words.FieldInt(163,9)==expected,
+                  "Wrong Inu profile lesson");
+        }
+        RecordProgram(seen,*trace);
+        if(!item.deferred_line) continue;
+        const auto request=TakeDeferred(after->talk,item.entry,item.rank);
+        Check(!visit.messages.count(item.deferred_line),"Inu skipped the deferred question");
+        for(unsigned answer:{0u,1u}) {
+            auto replay=after->talk;
+            replay.vocabulary().BeginConversation();
+            const auto follow=talk_sweep::Track(replay,true);
+            TopicProbe reply;
+            Paths queued{Draws::zero,false,true};
+            queued.quiz_choices={2};
+            auto done=std::make_unique<ReturnedVisit>();
+            RunPath(std::move(replay),after->body,font,3,0,0,item.entry,queued,{answer},
+                    totals,&request,done.get(),&reply);
+            reply.Expect(item.deferred_line,first);
+            const auto& operands=reply.operands.at(item.deferred_line);
+            Check(!operands.empty() && operands.front().row==163 && operands.front().field==13 &&
+                  done->talk.learned_word_serial()==1 && done->talk.TakeTopicEnqueues().empty(),
+                  "Wrong name in queued Inu question");
+            RecordProgram(seen,*follow);
+        }
+    }
+    Check(totals.direct==15 && totals.accepted==35,"Incomplete Inu profile questions");
+    std::cout<<"Inu profile "<<gender<<" topics 11 lessons 6 queued 4 answers "<<totals.accepted
+             <<" returned "<<totals.direct<<std::endl;
+}
+
 // An accepted second offer opens a new editor. Check the first and
 // second words separately, even if they share the same line of dialogue.
 void CheckInuReplies(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

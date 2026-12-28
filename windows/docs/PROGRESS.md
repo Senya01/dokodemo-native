@@ -2205,3 +2205,7 @@ The native KSC interpreter kept string content separately and left the numeric f
 ## Two words in the same Inu conversation
 
 Six topics ask for two different words. The tests teach a comic, a store, an animated show, a film, a song or a joke, followed by a person or a product. They verify the two written forms in their respective rows and check whether each displayed reference uses the ordinary or personal name. They cover all three reaction draws where offered and all twelve closings where present. The joke uses two independent reactions. In total, 207 complete conversations accept 1,710 answers and register 414 entries across independent sessions.
+
+## Inu questions for both player profiles
+
+The same eleven ordinary topics run with each player gender. The test checks the actual lookup or editor chosen from the player attributes, including lines where both lookups return the same word. Six lessons per profile validate the category, detail and gender flags of the new entry. Two of them queue a later question. Each question returns through both answer buttons with the registered name in its opening line. The two profiles account for 30 conversations and 70 accepted answers.

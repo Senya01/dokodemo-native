@@ -1307,7 +1307,15 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckKaeruNeighborhood(base,base_actor,font,seen);
             CheckKaeruPlaces(base,base_actor,font,seen);
         }
-        if(species==3) CheckInuReplies(base,base_actor,font,seen);
+        if(species==3) {
+            CheckInuReplies(base,base_actor,font,seen);
+            CheckInuProfileReplies(base,base_actor,font,0,seen);
+            profile.gender=1;
+            auto other=std::make_unique<ReturnedVisit>();
+            initialize(other->talk,other->body,2,12);
+            profile.gender=0;
+            CheckInuProfileReplies(other->talk,other->body,font,1,seen);
+        }
         CheckInvitations(base,base_actor,font,species,seen);
         return roster_sweep::WriteCommands(seen,species,Route::invite);
     }
