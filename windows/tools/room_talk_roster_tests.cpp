@@ -1412,6 +1412,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         if(!species) {
             timed_question::Anniversary(base,base_actor,font,seen);
             timed_question::TimeLeft(base,base_actor,font,seen);
+            timed_question::Recipe(profile,initialize,font,seen);
         }
         CheckSingleUse(base,base_actor,font,species,seen);
         CheckSecondWord(base,base_actor,font,species,seen);

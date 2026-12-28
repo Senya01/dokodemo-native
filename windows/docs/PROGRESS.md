@@ -2655,3 +2655,7 @@ Require the two snack-time rejections from each speaker, the two day-two decline
 ## Inu asks about childhood memories
 
 Choose the second answer in each question about manga, animation, television, idols, sweets, songs, films and toys. Check both sides of the age test using two player birthdays one day apart. Require the exact branch and the matching reply, including the displayed age on the younger path and the age in the television reply.
+
+## The age check on Toro's recipe
+
+Before the birthday the first subject must return without showing the recipe and the replacement must finish. On the birthday the same subject must accept all four combinations of answers and finish with the proper closing line.

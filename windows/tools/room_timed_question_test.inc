@@ -30,6 +30,38 @@ void Visit(gameplay::RoomTalkState talk,const gameplay::ColdRoomActor& body,
     RecordProgram(seen,*trace);
 }
 
+// The age helper reads the player, not the age of a visitor. Only
+// after the twentieth year does the recipe topic reach either question.
+template<class Initialize>
+void Recipe(gameplay::AcceptedProfile& profile,const Initialize& initialize,
+            const recovered::PackageView& font,ObservedProgram& seen) {
+    const auto prior=profile;
+    unsigned skipped=0,shown=0;
+    for(int delta:{1,0}) {
+        profile=gameplay::AdoptProfile(0,prior.nickname,prior.player,1,2005,11,19+delta,1,
+                                       prior.phone,prior.adopted_at);
+        auto state=std::make_unique<ReturnedVisit>();
+        initialize(state->talk,state->body,2,12);
+        profile=prior;
+        for(unsigned answer=0;answer<(delta?1u:4u);++answer) {
+            TopicProbe probe;
+            Visit(state->talk,state->body,font,0,223,0x637e2,delta!=0,
+                  delta?Answers{}:Answers{answer/2,answer%2},probe,seen);
+            if(delta) {
+                Check(!probe.messages.count(0x6383a),"Early recipe");
+                ++skipped;
+            } else {
+                Check(probe.messages.count(0x6383a) && probe.messages.count(0x63897)==unsigned(answer<2) &&
+                      probe.messages.count(0x638b4)==unsigned(answer>=2) && probe.messages.count(0x63975) &&
+                      probe.options.size()==2 && probe.options.front().size()==2 &&
+                      probe.options.back().size()==2,"Wrong recipe question or reply");
+                ++shown;
+            }
+        }
+    }
+    std::cout<<"Recipe age 20 retried "<<skipped<<" age 21 returned "<<shown<<'\n';
+}
+
 // Toro skips this idea entirely in the last hour. Earlier in the day
 // the estimate is derived from the hour, independently of the minute.
 void TimeLeft(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
