@@ -3003,3 +3003,7 @@ The recipient gives a different answer to the same question. A date replaces a r
 ## Counting a changed reply on a returning card
 
 The log reader requires the exact resident pairing, original and replacement responses, both reactions, visit counts and two empty queues. There are 20 unread cases, 20 birthday reversals and 20 relationship reversals. The original 55 immediate reports and 20 deferred requests have their own counts.
+
+## The five conversation traces for each resident
+
+A current run needs the topic pool and four exchange roles for each resident. The record checks the native runner, reply totals, visits and changes of answer. The map can report how many commands each role ran and which of them had no earlier owner. A zero contribution can mean all those commands already ran in other tests.

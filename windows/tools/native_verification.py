@@ -1030,6 +1030,35 @@ def trait_expiry(tests, *, current=True):
     return counts
 
 
+def card_reports(tests, *, current=True):
+    """Match both owners of direct and deferred replies on this build."""
+    from native_code_inventory import ACTORS
+    record = tests.get("game-room-talk-state")
+    if not record or record["state"] != "passed":
+        return {}
+    obs = record["observations"]
+    expected = {"question_reports": 55, "question_visits": 115, "mail_asks": 925, "mail_returns": 230,
+                "partner_topics": 182, "partner_reports": 20, "forgotten_cards": 20,
+                "card_unread_pairs": 20, "card_replies_changed": 40,
+                "card_birthday_reversals": 20, "card_relationship_reversals": 20}
+    if not current and not any(k.startswith("card_") for k in obs):
+        return {}
+    require(record["programs"] == ["room-talk-state-tests.exe"] and record["scripts"] == ["test_room_text.py"],
+            "Unexpected two-sided card runner")
+    require(all(type(obs.get(k)) is int and obs[k] == n for k, n in expected.items()),
+            "Incomplete two-sided card exchanges")
+    summary = {}
+    for actor in ACTORS:
+        summary[actor] = {}
+        for role in PARTNER_PROGRAMS.values():
+            key = f"{actor.lower()}_{role}"
+            hits, extra = obs.get(key + "_commands"), obs.get(key + "_additional")
+            require(type(hits) is int and type(extra) is int and 0 <= extra <= hits and hits > 0,
+                    f"Incomplete {role} trace for {actor}")
+            summary[actor][role] = (hits, extra)
+    return summary
+
+
 def guest_responses(tests, *, current=True):
     """Count local reports independently of visiting sessions and peer connections."""
     from native_code_inventory import ACTORS
@@ -1280,6 +1309,7 @@ def validate_record(run):
     repeated_destination(run["tests"], current=False)
     gift_capacity(run["tests"], current=False)
     guest_responses(run["tests"], current=False)
+    card_reports(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -1316,6 +1346,7 @@ def verification(root, features, plan, run=None, local=None):
         repeated_destination(results)
         gift_capacity(results)
         guest_responses(results)
+        card_reports(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)

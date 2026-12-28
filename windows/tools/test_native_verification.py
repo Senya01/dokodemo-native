@@ -2010,6 +2010,42 @@ class JournalTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     parse([*rows[:i], bad, *rows[i+1:]])
 
+    def test_card_reports_require_both_mail_roles_and_all_five_programs(self):
+        from native_verification import card_reports
+        summary = {"question_reports": 55, "question_visits": 115, "mail_asks": 925, "mail_returns": 230,
+                   "partner_topics": 182, "partner_reports": 20, "forgotten_cards": 20,
+                   "card_unread_pairs": 20, "card_replies_changed": 40,
+                   "card_birthday_reversals": 20, "card_relationship_reversals": 20}
+        for actor in ("toro", "robo", "usagi", "inu", "kaeru"):
+            for name in ("partner", "form_sender", "form_recipient", "deferred_sender", "deferred_recipient"):
+                summary[f"{actor}_{name}_commands"] = 1
+                summary[f"{actor}_{name}_additional"] = 0
+
+        def check(obs, current=True, **kwargs):
+            record = {"state": "passed", "observations": obs, "programs": ["room-talk-state-tests.exe"],
+                      "scripts": ["test_room_text.py"], **kwargs}
+            return card_reports({"game-room-talk-state": record}, current=current)
+
+        self.assertEqual(len(check(summary)), 5)
+        self.assertEqual(check(summary)["Robo"]["form_sender"], (1, 0))
+        self.assertEqual(check(summary, state="failed"), {})
+        self.assertEqual(check({}, current=False), {})
+        with self.assertRaises(ValueError):
+            check({})
+        for key in summary:
+            for bad in (None, True, -1):
+                damaged = dict(summary)
+                if bad is None:
+                    del damaged[key]
+                else:
+                    damaged[key] = bad
+                with self.assertRaises(ValueError):
+                    check(damaged)
+        with self.assertRaises(ValueError):
+            check({**summary, "toro_form_sender_additional": 2})
+        with self.assertRaises(ValueError):
+            check(summary, programs=["room-contact-tests.exe"])
+
     def test_partner_visits_keep_five_programs_separate(self):
         from native_code_inventory import ACTORS, read_script_index
         from record_native_run import (DEFAULT_SLOT_CHECKS, PARTNER_TEST, ROOT, ConditionalCoverage,
