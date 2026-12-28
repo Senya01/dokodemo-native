@@ -1,11 +1,13 @@
 """Exercise local friends actions in an actor's script and in a resumed room."""
 
 import argparse
+from contextlib import ExitStack
 import os
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 
+from stay_installations import installation
 from test_room_reading_slots import copy_slot, run
 from test_room_text import check, original_questions, trace_masks
 from test_slot_recovery import FILES, SLOT, require, snapshot
@@ -43,17 +45,35 @@ def visitors(room, package, root, previous, actor, lessons=False):
         _, code = original_questions(package/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP", actor)
         print(trace_masks(actor, code, traces, route=45 if lessons else 44), flush=True)
 
-    def launch(label, parent, mode, *args):
-        target = root / label
-        shutil.copytree(package/"assets", target/"assets", copy_function=os.link)
-        source, slot, before = copy_slot(parent, target/"input"/SLOT)
-        # Exclude setup, duplicate-name probes and read-only notebook visits.
-        measured = mode not in ("question", "visitor-return") and not mode.startswith("visitor-memo-")
-        log = run(room, target, "--session-"+mode, slot, *args,
-                  visitor_traces=traces if measured else None).splitlines()
-        require(before == snapshot(slot) == snapshot(source), f"{label} changed its input slot")
-        require(snapshot(target/"savedata"/SLOT).keys() == set(FILES), f"Incomplete save after {label}")
-        return target, log
+    with ExitStack() as runs:
+        pending = {}
+
+        def launch(label, parent, mode, *args, keep_parent=False, leaf=False):
+            # A fork still needs its parent's original files. Every other
+            # parent can be retired after checking both copies and the output.
+            lease = runs.enter_context(ExitStack())
+            target = lease.enter_context(installation(root, package, label + "-"))
+            source, slot, before = copy_slot(parent, target/"input"/SLOT)
+            # Exclude setup, duplicate-name probes and read-only notebook visits.
+            measured = mode not in ("question", "visitor-return") and not mode.startswith("visitor-memo-")
+            log = run(room, target, "--session-"+mode, slot, *args,
+                      visitor_traces=traces if measured else None).splitlines()
+            require(before == snapshot(slot) == snapshot(source), f"{label} changed its input slot")
+            require(snapshot(target/"savedata"/SLOT).keys() == set(FILES), f"Incomplete save after {label}")
+            if parent != previous and not keep_parent:
+                pending.pop(parent).close()
+            if leaf:
+                lease.close()
+                return None, log
+            pending[target] = lease
+            return target, log
+
+        visit_paths(launch, previous, actor, lessons)
+        require(not pending, "Unconsumed visitor installation")
+    report()
+
+
+def visit_paths(launch, previous, actor, lessons):
 
     if lessons:
         learned, lines = launch("new-word", previous, "first-visitor", "lesson")
@@ -62,10 +82,10 @@ def visitors(room, package, root, previous, actor, lessons=False):
         # Each choice starts from exactly the same six files. Reopen the
         # result once more to read both entries in the notebook.
         for option, name in enumerate(("keep", "replace"), 1):
-            saved, branch = launch("word-"+name, learned, "visitor-lesson-"+name)
+            saved, branch = launch("word-"+name, learned, "visitor-lesson-"+name, keep_parent=option == 1)
             require(sum(line.startswith(f"Visitor lesson actor {actor} row 601 choice {option} ".encode())
                         for line in branch) == 1, "Missing the second guest word")
-            reader, memo = launch("read-"+name, saved, "visitor-memo-"+name)
+            reader, memo = launch("read-"+name, saved, "visitor-memo-"+name, leaf=option == 2)
             require(sum(line.startswith(f"Visitor memo actor {actor} row 601 saying {(163 if actor else 162)+option} ".encode())
                         for line in memo) == 1, "Missing a restored visitor memo")
             print(f"Verified actor {actor} guest lesson {name} via six files", flush=True)
@@ -79,10 +99,9 @@ def visitors(room, package, root, previous, actor, lessons=False):
                 require(sum(line.startswith(f"Visitor memo actor {actor} row 601 ".encode()) and
                             b" visits 4 ASC " in line for line in final) == 1, "Missing both words after four visits")
                 print(f"Verified actor {actor} guest lesson after four visits via six files", flush=True)
-                _, lesson = launch("recognize-teacher", checked, "visitor-retell")
+                _, lesson = launch("recognize-teacher", checked, "visitor-retell", leaf=True)
                 require(sum(line.startswith(f"Visitor repeat actor {actor} row ".encode()) for line in lesson) == 1,
                         "Guest teacher was not recognized after restarting")
-        report()
         return
 
     ready, lines = launch("prepared", previous, "question")
@@ -91,19 +110,19 @@ def visitors(room, package, root, previous, actor, lessons=False):
     # Fork the same pending question. Each answer runs in a separate process,
     # and only its six saved files reach the corresponding name retry.
     for reply in ("already", "date", "private"):
-        first, lines = launch(reply, ready, "first-visitor", reply)
+        first, lines = launch(reply, ready, "first-visitor", reply, keep_parent=reply != "private")
         prefix = f"First visitor actor {actor} reply {reply} ".encode()
         require(sum(line.startswith(prefix) for line in lines) == 1, "Missing visitor reply")
-        _, lines = launch("retry-"+reply, first, "visitor-return", reply)
+        _, lines = launch("retry-"+reply, first, "visitor-return", reply, keep_parent=reply == "date", leaf=True)
         require(lines.count(f"Restored guest actor {actor} unchanged cards 100".encode()) == 1,
                 "Missing restored visitor")
         print(f"Verified actor {actor} visitor reply {reply} across two six-file saves", flush=True)
         if reply == "date":
-            _, cancel = launch("list-cancel", first, "visitor-cancel")
+            _, cancel = launch("list-cancel", first, "visitor-cancel", keep_parent=True, leaf=True)
             require(sum(line.startswith(f"Visitor list actor {actor} ".encode()) for line in cancel) == 1,
                     "Missing list cancellation")
             print(f"Verified actor {actor} cancelled a visit from the date save", flush=True)
-            _, visit = launch("list-select", first, "visitor-select")
+            _, visit = launch("list-select", first, "visitor-select", leaf=True)
             require(sum(line.startswith(f"Second visit actor {actor} ".encode()) for line in visit) == 1,
                     "Missing repeat guest")
             print(f"Verified actor {actor} met the same guest twice from the date save", flush=True)
@@ -119,19 +138,19 @@ def visitors(room, package, root, previous, actor, lessons=False):
     exchange = saved
     second = None
     for visit in (2, 3, 4):
-        saved, repeat = launch(f"repeat-{visit}", saved, "visitor-again")
+        saved, repeat = launch(f"repeat-{visit}", saved, "visitor-again", keep_parent=visit <= 3)
         if visit == 2:
             second = saved
         marker = f"Follow-up visit actor {actor} row 601 count {visit} ".encode()
         require(sum(line.startswith(marker) for line in repeat) == 1, "Missing a returning guest")
-    _, frequent = launch("frequent", saved, "visitor-late")
+    _, frequent = launch("frequent", saved, "visitor-late", leaf=True)
     require(sum(line.startswith(f"Frequent guest actor {actor} ".encode()) for line in frequent) == 1,
             "Missing a new question after the fourth visit")
     print(f"Verified actor {actor} saved an answer after four visits", flush=True)
     # The local exchange branches from the same first-visit report.
     entered, composed = launch("visitor-template", exchange, "visitor-template")
     answered, confirmed = launch("visitor-reply", entered, "visitor-reply")
-    _, delivered = launch("visitor-delivery", answered, "visitor-template")
+    _, delivered = launch("visitor-delivery", answered, "visitor-template", leaf=True)
     for record, marker in ((composed, f"Guest template actor {actor} row 601 visit 2 "),
                            (confirmed, f"Guest reply actor {actor} row 601 visit 2 "),
                            (delivered, f"Guest template actor {actor} row 601 visit 3 ")):
@@ -142,13 +161,13 @@ def visitors(room, package, root, previous, actor, lessons=False):
     # Each answer gets its own copy of this exact composed comparison.
     comparison, _ = launch("visitor-comparison", second, "visitor-comparison")
     for choice in (1, 2):
-        response, _ = launch(f"visitor-answer-{choice}", comparison, "visitor-choose", str(choice))
-        _, shown = launch(f"visitor-handed-{choice}", response, "visitor-comparison")
+        response, _ = launch(f"visitor-answer-{choice}", comparison, "visitor-choose", str(choice),
+                             keep_parent=choice == 1)
+        _, shown = launch(f"visitor-handed-{choice}", response, "visitor-comparison", leaf=True)
         require(sum(line.startswith(f"Guest comparison actor {actor} row 601 visit 4 ".encode())
                     and f" selected {choice} ".encode() in line for line in shown) == 1,
                 "The next visit lost the selected alternative")
     print(f"Verified actor {actor} delivered both comparison answers independently", flush=True)
-    report()
 
 
 def main():

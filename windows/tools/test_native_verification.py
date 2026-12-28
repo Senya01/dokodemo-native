@@ -36,6 +36,62 @@ def altered_cue_hash(log):
 
 
 class JournalTests(unittest.TestCase):
+    def test_guest_visits_release_only_consumed_branches(self):
+        import test_room_friends_menu as guests
+        from test_slot_recovery import FILES, SLOT, snapshot
+
+        with tempfile.TemporaryDirectory() as test:
+            root = Path(test).resolve()
+            package, donor = root/"package", root/"seed"
+            asset = package/"assets"/"read-only.txt"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"fixture")
+
+            def save(folder, value):
+                slot = folder/"savedata"/SLOT
+                slot.mkdir(parents=True)
+                for name in FILES:
+                    (slot/name).write_bytes(value)
+
+            save(donor, b"start")
+            original = snapshot(donor/"savedata"/SLOT)
+            for abort in (False, True):
+                paths = []
+
+                def run(program, target, action, slot, visitor_traces):
+                    paths.append(target)
+                    self.assertTrue(asset.samefile(target/"assets"/asset.name))
+                    self.assertEqual(len([p for p in paths if p.exists()]), len(paths) if len(paths) < 4 else 2)
+                    expected = [b"start", b"first", b"left", b"first"][len(paths)-1]
+                    self.assertEqual(snapshot(slot), dict.fromkeys(FILES, expected))
+                    if abort and len(paths) == 3:
+                        raise RuntimeError("interrupted during guest visit")
+                    save(target, action.removeprefix("--session-").encode())
+                    return b""
+
+                def branch(launch, first, actor, lessons):
+                    parent, _ = launch("first", first, "first")
+                    left, _ = launch("left", parent, "left", keep_parent=True)
+                    launch("probe", left, "probe", leaf=True)
+                    self.assertTrue(parent.exists())
+                    self.assertFalse(left.exists() or paths[-1].exists())
+                    launch("right", parent, "right", leaf=True)
+                    self.assertFalse(parent.exists() or paths[-1].exists())
+
+                with (patch.object(guests, "visit_paths", branch), patch.object(guests, "run", run),
+                      patch.object(guests, "original_questions", return_value=(None, [])),
+                      patch.object(guests, "trace_masks"), patch("builtins.print")):
+                    if abort:
+                        with self.assertRaisesRegex(RuntimeError, "interrupted during guest visit"):
+                            guests.visitors("room", package, root, donor, 0)
+                    else:
+                        guests.visitors("room", package, root, donor, 0)
+                self.assertEqual(len(paths), 3 if abort else 4)
+                self.assertTrue(all(not path.exists() for path in paths))
+                self.assertEqual(set(root.iterdir()), {donor, package})
+                self.assertEqual(snapshot(donor/"savedata"/SLOT), original)
+                self.assertEqual(asset.stat().st_nlink, 1)
+
     def test_outing_visits_release_each_branch_and_preserve_the_donors(self):
         import test_room_outing_gifts as gifts
         from test_slot_recovery import FILES, SLOT

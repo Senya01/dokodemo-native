@@ -3015,3 +3015,7 @@ The Cards section has 25 program tiles and 40 changed answers. Select Ask or Rep
 ## The card exchange strip in the README
 
 The static map shows one partner pool, both sides of two request paths and eight changes of answer per resident. The colors distinguish those five roles and outcomes. This strip shares its observations with the interactive Cards section. It adds no features, Windows requirements or test registrations.
+
+## Shorter lifetimes for visitor test data
+
+The visitor and guest lesson tests keep only the save donors they still need. After checking both sets of files, they release the previous installation, retaining shared parents through the last branch. ExitStack also cleans up on errors. A failure during the third launch tests that the original save and the shared media survive.
