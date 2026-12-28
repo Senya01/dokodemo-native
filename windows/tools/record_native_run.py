@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     rotation_routes, rotation_summary,
+    TORO_TRAIT_QUESTIONS, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
@@ -3070,6 +3071,21 @@ def motion_clip_measurements(output):
             "rendered": keys, "retired": keys}
 
 
+def trait_histories(actor, output):
+    rows = [s for s in output.splitlines() if s.startswith("Trait exhaustion ")]
+    require(len(rows) == (0 if actor else len(TORO_TRAIT_QUESTIONS)), "Missing or unexpected trait history")
+    if actor:
+        return {}
+    obs = {}
+    for s, (entry, *_) in zip(rows, TORO_TRAIT_QUESTIONS, strict=True):
+        result = re.fullmatch(rf"Trait exhaustion rank {entry} bit (\d+) words (\d+) answers (\d+) "
+                              r"draws (\d+) contacts (\d+) retry (\d+)", s)
+        require(result, "Unexpected trait question or field order")
+        fields = ("bit", "words", "answers", "draws", "contacts", "retry")
+        obs.update((f"repeat_trait_{entry}_{k}", int(n)) for k, n in zip(fields, result.groups(), strict=True))
+    return trait_expiry({"game-toro-lesson-categories": {"state": "passed", "observations": obs}})
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-motion-source":
@@ -3940,6 +3956,7 @@ def measurements(name, output):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         traits, details = contact_lessons(actor)
         details.update(follow_up_lessons(actor))
+        details.update(trait_histories(actor, output))
         forms = []
         for gender in (1, 2):
             if actor == 1:

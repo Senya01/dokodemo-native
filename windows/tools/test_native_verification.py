@@ -2492,6 +2492,41 @@ Music banks 25 loops 24 ending 1 settings 5 streams 625 frames 51610909 samples 
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(bad))
 
+    def test_trait_history_uses_each_word_before_a_retry(self):
+        from native_verification import trait_expiry
+        from record_native_run import trait_histories
+        lines = [
+            "Trait exhaustion rank 903 bit 8 words 8 answers 8 draws 800 contacts 792 retry 1",
+            "Trait exhaustion rank 951 bit 9 words 48 answers 96 draws 4800 contacts 4752 retry 1",
+            "Trait exhaustion rank 806 bit 21 words 62 answers 62 draws 6200 contacts 6138 retry 1",
+        ]
+        log = "\n".join(lines)
+        counts = trait_histories(0, log)
+        self.assertEqual(len(counts), 18)
+        self.assertEqual(counts["repeat_trait_951_answers"], 96)
+        self.assertEqual(trait_histories(2, ""), {})
+        with self.assertRaises(ValueError):
+            trait_histories(4, log)
+        for i, line in enumerate(lines):
+            for bad in ["", lines[i-1], line + "\n" + line, line + " retry 1"]:
+                with self.subTest(line=i, row=bad), self.assertRaises(ValueError):
+                    trait_histories(0, log.replace(line, bad))
+            for n in re.finditer(r"\d+", line):
+                bad = line[:n.start()] + str(int(n[0])+1) + line[n.end():]
+                with self.subTest(row=bad), self.assertRaises(ValueError):
+                    trait_histories(0, log.replace(line, bad))
+        def record(values):
+            return {"game-toro-lesson-categories": {"state": "passed", "observations": values}}
+        self.assertEqual(trait_expiry(record(counts)), counts)
+        self.assertEqual(trait_expiry(record({}), current=False), {})
+        with self.assertRaises(ValueError):
+            trait_expiry(record({}))
+        for key in counts:
+            bad = {k: v for k, v in counts.items() if k != key}
+            for partial in (bad, {**bad, key: True}, {**bad, key: counts[key]+1}):
+                with self.subTest(field=key), self.assertRaises(ValueError):
+                    trait_expiry(record(partial), current=False)
+
     def test_timed_room_banks_wait_for_menu_and_retirement(self):
         name = "game-music-rotation"
         log = """Music picker groups 4 current 19 cases 84 draws 84 alternates 8 14 17 24

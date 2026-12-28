@@ -2843,3 +2843,7 @@ In topic 951 Toro asks twice about each word. The second answer records the trai
 ## The last eligible word in a set of 62
 
 Run the question to the end of its candidate list with alternating replies. The test checks the displayed word, its answer bit, all 62 exclusions and the actual refusal followed by a different subject. The 6,200 intervening selections use the same history as the ordinary contact.
+
+## The three completed trait histories
+
+Require 118 distinct word and trait combinations across three independent histories. The topics receive 166 replies in all. Their 11,800 intervening draws occupy 11,682 contacts because some conversations select more than one subject. The counts exclude the subsequent retries.

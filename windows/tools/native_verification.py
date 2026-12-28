@@ -998,6 +998,29 @@ ROOM_LOOPS = (
 )
 
 
+# (entry, field-15 bit, matching words, answers per word, contacts between visits).
+# Some contacts take two or three draws before another subject accepts.
+TORO_TRAIT_QUESTIONS = ((903, 8, 8, 1, 792), (951, 9, 48, 2, 4752), (806, 21, 62, 1, 6138))
+
+
+def trait_expiry(tests, *, current=True):
+    """Check all independent trait histories, including each final refusal."""
+    record = tests.get("game-toro-lesson-categories")
+    if not record or record["state"] != "passed":
+        return {}
+    counts = {k: v for k, v in record["observations"].items() if k.startswith("repeat_trait_")}
+    if not current and not counts:
+        return {}  # Earlier records did not include full histories.
+    expected = {}
+    for entry, bit, words, replies, contacts in TORO_TRAIT_QUESTIONS:
+        for key, n in (("bit", bit), ("words", words), ("answers", replies*words),
+                       ("draws", words*100), ("contacts", contacts), ("retry", 1)):
+            expected[f"repeat_trait_{entry}_{key}"] = n
+    require(counts == expected and all(type(n) is int for n in counts.values()),
+            "Incomplete trait histories for Toro")
+    return counts
+
+
 def rotation_routes():
     """Expected draws and sample positions, independent of the C++ voice player."""
     index = 0
@@ -1079,6 +1102,7 @@ def validate_record(run):
     actor_command_summary(run["tests"])
     cue_summary(run["tests"])
     rotation_summary(run["tests"], current=False)
+    trait_expiry(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -1108,6 +1132,7 @@ def verification(root, features, plan, run=None, local=None):
     results = run["tests"] if run else {}
     if not stale:
         rotation_summary(results)
+        trait_expiry(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)
