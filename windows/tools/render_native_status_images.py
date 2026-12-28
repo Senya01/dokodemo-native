@@ -113,7 +113,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "topic": "ABG", "question": "ABC", "procedure": "AB", "decision": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
                     text(left+panel-padding, top+16, f"{reached:,}/{len(cells):,}", 11, "#d0e0ec", end=True)))
@@ -133,6 +133,18 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
                        f'fill="none" d="{"".join(items)}"><title>{title}</title></path>')
         left += panel+gap
     return top+height+gap
+
+
+def selection_states(cells):
+    """One procedure per cell, even when several choices visited it."""
+    states = []
+    for cell in cells:
+        flags = int(cell, 16)
+        if flags & 1:
+            states.append("A" if flags == 1 else "B")
+        elif flags:
+            states.append("D" if flags == 8 else "C")
+    return "".join(states)
 
 
 def procedure_states(packed, digits=7):
@@ -465,6 +477,21 @@ def map_svg(data: dict) -> str:
         bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 4, "procedure")
         svg.append(text(margin, bottom+10, "Each square combines commands from verified visits. A single visit may take only one branch.", 12, "#aec6db"))
         bottom += 19
+        if all("selection_paths" in packed[actor] for actor in programs):
+            palette = {"A": ("#39b873", "First choice only"), "B": ("#67b8f5", "First and later choices"),
+                       "C": ("#efbe60", "Later choices only"), "D": ("#ce99ec", "Backup only")}
+            paths = {actor: selection_states(packed[actor]["selection_paths"]) for actor in programs}
+            all_visits = sum(map(len, paths.values()))
+            changed = all_visits - sum(row.count("A") for row in paths.values())
+            result = verification["run"]["tests"]["game-topic-conditions"]["observations"]
+            contacts = result["returned_contacts"]
+            label = (f'After a decline    {changed:,}/{all_visits:,} procedures in retried contacts'
+                     f'    ·    {contacts-result["direct"]:,}/{contacts:,} contacts retried')
+            top = section(bottom+18, label, palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, paths, palette, 10, "selection")
+            note = "Each cell covers a procedure visited anywhere in a contact, including the first subject that declined."
+            svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
+            bottom += 19
         if all("conditionals" in row for row in programs.values()):
             palette = {"A": ("#39b873", "Both paths"), "B": ("#efbe60", "One path"),
                        "C": ("#8090a1", "Unseen"), "-": ("#344152", "Outside this runner")}

@@ -2575,3 +2575,7 @@ The report tests exercise all four exits and reject missing, duplicate and forei
 ## Following a subject change on the map
 
 In the interactive map, open Topic selection and choose Explore procedures by selection. The controls show all outcomes, first choice, second choice, third choice and backup. A procedure can participate in several outcomes. Its square stays in original script order. Color and command totals cover all groups that reached it. Selecting a square shows which of the four outcomes it participated in.
+
+## Selection paths at a glance
+
+The After a decline strip on the README map covers 107 procedures in 2,351 controlled contacts. Each companion panel counts procedures seen in a retried conversation out of those seen in the condition tests. Blue indicates a procedure visited in both a first-choice contact and a retried one. The eight purple cells occur only when all three draws decline. These contacts are a subset of the script checks and do not increase the denominator of the badge.
