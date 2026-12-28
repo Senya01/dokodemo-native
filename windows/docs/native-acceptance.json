@@ -152,6 +152,7 @@
           ],
           "expect": "Check the appearance and retirement of EF1–EF4 and EF9, including consecutive and terminal keys, loop handoffs, normal endings and interrupted commands.",
           "tests": [
+            "game-motion-source",
             "game-motion-effects",
             "game-toro-ending"
           ]

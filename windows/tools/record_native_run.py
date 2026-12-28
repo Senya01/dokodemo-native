@@ -2846,6 +2846,27 @@ def topic_conditions(output):
                 retry_draws=paths-direct+4, declined_topics=paths-direct+5, returned_contacts=paths+2)
 
 
+def motion_source_measurements(output):
+    rows = [s for s in output.splitlines() if s.startswith(("Motion bank", "Motion inventory"))]
+    require(len(rows) == 7, "Missing actor bank or effect inventory")
+    for actor, row in enumerate(rows[:-1]):
+        normal = [89, 90, 263, 264] if actor < 5 else [255, 257, 258]
+        test = [1062, 1063, 1263] if actor < 5 else [1264, 1266, 1267]
+        if actor in (0, 1):
+            normal.extend((510, 540))
+            test.append(1193)
+        if actor in (1, 4):
+            normal.extend((902, 903, 1023, 1024))
+            test.extend((1202 if actor == 1 else 1203, 1205))
+        require(row == f"Motion bank {actor} commands " + ",".join(map(str, normal)) +
+                " isolated " + ",".join(map(str, sorted(test))), "Actor effects do not match the two exercise sets")
+    totals = {"clips": 990, "commands": 4320, "direct": 35, "effects": 24, "files": 1083,
+              "keys": 25, "textures": 119}
+    require(rows[-1] == "Motion inventory " + " ".join(f"{key}={value}" for key, value in totals.items()),
+            "Unexpected source or shipping motion inventory")
+    return totals
+
+
 def motion_sequence_measurements(output):
     # Each ASC89 hands off to 90 with the old EF9 still active. Count both
     # commands, but only one sequence. The interrupt cases use the same ASCs.
@@ -2897,6 +2918,8 @@ def motion_clip_measurements(output):
 
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name == "game-motion-source":
+        return motion_source_measurements(output)
     if name == "game-motion-effects":
         return {**motion_clip_measurements(output), **motion_sequence_measurements(output)}
     if name == "game-room-actor":

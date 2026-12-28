@@ -379,6 +379,9 @@ if(BUILD_TESTING)
             if(DOKODEMO_GAME_EFFECT_TEST_DIR STREQUAL DOKODEMO_GAME_TEST_MEDIA_DIR)
                 message(FATAL_ERROR "Use a separate motion-effect fixture for testing.")
             endif()
+            add_test(NAME game-motion-source COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_motion_source.py"
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${DOKODEMO_GAME_EFFECT_TEST_DIR}")
             add_test(NAME game-motion-effects COMMAND cold-room-actor-tests
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --motion-effects "${DOKODEMO_GAME_EFFECT_TEST_DIR}")
         endif()

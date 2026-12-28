@@ -2289,3 +2289,9 @@ The single-motion requests use an extra test bank. These results cover the timin
 The actor test uses the same media as the game for 40 sequences covering 35 distinct actor and command pairs. ASC89 repeats before it hands off to 90 with the last EF9 still active. The test checks the three and five repeats of ASC510, both keys in Kuro's ASC255 and both exits of 540, 902, 903, 1023 and 1024 on the applicable models. An interruption can skip the effect or play an exit clip. The check rejects an interruption that takes as long as a normal run.
 
 All 79 instances have an expected retirement draw. Eight sequences overlap two effects, including two different resources during a handoff. The sequences are requested directly on the native actor and rendered into an offscreen buffer. This test does not claim that regular play selected each command.
+
+## What the actor package includes
+
+The game-motion-source test scans all 1,083 DAK files in six actor archives, including files with no command label. It checks all 990 packed actor clips, the bodies of all 4,320 packaged ASC entries, six actor models, five effect models and 119 texture bindings against the player's DATA.BP. Texture checks compare the base image after decoding. The test reads the shipping and isolated banks separately and never exports game data.
+
+The command scan uses instruction widths so it cannot mistake an operand for a motion request. The 35 shipping commands with direct effect references and the 24 isolated requests match the actor test lists. A packaged command by itself is evidence of inclusion only. This check does not exercise every command or verify the final composed image.

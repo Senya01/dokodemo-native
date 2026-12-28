@@ -2490,6 +2490,32 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_motion_banks_distinguish_direct_calls_from_isolated_entries(self):
+        log = """Motion bank 0 commands 89,90,263,264,510,540 isolated 1062,1063,1193,1263
+Motion bank 1 commands 89,90,263,264,510,540,902,903,1023,1024 isolated 1062,1063,1193,1202,1205,1263
+Motion bank 2 commands 89,90,263,264 isolated 1062,1063,1263
+Motion bank 3 commands 89,90,263,264 isolated 1062,1063,1263
+Motion bank 4 commands 89,90,263,264,902,903,1023,1024 isolated 1062,1063,1203,1205,1263
+Motion bank 5 commands 255,257,258 isolated 1264,1266,1267
+Motion inventory clips=990 commands=4320 direct=35 effects=24 files=1083 keys=25 textures=119"""
+        name = "game-motion-source"
+        result = measurements(name, log)
+        self.assertEqual((result["direct"], result["effects"], result["keys"]), (35, 24, 25))
+        for before, after in (("bank 0", "bank 1"), ("255,257,258", "255,258,257"), ("1203", "1202"),
+                              ("89,90", "89,1062"), ("bank 5", "bank 4"), ("25 textures", "24 textures"),
+                              ("textures=119", "textures=118"), (log, log+"\n"+log)):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+
+    def test_effect_index_skips_operands_and_stops_at_the_command_end(self):
+        from test_room_motion_source import effect_commands
+        frames = {18: [0x8010, 31, 8, 0x8000],
+                  19: [0x8030, 0x8010, 31, 0x8000, 0x8010, 31, 8]}
+        self.assertEqual(effect_commands(frames, {31}), {18: {31}})
+        for words in ([0x8010, 31], [0x8123, 31, 8, 0x8000], [0x8010, 29, 8, 0x8000]):
+            with self.subTest(words=words), self.assertRaises(ValueError):
+                effect_commands({18: words}, {31})
+
     def test_motion_clips_include_every_key_and_both_terminals(self):
         from record_native_run import motion_clip_measurements as read
         timeline = (((1062, 9), (1063, 1), (1193, 2), (1263, 4)),
