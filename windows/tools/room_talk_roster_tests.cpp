@@ -1427,6 +1427,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             known_word::ToroBonus(base,base_actor,font,seen);
             known_word::ToroRomance(base,base_actor,font,seen);
             known_word::ExhaustTrait(base,base_actor,font,seen,{903,0x266ee,0x26705,0x543d,8,8,1});
+            known_word::ExhaustTrait(base,base_actor,font,seen,{951,0x21c89,0x21ca0,0x4e64,9,48,2});
         }
         if(species==2) first_day::Usagi(dir,font,base,base_actor,seen);
         if(species==2) known_word::UsagiParty(base,base_actor,font,seen);

@@ -2835,3 +2835,7 @@ The queue checks compare the music and effect samples sent by the game. They cov
 ## When all eight answers are known
 
 The check re-enters topic 903 through the live selector. Every answer updates the same word that Toro showed. After eight distinct words and 800 intervening draws the list is empty. The next visit takes the scripted refusal and another subject returns control.
+
+## Two answers for each of 48 words
+
+In topic 951 Toro asks twice about each word. The second answer records the trait. Forty-eight real visits consume the available words, with 4,800 intervening draws under the ordinary history rule. On the next visit the topic declines before either question.
