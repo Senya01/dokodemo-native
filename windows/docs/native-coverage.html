@@ -271,8 +271,15 @@ dialog #close {display:block}
 .scope-buttons button {font-size:13px;line-height:1.5;padding:4px 10px;background:var(--panel);color:var(--muted)}
 .scope-buttons [aria-pressed=true] {background:var(--ink);color:var(--bg);font-weight:600}
 #procedure-current,#decision-current,#switch-current,#call-current {font-weight:600}
-#selection-tools {border-top:1px solid var(--line);margin:10px 0}
-#selection-tools .count {font-size:12px;margin-left:6px;color:inherit}
+#procedures [data-pairing=paired] {--shade:var(--green)}
+#procedures [data-pairing=partial] {--shade:#efbe60}
+#procedures [data-pairing=linear] {--shade:#7589a2}
+#procedure-grid.by-topic .program-field {grid-template-columns:repeat(auto-fill,minmax(7px,1fr));grid-auto-rows:7px}
+#procedure-grid.gaps .program-field {grid-template-columns:repeat(auto-fill,14px);grid-auto-rows:14px}
+#pairing-tools .swatch {margin-right:6px;vertical-align:baseline}
+#pairing-tools [aria-pressed=true] .swatch {outline:1px solid currentColor}
+#selection-tools,#pairing-tools {border-top:1px solid var(--line);margin:10px 0}
+#pairing-tools .count,#selection-tools .count {font-size:12px;margin-left:6px;color:inherit}
 #procedure-grid.by-selection {grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}
 .by-selection .program-field {grid-template-columns:repeat(auto-fill,minmax(11px,1fr));grid-auto-rows:11px}
 #procedure-source {font-size:13px;color:var(--muted);line-height:1.55;margin-top:3px}
@@ -434,7 +441,7 @@ dialog #close {display:block}
 <section id="procedures" aria-labelledby="ph" hidden>
   <div class="header-line"><h2 id="ph">Companion programs</h2><span id="procedure-total" class="muted"></span></div>
   <p class="description" id="procedure-help">Each square is a procedure in script order. Color shows how many commands ran across all verified visits. The activity filters show procedures reached by those tests. Select a square or use the arrow keys to inspect it.</p>
-  <div class="legend" aria-label="Commands reached in each procedure">
+  <div id="reach-legend" class="legend" aria-label="Commands reached in each procedure">
     <span><i class="swatch" data-reach="all"></i>All commands</span>
     <span><i class="swatch" data-reach="some"></i>Some commands</span>
     <span><i class="swatch" data-reach="loaded"></i>Loaded only</span>
@@ -454,6 +461,10 @@ dialog #close {display:block}
     <button data-scope="endings" aria-pressed="false" hidden>Endings</button>
     <button data-scope="selection" aria-pressed="false" hidden>Topic selection</button>
   </div>
+  <div id="pairing-tools" hidden>
+    <div class="scope-buttons" id="pairing-scope" role="group" aria-label="Local conditions in ordinary topics"></div>
+    <p class="description" id="pairing-info" aria-live="polite"></p>
+  </div>
   <div id="selection-tools" hidden>
     <div class="scope-buttons" id="selection-scope" role="group" aria-label="How the conversation ended"></div>
     <p class="description" id="selection-info" aria-live="polite"></p>
@@ -465,6 +476,7 @@ dialog #close {display:block}
     <button class="link" id="procedure-next">Next</button>
     <button class="link" id="procedure-gap">Find loaded only</button>
     <button class="link" id="procedure-trained" hidden>Find a later return</button>
+    <button class="link" id="procedure-missing" hidden>Show first gap</button>
     <button class="link" id="procedure-edges" hidden>Show conditions</button>
     <button class="link" id="procedure-switches" hidden>Show switch cases</button>
     <button class="link" id="procedure-calls" hidden>Show calls</button>
@@ -1093,6 +1105,13 @@ dialog #close {display:block}
         if(!first.has(row)) display("all");
         first.get(row)();
       };
+      if(kind==="decision" && row.topic && /[012]/.test(row.decisions)) {
+        row.openDecisionGap=()=>{
+          // A word check view may have omitted the target condition.
+          display("topics");
+          first.get(row)(row.decisions.search(/[012]/));
+        };
+      }
     }
     for(const scope of ["all","topics","calendar","other"]) {
       const button=el("button",$("#scope-buttons [data-scope="+scope+"]").textContent);
@@ -1140,9 +1159,9 @@ dialog #close {display:block}
       for(const row of list) {
         const first=cells.length;
         if(!entries(row).length) continue;
-        locations.set(row,()=>{
-          choose(first);
-          reveal(field,first);
+        locations.set(row,(offset=0)=>{
+          choose(first+offset);
+          reveal(field,first+offset);
         });
         const empty=row.loaded?"open":"outside";
         if(call) {
@@ -1296,8 +1315,40 @@ dialog #close {display:block}
       sections.push({actor,list});
     }
     const returns=["First choice","Second choice","Third choice","Backup"];
+    const help=$("#procedure-help"), defaultHelp=help.textContent;
+    const topicRows=sections.flatMap(s=>s.list).filter(row=>row.topic);
+    const pairing=Object.values(v.programs).every(actor=>Number.isInteger(actor.topic_conditions));
+    const filters=$("#pairing-scope");
+    if(pairing) {
+      for(const row of topicRows)
+        row.pairing=!row.decisions?"linear":/[012]/.test(row.decisions)?"partial":"paired";
+      for(const [key,label] of [["all","All topics"],["partial","With gaps"],
+                               ["paired","All conditions paired"],["linear","No conditions"]]) {
+        const size=topicRows.filter(r=>key==="all" || r.pairing===key).length;
+        const button=el("button",label);
+        button.dataset.pairing=key;
+        if(key!=="all") {
+          const dot=el("i",undefined,"swatch");
+          dot.setAttribute("aria-hidden","true");
+          button.prepend(dot);
+        }
+        button.append(el("span",number(size),"count"));
+        button.disabled=!size;
+        button.onclick=()=>display("topics",15,key);
+        filters.append(button);
+      }
+    }
     const choices=$("#selection-scope");
-    const display=(scope,selection=15)=>{
+    const display=(scope,selection=15,category="all")=>{
+      const byTopic=scope==="topics" && pairing;
+      $("#pairing-tools").hidden=!byTopic;
+      $("#reach-legend").hidden=byTopic;
+      grid.classList.toggle("by-topic",byTopic);
+      grid.classList.toggle("gaps",byTopic && category==="partial");
+      help.textContent=byTopic?
+        "Each square is one ordinary conversation. Green means every local condition ran both ways across the tests. Amber marks missing outcomes. Gray marks topics without a local condition. Shared helpers and switches have separate results.":defaultHelp;
+      for(const button of filters.children)
+        button.setAttribute("aria-pressed",button.dataset.pairing===category);
       const selecting=scope==="selection";
       $("#selection-tools").hidden=!selecting;
       grid.classList.toggle("by-selection",selecting);
@@ -1309,21 +1360,25 @@ dialog #close {display:block}
       let nextTrained=0;
       let selected=-1, nextGap=0, shown=0, loaded=0, commands=0, points=0, visits=0;
       for(const {actor,list} of sections) {
-        const cells=list.filter(row=>selecting?(row.selection & selection):
+        const cells=list.filter(row=>byTopic ? row.topic && (category==="all" || category===row.pairing) :
+          selecting?(row.selection & selection):
           inScope(row,scope) || (row.source & activity[scope]));
         if(!cells.length) continue;
         const group=el("div",undefined,"program-group");
         const field=el("div",undefined,"program-field");
         const title=el("h3",actor);
         const reached=cells.filter(c=>c.hit).length;
-        title.append(el("span",count(reached,cells.length),"count"));
+        title.append(el("span",byTopic?number(cells.length):count(reached,cells.length),"count"));
         const subtotal=cells.reduce((a,c)=>a+c.size,0), seen=cells.reduce((a,c)=>a+c.hit,0);
         commands+=subtotal;
         points+=seen;
         shown+=cells.length;
         loaded+=cells.filter(c=>c.loaded).length;
         visits+=reached;
-        group.append(title,el("p",count(seen,subtotal)+" cmds"),field);
+        const local=cells.map(c=>c.decisions).join("");
+        const caption=!byTopic?count(seen,subtotal)+" cmds":local?
+          count((local.match(/3/g)||[]).length,local.length)+" paired":"No conditions";
+        group.append(title,el("p",caption),field);
         grid.append(group);
         field.tabIndex=0;
         field.setAttribute("role","slider");
@@ -1348,6 +1403,8 @@ dialog #close {display:block}
           $("#procedure-current").textContent=text;
           $("#procedure-source").textContent=source+(c.decisions?" · "
               +count([...c.decisions].filter(x=>x==="3").length,c.decisions.length)+" conditions tested both ways":"");
+          $("#procedure-missing").hidden=!byTopic || !c.openDecisionGap;
+          $("#procedure-missing").onclick=byTopic && c.openDecisionGap || null;
           $("#procedure-edges").hidden=!c.openDecisions;
           $("#procedure-edges").onclick=c.openDecisions||null;
           $("#procedure-switches").hidden=!c.openSwitches;
@@ -1359,7 +1416,8 @@ dialog #close {display:block}
         };
         cells.forEach((c,i)=>{
           const node=el("span");
-          node.dataset.reach=c.reach;
+          if(byTopic) node.dataset.pairing=c.pairing;
+          else node.dataset.reach=c.reach;
           if(c.selection) node.dataset.selection=c.selection;
           node.dataset.index=i;
           node.setAttribute("aria-hidden","true");
@@ -1399,6 +1457,15 @@ dialog #close {display:block}
         const n=counts.reduce((sum,k,i)=>sum+((selection & (1<<i))?k:0),0);
         $("#selection-info").textContent=number(n)+(n===1?" contact":" contacts")+" · "+number(shown)
           +" distinct procedures. Each group includes the whole conversation, including earlier declined subjects. A procedure can appear in more than one group.";
+      }
+      if(byTopic) {
+        const totals=Object.values(v.programs);
+        const sum=key=>totals.reduce((n,value)=>n+value[key],0);
+        const paired=count(sum("paired_topics"),sum("branching_topics"));
+        $("#pairing-info").textContent=paired+" branching topics with all conditions paired · "
+          +number(topicRows.length-sum("branching_topics"))+" without a condition · "
+          +number(shown)+" topics shown.";
+        $("#procedure-total").textContent=count(sum("topic_both"),sum("topic_conditions"))+" conditions tested both ways";
       }
       if(selecting || activity[scope]) $("#procedure-notes").textContent+=" Command counts include every group that reached the selected procedures.";
       gap.hidden=!waiting.length;
