@@ -1170,7 +1170,8 @@ def guest_responses(tests, *, current=True):
     result = {actor: {k: v for k, v in obs.items() if k.startswith("guest_reply_")}
               for actor, obs in active.items()}
     has_delivery = any(k.startswith("guest_delivery_") for obs in active.values() for k in obs)
-    has_memory = any(k.startswith("guest_memory_") for obs in active.values() for k in obs)
+    has_known = any(k.startswith("guest_known_") for obs in active.values() for k in obs)
+    has_memory = has_known or any(k.startswith("guest_memory_") for obs in active.values() for k in obs)
     has_invitations = has_memory or any(k.startswith("guest_invite_") for obs in active.values() for k in obs)
     has_note = has_invitations or any(k.startswith("guest_note_") for obs in active.values() for k in obs)
     has_birthday = has_note or any(k.startswith("guest_birthday_") for obs in active.values() for k in obs)
@@ -1231,6 +1232,12 @@ def guest_responses(tests, *, current=True):
                     and all(type(n) is int for n in memory.values()),
                     f"Invalid remembered relationship answer for {actor}")
             fields.update(memory)
+        if current or has_known:
+            known = {k: v for k, v in active[actor].items() if k.startswith("guest_known_")}
+            require(known == {"guest_known_decline": 1, "guest_known_empty": 1, "guest_known_learn": 1}
+                    and all(type(n) is int for n in known.values()),
+                    f"Incomplete duplicate word lessons for {actor}")
+            fields.update(known)
     return result
 
 

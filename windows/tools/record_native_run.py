@@ -1121,7 +1121,7 @@ def guest_topic_measurements(name, output):
     require(name in {f"game-{a}-guest-topics" for a in actors}, f"Unknown guest topic actor in {name}")
     actor = actors.index(name.split("-")[1])
     markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ", "Guest birthday ",
-               "Guest teacher ", "Guest gesture ", "Guest editor ", "Guest delivery ", "Guest capacity ", "Guest vacancy ",
+               "Guest teacher ", "Guest gesture ", "Guest editor ", "Guest delivery ", "Guest capacity ", "Guest vacancy ", "Guest duplicate ",
                "Private remark ", "Guest invitation ", "Guest repeat ", "Known reply ")
     log = iter(line for line in output.splitlines() if line.startswith(markers))
     require(next(log, "") == (f"Guest blood actor {actor} row 601 choices 6 values 4 clear 1 retain 1 "
@@ -1141,6 +1141,13 @@ def guest_topic_measurements(name, output):
         require(next(log, "") == (f"Guest vacancy actor {actor} row {row} duplicate {duplicate} "
                                   "entries 2 contacts 1 neighbors 98"),
                 f"Missing duplicate warning or replacement at row {row} for {name}")
+    known = {}
+    for action, retry, new_word in (("decline", 0, 0), ("empty", 1, 0), ("learn", 1, 1)):
+        require(next(log, "") == (f"Guest duplicate actor {actor} retry {retry} replace {new_word} "
+                                  f"known 163 editors {1 + retry} answers {14 if new_word else 8} "
+                                  f"teacher {601 if new_word else 0} restored 1"),
+                f"Missing or invalid duplicate lesson ({action}) in {name}")
+        known[f"guest_known_{action}"] = 1
     require(next(log, "") == (f"Guest teacher actor {actor} row 163 from 601 named 5 anonymous 5 "
                               "answers 10 duplicates 0"), f"Missing repeat lessons about the guest's word in {name}")
     # A guest taught a word and attached a free-form question. Each path
@@ -1242,7 +1249,7 @@ def guest_topic_measurements(name, output):
             "guest_invite_accept": accepted, "guest_invite_decline": declined,
             "guest_invite_alternatives": alternatives, "guest_invite_repeated": 0,
             "guest_memory_replies": 4, "guest_memory_lines": 24, "guest_memory_dismiss": 4,
-            "guest_memory_ask": 4, "guest_memory_pending": 4}
+            "guest_memory_ask": 4, "guest_memory_pending": 4, **known}
 
 
 def visitor_retry(log, name, actor, row):

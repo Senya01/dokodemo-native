@@ -327,7 +327,12 @@ class JournalTests(unittest.TestCase):
                                 f"answer {answer} offered 0 alternative 1 restored 1"]
         remembered = [f"Known reply actor 2 initial {initial} replace {repeat} recalled 3 pending {repeat} restored 1"
                       for initial in range(4) for repeat in range(2)]
-        log = "\n".join([card, birthday, *capacity, teacher, *reports, lesson, *remarks, *invitations, revisit,
+        duplicates = [
+            "Guest duplicate actor 2 retry 0 replace 0 known 163 editors 1 answers 8 teacher 0 restored 1",
+            "Guest duplicate actor 2 retry 1 replace 0 known 163 editors 2 answers 8 teacher 0 restored 1",
+            "Guest duplicate actor 2 retry 1 replace 1 known 163 editors 2 answers 14 teacher 601 restored 1"]
+        log = "\n".join([card, birthday, *capacity, *duplicates, teacher, *reports, lesson, *remarks,
+                         *invitations, revisit,
                          quiz, groups, names, *lines[:3], *remembered, *lines[3:]])
         actual = measurements(test, log)
         self.assertEqual((actual["guest_cases"], actual["guest_answers"], actual["guest_contacts"]), (392, 2896, 392))
@@ -387,7 +392,15 @@ class JournalTests(unittest.TestCase):
                 measurements(test, log.replace(remembered[0], remembered[0].replace(before, after)))
         with self.assertRaises(ValueError):
             measurements(test, log.replace("\n".join(remembered), "\n".join(reversed(remembered))))
-        for line in [birthday, *capacity, *remarks, *invitations, *remembered]:
+        self.assertEqual([actual["guest_known_" + k] for k in ("decline", "empty", "learn")], [1, 1, 1])
+        for before, after in (("retry 1", "retry 0"), ("replace 1", "replace 0"), ("known 163", "known 164"),
+                              ("editors 2", "editors 1"), ("answers 14", "answers 8"), ("teacher 601", "teacher 0"),
+                              ("restored 1", "restored 0")):
+            with self.assertRaises(ValueError):
+                measurements(test, log.replace(duplicates[2], duplicates[2].replace(before, after)))
+        with self.assertRaises(ValueError):
+            measurements(test, log.replace("\n".join(duplicates), "\n".join(reversed(duplicates))))
+        for line in [birthday, *capacity, *duplicates, *remarks, *invitations, *remembered]:
             for replacement in ("", line + "\n" + line, line.replace("actor 2", "actor 3")):
                 with self.assertRaises(ValueError):
                     measurements(test, log.replace(line, replacement))

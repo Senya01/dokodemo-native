@@ -3147,3 +3147,7 @@ The README separates the 301 partner conversation paths from the card exchange i
 ## A familiar word in a visitor lesson
 
 Teach each resident a word at home, then have a visitor offer the same spelling and reading. Each resident says the word before asking for another. Declining and leaving the second editor blank both preserve the original entry. Accepting a different word adds a second entry credited to the visitor. All three paths check the restored dictionary, including the first word's spelling, reading, type and attribution.
+
+## Verifying duplicate word lessons
+
+The current run requires three separate outcomes per resident. The reader checks the retry choice, editor and answer counts, word row, teacher and round trip in order. A misplaced line, an unexpected teacher or a repeated success cannot fill a missing outcome. Older reports without these fields retain their original scope.
