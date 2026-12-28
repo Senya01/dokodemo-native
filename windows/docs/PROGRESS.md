@@ -2943,3 +2943,7 @@ Fill slots 601 through 699 with distinct locally offered cards. The first menu a
 ## One free friend row and a repeated name
 
 Remove exactly one guest from the full notebook at absolute row 601, 650 or 699. In each introduction the player first supplies a name still in the book. Its owner is near the end of the search. The companion warns the player and opens the editor again. Only the next name fills the vacancy. Check the relationship question, one visitor contact and all 98 neighboring cards after restoring the dictionary and questions.
+
+## Full notebook records by companion
+
+The reader separates refusal with no contact from a successful new introduction after deleting one guest. Across five companions it checks 10 full-book paths and 15 replacements with 1,470 comparisons of unaffected neighbors. The same 98 neighbors are checked per replacement. They are local synthetic identities, not a population of network users.

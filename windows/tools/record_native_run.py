@@ -1076,10 +1076,21 @@ def guest_topic_measurements(name, output):
     require(name in {f"game-{a}-guest-topics" for a in actors}, f"Unknown guest topic actor in {name}")
     actor = actors.index(name.split("-")[1])
     markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ",
-               "Guest teacher ", "Guest gesture ", "Guest editor ", "Guest delivery ")
+               "Guest teacher ", "Guest gesture ", "Guest editor ", "Guest delivery ", "Guest capacity ", "Guest vacancy ")
     log = iter(line for line in output.splitlines() if line.startswith(markers))
     require(next(log, "") == (f"Guest blood actor {actor} row 601 choices 6 values 4 clear 1 retain 1 "
                               "restores 6 rejected 4"), f"Missing blood type updates and refusals in {name}")
+    refusal = 4 if actor == 2 else 5
+    for proceed, count, blocked in ((0, 1, 0), (1, 3, refusal)):
+        require(next(log, "") == (f"Guest capacity actor {actor} proceed {proceed} friends 99 warnings 3 "
+                                  f"answers {count} refusal {blocked} contacts 0 rows 700"),
+                f"Missing full notebook outcome {proceed} for {name}")
+    vacancies = (601, 650, 699)
+    for row in vacancies:
+        duplicate = 698 if row == 699 else 699
+        require(next(log, "") == (f"Guest vacancy actor {actor} row {row} duplicate {duplicate} "
+                                  "entries 2 contacts 1 neighbors 98"),
+                f"Missing duplicate warning or replacement at row {row} for {name}")
     require(next(log, "") == (f"Guest teacher actor {actor} row 163 from 601 named 5 anonymous 5 "
                               "answers 10 duplicates 0"), f"Missing repeat lessons about the guest's word in {name}")
     # A guest taught a word and attached a free-form question. Each path
@@ -1142,7 +1153,10 @@ def guest_topic_measurements(name, output):
             "guest_reply_actions": 2, "guest_reply_texts": 2, "guest_reply_retries": 1,
             "guest_reply_choices": selections, "guest_reply_lines": messages_after_prompt, "guest_reply_restores": 4,
             "guest_delivery_returns": len(variants), "guest_delivery_lines": delivered_lines,
-            "guest_delivery_reuses": len(variants), "guest_delivery_cancels": len(variants)}
+            "guest_delivery_reuses": len(variants), "guest_delivery_cancels": len(variants),
+            "guest_book_friends": 99, "guest_book_full_cases": 2, "guest_book_full_contacts": 0,
+            "guest_book_refusal_lines": refusal, "guest_book_replacements": len(vacancies),
+            "guest_book_neighbors": 98 * len(vacancies)}
 
 
 def visitor_retry(log, name, actor, row):

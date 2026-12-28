@@ -1024,11 +1024,12 @@ def guest_responses(tests, *, current=True):
     result = {actor: {k: v for k, v in obs.items() if k.startswith("guest_reply_")}
               for actor, obs in active.items()}
     has_delivery = any(k.startswith("guest_delivery_") for obs in active.values() for k in obs)
-    if not current and not any(result.values()) and not has_delivery:
+    has_book = any(k.startswith("guest_book_") for obs in active.values() for k in obs)
+    if not current and not any(result.values()) and not has_delivery and not has_book:
         return {}
     for actor, fields in result.items():
         deliveries = {k: v for k, v in active[actor].items() if k.startswith("guest_delivery_")}
-        if current or has_delivery:
+        if current or has_delivery or has_book:
             require(deliveries == {"guest_delivery_returns": 4, "guest_delivery_lines": 23,
                                    "guest_delivery_reuses": 4, "guest_delivery_cancels": 4}
                     and all(type(n) is int for n in deliveries.values()),
@@ -1038,6 +1039,14 @@ def guest_responses(tests, *, current=True):
                            "guest_reply_restores": 4} and all(type(n) is int for n in fields.values()),
                 f"Invalid guest answers or returns for {actor}")
         fields.update(deliveries)
+        if current or has_book:
+            book = {k: v for k, v in active[actor].items() if k.startswith("guest_book_")}
+            require(book == {"guest_book_friends": 99, "guest_book_full_cases": 2, "guest_book_full_contacts": 0,
+                             "guest_book_refusal_lines": 4 if actor == "Usagi" else 5,
+                             "guest_book_replacements": 3, "guest_book_neighbors": 294}
+                    and all(type(n) is int for n in book.values()),
+                    f"Invalid full notebook or replacement for {actor}")
+            fields.update(book)
     return result
 
 
