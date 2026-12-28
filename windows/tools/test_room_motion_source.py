@@ -109,20 +109,24 @@ def normal_release(commands, number):
     raise ValueError("Cyclic ASC transfer")
 
 
-def cue_order(group, labels, clips, actor, timeline):
-    # The source records appear in clip, object, section and key order.
-    # Include keys past the final tick, which never reach the sound queue.
-    for slot, number in enumerate(clips):
-        motion = parse_dak(member(group, labels[number]))
-        duration = motion["duration_word"]
-        for obj in motion["objects"]:
-            for section in obj["sections"]:
-                if section["type"] != 0x40:
-                    continue
-                for tick, word in section["key_words"]:
-                    if word >> 24 in (6, 7):
-                        timeline["hash"].update(struct.pack("<5I", actor, slot, duration, tick, word))
-                        timeline["past_end" if tick > duration else "commands"] += 1
+def cue_order(tracks, labels, clips, actor, timeline):
+    # Preserve the loader's clip, object, section and key order. Append
+    # unmounted ASC labels in source order, then files with no ASC label.
+    mounted = [labels[i] for i in clips]
+    outside = [name for name in labels if name not in mounted]
+    unnamed = [name for name in tracks if name not in labels]
+    require(len(mounted) + len(outside) + len(unnamed) == len(tracks), "Ambiguous motion bank")
+    states = []
+    for slot, name in enumerate(mounted + outside + unnamed):
+        for duration, tick, word in tracks[name]:
+            if slot < len(mounted):
+                timeline["hash"].update(struct.pack("<5I", actor, slot, duration, tick, word))
+                timeline["past_end" if tick > duration else "commands"] += 1
+                states.append("X" if tick > duration else str(word >> 24))
+            else:
+                states.append("U" if name in unnamed else "S")
+    print(f"Sound plan {actor} mounted={len(mounted)} other={len(outside)} unnamed={len(unnamed)} "
+          "states=" + "".join(states))
 
 
 def check_actor(root, main, isolated, actor, species, timeline):
@@ -132,11 +136,19 @@ def check_actor(root, main, isolated, actor, species, timeline):
     require(len(set(labels)) == len(labels), "Duplicate motion name")
     files = [m.name for m in group.members if m.name.endswith(".DAK")]
     require(set(labels) <= set(files), "Unbound motion label")
+    require(len(set(files)) == len(files), "Duplicate motion file")
+    tracks = {}
     effects = set()
     keys = 0
     for name in files:  # Includes motions with no ASC entry.
-        for obj in parse_dak(member(group, name))["objects"]:
+        motion = parse_dak(member(group, name))
+        sounds = tracks[name] = []
+        for obj in motion["objects"]:
             for section in obj["sections"]:
+                if section["type"] == 0x40:
+                    for tick, word in section["key_words"]:
+                        require(word >> 24 in (6, 7), "Unknown motion sound type")
+                        sounds.append((motion["duration_word"], tick, word))
                 if section["type"] == 0x41:
                     for tick, control, _ in section["key_words"]:
                         require(control >> 24 == 128 and (control & 255) in DESCRIPTORS,
@@ -158,7 +170,7 @@ def check_actor(root, main, isolated, actor, species, timeline):
         require((command in commands) == (actor < 5), "Wrong card speaker or seat")
     require(effects <= set(clips), "Shipping model omitted a timed key")
     textures = mesh(main/(base+".bin"), group, model, [labels[i] for i in clips], species+"/GIM")
-    cue_order(group, labels, clips, actor, timeline)
+    cue_order(tracks, labels, clips, actor, timeline)
     normal = effect_commands(commands, effects)
     require(len(asc["blocks"]) == 1294, "Actor command extent changed")
     states = ["E" if row["words"][0] == 0x8000 else "." for row in asc["blocks"]]
