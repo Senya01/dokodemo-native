@@ -2531,3 +2531,7 @@ Select Word checks in Conditional jumps to see only the ordinary topic branches 
 ## Vocabulary checks on the README map
 
 The README plots each word lookup below its parent conditional grid. Green means both the known and missing paths ran, blue means only the known path ran and amber means only the missing path ran. Each resident has a separate panel. The script totals and the top badge continue to count the original conditional once.
+
+## Usagi's single-use questions
+
+For 21 ordinary topics, the first answer sets the corresponding history bit. The test lets the dispatcher draw 100 intervening topics before it selects the same entry again. The script now returns a refusal and the dispatcher selects a replacement. Each second visit runs on both the live state and a fresh contact owner restored from the history and ordinary selection tables. This is an in-memory restore of those tables.

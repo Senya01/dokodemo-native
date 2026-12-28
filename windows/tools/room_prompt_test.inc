@@ -223,6 +223,106 @@ void CheckLaterPerson(const gameplay::RoomTalkState& base,const gameplay::ColdRo
     }
 }
 
+// Record the actual first answer, cycle the fallback list, then try the
+// same entry again through the normal selector. A seen flag can outlive
+// the list's hundred-draw exclusion window.
+struct HistoryTopic {unsigned who,rank,topic,gate,bit;};
+
+bool TopicRead(const gameplay::RoomTalkState& talk,unsigned bit,unsigned bank=1) {
+    const auto flags=talk.ContactHistoryTables();
+    return bool(flags.at(bank).children.at(0).children.at(bit/28).word&(1u<<(bit%28)));
+}
+
+void CheckRepeatExit(const gameplay::RoomScriptVisits& trace,unsigned pc,bool seen) {
+    using Outcome=gameplay::RoomScriptVisits::Outcome;
+    const auto& code=trace.program;
+    auto gate=std::find_if(code.begin(),code.end(),[&](const auto& step) {
+        return step.site==pc;
+    });
+    Check(gate!=code.end() && gate->opcode==0x11 &&
+          gate->outcome==(seen?Outcome::fallthrough:Outcome::jump),
+          "Wrong history branch on the selected topic");
+    if(seen) {
+        Check(code.end()-gate>3 && gate[1].opcode==0x86 && gate[1].site==pc+4 &&
+              gate[2].opcode==0x70 && gate[2].site==pc+5 &&
+              gate[3].opcode==0x31 && gate[3].site==pc+6,
+              "The guarded conversation did not return its refusal");
+    }
+}
+
+void CheckSingleUse(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                    const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
+    constexpr HistoryTopic refs[]{
+        {2,473,0x1673f,0x16752,0},
+        {2,471,0x16bc6,0x16bda,1},
+        {2,433,0x1b2bb,0x1b2cf,2},
+        {2,363,0x253f3,0x25407,20},
+        {2,247,0x32975,0x32989,3},
+        {2,242,0x334cc,0x334e0,4},
+        {2,237,0x33d92,0x33da6,5},
+        {2,236,0x33f8d,0x33fa1,6},
+        {2,235,0x34061,0x34075,7},
+        {2,234,0x341ba,0x341ce,8},
+        {2,228,0x34c28,0x34c3c,9},
+        {2,225,0x35781,0x35795,10},
+        {2,222,0x35c73,0x35c87,11},
+        {2,221,0x35dd5,0x35de9,12},
+        {2,219,0x36171,0x36185,13},
+        {2,218,0x36276,0x3628a,14},
+        {2,215,0x36775,0x36789,15},
+        {2,214,0x36a4f,0x36a63,16},
+        {2,169,0x3c39c,0x3c3b0,18},
+        {2,144,0x3fa6f,0x3fa83,19},
+        {2,19,0x4c279,0x4c28d,17},
+    };
+    unsigned total=0,runs=0,retries=0;
+    for(const auto& [who,rank,topic,gate,bit]:refs) {
+        if(who!=species) continue;
+        Check(!TopicRead(base,bit),"Unexpected initial history mark");
+        auto state=std::make_unique<ReturnedVisit>();
+        {
+            auto first=base;
+            const auto one=talk_sweep::Track(first,true);
+            Counts totals;
+            Paths path{Draws::zero,false,false};
+            RunPath(std::move(first),actor,font,species,base.fallback_list().CandidateCount(),
+                    rank,topic,path,{},totals,nullptr,state.get());
+            Check(totals.direct==1 && TopicRead(state->talk,bit),"Missing first visit mark");
+            CheckRepeatExit(*one,gate,false);
+            RecordProgram(seen,*one);
+        }
+        unsigned draws=0;
+        const auto gap=WaitForRepeat(state,font,species,topic,draws);
+        Check(draws==100 && gap.direct+gap.retried==gap.runs && TopicRead(state->talk,bit),
+              "Lost conversation history before the topic became eligible");
+        runs+=gap.runs;
+        const unsigned again=PlaceRank(state->talk,topic);
+        // Check the live owner and an independent restore of the three
+        // contact tables, progress words and ordinary selection ring.
+        for(bool restored:{false,true}) {
+            auto talk=restored?base:state->talk;
+            if(restored) {
+                talk.RestoreContactHistory(state->talk.ContactHistoryTables(),state->talk.ProgressFlagWords());
+                talk.fallback_list().RestoreSaveTable(state->talk.fallback_list().SaveTable());
+            }
+            Check(TopicRead(talk,bit) && PlaceRank(talk,topic)==again,"Wrong restored topic or history");
+            const auto back=talk_sweep::Track(talk,true);
+            auto after=std::make_unique<ReturnedVisit>();
+            Counts second;
+            Paths retry{Draws::zero,false,false};
+            const auto count=talk.fallback_list().CandidateCount();
+            RunPath(std::move(talk),state->body,font,species,count,again,topic,retry,{},second,nullptr,after.get());
+            Check(second.retried==1 && TopicRead(after->talk,bit),"Expected a redraw after the first visit");
+            CheckRepeatExit(*back,gate,true);
+            RecordProgram(seen,*back);
+            ++retries;
+        }
+        ++total;
+    }
+    if(total) std::cout<<"History actor "<<species<<" first "<<total<<" interval "<<runs
+                       <<" redraws "<<retries<<" restored "<<total<<'\n';
+}
+
 // With only a city the city-only story is ready, but all three
 // comparisons must still request a country. Classify the place by
 // answering Kaeru, without applying a dictionary mask from the test.
