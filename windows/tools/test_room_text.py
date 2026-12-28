@@ -149,6 +149,11 @@ def outing_prompts(name, script, code):
                     for op in body) == len(family)-1]
     if len(roots) != 1 or len(bodies) != 10:
         raise ValueError(f"Unknown invitation category dispatcher for {name}")
+    def pool_label(item):
+        offset = item["offset"] + 1
+        start = header.pool_start + int.from_bytes(script[offset:offset+2], "little")
+        return script[start:script.index(0, start)+1]
+
     menus, key = {}, None
     for op in roots[0]:
         if op["opcode"] in (0x13, -1):
@@ -163,9 +168,7 @@ def outing_prompts(name, script, code):
                 if item["opcode"] == 0x48:
                     intro.append(item["code_offset"])
                 if item["opcode"] == 0x88:
-                    offset = item["offset"] + 1
-                    start = header.pool_start + int.from_bytes(script[offset:offset+2], "little")
-                    labels.append(script[start:script.index(0, start)+1])
+                    labels.append(pool_label(item))
                 if item["opcode"] == 0x8b and script[item["offset"]+1] == 0x21:
                     size = script[item["offset"]+2]
                     if len(intro) != 1 or len(labels) != size or not 2 <= size <= 19:
@@ -175,11 +178,30 @@ def outing_prompts(name, script, code):
             key = None
     if key != 0 or len(menus) != 9 or len(set(menus.values())) != 9:
         raise ValueError(f"Incomplete invitation question table for {name}")
+    # No class constraint uses the same 19 rows as an unprompted lesson.
+    # The invitation message is in its caller, before the call that draws
+    # the list. Do not treat the previous procedure's message as the prompt.
+    selectors = [i for i, op in enumerate(code) if op["opcode"] == 0x8b
+                 and script[op["offset"]+1:op["offset"]+3] == b"\x21\x13"]
+    if len(selectors) != 1:
+        raise ValueError(f"Unknown free lesson menu for {name}")
+    index = selectors[0]
+    start = max(i for i in starts if i < index)
+    owner = code[start]["code_offset"]
+    callers = [i for i, op in enumerate(code)
+               if op["opcode"] in (0x20, 0x21) and op["references"][0]["target"] == owner]
+    if len(callers) != 1:
+        raise ValueError(f"Unknown free lesson caller for {name}")
+    intro = next(op for op in reversed(code[:callers[0]]) if op["opcode"] in (0x30, 0x48))
+    labels = [pool_label(item) for item in code[start:index] if item["opcode"] == 0x88]
+    if intro["opcode"] != 0x48 or len(labels) != 19 or not all(len(s) > 1 for s in labels):
+        raise ValueError(f"Incomplete free lesson menu for {name}")
+    menus[0] = (intro["code_offset"], 19, hashlib.sha256(b"".join(labels)).hexdigest())
     return menus
 
 
 def check_outing_lessons(data, actor, code, output):
-    """Check all choices of each multi-category invitation against this installation."""
+    """Check all choices of each flexible invitation against this installation."""
     from ksc_format import parse_header
     from package_room_common_topic import OUTING_ACTORS, outing_rows, table
 
@@ -215,7 +237,7 @@ def check_outing_lessons(data, actor, code, output):
             if field == 0x20000009:
                 mask = 15
                 break
-        if not (mask & (mask-1)):
+        if mask and not (mask & (mask-1)):
             continue
         if mask not in menus:
             raise ValueError(f"Unknown invitation category {mask} for {name}")

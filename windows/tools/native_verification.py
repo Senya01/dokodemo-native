@@ -1133,6 +1133,7 @@ def outing_lessons(tests, *, current=True):
     retries = {a: {k: v for k, v in record.get("observations", {}).items() if k.startswith("outing_retry_")}
                for a, record in records.items()}
     with_retry = current or any(retries.values())
+    full_menu = current or any(19 in data.values() for data in fields.values())
     if not with_retry and not any(fields.values()):
         return {}
     result = {}
@@ -1144,7 +1145,7 @@ def outing_lessons(tests, *, current=True):
         menus = {}
         for key in sorted(offers):
             mask, rows = lesson_menu(key)
-            if rows:
+            if rows and (mask or full_menu):
                 menus[key] = {"scene": offers[key], "mask": mask, "rows": rows}
         expected = {f"outing_lesson_{k}": len(menu["rows"]) for k, menu in menus.items()}
         require(fields[actor] == expected and all(type(n) is int for n in fields[actor].values())

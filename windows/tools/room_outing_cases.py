@@ -34,6 +34,10 @@ _USE = ("Item to use", 8192, 2)
 _WEAR = ("Item to wear", 8192, 8)
 _VEHICLE = ("Vehicle", 16384, 0)
 _FAMILIES = {
+    0: (_CELEBRITY, _PERSON, ("Occupation", 8, 4), ("Description", 8, 26), _ROBOT,
+        ("Activity", 32, 18), ("Place", 64, 32), ("Food or drink", 128, 2), ("Living thing", 512, 2),
+        ("Music", 1024, 4), ("Something to watch", 2048, 2), ("Reading", 4096, 10), _USE, _WEAR,
+        _VEHICLE, ("Expression", 32768, 24), ("Body part", 65536, 0), ("Illness", 131072, 0)),
     0x0000f: (_PERSON, _CELEBRITY, _ROBOT, ("Occupation", 8, 4), ("Description", 8, 4)),
     0x00030: (("With others", 32, 18), ("Without others", 16, 33)),
     0x00180: (("Food", 128, 2), ("Drink", 256, 0)),
@@ -44,11 +48,17 @@ _FAMILIES = {
     0x06000: (_USE, _WEAR, _VEHICLE),
 }
 
+# Each unrestricted choice has its own follow-ups. Three destinations
+# also ask one extra question before the resident sets out.
+_FREE_COUNTS = (8, 7, 6, 7, 5, 7, 5, 6, 5, 5, 5, 5, 5, 4, 4, 6, 4, 4)
+
 # Answer counts include the travel question and follow-ups. Even when
 # two entries write the same bits they still have distinct menu positions.
 _LESSONS = {
     descriptor: (mask, answers)
     for mask, answers, group in (
+        (0, _FREE_COUNTS, (13, 22, 41, 46, 55, 73, 75, 100)),
+        (0, tuple(n+1 for n in _FREE_COUNTS), (102, 109, 110)),
         (0x00005, (8, 7), (29, 45, 65, 70)),
         (0x0000f, (7, 8, 5, 6, 7), (3, 9)),
         (0x0000f, (8, 9, 6, 7, 8), (116,)),
@@ -77,4 +87,4 @@ def lesson_menu(descriptor):
     override = {35: (26, 40), 63: (18, 17)}.get(descriptor)
     rows = [(label, kind, override[i] if override else detail, answers[i])
             for i, (label, kind, detail) in enumerate(_FAMILIES[mask])]
-    return mask, rows + [("Back", 0, 0, 2)]
+    return mask, rows + [("Back" if mask else "Start over", 0, 0, 2)]

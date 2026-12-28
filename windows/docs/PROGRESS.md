@@ -3183,3 +3183,7 @@ Show the second word after Back switches the same invitation rows between direct
 ## The two routes to a word
 
 The README pairs the original visit with a second visit after replacing the draft. There are 440 pairs across five residents. One blue square for each of the 142 menus shows the separate cancellation. These are 1,022 completed paths through the first category choices. Later answers, physical devices and other routes have separate coverage.
+
+## The full list in a repeat invitation
+
+Of the 383 repeat invitations, 41 let the player choose any of the 18 categories or start over. The tests take each choice with the first word and a replacement, then start over and cancel on a separate path. They read the label order from the original shared menu and the prompt from its caller. The full menu and the shorter menus now account for 183 invitations, 1,178 pairs of completed trips and 183 cancellations. The 200 invitations without this category screen remain separate.

@@ -32,11 +32,15 @@ InvitationRules WordRules(const gameplay::RoomVocabulary& dictionary,unsigned fi
     return {limit,types,type_matches && name_matches};
 }
 
-// The first category prompt in an invitation uses a narrower list than
-// the free lesson. Each list has a Back row after its word classes.
+// Each category list ends with an option to re-enter the word.
 std::vector<std::pair<int,int>> OfferedClasses(const gameplay::RoomVocabulary& dictionary,
                                                unsigned types,unsigned secondary) {
     switch(types) {
+    // An unrestricted invitation shares the ordinary lesson menu. Its
+    // fourth row writes a different detail from a prompted description.
+    case 0: return {{1,18},{4,6},{8,4},{8,26},{2,2},{32,18},{64,32},{128,2},{512,2},
+                    {1024,4},{2048,2},{4096,10},{8192,2},{8192,8},{16384,0},{32768,24},
+                    {65536,0},{131072,0}};
     case 0x0000f: return {{4,6},{1,18},{2,2},{8,4},{8,4}};
     case 0x00030:
         // The second condition can preselect part of the answer. Keep
