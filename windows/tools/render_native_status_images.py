@@ -113,10 +113,11 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
+        eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
-                    text(left+panel-padding, top+16, f"{reached:,}/{len(cells):,}", 11, "#d0e0ec", end=True)))
+                    text(left+panel-padding, top+16, f"{reached:,}/{eligible:,}", 11, "#d0e0ec", end=True)))
         # Every stroke is one square. Group by color to keep GitHub's image small.
         strokes = {key: [] for key in palette}
         for i, stage in enumerate(cells):
@@ -169,11 +170,21 @@ def decision_states(procedures, outcomes):
     return "".join(states)
 
 
+def topic_decisions(script, digits):
+    packed = script["procedures"]
+    return (row for i, row in enumerate(script["decisions"])
+            if int(packed[i*digits:(i+1)*digits], 16) & 2048)
+
+
+def pairing_states(script, digits):
+    """One cell per topic. A topic with no local condition stays gray."""
+    return "".join("-" if not row else "A" if set(row) == {"3"} else "B"
+                   for row in topic_decisions(script, digits))
+
+
 def word_states(script, digits):
     """Filter original branch outcomes to the ordinary word lookup positions."""
-    packed = script["procedures"]
-    ordinary = (row for i, row in enumerate(script["decisions"])
-                if int(packed[i*digits:(i+1)*digits], 16) & 2048)
+    ordinary = topic_decisions(script, digits)
     stages = {"0": "C", "1": "F", "2": "J", "3": "A"}
     return "".join(stages[taken] for flags, row in zip(script["word_checks"].split("."), ordinary, strict=True)
                    for bit, taken in zip(flags, row, strict=True) if bit == "1")
@@ -501,6 +512,20 @@ def map_svg(data: dict) -> str:
             top = section(bottom+18, label, palette.values())
             decisions = {actor: decision_states(grid[actor], packed[actor]["decisions"]) for actor in grid}
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, decisions, palette, 4, "decision")
+        if all("topic_conditions" in row for row in programs.values()):
+            palette = {"A": ("#39b873", "All conditions tested both ways"),
+                       "B": ("#efbe60", "Missing outcomes"), "-": ("#7589a2", "No local conditions")}
+            pairs = {actor: pairing_states(packed[actor], row["digits"]) for actor, row in programs.items()}
+            label = (f'Ordinary topics    {total("paired_topics"):,}/{total("branching_topics"):,} paired'
+                     f'    ·    {total("topic_both"):,}/{total("topic_conditions"):,} conditions tested both ways')
+            top = section(bottom+18, label, palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, pairs, palette, 6, "pairing")
+            missing = total("branching_topics") - total("paired_topics")
+            linear = sum(s.count("-") for s in pairs.values())
+            note = (f"{missing:,} topics have gaps. Counts exclude {linear:,} topics without local conditions."
+                    " Shared helpers and switches are separate.")
+            svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
+            bottom += 19
         if all("word_sites" in row for row in programs.values()):
             palette = {"A": ("#39b873", "Known and missing"), "J": ("#7abfff", "Known only"),
                        "F": ("#efbe60", "Missing only"), "C": ("#8090a1", "Unseen")}

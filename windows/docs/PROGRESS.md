@@ -2727,3 +2727,7 @@ Count conditional instructions owned by a conversation entry once, even when it 
 ## Which ordinary conversations still have a gap?
 
 Choose Ordinary topics under Companion programs. Filter topics with missing outcomes, open the first gap and follow the link back to its procedure. A separate filter keeps topics without local conditions out of the denominator.
+
+## The ordinary topic grid in the README
+
+Each square follows the conversation order for that companion. Green means that testing reached both outcomes of every local condition. Amber marks missing outcomes. Gray marks topics without a local condition, which are excluded from the count. The interactive map links amber squares to the first gap.
