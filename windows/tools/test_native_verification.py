@@ -8,6 +8,7 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from native_verification import (
+    rotation_summary,
     MEDIA_INPUTS, ROOT, ROUTE_PROFILES, check_plan, digest, load_json, parts, plan_stamp, plan_tests,
     requirement_states, source_stamp, validate_record, verification,
 )
@@ -2494,11 +2495,32 @@ Music banks 25 loops 24 ending 1 settings 5 streams 625 frames 51610909 samples 
     def test_timed_room_banks_wait_for_menu_and_retirement(self):
         name = "game-music-rotation"
         log = """Music picker groups 4 current 19 cases 84 draws 84 alternates 8 14 17 24
+Timed overlap effects 283 frames 3716288 character 84 frames 5687136 completed 367
+Timed music banks 19 draws 84 pairs 73 steady 123016753 fades 6550992 arrivals 124671556 loops 84
 Audio arrival banks 13 2 13 starts 3 music_queues 9 editor_voices 35 room_voices 49 silent_keys 0
 Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
 Music rotation banks 13 14 13 waits 600 180 600 outgoing 53 incoming 27 frames 77988 queues 11"""
         result = measurements(name, log)
         self.assertEqual((result["music_choices"], result["next_bank"], result["tail_frames"]), (84, 14, 77988))
+        self.assertEqual((result["timed_pairs"], result["timed_completed"]), (73, 367))
+        entry = {"state": "passed", "observations": result}
+        self.assertEqual(rotation_summary({name: entry}), result)
+        for key in result:
+            with self.subTest(counter=key), self.assertRaises(ValueError):
+                rotation_summary({name: dict(entry, observations={k: v for k, v in result.items() if k != key})})
+        old = dict(entry, observations={k: v for k, v in result.items() if not k.startswith("timed_")})
+        self.assertEqual(rotation_summary({name: old}, current=False), {})
+        with self.assertRaises(ValueError):
+            rotation_summary({name: old})
+        lines = log.splitlines()
+        for i in [1, 2]:
+            for replacement in ["", lines[i]+"\n"+lines[i], lines[3-i]]:
+                with self.subTest(row=i, replacement=replacement), self.assertRaises(ValueError):
+                    measurements(name, log.replace(lines[i], replacement))
+            for n in re.finditer(r"\d+", lines[i]):
+                changed = lines[i][:n.start()]+str(int(n[0])+1)+lines[i][n.end():]
+                with self.subTest(report=changed), self.assertRaises(ValueError):
+                    measurements(name, log.replace(lines[i], changed))
         for before, after in (("84 draws", "83 draws"), ("17 24", "17 23"), ("13 2 13", "12 2 12"),
                               ("13 14 13", "13 13 13"), ("13 14 13", "13 14 14"), ("13 14 13", "13 15 13"),
                               ("600 180 600", "600 120 600"), ("53 incoming", "27 incoming"),

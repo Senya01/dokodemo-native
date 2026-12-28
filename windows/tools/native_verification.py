@@ -988,6 +988,32 @@ def cue_summary(tests):
     return groups
 
 
+def rotation_summary(tests, *, current=True):
+    """Include actual timer transitions and the separate simultaneous queue test."""
+    test = tests.get("game-music-rotation")
+    if not test or test["state"] != "passed":
+        return {}
+    obs = test["observations"]
+    if not current and not any(k.startswith("timed_") for k in obs):
+        return {}  # Earlier records can still be displayed as stale.
+    expected = {
+        "music_groups": 4, "music_choices": 84, "deadline_seconds": 600, "retry_seconds": 180,
+        "fade_out_ticks": 53, "fade_in_ticks": 27, "tail_frames": 77988, "music_queues": 11,
+        "timed_banks": 19, "timed_draws": 84, "timed_pairs": 73, "timed_loops": 84,
+        "timed_steady": 123016753, "timed_fades": 84*77988, "timed_arrivals": 124671556,
+        "timed_effects": 283, "timed_effect_frames": 3716288, "timed_character": 84,
+        "timed_character_frames": 84*67704, "timed_completed": 283+84,
+    }
+    names = ("room_bank", "next_bank", "rearmed_bank")
+    require(obs.keys() == expected.keys() | set(names) and
+            all(type(value) is int for value in obs.values()) and
+            all(obs[k] == value for k, value in expected.items()), "Incomplete timed music queues")
+    first, second, third = (obs[k] for k in names)
+    require(9 <= first <= 13 and 9 <= second <= 14 and 9 <= third <= 14 and first != second != third,
+            "Unexpected noon track sequence")
+    return obs
+
+
 def validate_record(run):
     """Reject malformed, edited or incomplete records before deriving any green cells."""
     require(run["schema"] == 1 and run["platform"] == "Windows x64" and run["configuration"] == "Release"
@@ -1018,6 +1044,7 @@ def validate_record(run):
     program_summary(run["tests"], run.get("script_coverage"))
     actor_command_summary(run["tests"])
     cue_summary(run["tests"])
+    rotation_summary(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -1045,6 +1072,8 @@ def verification(root, features, plan, run=None, local=None):
                 stale.append("Local test commands use different runners.")
 
     results = run["tests"] if run else {}
+    if not stale:
+        rotation_summary(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)

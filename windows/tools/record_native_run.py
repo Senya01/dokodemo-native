@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
+    rotation_summary,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
@@ -3752,9 +3753,21 @@ def measurements(name, output):
                              r"outgoing 53 incoming 27 frames 77988 queues 11", rows[3])
         require(arrival and int(arrival[2]) >= 9 and banks and banks[1] == arrival[1] and
                 banks[1] != banks[2] and banks[2] != banks[3], "Missing or premature home music transition")
-        return {"music_groups": 4, "music_choices": 84, "room_bank": int(banks[1]), "next_bank": int(banks[2]),
-                "rearmed_bank": int(banks[3]), "deadline_seconds": 600, "retry_seconds": 180,
-                "fade_out_ticks": 53, "fade_in_ticks": 27, "tail_frames": 77988, "music_queues": 11}
+        handoff = [line for line in output.splitlines() if line.startswith("Timed ")]
+        require(len(handoff) == 2, "Missing or duplicate timed streams")
+        overlap = re.fullmatch(r"Timed overlap effects (\d+) frames (\d+) character (\d+) frames (\d+) "
+                               r"completed (\d+)", handoff[0])
+        transitions = re.fullmatch(r"Timed music banks (\d+) draws (\d+) pairs (\d+) steady (\d+) fades (\d+) "
+                                   r"arrivals (\d+) loops (\d+)", handoff[1])
+        require(overlap and transitions, "Malformed simultaneous queue report")
+        obs = {"music_groups": 4, "music_choices": 84, "room_bank": int(banks[1]), "next_bank": int(banks[2]),
+               "rearmed_bank": int(banks[3]), "deadline_seconds": 600, "retry_seconds": 180,
+               "fade_out_ticks": 53, "fade_in_ticks": 27, "tail_frames": 77988, "music_queues": 11}
+        fields = ("effects", "effect_frames", "character", "character_frames", "completed",
+                  "banks", "draws", "pairs", "steady", "fades", "arrivals", "loops")
+        obs.update(("timed_"+field, int(value)) for field, value in
+                   zip(fields, overlap.groups()+transitions.groups(), strict=True))
+        return rotation_summary({name: {"state": "passed", "observations": obs}})
     if name == "game-roster-history":
         return history_measurements(output)
     if name.endswith("-roster-revisit"):

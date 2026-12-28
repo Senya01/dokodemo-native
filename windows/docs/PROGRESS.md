@@ -2803,3 +2803,7 @@ The timer has 84 combinations of a current track and a draw across four groups. 
 ## Overlapping voices during a track change
 
 This queue test distributes all 283 available effect keys over 84 changes. One microsecond before each tail ends it also starts the character channel. Compare both PCM channels, queue generations and buffer identities. At each effect deadline check the previous sample and the finished state while the next song plays. All 367 voices must finish. The controlled overlap tests the Windows queues without assuming these effects all occur during ordinary room music changes.
+
+## The music transition report
+
+Check the numeric report against the queue and sample totals, including every tail and every independent character start. Reject missing or duplicated sections, altered fields and noninteger counters. Earlier records still load as history.
