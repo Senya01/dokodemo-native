@@ -30,6 +30,42 @@ void Visit(gameplay::RoomTalkState talk,const gameplay::ColdRoomActor& body,
     RecordProgram(seen,*trace);
 }
 
+// Toro skips this idea entirely in the last hour. Earlier in the day
+// the estimate is derived from the hour, independently of the minute.
+void TimeLeft(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+              const recovered::PackageView& font,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    const Answers path{5,1,0,0,0,0};
+    capacity_test::Lesson(state->talk,state->body,font,0,163,false,6,&path);
+    RepeatForTraits(state->talk,state->body,font,0,1,1,TraitPolicy::roles,"Habit traits");
+    state->talk.SetRoomDay(2);
+    const auto& words=state->talk.vocabulary();
+    Check(words.MatchesPredicate(163,0xc798),"Missing the learned activity for the hourly plan");
+    unsigned shown=0,skipped=0;
+    for(unsigned hour=0;hour<24;++hour) {
+        const auto skip=hour==23;
+        state->talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({
+            2026,11,20,int(hour),hour%2?59:0})));
+        for(unsigned answer=0;answer<(skip?1u:2u);++answer) {
+            TopicProbe probe;
+            Visit(state->talk,state->body,font,0,9,0x77102,skip,
+                  skip?Answers{}:Answers{answer,0,0},probe,seen);
+            if(skip) {
+                Check(!probe.messages.count(0x77246),"Last hour still made a plan");
+                ++skipped;
+            } else {
+                const auto& fields=probe.operands.at(0x77246);
+                Check(!fields.empty() && fields.back().local==4 && fields.back().row==163 &&
+                      fields.back().field==1,"Hourly plan did not use the learned activity");
+                probe.Expect(0x77246,std::string(words.FieldText(163,1)));
+                probe.Expect(0x77246," "+std::to_string(24-hour)+"\x89\xf1");
+                ++shown;
+            }
+        }
+    }
+    std::cout<<"Hourly plan learned 163 returned "<<shown<<" retried "<<skipped<<'\n';
+}
+
 // Ranks 846 and 847 count calendar days since adoption. The two
 // alternatives to the final question remain distinct on and after day 3.
 void Anniversary(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,

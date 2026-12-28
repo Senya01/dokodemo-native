@@ -2643,3 +2643,7 @@ At 03:00 and 15:00, Toro and Kaeru decline the topic. Trace the first return, th
 ## The first minute of day three
 
 Follow both subjects across the last minute of day two, the first and last minutes of day three and the first minute of day four. Both early visits must select another topic. Each of the twelve later visits must show the correct day and follow the selected answer to its own line.
+
+## One activity for each remaining hour
+
+Teach an activity, answer its 19 trait questions and select the hourly plan on day two. For hours 0 through 22, alternating minute 0 and minute 59, the line must name that activity and show the number of hours left. Repeat with the other clock answer. At 23:59, check the return and the replacement topic.
