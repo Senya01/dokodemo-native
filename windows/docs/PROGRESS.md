@@ -2315,3 +2315,9 @@ Open the animation section of the code map and enter a command number. All six r
 ## Animation cells in the README
 
 The static chart includes a strip of 1,294 positions for each model, in the same order as the interactive map. The legend distinguishes returns, transfers, repeating animations and immediate exits. Pose slots, empty entries and unpackaged source entries remain visible but add nothing to the count of tested requests.
+
+## The gift speaker during local exchange
+
+The host now waits for PRESENT to draw its background and deliver event 32. The script runs ASC272 at point 344 before the connection opens. The meeting uses a separate actor state so the player's interrupted activity, coordinates and facing survive a cancellation or receipt.
+
+The test covers a successful exchange, cancellation while waiting and cancellation after both offers were prepared. Five openings and five restorations are checked across the participants, including two receipts and three cancellations. Each of the five companion scripts also runs against the waiting event in isolation. This covers local participants on one computer.

@@ -309,13 +309,20 @@ class JournalTests(unittest.TestCase):
         rows.append("Cold gift bags matched all 170 inventory rows and six files for 2 slots")
         for at in reversed(range(len(rows))):
             if rows[at] == opened:
+                if not rows[at+1].startswith("Gift wheel "):
+                    rows.insert(at+1, "PRESENT event 32 ASC 272 room restored exchange 0")
                 rows.insert(at, "GAME67 offer slot 0 event 35")
             elif rows[at].startswith("Received gift "):
                 rows.insert(at + 1, "GAME67 receipt slot 0 event 35 arg -1 held 96 returned")
+                rows.insert(at + 2, "PRESENT event 32 ASC 272 room restored exchange 1")
         output = "\n".join(rows)
         self.assertEqual(measurements(name, output), {"offers": 5, "receipts": 2, "receipt_ticks": 96,
                                                      "stops": 2, "awards": 2, "cancelled": 3,
-                                                     "cold_inventories": 5, "slots_checked": 850})
+                                                     "cold_inventories": 5, "slots_checked": 850,
+                                                     "speaker_opens": 5, "speaker_returns": 5})
+        for altered in ("event 33 ASC 272", "event 32 ASC 266", "event 32 ASC 272 twice"):
+            with self.assertRaises(ValueError):
+                measurements(name,output.replace("event 32 ASC 272",altered,1))
         for i in range(len(rows)):
             with self.subTest(removed=i), self.assertRaises(ValueError):
                 measurements(name, "\n".join(rows[:i]+rows[i+1:]))
@@ -2582,7 +2589,7 @@ Motion bank 2 commands 89,90,263,264 isolated 1062,1063,1263
 Motion bank 3 commands 89,90,263,264 isolated 1062,1063,1263
 Motion bank 4 commands 89,90,263,264,902,903,1023,1024 isolated 1062,1063,1203,1205,1263
 Motion bank 5 commands 255,257,258 isolated 1264,1266,1267
-Motion inventory clips=990 commands=4315 direct=35 effects=24 files=1083 keys=25 textures=119"""
+Motion inventory clips=990 commands=4320 direct=35 effects=24 files=1083 keys=25 textures=119"""
         from record_native_run import motion_source_measurements as read
         result = read(log)
         self.assertEqual((result["direct"], result["effects"], result["keys"]), (35, 24, 25))

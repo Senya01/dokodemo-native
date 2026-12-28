@@ -235,6 +235,15 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             inventory = GIFT_SOURCES[species].inventory
             motion = b"\x20\x01" + calls[9].to_bytes(3, "little")
             require(motion == script[walk+3:walk+8], "Gift motion belongs to another actor")
+            # In a peer exchange the same helper moves this resident in
+            # front of PRESENT. This call follows GAME61(2) and event 32.
+            meeting = int.from_bytes(script[dispatch+0x218:dispatch+0x21b], "little")
+            swap = int.from_bytes(script[meeting+0x10f:meeting+0x112], "little")
+            require(at(dispatch+0x216, "20 01") and at(meeting+0x10e, "21")
+                    and swap == meeting-0x85d and at(swap+0x3f, "80 3d 80 02 8b f0 02 21")
+                    and at(swap+0x4a, "81 10 01") and script.startswith(motion, swap+0x4d),
+                    "Unexpected gift speaker action")
+            requests.add(struct.unpack_from("<H", script, swap+0x4b)[0])
             for commands, offset in ((requests, 0xa0), (guest_commands, 0xc3), (guest_commands, 0xd2)):
                 pc = scene+offset
                 require(script[pc] == 0x95 and at(pc+3, "90 00 00 f4") and script.startswith(motion, pc+7),

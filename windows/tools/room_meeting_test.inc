@@ -745,6 +745,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     bool saw_seats=false;
     bool gift_stopped=false,offer_selected=false,offer_confirmed=false;
     unsigned gift_views=0,gift_events=0,receipt_updates=0;
+    std::array<int,3> room_speaker{};
+    bool gift_stage=false,gift_preview=false,gift_started=false,gift_restored=false;
     bool choosing_phone=false,share=false,unavailable=false;
     CardViewCheck card_view;
     const bool willing=side==((retry || forgotten || mail_stage) ? 2u : 1u);
@@ -825,7 +827,27 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         card_view.Observe(run,install,i+1,mode==MeetingMode::cards,exchanges,meeting && !closed);
         for (const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
-            if (name=="meeting-card-phone") {
+            if(gifts && name=="meeting-stage-open") {
+                Require(!gift_stage && gift_events==1 && !meeting,"Gift stage opened out of order");
+                for(unsigned n=0;n<3;++n) room_speaker[n]=event.values.at(n).second;
+                gift_stage=true;
+            } else if(name=="meeting-gift-preview") {
+                Require(gift_stage && !gift_preview && !meeting && event.values.at(0).second==32,
+                        "Missing or repeated PRESENT opening");
+                gift_preview=true;
+            } else if(gifts && name=="meeting-stage-command" && event.values.at(0).second==272) {
+                Require(gift_preview && !meeting && !gift_started && !gift_restored,
+                        "Wrong ASC272 admission");
+                gift_started=true;
+            } else if(gifts && name=="meeting-stage-close") {
+                Require(gift_started && !gift_restored && meeting,"Unbalanced gift stage");
+                for(unsigned n=0;n<3;++n)
+                    Require(event.values.at(n).second==room_speaker[n],"Gift changed the room actor");
+                if(exchanges)
+                    Require(event.values.at(3).second==900 && event.values.at(4).second==0,
+                            "Actor missed PRESENT coordinate 344");
+                gift_restored=true;
+            } else if (name=="meeting-card-phone") {
                 Require(!meeting && !choosing_phone && card_view.preview && mode==MeetingMode::cards &&
                         !event.values.at(0).second,"Unexpected card decision or default");
                 phone_frame=i;
@@ -847,7 +869,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                     choosing_phone=false;
                     std::cout<<"Card phone participant "<<side<<" default private shared "<<share<<std::endl;
                 }
-                Require(!gifts || (gift_views==1 && gift_events==1),"Channel opened before the GAME67 offer");
+                Require(!gifts || (gift_views==1 && gift_events==1 && gift_started),
+                        "Channel opened before the GAME67 offer and speaker");
                 Require(!meeting && event.values.at(0).second==int(mode) && event.values.at(1).second==0,
                         "Source meeting command supplied the wrong mode or venue");
                 meeting=true;
@@ -980,6 +1003,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         return 0;
     }
     if (gifts) {
+        Require(gift_restored,"Gift exchange left its speaker on stage");
+        std::cout<<"PRESENT event 32 ASC 272 room restored exchange "<<unsigned(exchanges)<<std::endl;
         Require(gift_views==1+unsigned(exchanges) && gift_events==gift_views &&
                 receipt_updates==(exchanges?96u:0u),"Missing gift confirmation or unexpected receipt");
         if (cancel_pair) {

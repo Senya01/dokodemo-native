@@ -46,6 +46,9 @@ public:
     const std::array<float,3>& camera(unsigned actor) const { return cameras_.at(actor); }
     float fov() const { return fov_; }
     const std::array<float,3>& speaker_pose() const { return pose_; }
+    bool DrawBackground(std::vector<std::uint8_t>& vram,std::size_t offset) const {
+        return scene_.Draw(9,{{9,1}},vram,offset);
+    }
     bool Draw(const RoomGiftRoulette& wheel,const recovered::PackageView& font,
               std::vector<std::uint8_t>& vram,std::size_t offset) const;
 private:

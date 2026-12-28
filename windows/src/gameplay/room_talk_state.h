@@ -181,6 +181,8 @@ public:
     void BeginGiftOffer();
     std::optional<int> gift_view_requested() const { return gift_view_; }
     RoomGiftEvent FinishGiftView();
+    bool gift_opening() const;
+    void SignalGiftOpening();
     std::optional<unsigned> gift_offer() const;
     void BeginGiftRoulette(unsigned slot,const RoomInventory& approved,bool first);
     bool AdvanceGiftRoulette(std::vector<RoomSound>& sounds);

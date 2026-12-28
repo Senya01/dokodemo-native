@@ -370,9 +370,25 @@ RoomGiftEvent RoomTalkState::FinishGiftView() {
     return *event;
 }
 
+bool RoomTalkState::gift_opening() const {
+    return phase_==Phase::meeting && meeting_request_ && meeting_request_->mode==MeetingMode::gifts &&
+           pc_==friends_routes[actor_number_].GiftOffer()+0x18;
+}
+
+void RoomTalkState::SignalGiftOpening() {
+    // 43E20 posts event 32 after PRESENT opens. Resume at the original
+    // wait call. Its return issues ASC272 before the gift link is polled.
+    if(!gift_opening()) throw std::logic_error("Unexpected PRESENT opening");
+    auto& waiting=friends_cells_.at(friends_routes[actor_number_].Waiting());
+    if(waiting.kind!=Kind::truth || !waiting.data)
+        throw std::logic_error("Gift presentation was not requested");
+    waiting={Kind::truth,0};
+    phase_=Phase::running;
+}
+
 std::optional<unsigned> RoomTalkState::gift_offer() const {
     const auto& route=friends_routes[actor_number_];
-    if(phase_!=Phase::meeting || pc_!=route.GiftOffer()+0x18 || !meeting_request_ ||
+    if(phase_!=Phase::meeting || pc_!=route.GiftOffer()+0x24 || !meeting_request_ ||
        meeting_request_->mode!=MeetingMode::gifts) return {};
     return unsigned(locals_.at(1).data);
 }
@@ -386,12 +402,9 @@ void RoomTalkState::BeginGiftRoulette(unsigned slot,const RoomInventory& approve
     const auto* peer=approved.slot_item(int(exchange_inventory_->GiftDestination(slot)));
     if(!local || !peer || local->name.empty() || peer->name.empty())
         throw std::logic_error("Missing accepted gift labels");
-    // GAME61(2) has opened the presentation. Its event 32 (43E20)
-    // releases the opening wait at 8DD29, independently of event 36.
-    auto& waiting=friends_cells_.at(route.Waiting());
-    if(waiting.kind!=Kind::truth || !waiting.data)
-        throw std::logic_error("Gift presentation was not requested");
-    waiting={Kind::truth,0};
+    const auto& waiting=friends_cells_.at(route.Waiting());
+    if(waiting.kind!=Kind::truth || waiting.data)
+        throw std::logic_error("Gift presentation is still opening");
 
     // NEKO 8C870 copies column 1 of every offer. 8C8A2 calls 2919(1,n-1).
     // For two participants that returns one without drawing, so 8C8CB's

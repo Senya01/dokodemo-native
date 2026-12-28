@@ -276,6 +276,11 @@ struct PostProfile::Data {
     std::vector<RoomMesh> decorations;
     ColdRoomActor actor;
     std::optional<ColdRoomActor> secondary_actor;
+    // The local presentation has its own placement and motion. Preserve
+    // the room actor's running command, including a partially played loop.
+    std::optional<ColdRoomActor> suspended_actor;
+    void BeginMeetingStage();
+    void EndMeetingStage();
     bool secondary_visible = false;
     bool scheduled_camera_held = false;
     RoomMotionEffects motion_effects;
@@ -849,6 +854,24 @@ void PostProfile::BindScriptModuleReader(RoomTalkState::ScriptModuleReader reade
     data_->talk.BindScriptModuleReader(data_->module_reader);
 }
 
+void PostProfile::Data::BeginMeetingStage() {
+    if(suspended_actor || !active_meeting || secondary_visible || actor_departed)
+        throw std::logic_error("Invalid meeting speaker");
+    suspended_actor.emplace(actor);
+    const auto xy=actor.position();
+    DepartureEvent("meeting-stage-open",{{"x",int(xy[0])},{"y",int(xy[1])},{"command",int(actor.command())}});
+}
+
+void PostProfile::Data::EndMeetingStage() {
+    if(!suspended_actor) throw std::logic_error("Missing room actor");
+    const auto from=actor.position();
+    actor=std::move(*suspended_actor);
+    suspended_actor.reset();
+    const auto xy=actor.position();
+    DepartureEvent("meeting-stage-close",{{"x",int(xy[0])},{"y",int(xy[1])},{"command",int(actor.command())},
+                                          {"stage_x",int(from[0])},{"stage_y",int(from[1])}});
+}
+
 bool PostProfile::Data::UpdateCardView() {
     using Phase=RoomTalkState::CardPhase;
     const auto phase=talk.card_phase();
@@ -929,6 +952,18 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
             DepartureEvent("meeting-gift-choice",{{"count",int(choices.size())}});
         }
     }
+    if(request.mode==MeetingMode::gifts && talk.gift_opening()) {
+        // Wait for the first successful PRESENT draw to deliver event 32.
+        if(!suspended_actor) BeginMeetingStage();
+        meeting_buttons=buttons;
+        return;
+    }
+    if(request.mode==MeetingMode::gifts && talk.actor_command()==272) {
+        // The script has returned from its motion helper. Let the room
+        // admit the request before accepting input or opening a socket.
+        meeting_buttons=buttons;
+        return;
+    }
     if (request.mode==MeetingMode::gifts && record_exchange &&
         record_exchange->state()==RecordExchangeState::complete) {
         // Both approvals are final. GAME57 and its event wait own input until
@@ -937,7 +972,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
             const auto destination=record_exchange->received_row().value();
             const auto date=recovered::CalendarBcdDate68FE0(SignedTimeOperand(minute));
             talk.ReceiveGift(*prepared_gift,destination,date);
-            actor.SetPresentationPose(std::nullopt);
+            EndMeetingStage();
             const auto* item=inventory.slot_item(int(destination));
             DepartureEvent("meeting-gift-received",{{"slot",int(destination)},{"id",item->id}});
         } else if (talk.gift_view_returned()) FinishMeeting(false);
@@ -1136,6 +1171,7 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     shiritori_intro.reset();
     shiritori.reset();
     record_exchange.reset();
+    if(suspended_actor) EndMeetingStage();
     active_meeting.reset();
     card_seats.reset();
     prepared_gift.reset();
@@ -1970,6 +2006,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (const auto command = talk.actor_command()) {
             const auto posture=actor.source_field50();
             if (!actor.Request(*command)) throw std::runtime_error("Unimplemented room actor request " + std::to_string(*command));
+            if(suspended_actor)
+                DepartureEvent("meeting-stage-command",{{"command",int(actor.command())}});
             if (talk.outing_descriptor() && conversation.snapshot().running &&
                 (conversation.snapshot().argument == 3 || conversation.snapshot().argument == 4 ||
                  talk.visiting_place() || conversation.snapshot().topic_pc==home_invitation_entries.at(profile->actor))) {
@@ -2165,7 +2203,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     if (pair>=0 && !ApplySceneControl(scene,unsigned(pair),room_objects,destination))
         throw std::runtime_error("Invalid destination object command");
     if (!scheduled_camera_held)
-        camera.Move(actor.position(), actor.zoom_requested() || conversation.close_camera() || scheduled_camera==1u,
+        camera.Move(suspended_actor ? suspended_actor->position() : actor.position(),
+                    actor.zoom_requested() || conversation.close_camera() || scheduled_camera==1u,
                     return_wide || departure_wide || conversation.wide_camera() || scheduled_camera==0u,
                     scheduled_camera==2u, scene!=0);
     if (camera.follow!=following_before)
@@ -2173,6 +2212,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                        {"fov",int(camera.fov)},{"x",int(camera.x)},{"z",int(camera.z)}});
     departure_wide = false;
     const auto* roulette=talk.gift_roulette();
+    const bool present=suspended_actor && meeting_mode==MeetingMode::gifts;
     const auto* card_display=card_view && talk.card_phase()!=RoomTalkState::CardPhase::closed
         ? &*card_view : nullptr;
     auto fov=camera.fov;
@@ -2187,12 +2227,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         view=RoomCamera(eye[0],eye[2],fov,-eye[1]);
         actor.SetPresentationPose(card_display->pose());
     }
-    if (roulette) {
+    if (present) {
         if (!roulette_gui || !font || actor_departed || secondary_visible)
             throw std::runtime_error("Missing gift presentation owner");
         // 43DF0 and 43E18 select the participant's view. ASC 272 places
         // the live speaker in front of PRESENT without moving the room.
-        const auto& eye=roulette_gui->camera(roulette->actor());
+        const auto& eye=roulette_gui->camera(profile->actor);
         fov=roulette_gui->fov();
         view=RoomCamera(eye[0],eye[2],fov,-eye[1]);
         actor.SetPresentationPose(roulette_gui->speaker_pose());
@@ -2209,7 +2249,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                            radius == std::hypot(240.5f,136.5f);
     const auto draw_scene = [&](bool* changed = nullptr) {
         if (card_display) return card_display->DrawBackground(vram,offset);
-        if (roulette) return roulette_gui->Draw(*roulette,*font,vram,offset);
+        if (present) return roulette ? roulette_gui->Draw(*roulette,*font,vram,offset)
+                                     : roulette_gui->DrawBackground(vram,offset);
         const auto draw_destination = [&](const auto& model) {
             return model.Draw(view,vram,offset,lighting,changed) &&
                    signs.Draw(model.Background(),model.main_clips(),view,lighting,vram,offset);
@@ -2248,7 +2289,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (secondary_visible && !secondary_actor->Draw(view,vram,offset,&lighting))
             throw std::runtime_error("Secondary room actor draw failed");
     };
-    if (!card_display && !roulette && (!actor_departed || secondary_visible) && shadows.Begin(lighting))
+    if (!card_display && !present && (!actor_departed || secondary_visible) && shadows.Begin(lighting))
         lighting.shadows = &shadows;
     draw_actors();
     // The usual lists, including +4, precede the stencil build at 8E75C.
@@ -2270,7 +2311,11 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     DrawMotionEffects(view,vram,offset);
     if (card_display && !card_display->Draw(*font,vram,offset))
         throw std::runtime_error("Card presentation draw failed");
-    if (!card_display && !roulette && !friends_banner.Draw(vram, offset))
+    if (present && talk.gift_opening()) {
+        talk.SignalGiftOpening();
+        DepartureEvent("meeting-gift-preview",{{"event",32}});
+    }
+    if (!card_display && !present && !friends_banner.Draw(vram, offset))
         throw std::runtime_error("Room navigation banner draw failed");
     if (profile && talk.prompt_visible()) {
         prompt_frame = std::min(8u, prompt_frame + 1);

@@ -2060,7 +2060,9 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
             vocabulary_.WriteNumber(ref.data,unsigned(ref.depth),value.kind==Kind::nil?std::nullopt:std::optional<int>(value.data));
         }
     }
-    else if((scheduled_room_event_ || outing_inventory_ || travel_caller_ || card_phase_==CardPhase::closed) &&
+    else if((scheduled_room_event_ || outing_inventory_ || travel_caller_ || card_phase_==CardPhase::closed ||
+             (meeting_request_ && meeting_request_->mode==MeetingMode::gifts && !callers_.empty() &&
+              callers_.back().resume==friends.GiftOffer()+0x24)) &&
             ref.kind==Kind::constant_ref &&
             unsigned(ref.data)==(alternate_greeting_?alternate_greeting_->schedule.motion_cell:robo_greeting_?0x3ec9u:0x3df7u) &&
             value.kind==Kind::integer)
@@ -3479,6 +3481,17 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             return;
         }
         if(!executing_child_ && exchange_inventory_ && meeting_request_ &&
+           meeting_request_->mode==MeetingMode::gifts && pc_==friends.GiftOffer()+0x24) {
+            // 8C81D begins the seat and offer protocol. Let the channel
+            // take over only after the actual motion helper returns.
+            Require(actor_command_==272 && !gift_view_ && !gift_roulette_ &&
+                    locals_.size()==9 && locals_[1].kind==Kind::integer &&
+                    locals_[1].data==friends_cells_.at(friends.GiftSelection()).data,
+                    "Missing exchange speaker or selected gift");
+            phase_=Phase::meeting;
+            return;
+        }
+        if(!executing_child_ && exchange_inventory_ && meeting_request_ &&
            meeting_request_->mode==MeetingMode::gifts && pc_==friends.GiftReceipt()+14) {
             // 8CA81 sets state 3 after the second GAME67 returns.
             Require(!gift_view_ && !gift_roulette_ && result_.kind==Kind::integer && result_.data==-1 &&
@@ -3771,7 +3784,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             else if(op==0x94 && id==friends.Roster() && exchange_inventory_)
                 stack_.push_back({Kind::integer,int(global_arrays_.at(id).size())});
             else if(op==0x94 && ((id==friends.Waiting() && site==friends.forget_request-0x11+2 &&
-                                 card_phase_==CardPhase::preview) ||
+                                 (card_phase_==CardPhase::preview ||
+                                  (meeting_request_ && meeting_request_->mode==MeetingMode::gifts &&
+                                   !callers_.empty() && callers_.back().resume==friends.GiftOffer()+0x1c))) ||
                                 (id==friends.Pending() && site==friends.forget_request+2 &&
                                  (card_phase_==CardPhase::closing || card_phase_==CardPhase::closed))))
                 stack_.push_back(friends_cells_.at(id));
@@ -5058,7 +5073,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 else if(exchange_inventory_ && meeting_request_ && meeting_request_->mode==MeetingMode::gifts &&
                         site==friends.GiftOffer()+0x15 && service.data==61) {
                     // L1 is the result of the completed GAME67 call, even for
-                    // slot zero. Wait here for the two real record owners.
+                    // slot zero. Wait for the opening of PRESENT.
                     const auto& choice=locals_.at(1);
                     const auto& selected=friends_cells_.at(friends.GiftSelection());
                     const auto* item=exchange_inventory_->slot_item(choice.data);

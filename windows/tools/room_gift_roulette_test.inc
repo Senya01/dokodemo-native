@@ -165,6 +165,17 @@ void ReturnView(mail_forms::Side& owner,int expected) {
     owner.Tick();
     Check(!talk.gift_offer() && !talk.gift_view_returned(),"Inventory callback skipped its KSC return");
     owner.Tick();
+    if(expected>=0) {
+        Check(talk.gift_opening() && !talk.gift_offer() && !talk.actor_command(),
+              "Gift link opened before the speaker was ready");
+        owner.Tick();
+        Check(talk.gift_opening() && !talk.gift_offer(),"Gift escaped a missing event 32");
+        talk.SignalGiftOpening();
+        Reject([&]{talk.SignalGiftOpening();},"Repeated PRESENT opening");
+        owner.Tick();
+        Check(!talk.gift_opening() && talk.actor_command()==272 && !talk.gift_roulette(),
+              "Missing ASC272 after event 32");
+    }
     Check(expected<0 ? talk.gift_view_returned() : talk.gift_offer()==unsigned(expected),
           "KSC did not consume inventory event 35");
 }

@@ -136,6 +136,7 @@ def check_actor(root, main, isolated, actor, species):
     require(commands.keys() & guest_actions == (guest_actions if actor == 5 else set()),
             "Gift motion assigned to the wrong actor")
     require(actor != 0 or 28 in commands, "Missing Toro reaction at C5AE")
+    require((272 in commands) == (actor < 5), "Wrong gift exchange speaker")
     require(effects <= set(clips), "Shipping model omitted a timed key")
     textures = mesh(main/(base+".bin"), group, model, [labels[i] for i in clips], species+"/GIM")
     normal = effect_commands(commands, effects)

@@ -1122,7 +1122,7 @@
           "tiles": [
             "meet-gifts"
           ],
-          "expect": "Choose an item before opening the channel. Across two processes, exchanges and cancellations affect only the intended slots and remain consistent after failure or reload. Open the received item and dismiss it with event 35.",
+          "expect": "After the item selection, open PRESENT, deliver event 32 and request ASC272 before opening the channel. Restore the room actor after a delivery or a cancellation. Across two processes, exchanges and cancellations affect only the intended slots and remain consistent after failure or reload. Open the received item and dismiss it with event 35.",
           "tests": [
             "game-peer-gift",
             "game-room-talk-state"

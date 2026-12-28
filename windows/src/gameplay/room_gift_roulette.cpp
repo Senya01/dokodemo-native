@@ -166,7 +166,7 @@ bool RoomGiftRouletteRenderer::Draw(const RoomGiftRoulette& wheel,const recovere
                                    Bytes& vram,std::size_t offset) const {
     // 44C3C draws control 9. 43C10 places the eight-sector control at
     // node 30, before the hub, pointer and completion stars.
-    if(!scene_.Draw(9,{{9,1}},vram,offset)) return false;
+    if(!DrawBackground(vram,offset)) return false;
     const auto angle=-float(wheel.degrees())*pi/180.f;
     std::vector<Cb2aNode> overrides{
         {30,~1,{},{},{},{},angle},

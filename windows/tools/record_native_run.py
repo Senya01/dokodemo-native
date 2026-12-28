@@ -2892,7 +2892,7 @@ def motion_source_measurements(output):
             test.extend((1202 if actor == 1 else 1203, 1205))
         require(row == f"Motion bank {actor} commands " + ",".join(map(str, normal)) +
                 " isolated " + ",".join(map(str, sorted(test))), "Actor effects do not match the two exercise sets")
-    totals = {"clips": 990, "commands": 4315, "direct": 35, "effects": 24, "files": 1083,
+    totals = {"clips": 990, "commands": 4320, "direct": 35, "effects": 24, "files": 1083,
               "keys": 25, "textures": 119}
     require(rows[-1] == "Motion inventory " + " ".join(f"{key}={value}" for key, value in totals.items()),
             "Unexpected source or shipping motion inventory")
@@ -3460,6 +3460,10 @@ def measurements(name, output):
         require(screens == [offer, opened, receipt] * 2 + [offer, opened] * 3 and
                 all(i and lines[i-1] == offer for i, line in enumerate(lines) if line == opened),
                 "A gift selection, delivery screen or cancellation is out of order")
+        stage = "PRESENT event 32 ASC 272 room restored exchange "
+        events = [line for line in lines if line.startswith("PRESENT ") or line in (opened, receipt)]
+        require(events == [opened,receipt,stage+"1"]*2 + [opened,stage+"0"]*3,
+                "Missing gift speaker or room restoration")
         seats = [line for line in lines if line.startswith("Gift wheel ")]
         require(sorted(seats) == ["Gift wheel seat 0 target 1 ticks 232 event 36",
                                   "Gift wheel seat 1 target 0 ticks 239 event 36"],
@@ -3484,7 +3488,8 @@ def measurements(name, output):
                 and saved[3:]==[saved[1],saved[0]] and saved[2]==saved[0],
                 "The two inventories or a cancelled offer changed on cold load")
         return {"offers": 5, "receipts": 2, "receipt_ticks": 96, "stops": 2, "awards": 2,
-                "cancelled": 3, "cold_inventories": 5, "slots_checked": 850}
+                "cancelled": 3, "cold_inventories": 5, "slots_checked": 850,
+                "speaker_opens": 5, "speaker_returns": 5}
     if name == "game-peer-card":
         consent = [line for line in output.splitlines() if line.startswith("Card phone ")]
         require(consent == [f"Card phone participant {side} default private shared {int(side==1)}"

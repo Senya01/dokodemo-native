@@ -149,7 +149,7 @@
           "id": "gfx-actor",
           "status": "basic",
           "title": "Poképi rigs and animation",
-          "detail": "Five companions and Kuro run 4,238 checks on commands in the game package. Each command must return, transfer or release a repeating pose as the original table specifies. Eight requests are immediate no-ops.",
+          "detail": "Five companions and Kuro run 4,243 checks on commands in the game package. Each command must return, transfer or release a repeating pose as the original table specifies. Eight requests are immediate no-ops.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/cold_room_actor.cpp",

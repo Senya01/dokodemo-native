@@ -1504,6 +1504,8 @@ def introduction_wait(data, h, root):
     # supply the approved row before resuming at GAME53. Keep both actor
     # messages, the two event waits and the return to the room.
     opened, closed = call(transfer+0x2f), call(transfer+0x13e)
+    require(call(swap+0x46)==opened,
+            f"{species} unexpected PRESENT wait before the speaker action")
     question, received = call(transfer+0x36), call(transfer+0x12c)
     restore = call(transfer+0x148)
     require(transfer == meeting-0xa7c and code[transfer:transfer+2] == b"\x30\x04" and
