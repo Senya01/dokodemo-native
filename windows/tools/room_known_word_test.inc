@@ -207,4 +207,37 @@ void InuThread(const gameplay::RoomTalkState& original,const gameplay::ColdRoomA
     }
     std::cout<<"Inu thread story named "<<named<<" plain "<<plain<<'\n';
 }
+// An exclusion after the word draw compares the written form only.
+// Compare hiragana and katakana with the same reading. The kanji form is already known.
+void ToroRomance(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                 const recovered::PackageView& font,ObservedProgram& seen) {
+    const auto speech=talk_sweep::ReadSpeech(original);
+    const auto& reading=speech.pool.at(0xec00);
+    unsigned declined=0,accepted=0;
+    Check(original.vocabulary().FieldText(88,1)==speech.pool.at(0xec09),"Lost the original kanji entry");
+    const std::string katakana="\x83\x8c\x83\x93\x83\x41\x83\x43";
+    for(const auto& spelling:{reading,katakana}) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+        capacity_test::Lesson(state->talk,state->body,font,0,163,false,17,nullptr,reading,spelling);
+        state->talk.vocabulary().BeginConversation();
+        Check(state->talk.vocabulary().FieldInt(163,7)==65536 &&
+              state->talk.vocabulary().MatchesPredicate(163,0x9f3a),"Wrong word for the romance question");
+        const bool excluded=spelling==reading;
+        for(unsigned answer=0;answer<(excluded?1u:2u);++answer) {
+            TopicProbe visit;
+            timed_question::Visit(state->talk,state->body,font,0,310,0x5c4ae,excluded,
+                                  excluded?Answers{}:Answers{answer},visit,seen);
+            Check(visit.messages.count(0x5c4f6)==unsigned(!excluded) &&
+                  visit.messages.count(0x5c54e)==unsigned(!excluded),"Incorrect romance filter");
+            if(excluded) ++declined;
+            else {
+                visit.Expect(0x5c4f6,spelling);
+                const auto& parts=visit.operands.at(0x5c4f6);
+                Check(parts.size()==1 && parts[0].row==163,"Wrong romance question word");
+                ++accepted;
+            }
+        }
+    }
+    std::cout<<"Toro romance spellings declined "<<declined<<" answered "<<accepted<<'\n';
+}
 } // namespace known_word

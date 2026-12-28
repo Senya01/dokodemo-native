@@ -2735,3 +2735,7 @@ Each square follows the conversation order for that companion. Green means that 
 ## Inu and the pink thread
 
 Teach Inu a gift and its positive traits, then introduce two people in separate visits. The relationship controls whether the person appears in the story. Both answers reach the final line and return in each version.
+
+## The same reading with two spellings
+
+Give Toro the same reading in two free lessons. The hiragana form leads to a replacement conversation. The katakana form reaches the original question and both answers use the learned row. The kanji form already belongs to the starting dictionary.
