@@ -2979,3 +2979,7 @@ After a return trip to a learned school, each companion first plays with three a
 ## Answering the school question
 
 The companion asks for a related word at school. Giving the place itself triggers a three-line response. Entering the word learned at home adds it to the school's group and names both in the response. Both branches use the three-choice request, the editor, the full-bag menu and a return to the same scene. Reloading the dictionary and question tables preserves the original rows and the expected links.
+
+## The next round uses the answer
+
+The player can offer the word whose link was declined during its lesson. This attaches that word to the school. Play another round after restoring the dictionary and questions. A repeated school yields the one original linked word. Giving either the home word or the previously declined word yields two linked words, including the answer. Across five companions the test checks 15 replays and their 25 spoken words.
