@@ -1,13 +1,17 @@
 # dokodemo-native
 
 <!-- native-progress:start -->
-[![Native map progress](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-map-progress.svg?v=a8c90bf3b96c)](windows/docs/native-coverage.html)
+[![Native map progress](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-map-progress.svg?v=100db03f6356)](windows/docs/native-coverage.html)
 
-**219/253 code links** across KSC opcodes, built-ins and GAME calls. **77/77 tracked features** have a native implementation. Byte-exact within the recorded scope **1/77**. **Windows checks need a fresh run.**
+**253/253 code links** across KSC opcodes, built-ins and GAME calls. **77/77 tracked features** have a native implementation. Byte-exact within the recorded scope **1/77**. **57/63 Windows requirements passed (90.5%).**
 
-[Five companion scripts](windows/docs/PROGRESS.md#full-actor-script-index) contain **743 GAME calls** to **66 IDs**. The room dispatcher compares **32** IDs directly. Tests cover the Windows behavior of **0** of those IDs, including **0** outside those comparisons. Each ID counts once. A code link alone cannot prove every path works.
+[Source 0332dbbdd3](https://github.com/Senya01/dokodemo-native/commit/0332dbbdd3d047828db3ea891841c68628d1cbfc) · [Release test log](windows/docs/native-run.json) · 335/335 tests passed with local inputs, no audio output and no windows.
 
-[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=343e860dc601)](windows/docs/native-coverage.html)
+The five companion scripts reached **433,804/528,619 instructions (82.1%)**. Tests exercised **19,234/31,146 outcomes (61.8%)** across two-way jumps and switch cases, including defaults. These totals combine separate runs. Some branches may be unreachable.
+
+[Five companion scripts](windows/docs/PROGRESS.md#full-actor-script-index) contain **743 GAME calls** to **66 IDs**. The room dispatcher compares **32** IDs directly. Tests cover the Windows behavior of **66** of those IDs, including **34** outside those comparisons. Each ID counts once. A code link alone cannot prove every path works.
+
+[![Native port tile map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-code-map.svg?v=9f826940bb84)](windows/docs/native-coverage.html)
 <!-- native-progress:end -->
 
 [Download the interactive map](https://raw.githubusercontent.com/Senya01/dokodemo-native/main/windows/docs/native-coverage.html) and open it locally to explore source files, test conditions and results. [How to verify the report](windows/docs/PROGRESS.md#acceptance-and-code-map).
