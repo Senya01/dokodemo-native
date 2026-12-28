@@ -2707,3 +2707,7 @@ Teach an activity, answer its trait questions and add a name. Test four relation
 ## Toro names the organization in the bonus story
 
 Teach a name through each of the four organization choices. Follow both replies, check the selected noun in the closing line and verify the word still belongs to the same learned record.
+
+## Usagi remembers who went to the party
+
+Teach two names in separate rooms and verify the profile filter. For each answer confirm either the same learned record in both lines or the generic phrase followed by a pronoun.

@@ -1420,6 +1420,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             known_word::ToroBonus(base,base_actor,font,seen);
         }
         if(species==2) first_day::Usagi(dir,font,base,base_actor,seen);
+        if(species==2) known_word::UsagiParty(base,base_actor,font,seen);
         if(species==4) known_word::KaeruHome(base,base_actor,font,seen);
         if(species==3) {
             first_day::Inu(dir,font,base,base_actor,seen);

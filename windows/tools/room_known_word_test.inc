@@ -95,4 +95,36 @@ void ToroBonus(const gameplay::RoomTalkState& original,const gameplay::ColdRoomA
     }
     std::cout<<"Toro bonus groups 4 returned "<<shown<<'\n';
 }
+
+// Usagi switches from a generic description to a pronoun. A matching
+// name must be preserved through the second mention instead.
+void UsagiParty(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                const recovered::PackageView& font,ObservedProgram& seen) {
+    unsigned named=0,plain=0;
+    for(unsigned type:{0u,1u}) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+        const Answers path{1,0,2,type,0,0};
+        capacity_test::Lesson(state->talk,state->body,font,0,163,false,2,&path);
+        const auto& words=state->talk.vocabulary();
+        Check(words.FieldInt(163,7)==4 && words.FieldInt(163,8)==18 && words.FieldInt(163,9)==(type?262:265) &&
+              words.MatchesPredicate(163,0x77fd,0)==(type==1),"Wrong name for the party conversation");
+        for(unsigned answer:{0u,1u}) {
+            TopicProbe test;
+            CheckProfileTopic(state->talk,state->body,font,2,76,0x46b94,{answer},test,{},seen);
+            if(type) {
+                for(unsigned line:{0x46c22u,0x46d0cu}) {
+                    const auto& use=test.operands.at(line);
+                    Check(use.size()==1 && use[0].local==0 && use[0].row==163,"Usagi lost the name");
+                    test.Expect(line,std::string(words.FieldText(163,use[0].field)));
+                }
+                ++named;
+            } else {
+                test.Expect(0x46c22,talk_sweep::ReadSpeech(state->talk).pool.at(0x932a));
+                test.Expect(0x46d0c,"\x83\x41\x83\x43\x83\x63");
+                ++plain;
+            }
+        }
+    }
+    std::cout<<"Usagi party named "<<named<<" fallback "<<plain<<'\n';
+}
 } // namespace known_word
