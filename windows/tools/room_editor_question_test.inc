@@ -1,3 +1,78 @@
+// Cancel at each editor in turn, then take the complete path. The final
+// sentinel check must not execute if an earlier editor was cancelled.
+struct EditorQuestion {
+    unsigned species,rank,entry,check,ending;
+    std::vector<std::string> input;
+
+    auto Run(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+             const recovered::PackageView& font,ObservedProgram& seen,unsigned written,
+             const Answers& menus,Answers choices,TopicProbe& visit) const {
+        using Outcome=gameplay::RoomScriptVisits::Outcome;
+        auto talk=base;
+        const auto trace=talk_sweep::Track(talk,true);
+        auto list=talk.fallback_list();
+        const auto count=list.CandidateCount();
+        Check(list.Consume(rank)==entry && written<=input.size() && choices.size()<=menus.size(),
+              "Unexpected ordinary editor question");
+        const bool finished=written==input.size();
+        visit.entries.assign(input.begin(),input.begin()+written);
+        if(!finished) visit.entries.emplace_back();
+        choices.resize(menus.size());
+        Counts totals;
+        Paths path{Draws::zero,false,false};
+        path.quiz_choices=menus;
+        auto result=std::make_unique<ReturnedVisit>();
+        RunPath(std::move(talk),actor,font,species,count,rank,entry,path,choices,totals,
+                nullptr,result.get(),&visit);
+        const auto& words=result->talk.vocabulary();
+        Check(totals.direct==1 && totals.accepted==choices.size() &&
+              result->talk.learned_word_serial()==written && !words.HasField(163+written,0),
+              "A cancelled editor left a row or lost the preceding lesson");
+        for(unsigned i=0;i<written;++i) {
+            Check(words.FindWritten(input[i])==int(163+i) && words.FieldText(163+i,2)==input[i],
+                  "Wrong lesson spelling or reading after an ordinary question");
+        }
+        const auto& code=trace->program;
+        const auto at=std::find_if(code.begin(),code.end(),[&](const auto& step){return step.site==check;});
+        if(visit.entries.size()<input.size()) {
+            Check(at==code.end(),"A cancelled lesson advanced to another editor");
+        } else {
+            Check(at!=code.end() && at->opcode==0x11 &&
+                  at->outcome==(finished?Outcome::jump:Outcome::fallthrough) &&
+                  code.end()-at>1 && at[1].site==check+(finished?7:4),
+                  "Unexpected branch after the last editor");
+        }
+        Check(visit.messages.count(ending)==unsigned(finished),"Incorrect editor ending");
+        RecordProgram(seen,*trace);
+        return result;
+    }
+
+    void Expect(const TopicProbe& visit,unsigned pc,unsigned index,unsigned field=1) const {
+        visit.Expect(pc,input.at(index));
+        const auto& values=visit.operands.at(pc);
+        Check(std::count_if(values.begin(),values.end(),[&](const auto& value) {
+            return value.row==int(163+index) && value.field==field;
+        })==1,"Question used a different word or field");
+    }
+};
+
+void CheckToroPurchasePlans(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                            const recovered::PackageView& font,ObservedProgram& seen) {
+    const EditorQuestion next{0,1047,0x1532b,0x15602,0x15662,{"\x82\xcd\x82\xa9\x82\xdc"}};
+    for(unsigned written=0;written<=1;++written) {
+        TopicProbe visit;
+        const auto saved=next.Run(base,actor,font,seen,written,
+                                  written?Answers{2,2,3,19,2,5}:Answers{2,2,3},
+                                  written?Answers{1,0,0,13}:Answers{1},visit);
+        Check(visit.messages.count(0x155a3),"Missing question about a planned purchase");
+        if(written) {
+            const auto& words=saved->talk.vocabulary();
+            Check(words.FieldInt(163,7)==8192 && words.FieldInt(163,8)==8,"Wrong purchase category");
+            next.Expect(visit,0x15662,0);
+        }
+    }
+}
+
 // An empty station list opens an editor. The next eligible appearance
 // uses the station in the shooting-location story without a second editor.
 void CheckInuStation(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

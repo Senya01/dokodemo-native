@@ -2771,3 +2771,7 @@ Each test records the two selected row numbers and the scene where the character
 ## The five destination selectors
 
 The script index checks both lookup procedures after normalizing the actor-specific table addresses. It also checks the active descriptor, output array and the four predicates independently. Only the data supplied for this installation is read.
+
+## What Toro plans to buy
+
+When the player has not bought anything recently, Toro can ask what they plan to buy. Cancel and teach a wearable item on separate visits. Check the exact menu sequence, the return after cancellation and the spelling Toro repeats from the new row.
