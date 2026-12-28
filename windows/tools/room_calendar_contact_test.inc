@@ -193,6 +193,26 @@ void Clock(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& ac
     std::cout<<"Clock "<<hour<<" minute "<<minute<<" answers "<<answers<<" returned "<<visits<<'\n';
 }
 
+void InuClock(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+              const recovered::PackageView& font,unsigned hour,unsigned minute,ObservedProgram& seen) {
+    const auto now="\x16"+std::to_string(hour)+"\x16\x8e\x9e";
+    const auto exact=now+"\x16"+std::to_string(minute)+"\x16\x95\xaa";
+    unsigned wrapped=0;
+    for(unsigned answer:{0u,1u}) for(unsigned draw=0;draw<4;++draw) {
+        TopicProbe visit;
+        visit.draws[0x5937c]={4,draw};
+        CheckProfileTopic(talk,actor,font,3,0,0x5934b,{answer},visit,{},seen);
+        const auto& buttons=visit.options.at(0);
+        Check(visit.options.size()==1 && buttons.size()==2 &&
+              buttons[0].find(now)!=std::string::npos && buttons[1].find(exact)==0,
+              "Inu did not offer the current hour and minute");
+        const auto next=hour+3+draw;
+        visit.Expect(0x593d8," "+std::to_string(next%24)+"\x8e\x9e");
+        wrapped+=next>=24;
+    }
+    std::cout<<"Inu clock "<<hour<<" minute "<<minute<<" wrapped "<<wrapped<<" answers 8 returned 8\n";
+}
+
 void RoboClock(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
                const recovered::PackageView& font,unsigned hour,unsigned minute,ObservedProgram& seen) {
     const auto& pool=talk_sweep::ReadSpeech(talk).pool;

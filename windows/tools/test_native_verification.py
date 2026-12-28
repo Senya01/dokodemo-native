@@ -4642,8 +4642,17 @@ class DialogueTests(unittest.TestCase):
                 prompts = 2 if actor == 0 else 1
                 rows = [f"Calendar date {date} prompts {prompts} answers {2*prompts} returned {2*prompts}"
                         for date in dates]
+                if actor == 3:
+                    rolls = [0]*18 + [2, 4, 6, 8, 8, 8]
+                    clocks = [f"Inu clock {h} minute {(0, 7, 59)[h % 3]} wrapped {n} answers 8 returned 8"
+                              for h, n in enumerate(rolls)]
+                    log = "\n".join([*clocks, log])
+                    expected.update(clock_hours=24, clock_answers=192, clock_returns=192, clock_rollovers=sum(rolls))
                 if actor in (3, 4):
                     log = "\n".join([*rows, log])
+                    if actor == 3:
+                        self.reject_changes(name, log, (clocks[18], clocks[17]), ("wrapped 6", "wrapped 4"),
+                                            ("answers 8 returned 8", "answers 8 returned 7"))
                     expected.update(date_profiles=52, date_prompts=52, date_answers=104, date_returns=104)
                     self.reject_changes(name, log, (rows[0], rows[2]), ("2024-2-29", "2024-2-28"),
                                         ("prompts 1 answers 2", "prompts 2 answers 2"))

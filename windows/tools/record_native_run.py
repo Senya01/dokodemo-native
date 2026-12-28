@@ -2586,6 +2586,13 @@ def dialogue_measurements(name, output):
                     require(next(lines, "") == (
                         f"Robo clock {hour} minute {minute} answers 196 returned 102"),
                         f"Incomplete Robo clock questions in {name}")
+            if actor == 3:
+                for hour in range(24):
+                    minute = (0, 7, 59)[hour % 3]
+                    wrapped = 2*sum(hour+delta >= 24 for delta in (3, 4, 5, 6))
+                    require(next(lines, "") == (
+                        f"Inu clock {hour} minute {minute} wrapped {wrapped} answers 8 returned 8"),
+                        f"Incomplete Inu clock estimates in {name}")
             if actor in (0, 1):
                 keys, visits = ((6, 4), (14, 8))[actor]
                 for month in range(1, 13):
@@ -2789,6 +2796,8 @@ def dialogue_measurements(name, output):
                 extra.update(clock_hours=24, clock_answers=1872, clock_returns=1392)
             if actor == 1:
                 extra.update(clock_hours=24, clock_answers=4704, clock_returns=2448)
+            if actor == 3:
+                extra.update(clock_hours=24, clock_answers=192, clock_returns=192, clock_rollovers=36)
             # CheckInvitations exhausts every answer prefix at eight fixed draws.
             expected = ((16, 16, 10, 0), (24, 40, 27, 0), (22, 34, 18, 0),
                         (50, 100, 104, 0), (63200, 692104, 62, 24300))[actor]

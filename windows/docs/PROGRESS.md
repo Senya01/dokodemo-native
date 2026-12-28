@@ -2631,3 +2631,7 @@ Offer Inu both replies on days 9, 10, 20 and 21 of each month, plus four dates a
 ## The sale sign in Kaeru's date question
 
 Kaeru asks for the date, describes the start, middle or end of the month and advertises a sale. Both replies on 52 dates must name the month and use the spelling of the selected item. Inu's 104 study-plan visits run alongside the 104 sale visits.
+
+## Inu estimates a finish time
+
+Both answers must show the room clock. Exercise all four duration draws at each hour and check the finish time in the actual line. Of 192 conversations, 36 cross midnight, including a finish exactly at midnight.

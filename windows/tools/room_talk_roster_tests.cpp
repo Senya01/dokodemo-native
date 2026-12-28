@@ -1252,7 +1252,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             date(2026,12,31);
             profile.adopted_at=prior;
         }
-        if(species==0 || species==1) {
+        if(species==0 || species==1 || species==3) {
             const auto prior=profile.adopted_at;
             profile.adopted_at={0,0,0,0,19,11,2026};
             for(unsigned hour=0;hour<24;++hour) {
@@ -1262,7 +1262,8 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 initialize(state->talk,state->body,2,int(hour));
                 state->talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({
                     2026,11,19,int(hour),int(minute)})));
-                const auto check=species==0 ? calendar_contact::Clock : calendar_contact::RoboClock;
+                const auto check=species==0 ? calendar_contact::Clock :
+                                 species==1 ? calendar_contact::RoboClock : calendar_contact::InuClock;
                 check(state->talk,state->body,font,hour,minute,seen);
             }
             profile.adopted_at=prior;
