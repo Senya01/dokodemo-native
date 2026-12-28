@@ -11,7 +11,14 @@ static void WordGameAtSchool(const gameplay::RoomTalkState& source,const gamepla
         {0x12c3d,0x12c66,0x12c70,0x12cbc,0x12edc,0x95a4},
     };
     const auto& lines=scripts[actor];
-    for(unsigned path:{35u,69u}) {
+    // The unrestricted editor accepts existing spellings. Repeating the
+    // location and naming another word take different paths.
+    constexpr unsigned repeat[][3]={{0x121e3,0x121ec,0x12210},{0x12bdf,0x12c0d,0x12c28},
+        {0x127da,0x127e3,0x12807},{0x1321a,0x1322b,0x13260},{0x12d43,0x12d4a,0x12d6e}};
+    constexpr unsigned paired[]{0x44e6,0x4527,0x44f7,0x4406,0x43c3};
+    for(unsigned path:{35u,69u,0u,34u}) {
+        const unsigned input=path<35 ? (path?164:163):0;
+        const bool self=input==163;
         auto copy=std::make_unique<gameplay::RoomTalkState>(source);
         auto& talk=*copy;
         recovered::RngNativeOwner rng;
@@ -23,12 +30,13 @@ static void WordGameAtSchool(const gameplay::RoomTalkState& source,const gamepla
         const auto group=words.FieldInt(163,10);
         auto body=std::make_unique<gameplay::ColdRoomActor>(current);
         std::vector<unsigned> candidates{165};
-        for(unsigned i=4; i<=(path==69?17u:5u);++i) {
+        for(unsigned i=4; !input && i<=(path==69?17u:5u);++i) {
             const unsigned row=163+i;
             capacity_test::Lesson(talk,*body,font,i,row,false,17);
             Check(words.HasField(row,10) && words.FieldInt(row,10)==group,"Missing new association");
             candidates.push_back(row);
         }
+        const auto completed=input ? (self ? repeat[actor][2] : paired[actor]) : lines.close;
         const auto serial=talk.learned_word_serial();
         auto bag=std::make_unique<gameplay::RoomInventory>();
         std::string reason;
@@ -39,7 +47,7 @@ static void WordGameAtSchool(const gameplay::RoomTalkState& source,const gamepla
         unsigned returned=0;
         talk.BindOutingGiftReturn([&](bool handled){if(handled) ++returned;});
         Check(talk.BeginOutingGift(*bag),"Cannot start the school visit");
-        unsigned last=0;
+        unsigned last=0,editors=0,offers=0;
         bool drawn=false,refused=false,answered=false;
         std::vector<unsigned> spoken;
         for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
@@ -48,14 +56,25 @@ static void WordGameAtSchool(const gameplay::RoomTalkState& source,const gamepla
                 drawn|=select;
                 talk.SupplyRandom(select?path:0);
             }
-            Check(!talk.word_entry_requested() && !talk.inventory_requested() &&
+            if(talk.word_entry_requested()) {
+                Check(input && offers==1 && editors==0,"Unexpected school word editor");
+                ++editors;
+                talk.FinishWordEntry(std::string(words.FieldText(input,1)),std::string(words.FieldText(input,2)));
+            }
+            Check(!talk.inventory_requested() &&
                   !talk.outing_scene_request(),"Unexpected screen during the school word game");
             unsigned key=0;
-            if(talk.answer_interactive() && !answered) {
+            if(input && !editors && talk.answer_interactive()) {
+                constexpr unsigned offer[]{0x8f33,0x8f7e,0x8f7b,0x8f1d,0x8ea6};
+                Check(offers==0 && talk_sweep::Observe(talk).resume==offer[actor] &&
+                      talk.answer_options().size()==3 && !talk.answer_cursor(),"Missing school word request");
+                ++offers;
+                key=0x2000;
+            } else if(talk.answer_interactive() && !answered) {
                 // Both replies to the full-bag message lead to the same exit.
                 const unsigned index=path==69;
                 Check(talk_sweep::Observe(talk).resume==lines.refusal-6 && talk.answer_options().size()==2 &&
-                      !spoken.empty() && spoken.back()==lines.close,"Missing full-bag answer");
+                      !spoken.empty() && spoken.back()==completed,"Missing full-bag answer");
                 key=talk.answer_cursor()==index?0x2000:0x40;
                 answered=key==0x2000;
             }
@@ -66,8 +85,27 @@ static void WordGameAtSchool(const gameplay::RoomTalkState& source,const gamepla
             if(!talk.message_pc() || last==talk.message_pc()) continue;
             last=talk.message_pc();
             if(last==lines.refusal) {
-                Check(!refused && !spoken.empty() && spoken.back()==lines.close,"Premature school refusal");
+                Check(!refused && !spoken.empty() && spoken.back()==completed,"Premature school refusal");
                 refused=true;
+            }
+            if(input) {
+                if(last==paired[actor] || std::find(std::begin(repeat[actor]),std::end(repeat[actor]),last)
+                        !=std::end(repeat[actor])) {
+                    const auto& text=talk.text();
+                    if(last==paired[actor])
+                        Check(text.find(words.FieldText(163,1))!=std::string::npos &&
+                              text.find(words.FieldText(input,1))!=std::string::npos,"Missing school or answer");
+                    // Robo repeats the school on the first line. The other
+                    // companions do so on their second line.
+                    if(last==repeat[actor][actor==1 ? 0 : 1]) {
+                        const auto name=words.FieldText(163,1);
+                        const auto at=text.find(name);
+                        Check(at!=std::string::npos && text.find(name,at+name.size())!=std::string::npos,
+                              "Missing repeated school");
+                    }
+                    spoken.push_back(last);
+                }
+                continue;
             }
             if(last!=lines.open && last!=lines.word && last!=lines.index && last!=lines.close) continue;
             if(last!=lines.index) {
@@ -77,16 +115,33 @@ static void WordGameAtSchool(const gameplay::RoomTalkState& source,const gamepla
             }
             spoken.push_back(last);
         }
+        Check(drawn && answered && refused && last==lines.farewell && returned==1 &&
+              talk.finished() && talk.ordinary_source_return() && talk.contact_location().scene==9 &&
+              talk.destination_word()==163 && talk.learned_word_serial()==serial && bag->count()==limit,
+              "Incomplete school word game");
+        if(input) {
+            const auto saved=words.WithSaveTables(words.DictionarySaveTable(),words.QuestionSaveTable());
+            const auto expected=self?std::vector<unsigned>(std::begin(repeat[actor]),std::end(repeat[actor])):
+                                     std::vector<unsigned>{paired[actor]};
+            Check(editors==1 && spoken==expected,"Incorrect answer in the school editor");
+            for(const auto* table:{&words,&saved}) {
+                Check(table->HasField(163,10) && table->FieldInt(163,10)==group &&
+                      table->HasField(165,10) && table->FieldInt(165,10)==group &&
+                      table->HasField(164,10)==!self && (self || table->FieldInt(164,10)==group) &&
+                      !table->HasField(166,10) && !table->HasField(167,1),
+                      "The answer changed the wrong location group or created a duplicate");
+            }
+            std::cout<<"School answer actor "<<actor<<" draw "<<path<<" place 163 word "<<input
+                     <<" paired "<<!self<<" messages "<<spoken.size()<<" restores 1 scene 9 returns "<<returned<<std::endl;
+            continue;
+        }
         // The script announces at most eleven entries even when more
         // words share the location's relation group.
         const unsigned count=path==35?3:11;
         std::vector<unsigned> expected{lines.open};
         for(unsigned i=0;i<count;++i) expected.insert(expected.end(),{lines.word,lines.index});
         expected.push_back(lines.close);
-        Check(drawn && answered && refused && spoken==expected && last==lines.farewell && returned==1 &&
-              talk.finished() && talk.ordinary_source_return() && talk.contact_location().scene==9 &&
-              talk.destination_word()==163 && talk.learned_word_serial()==serial && bag->count()==limit,
-              "Incomplete school word game");
+        Check(spoken==expected,"Incorrect order in the association game");
         std::cout<<"School game actor "<<actor<<" draw "<<path<<" place 163 linked "<<candidates.size()
                  <<" spoken "<<count<<" labels "<<count<<" scene 9 returns "<<returned<<std::endl;
     }

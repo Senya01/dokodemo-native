@@ -2975,3 +2975,7 @@ The five squares at the end of each companion's row show visits on December 31, 
 ## The school word game
 
 After a return trip to a learned school, each companion first plays with three associated words and then with fifteen in an independent branch. The game announces all three or stops at the eleventh, with a numbered line for every answer. A word learned at home and a word whose association was declined stay out of both lists. A full bag leads to two different responses and leaves the companion at school.
+
+## Answering the school question
+
+The companion asks for a related word at school. Giving the place itself triggers a three-line response. Entering the word learned at home adds it to the school's group and names both in the response. Both branches use the three-choice request, the editor, the full-bag menu and a return to the same scene. Reloading the dictionary and question tables preserves the original rows and the expected links.
