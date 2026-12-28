@@ -2659,3 +2659,7 @@ Choose the second answer in each question about manga, animation, television, id
 ## The age check on Toro's recipe
 
 Before the birthday the first subject must return without showing the recipe and the replacement must finish. On the birthday the same subject must accept all four combinations of answers and finish with the proper closing line.
+
+## What Toro remembers from the first day
+
+Play the 18 calendar callbacks with four combinations of answers about relationships, school and work. Reuse each resulting player record in the topics about skipping school or work and an argument. Follow both replies to each question and check the wording selected from the current script.

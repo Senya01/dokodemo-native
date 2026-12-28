@@ -1,0 +1,66 @@
+// Start the conversations from entries selected by the first-day
+// calendar. Do not copy the resulting flags into another vocabulary.
+namespace first_day {
+struct Interview {
+    unsigned speaker, marriage, school, work, total;
+};
+std::unique_ptr<ReturnedVisit> Survey(const std::filesystem::path& dir,
+                                      const recovered::PackageView& font,
+                                      const gameplay::RoomTalkState& base,
+                                      const gameplay::ColdRoomActor& actor,
+                                      Interview questions,bool working,bool married,
+                                      ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+    const auto id=questions.speaker;
+    gameplay::RoomTopicTable table;
+    std::string error;
+    if(!table.Load(dir,gameplay::RoomTopicTable::Actor(id),0,error)) throw std::runtime_error(error);
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(20261221+id,1,"First day relationship and occupation questions");
+    std::set<unsigned> selected;
+    Counts totals;
+    const auto trace=talk_sweep::Track(state->talk,true);
+    const auto flags=[&](){return unsigned(state->talk.vocabulary().FieldInt(600,9));};
+    Check(!(flags()&0xfc0200u),"Player information was already supplied");
+    for(unsigned n=0;n<questions.total;++n) {
+        const auto next=table.Select(1,false,rng);
+        Check(next.topic_pc && next.selected_row,"No first day callback");
+        const auto pc=*next.topic_pc;
+        Check(selected.insert(pc).second,"Repeated first day callback");
+        Answers prefix;
+        if(pc==questions.marriage) prefix={unsigned(!married)};
+        if(pc==questions.school) prefix={unsigned(working)};
+        if(pc==questions.work) prefix={working?0u:2u};
+        Paths path{Draws::zero,false,true};
+        RunPath(state->talk,state->body,font,id,0,*next.selected_row,pc,path,prefix,totals,nullptr,state.get());
+    }
+    Check(!table.Select(1,false,rng).topic_pc && totals.direct==questions.total &&
+          selected.count(questions.marriage) && selected.count(questions.school) &&
+          selected.count(questions.work),"Missing first day interview");
+    Check((flags()&0xfc0200u)==((working?0x600200u:0x900000u)|(married?0x40000u:0x80000u)),
+          "Wrong relationship, school or work flags");
+    RecordProgram(seen,*trace);
+    return state;
+}
+
+void Toro(const std::filesystem::path& dir,const recovered::PackageView& font,
+          const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,ObservedProgram& seen) {
+    const auto& pool=talk_sweep::ReadSpeech(base).pool;
+    unsigned visits=0;
+    for(bool works:{false,true}) for(bool married:{false,true}) {
+        auto after=Survey(dir,font,base,actor,{0,0x11b51,0x11b96,0x11c39,18},works,married,seen);
+        for(unsigned answer:{0u,1u}) {
+            TopicProbe skipped;
+            CheckProfileTopic(after->talk,after->body,font,0,971,0x1eba6,{answer},skipped,{},seen);
+            skipped.Expect(0x1ec04,pool.at(works?0x9455:0x82cd));
+            skipped.Expect(answer?0x1ecfb:0x1ec6d,pool.at(works?0x9455:0x82cd));
+            TopicProbe quarrel;
+            CheckProfileTopic(after->talk,after->body,font,0,222,0x63999,{answer},quarrel,{},seen);
+            for(unsigned line:{0x63a73u,0x63aa5u})
+                quarrel.Expect(line,pool.at(married?0x9f82:0x9414));
+            visits+=2;
+        }
+    }
+    std::cout<<"First day Toro profiles 4 callbacks 72 returned "<<visits<<'\n';
+}
+} // namespace first_day

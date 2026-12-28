@@ -862,6 +862,7 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
 #include "room_timed_question_test.inc"
 #include "room_editor_question_test.inc"
 #include "room_talk_revisit_test.inc"
+#include "room_first_day_test.inc"
 
 void WriteCalendar(const Counts& totals,const std::vector<unsigned>& entries,
                    unsigned species,roster_sweep::Profile group) {
@@ -1413,6 +1414,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             timed_question::Anniversary(base,base_actor,font,seen);
             timed_question::TimeLeft(base,base_actor,font,seen);
             timed_question::Recipe(profile,initialize,font,seen);
+            first_day::Toro(dir,font,base,base_actor,seen);
         }
         CheckSingleUse(base,base_actor,font,species,seen);
         CheckSecondWord(base,base_actor,font,species,seen);
