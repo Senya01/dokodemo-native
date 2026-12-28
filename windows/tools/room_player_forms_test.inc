@@ -65,6 +65,59 @@ void RequireBranch(const gameplay::RoomScriptVisits& trace,unsigned gate,unsigne
           "Unexpected person or player branch");
 }
 
+// Declining the first question about a childhood memory calls 2355
+// on the player's row before deciding how Inu should respond.
+template<class Initialize>
+void InuMemories(gameplay::AcceptedProfile& profile,const Initialize& initialize,
+                 const recovered::PackageView& font,ObservedProgram& seen) {
+    struct Memory { unsigned rank, topic, age_check, older, young_line, older_line; };
+    static constexpr Memory stories[]{
+        {262,0x320d9,0x3238c,0x323df,0x32396,0x323e3}, // manga
+        {254,0x333bf,0x336b3,0x33716,0x336bd,0x3371a}, // animation
+        {240,0x35380,0x357c8,0x3582a,0x357d2,0x35836}, // television
+        {229,0x37143,0x372d0,0x37322,0x372da,0x37326}, // idols
+        {227,0x375e3,0x3782d,0x3787d,0x37837,0x37881}, // sweets
+        {222,0x382d1,0x38492,0x384e3,0x3849c,0x384ed}, // songs
+        {219,0x389f1,0x38b33,0x38b80,0x38b3d,0x38b84}, // films
+        {209,0x3a03b,0x3a2a3,0x3a2fc,0x3a2ad,0x3a306}, // toys
+    };
+    const auto prior=profile;
+    unsigned young=0,older=0;
+    for(int delta:{1,0}) {
+        profile=gameplay::AdoptProfile(3,prior.nickname,prior.player,1,2011,11,19+delta,1,
+                                       prior.phone,prior.adopted_at);
+        auto state=std::make_unique<ReturnedVisit>();
+        initialize(state->talk,state->body,2,12);
+        profile=prior;
+        for(const auto& item:stories) {
+            auto talk=state->talk;
+            const auto trace=talk_sweep::Track(talk,true);
+            auto pool=talk.fallback_list();
+            const auto count=pool.CandidateCount();
+            Check(pool.Consume(item.rank)==item.topic,"Unexpected childhood topic");
+            Paths path{Draws::zero,false,false};
+            TopicProbe test;
+            Counts result;
+            RunPath(std::move(talk),state->body,font,3,count,item.rank,item.topic,path,{1},
+                    result,nullptr,nullptr,&test);
+            Check(result.direct==1 && result.accepted==1 && test.options.size()==1 &&
+                  test.options.front().size()==2,"Inu did not finish the childhood question");
+            RequireBranch(*trace,item.age_check,item.older,delta!=0);
+            Check(test.messages.count(item.young_line)==unsigned(delta) &&
+                  test.messages.count(item.older_line)==unsigned(!delta),"Wrong childhood reply");
+            if(delta) {
+                test.Expect(item.young_line,"14\x8d\xcb");
+                ++young;
+            } else {
+                if(item.rank==240) test.Expect(item.older_line,"15\x8d\xcb");
+                ++older;
+            }
+            RecordProgram(seen,*trace);
+        }
+    }
+    std::cout<<"Inu memories age 14 returned "<<young<<" age 15 returned "<<older<<'\n';
+}
+
 // Compare the day before and the day of each birthday. The food
 // topic includes the player at 20. The proverb changes after 22.
 template<class Initialize>
@@ -109,6 +162,7 @@ template<class Initialize>
 void Verify(gameplay::AcceptedProfile& profile,const Initialize& initialize,
             const recovered::PackageView& font,unsigned actor,ObservedProgram& seen) {
     if(actor==1) CheckAges(profile,initialize,font,seen);
+    if(actor==3) InuMemories(profile,initialize,font,seen);
     const auto prior=profile;
     for(unsigned gender:{1u,2u}) {
         const auto questions=Questions(actor,gender);

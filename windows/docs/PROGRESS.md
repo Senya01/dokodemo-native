@@ -2651,3 +2651,7 @@ Teach an activity, answer its 19 trait questions and select the hourly plan on d
 ## Timed questions in the dialogue report
 
 Require the two snack-time rejections from each speaker, the two day-two declines and the final-hour rejection. Record direct visits and replacements separately. Exclude an incomplete question or missing replacement from both counts.
+
+## Inu asks about childhood memories
+
+Choose the second answer in each question about manga, animation, television, idols, sweets, songs, films and toys. Check both sides of the age test using two player birthdays one day apart. Require the exact branch and the matching reply, including the displayed age on the younger path and the age in the television reply.
