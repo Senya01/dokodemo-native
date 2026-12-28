@@ -65,6 +65,47 @@ void RequireBranch(const gameplay::RoomScriptVisits& trace,unsigned gate,unsigne
           "Unexpected person or player branch");
 }
 
+// Inu guesses an age four years younger. A third birthday must clamp
+// to zero. A fourth birthday also prints zero but takes the other edge.
+template<class Initialize>
+void YoungAge(gameplay::AcceptedProfile& profile,const Initialize& initialize,
+              const recovered::PackageView& font,ObservedProgram& seen) {
+    const auto prior=profile;
+    unsigned adjusted=0,actual=0,clamped=0;
+    for(int age:{3,4,5}) {
+        profile=gameplay::AdoptProfile(3,prior.nickname,prior.player,1,2026-age,11,19,1,
+                                       prior.phone,prior.adopted_at);
+        auto state=std::make_unique<ReturnedVisit>();
+        initialize(state->talk,state->body,2,12);
+        profile=prior;
+        for(unsigned answer:{0u,1u}) for(unsigned reply:{0u,1u}) {
+            auto talk=state->talk;
+            const auto trace=talk_sweep::Track(talk,true);
+            auto pool=talk.fallback_list();
+            const auto count=pool.CandidateCount();
+            Check(pool.Consume(312)==0x2b867,"Wrong age conversation");
+            TopicProbe test;
+            Paths path{Draws::zero,false,false};
+            Counts totals;
+            RunPath(std::move(talk),state->body,font,3,count,312,0x2b867,path,{answer,reply},totals,
+                    nullptr,nullptr,&test);
+            Check(totals.direct==1 && totals.accepted==2,"Missing age reply");
+            Check(!test.messages.count(answer?0x2b996:0x2ba38),"Both versions of the age were shown");
+            if(answer) {
+                test.Expect(0x2ba38,std::to_string(age)+"\x8d\xcb");
+                ++actual;
+            } else {
+                RequireBranch(*trace,0x2b962,0x2b96b,age<4);
+                test.Expect(0x2b996,std::to_string(std::max(0,age-4))+"\x8d\xcb");
+                ++adjusted;
+                clamped+=unsigned(age<4);
+            }
+            RecordProgram(seen,*trace);
+        }
+    }
+    std::cout<<"Inu age replies original "<<actual<<" adjusted "<<adjusted<<" clamped "<<clamped<<'\n';
+}
+
 // Declining the first question about a childhood memory calls 2355
 // on the player's row before deciding how Inu should respond.
 template<class Initialize>

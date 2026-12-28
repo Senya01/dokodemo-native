@@ -2683,3 +2683,7 @@ Verify the current and following month in the conversation about feeling low. Fo
 ## The television show Toro missed
 
 Use a new word for a person and compare the title, clock and show start time after every combination of replies. Exercise all three offsets at every hour and count the 36 cases that cross midnight.
+
+## Inu subtracts four years from the player age
+
+Try the third, fourth and fifth birthdays. For both follow-up replies check the printed age and the exact branch after subtraction. Ages three and four both give zero for different reasons.
