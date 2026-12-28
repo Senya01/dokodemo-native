@@ -4,6 +4,7 @@ struct CardViewCheck {
     unsigned preview=0,approved=0,show=0,closing=0,closed=0,restore=0,returned=0,visits=0;
     unsigned stage=0,entry=0,placed=0,restored=0;
     int seat=-1;
+    std::string owner,nickname;
     unsigned walk=0,idle=0,bow=0,greeting=0,introduction=0,home=0;
     std::array<int,3> room_actor{};
     bool asked=false,announced=false,reset=false,preview_checked=false;
@@ -19,6 +20,39 @@ struct CardViewCheck {
             rgb.insert(rgb.end(),frame.begin()+at,frame.begin()+at+3);
         }
         return rgb;
+    }
+
+    // Check the whole ink mask of each bubble on the real frame.
+    // The projected anchor follows the actor. Align the first glyph
+    // inside the centre window, independently of the rendering code.
+    void CheckGreeting(const ResumeDayRoom& run,const std::vector<std::string>& lines,bool named) const {
+        using namespace dokodemo::gameplay;
+        std::string text;
+        std::vector<std::uint8_t> expected(surface,255);
+        int y=8;
+        for(const auto& line : lines) {
+            text+=line;
+            DrawUiText(line,8,y,run.font,expected,0,{85,47,13});
+            y+=18;
+        }
+        Require(!owner.empty() && !nickname.empty() && lines.size()<=4 &&
+                (text.find(owner)!=std::string::npos)==named &&
+                (text.find(nickname)!=std::string::npos)==named,"Greeting used the wrong local identity");
+        auto ink=[](const auto& frame,std::size_t offset,int left,int top,int right,int bottom) {
+            std::vector<int> points;
+            for(int y=top;y<bottom;++y) for(int x=left;x<right;++x) {
+                const auto p=offset+4*(512*y+x);
+                if(frame[p]==85 && frame[p+1]==47 && frame[p+2]==13)
+                    points.push_back(512*y+x);
+            }
+            return points;
+        };
+        const auto mask=ink(expected,0,0,0,176,88);
+        const auto frame=ink(run.frame,((run.frames-1)%2)*surface,160,45,318,126);
+        Require(mask.size()>=(named?300u:100u) && mask.size()==frame.size(),
+                "Missing or clipped card greeting");
+        for(unsigned i=0;i<mask.size();++i)
+            Require(mask[i]-mask.front()==frame[i]-frame.front(),"Unreadable card greeting");
     }
 
     void Observe(const ResumeDayRoom& run,const std::filesystem::path& install,
@@ -58,6 +92,9 @@ struct CardViewCheck {
                 Require((seat==0 || seat==1) && event.values.at(1).second==(seat^1),"Invalid card seat");
             } else if(cards && name=="meeting-stage-command" && approved && !show) {
                 const int command=event.values.at(0).second;
+                const bool centre=command==267+seat || command==41;
+                Require(event.values.at(1).second==(centre ? 0 : (seat ? -600 : 600)) &&
+                        !event.values.at(2).second,"Card action used the wrong point");
                 if(command==267+seat) {
                     Require(!walk && tick>approved,"Repeated walk or premature handoff");
                     walk=tick;
@@ -132,13 +169,17 @@ struct CardViewCheck {
             if(approved && status.message_revealed && !status.displayed_lines.empty()) {
                 if(status.message_pc==0x8a16d && !greeting) {
                     Require(bow && tick>=bow && !home,"Greeting preceded the exchange animation");
+                    CheckGreeting(run,status.displayed_lines,false);
                     greeting=tick;
                 }
                 if(status.message_pc==0x8a18a && !introduction) {
                     Require(greeting && tick>greeting && !home,"Missing first message of the card handoff");
+                    CheckGreeting(run,status.displayed_lines,true);
                     introduction=tick;
                 }
             }
+            // Once both players approve, the left speaker walks across
+            // this crop. Until then it must contain only the background.
             if(connected && preview_checked && !approved)
                 Require(Crop(background,0,26,71,146,96)==Crop(run.frame,offset,26,71,146,96),
                         "Unapproved contact visible while waiting");

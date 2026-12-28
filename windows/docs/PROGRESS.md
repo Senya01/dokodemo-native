@@ -2339,3 +2339,9 @@ The unpaired participants wait for the transition to finish before cancelling. T
 A card used to appear on the next update after mutual approval. Now each script looks up its seat in both rows of the exchange table. The speaker walks to point 342 or 343, pauses, plays the four-part handoff and introduces itself. The walk back to 341 finishes before GAME53 reveals the other card. The local record channel has already committed the row and closed when the walk starts.
 
 The two speakers use different sides of DIALOG. Style 3 follows the offset, panel and tail choices at 167C0, 168A4 and 16B10. The five actor banks add 25 commands and 20 animation clips. In the first two-process check both seats ran their own actions and both messages. A disconnected player made no handoff. The six command maps cover 4,273 requests, with another 77 entries reserved for internal pose selection. The progress map still separates unmounted source entries.
+
+## Read both speakers' introductions on the frame
+
+The tests follow the actual actor coordinates from the centre to opposite points and back. They compare the glyphs from the two on-screen introductions with the local player's name, the companion nickname and the game's font. Reading the card still requires both approvals. A separate process cancels before pairing and returns to the room without receiving a card.
+
+The journal checks that a successful pair used opposite seats and completed both handoffs. The tests reject missing greetings, misplaced actions, an extra participant and a missing room restoration. Across the first visit, repeat visit, removal and mail tests, eight pairs completed 16 handoffs and rendered 32 messages. Each pair used two processes on a single Windows host.

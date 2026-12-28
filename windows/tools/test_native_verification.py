@@ -1126,8 +1126,10 @@ class JournalTests(unittest.TestCase):
         log = "\n".join((*self.received_interview(1, True), *follow(1),
                          *self.received_interview(2, True), *follow(2),
                          "Card phone participant 1 default private shared 1",
+                         "Card handoff seat 0 approach 267 pose 273 exchange 269 messages 2 return 271 show 53",
                          "MEISHI ASC 266 ready before GAME61 room restored exchange 1",
                          "Card phone participant 2 default private shared 0",
+                         "Card handoff seat 1 approach 268 pose 273 exchange 270 messages 2 return 271 show 53",
                          "MEISHI ASC 266 ready before GAME61 room restored exchange 1",
                          "Card phone participant 0 default private shared 0",
                          "MEISHI ASC 266 ready before GAME61 room restored exchange 0",
@@ -1142,7 +1144,10 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(measurements(name, log)["card_phone_private"], 1)
         self.assertEqual(measurements(name, log)["post_card_returns"], 2)
         self.assertEqual(measurements(name, log)["speaker_opens"], 3)
-        for token in ("ASC 266", "ready before GAME61", "restored exchange 0"):
+        self.assertEqual(measurements(name, log)["handoff_messages"], 4)
+        for token in ("ASC 266", "ready before GAME61", "restored exchange 0",
+                      "seat 1", "approach 267", "pose 273", "exchange 270",
+                      "messages 2 return 271", "show 53"):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(token, "", 1))
         self.assertEqual(measurements(name, log)["card_cues"], 4)

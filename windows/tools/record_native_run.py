@@ -3497,6 +3497,15 @@ def measurements(name, output):
         require(len(consent)==3 and phases==[value for i,row in enumerate(consent)
                                             for value in (row,stage+str(int(i!=2)))],
                 "Missing card speaker or room restoration")
+        # Seat order belongs to the connection. Each pair takes each seat
+        # once and the third, disconnected room must never start the walk.
+        handoffs = [line for line in output.splitlines() if line.startswith("Card handoff")]
+        expected = [f"Card handoff seat {seat} approach {267+seat} pose 273 exchange {269+seat} "
+                    "messages 2 return 271 show 53" for seat in (0,1)]
+        require(sorted(handoffs)==expected and
+                [row for row in output.splitlines() if row.startswith(("Card phone ", "Card handoff", "MEISHI "))] ==
+                [consent[0],handoffs[0],stage+"1",consent[1],handoffs[1],stage+"1",consent[2],stage+"0"],
+                "Missing, misplaced or repeated card handoff")
         require(consent == [f"Card phone participant {side} default private shared {int(side==1)}"
                             for side in (1, 2, 0)], "Unverified phone permission at a card exchange")
         rows = [line for line in output.splitlines() if line.startswith("Card registration cold ")]
@@ -3531,6 +3540,7 @@ def measurements(name, output):
         return {**card_views(output, [(1, 1)]),
                 "local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1,
                 "post_card_contacts": 2, "post_card_returns": 2, "speaker_opens": 3, "speaker_returns": 3,
+                "card_seats": 2, "card_handoffs": 2, "handoff_messages": 4,
                 "card_phone_shared": 1, "card_phone_private": 1, "transferred_fields": 18,
                 **card_interviews(output, False)}
     if name == "game-room-vocabulary":

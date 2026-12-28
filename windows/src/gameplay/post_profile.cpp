@@ -2018,8 +2018,11 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (const auto command = talk.actor_command()) {
             const auto posture=actor.source_field50();
             if (!actor.Request(*command)) throw std::runtime_error("Unimplemented room actor request " + std::to_string(*command));
-            if(suspended_actor)
-                DepartureEvent("meeting-stage-command",{{"command",int(actor.command())}});
+            if(suspended_actor) {
+                const auto xy=actor.position();
+                DepartureEvent("meeting-stage-command",{{"command",int(actor.command())},
+                                                         {"x",int(xy[0])},{"y",int(xy[1])}});
+            }
             if (talk.outing_descriptor() && conversation.snapshot().running &&
                 (conversation.snapshot().argument == 3 || conversation.snapshot().argument == 4 ||
                  talk.visiting_place() || conversation.snapshot().topic_pc==home_invitation_entries.at(profile->actor))) {

@@ -753,6 +753,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     bool gift_stage=false,gift_preview=false,gift_started=false,gift_restored=false;
     bool choosing_phone=false,share=false,unavailable=false;
     CardViewCheck card_view;
+    card_view.owner=player;
+    card_view.nickname=profile.nickname.text();
     const bool willing=side==((retry || forgotten || mail_stage) ? 2u : 1u);
     unsigned phone_frame=0,questions=0,interviews=0;
     unsigned waiting_frames=0;
