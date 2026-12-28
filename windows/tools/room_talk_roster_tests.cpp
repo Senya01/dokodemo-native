@@ -1413,6 +1413,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         if(!species) {
             timed_question::Anniversary(base,base_actor,font,seen);
             timed_question::TimeLeft(base,base_actor,font,seen);
+            timed_question::Television(base,base_actor,font,seen);
             timed_question::Recipe(profile,initialize,font,seen);
             first_day::Toro(dir,font,base,base_actor,seen);
         }

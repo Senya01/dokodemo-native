@@ -62,6 +62,42 @@ void Recipe(gameplay::AcceptedProfile& profile,const Initialize& initialize,
     std::cout<<"Recipe age 20 retried "<<skipped<<" age 21 returned "<<shown<<'\n';
 }
 
+// Toro missed a two-hour show. The script subtracts another zero to
+// two hours, so a late show can belong to the preceding evening.
+void Television(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                const recovered::PackageView& font,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    const Answers path{2,0,0,0,0};
+    capacity_test::Lesson(state->talk,state->body,font,0,163,false,3,&path);
+    const auto& words=state->talk.vocabulary();
+    Check(words.MatchesPredicate(163,0xc66a),"Missing a person for the television show");
+    unsigned shown=0,yesterday=0;
+    for(unsigned hour=0;hour<24;++hour) {
+        const unsigned minute=hour%2?59:0;
+        state->talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({
+            2026,11,19,int(hour),int(minute)})));
+        const auto label="\x16"+std::to_string(hour)+"\x16\x8e\x9e\x16"+std::to_string(minute)+"\x16\x95\xaa";
+        for(unsigned draw=0;draw<3;++draw) for(unsigned time:{0u,1u}) for(unsigned reply:{0u,1u}) {
+            TopicProbe test;
+            test.draws[0x76239]={3,draw};
+            CheckProfileTopic(state->talk,state->body,font,0,18,0x76199,{time,reply},test,{},seen);
+            Check(test.options.front().at(1).find(label)==0,"Wrong clock reading in the show prompt");
+            const auto prior=std::to_string((hour+24-draw-2)%24)+"\x8e\x9e";
+            Check(test.messages.at(0x762ef).find(prior)==0,"Wrong start time for the missed show");
+            test.Expect(0x7627d,std::to_string(hour)+"\x8e\x9e "+std::to_string(minute)+"\x95\xaa");
+            bool named=false;
+            for(const auto& part:test.operands.at(0x76306)) if(part.local==1 && part.row==163) {
+                test.Expect(0x76306,std::string(words.FieldText(part.row,part.field)));
+                named=true;
+            }
+            Check(named && test.messages.count(0x7636d),"Missing the learned name or the end of the show");
+            ++shown;
+            yesterday+=unsigned(hour<draw+2);
+        }
+    }
+    std::cout<<"Missed show returned "<<shown<<" yesterday "<<yesterday<<'\n';
+}
+
 // Toro skips this idea entirely in the last hour. Earlier in the day
 // the estimate is derived from the hour, independently of the minute.
 void TimeLeft(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,

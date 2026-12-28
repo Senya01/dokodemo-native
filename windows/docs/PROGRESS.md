@@ -2679,3 +2679,7 @@ Teach an activity after the first-day interview and answer all nineteen trait qu
 ## Toro talks about next month
 
 Verify the current and following month in the conversation about feeling low. Follow both prompts to a real return for each combination of replies, with all twelve calendar months in separate fixtures.
+
+## The television show Toro missed
+
+Use a new word for a person and compare the title, clock and show start time after every combination of replies. Exercise all three offsets at every hour and count the 36 cases that cross midnight.
