@@ -2951,3 +2951,7 @@ The reader separates refusal with no contact from a successful new introduction 
 ## Local guest tiles
 
 The Guests section has one row per companion. Use the arrow keys to inspect four deliveries, two full-book responses and three replacements. Each tile leads to the corresponding guest topic test. Its source link opens the tested C++ scenario. These are parts of existing tests, so they add no requirements to the headline counts. The section hides when results no longer match the source.
+
+## Local visits in the README
+
+The README shows one square per local outcome and companion, using the same order as the Guests section on the interactive page. The set covers four deliveries, keeping a full book when declining or trying to add a guest, and three successful refills per companion. A missing companion hides the section until a new full record is available.
