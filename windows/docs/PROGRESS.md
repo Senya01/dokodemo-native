@@ -2787,3 +2787,7 @@ The two lessons put opposite answers to the same trait questions on different bo
 ## The action star and the title
 
 Inu asks who starred in an action film and what it was called. Check both name substitutions against the name field, then the title against the spelling of a separate word. The test stops at each editor on independent visits before completing both.
+
+## The matchmaking question
+
+For both answers, compare two profiles with birthdays one day apart. Before turning twenty the player hears their age. On the birthday, the first answer leads to a remark about being in their twenties. Declining still prints the exact age.

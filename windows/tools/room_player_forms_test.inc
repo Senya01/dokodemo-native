@@ -65,6 +65,48 @@ void RequireBranch(const gameplay::RoomScriptVisits& trace,unsigned gate,unsigne
           "Unexpected person or player branch");
 }
 
+// Compare the day before the twentieth birthday with the birthday itself.
+template<class Initialize>
+void InuMatchmaking(gameplay::AcceptedProfile& profile,const Initialize& initialize,
+                    const recovered::PackageView& font,ObservedProgram& seen) {
+    const auto prior=profile;
+    for(int delta:{1,0}) {
+        profile=gameplay::AdoptProfile(3,prior.nickname,prior.player,1,2006,11,19+delta,1,
+                                       prior.phone,prior.adopted_at);
+        auto state=std::make_unique<ReturnedVisit>();
+        initialize(state->talk,state->body,2,12);
+        profile=prior;
+        for(unsigned answer:{0u,1u}) {
+            auto talk=state->talk;
+            const auto trace=talk_sweep::Track(talk,true);
+            auto pool=talk.fallback_list();
+            const auto count=pool.CandidateCount();
+            Check(pool.Consume(368)==0x232ef,"Unexpected matchmaking question");
+            TopicProbe visit;
+            Paths path{Draws::zero,false,false};
+            Counts totals;
+            RunPath(std::move(talk),state->body,font,3,count,368,0x232ef,path,{answer},totals,
+                    nullptr,nullptr,&visit);
+            Check(totals.direct==1 && totals.accepted==1 && visit.options.size()==1 &&
+                  visit.options.front().size()==2 && visit.messages.count(0x235ea),
+                  "Incomplete matchmaking conversation");
+            const auto age=std::to_string(20-delta)+"\x8d\xcb";
+            if(answer) {
+                visit.Expect(0x2348e,age);
+                Check(!visit.messages.count(0x2337c) && !visit.messages.count(0x233d2),
+                      "Declining matchmaking displayed an acceptance line");
+            } else {
+                RequireBranch(*trace,0x2336a,0x233c2,delta!=0);
+                if(delta) visit.Expect(0x2337c,age);
+                else visit.Expect(0x233d2,"2\x82\x4f\x91\xe3");
+                Check(!visit.messages.count(delta?0x233d2:0x2337c) && !visit.messages.count(0x2348e),
+                      "Contradictory age in the matchmaking question");
+            }
+            RecordProgram(seen,*trace);
+        }
+    }
+}
+
 // Inu guesses an age four years younger. A third birthday must clamp
 // to zero. A fourth birthday also prints zero but takes the other edge.
 template<class Initialize>
