@@ -143,7 +143,8 @@ def valid_stamp(stamp):
 # Profile numbers follow roster_sweep::Profile after the three calendar runs.
 # Each group occupies one bit in the per-procedure command map.
 ROUTE_PROFILES = (
-    (("guest-topics", 25), ("friends-menu", 42), ("first-questions", 43)),
+    (("guest-topics", 25), ("friends-menu", 42), ("first-questions", 43),
+     ("visitors", 44), ("guest-lessons", 45)),
     (("earned-trips", 26), ("trip-series", 27), ("familiar-trips", 28),
      ("travel-periods", 29), ("home-offers", 35), ("outing-gifts", 41)),
     (("lesson-categories", 32), ("reading-confirmation", 33), ("vocabulary-capacity", 34)),
@@ -165,6 +166,11 @@ def route_tests(actor):
             elif suffix == "ending":
                 programs = ["post-profile-tests.exe"]
                 script = "test_toro_ending.py"
+            elif suffix in ("visitors", "guest-lessons"):
+                programs = ["post-profile-tests.exe"]
+                if actor == "toro":
+                    programs.append("room-contact-tests.exe")
+                script = "test_room_friends_menu.py"
             elif suffix in ("home-offers", "rumors", "outing-gifts", "friends-menu", "first-questions"):
                 programs.insert(0, "post-profile-tests.exe")
                 if actor == "toro":
@@ -175,12 +181,13 @@ def route_tests(actor):
 
 
 def route_observations(tests, actor, *, decisions=True, endings=True, openings=True, replies=True, gifts=True,
-                       friends=True):
+                       friends=True, visitors=True):
     for group, name, profile, programs, script in route_tests(actor):
         # Archived eight-digit maps include four route groups at most.
         if ((profile >= 36 and not decisions) or (profile >= 38 and not endings)
                 or (profile >= 39 and not openings) or (profile >= 40 and not replies)
-                or (profile >= 41 and not gifts) or (profile >= 42 and not friends)):
+                or (profile >= 41 and not gifts) or (profile >= 42 and not friends)
+                or (profile >= 44 and not visitors)):
             continue
         t = tests.get(name, {})
         require(t.get("state") == "passed" and t.get("programs") == programs and t.get("scripts") == [script],
@@ -216,6 +223,8 @@ def program_summary(tests, maps):
     replies = 40 in profiles
     gifts = 41 in profiles
     friends = 42 in profiles
+    visitors = 44 in profiles
+    require(visitors == (45 in profiles) and (not visitors or friends), "Incomplete visitor routes")
     require(friends == (43 in profiles) and (not friends or gifts), "Incomplete friends menu routes")
     require(not gifts or replies, "Missing answer routes before outing gifts")
     require(not replies or openings, "Missing first-day routes before the answer sweep")
@@ -369,7 +378,7 @@ def program_summary(tests, maps):
             added = [0] * len(ROUTE_PROFILES)
             for n, label, profile, obs in route_observations(
                     tests, name, decisions=has_decisions, endings=endings, openings=openings,
-                    replies=replies, gifts=gifts, friends=friends):
+                    replies=replies, gifts=gifts, friends=friends, visitors=visitors):
                 hits, gain = obs.get("route_commands"), obs.get("additional_commands")
                 require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
@@ -401,6 +410,14 @@ def program_summary(tests, maps):
                     require(obs.get("custom_questions") == 1 and obs.get("scripted_motions") == 17
                             and obs.get("system_saves") == 3 and obs.get("cold_restarts") == 2,
                             f"Incomplete first question checks for {actor}")
+                if profile == 44:
+                    require(obs.get("registrations") == 4 and obs.get("system_saves") == 23
+                            and obs.get("comparison_deliveries") == 2 and obs.get("template_deliveries") == 1,
+                            f"Incomplete visitor answers for {actor}")
+                if profile == 45:
+                    require(obs.get("lesson_contacts") == 3 and obs.get("followup_visits") == 2
+                            and obs.get("repeat_lessons") == 1 and obs.get("cold_reads") == 3,
+                            f"Incomplete guest lessons for {actor}")
                 combined[n] += hits
                 added[n] += gain
             if partners:

@@ -7,7 +7,7 @@ import shutil
 from tempfile import TemporaryDirectory
 
 from test_room_reading_slots import copy_slot, run
-from test_room_text import check
+from test_room_text import check, original_questions, trace_masks
 from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
@@ -37,11 +37,20 @@ def questions(room, package, root, previous, actor):
 
 
 def visitors(room, package, root, previous, actor, lessons=False):
+    traces = []
+
+    def report():
+        _, code = original_questions(package/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP", actor)
+        print(trace_masks(actor, code, traces, route=45 if lessons else 44), flush=True)
+
     def launch(label, parent, mode, *args):
         target = root / label
         shutil.copytree(package/"assets", target/"assets", copy_function=os.link)
         source, slot, before = copy_slot(parent, target/"input"/SLOT)
-        log = run(room, target, "--session-"+mode, slot, *args).splitlines()
+        # Exclude setup, duplicate-name probes and read-only notebook visits.
+        measured = mode not in ("question", "visitor-return") and not mode.startswith("visitor-memo-")
+        log = run(room, target, "--session-"+mode, slot, *args,
+                  visitor_traces=traces if measured else None).splitlines()
         require(before == snapshot(slot) == snapshot(source), f"{label} changed its input slot")
         require(snapshot(target/"savedata"/SLOT).keys() == set(FILES), f"Incomplete save after {label}")
         return target, log
@@ -73,6 +82,7 @@ def visitors(room, package, root, previous, actor, lessons=False):
                 _, lesson = launch("recognize-teacher", checked, "visitor-retell")
                 require(sum(line.startswith(f"Visitor repeat actor {actor} row ".encode()) for line in lesson) == 1,
                         "Guest teacher was not recognized after restarting")
+        report()
         return
 
     ready, lines = launch("prepared", previous, "question")
@@ -102,8 +112,8 @@ def visitors(room, package, root, previous, actor, lessons=False):
     require(sum(line.startswith(f"Guest question actor {actor} ".encode()) for line in automatic) == 1,
             "Missing guest question without a request")
     print(f"Verified actor {actor} asked a guest without a pending question", flush=True)
-    saved, report = launch("visitor-contact", saved, "visitor-contact")
-    require(sum(line.startswith(f"Guest report actor {actor} ".encode()) for line in report) == 1,
+    saved, contact = launch("visitor-contact", saved, "visitor-contact")
+    require(sum(line.startswith(f"Guest report actor {actor} ".encode()) for line in contact) == 1,
             "Missing saved guest reply")
     print(f"Verified actor {actor} discussed a visitor and returned to the room", flush=True)
     exchange = saved
@@ -138,6 +148,7 @@ def visitors(room, package, root, previous, actor, lessons=False):
                     and f" selected {choice} ".encode() in line for line in shown) == 1,
                 "The next visit lost the selected alternative")
     print(f"Verified actor {actor} delivered both comparison answers independently", flush=True)
+    report()
 
 
 def main():

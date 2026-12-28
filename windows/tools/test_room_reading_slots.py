@@ -11,16 +11,26 @@ from tempfile import TemporaryDirectory
 from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
-def run(test, install, action, *args):
+def run(test, install, action, *args, visitor_traces=None):
     require(os.name == "nt" and os.environ.get("DOKODEMO_TEST_AUDIO") == "null",
             "Room tests require the silent Windows backend")
+    if visitor_traces is not None:
+        args = (*args, "--trace-guest")
     result = subprocess.run([test, install, action, *map(str, args)], stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW,
                             timeout=600)
-    sys.stdout.buffer.write(result.stdout)
+    output = result.stdout
+    if visitor_traces is not None:
+        lines = output.splitlines(keepends=True)
+        traces = [line.rstrip(b"\r\n") for line in lines if line.startswith(b"room_trace ")]
+        output = b"".join(line for line in lines if not line.startswith(b"room_trace "))
+    sys.stdout.buffer.write(output)
     sys.stdout.buffer.flush()
     require(result.returncode == 0, f"{action} failed (0x{result.returncode:08X})")
-    return result.stdout
+    if visitor_traces is not None:
+        require(len(traces) == 1, f"Expected one visitor script trace for {action}")
+        visitor_traces.append(traces[0])
+    return output
 
 
 def copy_slot(install, target):

@@ -120,7 +120,35 @@ void CheckVisitorWords(const dokodemo::gameplay::RoomSaveOwners& state,
             "Guest lesson added an unexpected word");
 }
 
-int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::path& input,std::string_view mode) {
+// A visitor case uses a separate process for each saved round trip. Observe
+// only the restored companion, beginning after the room has taken control.
+// The parent validates every child before merging these private traces.
+struct VisitorProgram {
+    bool enabled;
+    unsigned actor=0;
+    bool lesson=false;
+    std::shared_ptr<const dokodemo::gameplay::RoomScriptVisits> visits;
+
+    void Start(dokodemo::gameplay::PostProfile& room,unsigned owner,bool teaching=false) {
+        if(!enabled) return;
+        Require(!visits,"Duplicate visitor script owner");
+        actor=owner;
+        lesson=teaching;
+        visits=room.TraceCurrentScript(owner);
+    }
+    int Finish(int result) const {
+        if(!enabled || result) return result;
+        Require(visits && !visits->program.empty(),"Missing guest script commands");
+        using namespace ending_program;
+        ObservedProgram seen;
+        RecordProgram(seen,*visits);
+        using roster_sweep::Profile;
+        roster_sweep::WriteCommands(seen,actor,lesson?Profile::visitor_lessons:Profile::visitors);
+        return result;
+    }
+};
+
+int CheckNewVisitor(VisitorProgram& script,const std::filesystem::path& game,const std::filesystem::path& input,std::string_view mode) {
     using namespace dokodemo::gameplay;
     const bool teach=mode=="lesson";
     const auto reply=VisitorReply(teach?"automatic":mode);
@@ -144,6 +172,7 @@ int CheckNewVisitor(const std::filesystem::path& game,const std::filesystem::pat
     std::string error;
     if(!run.keyboard->LoadSoftkey(game/"assets/game/title",error)) throw std::runtime_error(error);
     run.Start(day,day);
+    script.Start(run.room,actor,teach);
     const auto activity=run.room.activity_snapshot().serial;
     const auto next=run.room.conversation_snapshot().serial+1;
     run.OpenMenu();
@@ -843,7 +872,7 @@ int CheckReturningLesson(ResumeDayRoom& run,const std::filesystem::path& game,
 
 // Read the word from the visitor's fourth save. The regular home lesson
 // must recognize the teacher even after the guest has left the room.
-int RepeatSavedGuestWord(const std::filesystem::path& game,const std::filesystem::path& input) {
+int RepeatSavedGuestWord(VisitorProgram& script,const std::filesystem::path& game,const std::filesystem::path& input) {
     using namespace dokodemo::gameplay;
     const auto saved=DecodeTestSlot(ReadRetailSlot(input));
     const auto actor=saved->profile.ReadProfile().actor;
@@ -860,6 +889,7 @@ int RepeatSavedGuestWord(const std::filesystem::path& game,const std::filesystem
     std::string error;
     if(!run.keyboard->LoadSoftkey(game/"assets/game/title",error)) throw std::runtime_error(error);
     run.Start(day,day);
+    script.Start(run.room,actor,true);
     const auto serial=run.room.conversation_snapshot().serial+1;
     const auto initial=run.room.teaching_snapshot().learned_serial;
     run.OpenMenu();
@@ -1049,7 +1079,7 @@ int NextGuestTopic(ResumeDayRoom& run,const std::filesystem::path& game,
 
 enum class GuestNotebookMode { read, select, repeat, exchange, comparison, keep, replace, automatic };
 
-int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem::path& input,GuestNotebookMode mode) {
+int CheckVisitorNotebook(VisitorProgram& script,const std::filesystem::path& game,const std::filesystem::path& input,GuestNotebookMode mode) {
     const bool select=mode!=GuestNotebookMode::read;
     const bool preset=mode==GuestNotebookMode::exchange;
     const bool comparison=mode==GuestNotebookMode::comparison;
@@ -1079,6 +1109,7 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
         if(!run.keyboard->LoadSoftkey(game/"assets/game/title",error)) throw std::runtime_error(error);
     }
     run.Start(day,day);
+    script.Start(run.room,actor,lesson || automatic);
     const auto old=run.room.activity_snapshot().serial;
     const auto next=run.room.conversation_snapshot().serial+1;
     run.OpenMenu();
@@ -1174,7 +1205,7 @@ int CheckVisitorNotebook(const std::filesystem::path& game,const std::filesystem
     return 0;
 }
 
-int CheckGuestReply(const std::filesystem::path& game, const std::filesystem::path& input,unsigned comparison=0) {
+int CheckGuestReply(VisitorProgram& script,const std::filesystem::path& game, const std::filesystem::path& input,unsigned comparison=0) {
     using namespace dokodemo::gameplay;
     const auto request=ReadRetailSlot(input);
     const auto saved=DecodeTestSlot(request);
@@ -1186,6 +1217,7 @@ int CheckGuestReply(const std::filesystem::path& game, const std::filesystem::pa
     Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing SOFTKEY for guest follow-up");
     run->Start(1,1);
     run->Until([&]{return run->room.activity_snapshot().remaining_ticks>3;},"No activity after visit",6400);
+    script.Start(run->room,actor);
     run->rng.ApplyInitializerTimeT32(20014,1,"Ordinary follow-up after the guest visit");
     const auto initial=RoomSaveOwners::FromActorGraph(saved->actor);
     const auto& guest=initial.dictionary.children.at(0).children.at(601).children.at(0).children;
@@ -1228,7 +1260,7 @@ int CheckGuestReply(const std::filesystem::path& game, const std::filesystem::pa
     return 0;
 }
 
-int CheckFrequentVisitor(const std::filesystem::path& game, const std::filesystem::path& input) {
+int CheckFrequentVisitor(VisitorProgram& script,const std::filesystem::path& game, const std::filesystem::path& input) {
     using namespace dokodemo::gameplay;
     const auto request=ReadRetailSlot(input);
     const auto saved=DecodeTestSlot(request);
@@ -1240,6 +1272,7 @@ int CheckFrequentVisitor(const std::filesystem::path& game, const std::filesyste
     Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing SOFTKEY for guest follow-up");
     run->Start(1,1);
     run->Until([&]{return run->room.activity_snapshot().remaining_ticks>3;},"No activity after visit",6400);
+    script.Start(run->room,actor);
     run->rng.ApplyInitializerTimeT32(20014,1,"Ordinary follow-up after the fourth visit");
     const auto initial=RoomSaveOwners::FromActorGraph(saved->actor);
 
@@ -1285,7 +1318,7 @@ int CheckFrequentVisitor(const std::filesystem::path& game, const std::filesyste
     return 0;
 }
 
-int CheckGuestFollowUp(const std::filesystem::path& game, const std::filesystem::path& input) {
+int CheckGuestFollowUp(VisitorProgram& script,const std::filesystem::path& game, const std::filesystem::path& input) {
     using namespace dokodemo::gameplay;
     const auto request=ReadRetailSlot(input);
     const auto saved=DecodeTestSlot(request);
@@ -1297,6 +1330,7 @@ int CheckGuestFollowUp(const std::filesystem::path& game, const std::filesystem:
     Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing SOFTKEY for guest follow-up");
     run->Start(1,1);
     run->Until([&]{return run->room.activity_snapshot().remaining_ticks>3;},"No activity after visit",6400);
+    script.Start(run->room,actor);
     run->rng.ApplyInitializerTimeT32(20014,1,"Ordinary follow-up after the first visit");
     const auto initial=RoomSaveOwners::FromActorGraph(saved->actor);
     CheckAutomaticQuestion(initial,actor,std::string(saved->profile.ReadProfile().player.text()),true);

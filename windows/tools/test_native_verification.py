@@ -1439,12 +1439,20 @@ class JournalTests(unittest.TestCase):
                 ((0, 0x30), (2, -1), (6, 0x31), (7, 0x30), (12, 0x31))]
         logs, results = {}, {}
         cases = list(route_tests("toro"))
-        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39, 40, 41, 42, 43])
+        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39, 40, 41, 42, 43, 44, 45])
         for group, name, profile, programs, script in cases:
             # One shared instruction, plus different replies on two visits.
             tail = {25: "00000631", 27: "00000730", 31: "00000c31"}.get(profile, "")
             row = f"room_trace 0 {profile} 00000030{tail}".encode()
-            line = trace_masks(0, code, [row], route=profile)
+            batch = [row] * {44: 19, 45: 6}.get(profile, 1)
+            line = trace_masks(0, code, batch, route=profile)
+            if profile in (44, 45):
+                self.assertEqual(programs, ["post-profile-tests.exe", "room-contact-tests.exe"])
+                self.assertEqual(script, "test_room_friends_menu.py")
+                for bad in (batch[:-1], batch + [row], batch[:-1] + [row[:-8]],
+                            batch[:-1] + [row.replace(b"trace 0 ", b"trace 1 ")]):
+                    with self.assertRaises(ValueError):
+                        trace_masks(0, code, bad, route=profile)
             logs[name] = [line]
             results[name] = {"observations": {}, "state": "passed", "programs": programs, "scripts": [script]}
             with self.assertRaises(ValueError):
@@ -1474,6 +1482,10 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             procedure_states(packed[:-1], 9)
         from native_verification import route_observations
+        earlier = {name: result for name, result in results.items() if not name.endswith(("visitors", "guest-lessons"))}
+        self.assertEqual(len(list(route_observations(earlier, "toro", visitors=False))), 18)
+        with self.assertRaises(ValueError):
+            route_map(earlier, logs, "Toro", 0, 4, 3)
         meetings, questions = "game-toro-friends-menu", "game-toro-first-questions"
         for profile, case, other in ((42, meetings, questions), (43, questions, meetings)):
             self.assertEqual(results[case]["observations"]["route_profile"], profile)
@@ -3398,7 +3410,17 @@ class DialogueTests(unittest.TestCase):
                 checked_trace(task, prefix + body, runner)
             with self.assertRaises(ValueError):
                 checked_trace(task, body, runner)
-        for task, binding in ((name, {}), ("game-robo-visitors", {"programs": ["post-profile-tests.exe"]})):
+        size = read_script_index(ROOT)["Robo"]["instructions"]
+        command = {"programs": ["post-profile-tests.exe"], "scripts": ["test_room_friends_menu.py"]}
+        for suffix, profile in (("visitors", 44), ("guest-lessons", 45)):
+            task = "game-robo-" + suffix
+            line = f"route_commands actor=1 profile={profile} total={size} seen=1 mask=01" + "00"*((size+7)//8-1)
+            log = body + "\n" + line
+            self.assertEqual(checked_trace(task, log, command), log)
+            for raw in (body, prefix + log, log + "\n" + line):
+                with self.assertRaises(ValueError):
+                    checked_trace(task, raw, command)
+        for task, binding in ((name, {}), ("game-robo-place-revisits", {"programs": ["post-profile-tests.exe"]})):
             self.assertEqual(checked_trace(task, body, binding), body)
             with self.assertRaises(ValueError):
                 checked_trace(task, prefix + body, binding)

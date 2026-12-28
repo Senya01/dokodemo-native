@@ -2253,3 +2253,9 @@ The five outing tests check 34 script cases. Each test also exercises both item 
 The guest filter counts two separate sets of commands from the friends menu. One includes the eligibility checks, venue choices, local handoffs, card interviews, repeat greetings and rewards. The other follows the custom editor through the saved question preview, withdrawal and the timed introduction. The runner checks both traces and reports only the one belonging to each test.
 
 Across the five companions, the scripts handle 25 refusals, 15 menu cancellations and 60 withdrawn requests. Each companion also completes eight repeat greetings and two sets of notebook awards. The first question room checks save, reopen and withdraw a birthday request. A withdrawn local request gives no evidence about another computer.
+
+## Visitor and lesson scripts across saved rooms
+
+The Guest filter follows instructions observed during 19 visitor sessions and six lesson sessions per resident. It includes a comparison answered both ways from independent copies, saved requests, the effects of repeat visits, a new word and the next lesson after loading. The resident reads the six game files on each continuation. Only the measured sessions contribute instruction visits. Preparing the profile, duplicate name checks and subsequent notebook inspections contribute none.
+
+The visit checks use local peers. These results cover script execution in the saved rooms. They do not demonstrate discovery on a second Windows computer.

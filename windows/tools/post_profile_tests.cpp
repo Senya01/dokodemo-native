@@ -2251,44 +2251,46 @@ int main(int argc, char **argv) try {
         return CheckIntroduction(argv[1],argv[3],2);
     if(argc==4 && std::string_view(argv[2])=="--session-question-duplicate")
         return CheckIntroduction(argv[1],argv[3],2,699);
+    VisitorProgram visitor{argc>=5 && std::string_view(argv[argc-1])=="--trace-guest"};
+    if(visitor.enabled) --argc;
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-select")
-        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::select);
+        return visitor.Finish(CheckVisitorNotebook(visitor,argv[1],argv[3],GuestNotebookMode::select));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-cancel")
-        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::read);
+        return visitor.Finish(CheckVisitorNotebook(visitor,argv[1],argv[3],GuestNotebookMode::read));
     if(argc==5 && std::string_view(argv[2])=="--session-visitor-return")
         return CheckIntroduction(argv[1],argv[3],2,601,argv[4]);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-lesson-keep")
-        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::keep);
+        return visitor.Finish(CheckVisitorNotebook(visitor,argv[1],argv[3],GuestNotebookMode::keep));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-lesson-replace")
-        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::replace);
+        return visitor.Finish(CheckVisitorNotebook(visitor,argv[1],argv[3],GuestNotebookMode::replace));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-keep")
         return CheckGuestLessonMemo(argv[1],argv[3],false);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-retell")
-        return RepeatSavedGuestWord(argv[1],argv[3]);
+        return visitor.Finish(RepeatSavedGuestWord(visitor,argv[1],argv[3]));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-again")
         return CheckGuestLessonMemo(argv[1],argv[3],false,4);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-replace")
         return CheckGuestLessonMemo(argv[1],argv[3],true);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-template")
-        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::exchange);
+        return visitor.Finish(CheckVisitorNotebook(visitor,argv[1],argv[3],GuestNotebookMode::exchange));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-comparison")
-        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::comparison);
+        return visitor.Finish(CheckVisitorNotebook(visitor,argv[1],argv[3],GuestNotebookMode::comparison));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-reply")
-        return CheckGuestReply(argv[1],argv[3]);
+        return visitor.Finish(CheckGuestReply(visitor,argv[1],argv[3]));
     if(argc==5 && std::string_view(argv[2])=="--session-visitor-choose")
-        return CheckGuestReply(argv[1],argv[3],unsigned(std::stoul(argv[4])));
+        return visitor.Finish(CheckGuestReply(visitor,argv[1],argv[3],unsigned(std::stoul(argv[4]))));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-late")
-        return CheckFrequentVisitor(argv[1],argv[3]);
+        return visitor.Finish(CheckFrequentVisitor(visitor,argv[1],argv[3]));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-topic")
-        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::automatic);
+        return visitor.Finish(CheckVisitorNotebook(visitor,argv[1],argv[3],GuestNotebookMode::automatic));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-again")
-        return CheckVisitorNotebook(argv[1],argv[3],GuestNotebookMode::repeat);
+        return visitor.Finish(CheckVisitorNotebook(visitor,argv[1],argv[3],GuestNotebookMode::repeat));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-contact")
-        return CheckGuestFollowUp(argv[1],argv[3]);
+        return visitor.Finish(CheckGuestFollowUp(visitor,argv[1],argv[3]));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-auto")
-        return CheckNewVisitor(argv[1],argv[3],"automatic");
+        return visitor.Finish(CheckNewVisitor(visitor,argv[1],argv[3],"automatic"));
     if(argc==5 && std::string_view(argv[2])=="--session-first-visitor")
-        return CheckNewVisitor(argv[1],argv[3],argv[4]);
+        return visitor.Finish(CheckNewVisitor(visitor,argv[1],argv[3],argv[4]));
     if(argc==4 && std::string_view(argv[2])=="--session-meetings")
         return CheckLocalFriendsMenus(argv[1],argv[3]);
     if(argc==5 && std::string_view(argv[2])=="--session-day-lesson")

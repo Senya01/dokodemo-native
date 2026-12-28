@@ -94,9 +94,10 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     if catalog:
         expected = (22, 23, 24)
     if route is not None:
-        if revisit or catalog or conditions or not 25 <= route <= 43:
+        if revisit or catalog or conditions or not 25 <= route <= 45:
             raise ValueError("Invalid route program trace")
-        expected = (route,)
+        # First visit, repeat visits and answers run in fresh processes.
+        expected = (route,) * {44: 19, 45: 6}.get(route, 1)
     if len(traces) != len(expected):
         raise ValueError("Missing or repeated program trace")
     instructions = [r for r in code if r["opcode"] >= 0]
@@ -122,7 +123,7 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     selected = 0
     for row, profile in zip(traces, expected, strict=True):
         prefix = f"room_trace {actor} {profile} ".encode()
-        if not row.startswith(prefix) or len(row[len(prefix):]) % 8:
+        if not row.startswith(prefix) or len(row[len(prefix):]) % 8 or (route in (44, 45) and row == prefix):
             raise ValueError("Wrong program trace header or extent")
         previous = -1
         offset = len(prefix)
