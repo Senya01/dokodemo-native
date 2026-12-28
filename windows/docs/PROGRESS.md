@@ -3103,3 +3103,7 @@ Each resident gets twelve squares. For each of three subjects, show the first Ye
 ## Remembering a relationship answer
 
 Give a local guest two real questions on separate visits. Identify the guest through the request picker, hear the other report first and open the remaining relationship answer. Check all three lines and the actual decision in all five scripts, including all four original answers. Dismissing the reminder clears both questions. Asking again keeps just one new request on the original card after a restore. These are local guest records without peer transport.
+
+## Verifying repeated guest questions
+
+Require eight ordered reminders per actor between topics two and three in the indexed trace. Each shows three lines and ends with a restored card. Four choices clear both old questions and four retain one new request. Reject missing, repeated, misattributed and reordered results as well as a mismatched pending count. Older reports without these fields retain their original scope.

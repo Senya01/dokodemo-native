@@ -1097,7 +1097,7 @@ def guest_topic_measurements(name, output):
     actor = actors.index(name.split("-")[1])
     markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ", "Guest birthday ",
                "Guest teacher ", "Guest gesture ", "Guest editor ", "Guest delivery ", "Guest capacity ", "Guest vacancy ",
-               "Private remark ", "Guest invitation ", "Guest repeat ")
+               "Private remark ", "Guest invitation ", "Guest repeat ", "Known reply ")
     log = iter(line for line in output.splitlines() if line.startswith(markers))
     require(next(log, "") == (f"Guest blood actor {actor} row 601 choices 6 values 4 clear 1 retain 1 "
                               "restores 6 rejected 4"), f"Missing blood type updates and refusals in {name}")
@@ -1171,6 +1171,12 @@ def guest_topic_measurements(name, output):
     require(next(log, "") == (f"Guest quiz names actor {actor} lessons 2 answers 16 questions 27 "
                               "paired 9 incomplete 1 uses 37"), f"Incomplete quiz after name lessons in {name}")
     for topic, amount in enumerate((24, 32, 16, 16, 304)):
+        if topic == 3:
+            for initial in range(4):
+                for repeat in range(2):
+                    require(next(log, "") == (f"Known reply actor {actor} initial {initial} replace {repeat} "
+                                              f"recalled 3 pending {repeat} restored 1"),
+                            f"Missing relationship reply {initial} or follow-up {repeat} in {name}")
         # Two genders and two opening replies. The player trait question
         # also runs with a request for clarification before the answer.
         traits = amount if topic == 4 else 0
@@ -1209,7 +1215,9 @@ def guest_topic_measurements(name, output):
             "guest_note_next_lines": 16, "guest_note_remaining": 0, "guest_note_repeats": 0,
             "guest_invite_activity": activity, "guest_invite_place": place, "guest_invite_meal": meal,
             "guest_invite_accept": accepted, "guest_invite_decline": declined,
-            "guest_invite_alternatives": alternatives, "guest_invite_repeated": 0}
+            "guest_invite_alternatives": alternatives, "guest_invite_repeated": 0,
+            "guest_memory_replies": 4, "guest_memory_lines": 24, "guest_memory_dismiss": 4,
+            "guest_memory_ask": 4, "guest_memory_pending": 4}
 
 
 def visitor_retry(log, name, actor, row):

@@ -1140,7 +1140,8 @@ def guest_responses(tests, *, current=True):
     result = {actor: {k: v for k, v in obs.items() if k.startswith("guest_reply_")}
               for actor, obs in active.items()}
     has_delivery = any(k.startswith("guest_delivery_") for obs in active.values() for k in obs)
-    has_invitations = any(k.startswith("guest_invite_") for obs in active.values() for k in obs)
+    has_memory = any(k.startswith("guest_memory_") for obs in active.values() for k in obs)
+    has_invitations = has_memory or any(k.startswith("guest_invite_") for obs in active.values() for k in obs)
     has_note = has_invitations or any(k.startswith("guest_note_") for obs in active.values() for k in obs)
     has_birthday = has_note or any(k.startswith("guest_birthday_") for obs in active.values() for k in obs)
     has_book = has_birthday or any(k.startswith("guest_book_") for obs in active.values() for k in obs)
@@ -1193,6 +1194,13 @@ def guest_responses(tests, *, current=True):
                     and all(type(n) is int for n in invite.values()),
                     f"Invalid sixth or seventh guest visit for {actor}")
             fields.update(invite)
+        if current or has_memory:
+            memory = {k: v for k, v in active[actor].items() if k.startswith("guest_memory_")}
+            require(memory == {"guest_memory_replies": 4, "guest_memory_lines": 24, "guest_memory_dismiss": 4,
+                               "guest_memory_ask": 4, "guest_memory_pending": 4}
+                    and all(type(n) is int for n in memory.values()),
+                    f"Invalid remembered relationship answer for {actor}")
+            fields.update(memory)
     return result
 
 
