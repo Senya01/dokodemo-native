@@ -1284,6 +1284,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         }
         if(species==1) {
             CheckRoboShow(base,base_actor,font,seen);
+            CheckRoboPuzzle(base,base_actor,font,seen);
             CheckBulletins(base,base_actor,font,dir,seen);
         }
         if(species==4) CheckKaeruPlaces(base,base_actor,font,seen);

@@ -2581,12 +2581,20 @@ def dialogue_measurements(name, output):
                     require(next(lines, "") == (
                         f"Robo show person {gender} answers 13/19 title 164 learned 165 returned 2"),
                         f"Missing Robo show question or activity in {name}")
+                for mode, (row, lesson_keys, count) in enumerate(((-1, 8, 1), (-1, 14, 2), (164, 14, 2), (163, 6, 1))):
+                    require(next(lines, "") == (
+                        f"Trait lessons actor 1 subtypes {count} groups 1 positive {19 * count} negative 0 serial {count}"),
+                        f"Missing Robo puzzle preparation in {name}")
+                    require(next(lines, "") == (
+                        f"Robo puzzle variant {mode} lesson answers {lesson_keys} row {row} answers 9 extra 3 returned 9"),
+                        f"Missing Robo puzzle spelling, activity or reply in {name}")
                 require(next(lines, "") == (
                     "Robo news returned 248 selected 246 stories 63 phrases 216 previous 124 fallback 2"),
                     f"Incomplete Robo news dispatch in {name}")
                 extra = {"news_shows": 248, "news_stories": 6, "news_selected": 246,
                          "news_phrases": 216, "news_previous": 124, "news_fallback": 2,
                          "show_lessons": 6, "show_answers": 38, "show_fallback": 2, "show_returns": 4,
+                         "puzzle_traits": 114, "puzzle_lessons": 6, "puzzle_answers": 36, "puzzle_returns": 36,
                          "comparison_names": 2, "comparison_traits": 38, "comparison_answers": 4,
                          "comparison_returns": 4}
             elif actor == 2:

@@ -1,3 +1,46 @@
+// The first comparison uses the exact katakana spelling. Its retry
+// excludes both spellings and can fall back to the built-in activity.
+void CheckRoboPuzzle(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                     const recovered::PackageView& font,ObservedProgram& seen) {
+    const auto& pool=talk_sweep::ReadSpeech(base).pool;
+    const auto& katakana=pool.at(0xcbce);
+    const auto& hiragana=pool.at(0xcbe6);
+    const auto& fallback=pool.at(0xcbd5);
+    Check(katakana!=hiragana && fallback!=hiragana && fallback!=katakana,"Ambiguous puzzle forms");
+    for(unsigned mode=0;mode<4;++mode) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+        const auto intro=talk_sweep::Track(state->talk,true);
+        const auto& words=state->talk.vocabulary();
+        unsigned taught=capacity_test::Lesson(state->talk,state->body,font,0,163,false,6,nullptr,
+                                             mode==3?hiragana:katakana);
+        const bool pair=mode==1 || mode==2;
+        if(pair) taught+=capacity_test::Lesson(state->talk,state->body,font,1,164,false,6,nullptr,
+                                               mode==1?hiragana:capacity_test::Word(1));
+        RepeatForTraits(state->talk,state->body,font,1,1+pair,1);
+        Check(words.MatchesPredicate(163,0x7e94) && (!pair || words.MatchesPredicate(164,0x7ea9)),
+              "Missing Robo puzzle activity");
+        const int row=mode==3?163:mode==2?164:-1;
+        const auto activity=row<0?fallback:std::string(words.FieldText(row,1));
+        for(unsigned answer=0;answer<3;++answer) for(unsigned draw=0;draw<3;++draw) {
+            TopicProbe visit;
+            visit.draws[0x36899]={3,draw};
+            CheckProfileTopic(state->talk,state->body,font,1,262,0x3665a,{answer},visit,{},seen);
+            for(unsigned site:{0x3674cu,0x367c2u}) {
+                visit.Expect(site,activity);
+                const auto& fields=visit.operands.at(site);
+                Check(row<0?fields.empty():fields.size()==1 && fields[0].row==row &&
+                      fields[0].local==1 && fields[0].field==1,"Unexpected puzzle substitution");
+            }
+            Check(visit.options.size()==1 && visit.options[0].size()==3 &&
+                  visit.messages.count(answer?0x36867:0x36833) &&
+                  visit.messages.count(0x36934)==(draw==0),"Missing puzzle reply or extra line");
+        }
+        RecordProgram(seen,*intro);
+        std::cout<<"Robo puzzle variant "<<mode<<" lesson answers "<<taught<<" row "<<row
+                 <<" answers 9 extra 3 returned 9\n";
+    }
+}
+
 // Match a peer, a variety show and a pastime. None of the three
 // predicates can be satisfied by either of the other taught words.
 void CheckRoboShow(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

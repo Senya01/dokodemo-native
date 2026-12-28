@@ -2155,3 +2155,7 @@ Two profiles for the named peer exercise the same conversation. Each teaches a p
 ## Usagi talks about two jobs
 
 Each profile teaches two occupations with different gender flags. Both titles qualify for the first line. Only the second title matches the additional profile constraint. Two direct conversations check both on-screen strings and their distinct word references after 24 accepted lesson answers.
+
+## Robo and the two puzzle spellings
+
+Teach Robo the katakana spelling of puzzle. If it is chosen first, the script requests a second activity that excludes both spellings. The test hears the built-in substitute with one spelling or both, a different learned activity when present, and the original word when the player starts with hiragana. Three replies and three draws in each setup give 36 returns. Each checks both substitutions, the reaction and the optional extra line.

@@ -3831,7 +3831,15 @@ class DialogueTests(unittest.TestCase):
                     "Robo comparison profile 1 filter 18844 row 163 field 13 answers 2 returned 2",
                 ]
                 shows = [f"Robo show person {g} answers 13/19 title 164 learned 165 returned 2" for g in range(2)]
-                log = "\n".join([traits, comparisons[0], traits, comparisons[1], *shows, news, log])
+                puzzles = []
+                for i, (row, keys, count) in enumerate(((-1, 8, 1), (-1, 14, 2), (164, 14, 2), (163, 6, 1))):
+                    puzzles.extend((
+                        f"Trait lessons actor 1 subtypes {count} groups 1 positive {19 * count} negative 0 serial {count}",
+                        f"Robo puzzle variant {i} lesson answers {keys} row {row} answers 9 extra 3 returned 9"))
+                log = "\n".join([traits, comparisons[0], traits, comparisons[1], *shows, *puzzles, news, log])
+                expected.update(puzzle_traits=114, puzzle_lessons=6, puzzle_answers=36, puzzle_returns=36)
+                self.reject_changes(name, log, (puzzles[-1], puzzles[-3]), (puzzles[2], traits),
+                                    ("14 row -1", "14 row 164"), ("extra 3 returned 9", "extra 2 returned 9"))
                 expected.update(show_lessons=6, show_answers=38, show_fallback=2, show_returns=4)
                 self.reject_changes(name, log, (shows[1], shows[0]), ("13/19", "13/18"),
                                     ("title 164", "title 163"), ("learned 165", "learned 164"))
