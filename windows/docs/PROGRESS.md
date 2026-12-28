@@ -2221,3 +2221,7 @@ After the station lesson, 100 ordinary draws return the topic to the eligible po
 ## Kaeru remembers the restaurant rating
 
 A real lesson registers a restaurant. Its queued question asks whether the food is good. Each answer updates a different bit in the word. After 100 ordinary draws, Kaeru returns to the same restaurant without asking again. The test checks the restaurant, the second word chosen for that rating and the actual return to the room for each answer.
+
+## Kaeru chooses a friend by player profile
+
+Run the same Kaeru question with both player profiles, starting without lessons and then teaching two friends in order. With only one name available, one profile can already use it while the other still needs a fallback. Once both exist, one profile refers to the first name and the other refers to the second. Six visits check the rendered text, the source of each name, and a full return.

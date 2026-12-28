@@ -55,6 +55,47 @@ void CheckSeasonQuestion(const gameplay::RoomTalkState& talk,const gameplay::Col
              <<" returned "<<returned<<'\n';
 }
 
+// An empty list supplies a literal. After two lessons both genders exist
+// in the same dictionary. Only the person matching the player's filter fits.
+void CheckKaeruFriend(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                      const recovered::PackageView& font,unsigned profile,ObservedProgram& seen) {
+    constexpr unsigned topic=0x22750,rank=403;
+    const auto name=talk_sweep::ReadSpeech(base).pool.at(profile?0xbd94:0xbd8d);
+    const auto filter=profile?0x4c35u:0x4c20u;
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+    unsigned questions=0,used=0;
+    const auto trace=talk_sweep::Track(state->talk,true);
+    for(unsigned n=0;n<3;++n) {
+        if(n) {
+            const Answers path{1,0,2,n-1,2,0};
+            questions+=capacity_test::Lesson(state->talk,state->body,font,n,162+n,false,2,&path);
+        }
+        const auto& words=state->talk.vocabulary();
+        TopicProbe visit;
+        CheckProfileTopic(state->talk,state->body,font,4,rank,topic,{},visit,{},seen);
+        const auto row=163+profile;
+        const bool learned=n>profile;
+        const auto& fields=visit.operands[0x227bf];
+        Check(words.FieldInt(600,9)==(profile?1:2) && words.CountMatches(filter)==unsigned(learned) &&
+              state->talk.learned_word_serial()==n && visit.messages.count(0x228ab),
+              "Wrong Kaeru name selection");
+        if(learned) {
+            Check(words.MatchesPredicate(row,filter) && fields.size()==1 &&
+                  fields[0].row==row && fields[0].field==13 && fields[0].local==0,
+                  "Wrong person in Kaeru reply");
+            visit.Expect(0x227bf,std::string(words.FieldText(row,13)));
+            ++used;
+        } else {
+            Check(fields.empty(),"Unexpected word on a literal Kaeru reply");
+            visit.Expect(0x227bf,name);
+        }
+    }
+    Check(questions==14 && used==2-profile,"Missing Kaeru friend lessons");
+    RecordProgram(seen,*trace);
+    std::cout<<"Kaeru player "<<profile<<" friends 2 row "<<163+profile<<" names "<<used
+             <<" literals "<<3-used<<" answers "<<questions<<" returned 3"<<std::endl;
+}
+
 // The first job title uses the general group. The final reference
 // checks the player's profile as well as the gender of the second job.
 void CheckUsagiJobs(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

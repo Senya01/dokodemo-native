@@ -1303,6 +1303,12 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckBulletins(base,base_actor,font,dir,seen);
         }
         if(species==4) {
+            CheckKaeruFriend(base,base_actor,font,0,seen);
+            profile.gender=1;
+            auto other=std::make_unique<ReturnedVisit>();
+            initialize(other->talk,other->body,2,12);
+            profile.gender=0;
+            CheckKaeruFriend(other->talk,other->body,font,1,seen);
             CheckKaeruShows(base,base_actor,font,seen);
             CheckKaeruNeighborhood(base,base_actor,font,seen);
             CheckKaeruRestaurant(base,base_actor,font,seen);
