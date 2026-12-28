@@ -1228,6 +1228,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             }
             profile.gender=prior;
             CheckToroFreeTime(base,base_actor,font,seen);
+            CheckToroLottery(base,base_actor,font,seen);
         }
         if(species==1) {
             const auto prior=profile.gender;

@@ -2549,6 +2549,9 @@ def dialogue_measurements(name, output):
                 require(next(lines, "") == (
                     "Toro free time replies 2 prep 12 answers 32 editor words 4 cancelled 2 returned 6"),
                     f"Missing Toro free time replies in {name}")
+                require(next(lines, "") == (
+                    "Toro lottery greetings 3 draws 100 gap returns 99 retries 1 slot 1 notes 6 answers 31 returned 7"),
+                    f"Missing lottery repeat or purchase note in {name}")
                 # The local game follows lessons. Keep these paths distinct
                 # from the cold invitation tree at the eight original draws.
                 rounds = (("empty-pool", "891a4"), ("reply", "88cee"), ("reply-n", "88ca0"),
@@ -2682,6 +2685,8 @@ def dialogue_measurements(name, output):
                 extra.update(calendar_months=12, calendar_answers=keys*12, calendar_returns=visits*12)
             if actor == 0:
                 extra.update(date_profiles=52, date_prompts=104, date_answers=208, date_returns=208)
+                extra.update(lottery_returns=7, lottery_greetings=3, lottery_draws=100,
+                             lottery_intervening=99, lottery_notes=6, lottery_answers=31)
                 extra.update(free_time_preparation=12, free_time_answers=32, free_time_lessons=4,
                              free_time_cancels=2, free_time_returns=6)
                 extra.update(clock_hours=24, clock_answers=1872, clock_returns=1392)

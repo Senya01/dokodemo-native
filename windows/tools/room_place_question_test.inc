@@ -9,6 +9,107 @@ unsigned PlaceRank(const gameplay::RoomTalkState& talk,unsigned topic) {
     throw std::runtime_error("Place topic still excluded");
 }
 
+// Consume the dispatcher's actual exclusion interval. A refusal may
+// consume more than one draw before the actor returns.
+Counts WaitForRepeat(std::unique_ptr<ReturnedVisit>& state,const recovered::PackageView& font,
+                     unsigned species,unsigned topic,unsigned& draws) {
+    Counts between;
+    draws=0;
+    while(draws<100) {
+        auto pool=state->talk.fallback_list();
+        const auto previous=HistoryCursor(pool);
+        const auto count=pool.CandidateCount();
+        const auto selected=pool.Consume(0);
+        Check(selected!=topic,"Question repeated before its expiry");
+        Paths ordinary{Draws::zero,false,false};
+        auto returned=std::make_unique<ReturnedVisit>();
+        RunPath(state->talk,state->body,font,species,count,0,selected,ordinary,{},between,nullptr,returned.get());
+        state=std::move(returned);
+        const auto cursor=HistoryCursor(state->talk.fallback_list());
+        Check(cursor!=previous,"History did not advance");
+        draws+=(cursor+100-previous)%100;
+    }
+    return between;
+}
+
+// The first question sets bit 75 even when the player leaves the editor
+// blank. Once the topic returns to the pool it uses one of three greetings.
+void CheckToroLottery(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                      const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x15f55;
+    constexpr unsigned greetings[]{0x9c14,0x9c35,0x9c5f};
+    const auto heard=[](const gameplay::RoomTalkState& talk) {
+        return bool(talk.ContactHistoryTables()[1].children.at(0).children.at(75/28).word&(1u<<(75%28)));
+    };
+    Check(!heard(base) && PlaceRank(base,topic)==1041,"Expected the first lottery question");
+    auto state=std::make_unique<ReturnedVisit>();
+    auto talk=base;
+    const auto start=talk_sweep::Track(talk,true);
+    Counts totals;
+    Paths path{Draws::zero,false,false};
+    TopicProbe first;
+    first.entries={""};
+    RunPath(std::move(talk),actor,font,0,base.fallback_list().CandidateCount(),1041,topic,path,{},totals,
+            nullptr,state.get(),&first);
+    Check(totals.direct==1 && first.messages.count(0x15f83) && !first.messages.count(0x15fac) &&
+          heard(state->talk) && totals.accepted==1 && !state->talk.learned_word_serial() &&
+          !state->talk.vocabulary().HasField(163,0) && !first.messages.count(0x160b5),"The first lottery visit was lost");
+    RecordProgram(seen,*start);
+    unsigned draws=0;
+    const auto gap=WaitForRepeat(state,font,0,topic,draws);
+    const auto rank=PlaceRank(state->talk,topic);
+    Check(draws==100 && gap.runs==99 && gap.retried==1 && gap.direct==98 && heard(state->talk),
+          "Wrong interval or lost the lottery flag");
+    const std::string choice="\x82\xdd\x82\xb3";
+    const auto previous=state->talk.ContactHistoryTables();
+    const auto& notes=previous[0].children.at(0).children;
+    const auto open=std::find_if(notes.begin(),notes.end(),[](const auto& cell){return cell.text.empty();});
+    Check(notes.size()==5,"Invalid note count");
+    Check(open==notes.begin()+1,"Wrong first free note after the intervening visits");
+    for(unsigned person=0;person<2;++person) for(unsigned greeting=0;greeting<3;++greeting) {
+        auto copy=state->talk;
+        const auto trace=talk_sweep::Track(copy,true);
+        auto after=std::make_unique<ReturnedVisit>();
+        Paths replay{Draws::zero,false,false};
+        TopicProbe visit;
+        // Teach the same spelling as an item of clothing or as a name. The
+        // text alone cannot tell the two display fields apart.
+        visit.entries={choice};
+        replay.quiz_choices=person?Answers{3,19,8,8,4,2,5}:Answers{3,19,2};
+        Answers keys(replay.quiz_choices.size());
+        if(!person) keys[1]=13;
+        visit.draws[0x9c0b]={3,greeting};
+        RunPath(std::move(copy),state->body,font,0,state->talk.fallback_list().CandidateCount(),
+                rank,topic,replay,keys,totals,nullptr,after.get(),&visit);
+        const auto& words=after->talk.vocabulary();
+        Check(words.FindWritten(choice)==163 && words.MatchesPredicate(163,0x4048) &&
+              words.FieldText(163,2)==choice && after->talk.learned_word_serial()==1 &&
+              words.FieldInt(163,7)==(person?1:8192) && words.HasField(163,13)==bool(person),"Missing lottery purchase or classification");
+        const auto bank=after->talk.ContactHistoryTables();
+        const auto& cells=bank[0].children.at(0).children;
+        const auto& note=cells.at(1);
+        for(unsigned i=0;i<notes.size();++i)
+            if(i!=1) Check(notes[i].word==cells.at(i).word && notes[i].text==cells.at(i).text,
+                              "A different note was overwritten");
+        Check(note.word==0x60000000 && note.text.find(choice)!=std::string::npos,
+              "Missing purchase note");
+        Check(visit.draws.at(0x9c0b).used==1 && visit.messages.count(greetings[greeting]) &&
+              !visit.messages.count(0x15f83) && visit.messages.count(0x15fac) && heard(after->talk),
+              "Wrong lottery greeting");
+        for(const auto pc:{0x160b5,0x1610c}) {
+            visit.Expect(pc,choice);
+            Check(!visit.operands.at(pc).empty(),"Missing purchase word");
+            const auto& row=visit.operands.at(pc).back();
+            Check(row.local==2 && row.row==163 && row.field==(person?13u:1u),"Wrong purchase word in reply");
+        }
+        RecordProgram(seen,*trace);
+    }
+    Check(totals.direct==7 && totals.accepted==31,"Incomplete lottery replies");
+    std::cout<<"Toro lottery greetings 3 draws "<<draws<<" gap returns "<<gap.runs
+             <<" retries "<<gap.retried<<" slot 1 notes 6 answers "<<totals.accepted
+             <<" returned "<<totals.direct<<std::endl;
+}
+
 // Start with two places the player has already classified. Reuse the
 // city, then teach a show, a job and an activity one at a time.
 void CheckKaeruNeighbors(const ReturnedVisit& places,const recovered::PackageView& font,
@@ -111,20 +212,7 @@ void CheckKaeruPlaces(const gameplay::RoomTalkState& base,const gameplay::ColdRo
             RecordProgram(seen,*trace);
             if(!n) {
                 unsigned draws=0;
-                Counts between;
-                while(draws<100) {
-                    auto pool=state->talk.fallback_list();
-                    const auto previous=HistoryCursor(pool);
-                    const auto count=pool.CandidateCount();
-                    const auto selected=pool.Consume(0);
-                    Check(selected!=question,"Place question repeated before its expiry");
-                    Paths ordinary{Draws::zero,false,false};
-                    auto returned=std::make_unique<ReturnedVisit>();
-                    RunPath(state->talk,state->body,font,4,count,0,selected,ordinary,{},between,nullptr,returned.get());
-                    state=std::move(returned);
-                    const auto cursor=HistoryCursor(state->talk.fallback_list());
-                    draws+=(cursor+100-previous)%100;
-                }
+                const auto between=WaitForRepeat(state,font,4,question,draws);
                 Check(draws==100 && between.runs==99 && between.retried==1 && between.direct==98,
                       "Incomplete interval between classifications");
                 std::cout<<"Kaeru gap draws "<<draws<<" returns "<<between.runs<<" retries "<<between.retried<<'\n';

@@ -2183,3 +2183,7 @@ Select Answer paths in the procedure map to find code reached by the two quick a
 ## Toro's free time question
 
 The player can describe an activity or leave the keyboard empty after both the busy and the free reply. The six conversations check cancellation before any registration and the written form of each new activity. Four lessons lead to a second word. The checks distinguish a built-in suggestion from the word taught immediately before the question, even when the new activity moves to the next dictionary row.
+
+## Toro remembers the lottery question
+
+Leave the purchase editor empty on the first visit. The next 99 conversations consume the 100 remaining draws in the exclusion interval, including one retry. The returning question uses all three greetings in separate continuations. Giving the same spelling for clothing and a name exercises two dictionary fields. Each of the six replies uses the selected word twice and fills the second note slot without changing the other four.
