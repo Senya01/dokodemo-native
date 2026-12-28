@@ -2691,3 +2691,7 @@ Try the third, fourth and fifth birthdays. For both follow-up replies check the 
 ## Inu asks about old comedy routines
 
 Add the comedy conversation to the birthday checks. Declining to enter a line at age fourteen should mention the current age. The same choice at fifteen should ask about interest in old jokes.
+
+## Inu checks the names already learned
+
+Teach a name through each of the six relationship choices. Distinguish both predicate groups and check the initial request or the return to the ordinary topic selector, including which new topic actually ran.
