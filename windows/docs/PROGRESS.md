@@ -2413,3 +2413,7 @@ Read section 0x40 on every motion in the six original banks. Preserve clip, obje
 ## Validate motion sound positions and queued audio together
 
 For each bank retain the source type, per-exercise hit counts (zero, one or repeated) and distinct positions credited to the first successful exercise. Compare the entire ordered event digest from two command traversals, the second with the null player, and check its voice allocations, overlaps and missing samples. Reject reordered or missing banks, misplaced past-end positions, and shifted sounds across 30 pose requests. A hit means an actor requested a sound. Playback counts are reported independently.
+
+## Motion sound grid for the six actor banks
+
+The interactive map now shows 1,873 source positions. Select a sound to inspect which command, gait, interruption or guest test triggered it, including repeated hits in each exercise. Keyboard jumps find first-pass and unmounted positions. The player panel reports clip starts, requests without a sample and overlapping voices separately. Old runs without these measurements leave the sound grid hidden.
