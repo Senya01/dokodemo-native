@@ -229,8 +229,8 @@ dialog #close {display:block}
 @media (max-width:980px) {#rotation-grid {grid-template-columns:3fr 7fr}}
 @media (max-width:515px) {#rotation-grid {grid-template-columns:1fr}}
 @media (forced-colors:active) {#rotation-grid button {border:1px solid ButtonText}}
-:is(#visits,#cards,#presents,#letters) {container:visits / inline-size}
-:is(#visit-body,#card-body,#present-body,#letter-body) {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
+:is(#visits,#cards,#presents,#letters,#invites) {container:visits / inline-size}
+:is(#visit-body,#card-body,#present-body,#letter-body,#invite-body) {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
 .visit-table {table-layout:fixed;border-spacing:3px;border-collapse:separate;width:100%;margin:0}
 .visit-table td,.visit-table th {padding:0;text-align:center;border:0}
 .visit-table th {font-size:13px;font-weight:600;white-space:nowrap;color:var(--muted)}
@@ -254,28 +254,32 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#card-info,#present-info,#letter-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#card-info,#present-info,#letter-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#card-info,#present-info,#letter-info) a {overflow-wrap:anywhere}
-:is(#visits,#cards,#presents,#letters) .description {margin:9px 0}
-:is(#present-body,#letter-body) {grid-template-columns:repeat(2,minmax(0,1fr))}
-:is(#present-body,#letter-body) caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
-:is(#present-body,#letter-body) .visit-table th[scope=row] {text-align:left;color:var(--muted);font-weight:500}
-:is(#present-body,#letter-body) .visit-table thead th:nth-child(2) {width:64px;text-align:left}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info) a {overflow-wrap:anywhere}
+:is(#visits,#cards,#presents,#letters,#invites) .description {margin:9px 0}
+:is(#present-body,#letter-body,#invite-body) {grid-template-columns:repeat(2,minmax(0,1fr))}
+:is(#present-body,#letter-body,#invite-body) caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
+:is(#present-body,#letter-body,#invite-body) .visit-table th[scope=row] {text-align:left;color:var(--muted);font-weight:500}
+:is(#present-body,#letter-body,#invite-body) .visit-table thead th:nth-child(2) {width:64px;text-align:left}
 #present-body .visit-table button[data-kind=discard] {background:#f2c66b}
 #letter-cold [data-kind=second] {background:#f2c66b}
 #letter-live [data-kind=first] {background:var(--blue)}
 #letter-live [data-kind=second] {background:#ce99ec}
+#invite-first [data-kind=decline] {background:#f2c66b}
+#invite-again [data-kind=accept] {background:var(--blue)}
+#invite-again [data-kind=decline] {background:#ce99ec}
+#invite-body .visit-table thead th {white-space:normal;overflow-wrap:anywhere}
 @container visits (min-width:869px) and (max-width:950px) {
   #letter-body .visit-table thead th {font-size:12px}
 }
-:is(#present-body,#letter-body) .visit-table tbody+tbody tr:first-child > * {padding-top:4px}
+:is(#present-body,#letter-body,#invite-body) .visit-table tbody+tbody tr:first-child > * {padding-top:4px}
 @container visits (max-width:544px) {
-  :is(#present-body,#letter-body) .visit-table thead th:nth-child(2) {width:50px}
+  :is(#present-body,#letter-body,#invite-body) .visit-table thead th:nth-child(2) {width:50px}
   #letter-body .visit-table thead th:nth-child(n+3) {writing-mode:vertical-rl;transform:rotate(180deg);height:57px}
 }
 @container visits (max-width:868px) {
-  :is(#visit-body,#card-body,#present-body,#letter-body) {grid-template-columns:minmax(0,1fr);gap:14px}
+  :is(#visit-body,#card-body,#present-body,#letter-body,#invite-body) {grid-template-columns:minmax(0,1fr);gap:14px}
 }
 @container visits (max-width:544px) {
   .visit-table {border-spacing:2px}
@@ -403,6 +407,7 @@ dialog #close {display:block}
     <a id="cues-link" href="#cues" hidden>Sounds</a>
     <a id="rotation-link" href="#rotation" hidden>Music</a>
     <a id="visits-link" href="#visits" hidden>Guests</a>
+    <a id="invites-link" href="#invites" hidden>Invitations</a>
     <a id="cards-link" href="#cards" hidden>Cards</a>
     <a id="presents-link" href="#presents" hidden>First gifts</a>
     <a id="letters-link" href="#letters" hidden>Letters</a>
@@ -513,6 +518,25 @@ dialog #close {display:block}
     <div id="visit-info">
       <div role="status"><strong id="visit-title"></strong><p id="visit-result"></p><p id="visit-note"></p></div>
       <div class="question-actions"><a id="visit-test">Test details</a><a id="visit-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="invites" aria-labelledby="invite-heading" hidden>
+  <div class="header-line"><h2 id="invite-heading">Guest invitations</h2><span id="invite-total" class="muted"></span></div>
+  <p class="description" id="invite-help">The sixth visit adds three ways to spend time together. Pick an answer, then follow the same row on visit seven. Each arrow marks a new question about the player.</p>
+  <div id="invite-body">
+    <table class="visit-table" id="invite-first" aria-describedby="invite-help">
+      <caption>Sixth visit · Reply to the invitation</caption>
+      <thead><tr><th scope="col">Actor</th><th scope="col">Reply</th><th scope="col">Activity</th><th scope="col">Place</th><th scope="col">Meal</th></tr></thead>
+    </table>
+    <table class="visit-table" id="invite-again" aria-describedby="invite-help">
+      <caption>Seventh visit · Repeat after restoring the reply</caption>
+      <thead><tr><th scope="col">Actor</th><th scope="col">Prior</th><th scope="col">Activity</th><th scope="col">Place</th><th scope="col">Meal</th></tr></thead>
+    </table>
+    <div id="invite-info">
+      <div role="status"><strong id="invite-title"></strong><p id="invite-result"></p><p id="invite-note"></p></div>
+      <div class="question-actions"><a id="invite-test">Test details</a><a id="invite-code" target="_blank" rel="noreferrer">Test source</a></div>
     </div>
   </div>
 </section>
@@ -1362,7 +1386,7 @@ dialog #close {display:block}
   }
   cardExchanges();
 
-  function visitPairs(tables,visits,actions,describe,choose) {
+  function visitPairs(tables,visits,actions,describe,choose,columns=5) {
     let active;
     tables.forEach((table,mode)=>{
       const buttons=[];
@@ -1376,7 +1400,7 @@ dialog #close {display:block}
           action.scope="row";
           if(!answer) tr.append(name);
           tr.append(action);
-          for(let column=0;column<5;column++) {
+          for(let column=0;column<columns;column++) {
             const index=buttons.length;
             const item=describe(row,mode,answer,column);
             const cell=el("td"), button=el("button",item.text);
@@ -1396,7 +1420,7 @@ dialog #close {display:block}
             };
             button.addEventListener("focus",show);
             button.addEventListener("click",show);
-            button.addEventListener("keydown",event=>visitCursor(event,buttons,index,5));
+            button.addEventListener("keydown",event=>visitCursor(event,buttons,index,columns));
             buttons.push(button);
             cell.append(button);
             tr.append(cell);
@@ -1480,6 +1504,39 @@ dialog #close {display:block}
       });
   }
   dayFourLetters();
+  function guestInvitations() {
+    if(!fresh || !run) return;
+    const subjects=["Activity","Place","Meal"];
+    const visits=["Toro","Robo","Usagi","Inu","Kaeru"].map(actor=>{
+      const key="game-"+actor.toLowerCase()+"-guest-topics";
+      const test=run.tests[key], obs=test?.observations;
+      if(test?.state!=="passed" || obs?.guest_invite_accept!==3 || obs.guest_invite_decline!==3 ||
+         obs.guest_invite_alternatives!==6 || obs.guest_invite_repeated!==0) return;
+      const words=subjects.map(s=>obs["guest_invite_"+s.toLowerCase()]);
+      if(!words.every(id=>Number.isInteger(id) && id>0 && id<600) || new Set(words).size!==3) return;
+      return {actor,key,words};
+    });
+    if(!visits.every(Boolean)) return;
+    $("#invites").hidden=$("#invites-link").hidden=false;
+    $("#invite-total").textContent="30 replies · 30 new questions";
+    $("#invite-code").href=source+"tools/room_guest_topic_test.inc";
+    visitPairs([$("#invite-first"),$("#invite-again")],visits,["Yes","No"],
+      ({actor},again,answer,i)=>({
+        text:again?"→":answer?"N":"Y", kind:answer?"decline":"accept",
+        label:actor+" · Visit "+(again?7:6)+" · "+subjects[i]+(again?" · Previous reply ":" · ")+(answer?"No":"Yes")
+      }),
+      ({actor,key,words},item,again,answer,i)=>{
+        $("#invite-title").textContent=item.label;
+        $("#invite-test").href="#"+testId(key);
+        $("#invite-result").textContent=again?
+          actor+" recognized the question using word "+words[i]+" and skipped it. The next question came from a pool of 19 player traits.":
+          "The invitation used the spelling in dictionary row "+words[i]+". The "+(answer?"negative":"positive")+" reply played and the visit ended.";
+        $("#invite-note").textContent=again?
+          "The old reply stayed in slot 2. A second restore found the new answer in slot 3.":
+          "The guest and question tables kept the complete invitation and reply. These visits use a local guest card.";
+      },subjects.length);
+  }
+  guestInvitations();
   const vocabulary=["Starting words","Categories","Paired words","Traits","Preferences","Traits + preferences","Word roles"];
   function retryTotals(state) {
     const prefixes=["","after_lessons_","subtype_","traits_","ratings_","rated_traits_","roles_"];
@@ -2476,13 +2533,14 @@ dialog #close {display:block}
     $("#cards").hidden=$("#cards-link").hidden || only.checked || !!query;
     $("#presents").hidden=$("#presents-link").hidden || only.checked || !!query;
     $("#letters").hidden=$("#letters-link").hidden || only.checked || !!query;
+    $("#invites").hidden=$("#invites-link").hidden || only.checked || !!query;
     $("#topics").hidden=$("#topic-link").hidden || only.checked || !!query;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
     $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#presents):not(#letters):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#presents):not(#letters):not(#invites):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

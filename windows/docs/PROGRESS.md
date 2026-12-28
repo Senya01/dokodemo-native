@@ -3091,3 +3091,7 @@ Restore both tables after each sixth visit and submit the same invitation again.
 ## Checks on returning guests
 
 The reader checks the first eligible activity, place and meal for the resident. For each subject, both choices must return on visit six. The next visit must recognize the same word and record a different question. Reject a missing, repeated or reordered line, a mismatched resident or word and a missing restore. Older results omit the invitation counts.
+
+## The guest invitation tiles
+
+The left table follows the initial six decisions for each companion. On the right each arrow opens the matching seventh visit. The detail names the word row and the outcome after restoring both tables. Arrow keys move within each table. Tab crosses between them. The section requires a complete current record for all five residents.
