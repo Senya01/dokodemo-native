@@ -29,6 +29,24 @@ std::vector<Form> Questions(unsigned actor,unsigned gender) {
         {96,0x44036,0x441f5,0x4420a,1,{7,0,0,0},{}},
         {78,0x4651c,0x46579,0x46592,1,{},{}},
     };
+    case 3: return {
+        {370,0x22f07,0x230bb,0x230cd,2,{},{1}},
+        {369,0x2312f,0x23147,0x23159,2,{},{}},
+        {365,0x23c4d,0x23ea5,0x23eb9,2,{},{1}},
+        {359,0x24dba,0x2510a,0x25118,2,{10,0,0,0},{0,1}},
+        {357,0x2549f,0x255fd,0x2560b,2,{8,0,0,0},{}},
+        {304,0x2c597,0x2c74a,0x2c75e,2,{},{}},
+        {283,0x2ec7e,0x2ec8d,0x2ec9f,2,{},{}},
+        {271,0x30670,0x30683,0x30695,2,{},{}},
+        {263,0x31c63,0x31ec6,0x31ed7,2,{},{1}},
+        {256,0x32f7c,0x331ea,0x3320c,2,{},{1}},
+        {241,0x35186,0x35195,0x351a7,2,{},{}},
+        {224,0x37c85,0x3801f,0x3802b,2,{},{1}},
+        {220,0x387d9,0x387f2,0x38804,2,{},{}},
+        {213,0x39699,0x396b2,0x396c4,2,{},{}},
+        {210,0x39e0d,0x39f2f,0x39f3f,2,{},{}},
+        {207,0x3a518,0x3a52b,0x3a53d,2,{},{}},
+    };
     default: return {};
     }
 }
@@ -125,10 +143,19 @@ void Verify(gameplay::AcceptedProfile& profile,const Initialize& initialize,
             const auto trace=talk_sweep::Track(state->talk,true);
             Paths path{Draws::zero,false,false};
             TopicProbe test;
+            if(item.topic==0x24dba) test.draws[0x24ec0]={3,1};
+            if(item.topic==0x39e0d) test.entries={"\x82\xc8\x82\xc2\x82\xdf"};
             Counts totals;
             RunPath(state->talk,state->body,font,actor,count,rank,item.topic,path,
                     item.replies,totals,nullptr,nullptr,&test);
             Check(totals.direct==1 && !test.messages.empty(),"Missing direct response");
+            if(item.topic==0x24dba)
+                Check(test.draws.at(0x24ec0).used==1 && totals.accepted==2 &&
+                      test.messages.count(0x25118)==(gender==1) && test.messages.count(0x2510e)==(gender==2),
+                      "Missing reply to the second Inu question");
+            if(item.topic==0x39e0d)
+                Check(totals.accepted==4 && test.messages.count(0x39f3f)==(gender==1) &&
+                      test.messages.count(0x39f33)==(gender==2),"Wrong partner after an occupation lesson");
             // USAGI 27951 tests the friend first. Only the second
             // branch belongs to the player. A different topic uses
             // just the taught person, here opposite to the profile.

@@ -2607,3 +2607,7 @@ Use an adopted birthday and the ordinary age calculation on adjacent dates. Robo
 ## Whose name Usagi is asking about
 
 Play seven topics with both player profiles. One asks about a friend. The first decision belongs to the learned entry and the second uses the player only on one side of that test. A separate conversation uses the learned person alone. Give the player and that person opposite values and check both outcomes.
+
+## Wording in the Inu conversations
+
+Run sixteen conversations on each of two profiles. Include a second question after the game chooses the middle variant and teach an occupation when asked about a partner. Verify the selected message and exclude the other one in both cases. The setups supply answers and bounded draws in a local test.
