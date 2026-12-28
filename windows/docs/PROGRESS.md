@@ -2567,3 +2567,7 @@ The condition runner separates 705 first-choice returns from 1,644 contacts that
 ## Selection paths in the procedure map
 
 Each procedure gets four independent marks for contacts that finished on the first, second or third subject or on the backup. The tests verify the original dispatcher, the retry jump and the two different exits. A mark records participation in the whole conversation. It does not assert that every subject in the trace accepted. The condition count is the union of command positions. The first-attempt count stays separate.
+
+## Selection report regressions
+
+The report tests exercise all four exits and reject missing, duplicate and foreign contact traces. A small overlapping example checks that recording the same command under several outcomes adds just one command to the total. The per-procedure marks preserve those different outcomes.

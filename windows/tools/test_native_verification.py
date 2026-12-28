@@ -1554,6 +1554,66 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             trace_masks(0, code, [traces[0]], conditions=True)
 
+    def test_control_traces_check_the_selector_loop_and_both_exits(self):
+        from test_room_text import trace_masks
+        from record_native_run import trace_members
+
+        # The second and third choices are separated by the actual draw count
+        # in the transcript. The bit sets alone cannot distinguish the two.
+        sites = ((13, 0x11), (23, 0xf6), (31, 0x23), (33, 0x11),
+                 (44, 0x31), (45, 0x21), (57, 0x21), (68, 0x31))
+        code = [dict(code_offset=0x2676+pos, opcode=op) for pos, op in sites]
+
+        def record(profile, visits):
+            path = "".join(f"{(mark << 30) | ((0x2676+pos) << 8) | op:08x}"
+                           for mark, (pos, op) in zip(visits, sites, strict=True) if mark is not None)
+            raw = f"room_trace 4 {profile} {path}".encode()
+            return trace_masks(4, code, [raw], conditions=True, check_returns=True,
+                               retry=None if profile == 21 else profile)
+
+        first = [1, 0, 1, 1, 0, None, None, None]
+        later = [1, 0, 1, 3, 0, 2, None, None]
+        backup = [3, 0, 1, 2, None, 2, 1, 0]
+        for profile, visits, mask in ((21, first, 31), (46, later, 63), (47, later, 63), (48, backup, 239)):
+            row = record(profile, visits)
+            self.assertEqual(trace_members([row], "Kaeru", 4, profile if profile != 21 else 1,
+                                           8, retry=profile != 21), mask)
+            for i, visit in enumerate(visits):
+                changed = list(visits)
+                if visit is None:
+                    changed[i] = 0 if i in (4, 7) else 1
+                else:
+                    changed[i] = None if not visit else 1 if visit != 1 else 2
+                with self.assertRaises(ValueError):
+                    record(profile, changed)
+        for profile, visits in ((21, later), (46, first), (47, backup), (48, later), (45, first)):
+            with self.assertRaises(ValueError):
+                record(profile, visits)
+
+    def test_selection_sources_can_overlap_without_inflating_command_totals(self):
+        from record_native_run import selection_masks
+        combined, choices, counts = selection_masks("Kaeru", [1027, 1026, 1025], [3, 14, 6, 20])
+        self.assertEqual(choices, "fa0")
+        self.assertEqual(combined, 31)
+        self.assertEqual(counts, dict(direct_commands=2, retry_commands=4, second_commands=3,
+                                      third_commands=2, backup_commands=2, shared_commands=1, condition_commands=5))
+        with self.assertRaises(ValueError):
+            selection_masks("Kaeru", [1027, 1026], [3, 14, 6, 32])
+
+    def test_no_replacement_without_the_matching_companion(self):
+        from record_native_run import selection_records, trace_members
+        name = "game-topic-conditions"
+        row = "retry_commands actor=4 profile=47 total=3 seen=2 mask=05"
+        self.assertEqual(trace_members([row], "Kaeru", 4, 47, 3, retry=True), 5)
+        for kw in ({}, dict(route=True), dict(route=True, retry=True)):
+            with self.assertRaises(ValueError):
+                trace_members([row], "Kaeru", 4, 47, 3, **kw)
+        for rows in ([row], [row]*11, [row]*12, []):
+            with self.assertRaises(ValueError):
+                selection_records(name, rows)
+        with self.assertRaises(ValueError):
+            selection_records("game-kaeru-lesson-categories", [row])
+
     def test_calendar_and_dictionary_controls(self):
         # A retry cannot count towards the command map. A callback from a
         # different row cannot establish Robo's learned relationship.
