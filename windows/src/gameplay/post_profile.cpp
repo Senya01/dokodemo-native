@@ -1149,6 +1149,12 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     talk.FinishPeerMeeting(meeting_received,interview,share_phone);
 }
 
+std::shared_ptr<const RoomScriptVisits> PostProfile::TraceCurrentScript(unsigned actor) {
+    if (!data_ || !data_->profile || data_->profile->actor!=actor)
+        throw std::logic_error("No current room for the requested companion");
+    return data_->talk.TraceProgram();
+}
+
 bool PostProfile::return_to_title_requested() const {
     return data_ && data_->return_to_title;
 }

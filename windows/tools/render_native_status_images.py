@@ -134,7 +134,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
 
 
 def procedure_states(packed, digits=7):
-    if digits not in (7, 8) or len(packed) % digits:
+    if digits not in (7, 8, 9) or len(packed) % digits:
         raise ValueError("Invalid procedure map width")
     stages = []
     for pos in range(0, len(packed), digits):

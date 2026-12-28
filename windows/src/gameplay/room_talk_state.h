@@ -58,6 +58,7 @@ struct RoomScriptVisits {
 class RoomTalkState {
 public:
     bool Load(const std::filesystem::path& post_profile,const AcceptedProfile& profile,std::string& error);
+    std::shared_ptr<const RoomScriptVisits> TraceProgram();
     void SetLetterSender(const RetailSaveProfile& profile) {
         letter_sender_=profile.ReadLetterSender();
         previous_player_=profile.PreviousPlayer();

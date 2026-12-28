@@ -148,6 +148,35 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 #include "room_away_timer_test.inc"
 #include "room_trip_inventory_test.inc"
 #include "room_night_test.inc"
+// Track only the four explicitly attached rooms, even when the same
+// executable later loads a different actor or an independent save.
+namespace ending_program {
+namespace gameplay = dokodemo::gameplay;
+void Check(bool ok,const char* why) { Require(ok,why); }
+#include "room_talk_program_test.inc"
+
+struct Visits {
+    unsigned actor;
+    std::array<std::shared_ptr<const gameplay::RoomScriptVisits>,4> rooms{};
+    void Start(PostProfile& room,unsigned which) {
+        auto& current=rooms.at(which);
+        Require(!current,"Duplicate ending room");
+        current=room.TraceCurrentScript(actor);
+    }
+    void Report() const {
+        ObservedProgram seen;
+        std::cout<<"Ending commands actor "<<actor;
+        for(const auto& log:rooms) {
+            Require(log && !log->program.empty(),"Missing ending run");
+            RecordProgram(seen,*log);
+            std::cout<<' '<<log->program.size();
+        }
+        std::cout<<'\n';
+        roster_sweep::WriteCommands(seen,actor,roster_sweep::Profile::ending);
+    }
+};
+}
+
 #include "room_final_day_test.inc"
 #include "room_title_clock_test.inc"
 #include "room_earned_stay_test.inc"
@@ -2321,10 +2350,11 @@ int main(int argc, char **argv) try {
                 const auto baseline=game/"penultimate-slot"/slot.filename();
                 std::filesystem::create_directories(baseline.parent_path());
                 std::filesystem::copy(slot,baseline,std::filesystem::copy_options::recursive);
-                CheckFinalDaySlot(game,baseline);
+                ending_program::Visits visits{i+2};
+                CheckFinalDaySlot(game,baseline,StayBranch::ordinary,&visits);
                 CheckDepartedRoom(game);
                 WriteRetailSlot(slot,game,ReadRetailSlot(baseline));
-                return CheckExtendedDays(game,baseline);
+                return CheckExtendedDays(game,baseline,&visits);
             }
         }
     }
@@ -2443,11 +2473,12 @@ int main(int argc, char **argv) try {
             std::filesystem::create_directories(baseline.parent_path());
             std::filesystem::copy(slot,baseline,std::filesystem::copy_options::recursive);
             std::cout<<"Robo day 14, ordinary departure"<<std::endl;
-            CheckFinalDaySlot(game,baseline);
+            ending_program::Visits visits{1};
+            CheckFinalDaySlot(game,baseline,StayBranch::ordinary,&visits);
             CheckDepartedRoom(game);
             WriteRetailSlot(slot,game,ReadRetailSlot(baseline));
             std::cout<<"Robo day 14, extended stay"<<std::endl;
-            return CheckExtendedDays(game,baseline);
+            return CheckExtendedDays(game,baseline,&visits);
         }
         if (operation=="--robo-save" || operation=="--robo-penultimate")
             return CheckNamedIntroduction(argv[1],0,false,2,RoomMenuLesson::film,

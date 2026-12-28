@@ -161,7 +161,7 @@ struct StaffPlayback {
 enum class StayBranch { ordinary, extend, extend_and_save, earned_and_save };
 
 int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesystem::path& source,
-                      StayBranch branch=StayBranch::ordinary) {
+                      StayBranch branch=StayBranch::ordinary,ending_program::Visits* visits=nullptr) {
     const bool extended=branch!=StayBranch::ordinary;
     using namespace dokodemo::gameplay;
     const auto slot=install/"savedata"/"UCJS10002000";
@@ -193,6 +193,7 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
     calendar[3]=14;
     calendar[2]=53;
     ResumeDayRoom run(install,saved,calendar);
+    if(visits) visits->Start(run.room,extended?1:0);
     const std::array<std::string_view,4> sequence{
         "farewell-cover-closed","farewell-save-written",
         "farewell-save-acknowledged","scheduled-farewell-complete"};
@@ -752,7 +753,7 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
 }
 
 int CheckExtendedPenultimate(const std::filesystem::path& install, const std::filesystem::path& donor,
-                             bool linked=false) {
+                             bool linked=false,ending_program::Visits* visits=nullptr) {
     using namespace dokodemo::gameplay;
     const auto destination=install/"savedata"/"UCJS10002000";
     Require(!std::filesystem::exists(destination.parent_path()),"Expected a fresh penultimate test install");
@@ -777,6 +778,7 @@ int CheckExtendedPenultimate(const std::filesystem::path& install, const std::fi
     now[3]=14;
     now[2]=53;
     ResumeDayRoom run(install,saved,now);
+    if(visits) visits->Start(run.room,2);
     unsigned next=0, answers=0;
     bool deadline=false, returned=false, secondary=false;
     for (unsigned i=0;i<(species>=2?10000u:3800u) && !(returned && run.room.first_activity());++i) {
@@ -815,7 +817,8 @@ int CheckExtendedPenultimate(const std::filesystem::path& install, const std::fi
     return 0;
 }
 
-int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesystem::path& donor) {
+int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesystem::path& donor,
+                         ending_program::Visits* visits=nullptr) {
     using namespace dokodemo::gameplay;
     const auto destination=install/"savedata"/"UCJS10002000";
     Require(!std::filesystem::exists(destination.parent_path()),"Expected a fresh final extension install");
@@ -834,6 +837,7 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
     now[3]=14;
     now[2]=53;
     ResumeDayRoom run(install,saved,now);
+    if(visits) visits->Start(run.room,3);
     const std::array<std::string_view,4> sequence{
         "farewell-cover-closed","farewell-save-written","farewell-save-acknowledged","scheduled-farewell-complete"};
     unsigned next=0, choices=0, stage=0, motions=0, return_day=0;
@@ -918,8 +922,9 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
     return 0;
 }
 
-int CheckExtendedDays(const std::filesystem::path& game, const std::filesystem::path& baseline) {
-    CheckFinalDaySlot(game,baseline,StayBranch::extend_and_save);
+int CheckExtendedDays(const std::filesystem::path& game, const std::filesystem::path& baseline,
+                      ending_program::Visits* visits=nullptr) {
+    CheckFinalDaySlot(game,baseline,StayBranch::extend_and_save,visits);
     CheckExtendedReturn(game/"cold-extension");
     const auto later_install=[&](const char* name) {
         const auto path=game/name;
@@ -930,7 +935,9 @@ int CheckExtendedDays(const std::filesystem::path& game, const std::filesystem::
     };
     const auto eve=later_install("day-23");
     const auto last=later_install("day-24");
-    CheckExtendedPenultimate(eve,game/"savedata"/"UCJS10002000");
-    CheckExtendedLastDay(last,eve/"savedata"/"UCJS10002000");
-    return CheckDepartedRoom(last);
+    CheckExtendedPenultimate(eve,game/"savedata"/"UCJS10002000",false,visits);
+    CheckExtendedLastDay(last,eve/"savedata"/"UCJS10002000",visits);
+    const int result=CheckDepartedRoom(last);
+    if(!result && visits) visits->Report();
+    return result;
 }

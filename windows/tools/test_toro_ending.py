@@ -11,10 +11,15 @@ from tempfile import TemporaryDirectory
 from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
-def run_case(test, root, *arguments, milestones=()):
+def run_case(test, root, *arguments, milestones=(), ending_actor=None):
     run = subprocess.run([test, root, *arguments], creationflags=subprocess.CREATE_NO_WINDOW,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
-    sys.stdout.buffer.write(run.stdout)
+    traces = []
+    for line in run.stdout.splitlines(keepends=True):
+        if line.startswith(b"room_trace "):
+            traces.append(line.rstrip(b"\r\n"))
+        else:
+            sys.stdout.buffer.write(line)
     sys.stdout.buffer.flush()
     if run.returncode:
         print(f"{arguments[0]} exited with 0x{run.returncode:08X}", flush=True)
@@ -23,6 +28,13 @@ def run_case(test, root, *arguments, milestones=()):
         for marker in milestones:
             _, found, remaining = remaining.partition(marker)
             require(found, f"Missing or out-of-order ending milestone {marker!r}")
+        if ending_actor is not None:
+            from test_room_text import original_questions, trace_masks
+            data = root / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
+            _, code = original_questions(data, ending_actor)
+            print(trace_masks(ending_actor, code, traces, route=38), flush=True)
+        else:
+            require(not traces, "Unexpected ending trace")
     return run.returncode
 
 
@@ -74,12 +86,14 @@ def main():
                           b"Continue opened the departed room and word memo, then returned to the title"]
             milestones.extend([b"GAME75 mode 1 wrote day 14", b"Extended day 23 ran event 4",
                                b"Event 5 ended the extended stay", b"Continue opened the departed room"])
-            status = run_case(test, root, f"--{args.actor}-final-day", milestones=milestones)
+            actor = ("toro", "robo", "usagi", "inu", "kaeru").index(args.actor)
+            status = run_case(test, root, f"--{args.actor}-final-day", milestones=milestones,
+                              ending_actor=actor)
             if not status:
                 require(snapshot(root / "savedata" / SLOT).keys() == set(FILES),
                         "The farewell did not leave a complete save")
             return status
-        return run_case(test, root, "--toro-ending-linked")
+        return run_case(test, root, "--toro-ending-linked", ending_actor=0)
 
 
 if __name__ == "__main__":

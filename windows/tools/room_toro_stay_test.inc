@@ -337,23 +337,25 @@ int CheckToroLinkedStay(const std::filesystem::path& install) {
         return branch;
     };
     const auto ordinary=prepare_branch("ordinary",checkpoint);
-    CheckFinalDaySlot(ordinary,checkpoint);
+    ending_program::Visits visits{0};
+    CheckFinalDaySlot(ordinary,checkpoint,StayBranch::ordinary,&visits);
     CheckDepartedRoom(ordinary,false,true);
     std::cout<<"Linked normal ending completed and cold Continue returned to the empty room\n";
 
     const auto extension=prepare_branch("extension",checkpoint);
-    CheckFinalDaySlot(extension,checkpoint,StayBranch::extend_and_save);
+    CheckFinalDaySlot(extension,checkpoint,StayBranch::extend_and_save,&visits);
     CheckExtendedReturn(extension/"cold-extension");
     AdvanceLinkedStayDays(extension,14,22);
     const auto eve=prepare_branch("day-23");
-    CheckExtendedPenultimate(eve,extension/"savedata"/"UCJS10002000",true);
+    CheckExtendedPenultimate(eve,extension/"savedata"/"UCJS10002000",true,&visits);
     const auto last=prepare_branch("day-24");
-    CheckExtendedLastDay(last,eve/"savedata"/"UCJS10002000");
+    CheckExtendedLastDay(last,eve/"savedata"/"UCJS10002000",&visits);
     CheckDepartedRoom(last,false,true);
     std::cout<<"Linked extended ending completed and cold Continue returned to the empty room\n";
     CheckLinkedReplacement(ordinary,0);
     CheckLinkedReplacement(last,1);
     CheckSenderCamera(ordinary,ordinary/"savedata"/"UCJS10002000",true);
     CheckSenderCamera(last,last/"savedata"/"UCJS10002000",true);
+    visits.Report();
     return 0;
 }

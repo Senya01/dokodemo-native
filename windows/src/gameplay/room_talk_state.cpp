@@ -306,6 +306,13 @@ void RoomTalkState::LoadScriptLocals(const std::filesystem::path& dir) {
     Require(at==bytes.size(),"Unexpected KSC local table data");
 }
 
+std::shared_ptr<const RoomScriptVisits> RoomTalkState::TraceProgram() {
+    if(visits_) throw std::logic_error("A room script observer is already attached");
+    visits_=std::make_shared<RoomScriptVisits>();
+    visits_->trace_program=true;
+    return visits_;
+}
+
 bool RoomTalkState::Load(const std::filesystem::path& dir,const AcceptedProfile& p,std::string& error) {
     *this={};
     try {

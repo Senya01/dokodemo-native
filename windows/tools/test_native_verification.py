@@ -1208,7 +1208,7 @@ class JournalTests(unittest.TestCase):
         right = line(4, 1)
         for record in (left, right, left):
             self.assertEqual(trace_members([record], "Toro", 0, 1, 5, decisions=profile), 31)
-        cells = join_procedures([3075, 1026], 5, 31, 0, 0, 0, [0, 0], [0]*4, profile)
+        cells = join_procedures([3075, 1026], 5, 31, 0, 0, 0, [0, 0], [0]*5, profile)
         self.assertEqual(cells["switches"], ["011", "1"+"0"*34+"1"])
         self.assertEqual(cells["decisions"], ["1", ""])
         self.assertEqual(profile.switches.procedures([1029]), ["011.1"+"0"*34+"1"])
@@ -1264,10 +1264,10 @@ class JournalTests(unittest.TestCase):
         for observed in (first, other, other):
             trace_members([observed], "Toro", 0, 1, 4, decisions=decisions)
         self.assertEqual(list(decisions.edges), [3, 2])
-        result = join_procedures([3076], 4, 15, 11, 0, 0, [0], [0]*4, decisions)
+        result = join_procedures([3076], 4, 15, 11, 0, 0, [0], [0]*5, decisions)
         self.assertEqual(result["decisions"], ["32"])
-        self.assertEqual(len(result["procedures"]), 8)
-        self.assertEqual(procedure_states(result["procedures"], 8), "A")
+        self.assertEqual(len(result["procedures"]), 9)
+        self.assertEqual(procedure_states(result["procedures"], 9), "A")
         with self.assertRaises(ValueError):
             decisions.procedures([3074, 1026])  # Second jump reported at the procedure header.
         with self.assertRaises(ValueError):
@@ -1341,7 +1341,7 @@ class JournalTests(unittest.TestCase):
                 ((0, 0x30), (2, -1), (6, 0x31), (7, 0x30), (12, 0x31))]
         logs, results = {}, {}
         cases = list(route_tests("toro"))
-        self.assertEqual(sorted(case[2] for case in cases), list(range(25, 37)))
+        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38])
         for group, name, profile, programs, script in cases:
             # One shared instruction, plus different replies on two visits.
             tail = {25: "00000631", 27: "00000730", 31: "00000c31"}.get(profile, "")
@@ -1358,23 +1358,33 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 trace_members([line], "Toro", 0, profile, 4)
         masks = route_map(results, logs, "Toro", 0, 4, 3)
-        self.assertEqual(masks, [3, 5, 1, 9])
+        self.assertEqual(masks, [3, 5, 1, 9, 1])
         self.assertEqual(sum(run["observations"]["additional_commands"] for run in results.values()), 2)
         self.assertEqual(results["game-toro-trip-series"]["observations"]["additional_commands"], 1)
         self.assertEqual(results["game-toro-guest-topics"]["observations"]["additional_commands"], 0)
         packed = join_procedures([3074, 1026], 4, 3, 0, 0, 4, [0, 2], masks)
-        self.assertEqual(int(packed[:8], 16) >> 28, 15)
-        self.assertEqual(int(packed[8:], 16) >> 28, 10)
-        self.assertEqual((int(packed[8:], 16) >> 26) & 3, 2)
-        self.assertEqual(procedure_states(packed, 8), "AA")
-        for broken in (masks[:-1], [3, 21, 1, 9], [3, 5, 1, -1]):
+        self.assertEqual(int(packed[:9], 16) >> 28, 31)
+        self.assertEqual(int(packed[9:], 16) >> 28, 10)
+        self.assertEqual((int(packed[9:], 16) >> 26) & 3, 2)
+        self.assertEqual(procedure_states(packed, 9), "AA")
+        for broken in (masks[:-1], [3, 21, 1, 9, 1], [3, 5, 1, -1, 1], [3, 5, 1, 9, 16]):
             with self.assertRaises(ValueError):
                 join_procedures([3074, 1026], 4, 3, 0, 0, 4, [0, 2], broken)
         with self.assertRaises(ValueError):
             join_procedures([3074, 2], 4, 3, 0, 0, 0, [0, 0], masks)
         with self.assertRaises(ValueError):
-            procedure_states(packed[:-1], 8)
+            procedure_states(packed[:-1], 9)
         from native_verification import route_observations
+        ending = "game-toro-ending"
+        self.assertEqual(results[ending]["programs"], ["post-profile-tests.exe"])
+        self.assertEqual(results[ending]["scripts"], ["test_toro_ending.py"])
+        self.assertEqual(results[ending]["observations"]["route_profile"], 38)
+        previous = {name: result for name, result in results.items() if name != ending}
+        self.assertEqual(len(list(route_observations(previous, "toro", endings=False))), 12)
+        with self.assertRaises(ValueError):
+            route_map(previous, logs, "Toro", 0, 4, 3)
+        with self.assertRaises(ValueError):
+            route_map(results, {**logs, ending: logs["game-toro-rumors"]}, "Toro", 0, 4, 3)
         rumor = "game-toro-rumors"
         older = {name: result for name, result in results.items()
                  if result["observations"]["route_profile"] < 36}
@@ -1872,7 +1882,8 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
         self.assertEqual(measurements("game-seam-calendar", playback(0, 0))["credits"], 1)
         for actor, key in enumerate(("toro", "robo", "usagi", "inu", "kaeru")):
             name = f"game-{key}-ending"
-            log = "\n".join(playback(actor, i) for i in range(3))
+            trace = f"Ending commands actor {actor} 9 10 11 12"
+            log = "\n".join([*(playback(actor, i) for i in range(3)), trace])
             if not actor:
                 followups = [
                     "Linked normal ending completed and cold Continue returned to the empty room",
@@ -1913,6 +1924,12 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                 self.assertEqual(measurements(name, log)["new_stays"], 2)
             result = measurements(name, log)
             self.assertEqual(result["credits"], 3)
+            self.assertEqual([result[k+"_dispatches"] for k in ("ordinary", "extension", "eve", "last")],
+                             [9, 10, 11, 12])
+            for bad in ("", trace[:-3], trace+" 1", trace.replace(" 11 ", " 0 "),
+                        trace.replace(f"actor {actor}", "actor 5"), trace+"\n"+trace):
+                with self.assertRaises(ValueError):
+                    measurements(name, log.replace(trace, bad))
             self.assertEqual((result["menu_restrictions"], result["extension_menu_kept"]), (2, 1))
             for before, after in (("stage 0 old 1 new 0", "stage 1 old 1 new 0"),
                                   ("stage 0 old 1 new 0", "stage 0 old 1 new 1"),

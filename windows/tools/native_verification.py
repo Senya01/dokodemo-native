@@ -148,6 +148,7 @@ ROUTE_PROFILES = (
      ("travel-periods", 29), ("home-offers", 35)),
     (("lesson-categories", 32), ("reading-confirmation", 33), ("vocabulary-capacity", 34)),
     (("invitation-answers", 30), ("sleep-replies", 31), ("rumors", 36)),
+    (("ending", 38),),
 )
 
 
@@ -156,7 +157,10 @@ def route_tests(actor):
         for suffix, profile in routes:
             programs = ["room-talk-state-tests.exe"]
             script = "test_room_text.py"
-            if suffix in ("home-offers", "rumors"):
+            if suffix == "ending":
+                programs = ["post-profile-tests.exe"]
+                script = "test_toro_ending.py"
+            elif suffix in ("home-offers", "rumors"):
                 programs.insert(0, "post-profile-tests.exe")
                 if actor == "toro":
                     programs.append("room-contact-tests.exe")
@@ -164,10 +168,10 @@ def route_tests(actor):
             yield group, f"game-{actor}-{suffix}", profile, programs, script
 
 
-def route_observations(tests, actor, *, decisions=True):
+def route_observations(tests, actor, *, decisions=True, endings=True):
     for group, name, profile, programs, script in route_tests(actor):
-        # The previous eight-digit map predates profiles 36 and above.
-        if profile >= 36 and not decisions:
+        # Archived eight-digit maps include four route groups at most.
+        if (profile >= 36 and not decisions) or (profile >= 38 and not endings):
             continue
         t = tests.get(name, {})
         require(t.get("state") == "passed" and t.get("programs") == programs and t.get("scripts") == [script],
@@ -183,9 +187,12 @@ def program_summary(tests, maps):
 
     require(isinstance(maps, dict) and set(maps) == set(ACTORS), "Expected all companion programs")
     scripts = read_script_index(ROOT)
-    # Seven digits for the original map, eight with visits and trips.
-    # New records also carry one string of conditional outcomes per procedure.
-    digits = 8 if any("route_profile" in t.get("observations", {}) for t in tests.values()) else 7
+    # Seven digits for the original map, eight with visits and trips and
+    # a ninth for the routes starting with the ending scenes.
+    profiles = [t["observations"]["route_profile"] for t in tests.values()
+                if "route_profile" in t.get("observations", {})]
+    endings = 38 in profiles
+    digits = 9 if endings else 8 if profiles else 7
 
     def counters(name, script):
         record = tests.get(name, {})
@@ -198,7 +205,8 @@ def program_summary(tests, maps):
     has_decisions = any(key.endswith("_conditionals") for key in index)
     has_switches = any(key.endswith("_switches") for key in index)
     require(not has_switches or has_decisions, "Missing branch counts in switch record")
-    require(not has_decisions or digits == 8, "Missing route profiles in conditional map")
+    require(not has_decisions or digits >= 8, "Missing route profiles in conditional map")
+    require(not endings or has_switches, "Missing switch counts in the ending map")
     # Only current records include the five ordered partner masks. Earlier
     # decision maps carry no partner counts in the shared room transcript.
     room = tests.get("game-room-talk-state", {}).get("observations", {})
@@ -239,7 +247,8 @@ def program_summary(tests, maps):
             size, count = word & 1023, (word >> 12) & 1023
             present, topic = bool(word & 1024), bool(word & 2048)
             origin, event = (word >> 22) & 15, (word >> 26) & 3
-            routes = (word >> 28) & 15
+            routes = word >> 28
+            require(routes < 1 << len(ROUTE_PROFILES), f"Unknown route bits for {actor}")
             if has_decisions:
                 pattern = patterns[start//digits]
                 require(isinstance(pattern, str) and re.fullmatch("[0-3]*", pattern),
@@ -301,10 +310,14 @@ def program_summary(tests, maps):
         if digits >= 8:
             combined = [0] * len(ROUTE_PROFILES)
             added = [0] * len(ROUTE_PROFILES)
-            for n, label, profile, obs in route_observations(tests, name, decisions=has_decisions):
+            for n, label, profile, obs in route_observations(tests, name, decisions=has_decisions, endings=endings):
                 hits, gain = obs.get("route_commands"), obs.get("additional_commands")
                 require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
+                if profile == 38:
+                    counts = [obs.get(key+"_dispatches") for key in ("ordinary", "extension", "eve", "last")]
+                    require(all(type(total) is int and total > 0 for total in counts)
+                            and hits <= sum(counts), f"Invalid ending totals for {actor}")
                 combined[n] += hits
                 added[n] += gain
             if partners:

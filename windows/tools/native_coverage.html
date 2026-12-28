@@ -314,6 +314,7 @@ dialog #close {display:block}
     <button data-scope="trips" aria-pressed="false" hidden>Trips</button>
     <button data-scope="lessons" aria-pressed="false" hidden>Lessons</button>
     <button data-scope="replies" aria-pressed="false" hidden>Invitations, sleep and rumors</button>
+    <button data-scope="endings" aria-pressed="false" hidden>Endings</button>
   </div>
   <div id="procedure-grid"></div>
   <div class="question-actions">
@@ -703,8 +704,8 @@ dialog #close {display:block}
     const count=(a,b)=>ratio(number(a),number(b));
     const grid=$("#procedure-grid"), gap=$("#procedure-gap");
     const controls=document.querySelectorAll("#scope-buttons button");
-    const reports=["Sweep","Revisit","Conditions","Calendar","Guests and card partners","Trips","Lessons","Invitations, sleep and rumors"];
-    const activity={guests:16,trips:32,lessons:64,replies:128};
+    const reports=["Sweep","Revisit","Conditions","Calendar","Guests and card partners","Trips","Lessons","Invitations, sleep and rumors","Endings"];
+    const activity={guests:16,trips:32,lessons:64,replies:128,endings:256};
     const situations=["","Returned on first visits","Returned only after lessons and a card",
       "Returned or declined on first visits"];
     const trained=$("#procedure-trained");
@@ -714,7 +715,9 @@ dialog #close {display:block}
       for(let pos=0;pos<packed.length;pos+=digits) {
         const word=parseInt(packed.slice(pos,pos+digits),16);
         const size=word&1023, hit=(word>>12)&1023, loaded=!!(word&1024);
-        list.push({size,hit,loaded,topic:!!(word&2048),ordinal:list.length+1,source:((word>>>22)&15)|((word>>>28)<<4),
+        // The fifth route bit sits above the 32-bit range of JavaScript bitwise operators.
+        const routes=Math.floor(word / 2**28);
+        list.push({size,hit,loaded,topic:!!(word&2048),ordinal:list.length+1,source:((word>>>22)&15)|(routes<<4),
           decisions:data.decisions?.[list.length]||"",
           switches:data.switches?.[list.length]?.split(".").filter(Boolean)||[],
           calendar:(word>>>26)&3,

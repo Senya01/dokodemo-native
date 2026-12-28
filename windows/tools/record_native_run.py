@@ -1934,8 +1934,8 @@ def ending_measurements(name, output):
         require(len(views) == 3 and views[0] ==
                 "Sender camera actor 0 sender -1 changed 0 held 0 restored 0 menu 0 contacts 0 manual 0 saves 0",
                 "The first resident must keep the original camera")
-        for actor, view in enumerate(views[1:]):
-            marks = re.fullmatch(rf"Sender camera actor {actor} sender 0 changed (\d+) held (\d+) "
+        for replacement, view in enumerate(views[1:]):
+            marks = re.fullmatch(rf"Sender camera actor {replacement} sender 0 changed (\d+) held (\d+) "
                                  r"restored 0 menu 0 contacts 1 manual 5 saves 0", view)
             require(marks and all(4800 < int(n) <= 480 * 272 for n in marks.groups()),
                     "Missing a visible camera toggle, held view or clean return")
@@ -1944,6 +1944,13 @@ def ending_measurements(name, output):
         replacements.update(camera_profiles=len(views), follow_views=2, camera_returns=2)
     else:
         replacements = {}
+    if cards:
+        samples = [s for s in output.splitlines() if s.startswith("Ending commands")]
+        match = re.fullmatch(rf"Ending commands actor {actor}" + r" ([1-9]\d*)"*4,
+                             samples[0] if len(samples) == 1 else "")
+        require(match, f"Missing distinct ending scenes in {name}")
+        for key, value in zip(("ordinary", "extension", "eve", "last"), match.groups(), strict=True):
+            replacements[key + "_dispatches"] = int(value)
     return {**replacements, "menu_restrictions": sum(s.startswith("Departure menu write ") for s in actual),
             "extension_menu_kept": cards, "departures": modes, "credits": modes, "music_starts": modes,
             "closing_fades": modes, "fade_lead": 40,
@@ -3670,7 +3677,7 @@ def join_procedures(layout, size, primary, later, conditions, calendar, callback
     """Combine visit flags in source order. Count each dispatched instruction once."""
     require(not routes or len(routes) == len(ROUTE_PROFILES), "Incomplete route groups")
     routes = list(routes)
-    digits = 8 if routes else 7
+    digits = 9 if routes else 7
     cells = []
     for group, callback in zip(layout, callbacks, strict=True):
         width = group & 1023
@@ -3702,8 +3709,8 @@ def join_procedures(layout, size, primary, later, conditions, calendar, callback
     require(not size and not primary and not later and not conditions and not calendar and not any(routes),
             "Different script and trace lengths")
     if decisions is not None:
-        require(digits == 8, "Missing routes in decision map")
-        bundle = {"procedures": "".join(f"{cell:08x}" for cell in cells),
+        require(routes, "Missing routes in decision map")
+        bundle = {"procedures": "".join(f"{cell:0{digits}x}" for cell in cells),
                   "decisions": decisions.procedures(layout)}
         if decisions.switches is not None:
             bundle["switches"] = decisions.switches.procedures(layout)

@@ -2105,3 +2105,9 @@ Four room entries check the hour and minute in the second choice and consume bot
 ## Robo follows the clock for five room events
 
 The room clock changes the tense of the fireworks question after 20:59. Other conversations refer to sports day, the marathon or plans three to six hours away. The checks include all five star directions and both replies to the sighting. The second time choice shows the hour and minute from the room. All 2,448 visits with 4,704 answers reach the room again. The fixture uses one minute value for each hour, cycling through 0, 7 and 59.
+
+## The five ending paths on the procedure map
+
+Select **Endings** under Companion programs. Each selected square belongs to a procedure the room actually entered in an ending test. For each of the five residents, the observer attaches to four loaded rooms. They cover normal departure, the choice to stay longer, the next to last day of the extension and the extended departure. It stops following that room on replacement. The test checks the final saves, credits and closing transitions before reporting. The filter excludes the independent restart after the extension and the subsequent adoption.
+
+The reader matches each dispatch, comparison and switch selection to that resident's script from the local disc. The four counts describe execution including loops. The map counts each command position once, even if a different check already visited it. These cases use controlled dates and branch fixtures. The 24-day tests that earn an extension through lessons give separate evidence.

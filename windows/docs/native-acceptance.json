@@ -367,7 +367,7 @@
             "room-ksc",
             "room-ksc-all"
           ],
-          "expect": "Recount the five original KSC files. Verify reference boundaries, per-actor opcode and built-in counts, and the exact positions of all 743 GAME calls across 66 selectors.",
+          "expect": "Recount the five original KSC files. Verify reference boundaries, per-actor opcode and built-in counts, and the exact positions of all 743 GAME calls across 66 selectors. Compare dispatched commands from the ordinary ending, extension, penultimate extension day and last day with each companion's program.",
           "tests": [
             "game-actor-script-index"
           ],

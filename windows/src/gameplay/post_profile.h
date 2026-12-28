@@ -22,6 +22,7 @@ class RngNativeOwner;
 namespace dokodemo::gameplay {
 struct AcceptedProfile;
 struct RetailUtilityContents;
+struct RoomScriptVisits;
 class TitleRenderer;
 
 struct MemoReadingEditSnapshot {
@@ -102,6 +103,8 @@ class PostProfile {
               const std::array<std::uint32_t,7>& calendar, std::string& error);
     void BindMeetingOpener(OpenRoomMeeting open);
     void BindScriptModuleReader(std::function<bool(const std::string&,std::vector<std::uint8_t>&)> reader);
+    // Opt in after Load. The trace ends with this room, including on replacement after credits.
+    std::shared_ptr<const RoomScriptVisits> TraceCurrentScript(unsigned actor);
     bool return_to_title_requested() const;
     bool music_requested() const;
     bool home_music_owner() const;
