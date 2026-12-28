@@ -520,14 +520,14 @@ class JournalTests(unittest.TestCase):
         for bad in (".1RX.", ".1RX..X", ".1RR..", "X1RX.."):
             with self.assertRaises(ValueError):
                 cue_key_counts(plan, {"base": bad})
-        pattern = "6"*301+"777XX"+"S"*21+"U"*9
+        pattern = "6"*322+"777XX"+"U"*9
         data = pack_cues("plan", 0, pattern, CUE_SOURCE)
         self.assertEqual(cue_cells(data, 0, "plan"), pattern)
         for value in (7, 1 << 48, -1, True):
             with self.assertRaises(ValueError):
                 cue_cells(dict(data, cue_grid_plan_0_0=value), 0, "plan")
         with self.assertRaises(ValueError):
-            cue_sources("Sound plan 0 mounted=195 other=12 unnamed=3 states="+pattern)
+            cue_sources("Sound plan 0 mounted=207 other=0 unnamed=3 states="+pattern)
 
     def test_motion_sound_exercises_keep_the_guest_walk_separate(self):
         from native_verification import CUE_BANKS, cue_roles, cue_cells
@@ -539,7 +539,7 @@ class JournalTests(unittest.TestCase):
                 lines.append(f"Command cues {role} {actor} events=2 last=0 off_grid=0 blend=1 restarts=0 states={states}")
         valid = "\n".join(lines)
         result = cue_commands(valid)
-        self.assertEqual(cue_cells(result, 5, "approach"), "R"+"."*24)
+        self.assertEqual(cue_cells(result, 5, "approach"), "R"+"."*30)
         for old, new in (("approach", "base"), ("gait 1", "gait 0"), ("XX", "X."), ("events=2", "events=1"),
                          ("last=0", "last=3"), ("R.", "R"), (lines[-1], ""), ("R.", "1.")):
             with self.subTest(field=old), self.assertRaises(ValueError):
@@ -2502,8 +2502,8 @@ Motion absent 4 audible 1 bgm_queues 1"""
         name = "game-effect-voices"
         log = """Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1
 Effect motion 4/5 banks 5 volume 80 ticks 2560 1920 1280 1600 1920
-Effect cue timeline 1769 past_end 4 sha256 6dfea18fa8f5d37c573362baa6403101b66bf13d0fdb5521e19148e7599e8488
-Effect DAK commands 1769 keys 200 dry_variants 535 absent 4 scaled 2675 stereo 24648120
+Effect cue timeline 1860 past_end 4 sha256 a72e45cc8039e451606f0c99e34e8c90d3004229c58c95d883bfbea7e140be03
+Effect DAK commands 1860 keys 204 dry_variants 552 absent 4 scaled 2760 stereo 25113340
 Effect bank 0 dry 57 samples 766444 absent 1
 Effect bank 1 dry 44 samples 595224 absent 1
 Effect bank 2 dry 48 samples 594524 absent 0
@@ -2512,7 +2512,7 @@ Effect bank 4 dry 51 samples 649012 absent 0
 Effect bank 5 dry 36 samples 472740 absent 1
 Effect reference banks 6 dry 283 stereo 283 frames 3716288 gain 93
 Effect motion 4/5 completed 5 frames 159880
-Effect catalogue extra 69 frames 907424 zero_gain 27 zero_frames 268884
+Effect catalogue extra 65 frames 881468 zero_gain 27 zero_frames 268884
 Effect CComCap sequence 1 second 3925 stops 70075 73162 frames 76249 ended 5 muted 1
 Effect CComCap sequence 3 second 0 stops 16660 33320 frames 33320 ended 5 muted 1
 Effect standalone D1 keys 14 requests 140 parallel 9 new_frames 0
@@ -2528,12 +2528,12 @@ Actor playback started=4 missing=1 overlaps=2 peak=3 reused=1 frames=1000"""
         self.assertEqual((result["stereo_frames"], result["absent_keys"], result["se_settings"]),
                          (186970660, 4, 5))
         self.assertEqual((result["dak_keys"], result["dak_dry_variants"], result["dak_stereo_frames"]),
-                         (200, 535, 24648120))
+                         (204, 552, 25113340))
         self.assertEqual((result["reference_banks"], result["reference_clips"], result["reference_frames"],
                           result["reference_gain"]), (6, 283, 3716288, 93))
         self.assertEqual((result["motion_45_completions"], result["motion_45_frames"]), (5, 159880))
         self.assertEqual((result["catalogue_extra"], result["zero_gain_notes"], result["zero_gain_frames"]),
-                         (69, 27, 268884))
+                         (65, 27, 268884))
         self.assertEqual((result["stop_keys"], result["stop_calls"], result["parallel_voices"],
                           result["stop_frames"]), (14, 140, 9, 0))
         self.assertEqual((result["cap_sequences"], result["cap_completed"], result["cap_muted"],
@@ -2548,12 +2548,12 @@ Actor playback started=4 missing=1 overlaps=2 peak=3 reused=1 frames=1000"""
                               ("dry 36 samples 472740", "dry 23 samples 382916"),
                               ("reference banks 6", "reference banks 5"), ("dry 283", "dry 282"),
                               ("stereo 283", "stereo 282"), ("3716288", "3716287"), ("gain 93", "gain 92"),
-                              ("commands 1769", "commands 1749"), ("dry_variants 535", "dry_variants 527"),
-                              ("scaled 2675", "scaled 2674"), ("24648120", "24648119"),
-                              ("sha256 6dfe", "sha256 6dfd"), ("past_end 4", "past_end 3"),
+                              ("commands 1860", "commands 1769"), ("dry_variants 552", "dry_variants 535"),
+                              ("scaled 2760", "scaled 2759"), ("25113340", "25113339"),
+                              ("sha256 a72e", "sha256 a72d"), ("past_end 4", "past_end 3"),
                               ("volume 80", "volume 100"), ("1280 1600", "1600 1280"),
                               ("completed 5", "completed 4"), ("159880", "159879"),
-                              ("extra 69", "extra 71"), ("zero_gain 27", "zero_gain 26"),
+                              ("extra 65", "extra 69"), ("zero_gain 27", "zero_gain 26"),
                               ("zero_frames 268884", "zero_frames 0"),
                               ("second 3925", "second 0"), ("70075 73162", "70075 70075"),
                               ("frames 76249", "frames 73162"), ("16660 33320", "16660 16660"),
@@ -2585,6 +2585,8 @@ Actor playback started=4 missing=1 overlaps=2 peak=3 reused=1 frames=1000"""
                  22: [0x8020, 0, 0x8010, 7, 0, 0x8021, 0x8000],
                  23: [0x8043, 0x8001, 22, 0x8000], 24: [0x8001, 21], 25: [0x8001, 25]}
         self.assertEqual("".join(normal_release(table, i) for i in range(20, 25)), "DDRDT")
+        table[26] = [0x8030, 0, 1, 0x8020, 0, 0x8021, 0x8000]
+        self.assertEqual(normal_release(table, 26), "G")
         with self.assertRaises(ValueError):
             normal_release(table, 25)
 
@@ -2655,14 +2657,14 @@ Motion bank 2 commands 89,90,263,264 isolated 1062,1063,1263
 Motion bank 3 commands 89,90,263,264 isolated 1062,1063,1263
 Motion bank 4 commands 89,90,263,264,902,903,1023,1024 isolated 1062,1063,1203,1205,1263
 Motion bank 5 commands 255,257,258 isolated 1264,1266,1267
-Motion cue timeline 1769 past_end 4 sha256 6dfea18fa8f5d37c573362baa6403101b66bf13d0fdb5521e19148e7599e8488
-Motion inventory clips=1011 commands=4351 direct=35 effects=24 files=1083 keys=25 textures=119"""
+Motion cue timeline 1860 past_end 4 sha256 a72e45cc8039e451606f0c99e34e8c90d3004229c58c95d883bfbea7e140be03
+Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=25 textures=119"""
         from record_native_run import motion_source_measurements as read
         result = read(log)
         self.assertEqual((result["direct"], result["effects"], result["keys"]), (35, 24, 25))
         for before, after in (("bank 0", "bank 1"), ("255,257,258", "255,258,257"), ("1203", "1202"),
                               ("89,90", "89,1062"), ("bank 5", "bank 4"), ("25 textures", "24 textures"),
-                              ("textures=119", "textures=118"), ("sha256 6dfe", "sha256 6df0"),
+                              ("textures=119", "textures=118"), ("sha256 a72e", "sha256 a72f"),
                               ("past_end 4", "past_end 5"), (log, log+"\n"+log)):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 read(log.replace(before, after, 1))

@@ -2443,3 +2443,7 @@ Read the original 64-word selector windows and all 7,764 command records. Check 
 ## Volume checks for the additional actor motions
 
 The 61 additional motions have 91 sound positions. Reference data now identifies 204 distinct requests, including four with no sample. The 200 available sounds give 552 note and volume combinations at five settings, covering 25,113,340 stereo frames. The remaining 65 sounds in the catalogue have their own completion checks. The null queue test submits the timed events in actor order and keeps missing requests separate from starts.
+
+## Full command and sound measurements
+
+Require all 7,747 admitted commands to release the caller, count the 17 refusals separately, and check their exact positions against the original plan. Include every source entry in the activity comparison. The sound reader verifies the six new timelines and continues to read the earlier partial-bank report. In the complete package, direct actor requests reach all 1,860 sound positions inside an animation. Four positions are past the end and nine are on files with no ASC label. Controlled command playback and ordinary encounters have different scopes.

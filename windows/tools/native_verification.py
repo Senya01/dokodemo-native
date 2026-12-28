@@ -529,8 +529,9 @@ def program_summary(tests, maps):
 # ASC numbers are one-based. Store 16 positions per 48-bit word so that
 # the browser can read a journal without rounding a long command mask.
 ASC_ENTRIES = 1294
-ASC_ALPHABET = ".ELNDRT"
-ASC_EXECUTION = ".DRT"
+ASC_ALPHABET = ".ELNDRTG"
+ASC_EXECUTION = ".DRTG"
+ASC_PLAN = "8a28673820d34158dde7e10dfac9f77951d4f245ccc525859083f8dda2939095"
 
 
 def actor_cells(data, actor, observed):
@@ -564,25 +565,41 @@ def actor_command_summary(tests):
     for data in (source, actual):
         require({k for k in data if k.startswith("asc_grid_")} == expected, "Unexpected ASC command extent")
     groups = []
+    plans = []
+    complete = source.get("commands") == 6*ASC_ENTRIES
     for actor in range(6):
         plan = actor_cells(source, actor, False)
+        plans.append(plan)
         result = actor_cells(actual, actor, True)
-        selectors = 13 if actor < 5 else 12
-        require(plan.startswith("L"*selectors) and plan.count("L") == selectors and
-                result[:19] == "."*19, "Invalid logical actor selectors")
+        selectors = 0
+        if complete:
+            guards = [261, 262] if actor == 5 else [256, 259, 260]
+            require(set(plan) <= set("NDRTG") and
+                    [i for i, code in enumerate(plan, 1) if code == "G"] == guards,
+                    "Unexpected incomplete bank or empty repeat")
+        else:  # Older reports measured just the routed subset and logical selectors.
+            selectors = 13 if actor < 5 else 12
+            require(plan.startswith("L"*selectors) and plan.count("L") == selectors and
+                    result[:19] == "."*19 and "G" not in plan, "Invalid logical actor selectors")
+            require(all((mark != ".") == (actor == 5) for mark in result[252:260]),
+                    "Wrong recipient for visiting actor commands")
         require(result == plan.translate(str.maketrans("ELN", "..D")),
                 f"Command admission or release differs for actor {actor}")
-        require(all((mark != ".") == (actor == 5) for mark in result[252:260]),
-                "Wrong recipient for visiting actor commands")
         counts = Counter(plan)
         ticks, longest = (actual.get(f"asc_{k}_{actor}") for k in ("updates", "longest"))
-        requests = ASC_ENTRIES-result.count(".")
+        requests = ASC_ENTRIES-result.count(".")-result.count("G")
         require(type(ticks) is int and type(longest) is int and 0 < longest <= 20000 and
                 longest+requests-1 <= ticks <= longest*requests, "Invalid ASC update counts")
         groups.append(dict(requests=requests, selectors=selectors, updates=ticks, longest=longest,
                            returns=counts["D"], transfers=counts["T"], loops=counts["R"],
                            empty=counts["N"], unmounted=counts["."], unused=counts["E"]))
-    require(sum(x["requests"]+x["selectors"] for x in groups) == source.get("commands"),
+        if complete:
+            groups[-1]["guarded"] = counts["G"]
+    if complete:
+        require(hashlib.sha256("".join(plans).encode("ascii")).hexdigest() == ASC_PLAN,
+                "Command positions differ from the original ASQ records")
+        require(actual.get("guarded") == sum(row["guarded"] for row in groups), "Missing command refusals")
+    require(sum(x["requests"]+x["selectors"]+x.get("guarded", 0) for x in groups) == source.get("commands"),
             "Shipping ASC entries do not match the source inventory")
     for k in ("loops", "transfers", "requests"):
         require(sum(x[k] for x in groups) == actual.get("commands" if k == "requests" else k),
@@ -595,7 +612,7 @@ def actor_command_summary(tests):
         if jobs and jobs["state"] == "passed":
             measured = jobs["observations"]
             require(measured.get("original_commands") == ASC_ENTRIES and
-                    measured.get("matched_commands") == row["requests"] + row["selectors"],
+                    measured.get("matched_commands") == row["requests"] + row["selectors"] + row.get("guarded", 0),
                     f"Activity and motion bank disagree for {name}")
     return groups
 
@@ -604,12 +621,16 @@ def actor_command_summary(tests):
 # order. Entries after the clip duration still occupy a source position.
 # Mounted clips, other ASC names, unnamed files, types 6/7, past end,
 # sound positions on the last two groups of unmounted files.
-CUE_BANKS = ((195, 12, 3, 301, 3, 2, 21, 9), (197, 11, 2, 308, 3, 0, 8, 0),
+CUE_BANKS_V1 = ((195, 12, 3, 301, 3, 2, 21, 9), (197, 11, 2, 308, 3, 0, 8, 0),
              (194, 10, 2, 348, 3, 0, 20, 0), (189, 12, 2, 350, 4, 0, 23, 0),
              (221, 9, 1, 417, 7, 2, 13, 0), (15, 7, 1, 25, 0, 0, 6, 0))
+CUE_BANKS = ((207, 0, 3, 322, 3, 2, 0, 9), (208, 0, 2, 316, 3, 0, 0, 0),
+             (204, 0, 2, 368, 3, 0, 0, 0), (201, 0, 2, 373, 4, 0, 0, 0),
+             (230, 0, 1, 430, 7, 2, 0, 0), (22, 0, 1, 31, 0, 0, 0, 0))
 CUE_SOURCE = "67XSU"
 CUE_HITS = ".1RX"
-CUE_PLAN = "6111b1787ddf194a278db7809cf184411dd923c962546974dcaf2b3e87b5ea03"
+CUE_PLAN = "98e99e3398ba0401aecccb47a730accea2ecf952b29f53f819554fbca7b028d8"
+CUE_PLAN_V1 = "6111b1787ddf194a278db7809cf184411dd923c962546974dcaf2b3e87b5ea03"
 
 
 def cue_roles(actor):
@@ -617,7 +638,8 @@ def cue_roles(actor):
 
 
 def cue_cells(data, actor, role):
-    bank = CUE_BANKS[actor]
+    # The first measured release had 4,351 records and 4,274 requests.
+    bank = (CUE_BANKS_V1 if data.get("commands") in (4351, 4274) else CUE_BANKS)[actor]
     width = sum(bank[3:] if role == "plan" else bank[3:6])
     alphabet = CUE_SOURCE if role == "plan" else CUE_HITS
     states = []
@@ -632,16 +654,16 @@ def cue_cells(data, actor, role):
     return "".join(states)
 
 
-def cue_plan_line(actor, states):
-    mounted, other, unnamed, *counts = CUE_BANKS[actor]
+def cue_plan_line(actor, states, banks=CUE_BANKS):
+    mounted, other, unnamed, *counts = banks[actor]
     require(tuple(states.count(k) for k in CUE_SOURCE) == tuple(counts) and
             len(states) == sum(counts) and states.endswith("S"*counts[3]+"U"*counts[4]),
             "Motion sound population differs from the original bank")
     return f"Sound plan {actor} mounted={mounted} other={other} unnamed={unnamed} states={states}"
 
 
-def cue_plan_digest(lines):
-    require(hashlib.sha256("\n".join(lines).encode("ascii")).hexdigest() == CUE_PLAN,
+def cue_plan_digest(lines, signature=CUE_PLAN):
+    require(hashlib.sha256("\n".join(lines).encode("ascii")).hexdigest() == signature,
             "Motion sound order differs from the six source banks")
 
 
@@ -675,15 +697,19 @@ def cue_summary(tests):
         require(row["programs"] == ([program] if program else []) and
                 row["scripts"] == ([] if program else ["test_room_motion_source.py"]), "Wrong sound test runner")
     source, actual, audio, poses = (row["observations"] for row in rows)
+    historical = source.get("commands") == 4351
+    banks = CUE_BANKS_V1 if historical else CUE_BANKS
+    require((source.get("commands"), actual.get("commands")) ==
+            ((4351, 4274) if historical else (7764, 7747)), "Wrong motion sound bank generation")
     for row, expected in ((source, True), (actual, False)):
-        keys = {f"cue_grid_{role}_{actor}_{i//16}" for actor, bank in enumerate(CUE_BANKS)
+        keys = {f"cue_grid_{role}_{actor}_{i//16}" for actor, bank in enumerate(banks)
                 for role in (("plan",) if expected else cue_roles(actor))
                 for i in range(0, sum(bank[3:] if expected else bank[3:6]), 16)}
         require({k for k in row if k.startswith("cue_grid_")} == keys, "Wrong motion sound grid extent")
     groups, lines = [], []
-    for actor, bank in enumerate(CUE_BANKS):
+    for actor, bank in enumerate(banks):
         plan = cue_cells(source, actor, "plan")
-        lines.append(cue_plan_line(actor, plan))
+        lines.append(cue_plan_line(actor, plan, banks))
         hits = {role: cue_cells(actual, actor, role) for role in cue_roles(actor)}
         marks, repeated = cue_key_counts(plan, hits)
         events = 0
@@ -696,9 +722,9 @@ def cue_summary(tests):
                            base=marks.count("B"), gait=marks.count("G"), tail=marks.count("T"),
                            approach=marks.count("A"), repeated=repeated, events=events,
                            other=bank[6], unnamed=bank[7], missed=marks.count("6")+marks.count("7")))
-    cue_plan_digest(lines)
-    require(source.get("files") == sum(sum(bank[:3]) for bank in CUE_BANKS) and
-            source.get("clips") == sum(bank[0] for bank in CUE_BANKS) and
+    cue_plan_digest(lines, CUE_PLAN_V1 if historical else CUE_PLAN)
+    require(source.get("files") == sum(sum(bank[:3]) for bank in banks) and
+            source.get("clips") == sum(bank[0] for bank in banks) and
             source.get("dak_commands") == sum(row["playable"] for row in groups) and
             source.get("dak_past_end") == sum(row["late"] for row in groups), "Motion inventory mismatch")
     keys = ["cue_runs", "cue_updates", "cue_events", *(f"cue_hash_{i}" for i in range(8))]
