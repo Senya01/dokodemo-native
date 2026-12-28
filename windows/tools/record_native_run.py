@@ -3767,6 +3767,22 @@ def measurements(name, output):
                   "banks", "draws", "pairs", "steady", "fades", "arrivals", "loops")
         obs.update(("timed_"+field, int(value)) for field, value in
                    zip(fields, overlap.groups()+transitions.groups(), strict=True))
+        # The menu and conversation start in different room sessions. Do not mix
+        # the two music queues, even when both runs happen to pick the same bank.
+        controls = [line for line in output.splitlines() if line.startswith(
+            ("Rearm ", "Music rotation ", "Invitation "))]
+        require(len(controls) == 6 and controls[1] == rows[3] and
+                re.fullmatch(r"Rearm state invitation 0 ticks \d+ running 0 argument \d+ current "
+                             + banks[2] + r" activity \d+", controls[0]),
+                "Missing free menu at the music deadline")
+        require(re.fullmatch(r"Invitation Audio arrival banks 10 2 10 starts 3 music_queues 9 "
+                             r"editor_voices [1-9]\d* room_voices [1-9]\d* silent_keys 0", controls[2]) and
+                controls[3] == "Invitation " + rows[2] and
+                controls[4] == "Rearm state invitation 1 ticks 1 running 1 argument 6 current 9 activity 344" and
+                controls[5] == "Invitation held controls 6 music 9 menu 0 preload 0",
+                "Missing independent invitation at the music deadline")
+        obs.update(timed_menu_switch=1, timed_invitation_hold=1, timed_invitation_bank=9,
+                   timed_invitation_argument=6, timed_invitation_activity=344)
         routes = [line for line in output.splitlines() if line.startswith("Room rotation ")]
         require(len(routes) == obs["timed_draws"] == 84, "Missing timer draw")
         for line, expected in zip(routes, rotation_routes(), strict=True):

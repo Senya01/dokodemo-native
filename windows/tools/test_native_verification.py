@@ -2499,7 +2499,12 @@ Timed overlap effects 283 frames 3716288 character 84 frames 5687136 completed 3
 Timed music banks 19 draws 84 pairs 73 steady 123016753 fades 6550992 arrivals 124671556 loops 84
 Audio arrival banks 13 2 13 starts 3 music_queues 9 editor_voices 35 room_voices 49 silent_keys 0
 Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
-Music rotation banks 13 14 13 waits 600 180 600 outgoing 53 incoming 27 frames 77988 queues 11"""
+Rearm state invitation 0 ticks 4 running 0 argument 0 current 14 activity 368
+Music rotation banks 13 14 13 waits 600 180 600 outgoing 53 incoming 27 frames 77988 queues 11
+Invitation Audio arrival banks 10 2 10 starts 3 music_queues 9 editor_voices 35 room_voices 52 silent_keys 0
+Invitation Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
+Rearm state invitation 1 ticks 1 running 1 argument 6 current 9 activity 344
+Invitation held controls 6 music 9 menu 0 preload 0"""
         routes = [f"Room rotation from {a} draw {b} to {c} offset {d} fade {e} restart {f} simultaneous {g}"
                   for a, b, c, d, e, f, g in rotation_routes()]
         self.assertEqual(len(routes), 84)
@@ -2514,6 +2519,21 @@ Music rotation banks 13 14 13 waits 600 180 600 outgoing 53 incoming 27 frames 7
                 measurements(name, log.replace(routes[1], bad))
         self.assertEqual((result["music_choices"], result["next_bank"], result["tail_frames"]), (84, 14, 77988))
         self.assertEqual((result["timed_pairs"], result["timed_completed"]), (73, 367))
+        self.assertEqual((result["timed_menu_switch"], result["timed_invitation_hold"],
+                          result["timed_invitation_bank"]), (1, 1, 9))
+        for old, new in (("current 14", "current 13"), ("running 0", "running 1"),
+                         ("ticks 1 running 1", "ticks 0 running 1"), ("10 2 10", "9 2 9"),
+                         ("current 9", "current 10"), ("argument 6", "argument 0"),
+                         ("activity 344", "activity 341"), ("held controls 6", "held controls 1"),
+                         ("music 9 menu 0", "music 10 menu 0"), ("menu 0", "menu 1"),
+                         ("preload 0", "preload 1"), ("Invitation Audio", "Audio")):
+            with self.subTest(state=old), self.assertRaises(ValueError):
+                measurements(name, log.replace(old, new))
+        for line in log.splitlines():
+            if line.startswith(("Rearm ", "Invitation ")):
+                for bad in ["", line+"\n"+line]:
+                    with self.subTest(line=line, value=bad), self.assertRaises(ValueError):
+                        measurements(name, log.replace(line, bad))
         entry = {"state": "passed", "observations": result}
         self.assertEqual(rotation_summary({name: entry}), result)
         for key in result:

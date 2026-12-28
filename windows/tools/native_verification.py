@@ -1030,6 +1030,8 @@ def rotation_summary(tests, *, current=True):
         "timed_steady": 123016753, "timed_fades": 84*77988, "timed_arrivals": 124671556,
         "timed_effects": 283, "timed_effect_frames": 3716288, "timed_character": 84,
         "timed_character_frames": 84*67704, "timed_completed": 283+84,
+        "timed_menu_switch": 1, "timed_invitation_hold": 1, "timed_invitation_bank": 9,
+        "timed_invitation_argument": 6, "timed_invitation_activity": 344,
     }
     for old, draw, target, offset, _, restart, voices in rotation_routes():
         expected[f"timed_pick_{old}_{draw}"] = target

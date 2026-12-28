@@ -2815,3 +2815,7 @@ Separate a menu request with free controls from the same deadline during an invi
 ## The sample cursor for every room track
 
 Recompute the ten-minute sample cursor from the nineteen loop boundaries. Match each draw in order to the track, outgoing frames, first restart and simultaneous voices. A missing row, a substituted neighbor or a wrong sample offset leaves the run unverified.
+
+## The menu and invitation checks in the run log
+
+Tie the free menu to its current live track. Require the independent invitation to retain the controls, with the same song and no pending replacement. Missing rows, mixed sessions and a swapped menu result invalidate the record.
