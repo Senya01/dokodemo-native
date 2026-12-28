@@ -3151,3 +3151,7 @@ Teach each resident a word at home, then have a visitor offer the same spelling 
 ## Verifying duplicate word lessons
 
 The current run requires three separate outcomes per resident. The reader checks the retry choice, editor and answer counts, word row, teacher and round trip in order. A misplaced line, an unexpected teacher or a repeated success cannot fill a missing outcome. Older reports without these fields retain their original scope.
+
+## Word classes on a familiar outing
+
+Of 383 invitations for open destinations, 142 ask the player to choose between related word classes. The five familiar-trip tests select all 582 rows on these first category screens from separate copies of the pre-invitation state. The 440 class selections check the new dictionary entry, its subtype, travel and return. The 142 Back rows reopen the editor. Cancelling leaves the next word slot free. These counts include the 142 first answers already used by the title-length checks. Later questions take their first answer.

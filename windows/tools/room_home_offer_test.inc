@@ -93,6 +93,13 @@ unsigned CheckTravelLabels(const gameplay::RoomTalkState& talk,unsigned scene) {
     return used;
 }
 
+struct InvitationChoice {
+    unsigned answer,count;
+    int type,detail;
+    unsigned site=0;
+    bool confirmed=false;
+};
+
 struct LearnVisit {
     unsigned answers,editors,row;
     bool arrived;
@@ -102,7 +109,7 @@ struct LearnVisit {
 LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                           const recovered::PackageView& font,recovered::RngNativeOwner& rng,
                           unsigned id,unsigned species,const std::vector<std::string>& replies,
-                          bool may_use_known=false) {
+                          bool may_use_known=false,InvitationChoice* choice=nullptr) {
     CheckArrival speech{arrival_sites[species]};
     OutboundChecks outbound{species};
     unsigned returned=0,editors=0,answers=0,last=0;
@@ -123,8 +130,18 @@ LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
         if(!talk.answer_visible()) answered=false;
         if(talk.answer_interactive() && !answered && !held) {
             unsigned option=!answers && replies.empty()?2:1;
+            const bool selecting=choice && answers==1;
+            if(selecting) {
+                Check(editors==1 && talk.answer_options().size()==choice->count &&
+                      choice->answer<choice->count && !choice->confirmed,"Wrong invitation menu");
+                option=choice->answer+1;
+            }
             if(talk.answer_cursor()+1!=option) keys=0x40;
             else {
+                if(selecting) {
+                    choice->site=last;
+                    choice->confirmed=true;
+                }
                 ++answers;
                 answered=true;
                 keys=0x2000;

@@ -2,7 +2,7 @@
 // eight-character editor and the destination's shorter title limit are
 // independent. 870F reads the first group and defaults to eight.
 struct InvitationRules {
-    unsigned limit;
+    unsigned limit,types;
     bool accepts_existing;
 };
 
@@ -29,7 +29,37 @@ InvitationRules WordRules(const gameplay::RoomVocabulary& dictionary,unsigned fi
     Check(category==1 || category==128,"Unexpected category of the first word");
     const bool type_matches=!types || (category&types);
     const bool name_matches=category!=1 || !gender_mask || (gender&16) || (gender&gender_mask);
-    return {limit,type_matches && name_matches};
+    return {limit,types,type_matches && name_matches};
+}
+
+// The first category prompt in an invitation uses a narrower list than
+// the free lesson. Each list has a Back row after its word classes.
+std::vector<std::pair<int,int>> OfferedClasses(const gameplay::RoomVocabulary& dictionary,
+                                               unsigned types,unsigned secondary) {
+    switch(types) {
+    case 0x0000f: return {{4,6},{1,18},{2,2},{8,4},{8,4}};
+    case 0x00030:
+        // The second condition can preselect part of the answer. Keep
+        // opinion tests on fields 14 and 15 separate from field 8.
+        if(secondary) {
+            const auto terms=dictionary.PredicateGroup(secondary,0);
+            if(terms.size()==3 && terms[0]==8 && terms[1]==6) {
+                if(terms[2]==8) return {{32,26},{16,40}};
+                if(terms[2]==16) return {{32,18},{16,17}};
+                throw std::runtime_error("Unknown action qualifier");
+            }
+        }
+        return {{32,18},{16,33}};
+    case 0x00180: return {{128,2},{256,0}};
+    case 0x00005: return {{1,18},{4,6}};
+    case 0x07382: return {{128,2},{8192,2},{8192,8},{4096,10},{16384,0},{2,2},{512,2}};
+    case 0x04002: return {{16384,0},{2,2}};
+    case 0x40040: return {{64,32},{64,1024}};
+    case 0x06000: return {{8192,2},{8192,8},{16384,0}};
+    default:
+        Check(!(types & (types-1)),"Unknown invitation category filter");
+        return {};
+    }
 }
 
 struct InvitationSave {
@@ -71,9 +101,10 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
             if(!seen.insert(id).second) continue;
             unsigned kind=1;
             while(kind<19 && first[kind+1]<=id) ++kind;
-            unsigned filter=0;
+            unsigned filter=0,secondary=0;
             // Each alternative gets the same pre-selection state and draw.
-            const auto attempt=[&](std::vector<std::string> input,OfferResult expected) {
+            const auto attempt=[&](std::vector<std::string> input,OfferResult expected,
+                                   InvitationChoice* choice=nullptr) {
                 gameplay::RoomTalkState room;
                 gameplay::ColdRoomActor body;
                 initialize(room,body,period,period==2?12:20);
@@ -84,7 +115,7 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                       rng.Snapshot().seed==stream.Snapshot().seed,"Wrong known destination");
                 auto& words=room.vocabulary();
                 ReserveTourWords(room.vocabulary(),unsigned(tour.words.size()));
-                const auto result=PlayInvitation(room,body,font,rng,id,actor,input);
+                const auto result=PlayInvitation(room,body,font,rng,id,actor,input,false,choice);
                 const bool reuse=expected==OfferResult::reuse;
                 const bool cancel=expected==OfferResult::cancel;
                 const bool away=expected==OfferResult::learn || reuse;
@@ -104,8 +135,8 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                     Check(d && d->kind==kind && d->word==row && d->destination==id &&
                           d->written==input.back() && (words.FieldInt(row,11)&4),
                           "Wrong invitation word");
-                    if(!filter) filter=d->primary_filter;
-                    Check(filter==d->primary_filter,"Invitation predicate changed");
+                    if(!filter) { filter=d->primary_filter; secondary=d->secondary_filter; }
+                    Check(filter==d->primary_filter && secondary==d->secondary_filter,"Invitation predicate changed");
                     DriveTravelMenu(room,body,font,rng,period,actor,{});
                 } else {
                     constexpr unsigned farewell[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
@@ -113,11 +144,41 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                           "An invitation that ended at home changed the scene");
                     if(!cancel) Check(!(words.FieldInt(row,11)&4),"Travel flag without a trip");
                 }
-                ++passed;
+                if(!choice) { ++passed; return; }
+                Check(choice->confirmed && choice->site && (cancel || result.arrived),
+                      "The chosen invitation category never reached its outcome");
+                auto copy=words.WithSaveTables(words.DictionarySaveTable(),words.QuestionSaveTable());
+                const auto type=copy.FieldInt(177,7),detail=copy.FieldInt(177,8);
+                Check(copy.FindWritten(first_word)==163 && copy.FieldText(163,2)==first_word &&
+                      !copy.HasField(178,1),"Restoring an outing lesson changed another word");
+                if(cancel) {
+                    Check(result.editors==2 && !copy.HasField(177,1) && copy.ReserveWord()==177,
+                          "Back and cancel kept a word or lost its slot");
+                } else {
+                    Check(result.editors==1 && copy.FindWritten(short_word)==177 &&
+                          copy.FieldText(177,2)==short_word && !(copy.FieldInt(177,11)&4),
+                          "The word is missing or still marked away after restoring the home state");
+                }
+                Check(type==choice->type && detail==choice->detail,
+                      "An invitation restored the wrong category or qualifier");
+                std::cout<<"Lesson route actor "<<actor<<" descriptor "<<id<<" filter "<<filter
+                         <<" extra "<<secondary<<" scene "<<kind<<" mask "<<WordRules(owner.vocabulary(),filter).types
+                         <<" intro "<<choice->site<<" count "<<choice->count<<" pick "<<choice->answer
+                         <<" editors "<<result.editors<<" answers "<<result.answers<<" away "<<result.arrived
+                         <<" row "<<result.row<<" type "<<type<<" subtype "<<detail<<" restored 1"<<std::endl;
             };
             std::cout<<"Starting familiar actor "<<actor<<" descriptor "<<id<<std::endl;
             attempt({short_word},OfferResult::learn);
             const auto rules=WordRules(owner.vocabulary(),filter);
+            const auto classes=OfferedClasses(owner.vocabulary(),rules.types,secondary);
+            if(!classes.empty()) {
+                for(unsigned answer=0;answer<=classes.size();++answer) {
+                    const auto [type,detail]=answer<classes.size()?classes[answer]:std::pair{0,0};
+                    InvitationChoice choice{answer,unsigned(classes.size()+1),type,detail};
+                    if(answer<classes.size()) attempt({short_word},OfferResult::learn,&choice);
+                    else attempt({short_word,""},OfferResult::cancel,&choice);
+                }
+            }
             attempt({sample.substr(0,2*rules.limit)},OfferResult::learn);
             if(rules.limit<8) attempt({sample.substr(0,2*rules.limit+2)},OfferResult::retained_at_home);
             if(rules.limit<7) attempt({sample},OfferResult::retained_at_home);
