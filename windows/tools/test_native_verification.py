@@ -36,6 +36,55 @@ def altered_cue_hash(log):
 
 
 class JournalTests(unittest.TestCase):
+    def test_guest_questions_retain_only_the_current_pair(self):
+        import test_room_friends_menu as guests
+        from test_slot_recovery import FILES, SLOT, snapshot
+
+        with tempfile.TemporaryDirectory() as test:
+            root = Path(test).resolve()
+            package, donor = root/"package", root/"seed"
+            asset = package/"assets"/"read-only.txt"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"fixture")
+
+            def save(folder, value):
+                slot = folder/"savedata"/SLOT
+                slot.mkdir(parents=True)
+                for name in FILES:
+                    (slot/name).write_bytes(bytes([value]))
+
+            save(donor, 0)
+            for abort in (False, True):
+                paths = []
+
+                def run(program, target, action, slot):
+                    stage = len(paths)
+                    paths.append(target)
+                    self.assertTrue(asset.samefile(target/"assets"/asset.name))
+                    self.assertEqual([p for p in paths if p.exists()], paths[-2:])
+                    self.assertEqual(snapshot(slot), dict.fromkeys(FILES, bytes([stage])))
+                    if stage == 3 and abort:
+                        raise RuntimeError("interrupted during duplicate check")
+                    save(target, stage+1)
+                    if stage == 3:
+                        self.assertEqual(action, "--session-question-duplicate")
+                        return b"Visitor fixture actor 0 unchanged cards 100"
+                    self.assertEqual(action, ("--session-question", "--session-question-keep",
+                                              "--session-question-cleared")[stage])
+                    return (f"Question slot actor 0 stage {stage} prepared {int(stage == 0)} "
+                            "fields 140 unchanged cards 100").encode()
+
+                with patch.object(guests, "run", run), patch("builtins.print"):
+                    if abort:
+                        with self.assertRaisesRegex(RuntimeError, "interrupted during duplicate check"):
+                            guests.questions("room", package, root, donor, 0)
+                    else:
+                        guests.questions("room", package, root, donor, 0)
+                self.assertEqual(len(paths), 4)
+                self.assertEqual(set(root.iterdir()), {donor, package})
+                self.assertEqual(asset.stat().st_nlink, 1)
+                self.assertEqual(snapshot(donor/"savedata"/SLOT), dict.fromkeys(FILES, bytes([0])))
+
     def test_guest_visits_release_only_consumed_branches(self):
         import test_room_friends_menu as guests
         from test_slot_recovery import FILES, SLOT, snapshot

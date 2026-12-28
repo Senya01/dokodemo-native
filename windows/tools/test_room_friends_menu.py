@@ -14,28 +14,29 @@ from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
 def questions(room, package, root, previous, actor):
-    for stage, mode in enumerate(("question", "question-keep", "question-cleared")):
-        current = root/mode
-        shutil.copytree(package/"assets", current/"assets", copy_function=os.link)
-        source, slot, before = copy_slot(previous, current/"input"/SLOT)
-        result = run(room, current, "--session-"+mode, slot)
-        line = (f"Question slot actor {actor} stage {stage} prepared {int(stage == 0)} "
-                "fields 140 unchanged cards 100")
-        require(result.splitlines().count(line.encode()) == 1, "Missing saved introduction result")
-        require(before == snapshot(slot) == snapshot(source), "Question changed its input slot")
-        require(snapshot(current/"savedata"/SLOT).keys() == set(FILES), "Missing saved question slot")
-        previous = current
-    print(f"Verified actor {actor} birthday question across three saves and two restarts", flush=True)
-    # A separate component fixture adds one visitor in memory. Keep its input
-    # and output outside the three-slot chain measured above.
-    retry = root / "duplicate"
-    shutil.copytree(package/"assets", retry/"assets", copy_function=os.link)
-    source, slot, before = copy_slot(previous, retry/"input"/SLOT)
-    result = run(room, retry, "--session-question-duplicate", slot)
-    require(result.splitlines().count(f"Visitor fixture actor {actor} unchanged cards 100".encode()) == 1,
-            "Missing duplicate name result")
-    require(before == snapshot(slot) == snapshot(source), "Name retry changed its input save")
-    require(snapshot(retry/"savedata"/SLOT).keys() == set(FILES), "Missing name retry save")
+    # The first three stages form the measured save chain. The last stage
+    # uses its own copy for the duplicate-name check.
+    modes = ("question", "question-keep", "question-cleared", "question-duplicate")
+    with ExitStack() as session:
+        parent = None
+        for stage, mode in enumerate(modes):
+            lease = session.enter_context(ExitStack())
+            current = lease.enter_context(installation(root, package, mode + "-"))
+            source, slot, before = copy_slot(previous, current/"input"/SLOT)
+            result = run(room, current, "--session-"+mode, slot)
+            if mode == "question-duplicate":
+                line = f"Visitor fixture actor {actor} unchanged cards 100"
+            else:
+                line = (f"Question slot actor {actor} stage {stage} prepared {int(stage == 0)} "
+                        "fields 140 unchanged cards 100")
+            require(result.splitlines().count(line.encode()) == 1, f"Missing result for {mode}")
+            require(before == snapshot(slot) == snapshot(source), f"{mode} changed its input slot")
+            require(snapshot(current/"savedata"/SLOT).keys() == set(FILES), f"Missing save after {mode}")
+            if parent is not None:
+                parent.close()
+            previous, parent = current, lease
+            if mode == "question-cleared":
+                print(f"Verified actor {actor} birthday question across three saves and two restarts", flush=True)
 
 
 def visitors(room, package, root, previous, actor, lessons=False):

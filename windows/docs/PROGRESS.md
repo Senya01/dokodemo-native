@@ -3039,3 +3039,7 @@ Four columns next to the birthday checks show all pairs of answers. Selecting a 
 ## The guest strip in the README
 
 The guest strip now has 18 tiles per companion. The last four cover both replies to each of two prompts and the follow-up visit. These are paths in the five existing guest tests. They do not change the overall feature count.
+
+## The first question across three saves
+
+The preparation, confirmation, removal and duplicate-name checks now keep only two temporary installations beside the original donor. The next launch reads the previous six files before that folder is released. The tests also interrupt the duplicate check and confirm that all temporary paths disappear while the original save stays unchanged.
