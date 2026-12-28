@@ -278,8 +278,8 @@ dialog #close {display:block}
 #procedure-grid.gaps .program-field {grid-template-columns:repeat(auto-fill,14px);grid-auto-rows:14px}
 #pairing-tools .swatch {margin-right:6px;vertical-align:baseline}
 #pairing-tools [aria-pressed=true] .swatch {outline:1px solid currentColor}
-#selection-tools,#pairing-tools {border-top:1px solid var(--line);margin:10px 0}
-#pairing-tools .count,#selection-tools .count {font-size:12px;margin-left:6px;color:inherit}
+#selection-tools,#pairing-tools,#roster-tools {border-top:1px solid var(--line);margin:10px 0}
+#pairing-tools .count,#selection-tools .count,#roster-tools .count {font-size:12px;margin-left:6px;color:inherit}
 #procedure-grid.by-selection {grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}
 .by-selection .program-field {grid-template-columns:repeat(auto-fill,minmax(11px,1fr));grid-auto-rows:11px}
 #procedure-source {font-size:13px;color:var(--muted);line-height:1.55;margin-top:3px}
@@ -415,6 +415,8 @@ dialog #close {display:block}
     <a id="topic-role">Revisit test</a>
   </div>
   <p id="topic-info"></p>
+  <p class="description" id="topic-replacements" hidden></p>
+  <button class="link" id="open-roster" hidden>Explore retries by vocabulary</button>
   <p class="description" id="topic-controls"></p>
   <button class="link" id="open-selections" hidden>Explore procedures by selection</button>
 </section>
@@ -459,11 +461,16 @@ dialog #close {display:block}
     <button data-scope="openings" aria-pressed="false" hidden>First day</button>
     <button data-scope="answers" aria-pressed="false" hidden>Answer paths</button>
     <button data-scope="endings" aria-pressed="false" hidden>Endings</button>
-    <button data-scope="selection" aria-pressed="false" hidden>Topic selection</button>
+    <button data-scope="selection" aria-pressed="false" hidden>Controlled choices</button>
+    <button data-scope="roster" aria-pressed="false" hidden>Retries by vocabulary</button>
   </div>
   <div id="pairing-tools" hidden>
     <div class="scope-buttons" id="pairing-scope" role="group" aria-label="Local conditions in ordinary topics"></div>
     <p class="description" id="pairing-info" aria-live="polite"></p>
+  </div>
+  <div id="roster-tools" hidden>
+    <div class="scope-buttons" id="roster-scope" role="group" aria-label="Vocabulary when the first subject declined"></div>
+    <p class="description" id="roster-info" aria-live="polite"></p>
   </div>
   <div id="selection-tools" hidden>
     <div class="scope-buttons" id="selection-scope" role="group" aria-label="How the conversation ended"></div>
@@ -888,9 +895,25 @@ dialog #close {display:block}
     select(all.find(c=>c.type==="7") || all[0]);
   }
   soundMap();
+  const vocabulary=["Starting words","Categories","Paired words","Traits","Preferences","Traits + preferences","Word roles"];
+  function retryTotals(state) {
+    const prefixes=["","after_lessons_","subtype_","traits_","ratings_","rated_traits_","roles_"];
+    let paths=0, retried=0, guarded=0;
+    for(const actor of Object.keys(v.programs)) {
+      for(const [i,prefix] of prefixes.entries()) {
+        if(state!==-1 && i!==state) continue;
+        const name="game-"+actor.toLowerCase()+"-roster-"+(i===6?"revisit":"sweep");
+        const counts=run.tests[name].observations;
+        paths+=counts[prefix+"paths"];
+        retried+=counts[prefix+"retry"];
+        guarded+=counts[prefix+"recovered"];
+      }
+    }
+    return {paths,retried,guarded};
+  }
   function topicMap() {
     if (!fresh || !run || !v.programs || v.programs.Toro?.first_direct===undefined) return;
-    const profiles=["Starting words","Categories","Paired words","Traits","Preferences","Traits + preferences","Word roles"];
+    const profiles=vocabulary;
     const fmt=n=>n.toLocaleString("en-US");
     const groups=[], all=[], controls=[];
     const name=flags=>[flags&1?"direct return":"",flags&2?"retry":"",flags&4?"recovery":""].filter(Boolean).join(" and ");
@@ -973,6 +996,14 @@ dialog #close {display:block}
         inspect(cells[(Number(field.getAttribute("aria-valuenow"))||1)-1],false);
       }
       $("#topic-total").textContent=ratio(fmt(direct),fmt(all.length))+" returned directly · "+fmt(retry)+" with a retry";
+      if(run.script_coverage.Toro.roster_paths) {
+        const {paths,retried,guarded}=retryTotals(state);
+        const info=$("#topic-replacements");
+        info.hidden=false;
+        info.textContent=ratio(fmt(retried),fmt(paths))+" test conversations selected another subject. "
+          +fmt(guarded)+" recovered from a protected exit. A topic can start several conversations.";
+        $("#open-roster").dataset.state=state;
+      }
       for(const [selector,match] of finders) {
         const button=$(selector), found=all.filter(match);
         button.hidden=!found.length;
@@ -1309,6 +1340,7 @@ dialog #close {display:block}
           calls:data.calls?.[list.length]||"",
           switches,draws,
           selection:parseInt(data.selection_paths?.[list.length]||"0",16),
+          retried:parseInt(data.roster_paths?.slice(3*list.length,3*list.length+3)||"0",16)>>>2,
           calendar:(word>>>26)&3,
           reach:hit===size?"all":hit?"some":loaded?"loaded":"outside"});
       }
@@ -1338,6 +1370,7 @@ dialog #close {display:block}
         filters.append(button);
       }
     }
+    const roster=$("#roster-scope");
     const choices=$("#selection-scope");
     const display=(scope,selection=15,category="all")=>{
       const byTopic=scope==="topics" && pairing;
@@ -1349,9 +1382,14 @@ dialog #close {display:block}
         "Each square is one ordinary conversation. Green means every local condition ran both ways across the tests. Amber marks missing outcomes. Gray marks topics without a local condition. Shared helpers and switches have separate results.":defaultHelp;
       for(const button of filters.children)
         button.setAttribute("aria-pressed",button.dataset.pairing===category);
-      const selecting=scope==="selection";
+      const selecting=scope==="selection", afterRetry=scope==="roster";
+      const rank=afterRetry?selection-1:-1;
+      const states=rank===-1?127:1<<rank;
+      $("#roster-tools").hidden=!afterRetry;
+      for(const button of roster.children)
+        button.setAttribute("aria-pressed",Number(button.dataset.state)===rank);
       $("#selection-tools").hidden=!selecting;
-      grid.classList.toggle("by-selection",selecting);
+      grid.classList.toggle("by-selection",selecting || afterRetry);
       for(const button of choices.children)
         button.setAttribute("aria-pressed",Number(button.dataset.selection)===selection);
       for(const button of controls) button.setAttribute("aria-pressed",button.dataset.scope===scope);
@@ -1361,7 +1399,7 @@ dialog #close {display:block}
       let selected=-1, nextGap=0, shown=0, loaded=0, commands=0, points=0, visits=0;
       for(const {actor,list} of sections) {
         const cells=list.filter(row=>byTopic ? row.topic && (category==="all" || category===row.pairing) :
-          selecting?(row.selection & selection):
+          afterRetry?(row.retried & states):selecting?(row.selection & selection):
           inScope(row,scope) || (row.source & activity[scope]));
         if(!cells.length) continue;
         const group=el("div",undefined,"program-group");
@@ -1392,8 +1430,10 @@ dialog #close {display:block}
           const route=c.calendar?"Calendar · "+situations[c.calendar]:c.topic?"Ordinary topic":"Other procedure";
           const paths=reports.filter((_,k)=>c.source&(1<<k)).join(", ");
           const endings=returns.filter((_,k)=>c.selection & (1<<k)).join(", ");
+          const groups=vocabulary.filter((_,k)=>c.retried & (1<<k)).join(", ");
           const source=route+" · "+(c.loaded?"Loaded · "+(paths||"No direct dispatch"):"Outside the conversation runner")
-            +(endings?" · Contact outcomes · "+endings:"");
+            +(endings?" · Controlled outcomes · "+endings:"")
+            +(groups?" · Retried conversations · "+groups:"");
           field.setAttribute("aria-valuenow",i+1);
           field.setAttribute("aria-valuetext",text+" · "+source);
           if(!mark) return;
@@ -1419,6 +1459,7 @@ dialog #close {display:block}
           if(byTopic) node.dataset.pairing=c.pairing;
           else node.dataset.reach=c.reach;
           if(c.selection) node.dataset.selection=c.selection;
+          if(c.retried) node.dataset.retried=c.retried;
           node.dataset.index=i;
           node.setAttribute("aria-hidden","true");
           c.node=node;
@@ -1467,7 +1508,13 @@ dialog #close {display:block}
           +number(shown)+" topics shown.";
         $("#procedure-total").textContent=count(sum("topic_both"),sum("topic_conditions"))+" conditions tested both ways";
       }
-      if(selecting || activity[scope]) $("#procedure-notes").textContent+=" Command counts include every group that reached the selected procedures.";
+      if(afterRetry) {
+        const {retried,paths}=retryTotals(rank);
+        $("#roster-info").textContent=count(retried,paths)+" conversations selected another subject · "
+          +number(shown)+" distinct procedures. Each visit includes the original subject and its replacement. "
+          +"A procedure can occur in more than one group.";
+      }
+      if(selecting || afterRetry || activity[scope]) $("#procedure-notes").textContent+=" Command counts include every group that reached the selected procedures.";
       gap.hidden=!waiting.length;
       gap.onclick=()=>{
         const jump=jumps[waiting[nextGap++%waiting.length]];
@@ -1480,7 +1527,29 @@ dialog #close {display:block}
     for(const button of controls) {
       const {scope}=button.dataset;
       if(activity[scope]) button.hidden=!sections.every(s=>s.list.some(row=>row.source & activity[scope]));
-      button.onclick=()=>display(scope);
+      button.onclick=()=>scope==="roster"?display(scope,0):display(scope);
+    }
+    const replacements=sections.flatMap(s=>s.list).filter(c=>c.retried);
+    if(replacements.length) {
+      $("#scope-buttons [data-scope=roster]").hidden=false;
+      const link=$("#open-roster");
+      link.hidden=false;
+      link.onclick=()=>{
+        const state=Number(link.dataset.state);
+        display("roster",state+1);
+        roster.children[state+1].focus({preventScroll:true});
+        $("#procedures").scrollIntoView({block:"start"});
+      };
+      for(const [index,name] of ["All states",...vocabulary].entries()) {
+        const flag=index?1<<(index-1):127;
+        const total=replacements.filter(c=>c.retried & flag).length;
+        const button=el("button",name);
+        button.dataset.state=index-1;
+        button.append(el("span",number(total),"count"));
+        button.disabled=!total;
+        button.onclick=()=>display("roster",index);
+        roster.append(button);
+      }
     }
     const observed=sections.flatMap(s=>s.list).filter(c=>c.selection);
     if(observed.length) {

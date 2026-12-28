@@ -2751,3 +2751,7 @@ The conversation runner records commands only after the subject and its replacem
 ## Vocabulary groups in the command report
 
 The report keeps the two first-attempt sources and the seven replacement groups in each procedure. It counts shared commands just once. The validator checks the runner, group order, input sizes, visit flags, overlap and the measured procedure sets for every companion.
+
+## Follow the second conversation by vocabulary
+
+Use the link below the topic map to see which procedures ran during a completed conversation that started with a decline. The selected vocabulary group follows the link. A shared procedure has one tile even when several groups visit it.
