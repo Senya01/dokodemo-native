@@ -1803,8 +1803,8 @@ class JournalTests(unittest.TestCase):
             ("roof", 6, 227, 2673, 2080, 3, 1385, 165),
             ("effects", 5, 19, 128, 85, 3, 37, 0),
         ]
-        for i, (n, k, active) in enumerate(((1512,16566,11539), (1704,18111,12458),
-                                           (1446,28578,23684), (1594,18051,11886), (2058,21768,14756))):
+        for i, (n, k, active) in enumerate(((1553,16878,11722), (1751,18495,12687),
+                                           (1483,28977,23966), (1642,18459,12118), (2103,22170,15018))):
             rows.append((f"actor-{i}", 1, n, k, k-3*n, 0, active, 0))
         rows.append(("actor-5", 1, 143, 1377, 1008, 0, 977, 0))
         name = "game-room-curves"
@@ -1813,10 +1813,10 @@ class JournalTests(unittest.TestCase):
         log = "\n".join(lines)
         result = measurements(name, log)
         self.assertEqual((result["intermediate_samples"], result["ambient_samples"], result["held_values"]),
-                         (521105, 2806, 636))
-        for source in ("models 54", "tracks 1512", "keys 2673", "holds 21", "active 977",
-                       "tracks 1704", "spans 24240", "keys 18051", "active 14756",
-                       "probes 60150", "lighting 2585", "actor-3", lines[-1]):
+                         (527360, 2806, 636))
+        for source in ("models 54", "tracks 1553", "keys 2673", "holds 21", "active 977",
+                       "tracks 1751", "spans 24528", "keys 18459", "active 15018",
+                       "probes 61095", "lighting 2585", "actor-3", lines[-1]):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(source, "", 1))
         with self.assertRaises(ValueError):
