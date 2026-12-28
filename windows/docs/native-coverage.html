@@ -203,13 +203,13 @@ dialog #close {display:block}
 }
 #procedures {--part:#4a8fbc;--waiting:#d6a652;--other:#414f60}
 #procedures .description {margin:9px 0}
-#procedure-grid,#decision-grid,#switch-grid {display:grid;grid-template-columns:1.32fr 1fr 1.03fr 1fr 1fr;gap:6px}
-#decisions .description,#switches .description {margin:9px 0}
-#decision-grid,#switch-grid {margin-top:12px}
+#procedure-grid,#decision-grid,#switch-grid,#call-grid {display:grid;grid-template-columns:1.32fr 1fr 1.03fr 1fr 1fr;gap:6px}
+#decisions .description,#switches .description,#calls .description {margin:9px 0}
+#decision-grid,#switch-grid,#call-grid {margin-top:12px}
 :is(#decisions,#switches) [data-edge=both] {--shade:var(--green)}
 :is(#decisions,#switches) [data-edge=single] {--shade:#efbe60}
-:is(#decisions,#switches) [data-edge=open] {--shade:#8090a1}
-:is(#decisions,#switches) [data-edge=outside] {--shade:#344152}
+:is(#decisions,#switches,#calls) [data-edge=open] {--shade:#8090a1}
+:is(#decisions,#switches,#calls) [data-edge=outside] {--shade:#344152}
 .program-group {min-width:0;background:var(--panel);padding:8px}
 .program-group h3 {display:flex;flex-wrap:wrap;justify-content:space-between;font-size:13px;gap:1px 5px}
 .program-group p {font:12px/1.5 var(--mono);color:var(--muted);margin:2px 0 7px}
@@ -224,16 +224,33 @@ dialog #close {display:block}
 #scope-buttons {display:flex;flex-wrap:wrap;gap:3px;margin:12px 0}
 #scope-buttons button {font-size:13px;line-height:1.5;padding:4px 10px;background:var(--panel);color:var(--muted)}
 #scope-buttons [aria-pressed=true] {background:var(--ink);color:var(--bg);font-weight:600}
-#procedure-current,#decision-current,#switch-current {font-weight:600}
+#procedure-current,#decision-current,#switch-current,#call-current {font-weight:600}
 #procedure-source {font-size:13px;color:var(--muted);line-height:1.55;margin-top:3px}
 @media (max-width:1070px) {
-  #procedure-grid,#decision-grid,#switch-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #procedure-grid,#decision-grid,#switch-grid,#call-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
   .program-group:first-child {grid-column:span 4}
 }
 @media (max-width:685px) {
   #procedure-grid,#decision-grid,#switch-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .program-group:first-child {grid-column:span 2}
   #scope-buttons button,.question-actions .link {min-height:32px}
+}
+@media (min-width:1071px) {
+  #call-grid {grid-template-columns:1.55fr 1.08fr 1fr 1.06fr .92fr}
+}
+#call-grid .program-field {grid-template-columns:repeat(auto-fill,minmax(4px,1fr));grid-auto-rows:4px}
+#calls [data-edge=target] {--shade:var(--green)}
+#calls [data-edge=other] {--shade:var(--blue)}
+#calls [data-edge=mixed] {--shade:var(--amber)}
+#call-current {flex-basis:100%}
+@media (min-height:660px) {
+  #calls .question-actions {position:sticky;bottom:0;padding:10px 0;background:var(--bg);z-index:2;border-top:1px solid var(--line)}
+  #call-grid span[data-index] {scroll-margin-block-end:115px}
+}
+@media (max-width:685px) {
+  #call-grid {grid-template-columns:minmax(0,1fr)}
+  #call-grid .program-group {grid-column:span 1}
+  #call-grid span[data-index] {scroll-margin-block-end:210px}
 }
 </style>
 </head>
@@ -249,7 +266,7 @@ dialog #close {display:block}
     <a href="#features">Features</a><a href="#checks">Windows checks</a><a href="#cases">Tests</a>
     <a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a>
     <a id="decision-link" href="#decisions" hidden>Branches</a><a id="switch-link" href="#switches" hidden>Switches</a>
-    <a href="#code">Code</a><a href="#run">Run details</a>
+    <a id="call-link" href="#calls" hidden>Calls</a><a href="#code">Code</a><a href="#run">Run details</a>
   </div>
   <div class="tools">
     <input type="search" id="find" aria-label="Find a tile, test or source file" placeholder="Find a tile, test or file" autocomplete="off">
@@ -326,6 +343,7 @@ dialog #close {display:block}
     <button class="link" id="procedure-trained" hidden>Find a later return</button>
     <button class="link" id="procedure-edges" hidden>Show conditions</button>
     <button class="link" id="procedure-switches" hidden>Show switch cases</button>
+    <button class="link" id="procedure-calls" hidden>Show calls</button>
   </div>
   <p id="procedure-source"></p>
   <p class="description" id="procedure-notes"></p>
@@ -369,6 +387,27 @@ dialog #close {display:block}
   </div>
   <p class="description" id="switch-notes"></p>
   <p class="description">A choice counts only when the script selects it. Two cases can lead to the same instruction. Some defaults may be unreachable during ordinary play.</p>
+</section>
+<section id="calls" aria-labelledby="call-title" hidden>
+  <div class="header-line"><h2 id="call-title">Script calls</h2><span id="call-total" class="muted"></span></div>
+  <p class="description" id="call-help">Each square is a place where one of the five companion scripts calls a procedure. Select a square to see how the call ran. The arrow keys move between calls.</p>
+  <div class="legend" aria-label="Call results">
+    <span><i class="swatch" data-edge="target"></i>Entered target</span>
+    <span><i class="swatch" data-edge="other"></i>Other handling</span>
+    <span id="call-mixed"><i class="swatch" data-edge="mixed"></i>Both observed</span>
+    <span><i class="swatch" data-edge="open"></i>Unseen</span>
+    <span><i class="swatch" data-edge="outside"></i>Caller outside the runner</span>
+  </div>
+  <div id="call-grid"></div>
+  <div class="question-actions">
+    <span id="call-current"></span>
+    <button class="link" id="call-one">Find other handling</button>
+    <button class="link" id="call-empty">Find unseen call</button>
+    <button class="link" id="call-indirect">Find indirect call</button>
+    <button class="link" id="call-owner">Show procedure</button>
+  </div>
+  <p class="description" id="call-notes"></p>
+  <p class="description">An entry requires a new script frame at the requested target with the expected return address. Other handling can include a C++ routine, a pause or a redirect. Neither result proves that the call later returned.</p>
 </section>
 <section id="code" aria-labelledby="sh">
   <div class="header-line"><h2 id="sh">Code links</h2><div class="legend code-legend"></div></div>
@@ -582,15 +621,16 @@ dialog #close {display:block}
     first();
   }
   questionMap();
-  function decisionMap(sections,multi=false) {
-    const kind=multi?"switch":"decision";
-    const panel=multi?"#switches":"#decisions";
+  function siteMap(sections,kind) {
+    const multi=kind==="switch", call=kind==="call";
+    const panel=multi?"#switches":call?"#calls":"#decisions";
     const part=suffix=>$("#"+kind+"-"+suffix);
-    const entries=row=>multi?row.switches:row.decisions;
+    const entries=row=>multi?row.switches:call?row.calls:row.decisions;
+    const action=multi?"openSwitches":call?"openCalls":"openDecisions";
     if(!sections.every(s=>s.list.some(p=>entries(p).length))) return;
     const number=n=>n.toLocaleString("en-US");
     const count=(a,b)=>ratio(number(a),number(b));
-    const grid=part("grid"), visits=[], totals={both:0,single:0,open:0,outside:0};
+    const grid=part("grid"), visits=[], totals={both:0,single:0,open:0,outside:0,target:0,other:0,mixed:0};
     const labels=["Unseen","Continued only","Jumped only","Both paths"];
     let selected=-1, switches=0, reached=0, defaults=0;
     const reveal=(field,i)=>{
@@ -615,12 +655,21 @@ dialog #close {display:block}
       for(const row of list) {
         const first=cells.length;
         if(!entries(row).length) continue;
-        row[multi?"openSwitches":"openDecisions"]=()=>{
+        row[action]=()=>{
           choose(first);
           reveal(field,first);
         };
         const empty=row.loaded?"open":"outside";
-        if(multi) {
+        if(call) {
+          const sources=["Packaged target","Target outside the package","Indirect target"];
+          const effects=["Unseen","Entered target","Other handling","Both observed"];
+          for(let i=0;i<row.calls.length;i++) {
+            const value=parseInt(row.calls[i],16), type=value>>2, effect=value&3;
+            const state=[empty,"target","other","mixed"][effect];
+            append(row,state,"Call "+count(i+1,row.calls.length)+" · "+sources[type]+" · "+effects[effect]);
+            cells[cells.length-1].indirect=type===2;
+          }
+        } else if(multi) {
           row.switches.forEach((bits,idx)=>{
             const used=bits.includes("1");
             switches++;
@@ -642,16 +691,17 @@ dialog #close {display:block}
           }
         }
       }
-      const both=cells.filter(c=>c.state==="both").length;
+      const both=cells.filter(c=>call?c.state!=="open" && c.state!=="outside":c.state==="both").length;
       const single=cells.filter(c=>c.state==="single").length;
       const title=el("h3",actor);
       title.append(el("span",count(both,cells.length),"count"));
-      group.append(title,el("p",multi?number(cells.filter(c=>c.terminal).length)+" switches":
+      group.append(title,el("p",call?number(cells.filter(c=>c.indirect).length)+" indirect calls":
+        multi?number(cells.filter(c=>c.terminal).length)+" switches":
         number(single)+" with one path"),field);
       grid.append(group);
       field.tabIndex=0;
       field.setAttribute("role","slider");
-      field.setAttribute("aria-label",actor+(multi?" switch case":" conditional jump"));
+      field.setAttribute("aria-label",actor+(multi?" switch case":call?" script call":" conditional jump"));
       field.setAttribute("aria-valuemin",1);
       field.setAttribute("aria-valuemax",cells.length);
       field.setAttribute("aria-describedby",kind+"-help");
@@ -686,16 +736,26 @@ dialog #close {display:block}
         }
       };
     }
-    finder("one",c=>c.state==="single");
+    finder("one",c=>call?c.state==="other" || c.state==="mixed":c.state==="single");
     finder("empty",c=>c.state==="open" && (!multi || !c.index || visits[c.index-1].terminal));
-    if(multi) finder("default",c=>c.terminal);
-    part("total").textContent=count(totals.both,visits.length)+(multi?" cases selected":" tested both ways");
-    part("notes").textContent=multi
-      ?count(reached,switches)+" switches reached · "+number(defaults)+" defaults selected · "
-        +number(totals.single)+" untested cases in reached switches · "+number(totals.outside)+" outside."
-      :count(2*totals.both+totals.single,2*visits.length)+" outcomes reached · "
+    if(call) {
+      finder("indirect",c=>c.indirect);
+      part("mixed").hidden=!totals.mixed;
+      part("total").textContent=count(totals.target+totals.other+totals.mixed,visits.length)+" sites reached";
+      part("notes").textContent=number(totals.target)+" entered the target only · "
+        +number(totals.other)+" used other handling only · "+number(totals.mixed)+" did both · "
+        +number(totals.open)+" unseen in loaded procedures · "+number(totals.outside)+" outside.";
+    } else if(multi) {
+      finder("default",c=>c.terminal);
+      part("total").textContent=count(totals.both,visits.length)+" cases selected";
+      part("notes").textContent=count(reached,switches)+" switches reached · "+number(defaults)+" defaults selected · "
+        +number(totals.single)+" untested cases in reached switches · "+number(totals.outside)+" outside.";
+    } else {
+      part("total").textContent=count(totals.both,visits.length)+" tested both ways";
+      part("notes").textContent=count(2*totals.both+totals.single,2*visits.length)+" outcomes reached · "
         +number(totals.single)+" with one path · "+number(totals.open)+" unseen in loaded procedures · "
         +number(totals.outside)+" outside.";
+    }
     $(panel).hidden=part("link").hidden=false;
     visits[0].choose(0);
   }
@@ -720,6 +780,7 @@ dialog #close {display:block}
         const routes=Math.floor(word / 2**28);
         list.push({size,hit,loaded,topic:!!(word&2048),ordinal:list.length+1,source:((word>>>22)&15)|(routes<<4),
           decisions:data.decisions?.[list.length]||"",
+          calls:data.calls?.[list.length]||"",
           switches:data.switches?.[list.length]?.split(".").filter(Boolean)||[],
           calendar:(word>>>26)&3,
           reach:hit===size?"all":hit?"some":loaded?"loaded":"outside"});
@@ -774,6 +835,8 @@ dialog #close {display:block}
           $("#procedure-edges").onclick=c.openDecisions||null;
           $("#procedure-switches").hidden=!c.openSwitches;
           $("#procedure-switches").onclick=c.openSwitches||null;
+          $("#procedure-calls").hidden=!c.openCalls;
+          $("#procedure-calls").onclick=c.openCalls||null;
           $("#procedure-back").disabled=selected===0;
           $("#procedure-next").disabled=selected===jumps.length-1;
         };
@@ -827,8 +890,9 @@ dialog #close {display:block}
       if(activity[scope]) button.hidden=!sections.every(s=>s.list.some(row=>row.source & activity[scope]));
       button.onclick=()=>display(scope);
     }
-    decisionMap(sections);
-    decisionMap(sections,true);
+    siteMap(sections,"decision");
+    siteMap(sections,"switch");
+    siteMap(sections,"call");
     display("all");
   }
   programMap();
@@ -1144,7 +1208,8 @@ dialog #close {display:block}
     $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#questions):not(#procedures):not(#decisions):not(#switches)"))
+    $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

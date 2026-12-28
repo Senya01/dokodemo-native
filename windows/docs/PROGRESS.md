@@ -2125,3 +2125,7 @@ The **First day** filter follows the resident from the completed title profile t
 The five main scripts contain 27,705 call sites across the four forms 0x20 through 0x23. Each site belongs to the procedure containing the call. The private checks distinguish a packaged target, an unmounted direct target and an indirect call. They match every direct reference to a procedure start, and every observation to one original instruction. Registered modules have their own address spaces.
 
 A frame match requires a new stack entry for this call, the expected resume address and the requested target after dispatch. The other outcome includes C++ handling, suspension or a redirect. A site may produce both. Dispatch by itself cannot certify a later return. A missing procedure or failed handler is ineligible for a successful trace. The public file contains only grouped status digits and totals. No game code or destination addresses are published.
+
+## Following a call back to its owner
+
+In **Script calls**, one square is one call instruction. Green marks sites that always entered the requested target in the observed runs, blue marks other handling, and amber marks both. Unseen sites distinguish a loaded caller from a caller outside the conversation runner. Use **Find indirect call** for a target chosen from the script stack. **Show procedure** opens the owner even when it is hidden by a filter. **Show calls** returns to the first call in that procedure. Arrow keys move within each character's grid.
