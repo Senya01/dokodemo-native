@@ -988,16 +988,6 @@ def cue_summary(tests):
     return groups
 
 
-# (PCM frames, original loop start) for the nineteen room tracks in disc order.
-ROOM_LOOPS = (
-    (1368419, 2390), (1305549, 594), (1211886, 26133),
-    (1372984, 778), (1304239, 21677), (1513704, 1647), (1295383, 2210), (1274440, 711), (1584603, 1558),
-    (1392550, 4511), (1355904, 4612), (1314457, 1500),
-    (1474305, 466), (1675076, 2925), (1360269, 273), (1710832, 1125), (1444075, 814),
-    (1562103, 0), (1672083, 195),
-)
-
-
 # (entry, field-15 bit, matching words, answers per word, contacts between visits).
 # Some contacts take two or three draws before another subject accepts.
 TORO_TRAIT_QUESTIONS = ((903, 8, 8, 1, 792), (951, 9, 48, 2, 4752), (806, 21, 62, 1, 6138))
@@ -1019,6 +1009,28 @@ def trait_expiry(tests, *, current=True):
     require(counts == expected and all(type(n) is int for n in counts.values()),
             "Incomplete trait histories for Toro")
     return counts
+
+
+def kaeru_childhood(tests, *, current=True):
+    record = tests.get("game-kaeru-lesson-categories")
+    if not record or record["state"] != "passed":
+        return {}
+    counts = {k: v for k, v in record["observations"].items() if k.startswith("childhood_")}
+    if not current and not counts:
+        return {}
+    require(counts == dict(childhood_named=6, childhood_fallback=9, childhood_restored=3, childhood_removed=3)
+            and all(type(n) is int for n in counts.values()), "Incomplete card history in the childhood story")
+    return counts
+
+
+# (PCM frames, original loop start) for the nineteen room tracks in disc order.
+ROOM_LOOPS = (
+    (1368419, 2390), (1305549, 594), (1211886, 26133),
+    (1372984, 778), (1304239, 21677), (1513704, 1647), (1295383, 2210), (1274440, 711), (1584603, 1558),
+    (1392550, 4511), (1355904, 4612), (1314457, 1500),
+    (1474305, 466), (1675076, 2925), (1360269, 273), (1710832, 1125), (1444075, 814),
+    (1562103, 0), (1672083, 195),
+)
 
 
 def rotation_routes():
@@ -1103,6 +1115,7 @@ def validate_record(run):
     cue_summary(run["tests"])
     rotation_summary(run["tests"], current=False)
     trait_expiry(run["tests"], current=False)
+    kaeru_childhood(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -1133,6 +1146,7 @@ def verification(root, features, plan, run=None, local=None):
     if not stale:
         rotation_summary(results)
         trait_expiry(results)
+        kaeru_childhood(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)

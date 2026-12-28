@@ -3957,6 +3957,8 @@ def measurements(name, output):
         traits, details = contact_lessons(actor)
         details.update(follow_up_lessons(actor))
         details.update(trait_histories(actor, output))
+        if actor == 4:
+            details.update(childhood_named=6, childhood_fallback=9, childhood_restored=3, childhood_removed=3)
         forms = []
         for gender in (1, 2):
             if actor == 1:
@@ -3973,7 +3975,7 @@ def measurements(name, output):
                                     "Robo contest ", "Usagi party ", "Inu memories ", "Break traits ",
                                     "Inu free time ", "Inu age replies ", "Inu partner names ",
                                     "Family traits ", "Kaeru family ", "Gift traits ",
-                                    "Inu thread story ", "Toro romance spellings "))]
+                                    "Inu thread story ", "Toro romance spellings ", "Kaeru childhood "))]
         require(rows == [
             f"Actor {actor} completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0",
             f"Actor {actor} repeat lessons 76 homophones 19",
@@ -4009,7 +4011,8 @@ def measurements(name, output):
                "Gift traits actor 3 subtypes 1 groups 1 positive 19 negative 0 serial 1",
                "Inu thread story named 2 plain 2"] if actor == 3 else []),
             *(["Family traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1",
-               "Kaeru family named 2 fallback 2"] if actor == 4 else []),
+               "Kaeru family named 2 fallback 2",
+               "Kaeru childhood named 6 fallback 9 restored 3 removed 3"] if actor == 4 else []),
             *([f"History actor {actor} first {history} interval {interval} redraws {2*history} restored {history}"]
               if history else []),
             *(f"Prompt traits actor {actor} subtypes {n} groups 1 positive {19*n-no} negative {no} serial {n}"

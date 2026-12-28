@@ -3868,6 +3868,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                "Snack actor 4 hours 24 answered 88 retried 2\n"
                "Family traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
                "Kaeru family named 2 fallback 2\n"
+               "Kaeru childhood named 6 fallback 9 restored 3 removed 3\n"
                "History actor 4 first 7 interval 693 redraws 14 restored 7\n"
                "Prompt traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
                "City story actor 4 learned 1 row 163 uses 1 returned 1")
@@ -3877,8 +3878,22 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         self.assertEqual(measurements(name, log)["snack_visits"], 88)
         self.assertEqual(measurements(name, log)["snack_retries"], 2)
         self.assertEqual(measurements(name, log)["family_fallback"], 2)
-        for receipt in log.splitlines()[-8:]:
-            for replacement in ("", receipt + "\n" + receipt, receipt.replace("actor 4", "actor 3").replace("named 2", "named 1")):
+        from native_verification import kaeru_childhood
+        record = {"state": "passed", "observations": measurements(name, log)}
+        counts = kaeru_childhood({name: record})
+        self.assertEqual((counts["childhood_named"], counts["childhood_fallback"]), (6, 9))
+        for key in counts:
+            for n in [None, True, counts[key] - 1]:
+                bad = dict(counts)
+                if n is None:
+                    del bad[key]
+                else:
+                    bad[key] = n
+                with self.subTest(key=key, n=n), self.assertRaises(ValueError):
+                    kaeru_childhood({name: dict(record, observations=bad)}, current=False)
+        for receipt in log.splitlines()[-9:]:
+            for replacement in ("", receipt + "\n" + receipt, receipt.replace("actor 4", "actor 3").replace("named 2", "named 1")
+                                .replace("named 6", "named 5")):
                 with self.assertRaises(ValueError):
                     measurements(name, log.replace(receipt, replacement))
         for value in ("interval 693", "redraws 14", "restored 7", "row 163"):

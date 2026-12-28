@@ -2851,3 +2851,7 @@ Require 118 distinct word and trait combinations across three independent histor
 ## The name in Kaeru’s childhood story
 
 A local introduction and a received card can have the same name. Only the received card qualifies. All three replies return from both openings, including after a dictionary restore and after deleting the card. The test uses two local profiles and makes no network connection.
+
+## The five states of a friend card
+
+Require six answers after receiving or reloading a card and nine answers without a qualifying card. The local name alone, a blank notebook and a removed card each account for three fallback replies.
