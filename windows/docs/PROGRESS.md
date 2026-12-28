@@ -2603,3 +2603,7 @@ Visit five topics on each player profile. Teach a friend of the same gender for 
 ## Robo at the birthday thresholds
 
 Use an adopted birthday and the ordinary age calculation on adjacent dates. Robo changes the food reply on the 20th birthday and the proverb on the 23rd. Check the three-option food prompt, the two-option follow-up to the proverb and both player branches after a shop lesson and its trait questions.
+
+## Whose name Usagi is asking about
+
+Play seven topics with both player profiles. One asks about a friend. The first decision belongs to the learned entry and the second uses the player only on one side of that test. A separate conversation uses the learned person alone. Give the player and that person opposite values and check both outcomes.

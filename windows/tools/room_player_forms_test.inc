@@ -4,6 +4,7 @@ namespace player_forms {
 struct Form {
     unsigned rank,topic,gate,jump,mask;
     Answers lesson,replies;
+    unsigned row=600;
 };
 
 std::vector<Form> Questions(unsigned actor,unsigned gender) {
@@ -11,12 +12,22 @@ std::vector<Form> Questions(unsigned actor,unsigned gender) {
     case 0: return {
         {1044,0x15aa9,0x15abe,0x15ae6,2,{},{}},
         {968,0x1f69f,0x1f8dd,0x1f8ed,1,{0,0,6,0,0,0},{}},
-        {378,0x562a6,0x56318,0x56328,1,{1,0,2,gender-1,0,0},{}},
+        {378,0x562a6,0x56318,0x56328,1,{1,0,2,gender-1,0,0},{},163},
         {262,0x5ff45,0x6008b,0x6009b,2,{},{}},
         {222,0x63999,0x63a16,0x63a26,2,{},{}},
     };
     case 1: return {
         {48,0x52256,0x52308,0x52318,1,{6,2,0,0,0},{}},
+    };
+    case 2: return {
+        {466,0x17b56,0x17cf1,0x17d36,1,{},{}},
+        {370,0x246dc,0x2488c,0x2497f,2,{},{}},
+        {339,0x27951,0x279c8,0x279d8,1,{1,0,2,0,0,0},{},163},
+        {339,0x27951,0x279e5,0x279f7,2,{1,0,2,1,0,0},{}},
+        {299,0x2bfb6,0x2c105,0x2c117,2,{0,0,3,2-gender,0,0},{},163},
+        {179,0x3b0c7,0x3b15f,0x3b184,1,{5,0,1,0,0,0},{}},
+        {96,0x44036,0x441f5,0x4420a,1,{7,0,0,0},{}},
+        {78,0x4651c,0x46579,0x46592,1,{},{}},
     };
     default: return {};
     }
@@ -118,7 +129,20 @@ void Verify(gameplay::AcceptedProfile& profile,const Initialize& initialize,
             RunPath(state->talk,state->body,font,actor,count,rank,item.topic,path,
                     item.replies,totals,nullptr,nullptr,&test);
             Check(totals.direct==1 && !test.messages.empty(),"Missing direct response");
-            RequireBranch(*trace,item.gate,item.jump,gender==item.mask);
+            // USAGI 27951 tests the friend first. Only the second
+            // branch belongs to the player. A different topic uses
+            // just the taught person, here opposite to the profile.
+            if(item.topic==0x27951) {
+                const bool first=item.gate==0x279c8;
+                Check((words.FieldInt(163,9)&3)==(first?1:2),"Wrong friend's gender");
+                if(first)
+                    Check(std::none_of(trace->program.begin(),trace->program.end(),
+                          [](const auto& k){return k.site==0x279e5;}),"Unexpected player fallback");
+                else RequireBranch(*trace,0x279c8,0x279d8,false);
+            }
+            if(item.topic==0x2bfb6)
+                Check((words.FieldInt(163,9)&3)==int(3-gender),"Expected the opposite gender");
+            RequireBranch(*trace,item.gate,item.jump,(words.FieldInt(item.row,9)&item.mask)!=0);
             RecordProgram(seen,*trace);
         }
         std::cout<<"Player forms actor "<<actor<<" gender "<<gender<<" returned "<<questions.size()<<'\n';
