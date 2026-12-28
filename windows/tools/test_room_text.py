@@ -10,6 +10,27 @@ from extract_bpar import BparArchive
 from iso_reader import Region
 
 
+def check_opening_gifts(data, output):
+    """Compare every draw against the five scripts in the installation."""
+    from package_room_inventory import first_gift_records
+
+    results = [s for s in output.splitlines() if s.startswith(b"Opening gift ")]
+    expected = []
+    with data.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
+        disc = BparArchive(Region(mapped), alignment=2048)
+        for actor, name in enumerate(("NEKO", "ROBO", "USAGI", "INU", "KAERU")):
+            ids = [item for _, _, item, _ in first_gift_records(disc, name)]
+            for letter in range(2):
+                for draw, item in enumerate(ids):
+                    for discard in range(2):
+                        lines = discard * (3 if actor == 3 else 2)
+                        expected.append((f"Opening gift actor {actor} letter {letter} draw {draw} item {item} "
+                                         f"discard {discard} lines {lines} kept {1-discard} diary 1").encode("ascii"))
+    if len(expected) != 100 or results != expected:
+        raise ValueError("Opening gift draws disagree with the resident scripts")
+    print("Opening gifts verified against 5 resident scripts")
+
+
 def original_script(data: Path, actor: int):
     name = ("NEKO", "ROBO", "USAGI", "INU", "KAERU")[actor]
     with data.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
@@ -485,6 +506,7 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         elif returns:
             raise ValueError("Unrequested callback traces")
         if len(args) == 2 and not title:
+            check_opening_gifts(data, result.stdout)
             # The partners in each exchange own different scripts. Assign
             # by the runner's pair order, then check each raw owner and role
             # against that actor's decoded program before printing its mask.

@@ -3043,3 +3043,7 @@ The guest strip now has 18 tiles per companion. The last four cover both replies
 ## The first question across three saves
 
 The preparation, confirmation, removal and duplicate-name checks now keep only two temporary installations beside the original donor. The next launch reads the previous six files before that folder is released. The tests also interrupt the duplicate check and confirm that all temporary paths disappear while the original save stays unchanged.
+
+## The first five presents for each resident
+
+Exercise all 25 choices both on a fresh adoption and after a previous companion left a letter. Keep each gift or decline its removal once and then discard it. Event 16 frees the first slot. The script sees that vacancy, reacts in its own two or three lines and sets mood 1. Keeping the gift preserves its fields, name and description. Each of the 100 introductions returns with exactly one diary request. These are component runs using the room actor and inventory.

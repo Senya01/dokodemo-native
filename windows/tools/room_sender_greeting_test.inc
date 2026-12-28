@@ -27,8 +27,62 @@ gameplay::AcceptedProfile Profile(unsigned actor,std::string_view name,std::stri
     return gameplay::AdoptProfile(actor,nick,user,1,1990,1,1,1,phone,{0,0,0,12,day,11,2026});
 }
 
+// The first gift belongs to the new resident, including when a previous
+// resident left a letter. Inspect both branches at the actual modal.
+struct OpeningGift {
+    unsigned draw;
+    bool discard;
+    int item=-1;
+    std::vector<unsigned> reaction;
+
+    void Open(gameplay::RoomInventory& bag,unsigned actor,int slot) {
+        const auto* gift=bag.slot_item(slot);
+        Check(item<0 && slot==0 && bag.count()==1 && gift && unsigned(gift->id)<208 &&
+              !gift->name.empty() && !gift->description.empty(),"Wrong first gift");
+        item=gift->id;
+        if(discard) {
+            DiscardNewSouvenir(bag,slot,1);
+        } else {
+            const auto before=*gift;
+            bag.Open(slot,0);
+            bag.Step(0);
+            Check(bag.list_ready() && bag.selected_item() && bag.selected_item()->slot==slot,
+                  "Missing first gift in inventory");
+            bag.Step(0x4000);
+            bag.Step(0);
+            gift=bag.slot_item(slot);
+            Check(gift && gift->id==item && gift->fields==before.fields &&
+                  gift->name==before.name && gift->description==before.description,
+                  "Keeping the opening gift changed its record");
+        }
+        Check(bag.closed() && bag.count()==unsigned(!discard) && (bag.slot_item(slot)==nullptr)==discard,
+              "Opening inventory did not close on the chosen outcome");
+    }
+    void Observe(unsigned actor,unsigned pc) {
+        constexpr unsigned at[][3]={
+            {0x89304,0x8930d},{0x6721e,0x67227},{0x6313b,0x6314a},
+            {0x6734f,0x6735a,0x67363},{0x67156,0x6715f}};
+        if(!pc) return;
+        for(auto site:at[actor]) if(site==pc) {
+            Check(item>=0 && discard && reaction.size()<3 && site==at[actor][reaction.size()],
+                  "Unexpected opening gift reaction");
+            reaction.push_back(pc);
+        }
+    }
+    void Finish(unsigned actor,bool letter,const gameplay::RoomTalkState& talk) const {
+        Check(item>=0 && reaction.size()==(discard?(actor==3?3u:2u):0u) &&
+              (!discard || talk.mood()==1),"Missing first gift reaction or mood");
+        std::cout<<"Opening gift actor "<<actor<<" letter "<<letter<<" draw "<<draw
+                 <<" item "<<item<<" discard "<<discard<<" lines "<<reaction.size()
+                 <<" kept "<<!discard<<" diary 1"<<std::endl;
+    }
+};
+
 void Run(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor,bool letter,
-         unsigned previous_actor,std::shared_ptr<const gameplay::RoomScriptVisits>* trace=nullptr) {
+         unsigned previous_actor,std::shared_ptr<const gameplay::RoomScriptVisits>* trace=nullptr,
+         OpeningGift* trial=nullptr) {
+    OpeningGift normal{0,false};
+    auto& gift=trial?*trial:normal;
     const auto& sites=scripts[actor];
     // The old Toro is actor 0 for the ROBO run. With no GAME75, the
     // zero-initialized actor cell and the absent nickname must still mean NIL.
@@ -111,6 +165,7 @@ void Run(const std::filesystem::path& dir,const recovered::PackageView& font,uns
             const unsigned pc=talk.message_pc();
             if(last!=pc) {
                 last=pc;
+                if(!stage) gift.Observe(actor,pc);
                 if(pc==sites.nickname) {
                     Check(!stage && talk.text().find(active.nickname.text())!=std::string_view::npos,
                           "Greeting lost the new companion's nickname");
@@ -133,20 +188,14 @@ void Run(const std::filesystem::path& dir,const recovered::PackageView& font,uns
             }
             if(talk.gift_requested()) {
                 Check(!stage && ++gifts==1,"Unexpected first gift");
-                const int slot=bag.AwardGift(actor,0,active.nickname.text(),2026,11,19);
+                const int slot=bag.AwardGift(actor,gift.draw,active.nickname.text(),2026,11,19);
                 Check(slot==0,"Initial gift did not occupy the first slot");
                 talk.SupplyGift(slot);
             }
             if(auto slot=talk.inventory_requested()) {
                 Check(!stage && ++modals==1 && *slot==0,"Unexpected gift inventory request");
-                bag.Open(*slot,0);
-                bag.Step(0);
-                Check(bag.list_ready() && bag.selected_item() && bag.selected_item()->slot==*slot,
-                      "Initial gift is missing from inventory");
-                bag.Step(0x4000);
-                bag.Step(0);
-                Check(bag.closed() && bag.slot_item(*slot),"Inventory did not preserve the initial gift");
-                talk.FinishInventory(false);
+                gift.Open(bag,actor,*slot);
+                talk.FinishInventory(!bag.slot_item(*slot));
             }
             if(talk.word_entry_requested()) {
                 Check(stage && ++editors==1,"Unexpected sender word editor");
@@ -181,6 +230,7 @@ void Run(const std::filesystem::path& dir,const recovered::PackageView& font,uns
                   talk.wide_camera_requested() && talk.TakeFirstDayDiaryRequest() &&
                   !talk.TakeFirstDayDiaryRequest() && talk.progress_flags()==1,
                   "Wrong introduction branch, gift or diary return");
+            if(trial) return gift.Finish(actor,letter,talk);
             continue;
         }
         const unsigned row=162+stage;
@@ -210,6 +260,10 @@ void CheckSenderGreeting(const std::filesystem::path& dir,const recovered::Packa
     for(bool letter:{false,true}) {
         try {
             sender_greeting::Run(dir,font,actor,letter,(actor+4)%5);
+            for(unsigned draw=0;draw<5;++draw) for(bool discard:{false,true}) {
+                sender_greeting::OpeningGift trial{draw,discard};
+                sender_greeting::Run(dir,font,actor,letter,(actor+4)%5,nullptr,&trial);
+            }
         } catch(const std::exception& e) {
             throw std::runtime_error("Sender greeting actor "+std::to_string(actor)+" letter "+
                                      std::to_string(letter)+": "+e.what());

@@ -23,7 +23,7 @@ void PrepareOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageVie
 
 
 // The return script reads this same slot again after the inventory closes.
-void DiscardNewSouvenir(gameplay::RoomInventory& bag,int slot) {
+void DiscardNewSouvenir(gameplay::RoomInventory& bag,int slot,unsigned before) {
     auto wait=[&](auto ready) {
         for(int i=0;i<180 && !ready();++i) bag.Step(0);
         Check(ready(),"The gift menu did not reach the requested state");
@@ -33,7 +33,7 @@ void DiscardNewSouvenir(gameplay::RoomInventory& bag,int slot) {
     bag.Open(slot,0);
     wait([&]{return bag.list_ready();});
     Check(bag.selected_item() && bag.selected_item()->slot==slot && bag.action_count()==5 &&
-          bag.count()==gameplay::RoomInventory::slot_count,"Wrong souvenir in the home bag");
+          before && bag.count()==before,"Wrong souvenir in the home bag");
     const auto gift=*bag.selected_item();
     key(circle);
     wait([&]{return bag.actions_ready();});
@@ -62,10 +62,11 @@ void DiscardNewSouvenir(gameplay::RoomInventory& bag,int slot) {
     if(!models.StoreGift(calendar,bag,slot,error)) throw std::runtime_error(error);
     bag.CompleteAction();
     Check(bag.list_ready() && !bag.requested_action() && !bag.slot_item(slot) &&
-          bag.count()==gameplay::RoomInventory::slot_count-1,"Discard did not free the last slot");
+          bag.count()+1==before,"Discard did not free the selected slot");
     key(cross);
     Check(bag.closed(),"Gift menu remained open after discard");
-    std::cout<<"Souvenir discard slot "<<slot<<" item "<<gift.id<<" declined 1 action 16 kept "<<bag.count()<<std::endl;
+    if(before==gameplay::RoomInventory::slot_count)
+        std::cout<<"Souvenir discard slot "<<slot<<" item "<<gift.id<<" declined 1 action 16 kept "<<bag.count()<<std::endl;
 }
 
 enum class GiftSetup { usual, full, repeat_place, last_slot, discard };
@@ -201,7 +202,7 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
                   !received->name.empty() && !received->description.empty(),"Wrong received souvenir");
             if(discard) {
                 Check(!talk.contact_location().scene,"Discard must run after the return home");
-                DiscardNewSouvenir(*inventory,*slot);
+                DiscardNewSouvenir(*inventory,*slot,capacity);
             }
             talk.FinishInventory(!inventory->slot_item(*slot));
         }
