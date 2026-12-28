@@ -3648,6 +3648,8 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                 measurements(name, bad)
 
     def test_familiar_offers_distinguish_length_and_repeat_word_outcomes(self):
+        from native_verification import outing_lessons
+        from room_outing_cases import lesson_menu
         sizes = {1:"58554", 2:"58665", 3:"66566", 4:"875656", 5:"47865",
                  6:"66665", 7:"54555", 8:"76556", 9:"86667", 10:"85666",
                  11:"77777", 12:"75456", 13:"666666", 17:"65766", 18:"66556"}
@@ -3657,12 +3659,40 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         for scene, group in sizes.items():
             for key, limit in enumerate(group, offsets[scene]):
                 lines.append(f"Starting familiar actor 0 descriptor {key}")
+                mask, rows = lesson_menu(key)
+                for pick, (_, kind, detail, answers) in enumerate(rows):
+                    away = int(bool(kind))
+                    lines.append(f"Lesson route actor 0 descriptor {key} filter 7 extra 0 scene {scene} "
+                                 f"mask {mask} intro {mask} count {len(rows)} pick {pick} editors {2-away} "
+                                 f"answers {answers} away {away} row {177*away} type {kind} subtype {detail} restored 1")
                 lines.append(f"Familiar actor 0 scene {scene} descriptor {key} limit {limit} reuse {int(key in reused)}")
         lines.append("Familiar actor 0 covered 77 offers in 418 paths")
+        lines.append("Lesson catalog actor 0 offers 77 prompts 28 replies 111")
         name, log = "game-toro-familiar-trips", "\n".join(lines)
         result = measurements(name, log)
         self.assertEqual((result["offers"], result["paths"], result["second_editors"]), (77,418,56))
         self.assertEqual((result["over_limit_stays"], result["maximum_length_visits"]), (71,6))
+        receipt = {name: {"state": "passed", "observations": result}}
+        choices = outing_lessons(receipt)["Toro"]
+        self.assertEqual(len(choices), 28)
+        self.assertEqual(sum(len(menu["rows"]) for menu in choices.values()), 111)
+        self.assertEqual(choices[35]["rows"], [("With others", 32, 26, 6), ("Without others", 16, 40, 5),
+                                               ("Back", 0, 0, 2)])
+        old = {name: {"state": "passed", "observations": {"offers": 77}}}
+        self.assertEqual(outing_lessons(old, current=False), {})
+        with self.assertRaises(ValueError):
+            outing_lessons(old)
+        for value in (None, 2, True, 3.0):
+            copy = dict(result, outing_lesson_35=value)
+            with self.assertRaises(ValueError):
+                outing_lessons({name: {"state": "passed", "observations": copy}}, current=False)
+        for before, after in (("subtype 26", "subtype 18"), ("answers 7", "answers 6"),
+                              ("editors 2", "editors 1"), ("away 0", "away 1"), ("pick 1", "pick 0"),
+                              ("row 177", "row 178"), ("restored 1", "restored 0"), ("extra 0", "extra 2"),
+                              ("intro 48", "intro 47"), ("count 3", "count 4"), ("replies 111", "replies 110")):
+            self.assertIn(before, log)
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         for before, after in (("actor 0", "actor 1"), ("limit 8", "limit 9"), ("reuse 0", "reuse 1"),
                               ("scene 9 ", "scene 7 "), ("descriptor 1 ", "descriptor 3 "),
                               ("covered 77", "covered 76"), ("418 paths", "417 paths")):

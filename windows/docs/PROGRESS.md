@@ -3159,3 +3159,7 @@ Of 383 invitations for open destinations, 142 ask the player to choose between r
 ## The first question at each destination
 
 For each of the five scripts, the familiar-trip test reads the two word filters for the actual destination, decodes the lesson dispatcher and finds its first question. It checks every multi-category reply in screen order against the original question address, category mask and row count. The check covers the first category menu. It does not enumerate every possible sequence of later answers.
+
+## What each outing answer teaches
+
+Each invitation requires an ordered result for every row of its first category menu. The reader checks the question, follow-up count, written class and subtype, slot, trip outcome and restored word. Back must reopen the editor and release the slot on cancellation. Completed choices are counted separately from the title-length tests. The totals overlap and do not increase the number of registered tests.

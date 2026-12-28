@@ -1122,6 +1122,35 @@ def partner_replies(tests, *, current=True):
     return {actor: [int(width) for width in widths] for actor, widths in PARTNER_WIDTHS.items()}
 
 
+def outing_lessons(tests, *, current=True):
+    """Reconstruct only category screens with all replies and the independent source check."""
+    from native_code_inventory import ACTORS
+    from room_outing_cases import familiar_offers, lesson_menu
+
+    records = {actor: tests.get(f"game-{actor.lower()}-familiar-trips", {}) for actor in ACTORS}
+    fields = {a: {k: v for k, v in record.get("observations", {}).items() if k.startswith("outing_lesson_")}
+              for a, record in records.items()}
+    if not current and not any(fields.values()):
+        return {}
+    result = {}
+    for i, actor in enumerate(ACTORS):
+        record = records[actor]
+        if record.get("state") != "passed":
+            continue
+        offers = familiar_offers(i)
+        menus = {}
+        for key in sorted(offers):
+            mask, rows = lesson_menu(key)
+            if rows:
+                menus[key] = {"scene": offers[key], "mask": mask, "rows": rows}
+        expected = {f"outing_lesson_{k}": len(menu["rows"]) for k, menu in menus.items()}
+        require(fields[actor] == expected and all(type(n) is int for n in fields[actor].values())
+                and record["observations"].get("offers") == len(offers),
+                f"Incomplete outing lessons for {actor}")
+        result[actor] = menus
+    return result
+
+
 def card_reports(tests, *, current=True):
     """Match both owners of direct and deferred replies on this build."""
     from native_code_inventory import ACTORS
@@ -1461,6 +1490,7 @@ def validate_record(run):
     gift_capacity(run["tests"], current=False)
     guest_responses(run["tests"], current=False)
     partner_replies(run["tests"], current=False)
+    outing_lessons(run["tests"], current=False)
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     return_letters(run["tests"], current=False)
@@ -1501,6 +1531,7 @@ def verification(root, features, plan, run=None, local=None):
         gift_capacity(results)
         guest_responses(results)
         partner_replies(results)
+        outing_lessons(results)
         card_reports(results)
         opening_presents(results)
         return_letters(results)

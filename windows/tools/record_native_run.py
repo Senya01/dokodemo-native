@@ -21,7 +21,7 @@ from native_verification import (
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
     TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
-from room_outing_cases import EXTRA_OUTINGS
+from room_outing_cases import EXTRA_OUTINGS, SCENE_START, earned_places, familiar_offers, lesson_menu
 from room_series import first_series, long_series, sustained_series
 
 
@@ -325,15 +325,6 @@ def location_measurements(name, output):
             "repeat_place": second, "repeat_row": 163, "trait_mask": bits}
 
 
-SCENE_START = (0, 1, 7, 13, 20, 26, 32, 38, 44, 51, 57, 63, 69, 75, 82, 88, 94, 100, 106, 112, 118)
-
-
-def earned_places(actor):
-    if actor == 0:
-        return {*range(1, 12), 13, 17, 18}
-    return {*EXTRA_OUTINGS[("robo", "usagi", "inu", "kaeru")[actor-1]][1], 12}
-
-
 def travel_period_measurements(name, output):
     """Match the actual descriptor on each return to the independent per-period roster."""
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
@@ -438,13 +429,33 @@ def tour_measurements(name, output):
             "cancelled_menus": int(summary[1]), "known_options_across_periods": sum(pools)}
 
 
+def read_lesson_menu(lines, actor, key, scene, prompts):
+    """Require one observed outcome per row, including Back followed by cancel."""
+    mask, rows = lesson_menu(key)
+    filters = None
+    for pick, (_, kind, detail, answers) in enumerate(rows):
+        accepts = int(kind != 0)
+        match = re.fullmatch(
+            rf"Lesson route actor {actor} descriptor {key} filter ([1-9]\d*) extra (\d+) scene {scene} "
+            rf"mask {mask} intro ([1-9]\d*) count {len(rows)} pick {pick} editors {2-accepts} "
+            rf"answers {answers} away {accepts} row {177*accepts} type {kind} subtype {detail} restored 1",
+            next(lines, ""))
+        require(match, f"Wrong invitation reply for actor {actor}, descriptor {key}, choice {pick}")
+        primary, extra, intro = map(int, match.groups())
+        if not pick:
+            filters = (primary, extra)
+        require(filters == (primary, extra) and max(filters) <= 65535
+                and intro == prompts.setdefault(mask, intro) and len(set(prompts.values())) == len(prompts),
+                f"Inconsistent invitation question for actor {actor}, descriptor {key}")
+    return len(rows)
+
+
 def familiar_measurements(name, output):
     """Keep title limits separate from the eight-character editor and the repeat-word question."""
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-familiar-trips" for a in actors}, f"Unknown travel actor in {name}")
     actor = actors.index(name.split("-")[1])
-    places = earned_places(actor) | {(12,19,3,16,11)[actor]}
-    offers = {SCENE_START[k]+n: k for k in places for n in range(6 if k in (4,13) else 5)}
+    offers = familiar_offers(actor)
     # Independent first-group length checks from the five destination lists.
     # The other entries have a six-character title limit.
     limits = {3: (114,), 4: (5,26,39,71),
@@ -452,7 +463,9 @@ def familiar_measurements(name, output):
               7: (21,27,44,55,63,64,65,66,67,69,88,89,91,97,102),
               8: (2,8,20,28,51,57,94)}
     length = {entry: n for n, ids in limits.items() for entry in ids}
-    lines = iter(s for s in output.splitlines() if s.startswith(("Starting familiar ", "Familiar actor ")))
+    lines = iter(s for s in output.splitlines() if s.startswith((
+        "Starting familiar ", "Familiar actor ", "Lesson route ", "Lesson catalog ")))
+    prompts, lessons = {}, {}
     visited = set()
     paths = reused = over = maximum = 0
     for _ in offers:
@@ -461,6 +474,9 @@ def familiar_measurements(name, output):
         key = int(start[1])
         require(key in offers and key not in visited, f"Unexpected or repeated known invitation in {name}")
         visited.add(key)
+        count = read_lesson_menu(lines, actor, key, offers[key], prompts)
+        if count:
+            lessons[f"outing_lesson_{key}"] = count
         limit = length.get(key, 6)
         result = re.fullmatch(rf"Familiar actor {actor} scene {offers[key]} descriptor {key} "
                               rf"limit {limit} reuse ([01])", next(lines, ""))
@@ -474,8 +490,10 @@ def familiar_measurements(name, output):
         paths += 2 + (limit < 8) + (limit < 7) + (2 - reuse)
     require(reused == (21,16,14,16,18)[actor] and
             next(lines, "") == f"Familiar actor {actor} covered {len(offers)} offers in {paths} paths"
+            and next(lines, "") == (f"Lesson catalog actor {actor} offers {len(offers)} "
+                                    f"prompts {len(lessons)} replies {sum(lessons.values())}")
             and not next(lines, None), f"Incomplete known-place outcomes for {name}")
-    return {"offers": len(offers), "paths": paths, "maximum_length_visits": maximum,
+    return {**lessons, "offers": len(offers), "paths": paths, "maximum_length_visits": maximum,
             "over_limit_stays": over, "reused_words": reused, "second_editors": len(offers)-reused}
 
 
