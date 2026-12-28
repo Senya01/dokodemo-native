@@ -904,8 +904,11 @@ struct VacantGuestRow {
     std::string occupied_name() const { return slot==99 ? "G98" : "G99"; }
 };
 
+struct KnownGuestWord { unsigned actor; bool retry; };
+
 gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
-                    const GuestTrial& test,GuestTotals& totals,const VacantGuestRow* opening=nullptr) {
+                    const GuestTrial& test,GuestTotals& totals,const VacantGuestRow* opening=nullptr,
+                    const KnownGuestWord* known=nullptr) {
     auto talk=original;
     talk.SetOutingEnvironment(false,false,2,0);
     Check(talk.BeginFriendsIntroduction(),"Missing guest invitation");
@@ -927,6 +930,8 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
     const bool revise=lesson==GuestLesson::rewrite;
     const std::string spelling="\x82\xcd\x82\xc8";
     menus.emplace_back(2,accepting?0:1);
+    unsigned prompted=0;
+    if(known) menus.emplace_back(2,known->retry?0:1);
     if(learned) {
         menus.insert(menus.end(),{{19,12},{4,0},{2,0},{5,0}});
         unsigned ending=0;
@@ -961,6 +966,19 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
         if(updates && talk.waiting_for_introduction()) ++resumed;
         if(talk.visible() && talk.message_revealed() && last!=talk.message_pc()) {
             last=talk.message_pc();
+            if(known && questions==6 && editors==2) {
+                constexpr unsigned recognition[]{0x3fcf,0x3fce,0x4011,0x401b,0x3efd};
+                constexpr unsigned prompt[]{0x418a,0x41c5,0x417a,0x406f,0x4052};
+                if(last==recognition[known->actor]) {
+                    Check(!prompted && talk.text().find(capacity_test::Word(1))!=std::string::npos,
+                          "The resident did not say the previously learned word");
+                    ++prompted;
+                }
+                if(last==prompt[known->actor]) {
+                    Check(prompted==1,"Alternative requested before recognizing the duplicate");
+                    ++prompted;
+                }
+            }
             if(opening && questions==2 && editors==1) {
                 constexpr unsigned duplicate[][3]{{0xbcb3,0xbcd1,0},{0xc804,0xc824,0},{0xbbe4,0xbbf7,0xbc1e},
                                                  {0xc959,0xc977,0},{0xc60c,0xc61f,0xc649}};
@@ -983,6 +1001,11 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
                 talk.FinishWordEntry("A","A");
             } else if(!editors && questions==2) talk.FinishWordEntry("A","A");
             else if(editors==1 && accepting && questions==6) {
+                if(known) talk.FinishWordEntry(capacity_test::Word(1),capacity_test::Word(1));
+                else if(learned) talk.FinishWordEntry(spelling,spelling);
+                else talk.FinishWordEntry("","");
+            } else if(known && known->retry && editors==2 && questions==7) {
+                Check(prompted==2,"A second editor opened before the retry prompt");
                 if(learned) talk.FinishWordEntry(spelling,spelling);
                 else talk.FinishWordEntry("","");
             } else if(editors==2 && typed && questions==11) talk.FinishWordEntry("B","B");
@@ -1017,7 +1040,7 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
     }
     Check(talk.finished() && talk.ordinary_source_return() && called && selected && picked_trait==(topic==4) &&
           updates==1 && resumed>=3600 && questions==menus.size() &&
-          editors==1+unsigned(accepting)+unsigned(typed)+unsigned(opening!=nullptr) && lines>0,
+          editors==1+unsigned(accepting)+unsigned(typed)+unsigned(opening!=nullptr)+unsigned(known && known->retry) && lines>0,
           "Incomplete first visit");
     const auto& vocab=talk.vocabulary();
     const unsigned owner=opening ? opening->row() : 601u;
@@ -1041,16 +1064,25 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
           (vocab.QuestionField(1,0)!=0)==pending,"Wrong guest answer");
     if(accepting) {
         const auto restored=original.vocabulary().WithSaveTables(vocab.DictionarySaveTable(),vocab.QuestionSaveTable());
-        Check(talk.learned_word_serial()==unsigned(learned) &&
+        const unsigned row=known?164:163;
+        if(known) {
+            const auto& original_words=original.vocabulary();
+            Check(prompted==2 && restored.FieldText(163,1)==original_words.FieldText(163,1) &&
+                  restored.FieldText(163,2)==original_words.FieldText(163,2) && !restored.HasField(163,16) &&
+                  !restored.HasField(165,1),"A guest claimed or replaced the original word");
+            for(int field:{0,7,8})
+                Check(restored.FieldInt(163,field)==original_words.FieldInt(163,field),"Duplicate changed the word type");
+        }
+        Check(talk.learned_word_serial()==original.learned_word_serial()+unsigned(learned) &&
               !restored.QuestionField(2,0) && restored.player_saying()==original.vocabulary().player_saying(),
               "Visitor wrote an extra word, question or player saying");
         if(learned) {
-            Check(talk.learned_word_row()==163u && restored.FieldText(163,1)==spelling &&
-                  restored.FieldText(163,2)==spelling && restored.FieldInt(163,16)==601 &&
-                  (restored.FieldInt(163,0)&65)==64 && restored.FieldText(601,26)==spelling &&
+            Check(talk.learned_word_row()==row && restored.FieldText(row,1)==spelling &&
+                  restored.FieldText(row,2)==spelling && restored.FieldInt(row,16)==601 &&
+                  (restored.FieldInt(row,0)&65)==64 && restored.FieldText(601,26)==spelling &&
                   restored.FieldText(601,28)==spelling,"Lesson lost the word or the visitor who taught it");
         } else {
-            Check(!restored.HasField(163,1) && !restored.HasField(601,26) && !restored.HasField(601,28),
+            Check(!restored.HasField(row,1) && !restored.HasField(601,26) && !restored.HasField(601,28),
                   "Canceled lesson changed the word or guest card");
         }
         if(pending) {
@@ -1062,7 +1094,7 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
                      ending_text.find("\x16"+ending+"\x16")!=std::string::npos)) &&
                   !restored.QuestionField(1,6),"Visitor lost a question about the new word");
         } else Check(!restored.QuestionField(1,0),"A withdrawn question survived restoration");
-        totals.words+=talk.learned_word_serial();
+        totals.words+=unsigned(learned);
         if(restored.QuestionField(1,0)) ++totals.questions;
         else ++totals.canceled;
     }
@@ -1451,11 +1483,37 @@ void GuestResponse(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
     CheckGuestRevisit(talk,font,actor,nullptr,nullptr,&delivery);
 }
 
+void CheckKnownGuestWord(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
+                         unsigned actor,const gameplay::ColdRoomActor& body) {
+    auto prepared=original;
+    auto host=body;
+    const auto word=capacity_test::Word(1);
+    capacity_test::Lesson(prepared,host,font,1,163,false,17,nullptr,word);
+    const auto& prior=prepared.vocabulary();
+    Check(prepared.learned_word_serial()==1 && prior.FieldText(163,1)==word && prior.FieldText(163,2)==word &&
+          !prior.HasField(163,16) && !prior.HasField(164,1),"Missing free word before guest visit");
+    for(unsigned path=0;path<3;++path) {
+        const bool retry=path!=0,insert=path==2;
+        const KnownGuestWord request{actor,retry};
+        const auto lesson=insert?GuestLesson::first:GuestLesson::cancel_word;
+        GuestTotals totals;
+        const auto after=CheckGuestPlay(prepared,font,{0,0,0,0,0,0,lesson},totals,nullptr,&request);
+        const auto& v=after.vocabulary();
+        Check(totals.visits==1 && totals.contacts==1 && totals.canceled==unsigned(!insert) &&
+              totals.questions==unsigned(insert) && !v.HasField(165,1) && !prior.HasField(164,1),
+              "A repeat changed the starting dictionary or left extra questions");
+        std::cout<<"Guest duplicate actor "<<actor<<" retry "<<retry<<" replace "<<insert
+                 <<" known 163 editors "<<(1+retry)<<" answers "<<totals.answers
+                 <<" teacher "<<(insert?601:0)<<" restored 1"<<std::endl;
+    }
+}
+
 void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor,
                       const std::filesystem::path& media,const gameplay::ColdRoomActor& body,
                       const gameplay::RoomScriptVisits& trace) {
     CheckReceivedGuest(original,font,media,actor);
     GuestNotebookLimit(original,font,media,actor);
+    CheckKnownGuestWord(original,font,actor,body);
     GuestTotals lessons;
     for(auto decision:{GuestLesson::cancel_word, GuestLesson::cancel_question, GuestLesson::first,
                        GuestLesson::second, GuestLesson::third, GuestLesson::fourth, GuestLesson::own,

@@ -3143,3 +3143,7 @@ Open Card topics to see a panel for each resident. Each digit on a tile identifi
 ## The post-interview route grid
 
 The README separates the 301 partner conversation paths from the card exchange itself. Each resident’s block uses the callback order. A statement takes one square, a single question takes two and a second question takes four. This measures the recorded interview and control stream. Hardware checks and general decision coverage keep their own denominators.
+
+## A familiar word in a visitor lesson
+
+Teach each resident a word at home, then have a visitor offer the same spelling and reading. Each resident says the word before asking for another. Declining and leaving the second editor blank both preserve the original entry. Accepting a different word adds a second entry credited to the visitor. All three paths check the restored dictionary, including the first word's spelling, reading, type and attribution.
