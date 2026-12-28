@@ -339,10 +339,44 @@ def contact_lessons(actor):
                         follow_up_answers=6 if actor == 1 else 0, word_profiles=len(traits))
 
 
-def check_contact_lessons(actor, obs, has_retries):
+def ordinary_counts(layout, decisions):
+    """Count conditional instructions owned by an ordinary topic exactly once."""
+    require(len(layout) == len(decisions), "Misaligned ordinary procedures")
+    require(all(isinstance(row, str) and set(row) <= set("0123") for row in decisions),
+            "Invalid ordinary decision")
+    groups = [row for tag, row in zip(layout, decisions) if tag & 2048 and row]
+    counts = Counter("".join(groups))
+    return dict(topic_conditions=sum(counts.values()), topic_both=counts["3"],
+                topic_unseen=counts["0"], topic_outcomes=counts["1"]+counts["2"]+2*counts["3"],
+                branching_topics=len(groups), paired_topics=sum(set(row) == {"3"} for row in groups))
+
+
+# The older history and selection reports do not contain these scenarios.
+# Keep the relationships and the time checks local to the owning companion.
+def follow_up_lessons(actor):
+    return (
+        dict(recipe_returns=4, recipe_retries=1, missed_shows=288, previous_evening=36,
+             interview_profiles=4, interview_callbacks=72, interview_returns=16, bonus_visits=8),
+        dict(contest_visits=8, contest_traits=38),
+        dict(interview_profiles=2, interview_callbacks=40, interview_returns=8,
+             party_named=2, party_fallback=2),
+        dict(memories_younger=9, memories_older=9, interview_profiles=4, interview_callbacks=76,
+             interview_returns=20, pastime_visits=4, pastime_callbacks=38, age_replies=12,
+             age_clamps=2, partner_asked=4, partner_reselected=2),
+        dict(family_named=2, family_fallback=2, family_traits=19),
+    )[actor]
+
+
+def check_contact_lessons(actor, obs, has_retries, has_ordinary=False):
     from native_code_inventory import ACTORS
 
     _, expected = contact_lessons(list(ACTORS).index(actor))
+    extra = follow_up_lessons(list(ACTORS).index(actor))
+    if has_ordinary:
+        require(has_retries, "Missing selection reports before ordinary decisions")
+        expected.update(extra)
+    else:
+        require(extra.keys().isdisjoint(obs), f"New lesson fields without ordinary decisions for {actor}")
     if not has_retries:
         # The first word-check report predates both selection paths and
         # profile transcripts. Its history fields are still mandatory.
@@ -403,6 +437,10 @@ def program_summary(tests, maps):
     has_bounds = any(key.endswith("_bounded_draws") for key in index)
     has_words = any(key.endswith(("_word_sites", "_word_topics", "_word_known", "_word_missing", "_word_both"))
                     for key in index)
+    has_ordinary = any(key.endswith(("_topic_conditions", "_topic_both", "_topic_outcomes",
+                                       "_topic_unseen", "_branching_topics", "_paired_topics"))
+                       for key in index)
+    require(not has_ordinary or has_retries, "Ordinary decisions without selection traces")
     require(not has_retries or (has_selections and has_words), "Unbound selection traces")
     require(not has_words or has_bounds, "Missing switch layout before word checks")
     require(not has_bounds or has_calls, "Missing call counts in bounded draw record")
@@ -550,7 +588,15 @@ def program_summary(tests, maps):
                 require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
                 if profile == 32 and has_words:
-                    check_contact_lessons(actor, obs, has_retries)
+                    check_contact_lessons(actor, obs, has_retries, has_ordinary)
+                if profile == 30 and has_ordinary:
+                    invite = {}
+                    if actor in ("Toro", "Robo"):
+                        invite = dict(calendar_months=12, calendar_answers=168, calendar_returns=96)
+                    if actor == "Inu":
+                        invite = dict(market_named=3, market_anonymous=3)
+                    require(all(type(obs.get(k)) is int and obs[k] == v for k, v in invite.items()),
+                            f"Missing related invitation outcomes for {actor}")
                 if profile == 38:
                     scenes = ("before", "ordinary", "extension", "resume", "eve", "last")
                     counts = [obs.get(key+"_dispatches") for key in scenes]
@@ -650,8 +696,10 @@ def program_summary(tests, maps):
         if has_words:
             layout = [int(packed[i:i+digits], 16) for i in range(0, len(packed), digits)]
             expected = word_counts(actor, layout, patterns, maps[actor]["word_checks"])
+            if has_ordinary:
+                expected.update(ordinary_counts(layout, patterns))
             require(all(type(index.get(name+"_"+key)) is int and index[name+"_"+key] == value
-                        for key, value in expected.items()), f"Word request totals disagree for {actor}")
+                        for key, value in expected.items()), f"Ordinary conversation totals disagree for {actor}")
             summary[actor].update(expected)
     return summary
 

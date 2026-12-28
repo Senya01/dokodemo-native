@@ -2719,3 +2719,7 @@ Teach a large animal and a small robot. Provide a different animal either immedi
 ## The market is part of the invitation test
 
 Read all three choices with a name and all three without it from the invitation test. Reject a missing or duplicated line and any reallocation of the six visits between cases.
+
+## Decision coverage in ordinary conversations
+
+Count conditional instructions owned by a conversation entry once, even when it runs repeatedly. Count a branching topic as paired only if every local condition ran both ways. Keep topics with no condition separate. A shared helper can have its own decisions. The new reports also require the lesson, interview and calendar tests for all five companions.

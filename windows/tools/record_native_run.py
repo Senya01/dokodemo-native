@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
-    ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, word_counts,
+    ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
     TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
@@ -3896,6 +3896,7 @@ def measurements(name, output):
     if name.endswith("-lesson-categories"):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         traits, details = contact_lessons(actor)
+        details.update(follow_up_lessons(actor))
         forms = []
         for gender in (1, 2):
             if actor == 1:
@@ -3907,7 +3908,11 @@ def measurements(name, output):
                                     "Robo greetings ", "Robo series ", "Prompt traits ", "City story ",
                                     "Robo birthdays ", "Robo work study ", "Robo age checks ", "Robo place ",
                                     "Player forms ", "Toro heartbreak ", "Toro partner ", "Snack actor ",
-                                    "Time together ", "Habit traits ", "Hourly plan "))]
+                                    "Time together ", "Habit traits ", "Hourly plan ", "Missed show ",
+                                    "Recipe age ", "First day ", "Toro bonus ", "Contest traits ",
+                                    "Robo contest ", "Usagi party ", "Inu memories ", "Break traits ",
+                                    "Inu free time ", "Inu age replies ", "Inu partner names ",
+                                    "Family traits ", "Kaeru family "))]
         require(rows == [
             f"Actor {actor} completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0",
             f"Actor {actor} repeat lessons 76 homophones 19",
@@ -3919,12 +3924,28 @@ def measurements(name, output):
                *(["Actor 1 first card interview row 601 answer 2 relation 66 address 3 keyboard none asks 4 returns 1"] * 2),
                "Robo birthdays both 2 player 2 visitor 2 neither 2",
                "Robo work study profiles 4 topics 5 direct 20 replacements 4 age replies 8",
+               "Contest traits actor 1 subtypes 1 groups 2 positive 19 negative 19 serial 2",
+               "Robo contest returned 8",
                "Robo age checks birthdays 2 before 2 on 2"] if actor == 1 else []),
+            *(["Inu memories age 14 returned 9 age 15 returned 9"] if actor == 3 else []),
             *forms,
             *([f"Snack actor {actor} hours 24 answered 88 retried 2"] if actor in (0, 4) else []),
             *(["Time together topics 2 returned 12 retried 2",
                "Habit traits actor 0 subtypes 1 groups 1 positive 19 negative 0 serial 1",
-               "Hourly plan learned 163 returned 46 retried 1"] if actor == 0 else []),
+               "Hourly plan learned 163 returned 46 retried 1",
+               "Missed show returned 288 yesterday 36",
+               "Recipe age 20 retried 1 age 21 returned 4",
+               "First day Toro profiles 4 callbacks 72 returned 16",
+               "Toro bonus groups 4 returned 8"] if actor == 0 else []),
+            *(["First day Usagi profiles 2 callbacks 40 returned 8",
+               "Usagi party named 2 fallback 2"] if actor == 2 else []),
+            *(["First day Inu profiles 4 callbacks 76 returned 20",
+               *(["Break traits actor 3 subtypes 1 groups 1 positive 19 negative 0 serial 1"] * 2),
+               "Inu free time profiles 2 callbacks 38 returned 4",
+               "Inu age replies original 6 adjusted 6 clamped 2",
+               "Inu partner names asked 4 retried 2"] if actor == 3 else []),
+            *(["Family traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1",
+               "Kaeru family named 2 fallback 2"] if actor == 4 else []),
             *([f"History actor {actor} first {history} interval {interval} redraws {2*history} restored {history}"]
               if history else []),
             *(f"Prompt traits actor {actor} subtypes {n} groups 1 positive {19*n-no} negative {no} serial {n}"
@@ -4354,6 +4375,7 @@ def program_map(results, lines):
         totals[actor.lower()+"_both"] = decisions.edges.count(3)
         cells[actor]["word_checks"] = match[8]
         request_counts = word_counts(actor, layout, cells[actor]["decisions"], match[8])
+        request_counts.update(ordinary_counts(layout, cells[actor]["decisions"]))
         for key, count in request_counts.items():
             totals[actor.lower()+"_"+key] = count
         cells[actor]["draw_defaults"] = match[7]

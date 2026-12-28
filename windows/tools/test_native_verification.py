@@ -3670,6 +3670,37 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                 with self.assertRaises(ValueError):
                     check_contact_lessons("Toro", dict(record, **{field: True}), selection)
 
+    def test_ordinary_branches_separate_helpers_and_topics_without_a_condition(self):
+        from native_verification import ordinary_counts
+
+        self.assertEqual(ordinary_counts([3072, 1024, 3072, 3072], ["3012", "333", "", "33"]),
+                         dict(topic_conditions=6, topic_both=3, topic_unseen=1, topic_outcomes=8,
+                              branching_topics=2, paired_topics=1))
+        for bad in ([], ["0", "1"], ["x"]):
+            with self.assertRaises(ValueError):
+                ordinary_counts([3072], bad)
+
+    def test_follow_up_questions_require_the_owning_report_and_actor(self):
+        from native_code_inventory import ACTORS
+        from native_verification import check_contact_lessons, contact_lessons, follow_up_lessons
+
+        for actor, name in enumerate(ACTORS):
+            _, earlier = contact_lessons(actor)
+            fields = follow_up_lessons(actor)
+            current = earlier | fields
+            check_contact_lessons(name, earlier, True)
+            check_contact_lessons(name, current, True, True)
+            with self.assertRaises(ValueError):
+                check_contact_lessons(name, current, True)
+            with self.assertRaises(ValueError):
+                check_contact_lessons(name, current, False, True)
+            for key in fields:
+                missing = current.copy()
+                del missing[key]
+                for bad in (missing, current | {key: True}, current | {key: current[key]+1}):
+                    with self.assertRaises(ValueError):
+                        check_contact_lessons(name, bad, True, True)
+
     def test_lesson_paths_require_all_answers_from_the_selected_actor(self):
         name = "game-kaeru-lesson-categories"
         log = ("Actor 4 completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0\n"
@@ -3682,6 +3713,8 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                "Player forms actor 4 gender 1 returned 1\n"
                "Player forms actor 4 gender 2 returned 1\n"
                "Snack actor 4 hours 24 answered 88 retried 2\n"
+               "Family traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
+               "Kaeru family named 2 fallback 2\n"
                "History actor 4 first 7 interval 693 redraws 14 restored 7\n"
                "Prompt traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
                "City story actor 4 learned 1 row 163 uses 1 returned 1")
@@ -3690,8 +3723,9 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         self.assertEqual(measurements(name, log)["form_cases"], 2)
         self.assertEqual(measurements(name, log)["snack_visits"], 88)
         self.assertEqual(measurements(name, log)["snack_retries"], 2)
-        for receipt in log.splitlines()[-6:]:
-            for replacement in ("", receipt + "\n" + receipt, receipt.replace("actor 4", "actor 3")):
+        self.assertEqual(measurements(name, log)["family_fallback"], 2)
+        for receipt in log.splitlines()[-8:]:
+            for replacement in ("", receipt + "\n" + receipt, receipt.replace("actor 4", "actor 3").replace("named 2", "named 1")):
                 with self.assertRaises(ValueError):
                     measurements(name, log.replace(receipt, replacement))
         for value in ("interval 693", "redraws 14", "restored 7", "row 163"):
@@ -3703,6 +3737,15 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         guest = log[:log.index("Snack actor")].replace("actor 4", "actor 3").replace("Actor 4", "Actor 3")
         guest = guest.replace("gender 1 returned 1", "gender 1 returned 16").replace(
             "gender 2 returned 1", "gender 2 returned 16")
+        guest = guest.replace("Player forms actor 3 gender 1",
+                              "Inu memories age 14 returned 9 age 15 returned 9\nPlayer forms actor 3 gender 1")
+        guest += ("First day Inu profiles 4 callbacks 76 returned 20\n"
+                  "Break traits actor 3 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
+                  "Break traits actor 3 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
+                  "Inu free time profiles 2 callbacks 38 returned 4\n"
+                  "Inu age replies original 6 adjusted 6 clamped 2\n"
+                  "Inu partner names asked 4 retried 2\n")
+        self.assertEqual(measurements("game-inu-lesson-categories", guest)["age_clamps"], 2)
         self.assertEqual(measurements("game-inu-lesson-categories", guest)["history_topics"], 0)
         self.assertEqual(measurements("game-inu-lesson-categories", guest)["form_cases"], 32)
         for broken in (guest.replace("gender 2", "gender 1"), guest.replace("returned 16", "returned 15"),
