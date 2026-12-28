@@ -2225,3 +2225,7 @@ A real lesson registers a restaurant. Its queued question asks whether the food 
 ## Kaeru chooses a friend by player profile
 
 Run the same Kaeru question with both player profiles, starting without lessons and then teaching two friends in order. With only one name available, one profile can already use it while the other still needs a fallback. Once both exist, one profile refers to the first name and the other refers to the second. Six visits check the rendered text, the source of each name, and a full return.
+
+## The three condiment choices
+
+Kaeru topic 355 requests a number below three. All three values reach different literal replies. Each run also offers the exclusive upper bound and verifies that the request remains pending before supplying a valid draw. The switch default would look up another word. That path has no matching draw in the tested sequence and receives no visit credit.

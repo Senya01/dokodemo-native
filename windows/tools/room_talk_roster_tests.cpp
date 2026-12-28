@@ -226,6 +226,7 @@ struct TopicProbe {
         unsigned bound,value,used{};
         talk_sweep::Kind kind=talk_sweep::Kind::draw;
         std::optional<unsigned> second;
+        bool check_bound{};
     };
     std::map<unsigned,Draw> draws;
     std::vector<std::string> entries;
@@ -233,13 +234,19 @@ struct TopicProbe {
     std::map<unsigned,std::vector<gameplay::RoomMessageWord>> operands;
     std::vector<std::vector<std::string>> options;
 
-    void Pick(const gameplay::RoomTalkState& talk,unsigned bound,unsigned& value) {
+    void Pick(gameplay::RoomTalkState& talk,unsigned bound,unsigned& value) {
         const auto pause=talk_sweep::Observe(talk);
         const auto target=draws.find(pause.resume);
         if(target==draws.end()) return;
         auto& draw=target->second;
         Check(pause.kind==draw.kind && draw.bound==bound &&
               (!draw.used || (draw.used==1 && draw.second)),"Unexpected profile question draw");
+        if(draw.check_bound) {
+            talk.SupplyRandom(bound);
+            const auto still=talk_sweep::Observe(talk);
+            Check(talk.random_requested()==bound && still.resume==pause.resume && still.kind==pause.kind,
+                  "Out-of-range draw consumed a pending choice");
+        }
         value=draw.used?*draw.second:draw.value;
         Check(value<bound,"Profile question draw exceeds the range");
         ++draw.used;
@@ -1309,6 +1316,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             initialize(other->talk,other->body,2,12);
             profile.gender=0;
             CheckKaeruFriend(other->talk,other->body,font,1,seen);
+            CheckKaeruCondiments(base,base_actor,font,seen);
             CheckKaeruShows(base,base_actor,font,seen);
             CheckKaeruNeighborhood(base,base_actor,font,seen);
             CheckKaeruRestaurant(base,base_actor,font,seen);

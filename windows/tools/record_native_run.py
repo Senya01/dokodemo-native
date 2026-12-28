@@ -2678,6 +2678,8 @@ def dialogue_measurements(name, output):
                     require(next(lines, "") == (
                         f"Kaeru player {gender} friends 2 row {163+gender} names {2-gender} "
                         f"literals {1+gender} answers 14 returned 3"), f"Missing Kaeru friend name in {name}")
+                require(next(lines, "") == "Kaeru condiments labels 3 rejected 3 defaults 0 returned 3",
+                        f"Unexpected Kaeru condiment selection in {name}")
                 require(next(lines, "") == (
                     "Kaeru TV lessons 2 titles 6 followups 18 names 48 answers 20 returned 20"),
                     f"Missing Kaeru television replies in {name}")
@@ -2718,7 +2720,8 @@ def dialogue_measurements(name, output):
                          "area_revisits": 2, "area_new": 3, "area_known": 4, "area_dishes": 3,
                          "area_answers": 29, "area_returns": 13, "restaurant_ratings": 2,
                          "restaurant_draws": 200, "restaurant_revisits": 2, "restaurant_returns": 5,
-                         "friend_names": 3, "friend_literals": 3, "friend_answers": 28, "friend_returns": 6}
+                         "friend_names": 3, "friend_literals": 3, "friend_answers": 28, "friend_returns": 6,
+                         "condiment_labels": 3, "condiment_rejected": 3, "condiment_returns": 3}
             if actor in (0, 1):
                 extra.update(calendar_months=12, calendar_answers=keys*12, calendar_returns=visits*12)
             if actor == 0:

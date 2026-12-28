@@ -55,6 +55,42 @@ void CheckSeasonQuestion(const gameplay::RoomTalkState& talk,const gameplay::Col
              <<" returned "<<returned<<'\n';
 }
 
+// All three random values select a literal. The default contains a word
+// lookup, but the controller cannot supply a fourth value for this draw.
+void CheckKaeruCondiments(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                          const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x273d5;
+    constexpr unsigned labels[]{0x2742c,0x2744b,0x27466};
+    std::set<std::string> displayed;
+    for(unsigned pick=0;pick<3;++pick) {
+        auto talk=base;
+        const auto trace=talk_sweep::Track(talk,true);
+        Counts totals;
+        Paths path{Draws::zero,false,false};
+        TopicProbe visit;
+        visit.draws[0x27420]={3,pick};
+        visit.draws.at(0x27420).check_bound=true;
+        const auto count=base.fallback_list().CandidateCount();
+        RunPath(std::move(talk),actor,font,4,count,355,topic,path,{},totals,nullptr,nullptr,&visit);
+        unsigned switches=0,labels_seen=0;
+        for(const auto& step:trace->program) {
+            if(step.site==0x27421) {
+                Check(step.opcode==0x13 && step.arm==1+pick,"Wrong Kaeru condiment arm");
+                ++switches;
+            }
+            if(step.site==labels[pick] && step.opcode==0x8e) ++labels_seen;
+            Check(step.site!=0x2748b,"Unreachable lookup in Kaeru condiment switch");
+        }
+        visit.Expect(0x27492,talk_sweep::Literal(base,topic,labels[pick]));
+        Check(totals.direct==1 && !totals.accepted && visit.draws.at(0x27420).used==1 &&
+              switches==1 && labels_seen==1 && visit.operands[0x27492].empty() &&
+              visit.messages.count(0x274ad) && displayed.insert(visit.messages.at(0x27492)).second,
+              "Missing Kaeru condiment reply");
+        RecordProgram(seen,*trace);
+    }
+    std::cout<<"Kaeru condiments labels "<<displayed.size()<<" rejected 3 defaults 0 returned 3"<<std::endl;
+}
+
 // An empty list supplies a literal. After two lessons both genders exist
 // in the same dictionary. Only the person matching the player's filter fits.
 void CheckKaeruFriend(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
