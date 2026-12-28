@@ -463,7 +463,21 @@ def map_svg(data: dict) -> str:
         top = section(bottom+18, label, palette.values())
         palette["H"] = ("#ce99ec", "Recovery without a direct return")
         bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 5, "topic")
-        svg.append(text(margin, bottom+10, "One cell per topic across seven vocabulary states. A retry means the game selected a different subject.", 12, "#aec6db"))
+        note = "One cell per topic across seven vocabulary states. A retry means the game selected a different subject."
+        script = verification["run"].get("script_coverage", {})
+        if all("roster_paths" in script.get(actor, {}) for actor in programs):
+            from native_verification import TOPIC_STATES
+            attempts = replacements = recovered = 0
+            for actor in programs:
+                for i, prefix in enumerate(TOPIC_STATES):
+                    group = "revisit" if i == 6 else "sweep"
+                    obs = tests[f"game-{actor.lower()}-roster-{group}"]["observations"]
+                    attempts += obs[prefix+"paths"]
+                    replacements += obs[prefix+"retry"]
+                    recovered += obs[prefix+"recovered"]
+            note = (f"One cell per topic. In seven vocabulary states, {replacements:,} of {attempts:,} conversations "
+                    f"switched subjects. {recovered:,} used recovery.")
+        svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
         bottom += 19
     if questions and not progress["stale"]:
         palette = {"A": ("#39b873", "Starting words"), "B": ("#67b8f5", "After lessons"),
@@ -500,7 +514,7 @@ def map_svg(data: dict) -> str:
                      f'    ·    {contacts-result["direct"]:,}/{contacts:,} contacts retried')
             top = section(bottom+18, label, palette.values())
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, paths, palette, 10, "selection")
-            note = "Each cell covers a procedure visited anywhere in a contact, including the first subject that declined."
+            note = "Separate controlled conversations. Each cell covers a procedure in the original subject or any later choice."
             svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
             bottom += 19
         if all("conditionals" in row for row in programs.values()):

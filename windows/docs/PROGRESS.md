@@ -2755,3 +2755,7 @@ The report keeps the two first-attempt sources and the seven replacement groups 
 ## Follow the second conversation by vocabulary
 
 Use the link below the topic map to see which procedures ran during a completed conversation that started with a decline. The selected vocabulary group follows the link. A shared procedure has one tile even when several groups visit it.
+
+## Two different retry counts in the overview
+
+Topic selection uses all seven vocabulary groups. The next comparison of first and later choices uses a separate set of controlled conversations. Its procedure totals include both the declined subject and the eventual response.
