@@ -1434,6 +1434,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             first_day::Inu(dir,font,base,base_actor,seen);
             first_day::InuBreaks(dir,font,base,base_actor,seen);
             player_forms::InuMatchmaking(profile,initialize,font,seen);
+            player_forms::InuFeelingOlder(profile,initialize,font,seen);
             player_forms::YoungAge(profile,initialize,font,seen);
             known_word::InuPartner(base,base_actor,font,seen);
             known_word::InuThread(base,base_actor,font,seen);

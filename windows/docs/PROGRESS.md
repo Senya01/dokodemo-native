@@ -2791,3 +2791,7 @@ Inu asks who starred in an action film and what it was called. Check both name s
 ## The matchmaking question
 
 For both answers, compare two profiles with birthdays one day apart. Before turning twenty the player hears their age. On the birthday, the first answer leads to a remark about being in their twenties. Declining still prints the exact age.
+
+## Feeling older
+
+For the first answer, Inu adds ten to nineteen but subtracts ten from twenty. The second answer quotes the actual age. Check both calculations, all four replies and the common ending about getting hurt.

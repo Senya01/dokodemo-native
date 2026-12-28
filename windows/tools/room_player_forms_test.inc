@@ -107,6 +107,52 @@ void InuMatchmaking(gameplay::AcceptedProfile& profile,const Initialize& initial
     }
 }
 
+// Compare the day before the twentieth birthday with the birthday itself.
+template<class Initialize>
+void InuFeelingOlder(gameplay::AcceptedProfile& profile,const Initialize& initialize,
+                    const recovered::PackageView& font,ObservedProgram& seen) {
+    const auto prior=profile;
+    for(int delta:{1,0}) {
+        profile=gameplay::AdoptProfile(3,prior.nickname,prior.player,1,2006,11,19+delta,1,
+                                       prior.phone,prior.adopted_at);
+        auto state=std::make_unique<ReturnedVisit>();
+        initialize(state->talk,state->body,2,12);
+        profile=prior;
+        for(unsigned answer:{0u,1u}) {
+            auto talk=state->talk;
+            const auto trace=talk_sweep::Track(talk,true);
+            auto pool=talk.fallback_list();
+            const auto count=pool.CandidateCount();
+            Check(pool.Consume(367)==0x23609,"Unexpected question about feeling older");
+            TopicProbe visit;
+            Paths path{Draws::zero,false,false};
+            Counts totals;
+            RunPath(std::move(talk),state->body,font,3,count,367,0x23609,path,{answer},totals,
+                    nullptr,nullptr,&visit);
+            Check(totals.direct==1 && totals.accepted==1 && visit.options.size()==1 &&
+                  visit.options.front().size()==2 && visit.messages.count(0x239eb),
+                  "Missing the closing anecdote about getting hurt");
+            const auto age=std::to_string(20-delta)+"\x8d\xcb";
+            RequireBranch(*trace,answer?0x237f7:0x23696,answer?0x2387e:0x23731,delta!=0);
+            Check(!visit.messages.count(answer?0x2370c:0x23814) &&
+                  !visit.messages.count(answer?0x2377a:0x238ae),"Both age replies were displayed");
+            if(answer) {
+                visit.Expect(delta?0x23814:0x238ae,age);
+                Check(!visit.messages.count(delta?0x238ae:0x23814),"Wrong age after the second choice");
+            } else if(delta) {
+                visit.Expect(0x236b6,age);
+                visit.Expect(0x236db,age);
+                visit.Expect(0x2370c,"29\x8d\xcb");
+                Check(!visit.messages.count(0x2377a),"Subtracted ten years before age twenty");
+            } else {
+                visit.Expect(0x2377a,"10\x8d\xcb");
+                Check(!visit.messages.count(0x2370c),"Added ten years on the twentieth birthday");
+            }
+            RecordProgram(seen,*trace);
+        }
+    }
+}
+
 // Inu guesses an age four years younger. A third birthday must clamp
 // to zero. A fourth birthday also prints zero but takes the other edge.
 template<class Initialize>
