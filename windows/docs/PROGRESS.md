@@ -2167,3 +2167,7 @@ Teach each companion a liked and a disliked word in separate sessions. Answer al
 ## What Usagi keeps after a second editor
 
 The player can supply a second celebrity, the author of a joke or a singer, or leave the next editor blank. A separate pet question takes one word, with different reactions for owners. Across 17 conversations the test checks 82 answers, 15 successful word registrations and 12 notes in the save graph. It verifies the word classes and trait bits, the first answer after cancellation, both pet replies and which text reaches the screen. The note check is in memory.
+
+## The neighbors in the chosen city
+
+Choose either of two real place lessons as the city, with the other one in the countryside. Kaeru then talks about neighbors in that city. Repeat after adding a show, an occupation and an activity one at a time. Eight visits check the same city and the final reply, including 12 uses of the three newly taught words. The new occupation supplies its display name. The built-in occupation supplies the spelling instead.

@@ -2654,6 +2654,9 @@ def dialogue_measurements(name, output):
                     require(next(lines, "") == (
                         f"Kaeru places city {city} country {country} lesson answers 10 classifications 2 comparisons 3"),
                         f"Missing city and country comparisons in {name}")
+                    require(next(lines, "") == (
+                        f"Kaeru neighbors city {city} answers 16 learned 6 returned 4"),
+                        f"Incomplete Kaeru neighbor words in {name}")
                 # The second invitation uses the first match's new move before
                 # the repeated name is rejected. Each pair owns one vocabulary.
                 for side, first, guard, count in (("win", 12, 1, 5), ("loss", 14, 0, 3)):
@@ -2665,7 +2668,9 @@ def dialogue_measurements(name, output):
                 extra = {"battle_matches": 4, "battle_answers": 54, "battle_editors": 6,
                          "battle_duplicates": 2, "battle_reuses": 8,
                          "place_words": 4, "place_traits": 76, "place_draws": 200, "place_intervening": 198,
-                         "place_classifications": 4, "place_comparisons": 6}
+                         "place_classifications": 4, "place_comparisons": 6,
+                         "neighbor_lessons": 6, "neighbor_answers": 32, "neighbor_substitutions": 12,
+                         "neighbor_returns": 8}
             if actor in (0, 1):
                 extra.update(calendar_months=12, calendar_answers=keys*12, calendar_returns=visits*12)
             if actor == 0:
