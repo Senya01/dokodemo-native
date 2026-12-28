@@ -661,6 +661,11 @@ void GuestWordAgain(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
 
 void GuestResponse(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
                    const recovered::PackageView& font,unsigned actor,unsigned answer) {
+    // The last two paths use the third menu entry, with and without a canceled draft.
+    const bool typed=answer>=2, retry=answer==3;
+    constexpr unsigned first[]{0xb4e2,0xbfd5,0xb40d,0xc144,0xbdfd};
+    constexpr unsigned middle[]{0xb500,0xbff2,0xb428,0xc163,0xbe1b};
+    constexpr unsigned spoken[]{0xb53b,0xc029,0xb463,0xc19e,0xbe56};
     constexpr unsigned gateway[]{0x10b3d,0x1168f,0x10a85,0x11902,0x114f3};
     constexpr unsigned prompt[]{0xb4c8,0xbfbb,0xb3f3,0xc12a,0xbde0};
     constexpr unsigned gesture[][5]{{0x2b5e,0x2b46,0x2b7f,0x2b73,0x2a47},
@@ -669,7 +674,7 @@ void GuestResponse(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
                                   {0xb5d2,0xc0c5,0xb4fc,0xc23a,0xbef3}};
     constexpr unsigned closing[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
     constexpr unsigned choices[]{2,5,7,2,3};
-    constexpr const char* labels[]{"\x82\xc8\x82\xc5\x82\xc8\x82\xc5","\x82\xc5\x82\xb1\x83\x73\x83\x93"};
+    constexpr const char* labels[]{"\x82\xc8\x82\xc5\x82\xc8\x82\xc5","\x82\xc5\x82\xb1\x83\x73\x83\x93","ABC"};
     auto& words=talk.vocabulary();
     const auto incoming=words;
     const auto question=words.QuestionText(1,3)+"\x82\xc1\x82\xc4\x81\x63\nB"+
@@ -678,30 +683,49 @@ void GuestResponse(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
     Check(words.QuestionField(1,0)==0x20200104 && words.QuestionText(1,5)=="B" &&
           !words.QuestionField(1,6),"Missing pending question");
     Check(talk.BeginOrdinaryTopic(gateway[actor]),"Missing guest report");
-    unsigned previous=0,last=0,answers=0;
+    const unsigned selected=typed ? 2 : answer;
+    unsigned previous=0,last=0,answers=0,editors=0;
     for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
         if(!body.Advance()) throw std::runtime_error(body.error());
         if(auto bound=talk.random_requested()) {
             Check(*bound>0,"Empty guest reply draw");
             talk.SupplyRandom(0);
         }
-        Check(!talk.word_entry_requested(),"Unexpected reply editor");
+        if(talk.word_entry_requested()) {
+            Check(typed && answers==5+editors && editors<=unsigned(retry) &&
+                  words.QuestionField(1,0)==0x20200102 && !words.QuestionField(1,6),
+                  "Unexpected reply editor or premature answer");
+            const std::string input=retry && !editors ? "" : labels[selected];
+            ++editors;
+            talk.FinishWordEntry(input,input);
+            last=0;
+            continue;
+        }
         if(talk.message_revealed() && talk.message_pc() && last!=talk.message_pc()) {
             last=talk.message_pc();
             if(last==prompt[actor]) {
-                Check(answers==4 && lines.empty() && talk.text()==question &&
+                Check(answers==4+editors && lines.size()==editors && talk.text()==question &&
                       words.QuestionField(1,0)==0x20200102 && !words.QuestionField(1,6),
                       "Guest prompt or answer phase");
             }
-            if(last==prompt[actor] || !lines.empty()) lines.push_back(last);
+            if(last==prompt[actor] || !lines.empty()) {
+                lines.push_back(last);
+                if(typed && last==spoken[actor]) {
+                    // The text argument is quoted. The saved field contains only the input.
+                    const auto quote="\x16\x81\x75"+std::string(labels[selected])+"\x81\x76\x16\n";
+                    Check(talk.text().find(quote)==0,
+                          "Guest report did not repeat the entered text");
+                }
+            }
         }
         unsigned button=0;
         if(talk.answer_interactive() && !previous) {
-            Check(answers<5 && talk.answer_options().size()==choices[answers],"Unexpected guest prompt list");
-            const auto target=answers==4 ? answer : 0u;
+            Check(answers<5+unsigned(retry) && talk.answer_options().size()==choices[std::min(answers,4u)],
+                  "Unexpected guest prompt list");
+            const auto target=answers>=4 ? selected : 0u;
             button=talk.answer_cursor()==target ? 0x2000 : 0x40;
             if(button==0x2000) {
-                if(answers==4) {
+                if(answers>=4) {
                     Check(last==prompt[actor] && talk.answer_options()[0]==labels[0] &&
                           talk.answer_options()[1]==labels[1],"Guest gesture choices");
                 }
@@ -712,34 +736,45 @@ void GuestResponse(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
         previous=button;
         if(!talk.error().empty()) throw std::runtime_error(talk.error());
         if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Missing guest reply "+std::to_string(*pc));
-        if(button==0x2000) Check(talk.last_answer()==int(answers==5 ? answer+1 : 1),"Incorrect guest answer");
+        if(button==0x2000) Check(talk.last_answer()==int(answers>=5 ? selected+1 : 1),"Incorrect guest answer");
         if(auto cmd=talk.actor_command()) {
-            if(answers==5 && last!=closing[actor]) motions.push_back(*cmd);
+            if(answers==5+unsigned(retry) && last!=closing[actor]) motions.push_back(*cmd);
             Check(body.Request(*cmd),"Unsupported guest reply motion");
         }
         body.SetMood(talk.mood());
     }
-    std::vector<unsigned> expected{prompt[actor],gesture[answer][actor],reply[answer][actor]};
-    if(actor==2 && answer==1) expected.push_back(0xb50e);
+    std::vector<unsigned> expected(1+unsigned(retry),prompt[actor]);
+    if(typed) {
+        expected.push_back(first[actor]);
+        expected.push_back(middle[actor]);
+        expected.push_back(spoken[actor]);
+    } else {
+        expected.push_back(gesture[answer][actor]);
+        expected.push_back(reply[answer][actor]);
+        if(actor==2 && answer==1) expected.push_back(0xb50e);
+    }
     expected.push_back(closing[actor]);
     const auto restore=incoming.WithSaveTables(words.DictionarySaveTable(),words.QuestionSaveTable());
     // The pat script issues 74 and then 42 in the same update. Only 42
     // reaches the actor. Check the two requests before the closing motion.
-    constexpr unsigned commands[][2]{{89,42},{90,51}};
+    constexpr unsigned commands[][2]{{89,42},{90,51},{69,41}};
     Check(talk.finished() && !talk.ordinary_active() && talk.ordinary_source_return() &&
-          answers==5 && lines==expected,"Missing gesture reply or ordinary guest return");
-    Check(motions.size()>=2 && motions[0]==commands[answer][0] && motions[1]==commands[answer][1],
-          "Wrong motion sequence for gesture");
+          answers==5+unsigned(retry) && editors==unsigned(typed)+unsigned(retry) && lines==expected,
+          "Missing guest reply or ordinary return");
+    Check(motions.size()>=2 && motions[0]==commands[selected][0] && motions[1]==commands[selected][1],
+          "Wrong motion sequence for guest reply");
     Check(restore.QuestionField(1,0)==0x20200112 && restore.QuestionField(1,1)==0x20000259 &&
           restore.QuestionText(1,3)==restore.FieldText(163,1) && restore.QuestionText(1,5)=="B" &&
-          restore.QuestionText(1,6)==labels[answer] && !restore.QuestionField(2,0) &&
+          restore.QuestionText(1,6)==labels[selected] && !restore.QuestionField(2,0) &&
           restore.FieldInt(163,16)==601 && restore.FieldText(601,1)=="A",
           "Guest reply or lesson lost across table restoration");
     for(unsigned i=0;i<7;++i) {
         Check(restore.QuestionField(0,i)==incoming.QuestionField(0,i) &&
               restore.QuestionText(0,i)==incoming.QuestionText(0,i),"Reply overwrote another question");
     }
-    std::cout<<"Guest gesture actor "<<actor<<" choice "<<answer+1<<" source 601 word 163 answers "<<answers
+    if(typed) std::cout<<"Guest editor actor "<<actor<<" canceled "<<retry<<" entries "<<editors;
+    else std::cout<<"Guest gesture actor "<<actor<<" choice "<<answer+1;
+    std::cout<<" source 601 word 163 answers "<<answers
              <<" motion "<<motions[0]<<" reply "<<motions[1]<<" lines "<<lines.size()<<" restored 1"<<std::endl;
 }
 
@@ -753,7 +788,7 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
         try {
             auto guest=CheckGuestPlay(original,font,{0,0,0,0,0,0,decision},lessons);
             if(decision==GuestLesson::own) {
-                for(unsigned answer=0;answer<2;++answer)
+                for(unsigned answer=0;answer<4;++answer)
                     GuestResponse(guest,body,font,actor,answer);
             }
             if(decision==GuestLesson::first) {
