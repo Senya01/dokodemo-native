@@ -3179,3 +3179,7 @@ Each category that permits travel now gets a second path. The player chooses Bac
 ## The second word on the map
 
 Show the second word after Back switches the same invitation rows between direct travel and a new editor followed by travel. The selected square stays in place. The number of replies and the description change for a replacement. A blue arrow always represents the one cancellation path for that menu.
+
+## The two routes to a word
+
+The README pairs the original visit with a second visit after replacing the draft. There are 440 pairs across five residents. One blue square for each of the 142 menus shows the separate cancellation. These are 1,022 completed paths through the first category choices. Later answers, physical devices and other routes have separate coverage.
