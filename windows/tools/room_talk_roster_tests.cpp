@@ -1399,6 +1399,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         if(species==1) {
             CheckRoboRepeat(base,base_actor,font,seen);
             CheckRoboSeries(base,base_actor,font,seen);
+            CheckRoboBirthdays(dir,profile,initialize,font,seen);
         }
         CheckSingleUse(base,base_actor,font,species,seen);
         CheckSecondWord(base,base_actor,font,species,seen);

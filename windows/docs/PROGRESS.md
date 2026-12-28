@@ -2587,3 +2587,7 @@ Give Toro an action through a regular lesson, then answer the question about a b
 ## Toro recognizes a visitor in the partner question
 
 Answer both relationship questions with a new name, an existing local visitor and the name on a received card. The ordinary editor learns a new name only in the first case. Check the relationship fields, answer history and the different replies for an introduction and a reunion. All six exchanges use the selector and return to the room on local component data.
+
+## Two birthdays in a Robo conversation
+
+Robo asks about a birthday from the local card interview. Run both answers with the birthday of the visitor, the player, both or neither on the current room date. Set the profile at adoption and move the component calendar over New Year. Check the different lines and the final prompt that is skipped on the birthday of the player.

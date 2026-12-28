@@ -363,6 +363,53 @@ void CheckHeartbreak(const gameplay::RoomTalkState& base,const gameplay::ColdRoo
     std::cout<<"Toro heartbreak learned 1 no 1 cancelled 1 repeated 3 restored 3\n";
 }
 
+// Compare the current month and day separately with the interviewed
+// visitor (Jan 1) and the player's profile (Jan 1 or Jan 2).
+template<class Initialize>
+void CheckRoboBirthdays(const std::filesystem::path& dir,gameplay::AcceptedProfile& profile,
+                        const Initialize& initialize,const recovered::PackageView& font,
+                        ObservedProgram& seen) {
+    constexpr unsigned topic=0x37865;
+    const auto prior=profile;
+    for(int birthday:{1,2}) {
+        profile=gameplay::AdoptProfile(1,prior.nickname,prior.player,2,1982,1,birthday,1,prior.phone,
+                                       {0,0,0,12,31,12,2026});
+        auto state=std::make_unique<ReturnedVisit>();
+        initialize(state->talk,state->body,2,12);
+        profile=prior;
+        gameplay::RoomInventory inventory;
+        PrepareDisclosedCard(dir,font,1,state->talk,state->body,inventory);
+        const auto& contacts=state->talk.vocabulary();
+        Check(contacts.CountMatches(0x8180)==1 && contacts.MatchesPredicate(601,0x8180) &&
+              (contacts.FriendCard(601).children.at(23).word&0xffff)==0x101,
+              "Robo needs the birthday disclosed on the card");
+        for(int day:{1,2}) for(unsigned reply:{0u,1u}) {
+            auto talk=state->talk;
+            talk.SetRoomDay(day+1);
+            talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2027,1,day,12,0})));
+            const auto rank=PlaceRank(talk,topic);
+            const auto count=talk.fallback_list().CandidateCount();
+            const auto trace=talk_sweep::Track(talk,true);
+            const bool visitor=day==1, player=birthday==day;
+            const bool final=reply && !player;
+            TopicProbe test;
+            Paths path{Draws::zero,false,false};
+            Counts totals;
+            RunPath(std::move(talk),state->body,font,1,count,rank,topic,path,
+                    final?Answers{reply,1}:Answers{reply},totals,nullptr,nullptr,&test);
+            const auto& msg=test.messages;
+            Check(totals.direct==1 && totals.accepted==1u+unsigned(final) && msg.count(0x378fd) &&
+                  msg.count(0x37962)==!reply && msg.count(0x379a2)==(reply && visitor) &&
+                  msg.count(0x37a84)==(reply && !visitor) && msg.count(0x37b42)==final &&
+                  msg.count(0x37a0e)==(reply && player && visitor) &&
+                  msg.count(0x37ae1)==(reply && player && !visitor),
+                  "Robo confused the player's birthday with the visitor's");
+            RecordProgram(seen,*trace);
+        }
+    }
+    std::cout<<"Robo birthdays both 2 player 2 visitor 2 neither 2\n";
+}
+
 // The first question requests a word. Only the deferred story with a
 // real answer sets bit 70 and enables the other three questions.
 void CheckRoboSeries(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
