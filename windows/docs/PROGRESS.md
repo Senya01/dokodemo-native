@@ -2439,3 +2439,7 @@ Exercise commands 1 through 1,294 on each model. Check the logical motions of al
 ## Per-command classification from the original motion tables
 
 Read the original 64-word selector windows and all 7,764 command records. Check every packed word and motion label. The source walk distinguishes 6,309 direct finishes, 697 no-ops, 657 repeating commands, 84 transfers and 17 empty repeats. Check that the isolated fixture and the primary banks agree on the 35 timed sequences and 24 single-clip entries.
+
+## Volume checks for the additional actor motions
+
+The 61 additional motions have 91 sound positions. Reference data now identifies 204 distinct requests, including four with no sample. The 200 available sounds give 552 note and volume combinations at five settings, covering 25,113,340 stereo frames. The remaining 65 sounds in the catalogue have their own completion checks. The null queue test submits the timed events in actor order and keeps missing requests separate from starts.
