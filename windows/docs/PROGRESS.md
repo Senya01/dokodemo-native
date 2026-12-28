@@ -2269,3 +2269,7 @@ Across the original 41 contexts, 705 paths return from the first topic and 1,644
 ## What the first choice actually did
 
 Each of the five residents has a conversation list. For every position, the sweep records whether the first script returned directly, asked for another selection or used a guarded exit. It repeats that observation for seven vocabulary states. The three outcomes can occur at the same position in different conversations. The result reader checks the roster lengths, counts, guard locations and unused bits. The separate condition tests that target retries do not contribute to these sweeps.
+
+## Inspecting the conversation list
+
+The Topic selection panel shows one square for each of the 3,118 entries. Switch between vocabulary states and inspect any entry with the keyboard. The three search buttons locate a retry, an observed recovery or an entry without a direct return. The sweep and revisit links identify the tests behind each result. A normal retry counts as an observed selection. It does not confirm the dialogue that would follow an accepted choice.

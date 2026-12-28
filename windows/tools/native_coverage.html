@@ -171,6 +171,14 @@ dialog #close {display:block}
   .tile,.swatch {border:1px solid ButtonText}
   .tile[aria-pressed=true] {outline:2px solid Highlight}
 }
+#topics [data-result=direct] {--shade:var(--green)}
+#topics [data-result=both] {--shade:#67b8f5}
+#topics [data-result=retry] {--shade:#eab65a}
+#topics [data-result=guard] {--shade:#ce99ec;outline:1px solid #fff}
+#topics .description {margin:10px 0}
+#topic-info {font-size:13px;color:var(--muted);line-height:1.55;margin:5px 0}
+#topic-now {font-weight:600}
+#topic-grid {display:grid;grid-template-columns:2.06fr 1fr .96fr 1fr 1.07fr;gap:7px}
 #questions {--early:var(--green);--lessons:#67b8f5;--later:#ce99ec}
 #question-grid {display:grid;grid-template-columns:2.45fr 1.15fr 1.12fr .88fr 1.03fr;gap:7px}
 .questions-group {padding:8px;min-width:0;background:var(--panel)}
@@ -193,11 +201,11 @@ dialog #close {display:block}
 #question-passes {font-size:13px;color:var(--muted);line-height:1.5;margin:3px 0}
 #questions .description {margin:10px 0}
 @media (max-width:1220px) {
-  #question-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #topic-grid,#question-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
   .questions-group:first-child {grid-column:span 4}
 }
 @media (max-width:650px) {
-  #question-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #topic-grid,#question-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .questions-group:first-child {grid-column:span 2}
   .questions-field {grid-auto-rows:8px}
 }
@@ -265,7 +273,7 @@ dialog #close {display:block}
 <nav aria-label="Map controls">
   <div class="links">
     <a href="#features">Features</a><a href="#checks">Windows checks</a><a href="#cases">Tests</a>
-    <a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a>
+    <a id="topic-link" href="#topics" hidden>Topics</a><a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a>
     <a id="decision-link" href="#decisions" hidden>Branches</a><a id="switch-link" href="#switches" hidden>Switches</a>
     <a id="call-link" href="#calls" hidden>Calls</a><a href="#code">Code</a><a href="#run">Run details</a>
   </div>
@@ -293,6 +301,28 @@ dialog #close {display:block}
   <table id="matrix" aria-label="Companion test results"><thead></thead><tbody></tbody></table>
   <p class="description">Types checks categories, repeat lessons and homophones. Edit and Load follow a corrected reading through a restart. Place checks words taught on two trips. Unlock checks 28 offers per companion. Trip checks the invitation and cancellation. Visit checks conversations and memos at every earned place, including one across closing time. Tour keeps all 14 places together in memory. Known checks familiar destinations and word lengths. Hours follows menu trips at both ends of all six periods across seven seasons. Jobs checks activities and approaches, including 924 detours. 194 activity rows need separate setup. Meet checks offers, eligibility and cancellation. Ask checks 17 waiting actions, a timeout, an empty visitor name, the player's reply and two restarts. Guest checks saved birthdays, automatic questions, duplicate names and a second visit from the guest list. Topics checks five first-visit questions, a guest lesson, and both quizzes on a third visit. Gift follows both presents home and into a fresh game process. Rumor checks a saved local story. Series follows consecutive conversations across saves. Long checks 30 conversations, a cancelled lesson and a cold restart. Diary checks a second-day entry after ten contacts, a save and an independent evening restart. Dates covers calendar topics through the day before departure. Night, Wake and Dreams cover sleep and morning responses. Answers checks dialogue choices and Replies covers timed invitations.</p>
   <div class="map test-map"></div>
+</section>
+<section id="topics" aria-labelledby="topics-heading" hidden>
+  <div class="header-line"><h2 id="topics-heading">Topic selection</h2><span id="topic-total" class="muted"></span></div>
+  <div class="legend" aria-label="Outcomes observed for each topic">
+    <span><i class="swatch" data-result="direct"></i>Direct return</span>
+    <span><i class="swatch" data-result="both"></i>Direct and retried</span>
+    <span><i class="swatch" data-result="retry"></i>Another topic selected</span>
+    <span><i class="swatch" data-result="guard"></i>Includes recovery</span>
+  </div>
+  <p class="description" id="topic-help">One square per entry in the conversation list. Select a state to see which topics returned on the first attempt. The game can decline a topic and draw another one. Select a square or use the arrow keys to inspect its outcomes.</p>
+  <div id="topic-scope" class="scope-buttons" role="group" aria-label="Learned vocabulary"></div>
+  <div id="topic-grid"></div>
+  <div class="question-actions">
+    <span id="topic-now"></span>
+    <button class="link" id="find-retry">Find retry</button>
+    <button class="link" id="find-guard">Find recovery</button>
+    <button class="link" id="find-no-direct">Find without direct return</button>
+    <a id="topic-sweep">Sweep test</a>
+    <a id="topic-role">Revisit test</a>
+  </div>
+  <p id="topic-info"></p>
+  <p class="description" id="topic-controls"></p>
 </section>
 <section id="questions" aria-labelledby="qh" hidden>
   <div class="header-line"><h2 id="qh">Ordinary conversations</h2><span id="question-total" class="muted"></span></div>
@@ -556,6 +586,116 @@ dialog #close {display:block}
       cells[next].node.scrollIntoView({block:"nearest"});
     };
   }
+  function topicMap() {
+    if (!fresh || !run || !v.programs || v.programs.Toro?.first_direct===undefined) return;
+    const profiles=["Starting words","Categories","Paired words","Traits","Preferences","Traits + preferences","Word roles"];
+    const fmt=n=>n.toLocaleString("en-US");
+    const groups=[], all=[], controls=[];
+    const name=flags=>[flags&1?"direct return":"",flags&2?"retry":"",flags&4?"recovery":""].filter(Boolean).join(" and ");
+    const color=flags=>flags&4?"guard":flags===3?"both":flags&1?"direct":"retry";
+    let active=-1, current;
+    $("#topics").hidden=$("#topic-link").hidden=false;
+    function inspect(cell,mark=true) {
+      const {field,actor,key,number,values,flags}=cell;
+      const title=actor+" · Entry "+fmt(number)+" · "+name(flags);
+      field.setAttribute("aria-valuenow",number);
+      field.setAttribute("aria-valuetext",title);
+      if(!mark) return;
+      current?.node.classList.remove("chosen");
+      current=cell;
+      cell.node.classList.add("chosen");
+      $("#topic-now").textContent=title;
+      const lines=[];
+      for (const [bit,kind] of [[1,"Direct"],[2,"Retry"],[4,"Recovery"]]) {
+        const states=profiles.filter((_,i)=>values[i]&bit);
+        if(states.length) lines.push(kind+" in "+(states.length===profiles.length?"all seven states":states.join(", "))+".");
+      }
+      $("#topic-info").textContent=lines.join(" ");
+      $("#topic-sweep").href="#"+testId(key+"sweep");
+      $("#topic-role").href="#"+testId(key+"revisit");
+    }
+    for (const [actor,summary] of Object.entries(v.programs)) {
+      const key="game-"+actor.toLowerCase()+"-roster-";
+      const cold=run.tests[key+"sweep"].observations, later=run.tests[key+"revisit"].observations;
+      const group=el("div",undefined,"questions-group");
+      const heading=el("h3",actor), count=el("span",undefined,"count"), note=el("p");
+      heading.append(count);
+      const field=el("div",undefined,"questions-field");
+      field.tabIndex=0;
+      field.setAttribute("role","slider");
+      field.setAttribute("aria-label",actor+" topic");
+      field.setAttribute("aria-valuemin","1");
+      field.setAttribute("aria-valuemax",summary.topics);
+      field.setAttribute("aria-describedby","topic-help");
+      const cells=[];
+      for(let i=0;i<summary.topics;i++) {
+        const values=profiles.map((_,j)=>{
+          const word=(j===6?later:cold)["topic_grid_"+j+"_"+Math.floor(i/16)];
+          return Math.floor(word/2**(3*(i%16)))%8;
+        });
+        const node=el("span");
+        node.dataset.index=i;
+        node.setAttribute("aria-hidden","true");
+        const cell={actor,key,field,number:i+1,node,values};
+        field.append(node);
+        cells.push(cell);
+        all.push(cell);
+      }
+      linkGrid(field,cells,i=>inspect(cells[i]));
+      groups.push({cells,count,note,field});
+      group.append(heading,note,field);
+      $("#topic-grid").append(group);
+    }
+    const finders=[
+      ["#find-retry",x=>x.flags&2],
+      ["#find-guard",x=>x.flags&4],
+      ["#find-no-direct",x=>!(x.flags&1)]];
+    function change(state) {
+      active=state;
+      controls.forEach((b,i)=>b.setAttribute("aria-pressed",i===active+1));
+      let direct=0, retry=0;
+      for(const {cells,count,note,field} of groups) {
+        let hits=0, skips=0;
+        for(const cell of cells) {
+          const values=cell.values;
+          const flags=active===-1?values.reduce((a,b)=>a|b):values[active];
+          cell.flags=flags;
+          cell.node.dataset.result=color(flags);
+          hits+=flags&1;
+          skips+=(flags>>1)&1;
+        }
+        direct+=hits;
+        retry+=skips;
+        count.textContent=ratio(fmt(hits),fmt(cells.length));
+        note.textContent=fmt(skips)+" with a retry";
+        inspect(cells[(Number(field.getAttribute("aria-valuenow"))||1)-1],false);
+      }
+      $("#topic-total").textContent=ratio(fmt(direct),fmt(all.length))+" returned directly · "+fmt(retry)+" with a retry";
+      for(const [selector,match] of finders) {
+        const button=$(selector), found=all.filter(match);
+        button.hidden=!found.length;
+        button.onclick=()=>{
+          const cell=found[(found.indexOf(current)+1)%found.length];
+          cell.field.focus({preventScroll:true});
+          inspect(cell);
+          cell.node.scrollIntoView({block:"center"});
+        };
+      }
+      inspect(current||all[0]);
+    }
+    ["All states",...profiles].forEach((label,i)=>{
+      const b=el("button",label);
+      b.onclick=()=>change(i-1);
+      controls.push(b);
+      $("#topic-scope").append(b);
+    });
+    const check=run.tests["game-topic-conditions"].observations;
+    $("#topic-controls").textContent="Independent checks followed "+fmt(check.returned_contacts)+
+      " conversations. "+fmt(check.direct)+" returned on the first selection, "+fmt(check.second_choices)+
+      " on the second and "+check.third_choices+" on the third. Another reached the backup after three declines. The checks use controlled choices and do not estimate the odds in a playthrough.";
+    change(-1);
+  }
+  topicMap();
   function questionMap() {
     if (!fresh || !run || !v.questions) return;
     const profiles = ["starting words","category lessons","two words per subtype","word traits",
@@ -1254,12 +1394,13 @@ dialog #close {display:block}
     const noActors=!$("#matrix button:enabled");
     $("#matrix").hidden=noActors;
     $("#cases .description").hidden=noActors;
+    $("#topics").hidden=$("#topic-link").hidden || only.checked || !!query;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
     $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
