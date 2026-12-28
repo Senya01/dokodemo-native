@@ -1399,7 +1399,7 @@ class JournalTests(unittest.TestCase):
                 ((0, 0x30), (2, -1), (6, 0x31), (7, 0x30), (12, 0x31))]
         logs, results = {}, {}
         cases = list(route_tests("toro"))
-        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39])
+        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39, 40])
         for group, name, profile, programs, script in cases:
             # One shared instruction, plus different replies on two visits.
             tail = {25: "00000631", 27: "00000730", 31: "00000c31"}.get(profile, "")
@@ -1416,16 +1416,17 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 trace_members([line], "Toro", 0, profile, 4)
         masks = route_map(results, logs, "Toro", 0, 4, 3)
-        self.assertEqual(masks, [3, 5, 1, 9, 1, 1])
+        self.assertEqual(masks, [3, 5, 1, 9, 1, 1, 1])
         self.assertEqual(sum(run["observations"]["additional_commands"] for run in results.values()), 2)
         self.assertEqual(results["game-toro-trip-series"]["observations"]["additional_commands"], 1)
         self.assertEqual(results["game-toro-guest-topics"]["observations"]["additional_commands"], 0)
         packed = join_procedures([3074, 1026], 4, 3, 0, 0, 4, [0, 2], masks)
-        self.assertEqual(int(packed[:9], 16) >> 28, 63)
+        self.assertEqual(int(packed[:9], 16) >> 28, 127)
         self.assertEqual(int(packed[9:], 16) >> 28, 10)
         self.assertEqual((int(packed[9:], 16) >> 26) & 3, 2)
         self.assertEqual(procedure_states(packed, 9), "AA")
-        for broken in (masks[:-1], [3, 21, 1, 9, 1, 1], [3, 5, 1, -1, 1, 1], [3, 5, 1, 9, 1, 16]):
+        for broken in (masks[:-1], [3, 21, 1, 9, 1, 1, 1], [3, 5, 1, -1, 1, 1, 1],
+                       [3, 5, 1, 9, 1, 16, 1], [3, 5, 1, 9, 1, 1, 16]):
             with self.assertRaises(ValueError):
                 join_procedures([3074, 1026], 4, 3, 0, 0, 4, [0, 2], broken)
         with self.assertRaises(ValueError):
@@ -1433,6 +1434,15 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             procedure_states(packed[:-1], 9)
         from native_verification import route_observations
+        answers = "game-toro-answers"
+        self.assertEqual(results[answers]["observations"]["route_profile"], 40)
+        self.assertEqual(results[answers]["observations"]["additional_commands"], 0)
+        without = {name: result for name, result in results.items() if name != answers}
+        self.assertEqual(len(list(route_observations(without, "toro", replies=False))), 14)
+        with self.assertRaises(ValueError):
+            route_map(without, logs, "Toro", 0, 4, 3)
+        with self.assertRaises(ValueError):
+            route_map(results, {**logs, answers: logs["game-toro-invitation-answers"]}, "Toro", 0, 4, 3)
         opening = "game-toro-earned-stay"
         self.assertEqual(results[opening]["programs"], ["post-profile-tests.exe"])
         self.assertEqual(results[opening]["scripts"], ["test_toro_earned_stay.py"])

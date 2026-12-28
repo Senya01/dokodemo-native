@@ -332,6 +332,7 @@ dialog #close {display:block}
     <button data-scope="lessons" aria-pressed="false" hidden>Lessons</button>
     <button data-scope="replies" aria-pressed="false" hidden>Invitations, sleep and rumors</button>
     <button data-scope="openings" aria-pressed="false" hidden>First day</button>
+    <button data-scope="answers" aria-pressed="false" hidden>Answer paths</button>
     <button data-scope="endings" aria-pressed="false" hidden>Endings</button>
   </div>
   <div id="procedure-grid"></div>
@@ -765,8 +766,8 @@ dialog #close {display:block}
     const count=(a,b)=>ratio(number(a),number(b));
     const grid=$("#procedure-grid"), gap=$("#procedure-gap");
     const controls=document.querySelectorAll("#scope-buttons button");
-    const reports=["Sweep","Revisit","Conditions","Calendar","Guests and card partners","Trips","Lessons","Invitations, sleep and rumors","Endings","First day"];
-    const activity={guests:16,trips:32,lessons:64,replies:128,endings:256,openings:512};
+    const reports=["Sweep","Revisit","Conditions","Calendar","Guests and card partners","Trips","Lessons","Invitations, sleep and rumors","Endings","First day","Answer paths"];
+    const activity={guests:16,trips:32,lessons:64,replies:128,endings:256,openings:512,answers:1024};
     const situations=["","Returned on first visits","Returned only after lessons and a card",
       "Returned or declined on first visits"];
     const trained=$("#procedure-trained");

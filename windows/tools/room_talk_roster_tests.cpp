@@ -262,9 +262,9 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
              const recovered::PackageView& font,unsigned species,unsigned count,
              unsigned rank,unsigned selected,Paths& paths,Answers prefix,Counts& counts,
              const gameplay::RoomEventSelection* visit=nullptr,ReturnedVisit* next=nullptr,
-             TopicProbe* probe=nullptr) {
+             TopicProbe* probe=nullptr,ObservedProgram* replies=nullptr) {
     ++counts.runs;
-    const auto visit_log=counts.catalog_outcomes.empty() ? nullptr : talk_sweep::Track(talk,true);
+    const auto visit_log=counts.catalog_outcomes.empty() && !replies ? nullptr : talk_sweep::Track(talk,true);
     unsigned message=0,lines=0,editors=0,action=0,previous_buttons=0;
     // With a full ring the number of nonempty cells no longer measures
     // attempts in this conversation. Count writes from the previous cursor.
@@ -440,12 +440,12 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
     }
     if (outcome=="returned" && attempts==1) {
         if(visit_log) {
-            Check(paths.catalog && !visit && !next,"Expected an isolated calendar call");
+            Check(!visit && !next && (paths.catalog==(replies==nullptr)),"Unexpected conversation trace owner");
             Check(std::any_of(visit_log->program.begin(),visit_log->program.end(),[&](const auto& entry) {
                 return entry.site==selected && entry.opcode==0x30;
-            }),"Calendar did not enter the selected procedure");
-            counts.catalog_outcomes.at(rank)|=1u;
-            RecordProgram(counts.commands_seen,*visit_log);
+            }),"The selected conversation procedure was not entered");
+            if(paths.catalog) counts.catalog_outcomes.at(rank)|=1u;
+            RecordProgram(replies?*replies:counts.commands_seen,*visit_log);
         }
         ++counts.direct;
     }
@@ -1423,7 +1423,8 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 continue;
             }
             for (size_t trial=0;trial<paths.pending.size();++trial)
-                RunPath(base,base_actor,font,species,count,rank,selected,paths,paths.pending[trial],totals);
+                RunPath(base,base_actor,font,species,count,rank,selected,paths,paths.pending[trial],totals,
+                        nullptr,nullptr,nullptr,mode=="answers"?&seen:nullptr);
         }
         if(catalog) {
             using roster_sweep::Profile;
@@ -1468,4 +1469,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     }
     Check(complete,"Incomplete conversation suite");
     if(catalog) CalendarAfterLessons(dir,font,species,base,base_actor,entries);
+    // Both draw policies share one mask. Retries and partial paths have no
+    // effect on it, even when they visit an otherwise unobserved command.
+    if(mode=="answers") roster_sweep::WriteCommands(seen,species,Route::answers);
 }

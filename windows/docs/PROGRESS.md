@@ -2175,3 +2175,7 @@ Choose either of two real place lessons as the city, with the other one in the c
 ## The invitation after a place lesson
 
 First teach Usagi a location in the invitation dialogue. The initial contact records the word and enqueues the same topic. The test consumes that queue slot, then tries two introductions with each of seven phrases on copies of the resulting state. Both mentions of the venue use the spelling from row 163 on all 14 returns. These checks cover the queue and conversation, without scheduling a calendar event.
+
+## Answer paths in the procedure map
+
+Select Answer paths in the procedure map to find code reached by the two quick answer policies. The runner begins each path with the ordinary dispatcher and checks that the selected procedure ran. Only first-attempt returns contribute commands, calls and branch outcomes. Across all five companions the two policies returned directly on 23,102 paths and retried on 167. The 185,464 distinct commands in this group include overlap with other groups. The overall total counts each position once. The longer Usagi quiz suites retain their own completion checks.

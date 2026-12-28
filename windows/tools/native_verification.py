@@ -150,6 +150,7 @@ ROUTE_PROFILES = (
     (("invitation-answers", 30), ("sleep-replies", 31), ("rumors", 36)),
     (("ending", 38),),
     (("earned-stay", 39),),
+    (("answers", 40),),
 )
 
 
@@ -172,11 +173,11 @@ def route_tests(actor):
             yield group, f"game-{actor}-{suffix}", profile, programs, script
 
 
-def route_observations(tests, actor, *, decisions=True, endings=True, openings=True):
+def route_observations(tests, actor, *, decisions=True, endings=True, openings=True, replies=True):
     for group, name, profile, programs, script in route_tests(actor):
         # Archived eight-digit maps include four route groups at most.
         if ((profile >= 36 and not decisions) or (profile >= 38 and not endings)
-                or (profile >= 39 and not openings)):
+                or (profile >= 39 and not openings) or (profile >= 40 and not replies)):
             continue
         t = tests.get(name, {})
         require(t.get("state") == "passed" and t.get("programs") == programs and t.get("scripts") == [script],
@@ -198,6 +199,8 @@ def program_summary(tests, maps):
                 if "route_profile" in t.get("observations", {})]
     endings = 38 in profiles
     openings = 39 in profiles
+    replies = 40 in profiles
+    require(not replies or openings, "Missing first-day routes before the answer sweep")
     require(not openings or endings, "Missing earlier ending routes")
     digits = 9 if endings else 8 if profiles else 7
 
@@ -343,7 +346,7 @@ def program_summary(tests, maps):
             combined = [0] * len(ROUTE_PROFILES)
             added = [0] * len(ROUTE_PROFILES)
             for n, label, profile, obs in route_observations(
-                    tests, name, decisions=has_decisions, endings=endings, openings=openings):
+                    tests, name, decisions=has_decisions, endings=endings, openings=openings, replies=replies):
                 hits, gain = obs.get("route_commands"), obs.get("additional_commands")
                 require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
@@ -357,6 +360,12 @@ def program_summary(tests, maps):
                     require(type(count) is int and count >= hits and obs.get("days") == 24
                             and obs.get("processes") == 25 and obs.get("slot_files") == 144,
                             f"Incomplete first day or extended stay for {actor}")
+                if profile == 40:
+                    fields = ("paths", "direct", "retries", "declined", "answers", "non_first")
+                    require(all(type(obs.get(k)) is int and obs[k] >= 0 for k in fields)
+                            and 0 < obs["non_first"] <= obs["answers"] and obs["direct"] > 0
+                            and obs["direct"] + obs["retries"] + obs["declined"] == obs["paths"],
+                            f"Incomplete conversation replies for {actor}")
                 combined[n] += hits
                 added[n] += gain
             if partners:
