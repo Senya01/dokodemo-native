@@ -113,7 +113,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "card": "PSRBL", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "card": "PSRBL", "present": "KDLT", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -508,6 +508,23 @@ def map_svg(data: dict) -> str:
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, card_grid, palette, 11, "card")
             caption = ("Each group starts with the partner pool, then both sides of direct and deferred requests. "
                        "The last eight tiles track new answers.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+        from native_verification import opening_presents
+        presents = opening_presents(card_tests, current=False)
+        if presents:
+            # First five pairs on the first stay, then the same five after a letter.
+            colors = {"K": ("#39b873", "First stay · keep"), "D": ("#f2c66b", "First stay · discard"),
+                      "L": ("#7abfff", "After a letter · keep"), "T": ("#ce99ec", "After a letter · discard")}
+            given = {}
+            for actor, visit in presents.items():
+                given[actor] = "".join(code for i, code in enumerate("KD"*5 + "LT"*5)
+                                       if visit["paths"] & (1 << i))
+            outcomes = sum(map(len, given.values()))
+            choices = card_tests["game-room-talk-state"]["observations"]["opening_gift_choices"]
+            top = section(bottom+18, f"First gifts    {choices} gifts · {outcomes} outcomes", colors.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, given, colors, 8, "present")
+            caption = "Each pair shows the same gift kept and discarded. All five draws return to the introduction."
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
     if programs and not progress["stale"] and all("ever_direct" in row for row in programs.values()):

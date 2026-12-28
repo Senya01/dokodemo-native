@@ -3059,3 +3059,7 @@ The test reads its candidate order from the local game and compares all 100 outc
 ## Opening gift choices on the interactive map
 
 Five numbered draws per companion lead to a kept or discarded present. Compare the first stay and the stay after an earlier resident left a letter. The panel links each choice to its test and separates the outcome from command totals for the whole introduction.
+
+## Opening gifts in the README
+
+Each resident has twenty tiles in the same order as the recorded paths. First come five pairs for the initial stay. Then come five pairs after a letter. Both the interactive grid and the static image omit this section without a current and complete check.
