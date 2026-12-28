@@ -99,7 +99,7 @@ def map_badge_svg(progress: dict) -> str:
 
 
 def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
-    """Fit five script-order runs across the same row without resizing individual cells."""
+    """Fit source tables across one row without resizing individual cells."""
     padding = 6
     space = width - gap * (len(grid)-1) - 2*padding*len(grid)
     columns = {name: 1 for name in grid}
@@ -111,7 +111,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"topic": "ABG", "question": "ABC", "procedure": "AB", "decision": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"motion": "DRTN", "topic": "ABG", "question": "ABC", "procedure": "AB", "decision": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
                     text(left+panel-padding, top+16, f"{reached:,}/{len(cells):,}", 11, "#d0e0ec", end=True)))
@@ -360,6 +360,23 @@ def map_svg(data: dict) -> str:
     # run must never inherit the previous distribution of visits.
     questions = verification.get("questions")
     programs = verification.get("programs")
+    if verification.get("actor_commands") and not progress["stale"]:
+        from native_verification import actor_cells
+        plan = verification["run"]["tests"]["game-motion-source"]["observations"]
+        names = ("Toro", "Robo", "Usagi", "Inu", "Kaeru", "Kuro")
+        grid = {name: actor_cells(plan, actor, False) for actor, name in enumerate(names)}
+        requests = sum(row["requests"] for row in verification["actor_commands"])
+        slots = sum(map(len, grid.values()))
+        palette = {"D": ("#39b873", "Return"), "R": ("#70d9bf", "Repeat"),
+                   "T": ("#7abfff", "Transfer"), "N": ("#efbe60", "No-op"),
+                   "L": ("#ce99ec", "Pose slot"), ".": ("#7b8998", "Source only"),
+                   "E": ("#374457", "Empty")}
+        label = f"Actor commands    {requests:,} requests tested    ·    {slots:,} source positions"
+        top = section(bottom+18, label, palette.values())
+        bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 5, "motion")
+        svg.append(text(margin, bottom+10, "One square per ASC entry. Tests request commands directly. "
+                        "A source-only entry is absent from that model’s package.", 12, "#aec6db"))
+        bottom += 19
     if programs and not progress["stale"] and all("ever_direct" in row for row in programs.values()):
         from native_verification import topic_states
         tests = verification["run"]["tests"]

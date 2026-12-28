@@ -2490,6 +2490,21 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_static_actor_grid_counts_only_requested_commands(self):
+        import xml.etree.ElementTree as ET
+        from render_native_status_images import dense_panels
+        parts = []
+        palette = {mark: ("#444444", mark) for mark in "DRTN.EL"}
+        grid = {"Toro": "DRTNE.L", "Kuro": "E.D.RNL"}
+        dense_panels(parts, 0, 0, 600, 4, grid, palette, 5, "motion")
+        image = ET.fromstring("<svg>"+"".join(parts)+"</svg>")
+        paths = image.findall("path")
+        self.assertEqual(len(paths), 13)
+        self.assertTrue(all(p.get("data-series") == "motion" and p.get("d").count("M") ==
+                            int(p.get("data-count")) for p in paths))
+        self.assertEqual(sum(int(p.get("data-count")) for p in paths), 14)
+        self.assertEqual([x.text for x in image.findall("text")], ["Toro", "4/7", "Kuro", "3/7"])
+
     def test_actor_command_endings_use_uninterrupted_control_flow(self):
         from test_room_motion_source import normal_release
         table = {20: [0x8030, 0x8001, 21, 0x8000], 21: [0x8020, 1, 0x8010, 4, 8, 0x8021, 0x8000],

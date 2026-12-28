@@ -2311,3 +2311,7 @@ Of 4,238 requests, 3,783 play and return, 380 release control while repeating, 6
 ## Compare an ASC number across models
 
 Open the animation section of the code map and enter a command number. All six rows highlight the same position, with a separate result for each actor. For example, 256 repeats on Kuro and is absent from the five resident banks. Use the arrow keys to move or jump to the next transfer, loop or source entry outside the package. The two test links open the independent source scan and execution records.
+
+## Animation cells in the README
+
+The static chart includes a strip of 1,294 positions for each model, in the same order as the interactive map. The legend distinguishes returns, transfers, repeating animations and immediate exits. Pose slots, empty entries and unpackaged source entries remain visible but add nothing to the count of tested requests.
