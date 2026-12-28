@@ -78,6 +78,58 @@ def measured_catalog(data, actor, traces, returns):
     print(f"callback_outcomes actor={actor} rows={len(entries)} cells={cells}")
 
 
+def partner_prompts(name, script, code):
+    """Read the selected callback table, including questions reached through helpers."""
+    from ksc_format import parse_header
+    from package_room_common_topic import partner_table, table
+
+    header = parse_header(script)
+    _, entries = partner_table(script, header, name)
+    starts = [i for i, op in enumerate(code) if op["opcode"] == 0x30] + [len(code)]
+    bodies = {code[i]["code_offset"]: code[i:end] for i, end in zip(starts, starts[1:])}
+
+    def prompts(entry):
+        for op in bodies[entry]:
+            offset = op["offset"] + 1
+            if op["opcode"] == 0x8b and script[offset] == 0x21:
+                yield op["code_offset"] + 3
+            elif op["opcode"] in (0x20, 0x21):
+                child = op["references"][0]["target"]
+                # Two Robo callbacks share a question about the previous partner.
+                # Toro's third callback in the selected reply table calls 2B74.
+                if (name, child) in (("ROBO", 0x9741), ("NEKO", 0x2b74)):
+                    yield from prompts(child)
+            elif name == "NEKO" and op["opcode"] == 0x25:
+                index = int.from_bytes(script[offset:offset+2], "little")
+                if index == 0x75f6:
+                    # The fixed post-interview stream takes the third of these three callbacks.
+                    _, children = table(script, header.constant_start, index)
+                    if len(children) != 3 or children[2] >> 28 != 7:
+                        raise ValueError("Invalid nested partner question")
+                    yield from prompts(children[2] & 0x0fffffff)
+
+    return [(v & 0x0fffffff, list(prompts(v & 0x0fffffff))) for v in entries]
+
+
+def partner_paths(actor, topics):
+    """Generate the required card routes in script rank and menu order."""
+    from itertools import product
+
+    paths = questions = alternate = depth = 0
+    for rank, (entry, sites) in enumerate(topics):
+        if len(sites) > 2:
+            raise ValueError("Unexpected post-interview menu depth")
+        depth = max(depth, len(sites))
+        for answers in product(range(2), repeat=len(sites)):
+            paths += 1
+            questions += len(answers)
+            alternate += sum(answers)
+            choices = "".join(f" {site}/2/{pick}" for site, pick in zip(sites, answers, strict=True))
+            yield f"Partner path actor {actor} rank {rank} body {entry} choices{choices} done".encode()
+    yield (f"Partner replies actor {actor} paths {paths} questions {questions} "
+           f"alternate {alternate} depth {depth}").encode()
+
+
 def original_questions(data: Path, actor: int, *, include_roster=False):
     """Count each ASK once, in the resident's own fallback entry order."""
     import struct
@@ -518,10 +570,17 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             # owns one trace covering all five draws with and without a letter.
             order += [(owner, 60) for owner in range(5)]
             by_role = dict(zip(order, traces, strict=True))
+            partner_log = [s for s in result.stdout.splitlines()
+                           if s.startswith((b"Partner path ", b"Partner replies "))]
+            required_paths = []
             for actor in range(5):
                 _, code = original_questions(data, actor)
+                name, script = original_script(data, actor)
+                required_paths.extend(partner_paths(actor, partner_prompts(name, script, code)))
                 for role in (37, 56, 57, 58, 59, 60):
                     print(trace_masks(actor, code, [by_role[actor, role]], route=role))
+            if partner_log != required_paths:
+                raise ValueError("Partner topic rank, question position or answer order differs from the script")
         if conditions:
             if len(traces) != sum(1+len(batch) for batch in RETRIES):
                 raise ValueError("Incomplete topic condition traces")

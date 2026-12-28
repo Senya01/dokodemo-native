@@ -3127,3 +3127,7 @@ The Toro gift test now has 23 script contacts. Six handle the lessons and four l
 ## Alternatives after a card exchange
 
 Use the completed interview as the starting point for each previous-partner topic. For every interactive prompt, remember its script position and menu size. Advance the last choice with an untried answer and replay its prefix, checking each cursor, acknowledgement, exclusion and return. The five lists contain 182 topics. With the disclosed local card and fixed random stream they give 301 completed paths, including 119 alternatives to always accepting the first option. Other card histories and random streams can lead elsewhere.
+
+## The source positions of partner replies
+
+The room test independently reads each companion’s partner table in the installed DATA.BP. Check all 182 callback targets in rank order, including two Robo questions in a shared procedure and the extra question reached through Toro’s three-way table. The post-interview stream takes the third child. Compare every prompt position and every binary answer in the native trace with the resulting 301 paths. This check covers the selected local card and does not require another device.
