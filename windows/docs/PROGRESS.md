@@ -3051,3 +3051,7 @@ Exercise all 25 choices both on a fresh adoption and after a previous companion 
 ## The gift script for each resident
 
 Keep each introduction separate from travel and guest exchanges. Collect both choices across all five draws with and without a previous letter. Each command and each branch must agree with the corresponding actor script. The trace is cumulative for that resident, so one draw never receives credit for all the others.
+
+## The first inventory visit in the report
+
+The test reads its candidate order from the local game and compares all 100 outcomes in order. The report checks a digest of those 25 identities and retains only outcome masks, counts and script coverage. Each discard has two spoken lines, or three for Inu. A missing selection or a single changed field rejects the record.

@@ -1033,6 +1033,34 @@ def trait_expiry(tests, *, current=True):
     return counts
 
 
+def opening_presents(tests, *, current=True):
+    """Keep the first inventory visit separate from later outings and visitors."""
+    from native_code_inventory import ACTORS
+    record = tests.get("game-room-talk-state")
+    if not record or record["state"] != "passed":
+        return {}
+    obs = record["observations"]
+    if not current and not any("opening_" in k or "_arrival_gift_" in k for k in obs):
+        return {}
+    require(record["programs"] == ["room-talk-state-tests.exe"] and record["scripts"] == ["test_room_text.py"],
+            "Unexpected opening gift runner")
+    require(type(obs.get("opening_gift_choices")) is int and obs["opening_gift_choices"] == 25,
+            "Incomplete first gift choices")
+    summary = {}
+    for actor in ACTORS:
+        name = actor.lower()
+        mask = obs.get(name+"_opening_paths")
+        lines = obs.get(name+"_opening_lines")
+        hits = obs.get(name+"_arrival_gift_commands")
+        extra = obs.get(name+"_arrival_gift_additional")
+        require(type(mask) is int and mask == (1 << 20)-1 and type(lines) is int and
+                lines == (30 if actor == "Inu" else 20), f"Incomplete first gift outcomes for {actor}")
+        require(type(hits) is int and type(extra) is int and 0 <= extra <= hits and hits > 0,
+                f"Incomplete opening script trace for {actor}")
+        summary[actor] = {"paths": mask, "lines": lines, "commands": hits, "additional": extra}
+    return summary
+
+
 def card_reports(tests, *, current=True):
     """Match both owners of direct and deferred replies on this build."""
     from native_code_inventory import ACTORS
@@ -1325,6 +1353,7 @@ def validate_record(run):
     gift_capacity(run["tests"], current=False)
     guest_responses(run["tests"], current=False)
     card_reports(run["tests"], current=False)
+    opening_presents(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -1362,6 +1391,7 @@ def verification(root, features, plan, run=None, local=None):
         gift_capacity(results)
         guest_responses(results)
         card_reports(results)
+        opening_presents(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)

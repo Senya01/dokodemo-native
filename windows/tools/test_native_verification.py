@@ -1,6 +1,7 @@
 """Self-tests for the offline report reader. No game files or executables required."""
 from copy import deepcopy
 from pathlib import Path
+import hashlib
 import re
 import tempfile
 import unittest
@@ -563,6 +564,14 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name,output.replace(old,new,1))
 
+    @staticmethod
+    def example_gifts(offset=0):
+        return [f"Opening gift actor {a} letter {l} draw {d} item {offset+5*a+d} discard {s} "
+                f"lines {s*(2+(a==3))} kept {1-s} diary 1"
+                for a in range(5) for l in range(2) for d in range(5) for s in range(2)] + [
+                "Opening gifts verified against 5 resident scripts"]
+
+    @patch("record_native_run.OPENING_DRAW_DIGEST", hashlib.sha256(bytes(range(25))).hexdigest())
     def test_addressed_questions_need_a_pick_and_restore_for_each_actor(self):
         test = "game-room-talk-state"
         visits = [f"Question dispatch actor {a} restored {r} services 21,38,42"
@@ -575,6 +584,7 @@ class JournalTests(unittest.TestCase):
         rows.extend(f"Actor {i} mail forms birthday 3 previews 3 phone 4 relationship 4 reports 11 "
                     "visits 23 asks 185 returns 46" for i in range(5))
         rows.extend(self.returning_card_rows())
+        rows.extend(self.example_gifts())
         for actor, counts in enumerate(((0, 2), (1, 2), (0, 1), (0, 1), (0, 1))):
             for sender, answers, memo, mentions in ((-1, counts[0], 2, 0), ((actor-1) % 5, counts[1], 1, 3)):
                 rows.append(f"sender-greeting actor={actor} sender={sender} greeting_answers={answers} "
@@ -598,6 +608,10 @@ class JournalTests(unittest.TestCase):
         rows.extend(visits)
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
+            "opening_gift_choices": 25,
+            **{name+"_opening_paths": 0xfffff for name in ("toro", "robo", "usagi", "inu", "kaeru")},
+            **{name+"_opening_lines": 30 if name == "inu" else 20
+               for name in ("toro", "robo", "usagi", "inu", "kaeru")},
             "departure_interrupts": 1, "interrupted_waits": 61, "early_lamp_returns": 1,
             "question_pickers": 10, "question_titles": 10,
             "profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
@@ -618,6 +632,7 @@ class JournalTests(unittest.TestCase):
                       "comparison 1", "cancellations 2", "restored 2", "picks 7", "asks 44", "created 6",
                       "reused 6", "restored 6", "cancelled 1", "declined 1", "retried 1", "rejected 18", "full 20",
                       "birthday 3", "previews 3", "phone 4", "relationship 4", "reports 11", "visits 23",
+                      "Opening gifts verified", "kept 1 diary 1", "discard 1 lines 3",
                       "asks 185", "returns 46", "sender=0", "sender=-1", "greeting_answers=2",
                       "gifts=1", "diaries=1", "lessons=3", "memo_lesson=2", "memo_lesson=1",
                       "memo_answers=2", "name_lines=3", "repeats=0", "flags=65", "accepted=33", "rejected=4",
@@ -2162,6 +2177,59 @@ class JournalTests(unittest.TestCase):
             check({**summary, "toro_form_sender_additional": 2})
         with self.assertRaises(ValueError):
             check(summary, programs=["room-contact-tests.exe"])
+
+    def test_opening_gifts_bind_each_draw_to_both_adoptions_and_removal(self):
+        import record_native_run as runner
+        from native_verification import opening_presents
+
+        def parse(rows):
+            return runner.opening_draws("\n".join(rows))
+
+        rows = self.example_gifts()
+        with patch.object(runner, "OPENING_DRAW_DIGEST", hashlib.sha256(bytes(range(25))).hexdigest()):
+            values = parse(rows)
+            self.assertEqual(values["opening_gift_choices"], 25)
+            self.assertEqual(values["inu_opening_lines"], 30)
+            self.assertEqual(values["usagi_opening_paths"], 0xfffff)
+            for bad in (rows[:-1], rows[1:], rows + rows[:1], rows[::-1], self.example_gifts(1),
+                        [rows[1], rows[0], *rows[2:]], [*rows[:90], *rows[80:90], rows[-1]]):
+                with self.assertRaises(ValueError):
+                    parse(bad)
+            for i, row in enumerate(rows[:-1]):
+                for field in ("item", "letter", "draw", "discard", "lines", "kept", "diary"):
+                    damaged = row.replace(f" {field} ", f" {field} 9")
+                    with self.assertRaises(ValueError):
+                        parse([*rows[:i], damaged, *rows[i+1:]])
+
+        def verify(obs, current=True, **kwargs):
+            record = {"state": "passed", "observations": obs, "programs": ["room-talk-state-tests.exe"],
+                      "scripts": ["test_room_text.py"], **kwargs}
+            return opening_presents({"game-room-talk-state": record}, current=current)
+
+        for actor in ("toro", "robo", "usagi", "inu", "kaeru"):
+            values[actor+"_arrival_gift_commands"] = 15
+            values[actor+"_arrival_gift_additional"] = 3
+        self.assertEqual(len(verify(values)), 5)
+        self.assertEqual(verify(values)["Kaeru"]["commands"], 15)
+        self.assertEqual(verify({}, current=False), {})
+        self.assertEqual(verify(values, state="failed"), {})
+        for key in values:
+            for bad in (None, True, -1):
+                damaged = dict(values)
+                if bad is None:
+                    del damaged[key]
+                else:
+                    damaged[key] = bad
+                with self.assertRaises(ValueError):
+                    verify(damaged, current=False)
+        with self.assertRaises(ValueError):
+            verify({})
+        with self.assertRaises(ValueError):
+            verify({**values, "toro_opening_paths": 0xeffff})
+        with self.assertRaises(ValueError):
+            verify({**values, "robo_arrival_gift_additional": 16})
+        with self.assertRaises(ValueError):
+            verify(values, scripts=["test_room_friends_menu.py"])
 
     def test_room_visits_keep_six_programs_separate(self):
         from native_code_inventory import ACTORS, read_script_index

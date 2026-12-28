@@ -3236,6 +3236,42 @@ def repeated_forms(output):
             "card_birthday_reversals": len(records)//2, "card_relationship_reversals": len(records)//2}
 
 
+# Ordered item identities from the five local scripts. Publish only the digest.
+OPENING_DRAW_DIGEST = "9d0d6c478726f1181ce0a852c23f14181359389d50b0fad784788d629264bc2f"
+
+
+def opening_draws(output):
+    """Check all four outcomes of each opening draw, including the first-slot release."""
+    rows = [s for s in output.splitlines() if s.startswith("Opening gift")]
+    require(len(rows) == 101 and rows[-1] == "Opening gifts verified against 5 resident scripts",
+            "Missing opening gift script comparison")
+    slots = bytearray()
+    summary = {}
+    i = 0
+    for owner, actor in enumerate(ACTORS):
+        paths = lines = 0
+        for letter in range(2):
+            for draw in range(5):
+                for discard in range(2):
+                    text = rows[i]
+                    if not (letter or discard):
+                        item = re.search(r" item ([0-9]{1,3}) ", text)
+                        require(item and int(item[1]) < 208, "Invalid opening gift number")
+                        slots.append(int(item[1]))
+                    actual = slots[owner*5+draw]
+                    spoken = discard * (3 if actor == "Inu" else 2)
+                    require(text == (f"Opening gift actor {owner} letter {letter} draw {draw} item {actual} "
+                                     f"discard {discard} lines {spoken} kept {1-discard} diary 1"),
+                            f"Missing or reordered opening gift for {actor}")
+                    paths |= 1 << (10*letter + 2*draw + discard)
+                    lines += spoken
+                    i += 1
+        summary[actor.lower()+"_opening_paths"] = paths
+        summary[actor.lower()+"_opening_lines"] = lines
+    require(hashlib.sha256(slots).hexdigest() == OPENING_DRAW_DIGEST, "Opening gifts changed across scripts")
+    return {"opening_gift_choices": len(set(slots)), **summary}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-motion-source":
@@ -3342,6 +3378,7 @@ def measurements(name, output):
                 "question_reports": 11 * len(forms), "question_visits": 23 * len(forms),
                 "mail_asks": 185 * len(forms), "mail_returns": 46 * len(forms),
                 **repeated_forms(output),
+                **opening_draws(output),
                 "routing_refusals": 18, "routing_capacity": 20,
                 "request_picks": 7 * len(requests), "request_asks": 44 * len(requests),
                 "created_requests": 6 * len(requests), "reused_requests": 6 * len(requests),
