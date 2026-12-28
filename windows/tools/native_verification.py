@@ -683,7 +683,10 @@ def program_summary(tests, maps):
                             and obs["direct"] + obs["retries"] + obs["declined"] == obs["paths"],
                             f"Incomplete conversation replies for {actor}")
                 if profile == 41:
-                    cases = (11 if "repeated_place" in obs else 10) if name == "toro" else 6
+                    if "bag_limit_slot" in obs:
+                        cases = 12 if name == "toro" else 8
+                    else:
+                        cases = 10 if name == "toro" else 6
                     require(obs.get("script_cases") == cases
                             and obs.get("deliveries") == obs.get("cold_visits") == 2,
                             f"Incomplete outing gift checks for {actor}")
@@ -1012,6 +1015,39 @@ def trait_expiry(tests, *, current=True):
     return counts
 
 
+def gift_capacity(tests, *, current=True):
+    """Distinguish a bag that starts full from one filled by this visit."""
+    from native_code_inventory import ACTORS
+    names = {actor: f"game-{actor.lower()}-outing-gifts" for actor in ACTORS}
+    active = {actor: tests[name]["observations"] for actor, name in names.items()
+              if tests.get(name, {}).get("state") == "passed"}
+    if not current and not any(k.startswith("bag_limit_") for obs in active.values() for k in obs):
+        for actor, obs in active.items():
+            require(obs.get("script_cases") == (10 if actor == "Toro" else 6),
+                    "Missing capacity details for a recent gift run")
+        return {}
+    result = {}
+    for actor, obs in active.items():
+        fields = {k: v for k, v in obs.items() if k.startswith("bag_limit_")}
+        require(fields == {"bag_limit_refused": 170, "bag_limit_retained": 169,
+                           "bag_limit_slot": 169, "bag_limit_warnings": 1}
+                and all(type(n) is int for n in fields.values()),
+                f"Invalid full bag or final vacancy for {actor}")
+        visits = 10 if actor == "Toro" else 7
+        cases = 12 if actor == "Toro" else 8
+        expected = {"script_cases": cases, "gift_game_22": cases, "gift_game_36": cases - 1}
+        for service in (6, 23, 27, 37, 41, 44, 45, 73):
+            expected[f"gift_game_{service}"] = visits
+        if actor == "Toro":
+            expected.update(gift_game_12=visits, gift_game_21=1, repeated_place=1)
+        actual = {k: v for k, v in obs.items()
+                  if k.startswith("gift_game_") or k in ("script_cases", "repeated_place")}
+        require(actual == expected and all(type(n) is int for n in actual.values()),
+                f"Incorrect gift outcomes or service counts for {actor}")
+        result[actor] = fields
+    return result
+
+
 def repeated_destination(tests, *, current=True):
     """Keep the original ten trials readable. A current run includes the repeated name."""
     row = tests.get("game-toro-outing-gifts", {})
@@ -1021,8 +1057,8 @@ def repeated_destination(tests, *, current=True):
     if not current and "repeated_place" not in obs and "gift_game_21" not in obs:
         require(obs.get("script_cases") == 10, "Invalid historical gift trial count")
         return False
-    required = {"script_cases": 11, "repeated_place": 1, "gift_game_21": 1,
-                "gift_game_22": 11, "gift_game_36": 10, "gift_game_37": 9}
+    required = {"script_cases": 12, "repeated_place": 1, "gift_game_21": 1,
+                "gift_game_22": 12, "gift_game_36": 11, "gift_game_37": 10}
     require(all(type(obs.get(k)) is int and obs[k] == n for k, n in required.items()),
             "Invalid repeated-place trial or gift dispatch counts")
     return True
@@ -1179,6 +1215,7 @@ def validate_record(run):
     sender_lessons(run["tests"], current=False)
     town_lessons(run["tests"], current=False)
     repeated_destination(run["tests"], current=False)
+    gift_capacity(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -1213,6 +1250,7 @@ def verification(root, features, plan, run=None, local=None):
         sender_lessons(results)
         town_lessons(results)
         repeated_destination(results)
+        gift_capacity(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)

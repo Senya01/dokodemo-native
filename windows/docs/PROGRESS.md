@@ -2895,3 +2895,7 @@ The first ten trials remain separate. The additional case contains the original 
 ## The last free space in the bag
 
 Each of the five outing scripts faces both limits. With 170 gifts it refuses the delivery before the visitor arrives. With 169 the first souvenir fills slot 169, the inventory opens at that slot and the four warning lines precede the common farewell. The tests compare the fields and both strings of every earlier item.
+
+## Two capacity outcomes per companion
+
+The reader checks the companion, previous count, slot, refusal, warning, service list and home transition for each visit. A refused gift retains 170 items. The last vacancy case adds exactly one. The two existing saved visits still track their own item IDs.

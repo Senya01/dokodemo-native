@@ -3610,6 +3610,14 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                 lines.extend([f"Actor 2 scene 3 draw {draw} answer {answer}",
                               f"Gift draw {draw} answer {answer} editors {int(draw==0)} choices 2 "
                               f"linked 0 returns 1 item {item} services 6,22,23,27,36,37,41,44,45,73"])
+        capacity = ("Actor 2 scene 3 draw 70 answer 1",
+                    "Gift capacity actor 2 retained 170 received -1 home 0 refused 1 warning 0",
+                    "Gift draw 70 answer 1 editors 0 choices 2 linked 0 returns 1 item 18 services 22",
+                    "Actor 2 scene 3 draw 70 answer 1",
+                    "Gift capacity actor 2 retained 169 received 169 home 1 refused 0 warning 1",
+                    "Last slot gift draw 70 answer 1 editors 0 choices 3 linked 0 returns 1 item 50 "
+                    "services 6,22,23,27,36,37,41,44,45,73")
+        lines.extend(capacity)
         start = "Input outing count 19 clock 420 interval 5 places 8"
         lines.extend([start, "Away scene 3",
                       "Contact 3 topic 13281 last 96c4 messages 4 answers 1 editors 1 completed 1 frame 2997",
@@ -3635,9 +3643,27 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         log = "\n".join(lines)
         name = "game-usagi-outing-gifts"
         result = measurements(name, log)
-        self.assertEqual((result["script_cases"], result["linked_paths"], result["cold_visits"]), (6, 0, 2))
+        self.assertEqual((result["script_cases"], result["linked_paths"], result["cold_visits"]), (8, 0, 2))
+        from native_verification import gift_capacity
+        record = {name: {"state": "passed", "observations": result}}
+        self.assertEqual(gift_capacity(record)["Usagi"]["bag_limit_slot"], 169)
+        for k in ("bag_limit_refused", "bag_limit_retained", "bag_limit_slot", "bag_limit_warnings",
+                  "gift_game_22", "gift_game_36", "gift_game_37", "script_cases"):
+            for value in (True, result[k]+1, 0):
+                with self.assertRaises(ValueError):
+                    gift_capacity({name: {"state": "passed", "observations": {**result, k: value}}})
+        for row in capacity[1:3] + capacity[4:]:
+            for invalid in ("", row+"\n"+row):
+                with self.assertRaises(ValueError):
+                    measurements(name, log.replace(row, invalid))
+        for before, after in (("actor 2 retained", "actor 3 retained"), ("retained 170", "retained 169"),
+                              ("received -1", "received 1"), ("received 169", "received 0"),
+                              ("warning 1", "warning 0"), ("refused 1", "refused 0"),
+                              ("choices 3", "choices 2"), ("item 50 services", "item 60 services")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
         self.assertEqual((result["live_changes"], result["paired_side_views"]), (2, 2))
-        self.assertEqual(result["gift_game_37"], 6)
+        self.assertEqual(result["gift_game_37"], 7)
         self.assertNotIn("gift_game_12", result)
         with self.assertRaises(ValueError):
             measurements(name, log.replace("services 6,22,", "services 6,12,22,", 1))
@@ -3686,11 +3712,16 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             choices = 1 if linked or n == 8 else 2
             item = (-1 if n == 8 else 18) if n >= 8 else (112 if choice == 1 else 117)
             services = ("6,12,22,23,27,36,37,41,44,45,73" if n < 8 else "22,36" if n == 8 else "22")
+            if n == 9:
+                lines.append("Gift capacity actor 0 retained 170 received -1 home 0 refused 1 warning 0")
             lines.append(f"Gift draw {draw} answer {choice} editors {editors} choices {choices} "
                          f"linked {linked} returns 1 item {item} services {services}")
         echo = ("Repeated place gift draw 0 answer 2 editors 1 choices 2 linked 0 returns 1 "
                 "item 117 services 6,12,21,22,23,27,36,37,41,44,45,73")
         lines.append(echo)
+        lines.extend(("Gift capacity actor 0 retained 169 received 169 home 1 refused 0 warning 1",
+                      "Last slot gift draw 70 answer 1 editors 0 choices 3 linked 0 returns 1 item 112 "
+                      "services 6,12,22,23,27,36,37,41,44,45,73"))
         start = "Input outing count 19 clock 420 interval 5 places 4096"
         lines.extend([start, "Away scene 12",
                       "Contact 3 topic 12c61 last 7d5fa messages 4 answers 1 editors 1 completed 1 frame 3000",
@@ -3721,10 +3752,13 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         self.assertEqual(measurements(name, log)["cold_visits"], 2)
         seen = measurements(name, log)
         self.assertEqual([seen["gift_game_" + str(service)] for service in (12, 22, 27, 36, 37, 41, 44, 45, 73)],
-                         [9, 11, 9, 10, 9, 9, 9, 9, 9])
+                         [10, 12, 10, 11, 10, 10, 10, 10, 10])
         from native_verification import repeated_destination
         self.assertTrue(repeated_destination({name: {"state": "passed", "observations": seen}}))
-        self.assertEqual((seen["repeated_place"], seen["gift_game_21"], seen["script_cases"]), (1, 1, 11))
+        self.assertEqual((seen["repeated_place"], seen["gift_game_21"], seen["script_cases"]), (1, 1, 12))
+        from native_verification import gift_capacity
+        combined = gift_capacity({name: {"state": "passed", "observations": seen}})
+        self.assertEqual(combined["Toro"]["bag_limit_retained"], 169)
         for key in ("repeated_place", "gift_game_21", "gift_game_22", "gift_game_36", "gift_game_37", "script_cases"):
             for value in (True, seen[key]+1, 0):
                 with self.assertRaises(ValueError):

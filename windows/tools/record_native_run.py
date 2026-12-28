@@ -752,7 +752,8 @@ def gift_measurements(name, output):
         (11, "67d04", "137f4", (7, 11), 102, (109, 108)),
     )[actor]
     who = actors[actor].title()
-    prefixes = ("Room effects ", "Gift draw ", "Repeated place gift draw ", "Input outing count ", "Away scene ",
+    prefixes = ("Room effects ", "Gift draw ", "Repeated place gift draw ", "Gift capacity actor ",
+                "Last slot gift draw ", "Input outing count ", "Away scene ",
                 "Learned ", "Contact 3 topic ", "After answer ", "Opened slot ",
                 "DOKODEMO_NULL_PCM", "Audio delivery ", "Roof ", "Trip ", "After reward ", "Bag ",
                 "Restored gift ", "Souvenir actor ", "Curtain actor ", "Trip inventory ") + tuple(a.title()+" outing gift " for a in actors)
@@ -768,6 +769,7 @@ def gift_measurements(name, output):
     if actor:
         cases = [(draw, choice, int(draw == 0), 2, 0, unit[choice-1])
                  for draw in (0, 35, 70) for choice in (1, 2)]
+        cases.append((70, 1, 0, 2, 0, 18))
     else:
         cases = ((0, 1, 1, 2, 0, 112), (34, 2, 1, 2, 0, 117), (35, 1, 0, 1, 2, 112),
                  (69, 2, 0, 1, 2, 117), (35, 2, 0, 2, 0, 117), (69, 1, 0, 2, 0, 112),
@@ -777,6 +779,9 @@ def gift_measurements(name, output):
     for draw, answer, editors, options, linked, item in cases:
         if actor:
             take(f"Actor {actor} scene {scene} draw {draw} answer {answer}")
+        if item == 18:
+            # This is an existing item. The visitor never enters the room.
+            take(f"Gift capacity actor {actor} retained 170 received -1 home 0 refused 1 warning 0")
         services = take(f"Gift draw {draw} answer {answer} editors {editors} choices {options} "
                         f"linked {linked} returns 1 item {item} services ([0-9,]+)")[1]
         # The declined word editor and the full bag both end before the visitor arrives.
@@ -795,6 +800,16 @@ def gift_measurements(name, output):
             key = "gift_game_" + value
             dispatch[key] = dispatch.get(key, 0) + 1
         dispatch["repeated_place"] = 1
+    else:
+        take(f"Actor {actor} scene {scene} draw 70 answer 1")
+    take(f"Gift capacity actor {actor} retained 169 received 169 home 1 refused 0 warning 1")
+    expected = ("6," if actor else "6,12,") + "22,23,27,36,37,41,44,45,73"
+    take("Last slot gift draw 70 answer 1 editors 0 choices 3 linked 0 returns 1 "
+         f"item {unit[0]} services {expected}")
+    for value in expected.split(","):
+        key = "gift_game_" + value
+        dispatch[key] = dispatch.get(key, 0) + 1
+    dispatch.update(bag_limit_refused=170, bag_limit_retained=169, bag_limit_slot=169, bag_limit_warnings=1)
     # The script test requests the first eligible item. In the actual room,
     # selecting sign text consumes draws before the school gift is selected.
     eligible = ((50, 52, 53, 57, 58, 60), (49, 51, 54, 55, 59, 61)) if actor == 2 else ((unit[0],), (unit[1],))
@@ -860,7 +875,8 @@ def gift_measurements(name, output):
                 trips += 1
     take(f"{who} outing gift completed both answers, two cold inventory visits and one declined lesson")
     require(next(lines, None) is None, "Duplicate outing observations")
-    return {**dispatch, "script_cases": len(cases) + int(actor == 0), "linked_paths": sum(bool(c[4]) for c in cases),
+    return {**dispatch, "script_cases": len(cases) + 1 + int(actor == 0),
+            "linked_paths": sum(bool(c[4]) for c in cases),
             "cancelled_lessons": 1, "deliveries": 2, "visitor_commands": 18, "speaker_panels": 12,
             "two_note_frames": 50416, "second_note_tail": 1192, "delivery_events": 2,
             "delivery_renders": 10, "muted_renders": 2, "channel_reuses": 8, "cold_visits": 2,
