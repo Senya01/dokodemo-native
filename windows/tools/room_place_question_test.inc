@@ -181,6 +181,134 @@ void CheckKaeruShows(const gameplay::RoomTalkState& base,const gameplay::ColdRoo
              <<" returned "<<totals.direct<<std::endl;
 }
 
+// Asking about a neighborhood may first teach two missing words. Save
+// each reply on its own return before taking the next queued question.
+void CheckKaeruNeighborhood(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                            const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x45708,rank=123;
+    const std::string saying="\x82\xdd\x82\xb3",town="\x82\xca\x82\xcc",dish="\x82\xc8\x82\xe7";
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+    Counts totals;
+    constexpr unsigned food=0x49edc;
+    // A town returned by the word selector must bypass the place editor.
+    // Ask with no previous lesson as well, including both ways to decline.
+    const auto specialty=[&](const ReturnedVisit& before,bool known,unsigned stop) {
+        auto talk=before.talk;
+        talk.vocabulary().BeginConversation();
+        const auto follow=talk_sweep::Track(talk,true);
+        Paths local{Draws::zero,false,false};
+        TopicProbe visit;
+        if(!known) {
+            local.quiz_choices=stop?Answers{2,2,5}:Answers{2};
+            if(stop) visit.entries.push_back(town);
+        }
+        if(stop) local.quiz_choices.push_back(2);
+        if(stop==2) {
+            local.quiz_choices.insert(local.quiz_choices.end(),{4,2});
+            visit.entries.push_back(dish);
+        }
+        Answers answers(local.quiz_choices.size());
+        if(stop!=2) answers.back()=1;
+        auto done=std::make_unique<ReturnedVisit>();
+        RunPath(talk,before.body,font,4,talk.fallback_list().CandidateCount(),
+                PlaceRank(talk,food),food,local,answers,totals,nullptr,done.get(),&visit);
+        using Outcome=gameplay::RoomScriptVisits::Outcome;
+        const auto& words=done->talk.vocabulary();
+        const unsigned registrations=(known?2u:unsigned(stop>0))+unsigned(stop==2);
+        Check(done->talk.learned_word_serial()==registrations && !words.HasField(163+registrations,0) &&
+              visit.messages.count(0x49f0f)==unsigned(!known) &&
+              std::count_if(follow->program.begin(),follow->program.end(),[&](const auto& item) {
+                  return item.site==0x49efd && item.opcode==0x12 &&
+                         item.outcome==(known?Outcome::jump:Outcome::fallthrough);
+              })==1,"Incorrect handling of an existing place");
+        if(stop) {
+            const int place=known?164:163;
+            Check(words.FindWritten(town)==place && words.FieldInt(place,7)==64 &&
+                  words.FieldInt(place,8)==(known?before.talk.vocabulary().FieldInt(place,8):288),
+                  "Missing town or changed classification");
+            visit.Expect(0x4a00b,town);
+            if(stop==2) {
+                Check(words.FindWritten(dish)==place+1 && words.FieldInt(place+1,7)==128,
+                      "Missing regional dish");
+                visit.Expect(0x4a0f1,dish);
+                visit.Expect(0x4a0f1,town);
+            } else {
+                visit.Expect(0x4a135,town);
+                Check(!visit.messages.count(0x4a0f1),"Unexpected dish after declining");
+            }
+        } else Check(visit.messages.count(0x49fcf) && !visit.messages.count(0x4a00b),
+                     "Missing refusal to name a town");
+        RecordProgram(seen,*follow);
+    };
+    for(unsigned stop=0;stop<3;++stop) specialty(*state,false,stop);
+    for(unsigned lesson=0;lesson<2;++lesson) {
+        gameplay::RoomEventSelection request;
+        if(lesson) {
+            request=TakeDeferred(state->talk,topic,rank);
+            state->talk.vocabulary().BeginConversation();
+        }
+        TopicProbe visit;
+        visit.entries={lesson?town:saying};
+        const auto trace=talk_sweep::Track(state->talk,true);
+        Paths path{Draws::zero,false,bool(lesson)};
+        path.quiz_choices=lesson?Answers{3,2,5}:Answers{3,5,5,2,5};
+        auto after=std::make_unique<ReturnedVisit>();
+        RunPath(state->talk,state->body,font,4,base.fallback_list().CandidateCount(),rank,topic,path,
+                Answers(path.quiz_choices.size()),totals,lesson?&request:nullptr,after.get(),&visit);
+        const auto& words=after->talk.vocabulary();
+        Check(after->talk.learned_word_serial()==1+lesson && words.FindWritten(saying)==163 &&
+              words.FieldInt(163,7)==32768 && words.FieldInt(163,8)==24 &&
+              (!lesson || (words.FindWritten(town)==164 && words.FieldInt(164,7)==64 &&
+                           words.FieldInt(164,8)==512)) && !visit.messages.count(0x45822),
+              "Missing saying or neighborhood");
+        state=std::move(after);
+        RecordProgram(seen,*trace);
+    }
+    const auto request=TakeDeferred(state->talk,topic,rank);
+    for(unsigned quiet=0;quiet<2;++quiet) {
+        auto talk=state->talk;
+        talk.vocabulary().BeginConversation();
+        const auto trace=talk_sweep::Track(talk,true);
+        Paths classify{Draws::zero,false,true};
+        classify.quiz_choices={2};
+        TopicProbe ask;
+        auto known=std::make_unique<ReturnedVisit>();
+        RunPath(std::move(talk),state->body,font,4,0,0,topic,classify,{quiet},totals,&request,known.get(),&ask);
+        const auto& words=known->talk.vocabulary();
+        const int flags=512+(quiet?128:64);
+        ask.Expect(0x45822,town);
+        Check(words.FieldInt(164,8)==flags && ask.messages.count(quiet?0x459e1:0x4590f) &&
+              known->talk.TakeTopicEnqueues().empty(),"Wrong description of the neighborhood");
+        RecordProgram(seen,*trace);
+
+        auto next=std::make_unique<ReturnedVisit>(*known);
+        unsigned draws=0;
+        const auto gap=WaitForRepeat(next,font,4,topic,draws);
+        const auto position=PlaceRank(next->talk,topic);
+        Check(draws==100 && gap.runs==99 && gap.retried==1 && gap.direct==98,
+              "Wrong neighborhood exclusion interval");
+        next->talk.vocabulary().BeginConversation();
+        const auto later=talk_sweep::Track(next->talk,true);
+        Paths again{Draws::zero,false,false};
+        TopicProbe replay;
+        replay.draws[0x45773]={3,1}; // Keep the learned saying in local 1.
+        auto returned=std::make_unique<ReturnedVisit>();
+        RunPath(next->talk,next->body,font,4,next->talk.fallback_list().CandidateCount(),position,
+                topic,again,{},totals,nullptr,returned.get(),&replay);
+        replay.Expect(0x45a08,town);
+        if(!quiet) replay.Expect(0x45ab5,saying);
+        Check(replay.draws.at(0x45773).used==1 && replay.options.empty() && replay.messages.count(quiet?0x45bc0:0x45ab5),
+              "The classified neighborhood was not recognized");
+        RecordProgram(seen,*later);
+
+        specialty(*known,true,1);
+        specialty(*known,true,2);
+    }
+    Check(totals.direct==13 && totals.accepted==29,"Incomplete Kaeru neighborhood visits");
+    std::cout<<"Kaeru area lessons 2 queued 2 classified 2 revisits 2 new 3 known 4 dishes 3 answers "
+             <<totals.accepted<<" returned "<<totals.direct<<std::endl;
+}
+
 // Start with two places the player has already classified. Reuse the
 // city, then teach a show, a job and an activity one at a time.
 void CheckKaeruNeighbors(const ReturnedVisit& places,const recovered::PackageView& font,

@@ -3947,12 +3947,17 @@ class DialogueTests(unittest.TestCase):
                           "Kaeru places city 164 country 163 lesson answers 10 classifications 2 comparisons 3"]
                 neighbors = [f"Kaeru neighbors city {row} answers 16 learned 6 returned 4" for row in (163, 164)]
                 tv = "Kaeru TV lessons 2 titles 6 followups 18 names 48 answers 20 returned 20"
-                log = "\n".join([tv, traits, gap, places[0], neighbors[0], traits, gap, places[1], neighbors[1],
+                area = "Kaeru area lessons 2 queued 2 classified 2 revisits 2 new 3 known 4 dishes 3 answers 29 returned 13"
+                log = "\n".join([tv, area, traits, gap, places[0], neighbors[0], traits, gap, places[1], neighbors[1],
                                   *games, log])
                 expected.update(neighbor_lessons=6, neighbor_answers=32, neighbor_substitutions=12, neighbor_returns=8)
                 expected.update(television_lessons=2, television_titles=6, television_replies=18,
                                 television_names=48, television_answers=20, television_returns=20)
                 self.reject_changes(name, log, (tv, ""), ("names 48", "names 46"), ("titles 6", "titles 5"))
+                expected.update(area_lessons=2, area_classifications=2, area_revisits=2, area_new=3,
+                                area_known=4, area_dishes=3, area_answers=29, area_returns=13)
+                self.reject_changes(name, log, (area, ""), ("new 3 known 4", "new 4 known 3"),
+                                    ("dishes 3", "dishes 2"))
                 self.reject_changes(name, log, (neighbors[0], neighbors[1]), ("16 learned 6", "16 learned 5"),
                                     ("learned 6 returned 4", "learned 6 returned 3"))
                 expected.update(place_words=4, place_traits=76, place_draws=200, place_intervening=198,
@@ -4125,6 +4130,15 @@ class MapTests(unittest.TestCase):
                  if trait["id"] in part["tiles"] for test in part.get("tests", ())}
         for actor in ("toro", "robo", "usagi", "inu", "kaeru"):
             self.assertIn(f"game-{actor}-lesson-categories", tests)
+
+    def test_neighborhood_requires_the_live_kaeru_question(self):
+        items = {item["id"]: item for group in self.features["groups"] for item in group["items"]}
+        area = items["room-known-places"]
+        self.assertIn("src/gameplay/room_talk_state.cpp", area["sources"])
+        self.assertIn("src/gameplay/room_vocabulary.cpp", area["sources"])
+        checks = [part for module in self.plan["modules"] for part in module["parts"]
+                  if area["id"] in part["tiles"]]
+        self.assertTrue(any("game-kaeru-invitation-answers" in check.get("tests", ()) for check in checks))
 
     def test_missing_proof_never_preserves_passes(self):
         view = verification(ROOT, self.features, self.plan)

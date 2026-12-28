@@ -1302,6 +1302,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         }
         if(species==4) {
             CheckKaeruShows(base,base_actor,font,seen);
+            CheckKaeruNeighborhood(base,base_actor,font,seen);
             CheckKaeruPlaces(base,base_actor,font,seen);
         }
         CheckInvitations(base,base_actor,font,species,seen);

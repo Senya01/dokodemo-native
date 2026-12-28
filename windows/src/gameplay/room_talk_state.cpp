@@ -3500,6 +3500,13 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         const bool trace=visits_ && visits_->trace_program && !ActiveModule();
         if(visits_) visits_->opcodes[op]=true;
         if(trace) visits_->program.push_back({site,static_cast<unsigned char>(op)});
+        // BOOT 6BBA8 and 6BC40 test the same 28-bit payload, with opposite
+        // branch directions. A string carries a live reference even for
+        // empty text. The native value stores the text separately and
+        // leaves data at zero. A missing lookup is represented by NIL.
+        const auto is_set=[](const Value& value) {
+            return value.kind==Kind::string || ScriptInteger(unsigned(value.data))!=0;
+        };
         // A destination can also be the following instruction. Record the
         // evaluated edge here instead of guessing it from the next dispatch.
         const auto conditional=[&](bool jump,unsigned target) {
@@ -4145,12 +4152,13 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             break;
         }
         case 0xc9: case 0xc8: {
-            auto rhs=Pop(),lhs=Pop();
-            stack_.push_back({Kind::truth,op==0xc9?(bool(rhs.data)||bool(lhs.data)):(bool(rhs.data)&&bool(lhs.data))}); break;
+            const bool rhs=is_set(Pop()),lhs=is_set(Pop());
+            stack_.push_back({Kind::truth,op==0xc9?(lhs||rhs):(lhs&&rhs)});
+            break;
         }
         case 0x12: {
             const auto target=Read(3);
-            conditional(Pop().data!=0,target);
+            conditional(is_set(Pop()),target);
             break;
         }
         case 0x65: case 0x67: {
@@ -4186,8 +4194,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         case 0xb1: {
             const auto value=Pop();
-            Require(value.kind==Kind::truth,"Expected a predicate result for logical NOT");
-            stack_.push_back({Kind::truth,!value.data});
+            Require(value.kind==Kind::truth || value.kind==Kind::integer ||
+                    value.kind==Kind::nil || value.kind==Kind::string,"Expected a scalar for logical NOT");
+            stack_.push_back({Kind::truth,!is_set(value)});
             break;
         }
         case 0xb2: case 0xb3: {
@@ -4310,9 +4319,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         case 0x10: pc_=Read(3); break;
         case 0x11: {
             const auto target=Read(3);
-            const auto value=Pop();
-            const bool set=value.kind==Kind::string ? !value.text.empty() : value.data!=0;
-            conditional(!set,target);
+            conditional(!is_set(Pop()),target);
             break;
         }
         case 0x13: {

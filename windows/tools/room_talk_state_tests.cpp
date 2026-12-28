@@ -295,6 +295,35 @@ struct RoomTalkOpcodeTests {
         std::cout<<"KSC default slot "<<unsigned(op)<<" next byte, frame and child dispatch verified\n";
     }
 
+    static void StringConditions() {
+        // The carried operand is below the condition. A taken jump skips
+        // the marker literal and lands on the appended DELAY.
+        const Value values[]={{Kind::string,0,"place"},{Kind::string,0,""},{},
+                              {Kind::integer,0},{Kind::truth,0},{Kind::truth,1},{Kind::integer,-1}};
+        const bool present[]={true,true,false,false,false,true,true};
+        for(unsigned i=0;i<std::size(values);++i) {
+            for(const unsigned char op:{0x12,0x11}) {
+                const auto vm=Execute({op,6,0,0,0x80,81},0,{{Kind::integer,53},values[i]});
+                const bool jump=op==0x12?present[i]:!present[i];
+                if(vm.stack_.size()!=(jump?1u:2u))
+                    throw std::runtime_error("Wrong KSC branch on variant "+std::to_string(i)+
+                                             " for opcode "+std::to_string(op));
+                CheckValue(vm.stack_.at(0),Kind::integer,53,op);
+                if(!jump) CheckValue(vm.stack_.at(1),Kind::integer,81,op);
+            }
+            CheckValue(Execute(0xb1,0,{values[i]}).stack_.at(0),Kind::truth,!present[i],0xb1);
+            for(unsigned j=0;j<std::size(values);++j) {
+                for(unsigned op:{0xc8u,0xc9u}) {
+                    const bool positive=op==0xc8?present[i]&&present[j]:present[i]||present[j];
+                    const auto vm=Execute(op,0,{{Kind::integer,53},values[i],values[j]});
+                    if(vm.stack_.size()!=2) throw std::runtime_error("Wrong KSC logical stack effect");
+                    CheckValue(vm.stack_[0],Kind::integer,53,op);
+                    CheckValue(vm.stack_[1],Kind::truth,positive,op);
+                }
+            }
+        }
+    }
+
     static void ScalarOrder() {
         const Value operands[]{{}, {Kind::truth,0}, {Kind::truth,1}, {Kind::integer,-1},
                                {Kind::integer,0}, {Kind::integer,1}, {Kind::integer,4}};
@@ -1374,6 +1403,7 @@ struct RoomTalkOpcodeTests {
                 throw std::runtime_error("Terminal KSC stop consumed alignment");
         }
         CheckDefaultSlot(0x00); // Explicit dispatch, separate from the file tail.
+        StringConditions();
         ScalarOrder();
         ScriptModuleLoad();
         ScriptMapRegistration();

@@ -2195,3 +2195,9 @@ The first meeting teaches an entertainer or a show. Only the next meeting draws 
 ## Filter calls and branches by the owning procedure
 
 The interactive map now separates ordinary topics, calendar events and other procedures on each of the three grids for conditional jumps, switch cases and calls. The ordinary topics alone contain 3,305 conditions, 2,657 switch cases and 15,401 call sites. Filtering by the owner preserves the original procedure number and counts each site once across all recorded paths. Selecting a site and opening its procedure works across filters. If the destination grid hides that procedure, the link restores the full grid first.
+
+## Kaeru recognizes a neighborhood
+
+Kaeru now goes straight to the regional dish when a dictionary lookup has returned a place. A missing place still opens the earlier question. The checks include naming both, declining to name a place and declining to name a dish. A saying and a neighborhood can be learned in successive conversations. Both the lively and quiet answers survive 100 subsequent draws and a new conversation about the same place.
+
+The native KSC interpreter kept string content separately and left the numeric field at zero. Opcode 0x12 incorrectly used that zero for a successful lookup at 0x49EFD. In BOOT, 0x6BBA8 and 0x6BC40 test the low 28 bits of the same kind of value in opposite directions. A string carries a reference, even if its text is empty. The room now uses one test for jumps and logical operations. The isolated dispatcher checks seven operands for both directions and negation, and all 49 ordered pairs for AND and OR. The live Kaeru checks also require the selected 0x49EFD edge, row identity, registration count, response text and a real return.

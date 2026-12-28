@@ -581,6 +581,17 @@
           ]
         },
         {
+          "id": "room-known-places",
+          "status": "basic",
+          "title": "Reusing a known neighborhood",
+          "detail": "Kaeru remembers a neighborhood and asks for its specialty directly. A successful lookup and a missing place follow different paths. The room also remembers whether the player called the neighborhood lively or quiet.",
+          "evidence": "docs/PROGRESS.md",
+          "sources": [
+            "src/gameplay/room_talk_state.cpp",
+            "src/gameplay/room_vocabulary.cpp"
+          ]
+        },
+        {
           "id": "room-ksc-all",
           "status": "basic",
           "title": "Other KSC procedures and topics",
