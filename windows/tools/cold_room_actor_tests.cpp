@@ -1,5 +1,5 @@
 #include "gameplay/cold_room_actor.h"
-#include "room_actor_cues.h"
+#include "room_actor_commands_test.inc"
 #include "gameplay/room_motion_effects.h"
 #include "gameplay/room_activity_phase.h"
 #include "gameplay/room_activity_selector.h"
@@ -16,7 +16,6 @@
 #include <stdexcept>
 
 using dokodemo::gameplay::ColdRoomActor;
-using dokodemo::gameplay::ActorCueTest;
 
 namespace {
 void Check(bool ok, const char *message) {
@@ -46,7 +45,6 @@ uint64_t PosePixels(const ColdRoomActor &actor) {
 }
 
 #include "room_motion_effect_test.inc"
-#include "room_actor_commands_test.inc"
 
 void VerifyActivities(const std::filesystem::path &dir, const ColdRoomActor &after_farewell) {
     using namespace dokodemo::gameplay;
@@ -485,7 +483,7 @@ int main(int argc,char** argv) try {
         return 0;
     }
     if (argc==3 && std::string_view(argv[2])=="--commands") {
-        VerifyAllCommands(argv[1]);
+        dokodemo::gameplay::actor_test::VerifyAllCommands(argv[1]);
         return 0;
     }
     if (argc==4 && std::string_view(argv[2])=="--motion-effects") {

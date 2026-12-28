@@ -1,9 +1,48 @@
 #pragma once
 #include "gameplay/cold_room_actor.h"
+#include "core_hash.h"
 #include <iostream>
 #include <stdexcept>
 
 namespace dokodemo::gameplay {
+
+// The same traversal runs in the actor test and in the null player test.
+// The digest includes the request boundaries and actual event positions.
+// A repeated cue in another update must not disappear into a set of IDs.
+struct ActorSoundRun {
+    struct Output {
+        virtual ~Output() = default;
+        virtual void Begin() = 0;
+        virtual void Submit(unsigned tick, const RoomSound& sound) = 0;
+    };
+    Output* output;
+    unsigned sequences=0, updates=0, tick=0, events=0;
+    core::Sha256 journal;
+
+    void Begin(unsigned model, unsigned command, unsigned branch=0) {
+        const std::uint32_t fields[]{0,model,command,branch,tick,0};
+        journal.update(reinterpret_cast<const std::uint8_t*>(fields),sizeof(fields));
+        ++sequences;
+        tick=0;
+        if (output) output->Begin();
+    }
+
+    void Frame(const std::vector<RoomSound>& sounds) {
+        ++tick;
+        ++updates;
+        for (const auto& s:sounds) {
+            const std::uint32_t fields[]{tick,s.bank,s.group,s.sequence,s.volume,s.scaled};
+            journal.update(reinterpret_cast<const std::uint8_t*>(fields),sizeof(fields));
+            ++events;
+            if (output) output->Submit(tick,s);
+        }
+    }
+
+    void Report() const {
+        std::cout<<"Actor sounds runs="<<sequences<<" updates="<<updates<<" events="<<events
+                 <<" sha256="<<core::hex_digest(journal.digest())<<'\n';
+    }
+};
 
 // Compare an update with a separate read of the motion file. A script can
 // change the clip, or even request the same clip again, after sampling it.
@@ -11,6 +50,7 @@ namespace dokodemo::gameplay {
 class ActorCueTest {
     struct Key { unsigned tick, word, index; };
     struct Clip { unsigned length; std::vector<Key> keys; };
+    ActorSoundRun& run_;
     unsigned model_;
     std::vector<Clip> clips_;
     std::string hits_;
@@ -18,7 +58,8 @@ class ActorCueTest {
     unsigned events_ = 0, last_ = 0, between_ = 0, blended_ = 0, restarts_ = 0;
 
   public:
-    ActorCueTest(const std::filesystem::path& dir, unsigned model) : model_(model) {
+    ActorCueTest(const std::filesystem::path& dir, unsigned model, ActorSoundRun& run)
+        : run_(run), model_(model) {
         RoomMesh mesh;
         std::string error;
         if (!mesh.Load(dir/"assets/game/post-profile"/("actor-"+std::to_string(model)+".bin"),error))
@@ -31,6 +72,10 @@ class ActorCueTest {
             }
             clips_.push_back(std::move(clip));
         }
+    }
+
+    void Begin(unsigned command, unsigned branch=0) {
+        run_.Begin(model_,command,branch);
     }
 
     void Step(ColdRoomActor& actor) {
@@ -66,6 +111,7 @@ class ActorCueTest {
             between_+=k.tick%160!=0;
         }
         if (used!=sounds.size()) throw std::runtime_error("Unexpected motion cue");
+        run_.Frame(sounds);
     }
 
     void CheckGait(unsigned clip) {
@@ -75,6 +121,7 @@ class ActorCueTest {
     }
 
     void Report(const char* role) const {
+        if (run_.output) return;
         std::cout<<"Command cues "<<role<<' '<<model_<<" events="<<events_<<" last="<<last_<<" off_grid="<<between_
                  <<" blend="<<blended_<<" restarts="<<restarts_<<" states="<<hits_<<'\n';
     }

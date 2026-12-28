@@ -2393,3 +2393,9 @@ All five residents complete those four cases each. The 266 emitted events cover 
 Kuro runs to the end of ASC234. From the resulting position, an isolated actor test supplies a clear 400-unit approach to the room center. It goes through the normal route, stride and clip owners. The short approach emits two footsteps before the actor stops at the center. This tests the walking code on the guest model. It does not show that a game script offers the guest that approach.
 
 The combined component tests reach 1,749 playable keys. The parent test already covers 1,747 without the isolated approach. Neither count includes the four out-of-duration records, motion files outside the package or physical audio playback.
+
+## From a motion key to the Windows sound queue
+
+The actor test and the Windows audio test independently run the same 4,355 command sequences. Both record the sequence boundaries, update number and actual sound arguments. The second test submits the live requests to TitleEffects at the 1001/30000 second frame period. It inspects the actual voice and PCM on every start, follows the play cursor and checks that old voices can finish while another starts. Separate test cases drain the previous queues before their clocks advance.
+
+Both runs observed the same 40,941 requests over 1,019,777 updates. The player queued 40,922 clips and skipped 19 requests with no underlying note. The check compared both channels for 148,150,744 stereo frames. There were 1,365 starts while another voice was active and at most six simultaneous voices. All comparisons use the null output at the default SE setting, before any device or operating system mix.

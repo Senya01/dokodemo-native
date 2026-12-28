@@ -1,6 +1,16 @@
+#pragma once
+#include "room_actor_cues.h"
+#include <algorithm>
+#include <cmath>
+
+namespace dokodemo::gameplay::actor_test {
+inline void Check(bool ok, const char* message) {
+    if (!ok) throw std::runtime_error(message);
+}
+
 // Distinguish an actor that finished from one that released the caller but
 // kept playing. Do not equate admission of an ASC with either outcome.
-char ExerciseCommand(ColdRoomActor& actor, unsigned original, unsigned& steps, ActorCueTest& cues) {
+inline char ExerciseCommand(ColdRoomActor& actor, unsigned original, unsigned& steps, ActorCueTest& cues) {
     Check(actor.command()==original && !actor.command_ready(),"Command was not admitted cleanly");
     bool transferred=false;
     auto advance=[&] {
@@ -29,11 +39,13 @@ char ExerciseCommand(ColdRoomActor& actor, unsigned original, unsigned& steps, A
 
 // SetMood is the same input as GAME21. The door path and the walk to
 // point 16 are ordinary commands. Do not select a DAK directly.
-void VerifyCueGaits(const std::filesystem::path& dir, unsigned model, const ColdRoomActor& initial) {
-    ActorCueTest gait(dir,model);
+inline void VerifyCueGaits(const std::filesystem::path& dir, unsigned model, const ColdRoomActor& initial,
+                           ActorSoundRun& run) {
+    ActorCueTest gait(dir,model,run);
     for (unsigned cmd:{157u,175u}) {
         for (int mood:{0,1,2,3,4,5}) {
             auto actor=initial;
+            gait.Begin(cmd,1+mood);
             actor.SetMood(mood);
             const auto prior=actor.position();
             unsigned steps=0;
@@ -50,11 +62,13 @@ void VerifyCueGaits(const std::filesystem::path& dir, unsigned model, const Cold
 
 // The normal 169/172 transfers skip the close motion after 8043.
 // GAME26 while the door is open returns through that motion instead.
-void VerifyCueTails(const std::filesystem::path& dir, unsigned model, const ColdRoomActor& initial) {
-    ActorCueTest tail(dir,model);
+inline void VerifyCueTails(const std::filesystem::path& dir, unsigned model, const ColdRoomActor& initial,
+                           ActorSoundRun& run) {
+    ActorCueTest tail(dir,model,run);
     for (unsigned cmd:{168u,171u}) {
         for (bool early:{false,true}) {
             auto actor=initial;
+            tail.Begin(cmd,7+early);
             Check(actor.RequestRoomControl(cmd),"Missing refrigerator activity");
             bool interrupted=false;
             unsigned opened=0,closed=0,ticks=0;
@@ -87,17 +101,18 @@ void VerifyCueTails(const std::filesystem::path& dir, unsigned model, const Cold
 // The guest's normal room entries use a run. Exercise the shorter
 // approach independently at the actor API, with an explicit target.
 // This does not claim that a guest conversation requests GAME17.
-void VerifyGuestWalk(const std::filesystem::path& dir, ColdRoomActor actor) {
+inline void VerifyGuestWalk(const std::filesystem::path& dir, ColdRoomActor actor, ActorSoundRun& run) {
     dokodemo::gameplay::RoomMesh room;
     std::string error;
     if (!room.Load(dir/"assets/game/post-profile/bg_room.bin",error,true)) throw std::runtime_error(error);
     Check(actor.Request(234),"Missing guest approach");
-    for (unsigned i=0;i<512 && actor.command();++i) Step(actor);
+    for (unsigned i=0;i<512 && actor.command();++i) Check(actor.Advance(),"Guest setup failed");
     const std::array<float,2> goal{0,0};
     Check(!actor.command() && actor.position()==std::array<float,2>{-400,0} &&
           room.DirectActorRoute(actor.position(),goal) && room.ContainsActor(goal),
           "Guest setup did not give a short clear route");
-    ActorCueTest walk(dir,5);
+    ActorCueTest walk(dir,5,run);
+    walk.Begin(234,9);
     Check(actor.BeginConversationApproach(room,{false,goal}),"Guest walk refused");
     unsigned steps=0;
     while (!actor.ConversationApproachDone()) {
@@ -109,12 +124,13 @@ void VerifyGuestWalk(const std::filesystem::path& dir, ColdRoomActor actor) {
     walk.Report("approach");
 }
 
-void VerifyAllCommands(const std::filesystem::path& dir) {
+inline void VerifyAllCommands(const std::filesystem::path& dir, ActorSoundRun::Output* output=nullptr) {
+    ActorSoundRun run{output};
     for (unsigned model=0;model<6;++model) {
         ColdRoomActor initial;
         std::string error;
         if (!initial.Load(dir,model,1,error)) throw std::runtime_error(error);
-        ActorCueTest cues(dir,model);
+        ActorCueTest cues(dir,model,run);
         auto actor=initial;
         std::string states;
         unsigned total=0,longest=0;
@@ -125,6 +141,7 @@ void VerifyAllCommands(const std::filesystem::path& dir) {
             }
             unsigned steps=0;
             try {
+                cues.Begin(cmd);
                 states+=ExerciseCommand(actor,cmd,steps,cues);
             } catch (const std::exception& e) {
                 throw std::runtime_error("Actor "+std::to_string(model)+" ASC "+std::to_string(cmd)+
@@ -137,9 +154,12 @@ void VerifyAllCommands(const std::filesystem::path& dir) {
         Check(!actor.Request(1295),"Request outside the actor command table succeeded");
         cues.Report("base");
         if (model<5) {
-            VerifyCueGaits(dir,model,initial);
-            VerifyCueTails(dir,model,initial);
-        } else VerifyGuestWalk(dir,initial);
+            VerifyCueGaits(dir,model,initial,run);
+            VerifyCueTails(dir,model,initial,run);
+        } else VerifyGuestWalk(dir,initial,run);
+        if (output) continue;
         std::cout<<"Command run "<<model<<" steps="<<total<<" longest="<<longest<<" states="<<states<<'\n';
     }
+    run.Report();
 }
+} // namespace dokodemo::gameplay::actor_test

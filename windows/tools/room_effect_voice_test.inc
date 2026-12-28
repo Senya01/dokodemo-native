@@ -1,6 +1,7 @@
 // Compare the PCM supplied to the voice queue, before host mixing.
 // All voice operations in this test require the null sink.
 #include "core_hash.h"
+#include "room_actor_commands_test.inc"
 #include "gameplay/post_profile_mesh.h"
 #include <fstream>
 #include <set>
@@ -117,6 +118,91 @@ struct TitleEffectTests {
                   << " dry_variants " << variants << " absent " << missing
                   << " scaled " << renders << " stereo " << frames << '\n';
         return dry;
+    }
+
+    // Drive the actual one-shot allocator with the actor's current update.
+    // The test clock advances by the Windows title period. Time spent in
+    // other, unrelated commands cannot cut short the last active voice.
+    struct MotionQueue final : ActorSoundRun::Output {
+        audio::ScopedNullClock clock;
+        Effects effects;
+        struct Slot {
+            std::shared_ptr<const audio::PcmClip> clip;
+            std::uint64_t start, generation, end;
+        };
+        std::vector<Slot> slots;
+        std::uint64_t origin=0,frames=0;
+        unsigned launched=0,missing=0,overlaps=0,reused=0,peak=0;
+
+        explicit MotionQueue(const std::filesystem::path& directory) : effects(directory) {
+            effects.LoadRoomNotes();
+            effects.SetVolumeSetting(3);
+        }
+
+        unsigned CheckSlots() const {
+            check(effects.menu_.size()==slots.size() && !effects.CharacterVoicePlaying(),
+                  "Unexpected character voice or motion player count");
+            unsigned live=0;
+            for (std::size_t i=0;i<slots.size();++i) {
+                const auto& s=slots[i];
+                const auto actual=effects.menu_[i]->InspectNullQueue().value();
+                const auto us=clock.Microseconds()-s.start;
+                const auto frames=std::min(s.clip->FrameCount(),us*s.clip->sample_rate/1000000);
+                const bool playing=clock.Microseconds()<s.end;
+                check(actual.generation==s.generation && actual.clip==s.clip && actual.playing==playing &&
+                      actual.elapsed_frames==frames && actual.cursor_frame==frames &&
+                      actual.volume==1.f && !actual.loop && !actual.paused && !actual.device_unavailable,
+                      "Effect changed an overlapping queue, timing or generation");
+                live+=playing;
+            }
+            return live;
+        }
+
+        void Begin() override {
+            auto end=clock.Microseconds();
+            for (const auto& s:slots) end=std::max(end,s.end);
+            check(clock.SetMicroseconds(end) && !CheckSlots(),"Motion voice did not drain");
+            origin=end;
+        }
+
+        void Submit(unsigned tick,const RoomSound& request) override {
+            const auto time=origin+std::uint64_t(tick)*1001000/30;
+            check(clock.SetMicroseconds(time),"Motion timeline moved backwards");
+            const auto prior=CheckSlots();
+            std::size_t free=0;
+            while (free<slots.size() && slots[free].end>time) ++free;
+            const auto& note=effects.room_notes_.at({request.bank,request.group,request.sequence});
+            check(effects.Play(request) && effects.Error().empty(),"Live motion sound rejected");
+            if (!note) {
+                check(CheckSlots()==prior,"Absent motion note changed an active player");
+                ++missing;
+                return;
+            }
+            const auto state=effects.menu_.at(free)->InspectNullQueue().value();
+            CheckPcm(*note,{state.clip,false},std::min(128u,3*(request.volume>>2)));
+            const auto generation=free<slots.size()?slots[free].generation+1:1;
+            const auto count=state.clip->FrameCount();
+            const auto end=time+(count*1000000+note->rate-1)/note->rate;
+            if (free==slots.size()) slots.push_back({});
+            else ++reused;
+            slots[free]={state.clip,time,generation,end};
+            check(CheckSlots()==prior+1,"One-shot player failed to start");
+            peak=std::max(peak,prior+1);
+            overlaps+=prior!=0;
+            ++launched;
+            frames+=count;
+        }
+    };
+
+    static void CheckActorPlayback(const std::filesystem::path& directory) {
+        MotionQueue player(directory);
+        actor_test::VerifyAllCommands(directory.parent_path().parent_path(),&player);
+        player.Begin(); // The last sequence has no next request to flush it.
+        check(player.launched && player.missing && player.peak>1 && player.overlaps &&
+              player.launched==player.reused+player.slots.size(),"Incomplete actor playback");
+        std::cout<<"Actor playback started="<<player.launched<<" missing="<<player.missing
+                 <<" overlaps="<<player.overlaps<<" peak="<<player.peak<<" reused="<<player.reused
+                 <<" frames="<<player.frames<<'\n';
     }
 
     // Exercise the remaining catalogue and keep queue-completion checks
@@ -531,6 +617,7 @@ struct TitleEffectTests {
               !effects.Play({4,0,0,127,false}) && !effects.Play({5,1,5,128,false}) &&
               !effects.Play({5,255,255,0,true}) &&
               !effects.Error().empty() && effects.menu_.empty(), "Unknown note passed as silence");
+        CheckActorPlayback(directory);
         CheckAdditional(effects,motions);
         CheckPortCues(directory);
         CheckPortStops(directory);
