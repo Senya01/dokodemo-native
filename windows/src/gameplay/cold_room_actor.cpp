@@ -357,9 +357,11 @@ bool ColdRoomActor::BeginTurn(float direction) {
 }
 bool ColdRoomActor::AdvanceTurn() {
     const float difference = Wrap(target_heading_ - heading_);
-    // Same finite native angular interpolation used by the recovered actor
-    // owner. Reopen the ASC only when its one-degree angle test succeeds.
-    heading_ = Wrap(heading_ + std::clamp(difference, -pi / 18, pi / 18));
+    // 9DB0 chooses a cap from D7E80..D7E88 using posture, separately
+    // from the turn clip. Moving, standing and other poses turn at 8,
+    // 10 and 2 degrees per update. A624 checks the remaining angle.
+    const float limit = field50_ == 0 ? 8 * pi / 180 : field50_ == 1 ? pi / 18 : pi / 90;
+    heading_ = Wrap(heading_ + std::clamp(difference, -limit, limit));
     if (std::abs(Wrap(target_heading_ - heading_)) < pi / 180) {
         heading_ = target_heading_;
         turning_ = false;

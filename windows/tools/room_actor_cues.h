@@ -1,6 +1,8 @@
 #pragma once
 #include "gameplay/cold_room_actor.h"
 #include "core_hash.h"
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <stdexcept>
 
@@ -128,14 +130,34 @@ class ActorCueTest {
                     else if (mode==3 || mode==5) check(model==5 ? 4 : mode==3 ? 15 : 16,-1);
                     else check(idle,after);
                     unsigned steps=0;
-                    while (!actor.ConversationApproachDone())
-                        if (++steps>36 || !actor.Advance()) throw std::runtime_error("Unfinished in-place turn");
-                    if (steps<2 || actor.field50_!=(mode==0 ? 1 : mode))
+                    const unsigned rate=mode==0 ? 8 : mode==1 ? 10 : 2;
+                    constexpr float radians=0.01745329238474369f;
+                    while (!actor.ConversationApproachDone()) {
+                        if (++steps>90 || !actor.Advance()) throw std::runtime_error("Unfinished in-place turn");
+                        if (std::abs(actor.heading_-float(std::min(180u,rate*steps))*radians)>0.00001f)
+                            throw std::runtime_error("Incorrect rotation for posture "+std::to_string(mode));
+                    }
+                    if (steps!=(180+rate-1)/rate || actor.field50_!=(mode==0 ? 1 : mode))
                         throw std::runtime_error("Incorrect posture after turn");
                     check(idle,after);
                     // Repeating the target does not start a second turn clip.
                     if (!actor.Parameter(2,0)) throw std::runtime_error("Settled heading refused");
                     check(idle,after);
+                    if (!actor.Advance() || !actor.ConversationApproachDone())
+                        throw std::runtime_error("A settled heading still owns the turn");
+                    // Cross the seam in the negative direction, including a
+                    // partial step. Use a fresh movement owner in each case.
+                    actor.heading_=-172*radians;
+                    if (!actor.Parameter(0,mode) || !actor.Parameter(2,uint32_t(-10)))
+                        throw std::runtime_error("Reverse turn refused");
+                    steps=0;
+                    while (!actor.ConversationApproachDone()) {
+                        if (++steps>10 || !actor.Advance()) throw std::runtime_error("Unfinished reverse turn");
+                        const float angle=actor.heading_/radians;
+                        const float expected=-172.f-std::min(18u,rate*steps);
+                        if (std::abs(std::remainder(angle-expected,360.f))>0.001f)
+                            throw std::runtime_error("Reverse turn crossed the wrong seam");
+                    }
                 }
             }
         }

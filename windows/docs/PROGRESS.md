@@ -2475,3 +2475,7 @@ When an expression shares a model with a seated pose, each motion can author sou
 ## In-place turns during conversation
 
 The command dispatcher and the in-place conversation approach share the same turn request. A heading difference of at least one degree selects logical idle with eight blend ticks. B990 supplies the lower-body turn while standing, B9D0 and BA00 use full-body turns for postures 3 and 5, and posture 4 keeps the chair pose. The test visits both entry paths, eight postures and six models, then checks the return to idle and a second request at the settled heading. Rotation still uses the Windows angular step. Exact original frame timing remains unverified.
+
+## Turn speed by posture
+
+The turn introduced above now follows the posture-specific limits in 9D78. The entries at D7E80, D7E84 and D7E88 limit rotation to eight degrees with posture 0, ten with posture 1 and two with the other postures. A seated half turn takes 90 updates. The checks cover every step of the half turn, a second request facing the target, and a negative turn across the angle boundary. The five activity tables additionally exercise 12,113 in-place approaches without a change of position. This checks heading and completion on Windows. The timing of individual PSP display frames is still open.
