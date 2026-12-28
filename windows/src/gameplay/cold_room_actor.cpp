@@ -499,15 +499,21 @@ bool ColdRoomActor::Advance(std::optional<uint32_t> calendar_minute) {
             blend_.weight = float(blend_elapsed_) / blend_ticks_;
         } else {
             const auto prior_lower = secondary_time_;
+            // During a turn the channels can end on different updates.
+            // B5FC and B624 seek each completed one to tick 160. 89954
+            // dispatches keys exactly at that tick, even on a repeated pass.
+            const bool seek_lower = turning_ && secondary_clip_ >= 0 &&
+                                    prior_lower >= mesh_.Duration(secondary_clip_);
             if (secondary_clip_ >= 0)
-                secondary_time_ = std::min(mesh_.Duration(secondary_clip_), secondary_time_ + 160);
+                secondary_time_ = seek_lower ? 160 : std::min(mesh_.Duration(secondary_clip_), prior_lower + 160);
             const auto previous = time_;
+            const bool seek_turn = turning_ && clip_ended && !wait_clip_;
             if (time_ < duration)
                 time_ = std::min(duration, time_ + 160);
             else if (!wait_clip_) {
                 RepeatMotionSounds();
-                time_ = 0;
-                first_sample_ = true;
+                time_ = seek_turn ? 160 : 0;
+                first_sample_ = !seek_turn;
             }
             for (const auto& key : effect_keys_.at(clip_)) {
                 if ((!first_sample_ && key.tick <= previous) || key.tick > time_) continue;
@@ -536,13 +542,18 @@ bool ColdRoomActor::Advance(std::optional<uint32_t> calendar_minute) {
                 // 8850 dispatches both types through 889C. Only type 7
                 // consults the active motion's pass counter at 8974.
                 if (cue.word >> 24 == 7 && repeated_clip_) continue;
+                if (seek_turn) {
+                    if (cue.tick == time_) QueueMotionSound(cue.word);
+                    continue;
+                }
                 if (secondary_clip_ >= 0 && cue.tick && lower_joint(cue.node)) continue;
                 if ((cue.tick > previous || first_sample_) && cue.tick <= time_)
                     QueueMotionSound(cue.word);
             }
             if (secondary_clip_ >= 0) {
                 for (const auto& cue : sound_keys_.at(secondary_clip_)) {
-                    if (lower_joint(cue.node) && prior_lower < cue.tick && cue.tick <= secondary_time_)
+                    if (seek_lower ? cue.tick == secondary_time_ :
+                        lower_joint(cue.node) && prior_lower < cue.tick && cue.tick <= secondary_time_)
                         QueueMotionSound(cue.word);
                 }
             }

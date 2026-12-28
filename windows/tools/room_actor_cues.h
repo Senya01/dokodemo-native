@@ -130,13 +130,33 @@ class ActorCueTest {
                     else if (mode==3 || mode==5) check(model==5 ? 4 : mode==3 ? 15 : 16,-1);
                     else check(idle,after);
                     unsigned steps=0;
+                    const auto blend=actor.blend_ticks_;
                     const unsigned rate=mode==0 ? 8 : mode==1 ? 10 : 2;
+                    unsigned seek_notes=0;
                     constexpr float radians=0.01745329238474369f;
                     while (!actor.ConversationApproachDone()) {
                         if (++steps>90 || !actor.Advance()) throw std::runtime_error("Unfinished in-place turn");
                         if (std::abs(actor.heading_-float(std::min(180u,rate*steps))*radians)>0.00001f)
                             throw std::runtime_error("Incorrect rotation for posture "+std::to_string(mode));
+                        if (actor.ConversationApproachDone()) continue;
+                        const auto expected=[&](unsigned track) {
+                            if (steps<=blend) return 0u;
+                            const auto frames=actor.mesh_.Duration(track)/160;
+                            if (!frames) throw std::runtime_error("No turn duration");
+                            return 160*((steps-blend-1)%frames+1);
+                        };
+                        if (actor.time_!=expected(actor.clip_) ||
+                            (actor.secondary_clip_>=0 && actor.secondary_time_!=expected(unsigned(actor.secondary_clip_))))
+                            throw std::runtime_error("Turn restarted at the wrong sample");
+                        if (model==1 && mode==3 && actor.time_==160) {
+                            const auto& notes=actor.sounds();
+                            if (notes.size()!=1 || notes[0].group!=3 || notes[0].sequence!=17 || notes[0].volume!=70)
+                                throw std::runtime_error("Robo turn lost first-step sound");
+                            ++seek_notes;
+                        }
                     }
+                    if (model==1 && mode==3 && seek_notes!=3)
+                        throw std::runtime_error("Wrong number of Robo turn steps");
                     if (steps!=(180+rate-1)/rate || actor.field50_!=(mode==0 ? 1 : mode))
                         throw std::runtime_error("Incorrect posture after turn");
                     check(idle,after);
@@ -250,13 +270,14 @@ class ActorCueTest {
         const bool blend=actor.blend_elapsed_<actor.blend_ticks_;
         const bool restart=tick==clip.length && !actor.wait_clip_;
         const bool start=actor.first_sample_ || restart;
+        const bool turn=actor.turning_;
         if (tick>clip.length || (tick<clip.length && tick%160))
             throw std::runtime_error("Invalid motion cursor");
         if (!actor.Advance()) throw std::runtime_error("Actor update failed: "+actor.error());
         const auto& sounds=actor.sounds();
         // Observe the next cursor without consulting the production pass flag.
         const bool changed=slot!=actor.clip_ || lower!=actor.secondary_clip_;
-        const bool seek=!changed && tick==clip.length && actor.time_==0;
+        const bool seek=!changed && tick==clip.length && (actor.time_==0 || (turn && restart));
         if (blend) ++blended_;
         else if (restart) ++restarts_;
         size_t used=0;
@@ -278,17 +299,21 @@ class ActorCueTest {
             if (blend || k.tick>clip.length) continue;
             const bool first_only=k.word>>24==7;
             if (first_only && !first_pass_) continue;
-            const bool due=first_only && seek ? k.tick==160 :
+            const bool due=((turn && restart) || (first_only && seek)) ? k.tick==160 :
                            k.tick ? tick<clip.length && (k.tick-1)/160==tick/160 : start;
             // Direct cursor seeks at 89954 use the original object list.
-            if (lower>=0 && k.tick && !(first_only && seek) && belongs_to_lower(k)) continue;
+            if (lower>=0 && k.tick && !(turn && restart) && !(first_only && seek) && belongs_to_lower(k)) continue;
             if (due) consume(k,clip.length);
         }
         if (lower>=0 && !blend) {
             const auto& legs=clips_.at(lower);
-            for (const auto& k:legs.keys)
-                if (belongs_to_lower(k) && k.tick && k.tick<=legs.length && lower_tick<legs.length &&
-                    (k.tick-1)/160==lower_tick/160) consume(k,legs.length);
+            for (const auto& k:legs.keys) {
+                if (turn && lower_tick==legs.length) {
+                    if (k.tick==160) consume(k,legs.length);
+                } else if (belongs_to_lower(k) && k.tick && k.tick<=legs.length &&
+                           lower_tick<legs.length && (k.tick-1)/160==lower_tick/160)
+                    consume(k,legs.length);
+            }
         }
         if (used!=sounds.size()) throw std::runtime_error("Unexpected motion cue");
         if (changed) first_pass_=true;

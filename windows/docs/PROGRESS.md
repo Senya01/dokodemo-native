@@ -2479,3 +2479,7 @@ The command dispatcher and the in-place conversation approach share the same tur
 ## Turn speed by posture
 
 The turn introduced above now follows the posture-specific limits in 9D78. The entries at D7E80, D7E84 and D7E88 limit rotation to eight degrees with posture 0, ten with posture 1 and two with the other postures. A seated half turn takes 90 updates. The checks cover every step of the half turn, a second request facing the target, and a negative turn across the angle boundary. The five activity tables additionally exercise 12,113 in-place approaches without a change of position. This checks heading and completion on Windows. The timing of individual PSP display frames is still open.
+
+## The first step of a repeated turn
+
+A turn can last longer than its animation. B5FC and B624 seek the two controllers independently to tick 160. The player now starts each repeated turn at that first step. For example, Usagi's movement 510 reaches the same two marked steps 24 updates apart. The regression checks every turn sample on all six models, including three triggers of Robo's first-step note during a seated half turn.
