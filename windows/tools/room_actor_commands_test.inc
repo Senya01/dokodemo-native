@@ -48,6 +48,42 @@ void VerifyCueGaits(const std::filesystem::path& dir, unsigned model, const Cold
     gait.Report("gait");
 }
 
+// The normal 169/172 transfers skip the close motion after 8043.
+// GAME26 while the door is open returns through that motion instead.
+void VerifyCueTails(const std::filesystem::path& dir, unsigned model, const ColdRoomActor& initial) {
+    ActorCueTest tail(dir,model);
+    for (unsigned cmd:{168u,171u}) {
+        for (bool early:{false,true}) {
+            auto actor=initial;
+            Check(actor.RequestRoomControl(cmd),"Missing refrigerator activity");
+            bool interrupted=false;
+            unsigned opened=0,closed=0,ticks=0;
+            while (!actor.command_ready()) {
+                Check(++ticks<=2000,"Interrupted motion did not return");
+                tail.Step(actor);
+                if (actor.scene_pair_requested()==4) {
+                    Check(actor.command()==cmd+1 && actor.source_flag25a() && actor.source_field5c()==1,
+                          "Wrong opening command or lock");
+                    ++opened;
+                }
+                if (!interrupted && opened && (early || !actor.source_flag25a())) {
+                    Check(actor.InterruptCommand() && !actor.command_ready(),
+                          "Interrupt bypassed the closing motion");
+                    interrupted=true;
+                }
+                if (actor.scene_pair_requested()==5) {
+                    Check(interrupted && actor.command()==cmd+1 && !actor.source_flag25a(),
+                          "Interrupted activity transferred to the normal finish");
+                    ++closed;
+                }
+            }
+            Check(interrupted && opened==1 && closed==1 && !actor.command() && !actor.source_field5c(),
+                  "Missing refrigerator cleanup");
+        }
+    }
+    tail.Report("tail");
+}
+
 void VerifyAllCommands(const std::filesystem::path& dir) {
     for (unsigned model=0;model<6;++model) {
         ColdRoomActor initial;
@@ -75,7 +111,10 @@ void VerifyAllCommands(const std::filesystem::path& dir) {
         }
         Check(!actor.Request(1295),"Request outside the actor command table succeeded");
         cues.Report("base");
-        if (model<5) VerifyCueGaits(dir,model,initial);
+        if (model<5) {
+            VerifyCueGaits(dir,model,initial);
+            VerifyCueTails(dir,model,initial);
+        }
         std::cout<<"Command run "<<model<<" steps="<<total<<" longest="<<longest<<" states="<<states<<'\n';
     }
 }

@@ -2381,3 +2381,9 @@ Across 4,274 requests and 1,004,561 updates, the default starting conditions tri
 The five residents each walk to point 16 and run to the exit under all six mood values. Each route uses the regular actor request. The check follows the movement cursor, verifies the selected clip, compares each sound with its own timeline and waits for the standing pose at the destination.
 
 The 60 requests include mood 4 selecting variant 3 and mood 5 selecting variant 2. They emit 766 sound events at 80 positions. These add 42 distinct positions to the starting conditions, bringing observed actor requests to 1,730 of 1,749 playable keys.
+
+## The sound of closing the refrigerator
+
+ASC168 and ASC171 enter different activity commands at the refrigerator. Both normally transfer to another command before the closing motion. The tests issue GAME26 first while the door-opening action is locked and then, on a fresh actor, just after the lock clears. In each case the actor must play the closing motion, clear the busy flag and return through its own end marker.
+
+All five residents complete those four cases each. The 266 emitted events cover 50 positions, including the 17 closing-motion keys missing from normal returns and gait tests. Together they reach all playable positions in the five resident banks. Two positions in the visitor's walk remain separate.
