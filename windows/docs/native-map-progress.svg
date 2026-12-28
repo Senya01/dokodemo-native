@@ -1,18 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="691" height="25" viewBox="0 0 691 25" role="img" aria-label="Native code links 86.6% (219/253), basic or better 100% (77/77), byte-exact 1.3% (1/77), Windows build verification Recheck (0/63)">
-<title>Native code links 86.6% (219/253), basic or better 100% (77/77), byte-exact 1.3% (1/77), Windows build verification Recheck (0/63)</title>
-<clipPath id="badge"><rect width="691" height="25" rx="4"/></clipPath>
+<svg xmlns="http://www.w3.org/2000/svg" width="916" height="25" viewBox="0 0 916 25" role="img" aria-label="Native code links 100% (253/253), basic or better 100% (77/77), byte-exact 1.3% (1/77), Windows build verification 90.5% (57/63), scripts 83.7% (442,388/528,619), outcomes 64.4% (20,051/31,146)">
+<title>Native code links 100% (253/253), basic or better 100% (77/77), byte-exact 1.3% (1/77), Windows build verification 90.5% (57/63), scripts 83.7% (442,388/528,619), outcomes 64.4% (20,051/31,146)</title>
+<clipPath id="badge"><rect width="916" height="25" rx="4"/></clipPath>
 <g clip-path="url(#badge)" font-family="Verdana,sans-serif" text-anchor="middle">
 <rect x="0" y="0" width="83" height="25" fill="#333f4d"/>
 <text x="41.5" y="16.5" font-size="11" fill="#fff">Code links</text>
-<rect x="83" y="0" width="121" height="25" fill="#efbe60"/>
-<text x="143.5" y="16.5" font-size="11" fill="#10161d">86.6%  219/253</text>
+<rect x="83" y="0" width="121" height="25" fill="#197440"/>
+<text x="143.5" y="16.5" font-size="11" fill="#fff">100%  253/253</text>
 <rect x="204" y="0" width="102" height="25" fill="#197440"/>
 <text x="255.0" y="16.5" font-size="11" fill="#fff">Basic+ 100%</text>
 <rect x="306" y="0" width="112" height="25" fill="#245486"/>
 <text x="362.0" y="16.5" font-size="11" fill="#fff">Byte-exact 1.3%</text>
 <rect x="418" y="0" width="160" height="25" fill="#efbe60"/>
-<text x="498.0" y="16.5" font-size="11" fill="#10161d">Windows checks Recheck</text>
+<text x="498.0" y="16.5" font-size="11" fill="#10161d">Windows checks 90.5%</text>
 <rect x="578" y="0" width="113" height="25" fill="#333f4d"/>
-<text x="634.5" y="16.5" font-size="11" fill="#fff">CTest pending</text>
+<text x="634.5" y="16.5" font-size="11" fill="#fff">CTest 335/335</text>
+<rect x="691" y="0" width="105" height="25" fill="#efbe60"/>
+<text x="743.5" y="16.5" font-size="11" fill="#10161d">Scripts 83.7%</text>
+<rect x="796" y="0" width="120" height="25" fill="#efbe60"/>
+<text x="856.0" y="16.5" font-size="11" fill="#10161d">Outcomes 64.4%</text>
 </g>
 </svg>
