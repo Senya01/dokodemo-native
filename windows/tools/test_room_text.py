@@ -136,8 +136,34 @@ def prompt_pairs(actor, profile, prompts, checks):
 RETRIES = ((46,), (46,), (), (46,), (46, 47, 48))
 
 
+def check_selection_ends(actor, profile, by_pc, result, branches, edges, calls, frames):
+    """Match the two outcome bits at each dispatcher site to this set of contacts."""
+    base = (0x2660, 0x2661, 0x2676, 0x2676, 0x2676)[actor]
+    backup = profile == 48
+    retry = profile != 21
+    for offset, op, expected in (
+            (13, 0x11, 3 if backup else 1), (23, 0xf6, 1),
+            (31, 0x23, 1), (33, 0x11, 2 if backup else 3 if retry else 1),
+            (44, 0x31, int(not backup)), (45, 0x21, 2*retry),
+            (57, 0x21, int(backup)), (68, 0x31, int(backup))):
+        location = by_pc.get(base+offset)
+        if location is None or location[1] != op:
+            raise ValueError("Unexpected conversation dispatcher layout")
+        pos = location[0]
+        if op == 0x11:
+            values, index = edges, branches[pos]
+        elif op in (0x21, 0x23):
+            values, index = frames, calls[pos]
+        else:
+            values, index = None, 0
+        present = (result[pos//8] >> (pos % 8)) & 1
+        actual = present if values is None else (values[index//4] >> (2*(index % 4))) & 3
+        if actual != expected or bool(present) != bool(expected):
+            raise ValueError("Missing or unexpected selection path")
+
+
 def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog=False, route=None,
-                word_evidence=None, retry=None):
+                word_evidence=None, retry=None, check_returns=False):
     """Match the native dispatch PCs to decoded commands. Exclude switch data."""
     expected = (21,) if conditions else revisit_profiles(actor) if revisit else range(6)
     if retry is not None:
@@ -206,6 +232,10 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
                 offset += 16
             result[index // 8] |= 1 << (index % 8)
             previous = pc
+    if check_returns or retry is not None:
+        if not conditions or catalog or revisit or route is not None:
+            raise ValueError("Wrong selection trace owner")
+        check_selection_ends(actor, expected[0], by_pc, result, branches, edges, calls, frames)
     if word_evidence:
         # The independent ordered cases must also occur in this exact
         # run's resident command trace, including the actual call frame.
@@ -442,7 +472,7 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             stream = iter(traces)
             for actor, retries in enumerate(RETRIES):
                 _, code = original_questions(data, actor)
-                print(trace_masks(actor, code, [next(stream)], conditions=True))
+                print(trace_masks(actor, code, [next(stream)], conditions=True, check_returns=True))
                 for profile in retries:
                     print(trace_masks(actor, code, [next(stream)], conditions=True, retry=profile))
         if answers is not None:

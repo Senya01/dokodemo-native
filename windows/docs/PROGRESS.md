@@ -2563,3 +2563,7 @@ The report checks the order, actor and counts for the repeat visits, including t
 ## Room contacts after an initial refusal
 
 The condition runner separates 705 first-choice returns from 1,644 contacts that finish on the second choice. It also checks one June contact that succeeds on the third choice and another that requires the backup. The program trace covers each contact from the initial selection through the return, including the declined subjects. Protected exits and later replacement answers cannot satisfy a first-choice case.
+
+## Selection paths in the procedure map
+
+Each procedure gets four independent marks for contacts that finished on the first, second or third subject or on the backup. The tests verify the original dispatcher, the retry jump and the two different exits. A mark records participation in the whole conversation. It does not assert that every subject in the trace accepted. The condition count is the union of command positions. The first-attempt count stays separate.

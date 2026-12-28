@@ -276,6 +276,48 @@ def word_counts(actor, layout, patterns, mask):
                 word_missing=counts["1"] + counts["3"], word_both=counts["3"])
 
 
+# One ordered hex digit per original procedure. Bits indicate participation
+# in complete contacts resolved on choice one, two, three or the backup.
+SELECTION_LAYOUTS = {
+    "Toro": "d03dff7c1df14d796d9a71c65507c67c0fd3780e013882c83d76e3bdcbb288a5",
+    "Robo": "5ba386f8c6db00c60b872c16dafc403cd18299c3d86df7d5c44219c4e84a98c0",
+    "Usagi": "8df8d2f8c3573ffc705e5002825c9376f46659a3803dc58eceb5a16ade63e849",
+    "Inu": "577c4bbc6c81bb60edcc1c8552f521d78e075ad6273ec8af3c9f9912c023644d",
+    "Kaeru": "9dc51511d503c29f1aa133c1e0fc1302d965a6c8fadc7145ad52a23355133529",
+}
+
+
+def check_selection_commands(actor, scenarios, packed, digits, choices):
+    name = actor.lower()
+    require(isinstance(choices, str) and len(choices)*digits == len(packed)
+            and hashlib.sha256(choices.encode()).hexdigest() == SELECTION_LAYOUTS[actor],
+            f"Wrong selection visits for {actor}")
+    spans = [0]*16
+    for i, val in enumerate(choices):
+        flags = int(val, 16)
+        word = int(packed[i*digits:(i+1)*digits], 16)
+        require(bool(flags) == bool(word & (1 << 24)), f"Selection source mismatch for {actor}")
+        spans[flags] += (word >> 12) & 1023
+
+    def checked_count(field, mask):
+        value = scenarios.get(name + "_" + field + "_commands")
+        lower = sum(bool(int(c, 16) & mask) for c in choices)
+        upper = sum(count for flags, count in enumerate(spans) if flags & mask)
+        require(type(value) is int and lower <= value <= upper, f"Bad {field} command count for {actor}")
+        return value
+
+    direct = checked_count("direct", 1)
+    retries = [checked_count(k, 2 << n) for n, k in enumerate(("second", "third", "backup"))]
+    later = checked_count("retry", 14)
+    common = scenarios.get(name+"_shared_commands")
+    total = checked_count("condition", 15)
+    overlap = sum(spans[k] for k in range(3, 16, 2))
+    require(type(common) is int and 0 <= common <= min(direct, later, overlap)
+            and max(retries) <= later <= sum(retries) and total == direct + later - common,
+            f"Selection command union mismatch for {actor}")
+    return total
+
+
 def contact_lessons(actor):
     # History and word suitability depend on which companion owns the table.
     history, interval = ((3, 297), (5, 500), (21, 2100), (0, 0), (7, 693))[actor]
@@ -323,6 +365,9 @@ def program_summary(tests, maps):
     index = counters("game-actor-script-index", "test_room_script_index.py")
     scenarios = counters("game-topic-conditions", "test_room_text.py")
     has_selections = "returned_contacts" in scenarios
+    has_retries = any(key.endswith(("_retry_commands", "_second_commands", "_third_commands",
+                                    "_backup_commands", "_condition_commands", "_shared_commands"))
+                      for key in scenarios)
     if has_selections:
         require(all(scenarios.get(k) == n for k,n in {
             "direct": 705, "controls": 1644, "second_choices": 1644, "third_choices": 1,
@@ -334,6 +379,7 @@ def program_summary(tests, maps):
     has_bounds = any(key.endswith("_bounded_draws") for key in index)
     has_words = any(key.endswith(("_word_sites", "_word_topics", "_word_known", "_word_missing", "_word_both"))
                     for key in index)
+    require(not has_retries or (has_selections and has_words), "Unbound selection traces")
     require(not has_words or has_bounds, "Missing switch layout before word checks")
     require(not has_bounds or has_calls, "Missing call counts in bounded draw record")
     require(not has_calls or has_switches, "Missing switch counts in call record")
@@ -361,6 +407,8 @@ def program_summary(tests, maps):
                 fields.add("draw_defaults")
             if has_words:
                 fields.add("word_checks")
+            if has_retries:
+                fields.add("selection_paths")
             require(isinstance(packed, dict) and set(packed) == fields and
                     isinstance(packed["decisions"], list) and len(packed["decisions"]) == entries,
                     f"Incomplete conditional map for {actor}")
@@ -462,7 +510,8 @@ def program_summary(tests, maps):
         initial = original.get("direct_commands")
         repeat = later.get("direct_commands")
         second = later.get("additional_commands")
-        third = scenarios.get(name+"_direct_commands")
+        third = (check_selection_commands(actor, scenarios, packed, digits, maps[actor]["selection_paths"])
+                 if has_retries else scenarios.get(name+"_direct_commands"))
         extra = scenarios.get(name+"_additional_commands")
         fourth = calendar.get("direct_commands")
         new_commands = calendar.get("additional_commands")

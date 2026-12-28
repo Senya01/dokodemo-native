@@ -4092,11 +4092,15 @@ class ConditionalCoverage:
         return result
 
 
-def trace_members(records, actor, number, expected, size, *, route=False, decisions=None):
+def trace_members(records, actor, number, expected, size, *, route=False, retry=False, decisions=None):
     """Read one mask in the original, switch-free command order."""
-    rows = [s for s in records if s.startswith(("direct_commands", "route_commands"))]
+    rows = [s for s in records if s.startswith(("direct_commands", "route_commands", "retry_commands"))]
     require(len(rows) == 1, f"Expected exactly one command mask for {actor}")
-    header = f"route_commands actor={number} profile" if route else f"direct_commands actor={number} reports"
+    require(not (route and retry), "Ambiguous command trace owner")
+    header = f"direct_commands actor={number} reports"
+    if route or retry:
+        kind = "route" if route else "retry"
+        header = f"{kind}_commands actor={number} profile"
     match = re.fullmatch(rf"{header}={expected} total={size} "
                          rf"seen=([1-9]\d*) mask=([0-9a-f]{{{2*((size+7)//8)}}})"
                          r"(?: edges=([0-9a-f]+))?(?: switches=([0-9a-f]+))?(?: calls=([0-9a-f]+))?", rows[0])
@@ -4199,6 +4203,48 @@ def add_partner_visits(counters, row, actor, number, size, prior, masks, decisio
     masks[0] |= bits
 
 
+CONTROL_PROFILES = ((21, 46), (21, 46), (21,), (21, 46), (21, 46, 47, 48))
+
+
+def selection_masks(actor, layout, traces):
+    """Mark the sources for each procedure and count their union once."""
+    direct, second, third, backup = traces
+    retry = second | third | backup
+    combined = direct | retry
+    members = []
+    left = list(traces)
+    for group in layout:
+        width = group & 1023
+        mask = (1 << width) - 1
+        digit = sum(bool(v & mask) << n for n, v in enumerate(left))
+        members.append(format(digit, "x"))
+        left = [v >> width for v in left]
+    require(not any(left), f"Invalid selection trace width for {actor}")
+    coverage = dict(direct_commands=direct.bit_count(), retry_commands=retry.bit_count(),
+                    second_commands=second.bit_count(), third_commands=third.bit_count(),
+                    backup_commands=backup.bit_count(), shared_commands=(direct & retry).bit_count(),
+                    condition_commands=combined.bit_count())
+    return combined, "".join(members), coverage
+
+
+def selection_records(name, records):
+    retries = [s for s in records if s.startswith("retry_commands")]
+    if name != "game-topic-conditions":
+        require(not retries, f"Unexpected replacement trace in {name}")
+        return
+    rows = [s for s in records if s.startswith(("direct_commands", "retry_commands"))]
+    expected = [(i, p) for i, batch in enumerate(CONTROL_PROFILES) for p in batch]
+    require(len(rows) == len(expected), "Missing or duplicate command trace in condition tests")
+    groups = [[] for _ in ACTORS]
+    scripts = read_script_index(ROOT)
+    for (i, profile), row in zip(expected, rows, strict=True):
+        actor = ACTORS[i]
+        trace_members([row], actor, i, 1 if profile == 21 else profile, scripts[actor]["instructions"],
+                      retry=profile != 21)
+        groups[i].append(row)
+    return groups
+
+
 def program_map(results, lines):
     """Join script layout, ordinary and calendar visits, and individually checked routes."""
     index = "game-actor-script-index"
@@ -4218,8 +4264,7 @@ def program_map(results, lines):
     require(len(layouts) == len(ACTORS), "Missing or duplicate script layout")
     scripts = read_script_index(ROOT)
     totals = results[index]["observations"]
-    scenarios = [s for s in lines[guided] if s.startswith("direct_commands")]
-    require(len(scenarios) == len(ACTORS), "Missing or duplicate command trace in condition tests")
+    scenarios = selection_records(guided, lines[guided])
     controls = results[guided]["observations"]
     partners = partner_traces(lines[PARTNER_TEST])
     partner_counts = results[PARTNER_TEST]["observations"]
@@ -4246,7 +4291,10 @@ def program_map(results, lines):
         a, b = names[2*i:2*i+2]
         initial = trace_members(lines[a], actor, i, 6, size, decisions=decisions)
         repeat = trace_members(lines[b], actor, i, (11, 13, 9, 9, 7)[i], size, decisions=decisions)
-        extra = trace_members([scenarios[i]], actor, i, 1, size, decisions=decisions)
+        traces = [0]*4
+        for n, (key, line) in enumerate(zip(CONTROL_PROFILES[i], scenarios[i], strict=True)):
+            traces[n] = trace_members([line], actor, i, key if n else 1, size, retry=bool(n), decisions=decisions)
+        extra, choices, counts = selection_masks(actor, layout, traces)
         catalog = calendars[i]
         calendar = trace_members(lines[catalog], actor, i, 3, size, decisions=decisions)
         events = [s for s in lines[catalog] if s.startswith("callback_outcomes")]
@@ -4285,7 +4333,9 @@ def program_map(results, lines):
         totals[actor.lower()+"_call_other"] = calls.outcomes.count(2)
         totals[actor.lower()+"_call_mixed"] = calls.outcomes.count(3)
         totals[actor.lower()+"_call_unmounted"] = calls.kinds.count(1)
-        controls[actor.lower()+"_direct_commands"] = extra.bit_count()
+        cells[actor]["selection_paths"] = choices
+        for field, value in counts.items():
+            controls[actor.lower()+"_"+field] = value
         controls[actor.lower()+"_additional_commands"] = (extra & ~(initial | repeat)).bit_count()
         for tag, count in (("loaded_commands", compiled), ("loaded_procedures", groups),
                            ("loaded_bytes", int(match[2])), ("ordinary_entries", ordinary)):
@@ -4335,6 +4385,7 @@ def checked_trace(name, output, command):
     """Validate the room test's dispatch prelude without changing the saved digest."""
     rows = output.split("\n")
     check_word_requests(name, rows)
+    selection_records(name, rows)
     prefix = "KSC default slot "
     positions = [pos for pos, row in enumerate(rows) if row.startswith(prefix)]
     runner = "room-talk-state-tests.exe" in command.get("programs", ())
