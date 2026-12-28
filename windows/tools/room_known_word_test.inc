@@ -351,4 +351,54 @@ void KaeruStory(const std::filesystem::path& dir,const gameplay::RoomTalkState& 
     }
     std::cout<<"Kaeru childhood named "<<named<<" fallback "<<fallback<<" restored 3 removed 3\n";
 }
+
+// The calendar asks where the player lives. Its entry supplies both the
+// place class and the residence flag. A free place lesson alone cannot
+// substitute for the answer to this question.
+void Residence(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+               const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
+    struct Script {
+        unsigned entry,lookup,first,yes,no;
+    };
+    constexpr Script rooms[]{
+        {0x11ceb,0x2de3,0x11ad8,0x11b35,0},
+        {0x126e2,0x2eb5,0x124ea,0x12511,0},
+        {0x122be,0x2b79,0x11ebc,0x12006,0x120fc},
+        {0x12cf5,0x2ade,0x12adf,0x12b29,0},
+        {0x12831,0x2cf5,0x1254d,0x125db,0x1266e}
+    };
+    const auto& route=rooms[species];
+    const std::string name="\x82\xc9\x82\xcc";
+    const unsigned variants=route.no?2:1;
+    for(unsigned reply=0;reply<variants;++reply) {
+        auto talk=std::make_unique<gameplay::RoomTalkState>(original);
+        auto after=std::make_unique<ReturnedVisit>();
+        const auto trace=talk_sweep::Track(*talk,true);
+        TopicProbe visit;
+        visit.expected_reservation=163;
+        visit.entries={name};
+        Paths plan{Draws::zero,false,true};
+        plan.quiz_choices={3,2,5};
+        Answers answers{0,0,0};
+        if(route.no) {
+            plan.quiz_choices.push_back(2);
+            answers.push_back(reply);
+        }
+        Counts result;
+        RunPath(std::move(*talk),actor,font,species,1,0,route.entry,plan,answers,result,
+                nullptr,after.get(),&visit);
+        const auto& words=after->talk.vocabulary();
+        Check(result.direct==1 && result.accepted==answers.size() && visit.observed_reservations==1 &&
+              after->talk.learned_word_row()==163 && words.FieldText(163,1)==name && words.FieldText(163,2)==name &&
+              words.FieldInt(163,7)==64 && words.FieldInt(163,8)==0x120 &&
+              words.MatchesPredicate(163,route.lookup),"Wrong address from the calendar question");
+        const auto& mention=visit.operands.at(route.first);
+        Check(mention.size()==1 && mention.front().row==163 && mention.front().field==1 &&
+              visit.messages.count(route.yes)==unsigned(!reply) && visit.messages.count(route.no)==reply,
+              "The residence reply lost the town or took the wrong answer");
+        visit.Expect(route.first,name);
+        RecordProgram(seen,*trace);
+    }
+    std::cout<<"Residence actor "<<species<<" town 163 class 64 detail 288 answers "<<variants<<'\n';
+}
 } // namespace known_word

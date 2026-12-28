@@ -2863,3 +2863,7 @@ Every companion can arrive with a letter from any of the five, including a previ
 ## The five sender histories and a control
 
 All five profiles check the slot without a letter and each of the five senders. An early or late memo, repeated answer, missing sender or changed greeting count prevents a successful result.
+
+## The player's town
+
+All five companions ask for a town, accept the edited name and use it in the first reply. Usagi and Kaeru each have two possible replies. All seven paths check the place classification, the residence flag and the return from the script.
