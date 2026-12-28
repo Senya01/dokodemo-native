@@ -229,8 +229,8 @@ dialog #close {display:block}
 @media (max-width:980px) {#rotation-grid {grid-template-columns:3fr 7fr}}
 @media (max-width:515px) {#rotation-grid {grid-template-columns:1fr}}
 @media (forced-colors:active) {#rotation-grid button {border:1px solid ButtonText}}
-:is(#visits,#cards,#presents) {container:visits / inline-size}
-:is(#visit-body,#card-body,#present-body) {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
+:is(#visits,#cards,#presents,#letters) {container:visits / inline-size}
+:is(#visit-body,#card-body,#present-body,#letter-body) {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
 .visit-table {table-layout:fixed;border-spacing:3px;border-collapse:separate;width:100%;margin:0}
 .visit-table td,.visit-table th {padding:0;text-align:center;border:0}
 .visit-table th {font-size:13px;font-weight:600;white-space:nowrap;color:var(--muted)}
@@ -254,21 +254,28 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#card-info,#present-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#card-info,#present-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#card-info,#present-info) a {overflow-wrap:anywhere}
-:is(#visits,#cards,#presents) .description {margin:9px 0}
-#present-body {grid-template-columns:repeat(2,minmax(0,1fr))}
-#present-body caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
-#present-body .visit-table th[scope=row] {text-align:left;color:var(--muted);font-weight:500}
-#present-body .visit-table thead th:nth-child(2) {width:64px;text-align:left}
+:is(#visit-info,#card-info,#present-info,#letter-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#card-info,#present-info,#letter-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#card-info,#present-info,#letter-info) a {overflow-wrap:anywhere}
+:is(#visits,#cards,#presents,#letters) .description {margin:9px 0}
+:is(#present-body,#letter-body) {grid-template-columns:repeat(2,minmax(0,1fr))}
+:is(#present-body,#letter-body) caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
+:is(#present-body,#letter-body) .visit-table th[scope=row] {text-align:left;color:var(--muted);font-weight:500}
+:is(#present-body,#letter-body) .visit-table thead th:nth-child(2) {width:64px;text-align:left}
 #present-body .visit-table button[data-kind=discard] {background:#f2c66b}
-#present-body .visit-table tbody+tbody tr:first-child > * {padding-top:4px}
+#letter-cold [data-kind=second] {background:#f2c66b}
+#letter-live [data-kind=first] {background:var(--blue)}
+#letter-live [data-kind=second] {background:#ce99ec}
+@container visits (min-width:869px) and (max-width:950px) {
+  #letter-body .visit-table thead th {font-size:12px}
+}
+:is(#present-body,#letter-body) .visit-table tbody+tbody tr:first-child > * {padding-top:4px}
 @container visits (max-width:544px) {
-  #present-body .visit-table thead th:nth-child(2) {width:50px}
+  :is(#present-body,#letter-body) .visit-table thead th:nth-child(2) {width:50px}
+  #letter-body .visit-table thead th:nth-child(n+3) {writing-mode:vertical-rl;transform:rotate(180deg);height:57px}
 }
 @container visits (max-width:868px) {
-  :is(#visit-body,#card-body,#present-body) {grid-template-columns:minmax(0,1fr);gap:14px}
+  :is(#visit-body,#card-body,#present-body,#letter-body) {grid-template-columns:minmax(0,1fr);gap:14px}
 }
 @container visits (max-width:544px) {
   .visit-table {border-spacing:2px}
@@ -398,6 +405,7 @@ dialog #close {display:block}
     <a id="visits-link" href="#visits" hidden>Guests</a>
     <a id="cards-link" href="#cards" hidden>Cards</a>
     <a id="presents-link" href="#presents" hidden>First gifts</a>
+    <a id="letters-link" href="#letters" hidden>Letters</a>
     <a id="topic-link" href="#topics" hidden>Topics</a><a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a>
     <a id="decision-link" href="#decisions" hidden>Branches</a><a id="switch-link" href="#switches" hidden>Switches</a>
     <a id="call-link" href="#calls" hidden>Calls</a><a href="#code">Code</a><a href="#run">Run details</a>
@@ -553,6 +561,27 @@ dialog #close {display:block}
   </div>
 </section>
 
+<section id="letters" aria-labelledby="letter-heading" hidden>
+  <div class="header-line"><h2 id="letter-heading">Day-four letters</h2><span id="letter-total" class="muted"></span></div>
+  <p class="description" id="letter-help">The row names the reader. Each column names a previous companion who left a letter. Select either reply to follow the visit through a save and restart.</p>
+  <div id="letter-body">
+    <table class="visit-table" id="letter-cold" aria-describedby="letter-help">
+      <caption>Load on day four</caption>
+      <thead><tr><th scope="col">Reader</th><th scope="col">Reply</th><th scope="col">Toro</th><th scope="col">Robo</th>
+        <th scope="col">Usagi</th><th scope="col">Inu</th><th scope="col">Kaeru</th></tr></thead>
+    </table>
+    <table class="visit-table" id="letter-live" aria-describedby="letter-help">
+      <caption>Stay in the room past midnight</caption>
+      <thead><tr><th scope="col">Reader</th><th scope="col">Reply</th><th scope="col">Toro</th><th scope="col">Robo</th>
+        <th scope="col">Usagi</th><th scope="col">Inu</th><th scope="col">Kaeru</th></tr></thead>
+    </table>
+    <div id="letter-info">
+      <div role="status"><strong id="letter-title"></strong><p id="letter-result"></p><p id="letter-note"></p></div>
+      <div class="question-actions"><a id="letter-test">Test details</a><a id="letter-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+</section>
+
 <section id="topics" aria-labelledby="topics-heading" hidden>
   <div class="header-line"><h2 id="topics-heading">Topic selection</h2><span id="topic-total" class="muted"></span></div>
   <div class="legend" aria-label="Outcomes observed for each topic">
@@ -612,10 +641,10 @@ dialog #close {display:block}
     <button data-scope="topics" aria-pressed="false">Ordinary topics</button>
     <button data-scope="calendar" aria-pressed="false">Calendar events</button>
     <button data-scope="other" aria-pressed="false">Other procedures</button>
-    <button data-scope="guests" aria-pressed="false" hidden>Guests</button>
+    <button data-scope="guests" aria-pressed="false" hidden>Guests, cards and gifts</button>
     <button data-scope="trips" aria-pressed="false" hidden>Trips</button>
     <button data-scope="lessons" aria-pressed="false" hidden>Lessons</button>
-    <button data-scope="replies" aria-pressed="false" hidden>Invitations, sleep and rumors</button>
+    <button data-scope="replies" aria-pressed="false" hidden>Invitations, sleep, rumors and letters</button>
     <button data-scope="openings" aria-pressed="false" hidden>First day</button>
     <button data-scope="answers" aria-pressed="false" hidden>Answer paths</button>
     <button data-scope="endings" aria-pressed="false" hidden>Endings</button>
@@ -1333,6 +1362,57 @@ dialog #close {display:block}
   }
   cardExchanges();
 
+  function visitPairs(tables,visits,actions,describe,choose) {
+    let active;
+    tables.forEach((table,mode)=>{
+      const buttons=[];
+      let tab;
+      for(const row of visits) {
+        const group=el("tbody"), name=el("th",row.actor);
+        name.scope="rowgroup";
+        name.rowSpan=actions.length;
+        actions.forEach((choice,answer)=>{
+          const tr=el("tr"), action=el("th",choice);
+          action.scope="row";
+          if(!answer) tr.append(name);
+          tr.append(action);
+          for(let column=0;column<5;column++) {
+            const index=buttons.length;
+            const item=describe(row,mode,answer,column);
+            const cell=el("td"), button=el("button",item.text);
+            button.dataset.kind=item.kind;
+            button.type="button";
+            button.title=item.label;
+            button.setAttribute("aria-label",item.label);
+            button.setAttribute("aria-pressed","false");
+            button.tabIndex=-1;
+            const show=()=>{
+              if(active) active.setAttribute("aria-pressed","false");
+              if(tab) tab.tabIndex=-1;
+              active=tab=button;
+              button.tabIndex=0;
+              button.setAttribute("aria-pressed","true");
+              choose(row,item,mode,answer,column);
+            };
+            button.addEventListener("focus",show);
+            button.addEventListener("click",show);
+            button.addEventListener("keydown",event=>visitCursor(event,buttons,index,5));
+            buttons.push(button);
+            cell.append(button);
+            tr.append(cell);
+            if(!tab) {
+              tab=button;
+              button.tabIndex=0;
+              if(!active) show();
+            }
+          }
+          group.append(tr);
+        });
+        table.append(group);
+      }
+    });
+  }
+
   function firstGifts() {
     const key="game-room-talk-state";
     const test=run?.tests?.[key], obs=test?.observations;
@@ -1349,64 +1429,57 @@ dialog #close {display:block}
     $("#present-total").textContent=obs.opening_gift_choices+" gifts · 100 outcomes";
     $("#present-test").href="#"+testId(key);
     $("#present-code").href=source+"tools/room_sender_greeting_test.inc";
-    let active;
-    function populate(table,letter) {
-      const buttons=[];
-      let tab;
-      for(const {actor,lines,hits,extra} of visits) {
-        const group=el("tbody"), name=el("th",actor);
-        name.scope="rowgroup";
-        name.rowSpan=2;
-        for(const discard of [false,true]) {
-          const tr=el("tr"), action=el("th",discard?"Discard":"Keep");
-          action.scope="row";
-          if(!discard) tr.append(name);
-          tr.append(action);
-          for(let draw=1;draw<=5;draw++) {
-            const index=buttons.length;
-            const label=actor+" · "+(letter?"After a letter":"First stay")+" · Gift "+draw+" · "+action.textContent;
-            const cell=el("td"), button=el("button",String(draw));
-            button.dataset.kind=discard?"discard":"keep";
-            button.type="button";
-            button.title=label;
-            button.setAttribute("aria-label",label);
-            button.setAttribute("aria-pressed","false");
-            button.tabIndex=-1;
-            const show=()=>{
-              if(active) active.setAttribute("aria-pressed","false");
-              if(tab) tab.tabIndex=-1;
-              active=tab=button;
-              button.tabIndex=0;
-              button.setAttribute("aria-pressed","true");
-              $("#present-title").textContent=label;
-              $("#present-result").textContent=discard?
-                "The player declined once, then confirmed. The first slot emptied and "+actor+
-                " reacted with "+(lines/10)+" lines. The script set mood 1.":
-                "The first slot still held the gift with its original name, description and inventory fields.";
-              $("#present-note").textContent="One diary request. Across all 20 introductions for "+actor+", "+
-                hits+" script commands ran. "+extra+" were new to the combined coverage.";
-            };
-            button.addEventListener("focus",show);
-            button.addEventListener("click",show);
-            button.addEventListener("keydown",event=>visitCursor(event,buttons,index,5));
-            buttons.push(button);
-            cell.append(button);
-            tr.append(cell);
-            if(!tab) {
-              tab=button;
-              button.tabIndex=0;
-              if(!active) show();
-            }
-          }
-          group.append(tr);
-        }
-        table.append(group);
-      }
-    }
-    populate($("#present-first"),false);
-    populate($("#present-letter"),true);
+    const choices=["Keep","Discard"];
+    visitPairs([$("#present-first"),$("#present-letter")],visits,choices,
+      ({actor},letter,discard,i)=>({
+        text:String(i+1), kind:discard?"discard":"keep",
+        label:actor+" · "+(letter?"After a letter":"First stay")+" · Gift "+(i+1)+" · "+choices[discard]
+      }),
+      ({actor,lines,hits,extra},item,letter,discard)=>{
+        $("#present-title").textContent=item.label;
+        $("#present-result").textContent=discard?
+          "The player declined once, then confirmed. The first slot emptied and "+actor+
+          " reacted with "+(lines/10)+" lines. The script set mood 1.":
+          "The first slot still held the gift with its original name, description and inventory fields.";
+        $("#present-note").textContent="One diary request. Across all 20 introductions for "+actor+", "+
+          hits+" script commands ran. "+extra+" were new to the combined coverage.";
+      });
   }
   firstGifts();
+
+  function dayFourLetters() {
+    if(!fresh) return;
+    const actors=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const visits=actors.map(actor=>{
+      const key="game-"+actor.toLowerCase()+"-room-letters";
+      const test=run?.tests?.[key], obs=test?.observations;
+      if(test?.state!=="passed" || obs?.route_profile!==61 || obs.letter_paths!==0xfffff ||
+         obs.letter_senders!==5 || obs.letter_saves!==20 || obs.letter_restarts!==20) return;
+      const {route_commands:hits,additional_commands:extra,letter_dispatches:total}=obs;
+      if(![hits,extra,total].every(Number.isInteger) || hits<1 || hits>total || total<20 ||
+         extra<0 || extra>hits) return;
+      return {actor,key,hits,extra};
+    });
+    if(!visits.every(Boolean)) return;
+    $("#letters").hidden=$("#letters-link").hidden=false;
+    $("#letter-total").textContent="25 sender and reader pairs · 100 visits";
+    $("#letter-code").href=source+"tools/room_final_day_test.inc";
+    visitPairs([$("#letter-cold"),$("#letter-live")],visits,["First","Second"],
+      ({actor},live,answer,i)=>({
+        text:String(answer+1), kind:answer?"second":"first",
+        label:actors[i]+" → "+actor+" · "+(live?"Midnight":"Load")+" · Reply "+(answer+1)
+      }),
+      ({actor,key,hits,extra},item,live,answer,i)=>{
+        $("#letter-title").textContent=item.label;
+        $("#letter-test").href="#"+testId(key);
+        $("#letter-result").textContent=actor+" received a letter from "+actors[i]+
+          (live?" at the start of day four.":" after loading day four.")+
+          " The room resumed. A manual save preserved the diary entry, and the letter did not replay after loading.";
+        $("#letter-note").textContent="All 20 visits for "+actor+" reached "+hits+
+          " script commands. "+extra+" were new to the combined coverage.";
+      });
+  }
+  dayFourLetters();
   const vocabulary=["Starting words","Categories","Paired words","Traits","Preferences","Traits + preferences","Word roles"];
   function retryTotals(state) {
     const prefixes=["","after_lessons_","subtype_","traits_","ratings_","rated_traits_","roles_"];
@@ -1828,7 +1901,7 @@ dialog #close {display:block}
     const count=(a,b)=>ratio(number(a),number(b));
     const grid=$("#procedure-grid"), gap=$("#procedure-gap");
     const controls=document.querySelectorAll("#scope-buttons button");
-    const reports=["Sweep","Revisit","Conditions","Calendar","Guests and card partners","Trips","Lessons","Invitations, sleep and rumors","Endings","First day","Answer paths"];
+    const reports=["Sweep","Revisit","Conditions","Calendar","Guests, cards and gifts","Trips","Lessons","Invitations, sleep, rumors and letters","Endings","First day","Answer paths"];
     const activity={guests:16,trips:32,lessons:64,replies:128,endings:256,openings:512,answers:1024};
     const situations=["","Returned on first visits","Returned only after lessons and a card",
       "Returned or declined on first visits"];
@@ -2402,13 +2475,14 @@ dialog #close {display:block}
     $("#visits").hidden=$("#visits-link").hidden || only.checked || !!query;
     $("#cards").hidden=$("#cards-link").hidden || only.checked || !!query;
     $("#presents").hidden=$("#presents-link").hidden || only.checked || !!query;
+    $("#letters").hidden=$("#letters-link").hidden || only.checked || !!query;
     $("#topics").hidden=$("#topic-link").hidden || only.checked || !!query;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
     $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#presents):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#presents):not(#letters):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

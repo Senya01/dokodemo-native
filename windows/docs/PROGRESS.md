@@ -3071,3 +3071,7 @@ All five readers receive a letter from each of the five previous companions. Eac
 ## The letter script and the saved diary
 
 Each reader has twenty return-letter traces. Check the sender-specific page against the digest of that reader’s five descriptors, and require every script trace to be nonempty. The program map counts their union once in the invitation group. Each trace starts in the mounted room and ends at activity resumption, before the explicit save and independent reload.
+
+## Day-four letters on the interactive map
+
+The row identifies the current resident and response. The column identifies the earlier companion. Both tables link to that reader’s own test. Letter and first gift choices share the same keyboard controls. Actor totals are unions of commands over the whole set of twenty visits.
