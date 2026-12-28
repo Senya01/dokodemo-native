@@ -2991,3 +2991,7 @@ The five home offer tests check ten independent rounds, fifteen answers to the e
 ## Two sides of a card exchange
 
 The room test follows both residents through eleven card forms and four deferred requests per pairing. The sender and recipient each have a native program trace. The owner check uses the two script identities in the meeting and the return from each conversation. A separate keypad cancellation and a subsequent birthday probe stay outside those traces. Each actor has five masks including the original partner topic pool. Overlapping instructions count once in the coverage map.
+
+## An unanswered report on a new friend card
+
+The sender removes a card while another resident holds a reply. The returning card starts a first interview and leaves that answer pending. Four cases per pairing cover a disclosed date, a declined birthday and two relationship answers. From each unread row, both reactions show the prior reply, clear the old row and offer a fresh request. The two sides then meet at visit counts two and four. The recipient answers again. These 40 continuations use local game state and the card handoff, with no network or disk transfer.

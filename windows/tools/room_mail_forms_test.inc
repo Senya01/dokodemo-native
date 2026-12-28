@@ -104,8 +104,10 @@ struct Side {
         return selected;
     }
 
-    std::string Prepare(RoomFriendNotebook& book,const Form& form,unsigned time) {
-        Queue();
+    std::string Prepare(RoomFriendNotebook& book,const Form& form,unsigned time,unsigned reaction=0,
+                        const Note& unread={}) {
+        if(reaction) Queue(unread.Received());
+        else Queue();
         minute=time;
         talk.SetCalendarMinute(minute);
         CustomQuestionVisit visit(talk,font);
@@ -131,6 +133,12 @@ struct Side {
         book.Step(0x2000,true,&rng);
         Check(book.closing() && book.ChosenGuest()==601,"Lost form recipient");
         talk.FinishVisitorChoice(book.ChosenGuest());
+        if(reaction) {
+            messages.clear();
+            Ask(2,reaction);
+            visit.WaitForAsk();
+            CheckReport(form,unread);
+        }
         const auto topic=choose(6,form.menu);
         Check(talk.TakeFriendsBanner()==true,"Request menu did not reopen");
         choose(6,1);
@@ -301,7 +309,7 @@ struct Side {
         }
         const auto card=words.FriendCard(601);
         const unsigned birthday=form.menu!=2 || form.choice==3 ? 0x20800101u : form.choice==1 ? answer.date : 0;
-        Check(card.children.at(23).word==birthday && card.children.at(29).word==(0x20000000u|marks),
+        Check(card.children.at(23).word==birthday && card.children.at(29).word==(marks?(0x20000000u|marks):0u),
               "Report lost the birthday decision or changed request marks");
         Queue();
     }
@@ -321,6 +329,77 @@ void Exchange(Side& from,Side& to,unsigned visit,const Note& outgoing,bool from_
     const auto empty=to.Offer(source,{});
     from.Receive(target,empty,outgoing.Sent(),visit,from_shares,to_shares);
     to.Receive(source,sent,outgoing.Received(),visit,to_shares,from_shares);
+}
+
+// The sender loses this card after sending a request. The answer still
+// arrives with the next card. Its first interview leaves the row unread.
+void RepeatedForm(const std::filesystem::path& media,const recovered::PackageView& font,
+                  unsigned actor,const Form& form,ObservedProgram& requests,ObservedProgram& replies) {
+    auto from=std::make_unique<Side>(media,font,(actor+1)%5,false);
+    auto to=std::make_unique<Side>(media,font,actor,true);
+    RoomFriendNotebook book;
+    std::string error;
+    if(!book.Load(media.parent_path()/"notebook",error)) throw std::runtime_error(error);
+    Exchange(*from,*to,1,{},false,false);
+    from->Finish(1);
+    to->Finish(1);
+    const auto sent=from->talk.TraceProgram();
+    const auto received=to->talk.TraceProgram();
+    const auto topic=from->Prepare(book,form,14140086);
+    const Note request{0x20200002u|form.Flag(),{},{},0};
+    Exchange(*from,*to,2,request,false,false);
+    from->Finish(2);
+    from->Queue();
+    auto answer=to->Answer(form,topic);
+    to->Finish(2);
+    to->CheckAnswer(form,topic,answer);
+    Check(from->talk.ForgetFriend(1) && !from->talk.vocabulary().HasField(601,1) &&
+          to->talk.vocabulary().HasField(601,1),"Failed to remove just the sender's card");
+    from->marks=from->returns=0;
+    to->Open(14140092);
+    from->Open(14140093);
+    const auto a=to->talk.vocabulary().OfferFriendCard(false,to->id);
+    const auto b=from->talk.vocabulary().OfferFriendCard(false,from->id);
+    const auto reply=to->Offer(b,answer);
+    const auto blank=from->Offer(a,{});
+    to->Receive(b,blank,answer.Sent(),3,false,false);
+    from->Receive(a,reply,answer.Received(),1,false,false);
+    to->Finish(3);
+    from->Finish(1);
+    to->Queue();
+    from->Queue(answer.Received());
+
+    // Each reaction starts at the same actual unread row. Do not mix
+    // either fork into the observers of the first three visits.
+    RecordProgram(requests,*sent);
+    RecordProgram(replies,*received);
+    for(unsigned choice:{1u,2u}) {
+        auto check=std::make_unique<Side>(*from);
+        auto peer=std::make_unique<Side>(*to);
+        const auto retry=talk_sweep::Track(check->talk,true);
+        const auto inbox=talk_sweep::Track(peer->talk,true);
+        const auto label=check->Prepare(book,form,14140094,choice,answer);
+        Check(label==topic,"Reopened a different form");
+        check->Queue(request);
+        peer->Queue();
+        check->Open(14140096);
+        peer->Open(14140097);
+        const auto source=check->talk.vocabulary().OfferFriendCard(false,check->id);
+        const auto target=peer->talk.vocabulary().OfferFriendCard(false,peer->id);
+        const auto again=check->Offer(target,request);
+        const auto none=peer->Offer(source,{});
+        check->Receive(target,none,request.Sent(),2,false,false);
+        peer->Receive(source,again,request.Received(),4,false,false);
+        check->Finish(2);
+        check->Queue();
+        auto fresh=peer->Answer(form,label);
+        peer->Finish(4);
+        peer->CheckAnswer(form,label,fresh);
+        RecordProgram(requests,*retry);
+        RecordProgram(replies,*inbox);
+    }
+    from->Queue(answer.Received());
+    to->Queue();
 }
 
 } // namespace mail_forms
@@ -377,6 +456,14 @@ void CheckMailForms(const std::filesystem::path& media,const recovered::PackageV
     ObservedProgram requests,replies;
     RecordProgram(requests,*sent);
     RecordProgram(replies,*received);
+    for(const Form form: {Form{2,1,false},Form{2,2,false},Form{4,1,false},Form{4,4,false}}) {
+        try {
+            RepeatedForm(media,font,actor,form,requests,replies);
+        } catch(const std::exception& e) {
+            throw std::runtime_error("Repeated form actor "+std::to_string(actor)+" menu "+
+                                     std::to_string(form.menu)+" "+e.what());
+        }
+    }
     roster_sweep::WriteCommands(requests,sender->actor,roster_sweep::Profile::form_sender);
     roster_sweep::WriteCommands(replies,receiver->actor,roster_sweep::Profile::form_recipient);
     std::cout<<"Actor "<<actor<<" mail forms birthday 3 previews 3 phone 4 relationship 4 reports "<<delivered
