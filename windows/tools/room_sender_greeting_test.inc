@@ -34,6 +34,7 @@ struct OpeningGift {
     bool discard;
     int item=-1;
     std::vector<unsigned> reaction;
+    std::shared_ptr<const gameplay::RoomScriptVisits> visits;
 
     void Open(gameplay::RoomInventory& bag,unsigned actor,int slot) {
         const auto* gift=bag.slot_item(slot);
@@ -123,6 +124,7 @@ void Run(const std::filesystem::path& dir,const recovered::PackageView& font,uns
     recovered::RngNativeOwner rng;
     rng.ApplyInitializerTimeT32(168,1,"Sender greeting fixture");
     talk.vocabulary().StartActorScript(rng.NextC3234(),&rng);
+    if(trial) trial->visits=talk_sweep::Track(talk,true);
     const auto step=[&](unsigned buttons) {
         if(!body.Advance(minute)) throw std::runtime_error(body.error());
         talk.SetActorField50(int(body.source_field50()));
@@ -257,16 +259,21 @@ void Run(const std::filesystem::path& dir,const recovered::PackageView& font,uns
 
 void CheckSenderGreeting(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor) {
     Check(actor<std::size(sender_greeting::scripts),"Invalid sender greeting actor");
+    delivery_program::ObservedProgram observed;
     for(bool letter:{false,true}) {
         try {
             sender_greeting::Run(dir,font,actor,letter,(actor+4)%5);
             for(unsigned draw=0;draw<5;++draw) for(bool discard:{false,true}) {
                 sender_greeting::OpeningGift trial{draw,discard};
                 sender_greeting::Run(dir,font,actor,letter,(actor+4)%5,nullptr,&trial);
+                Check(trial.visits && !trial.visits->program.empty(),"Missing opening gift script");
+                delivery_program::RecordProgram(observed,*trial.visits);
             }
         } catch(const std::exception& e) {
             throw std::runtime_error("Sender greeting actor "+std::to_string(actor)+" letter "+
                                      std::to_string(letter)+": "+e.what());
         }
     }
+    delivery_program::roster_sweep::WriteCommands(
+        observed,actor,delivery_program::roster_sweep::Profile::arrival_gift);
 }

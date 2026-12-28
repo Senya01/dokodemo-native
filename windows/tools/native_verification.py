@@ -149,6 +149,7 @@ PARTNER_PROGRAMS = {
     58: "deferred_sender",
     59: "deferred_recipient",
 }
+ROOM_PROGRAMS = {**PARTNER_PROGRAMS, 60: "arrival_gift"}
 
 # Profile numbers follow roster_sweep::Profile after the three calendar runs.
 # Each group occupies one bit in the per-procedure command map.
@@ -519,11 +520,13 @@ def program_summary(tests, maps):
     require(not has_switches or has_decisions, "Missing branch counts in switch record")
     require(not has_decisions or digits >= 8, "Missing route profiles in conditional map")
     require(not endings or has_switches, "Missing switch counts in the ending map")
-    # Older reports contain only the partner pool, or no partner masks.
+    # Older reports can predate the opening gift, the two-sided cards or the partner pool.
     room = tests.get("game-room-talk-state", {}).get("observations", {})
-    roles = tuple(PARTNER_PROGRAMS.values())
+    roles = tuple(ROOM_PROGRAMS.values())
     def has_role(role):
         return any(key.endswith((f"_{role}_commands", f"_{role}_additional")) for key in room)
+    if not has_role("arrival_gift"):
+        roles = tuple(PARTNER_PROGRAMS.values())
     if not any(map(has_role, roles[1:])):
         roles = roles[:1]
     partners = any(map(has_role, roles))

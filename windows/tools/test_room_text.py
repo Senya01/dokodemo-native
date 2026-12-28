@@ -201,7 +201,7 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     if catalog:
         expected = (22, 23, 24)
     if route is not None:
-        if revisit or catalog or conditions or not (25 <= route <= 45 or 56 <= route <= 59):
+        if revisit or catalog or conditions or not (25 <= route <= 45 or 56 <= route <= 60):
             raise ValueError("Invalid route program trace")
         # First visit, repeat visits and answers run in fresh processes.
         expected = (route,) * {44: 19, 45: 6}.get(route, 1)
@@ -514,10 +514,13 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             order = [(owner, role) for peer, host in pairs for owner, role in ((peer, 56), (host, 57))]
             order += [(owner, role) for peer, host in pairs
                       for owner, role in ((host, 37), (peer, 58), (host, 59))]
+            # The opening gift follows all five exchanges. Each resident
+            # owns one trace covering all five draws with and without a letter.
+            order += [(owner, 60) for owner in range(5)]
             by_role = dict(zip(order, traces, strict=True))
             for actor in range(5):
                 _, code = original_questions(data, actor)
-                for role in (37, 56, 57, 58, 59):
+                for role in (37, 56, 57, 58, 59, 60):
                     print(trace_masks(actor, code, [by_role[actor, role]], route=role))
         if conditions:
             if len(traces) != sum(1+len(batch) for batch in RETRIES):

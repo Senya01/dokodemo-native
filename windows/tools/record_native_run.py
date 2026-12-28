@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
-    GUEST_REMARKS, PARTNER_PROGRAMS, rotation_routes, rotation_summary,
+    GUEST_REMARKS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
     TORO_TRAIT_QUESTIONS, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -4458,23 +4458,23 @@ def route_map(results, lines, actor, number, size, seen, decisions=None):
 PARTNER_TEST = "game-room-talk-state"
 
 
-def partner_traces(records):
-    # The runner binds the two sides of each pair before sorting by owner.
+def room_test_traces(records):
+    # The runner binds the two sides of each pair and each opening gift before sorting by owner.
     # Require exactly one group for each resident, in published order.
     rows = [s for s in records if s.startswith(("direct_commands", "route_commands",
                                                 "retry_commands", "roster_commands"))]
-    width = len(PARTNER_PROGRAMS)
+    width = len(ROOM_PROGRAMS)
     require(len(rows) == len(ACTORS)*width and all(
         rows[number*width + column].startswith(f"route_commands actor={number} profile={profile} ")
-        for number in range(len(ACTORS)) for column, profile in enumerate(PARTNER_PROGRAMS)),
-        "Missing, foreign or repeated partner trace")
+        for number in range(len(ACTORS)) for column, profile in enumerate(ROOM_PROGRAMS)),
+        "Missing, foreign or repeated room test trace")
     return [rows[n:n+width] for n in range(0, len(rows), width)]
 
 
-def add_partner_visits(counters, rows, actor, number, size, prior, masks, decisions):
+def add_room_visits(counters, rows, actor, number, size, prior, masks, decisions):
     for seen in masks:
         prior |= seen
-    for (profile, role), row in zip(PARTNER_PROGRAMS.items(), rows, strict=True):
+    for (profile, role), row in zip(ROOM_PROGRAMS.items(), rows, strict=True):
         bits = trace_members([row], actor, number, profile, size, route=True, decisions=decisions)
         key = f"{actor.lower()}_{role}"
         counters[key+"_commands"] = bits.bit_count()
@@ -4604,8 +4604,8 @@ def program_map(results, lines):
     totals = results[index]["observations"]
     scenarios = selection_records(guided, lines[guided])
     controls = results[guided]["observations"]
-    partners = partner_traces(lines[PARTNER_TEST])
-    partner_counts = results[PARTNER_TEST]["observations"]
+    room_groups = room_test_traces(lines[PARTNER_TEST])
+    room_counts = results[PARTNER_TEST]["observations"]
     cells = {}
     for i, (actor, row) in enumerate(zip(ACTORS, layouts, strict=True)):
         index_row = scripts[actor]
@@ -4648,7 +4648,7 @@ def program_map(results, lines):
                         additional_commands=(calendar & ~(initial | repeat | extra)).bit_count(),
                         trained_only=classes[1], mixed=classes[2])
         masks = route_map(results, lines, actor, i, size, initial | repeat | extra | calendar, decisions)
-        add_partner_visits(partner_counts, partners[i], actor, i, size, initial | repeat | extra | calendar,
+        add_room_visits(room_counts, room_groups[i], actor, i, size, initial | repeat | extra | calendar,
                            masks, decisions)
         cells[actor] = join_procedures(layout, size, initial, repeat, extra, calendar, outcomes, masks, decisions)
         totals[actor.lower()+"_conditionals"] = binary_count
@@ -4737,8 +4737,8 @@ def checked_trace(name, output, command):
         require(command.get("programs") == ["room-talk-state-tests.exe"]
                 and command.get("scripts") == ["test_room_text.py"], "Wrong partner runner")
         scripts = read_script_index(ROOT)
-        for i, (actor, group) in enumerate(zip(ACTORS, partner_traces(rows), strict=True)):
-            for profile, row in zip(PARTNER_PROGRAMS, group, strict=True):
+        for i, (actor, group) in enumerate(zip(ACTORS, room_test_traces(rows), strict=True)):
+            for profile, row in zip(ROOM_PROGRAMS, group, strict=True):
                 trace_members([row], actor, i, profile, scripts[actor]["instructions"], route=True)
     elif name in ROUTE_COMMANDS:
         number, actor, profile, programs, script = ROUTE_COMMANDS[name]

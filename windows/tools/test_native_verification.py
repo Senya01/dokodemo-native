@@ -2163,10 +2163,10 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(summary, programs=["room-contact-tests.exe"])
 
-    def test_partner_visits_keep_five_programs_separate(self):
+    def test_room_visits_keep_six_programs_separate(self):
         from native_code_inventory import ACTORS, read_script_index
         from record_native_run import (DEFAULT_SLOT_CHECKS, PARTNER_TEST, ROOT, ConditionalCoverage,
-                                       add_partner_visits, checked_trace, partner_traces)
+                                       add_room_visits, checked_trace, room_test_traces)
 
         prefix = "".join(f"KSC default slot {op} next byte, frame and child dispatch verified\n"
                          for op in DEFAULT_SLOT_CHECKS)
@@ -2176,15 +2176,15 @@ class JournalTests(unittest.TestCase):
         for i, actor in enumerate(ACTORS):
             size = source[actor]["instructions"]
             mask = b"\x01" + bytes((size+7)//8 - 1)
-            for p in (37, 56, 57, 58, 59):
+            for p in (37, 56, 57, 58, 59, 60):
                 lines.append(f"route_commands actor={i} profile={p} total={size} seen=1 mask={mask.hex()}")
-        self.assertEqual(partner_traces(lines), [lines[i:i+5] for i in range(0, 25, 5)])
+        self.assertEqual(room_test_traces(lines), [lines[i:i+6] for i in range(0, 30, 6)])
         def read(rows, runner=command):
             return checked_trace(PARTNER_TEST, prefix+"accepted\n"+"\n".join(rows), runner)
         self.assertEqual(read(lines), "accepted")
-        for rows in (lines[1:], lines + lines[:1], lines[::-1], [lines[0]]*25,
-                     [lines[0], lines[2], lines[1], *lines[3:]], lines[:5]*5,
-                     [*lines[:-1], lines[4]], [*lines, "roster_commands"], [*lines, "retry_commands"],
+        for rows in (lines[1:], lines + lines[:1], lines[::-1], [lines[0]]*30,
+                     [lines[0], lines[2], lines[1], *lines[3:]], lines[:6]*5,
+                     [*lines[:-1], lines[5]], [*lines, "roster_commands"], [*lines, "retry_commands"],
                      [lines[0].replace("=37 ", "=36 "), *lines[1:]], [*lines, "direct_commands"],
                      [*lines[:-1], lines[-1].replace("seen=1", "seen=2")]):
             with self.assertRaises(ValueError):
@@ -2193,22 +2193,22 @@ class JournalTests(unittest.TestCase):
             read(lines, {**command, "scripts": ["test_room_friends_menu.py"]})
         # Indices 0 and 2 have prior owners. Four forms overlap the pool
         # and one another. Index 1 is new to the pool, 3 to the sender and
-        # 4 to the recipient of a deferred request. No double credit.
+        # 4 to the recipient of a deferred request. The gift overlaps all three.
         counts, groups = {}, [0, 0, 1, 0]
         edges = ConditionalCoverage("04", 5, 1)
         records = [f"route_commands actor=0 profile={p} total=5 seen=3 mask={mask} edges={outcome}"
                    for p, mask, outcome in ((37, "07", "02"), (56, "0e", "01"), (57, "07", "02"),
-                                            (58, "0d", "01"), (59, "16", "01"))]
-        add_partner_visits(counts, records, "Toro", 0, 5, 4, groups, edges)
-        roles = ("partner", "form_sender", "form_recipient", "deferred_sender", "deferred_recipient")
-        self.assertEqual([counts[f"toro_{k}_commands"] for k in roles], [3]*5)
-        self.assertEqual([counts[f"toro_{k}_additional"] for k in roles], [1, 1, 0, 0, 1])
+                                            (58, "0d", "01"), (59, "16", "01"), (60, "1a", "00"))]
+        add_room_visits(counts, records, "Toro", 0, 5, 4, groups, edges)
+        roles = ("partner", "form_sender", "form_recipient", "deferred_sender", "deferred_recipient", "arrival_gift")
+        self.assertEqual([counts[f"toro_{k}_commands"] for k in roles], [3]*6)
+        self.assertEqual([counts[f"toro_{k}_additional"] for k in roles], [1, 1, 0, 0, 1, 0])
         self.assertEqual(groups, [31, 0, 1, 0])
         self.assertEqual(edges.edges, bytes([3]))
         with self.assertRaises(ValueError):
-            add_partner_visits({}, records, "Robo", 1, 5, 4, groups, edges)
+            add_room_visits({}, records, "Robo", 1, 5, 4, groups, edges)
         with self.assertRaises(ValueError):
-            add_partner_visits({}, [*records[:-1], records[-1][:-1]+"0"], "Toro", 0, 5, 4, groups, edges)
+            add_room_visits({}, [*records[:-1], records[-1][:-1]+"1"], "Toro", 0, 5, 4, groups, edges)
 
     def test_calendar_programs_match_the_same_source_entries(self):
         from test_room_text import catalog_outcomes

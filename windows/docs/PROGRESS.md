@@ -3047,3 +3047,7 @@ The preparation, confirmation, removal and duplicate-name checks now keep only t
 ## The first five presents for each resident
 
 Exercise all 25 choices both on a fresh adoption and after a previous companion left a letter. Keep each gift or decline its removal once and then discard it. Event 16 frees the first slot. The script sees that vacancy, reacts in its own two or three lines and sets mood 1. Keeping the gift preserves its fields, name and description. Each of the 100 introductions returns with exactly one diary request. These are component runs using the room actor and inventory.
+
+## The gift script for each resident
+
+Keep each introduction separate from travel and guest exchanges. Collect both choices across all five draws with and without a previous letter. Each command and each branch must agree with the corresponding actor script. The trace is cumulative for that resident, so one draw never receives credit for all the others.
