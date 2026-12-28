@@ -86,4 +86,28 @@ void Usagi(const std::filesystem::path& dir,const recovered::PackageView& font,
     }
     std::cout<<"First day Usagi profiles 2 callbacks 40 returned "<<questions<<'\n';
 }
+
+void Inu(const std::filesystem::path& dir,const recovered::PackageView& font,
+         const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,ObservedProgram& seen) {
+    unsigned questions=0;
+    for(bool works:{false,true}) for(bool married:{false,true}) {
+        auto after=Survey(dir,font,base,actor,{3,0x12b5b,0x12ba0,0x12c43,19},works,married,seen);
+        const auto subject=[&](unsigned rank,unsigned pc,unsigned answer,bool first,unsigned yes,unsigned no) {
+            TopicProbe test;
+            CheckProfileTopic(after->talk,after->body,font,3,rank,pc,{answer},test,{},seen);
+            Check(test.messages.count(yes)==unsigned(first) && test.messages.count(no)==unsigned(!first),
+                  "Wrong school, job or marriage reply from Inu");
+            ++questions;
+        };
+        subject(365,0x23c4d,1,married,0x23edc,0x23ef4);
+        subject(354,0x25b87,0,!works,0x25bc7,0x25bef);
+        subject(350,0x2694d,0,!works,0x269d9,0x26a00);
+        subject(251,0x33bc4,1,works,0x33de3,0x33def);
+        TopicProbe snack;
+        CheckProfileTopic(after->talk,after->body,font,3,233,0x366e4,{1},snack,{},seen);
+        snack.Expect(0x3671a,works?"\x8e\x64\x8e\x96":"\x95\xd7\x8b\xad");
+        ++questions;
+    }
+    std::cout<<"First day Inu profiles 4 callbacks 76 returned "<<questions<<'\n';
+}
 } // namespace first_day

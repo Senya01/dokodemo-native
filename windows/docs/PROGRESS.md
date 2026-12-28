@@ -2667,3 +2667,7 @@ Play the 18 calendar callbacks with four combinations of answers about relations
 ## How Usagi asks about school and commuting
 
 Answer all twenty first-day callbacks in two rooms. Usagi uses past or present tense for two questions about school subjects, reacts differently to the third answer in another conversation and uses school or work as the destination when asking about transport. Check all eight returns.
+
+## Inu remembers the player's routine
+
+Let each of four first-day calendars finish all 19 callbacks. Use those player records for five ordinary conversations, including different replies about family, taking a break and snacking at work or while studying. Check the actual branch or displayed word in each response.
