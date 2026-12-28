@@ -2387,3 +2387,9 @@ The 60 requests include mood 4 selecting variant 3 and mood 5 selecting variant 
 ASC168 and ASC171 enter different activity commands at the refrigerator. Both normally transfer to another command before the closing motion. The tests issue GAME26 first while the door-opening action is locked and then, on a fresh actor, just after the lock clears. In each case the actor must play the closing motion, clear the busy flag and return through its own end marker.
 
 All five residents complete those four cases each. The 266 emitted events cover 50 positions, including the 17 closing-motion keys missing from normal returns and gait tests. Together they reach all playable positions in the five resident banks. Two positions in the visitor's walk remain separate.
+
+## The guest's short walk
+
+Kuro runs to the end of ASC234. From the resulting position, an isolated actor test supplies a clear 400-unit approach to the room center. It goes through the normal route, stride and clip owners. The short approach emits two footsteps before the actor stops at the center. This tests the walking code on the guest model. It does not show that a game script offers the guest that approach.
+
+The combined component tests reach 1,749 playable keys. The parent test already covers 1,747 without the isolated approach. Neither count includes the four out-of-duration records, motion files outside the package or physical audio playback.

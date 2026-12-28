@@ -84,6 +84,31 @@ void VerifyCueTails(const std::filesystem::path& dir, unsigned model, const Cold
     tail.Report("tail");
 }
 
+// The guest's normal room entries use a run. Exercise the shorter
+// approach independently at the actor API, with an explicit target.
+// This does not claim that a guest conversation requests GAME17.
+void VerifyGuestWalk(const std::filesystem::path& dir, ColdRoomActor actor) {
+    dokodemo::gameplay::RoomMesh room;
+    std::string error;
+    if (!room.Load(dir/"assets/game/post-profile/bg_room.bin",error,true)) throw std::runtime_error(error);
+    Check(actor.Request(234),"Missing guest approach");
+    for (unsigned i=0;i<512 && actor.command();++i) Step(actor);
+    const std::array<float,2> goal{0,0};
+    Check(!actor.command() && actor.position()==std::array<float,2>{-400,0} &&
+          room.DirectActorRoute(actor.position(),goal) && room.ContainsActor(goal),
+          "Guest setup did not give a short clear route");
+    ActorCueTest walk(dir,5);
+    Check(actor.BeginConversationApproach(room,{false,goal}),"Guest walk refused");
+    unsigned steps=0;
+    while (!actor.ConversationApproachDone()) {
+        Check(++steps<=64,"Guest walk did not finish");
+        walk.Step(actor);
+    }
+    Check(actor.position()==goal && actor.source_field50()==1 && !actor.command(),
+          "Guest missed the approach center");
+    walk.Report("approach");
+}
+
 void VerifyAllCommands(const std::filesystem::path& dir) {
     for (unsigned model=0;model<6;++model) {
         ColdRoomActor initial;
@@ -114,7 +139,7 @@ void VerifyAllCommands(const std::filesystem::path& dir) {
         if (model<5) {
             VerifyCueGaits(dir,model,initial);
             VerifyCueTails(dir,model,initial);
-        }
+        } else VerifyGuestWalk(dir,initial);
         std::cout<<"Command run "<<model<<" steps="<<total<<" longest="<<longest<<" states="<<states<<'\n';
     }
 }
