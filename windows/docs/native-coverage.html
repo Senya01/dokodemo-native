@@ -254,9 +254,9 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info) a {overflow-wrap:anywhere}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info) a {overflow-wrap:anywhere}
 :is(#visits,#cards,#presents,#letters,#invites,#recall) .description {margin:9px 0}
 :is(#present-body,#letter-body,#invite-body) {grid-template-columns:repeat(2,minmax(0,1fr))}
 :is(#present-body,#letter-body,#invite-body) caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
@@ -299,6 +299,20 @@ dialog #close {display:block}
 #topic-info {font-size:13px;color:var(--muted);line-height:1.55;margin:5px 0}
 #topic-now {font-weight:600}
 #topic-grid {display:grid;grid-template-columns:2.06fr 1fr .96fr 1fr 1.07fr;gap:7px}
+#partners {container:partners / inline-size}
+#partner-grid {display:grid;grid-template-columns:2.4fr 1.35fr 1.55fr 1fr 1fr;gap:7px;margin:12px 0}
+#partner-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(25px,1fr));grid-auto-rows:25px}
+#partner-grid .questions-field span {display:grid;place-items:center;color:var(--bg);font:700 12px/1 var(--mono)}
+#partner-grid [data-depth="0"] {--shade:#84bdc8}
+#partner-grid [data-depth="1"] {--shade:var(--green)}
+#partner-grid [data-depth="2"] {--shade:#ce99ec}
+@container partners (max-width:980px) {
+  #partner-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #partner-grid .questions-group:first-child {grid-column:1/-1}
+}
+@container partners (max-width:520px) {
+  #partner-grid {grid-template-columns:minmax(0,1fr)}
+}
 #questions {--early:var(--green);--lessons:#67b8f5;--later:#ce99ec}
 #question-grid {display:grid;grid-template-columns:2.45fr 1.15fr 1.12fr .88fr 1.03fr;gap:7px}
 .questions-group {padding:8px;min-width:0;background:var(--panel)}
@@ -411,6 +425,7 @@ dialog #close {display:block}
     <a id="invites-link" href="#invites" hidden>Invitations</a>
     <a id="recall-link" href="#recall" hidden>Reminders</a>
     <a id="cards-link" href="#cards" hidden>Cards</a>
+    <a id="partners-link" href="#partners" hidden>Card topics</a>
     <a id="presents-link" href="#presents" hidden>First gifts</a>
     <a id="letters-link" href="#letters" hidden>Letters</a>
     <a id="topic-link" href="#topics" hidden>Topics</a><a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a>
@@ -579,6 +594,16 @@ dialog #close {display:block}
       <div role="status"><strong id="card-title"></strong><p id="card-result"></p><p id="card-note"></p></div>
       <div class="question-actions"><a id="card-test">Test details</a><a id="card-code" target="_blank" rel="noreferrer">Test source</a></div>
     </div>
+  </div>
+</section>
+
+<section id="partners" aria-labelledby="partner-heading" hidden>
+  <div class="header-line"><h2 id="partner-heading">After a card exchange</h2><span id="partner-total" class="muted"></span></div>
+  <p class="description" id="partner-help">Each tile is one completed conversation. A dash means there was no question. Digits show the chosen rows in order. Select a route or use the arrow keys to inspect it.</p>
+  <div id="partner-grid"></div>
+  <div id="partner-info">
+    <div role="status"><strong id="partner-title"></strong><p id="partner-description"></p></div>
+    <div class="question-actions"><a id="partner-test">Test details</a><a id="partner-code" target="_blank" rel="noreferrer">Test source</a></div>
   </div>
 </section>
 
@@ -1401,6 +1426,71 @@ dialog #close {display:block}
     populate($("#card-repeat tbody"),8,true);
   }
   cardExchanges();
+  function partnerPaths() {
+    const key="game-room-talk-state", test=run?.tests?.[key], obs=test?.observations;
+    if(!fresh || test?.state!=="passed" || obs?.partner_topics!==182) return;
+    const actors={Toro:48,Robo:40,Usagi:33,Inu:31,Kaeru:30};
+    const byActor=new Map();
+    for(const [actor,count] of Object.entries(actors)) {
+      const prefix="interview_"+actor.toLowerCase()+"_";
+      const paths=[], sizes=[1,2,4];
+      const masks=sizes.map(size=>obs[prefix+size]);
+      if(!masks.every(n=>Number.isSafeInteger(n) && n>=0 && n<2**count)) return;
+      for(let topic=0;topic<count;topic++) {
+        const match=sizes.filter((_,i)=>Math.floor(masks[i]/2**topic)%2);
+        if(match.length!==1) return;
+        const answers=match[0]===1?["–"]:match[0]===2?["1","2"]:["11","12","21","22"];
+        answers.forEach(code=>paths.push({topic,code,depth:Math.log2(match[0])}));
+      }
+      byActor.set(actor,paths);
+    }
+    const total=[...byActor.values()].reduce((n,list)=>n+list.length,0);
+    if(total!==301) return;
+    $("#partners").hidden=$("#partners-link").hidden=false;
+    $("#partner-total").textContent=obs.partner_topics+" topics · "+total+" paths";
+    $("#partner-code").href=source+"tools/room_partner_topics_test.inc";
+    $("#partner-test").href="#"+testId(key);
+    let active;
+    for(const [actor,paths] of byActor) {
+      const group=el("div",undefined,"questions-group");
+      const heading=el("h3",actor);
+      heading.append(el("span",paths.length+" paths","count"));
+      const field=el("div",undefined,"questions-field");
+      field.tabIndex=0;
+      field.setAttribute("role","slider");
+      field.setAttribute("aria-label",actor+" conversation after the exchange");
+      field.setAttribute("aria-valuemin","1");
+      field.setAttribute("aria-valuemax",paths.length);
+      field.setAttribute("aria-describedby","partner-help");
+      group.append(heading,el("p",actors[actor]+" topics"),field);
+      $("#partner-grid").append(group);
+      paths.forEach((path,index)=>{
+        const answer=path.depth===0?"No question":path.depth===1?"Answer "+path.code:"Answers "+path.code.split("").join(" → ");
+        const node=el("span",path.code);
+        node.dataset.depth=path.depth;
+        node.dataset.index=index;
+        node.title=actor+" · Topic "+(path.topic+1)+" of "+actors[actor]+" · "+answer;
+        field.append(node);
+        path.node=node;
+      });
+      const choose=(index,mark=true)=>{
+        const {node,depth}=paths[index];
+        field.setAttribute("aria-valuenow",index+1);
+        field.setAttribute("aria-valuetext",node.title);
+        if(!mark) return;
+        if(active) active.classList.remove("chosen");
+        active=node;
+        active.classList.add("chosen");
+        $("#partner-title").textContent=node.title;
+        $("#partner-description").textContent=(depth===0?"The conversation returned directly. ":
+          "All "+(2**depth)+" answer paths returned. ")+
+          "The resident cleared the pending contact and kept the topic in the partner history.";
+      };
+      linkGrid(field,paths,choose);
+      choose(0,!active);
+    }
+  }
+  partnerPaths();
 
   function visitPairs(tables,visits,actions,describe,choose,columns=5) {
     let active;
@@ -2576,6 +2666,7 @@ dialog #close {display:block}
     $("#rotation").hidden=$("#rotation-link").hidden || only.checked || !!query;
     $("#visits").hidden=$("#visits-link").hidden || only.checked || !!query;
     $("#cards").hidden=$("#cards-link").hidden || only.checked || !!query;
+    $("#partners").hidden=$("#partners-link").hidden || only.checked || !!query;
     $("#presents").hidden=$("#presents-link").hidden || only.checked || !!query;
     $("#letters").hidden=$("#letters-link").hidden || only.checked || !!query;
     $("#invites").hidden=$("#invites-link").hidden || only.checked || !!query;
@@ -2586,7 +2677,7 @@ dialog #close {display:block}
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#partners):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

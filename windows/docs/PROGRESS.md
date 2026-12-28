@@ -3135,3 +3135,7 @@ The room test independently reads each companion’s partner table in the instal
 ## Recording menu depth for every partner topic
 
 Each script rank gets one bit in exactly one of three groups. The controlled contacts contain 77 statements, 98 single questions and seven topics with two questions. Each rank must retain the same procedure and prompt positions on replay. The report checks all 301 completions, 252 confirmed inputs and 126 selections of the second answer. It rejects missing and extra records, changes of order and incorrect totals. A historical result without these masks cannot populate the new tiles.
+
+## Exploring partner decisions
+
+Open Card topics to see a panel for each resident. Each digit on a tile identifies the selected answer in order. A dash marks a path without a question. The arrow keys follow the current grid width, and Home and End reach the first and last path for the resident. These local conversations are counted separately from physical device checks.
