@@ -1419,6 +1419,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             first_day::Toro(dir,font,base,base_actor,seen);
         }
         if(species==2) first_day::Usagi(dir,font,base,base_actor,seen);
+        if(species==4) known_word::KaeruHome(base,base_actor,font,seen);
         if(species==3) {
             first_day::Inu(dir,font,base,base_actor,seen);
             first_day::InuBreaks(dir,font,base,base_actor,seen);

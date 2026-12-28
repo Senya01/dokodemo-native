@@ -2699,3 +2699,7 @@ Teach a name through each of the six relationship choices. Distinguish both pred
 ## A station name carries over to the flea market
 
 Run all three purchases before and after the station lesson. Require the second station filter and the exact operand that introduces the place. Match the chosen answer to the purchase in each reply.
+
+## Kaeru remembers an activity and a family name
+
+Teach an activity, answer its trait questions and add a name. Test four relationships and distinguish the actual name operand from the default term for a family member while keeping the activity unchanged.
