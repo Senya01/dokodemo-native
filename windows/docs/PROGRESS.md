@@ -3079,3 +3079,7 @@ The row identifies the current resident and response. The column identifies the 
 ## Day-four letters in the README
 
 The first pair shows both replies after loading day four. The second shows them after midnight in the active room. Each of the five readers has one set for each possible sender. Every visit includes a manual save and an independent cold boot reading the slot without replay.
+
+## The sixth visit
+
+After an introduction and a second meeting, the same visitor completes quizzes on visits three, four and five. The automatic question list then grows from five to six options. For each of the five companions, try an activity, a destination and a meal. Match the dictionary spelling inside the question and both responses to the saved guest and question tables. Each of the six alternatives starts from the same five-visit state. No peer is involved.
