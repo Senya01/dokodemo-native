@@ -566,7 +566,7 @@ def offer_measurements(name, output):
     start, scene, entry = ((12, 17, 100), (19, 4, 21), (3, 9, 51), (16, 4, 20), (11, 19, 112))[actor]
     # The fixture has a fixed save, clock and draw stream. No text from either
     # the invitation or the displayed choices goes into the public proof.
-    prefixes = ("Place visit actor ", "Personal trip actor ", "Trip dispatch ", "Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
+    prefixes = ("Trip prompts ", "Place visit actor ", "Personal trip actor ", "Trip dispatch ", "Offer actor ", "Home offer actor ", "After offer ", "Descriptor ",
                 "Offer save actor ", "Restored invite actor ", "Invitation list actor ",
                 "Visible trip panels actor ", "Visible repeat panels actor ",
                 "Return visit actor ", "Evening actor ", "Planned visit actor ", "Verified actor ",
@@ -643,6 +643,13 @@ def offer_measurements(name, output):
             require(place == first[mode] and place < 133 and (int(result[2]) > 1) == entered,
                     f"The invitation editor or destination changed for {name}")
     require(first[0] != first[1], f"The two destination pools must be distinct for {name}")
+    # The repeat test keeps the same RNG stream until all three of
+    # Kaeru's refusal lines have appeared. The others have one opening.
+    refusals, greetings = (5, 3) if actor == 4 else (1, 1)
+    take(f"Trip prompts actor {actor} refusals {refusals} greetings {greetings} "
+         f"messages {5*refusals+1} motions {3*refusals+1} cancel 1")
+    calls.update(prompt_refusals=refusals, prompt_greetings=greetings, prompt_messages=5*refusals+1,
+                 prompt_motions=3*refusals+1, prompt_cancels=1)
     flags = 1 << start
     take(opener)
     take(r"After offer 1 answers 1 editors 1 entered 0 ASC [1-9]\d*")

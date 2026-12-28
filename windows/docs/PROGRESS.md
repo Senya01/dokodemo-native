@@ -2357,3 +2357,9 @@ Each companion takes both positions on visits 2, 10, 11 and 20. The 40 presentat
 Robo, Usagi, Inu and Kaeru now run the two procedures called by their outing menu. With no available destination the actor explains why in five messages, changing pose three times. With a choice available, the actor asks the question with motion 41 before the list opens. The menu still owns the shuffled destination list. Older packages with only the final message retain the previous fallback.
 
 In a headless room test at 17:00, a new Usagi slot with no lesson showed just the apology on the previous build. The updated package shows all five messages and returns to a new home activity without leaving the room. Noon checks on separate profiles covered the four initial trips and the roof, with manual and automatic returns. The new Kaeru motion adds one clip and one looping command to the verified animation bank.
+
+## The five outing refusals and the cancel choice
+
+A headless test uses two destination masks in copies of the room state. With no destinations, each companion must show the five refusal messages in order and issue motions 48, 52 and 36. With places available, the actor asks the question with motion 41. Selecting the last row cancels. Both paths leave the original room and its unlock flags intact.
+
+Kaeru has three possible opening messages. With the component's continuous draw stream, five refusals reached all three. Across the five companions the test observed nine refusals, seven distinct openings, five cancellations, 50 messages and 32 requests to the native actor. The number of attempts depends on the component's starting state.

@@ -3058,6 +3058,8 @@ Motion inventory clips=1011 commands=4351 direct=35 effects=24 files=1083 keys=2
             "Place visit actor 2 branch 4 answers 6 editors 1 descriptor 0 scene 0 signs 0 home 1",
         ]
         lines[:0] = visits
+        prompt = "Trip prompts actor 2 refusals 1 greetings 1 messages 6 motions 4 cancel 1"
+        lines.append(prompt)
         start = "Home offer actor 2 before 19 clock 1234 interval 10"
         lines.extend((
             start, "After offer 1 answers 1 editors 1 entered 0 ASC 334",
@@ -3081,6 +3083,12 @@ Motion inventory clips=1011 commands=4351 direct=35 effects=24 files=1083 keys=2
         self.assertEqual(result["invitation_game_22"], 6)
         self.assertNotIn("invitation_game_12", result)
         self.assertEqual(result["personal_visits"], 2)
+        self.assertEqual((result["prompt_messages"], result["prompt_motions"], result["prompt_cancels"]), (6, 4, 1))
+        for bad in ("", prompt+"\n"+prompt, prompt.replace("messages 6", "messages 5"),
+                    prompt.replace("motions 4", "motions 3"), prompt.replace("actor 2", "actor 3"),
+                    prompt.replace("cancel 1", "cancel 0")):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(prompt, bad))
         self.assertEqual((result["day_group_paths"], result["immediate_visits"], result["immediate_signs"]),
                          (5, 2, 11))
         for before, after in (("actor 2 branch 0 answers 5", "actor 3 branch 0 answers 5"),

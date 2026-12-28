@@ -188,6 +188,95 @@ void CheckHomeOffers(const gameplay::RoomTalkState& room, const gameplay::ColdRo
     }
 }
 
+// The menu calls one of two helpers. Keep both paths independent of any
+// slot on disk. A zero destination mask exercises the same refusal even
+// for companions whose first place stays open throughout the day.
+void CheckTripPrompts(const gameplay::RoomTalkState& room, const gameplay::ColdRoomActor& actor,
+                      const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
+    constexpr unsigned lines[][6]={
+        {0x130fb,0x13106,0x13135,0x1315a,0x1317e,0x1319d},
+        {0x13b45,0x13b50,0x13b80,0x13ba8,0x13bd1,0x13bf2},
+        {0x1371b,0x13726,0x13755,0x1377a,0x1379c,0x137b5},
+        {0x1418d,0x14198,0x141c7,0x141ec,0x1420c,0x14227},
+        {0,0x13c9d,0x13ccb,0x13cf0,0x13d12,0x13d2e},
+    };
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(168,1,"outing prompt");
+    std::set<unsigned> openings;
+    const auto run=[&](bool empty) {
+        auto talk=room;
+        auto body=actor;
+        const auto visits=talk_sweep::Track(talk,true);
+        auto flags=talk.ProgressFlagWords();
+        flags[1].word=empty ? 0x20000000u : 0x200ffffeu;
+        talk.RestoreContactHistory(talk.ContactHistoryTables(),flags);
+        talk.SetOutingEnvironment(false,false,2,0);
+        Check(species ? talk.BeginNamedOuting(2,false,rng) : talk.BeginOuting(2),
+              "Could not start the outing prompt");
+        std::vector<unsigned> messages,motions;
+        unsigned held=0,answer=0;
+        for(unsigned tick=0;tick<3000 && !talk.finished();++tick) {
+            if(!body.Advance()) throw std::runtime_error(body.error());
+            if(const auto n=talk.random_requested()) {
+                Check(*n>0,"Empty outing draw");
+                talk.SupplyRandom(rng.NextC3234()%*n);
+            }
+            unsigned keys=0;
+            if(talk.answer_interactive() && !held && !answer) {
+                const auto count=unsigned(talk.answer_options().size());
+                Check(!empty && count>=2 && count<=4 && messages.size()==1 && motions.size()==1,
+                      "Choice appeared before the question or during a refusal");
+                if(talk.answer_cursor()+1==count) {
+                    keys=0x2000;
+                    answer=count;
+                } else keys=0x40;
+            }
+            talk.Step(keys,true,body.command_ready(),&font,false,{},&rng);
+            held=keys;
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Prompt frontier "+std::to_string(*pc));
+            Check(!talk.outing_scene_request() && !talk.outing_descriptor() && !talk.TakeOutingWipe() &&
+                  (!empty || !talk.answer_visible()),"Cancelled or empty outing tried to leave");
+            if(talk.TakeOutingInterrupt()) Check(body.InterruptCommand(),"Cannot end the outing prompt");
+            if(const auto command=talk.actor_command()) {
+                Check(body.Request(*command),"Cannot play outing motion");
+                motions.push_back(*command);
+            }
+            body.SetMood(talk.mood());
+            if(talk.message_revealed() && !talk.text().empty() &&
+               (messages.empty() || messages.back()!=talk.message_pc()))
+                messages.push_back(talk.message_pc());
+        }
+        Check(talk.finished() && talk.ordinary_source_return() && !talk.contact_location().scene &&
+              talk.ProgressFlagWords()[1].word==flags[1].word,"Outing prompt did not release its room");
+        const auto& expected=lines[species];
+        if(empty) {
+            Check(!answer && messages.size()==5 && std::equal(messages.begin()+1,messages.end(),expected+1) &&
+                  motions==std::vector<unsigned>{48,52,36},"Incomplete outing refusal");
+            const auto first=messages.front();
+            Check(species==4 ? first==0x94a2 || first==0x94bc || first==0x94d4 : first==expected[0],
+                  "Wrong refusal greeting");
+            openings.insert(first);
+        } else {
+            Check(answer && talk.last_answer()==int(answer) && messages==std::vector<unsigned>{expected[5]} &&
+                  motions==std::vector<unsigned>{41},"Missing destination prompt or cancel");
+        }
+        RecordProgram(seen,*visits);
+    };
+    // KAERU picks a greeting in procedure 9492. Keep the stream rolling
+    // between attempts, without supplying a particular choice.
+    const unsigned variants=species==4?3:1;
+    unsigned refusals=0;
+    while(openings.size()<variants && refusals<32) {
+        run(true);
+        ++refusals;
+    }
+    Check(openings.size()==variants,"Missed an outing refusal greeting");
+    run(false);
+    std::cout<<"Trip prompts actor "<<species<<" refusals "<<refusals<<" greetings "<<openings.size()
+             <<" messages "<<5*refusals+1<<" motions "<<3*refusals+1<<" cancel 1"<<std::endl;
+}
+
 // A single leg ends in the destination, back at home, or at home with a
 // cancelled menu. A zero selection is the last menu row, never a scene.
 using VisitList = std::vector<std::pair<std::string,unsigned>>;
