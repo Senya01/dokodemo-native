@@ -395,6 +395,9 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
         for command in range(266, 272):
             require((command in requests) == (actor < 5), "Wrong card speaker or seat")
         if effect_test:
+            # BA60 also scans across the empty ASQs before Kuro 15 and 20.
+            # The isolated fixture runs the production two-channel selector.
+            requests.update(range(1, 21 if actor == 5 else 18))
             # The source ASC table exposes single-animation entries for effect
             # motions. Keep these for direct actor requests as well as sequences.
             effect_commands = ((1062,1063,1193,1263), (1062,1063,1193,1202,1205,1263),

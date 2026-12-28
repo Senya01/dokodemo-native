@@ -540,6 +540,7 @@ int main(int argc,char** argv) try {
     const auto path = std::filesystem::path(argv[1]) / "assets/game/post-profile/bg_room.bin";
     if (!room.Load(path,error,true)) throw std::runtime_error(error);
     Check(room.ContainsActor({600,-300}) && !room.ContainsActor({9000,9000}),"GAME19 DVS region query");
+    dokodemo::gameplay::ActorCueTest::CheckSeats(argv[1]);
     VerifyFirstPassSounds(argv[1]);
     VerifyBlockedApproach(argv[1],false);
     VerifyBlockedApproach(argv[1],true);

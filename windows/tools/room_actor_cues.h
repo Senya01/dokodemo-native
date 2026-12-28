@@ -75,6 +75,47 @@ class ActorCueTest {
             throw std::runtime_error("Refused command lost a pending movement");
     }
 
+    static void CheckSeats(const std::filesystem::path& dir) {
+        for (unsigned model=0; model<6; ++model) {
+            ColdRoomActor actor;
+            std::string error;
+            if (!actor.Load(dir,model,1,error)) throw std::runtime_error(error);
+            const auto select=[&](unsigned command, unsigned frames) {
+                if (!actor.Request(command)) throw std::runtime_error("Seat command refused");
+                for (unsigned i=0; i<frames; ++i)
+                    if (!actor.Advance()) throw std::runtime_error(actor.error());
+            };
+            const auto pair=[&](unsigned mode, unsigned upper, int lower) {
+                if (actor.source_field50()!=mode || actor.clip_!=actor.clips_.at(upper) ||
+                    actor.secondary_clip_!=(lower<0 ? -1 : int(actor.clips_.at(unsigned(lower)))))
+                    throw std::runtime_error("Wrong seat layers for model "+std::to_string(model)+
+                                             " posture "+std::to_string(mode));
+            };
+            if (model<5) {
+                select(261,24);
+                pair(3,8,12);
+                select(722,17);
+                constexpr unsigned expression[]{35,103,24,39,108};
+                pair(4,expression[model],13);
+                select(509,115);
+                pair(5,8,13);
+            }
+            // B800 resolves 13/14 before the mood-dependent standard idle.
+            for (int mood=0; mood<=5; ++mood) {
+                constexpr unsigned idle[]{8,9,10,11,11,10};
+                actor.SetMood(mood);
+                for (unsigned posture=0; posture<8; ++posture) {
+                    if (!actor.Parameter(0,posture)) throw std::runtime_error("Actor posture failed");
+                    for (unsigned logical:{13u,14u}) {
+                        if (!actor.StartLogical(logical)) throw std::runtime_error("No seated idle");
+                        const int lower=posture==3 ? 12 : posture==4 || posture==5 ? 13 : -1;
+                        pair(posture,model==5 ? 2 : idle[mood],model==5 && lower>=0 ? 3 : lower);
+                    }
+                }
+            }
+        }
+    }
+
     static void CheckSelectors(const ColdRoomActor& initial) {
         // Compared with the independent BA60 scan from the shipped ASQ headers.
         constexpr unsigned guest[]{0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,4,4};

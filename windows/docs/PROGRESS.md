@@ -2459,3 +2459,7 @@ The map shows 7,747 admitted requests and 17 refusals. Select an empty repeat to
 ## README coverage for the full ASC tables
 
 The README uses every original record number as a position in the actor grid. Totals exclude the commands refused by the player. A no-op remains distinct from an empty loop. The adjacent sound grid counts first triggers separately from positions without a label and keys past the end. Additional exercises at the same positions remain accessible in the interactive map.
+
+## Seated expressions in all three postures
+
+A seated reaction can move the face and arms while retaining the leg pose. B800 resolves logical motions 13 and 14 to idle before choosing the mood variant. Modes 3, 4 and 5 keep their own lower-body track at B9B8, B9E4 and B9F0. The actor test checks the two tracks during requests 261, 722 and 509 on each resident. It also checks both selectors at all six moods and eight posture values on the five residents and the guest. The effect fixture reads the same selectors, including the empty headers before Kuro's motions.

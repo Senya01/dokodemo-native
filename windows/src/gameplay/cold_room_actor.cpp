@@ -129,6 +129,12 @@ void ColdRoomActor::RepeatMotionSounds() {
 }
 
 bool ColdRoomActor::StartClip(uint32_t motion, unsigned blend_ticks) {
+    // B810/B828 compare the two seat motions in sequence. Both select the
+    // normal idle for the upper body, including its mood-dependent variant.
+    for (const unsigned seat : {13u, 14u}) {
+        if (commands_.count(seat) && motion == LogicalMotion(seat))
+            motion = LogicalMotion(9);
+    }
     // BA30/BA20/BA10 resolve all three standard requests using A690(+54).
     const auto variant = MotionVariant();
     if (variant) {
@@ -143,10 +149,12 @@ bool ColdRoomActor::StartClip(uint32_t motion, unsigned blend_ticks) {
     const int previous_secondary = secondary_clip_;
     blend_ = {clip_, time_, 0, previous_secondary, secondary_time_};
     secondary_clip_ = -1;
-    // B9A4/B9B8 select the requested channel plus the logical seated
-    // motion for mode 3; BCB0 still checks the requested channel to wake ASC.
-    if (field50_ == 3) {
-        secondary_clip_ = int(clips_.at(LogicalMotion(13)));
+    // B9B8, B9E4 and B9F0 keep the legs seated while the upper body
+    // plays the expression. BCB0 wakes ASC from the first channel only.
+    if (field50_ == 3 || field50_ == 4 || field50_ == 5) {
+        const auto lower = LogicalMotion(field50_ == 3 ? 13 : 14);
+        if (lower != motion)
+            secondary_clip_ = int(clips_.at(lower));
     }
     secondary_time_ = 0;
     const bool same = clip_started_ && clip_ == it->second && previous_secondary == secondary_clip_;
