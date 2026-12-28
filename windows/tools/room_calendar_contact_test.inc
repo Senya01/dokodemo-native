@@ -91,4 +91,51 @@ void MonthBoundary(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomA
         Check(visit.messages.count(0x75435)==(rank==29),"Missing the season in the follow-up");
     }
 }
+
+void Clock(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+           const recovered::PackageView& font,unsigned hour,unsigned minute,ObservedProgram& seen) {
+    const auto& pool=talk_sweep::ReadSpeech(talk).pool;
+    const auto label="\x16"+std::to_string(hour)+"\x16\x8e\x9e\x16"+std::to_string(minute)+"\x16\x95\xaa";
+    unsigned answers=0,visits=0;
+    auto run=[&](unsigned rank,unsigned topic,const Answers& buttons,TopicProbe& probe,
+                 const std::map<unsigned,unsigned>& arms=std::map<unsigned,unsigned>{}) {
+        CheckProfileTopic(talk,actor,font,0,rank,topic,buttons,probe,arms,seen);
+        Check(probe.options.size()==buttons.size() && probe.options.front().size()==2 &&
+              probe.options.front()[1].find(label)==0,"Wrong time on the second button");
+        answers+=unsigned(buttons.size());
+        ++visits;
+    };
+    for(unsigned timeAnswer:{0u,1u}) {
+        for(unsigned draw=0;draw<4;++draw) {
+            const unsigned next=hour+3+draw;
+            const auto time=std::to_string(next%24)+"\x8e\x9e";
+            TopicProbe estimate;
+            estimate.draws[0x77951]={4,draw};
+            run(3,0x77920,{timeAnswer},estimate);
+            estimate.Expect(0x779a9," "+time);
+            for(unsigned follow:{0u,1u}) {
+                TopicProbe plan;
+                plan.draws[0x77752]={4,draw};
+                run(5,0x77721,{timeAnswer,follow},plan);
+                plan.Expect(0x777c3,pool.at(next>=24?0xff54:0xff59)+"\x82\xcc "+time);
+            }
+        }
+        for(unsigned follow:{0u,1u}) {
+            TopicProbe visit;
+            run(10,0x76f79,{timeAnswer,follow},visit);
+            Check(visit.messages.count(0x76ff8)==(hour<12) && visit.messages.count(0x7704e)==(hour==12) &&
+                  visit.messages.count(0x77029)==(hour>12),"Wrong side of noon");
+        }
+        for(unsigned draw=0;draw<5;++draw) for(unsigned reply=0;reply<3;++reply) {
+            TopicProbe past;
+            past.draws[0x76d62]={5,draw};
+            past.draws[0x76e26]={3,reply};
+            run(11,0x76d27,{timeAnswer},past,{{0x76e27,reply+1}});
+            const auto time=std::to_string((hour+24-3-draw)%24)+"\x8e\x9e";
+            past.Expect(0x76e0c,pool.at(hour<3+draw?0xff1a:0xff1f)+"\x16 "+time);
+            Check(past.messages.count(0x76f40),"Missing clock recap");
+        }
+    }
+    std::cout<<"Clock "<<hour<<" minute "<<minute<<" answers "<<answers<<" returned "<<visits<<'\n';
+}
 } // namespace calendar_contact

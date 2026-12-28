@@ -3782,8 +3782,12 @@ class DialogueTests(unittest.TestCase):
                 dates = [f"2026-{m}-{d}" for m in range(1, 13) for d in [9, 10, 20, 21]]
                 dates.extend(["2024-2-29", "2026-2-28", "2026-3-1", "2026-12-31"])
                 rows = [f"Calendar date {date} prompts 2 answers 4 returned 4" for date in dates]
-                log = "\n".join([*rows, log])
+                clocks = [f"Clock {h} minute {(0, 7, 59)[h % 3]} answers 78 returned 58" for h in range(24)]
+                log = "\n".join([*rows, *clocks, log])
                 expected.update(date_profiles=52, date_prompts=104, date_answers=208, date_returns=208)
+                expected.update(clock_hours=24, clock_answers=1872, clock_returns=1392)
+                self.reject_changes(name, log, (clocks[0], clocks[23]), ("minute 59", "minute 58"),
+                                    ("answers 78 returned 58", "answers 78 returned 57"))
                 self.reject_changes(name, log, ("2024-2-29", "2024-2-28"), (rows[1], rows[2]),
                                     ("prompts 2 answers 4", "prompts 1 answers 4"))
             self.assertEqual(measurements(name, log), expected)
