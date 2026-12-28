@@ -2539,6 +2539,13 @@ def dialogue_measurements(name, output):
                         f"Calendar actor {actor} month {month} season {month%12//3} answers {keys} returned {visits}"),
                         f"Incomplete seasonal conversation in {name}")
             if actor == 0:
+                for gender, detail in enumerate((18, 34)):
+                    require(next(lines, "") == (
+                        "Trait lessons actor 0 subtypes 1 groups 1 positive 19 negative 0 serial 1"),
+                        f"Incomplete Toro traits in {name}")
+                    require(next(lines, "") == (
+                        f"Toro action profile {gender} detail {detail} row 163 field 1 answers 8 returned 4"),
+                        f"Missing Toro action question in {name}")
                 # The local game follows lessons. Keep these paths distinct
                 # from the cold invitation tree at the eight original draws.
                 rounds = (("empty-pool", "891a4"), ("reply", "88cee"), ("reply-n", "88ca0"),
@@ -2560,7 +2567,8 @@ def dialogue_measurements(name, output):
                     f"Incomplete repeat speech checks in {name}")
                 extra = {"chain_rounds": len(rounds), "chain_answers": moves, "chain_editors": entries,
                          "chain_replies": replies, "ending_choices": 4, "ending_revisits": 40,
-                         "ending_resets": 4, "ending_answers": 120, "ending_returns": 48}
+                         "ending_resets": 4, "ending_answers": 120, "ending_returns": 48,
+                         "action_words": 2, "action_traits": 38, "action_answers": 16, "action_returns": 8}
             elif actor == 1:
                 for gender, predicate in enumerate((0x49ba, 0x499c)):
                     require(next(lines, "") == (

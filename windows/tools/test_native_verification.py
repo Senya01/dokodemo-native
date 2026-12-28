@@ -3898,6 +3898,17 @@ class DialogueTests(unittest.TestCase):
                 self.reject_changes(name, log, (games[1], games[3]), ("reused 5", "reused 3"),
                                     ("repeated 1", "repeated 0"), ("row 164", "row 163"),
                                     ("guard 2", "guard 1"), ("returned 1", "returned 0"))
+            if actor == 0:
+                traits = "Trait lessons actor 0 subtypes 1 groups 1 positive 19 negative 0 serial 1"
+                actions = [
+                    "Toro action profile 0 detail 18 row 163 field 1 answers 8 returned 4",
+                    "Toro action profile 1 detail 34 row 163 field 1 answers 8 returned 4",
+                ]
+                log = "\n".join([traits, actions[0], traits, actions[1], log])
+                expected.update(action_words=2, action_traits=38, action_answers=16, action_returns=8)
+                self.reject_changes(name, log, (actions[1], actions[0]), ("positive 19", "positive 18"),
+                                    ("detail 18", "detail 34"), ("row 163 field 1 ", "row 163 field 2 "),
+                                    ("answers 8 returned 4", "answers 4 returned 2"))
             if actor in (0, 1):
                 count, visits = ((4, 2), (14, 8))[actor]
                 year = [f"Calendar actor {actor} month {m} season {s} answers {count} returned {visits}"

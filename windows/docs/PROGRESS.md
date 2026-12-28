@@ -2137,3 +2137,7 @@ The **Script calls** grid follows each companion's program order. A site visited
 ## Robo compares a person from the current dictionary
 
 Two player profiles each teach one person and answer nineteen property questions through the ordinary repeat lesson. Each run admits one name to the matching comparison filter and none to the other. In all four returned conversations the displayed name comes from field 13 of the taught row. The second answer also changes a later line according to the same player profile. The command map counts a position only once even if both responses use it.
+
+## Toro remembers the direction of an action
+
+A lesson distinguishes doing something for someone from having it done for you. Two player profiles each teach the corresponding action and answer the nineteen property questions. Both directions pass their own filter and fail the opposite one. All eight combinations of profile and answers display the spelling from the same word in two prompts and both second-button labels, then return after the closing line.

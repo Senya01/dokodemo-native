@@ -99,6 +99,39 @@ void CheckUsagiComparison(const gameplay::RoomTalkState& talk,const gameplay::Co
              <<" answers "<<visits<<" returned "<<visits<<'\n';
 }
 
+// The same action comes from two independent filters for the two
+// directions of the verb. Both follow-up questions reuse its spelling.
+void CheckToroAction(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+                     const recovered::PackageView& font,unsigned profile,ObservedProgram& seen) {
+    const auto& words=talk.vocabulary();
+    const auto action=std::string(words.FieldText(163,1));
+    const unsigned filter=profile?0xb607:0xb5ef;
+    Check(words.FieldInt(600,9)==(profile?1:2) && words.FieldInt(163,7)==32 &&
+          words.FieldInt(163,8)==(profile?34:18) && !action.empty() &&
+          (words.FieldInt(163,14)&words.FieldInt(163,15)&0x4000) &&
+          words.CountMatches(filter)==1 && words.MatchesPredicate(163,filter) &&
+          !words.MatchesPredicate(163,profile?0xb5ef:0xb607),"Wrong Toro action filter");
+    unsigned visits=0;
+    for(unsigned first:{0u,1u}) for(unsigned second:{0u,1u}) {
+        TopicProbe visit;
+        CheckProfileTopic(talk,actor,font,0,128,0x6b865,{first,second},visit,{},seen);
+        for(unsigned pc:{0x6b946u,0x6b9b4u}) {
+            visit.Expect(pc,action);
+            const auto& fields=visit.operands.at(pc);
+            Check(fields.size()==1 && fields[0].row==163 && fields[0].field==1 &&
+                  fields[0].local==1,"Wrong action in Toro question");
+        }
+        Check(visit.options.size()==2 && visit.messages.count(0x6ba10),
+              "Missing Toro follow-up or closing line");
+        for(const auto& options:visit.options)
+            Check(options.size()==2 && options[1].find(action)!=std::string::npos,
+                  "Toro did not offer the learned action on the second button");
+        ++visits;
+    }
+    std::cout<<"Toro action profile "<<profile<<" detail "<<words.FieldInt(163,8)
+             <<" row 163 field 1 answers "<<visits*2<<" returned "<<visits<<'\n';
+}
+
 // The comparison uses the player's profile twice, once to filter names
 // and again to choose a line. Test both against the same taught row.
 void CheckRoboComparison(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
