@@ -6,7 +6,7 @@
         TitleEffects reference(directory);
         reference.LoadRoomNotes();
         CheckPicker();
-        CheckRotationQueues(session,directory);
+        CheckRotationQueues(session,directory,reference);
         Natural(session, boot, directory, reference, true);
     }
 
@@ -97,9 +97,98 @@
                   << " queues " << tail.generation + 1 << '\n';
     }
 
+    // Stress the queues at the handoff. These requests cover the catalogue
+    // independently of which events a player can cause during a rotation.
+    struct RotationEffects {
+        using Key = TitleEffectTests::Key;
+        const TitleEffects& reference;
+        TitleEffects output;
+        std::vector<Key> keys;
+        std::vector<Queue> active;
+        std::set<U64> times;
+        U64 start{},frames{},speech{};
+        unsigned round{},finished{};
+
+        RotationEffects(const TitleEffects& source,const std::filesystem::path& directory)
+            : reference(source),output(directory) {
+            output.SetVolumeSetting(3);
+            for(const auto& [key,note]:reference.room_notes_) {
+                check(note.has_value()==TitleEffectTests::InCatalogue(key),"Wrong simultaneous voice set");
+                if(note) keys.push_back(key);
+            }
+            check(keys.size()==283,"Missing effects at room track changes");
+        }
+
+        const Player& Channel(size_t i) const {
+            return i?*output.menu_.at(i-1):output.character_;
+        }
+
+        void Observe(const TitleEffects::Note& note,unsigned gain) {
+            const bool character=active.empty();
+            const auto voice=Inspect(Channel(active.size()));
+            check(voice.playing && voice.generation==round+1 && !voice.loop &&
+                  !voice.elapsed_frames && !voice.device_unavailable,"Unexpected voice generation");
+            TitleEffectTests::CheckPcm(note,{voice.clip,character},gain);
+            const auto end=Due(note.samples.size(),note.rate);
+            check(end>1,"Empty effect at the track change");
+            times.insert(end-1);
+            times.insert(end);
+            (character?speech:frames)+=voice.clip->FrameCount();
+            active.push_back(voice);
+        }
+
+        void Launch(U64 now) {
+            start=now;
+            active.clear();
+            times.clear();
+            check(output.Play(3),"Cannot start the independent character voice");
+            Observe(reference.room_notes_.at({5,0,3}).value(),70);
+            for(size_t i=round;i<keys.size();i+=84) {
+                const auto [bank,group,number]=keys[i];
+                check(output.Play({bank,group,number,127,true}),"Cannot submit a rotation effect");
+                Observe(reference.room_notes_.at(keys[i]).value(),93);
+            }
+            check(active.size()==(round<31?5:4) && output.menu_.size()==4,
+                  "A live cue was overwritten or a finished channel was lost");
+            Positions(now);
+        }
+
+        void Positions(U64 now) const {
+            for(size_t i=0;i<active.size();++i) {
+                const auto& player=Channel(i);
+                Cursor(player,active[i].generation,now-start);
+                check(Inspect(player).clip==active[i].clip,"Track change replaced an effect buffer");
+            }
+        }
+
+        void Complete(audio::ScopedNullClock& clock,const Player& music,const Queue& incoming) {
+            Positions(start+1);
+            for(auto us:times) {
+                check(clock.SetMicroseconds(start+us),"Effect clock reversed");
+                Positions(start+us);
+                Cursor(music,incoming.generation,us-1);
+                check(Inspect(music).clip==incoming.clip,"A voice ending replaced the new song");
+            }
+            for(size_t i=0;i<active.size();++i) {
+                check(!Channel(i).IsPlaying(),"An effect survived its final sample");
+                ++finished;
+            }
+            ++round;
+        }
+
+        void Summary() const {
+            check(round==84 && finished==367 && frames==3716288 && speech>0,
+                  "Incomplete effects across rotation boundaries");
+            std::cout<<"Timed overlap effects "<<keys.size()<<" frames "<<frames
+                     <<" character "<<round<<" frames "<<speech<<" completed "<<finished<<'\n';
+        }
+    };
+
     // The title path above exercises real room inputs. Here we enumerate the
     // timer draws with a private sample clock and the same two queued streams.
-    static void CheckRotationQueues(StartupCoordinator& session,const std::filesystem::path& directory) {
+    static void CheckRotationQueues(StartupCoordinator& session,const std::filesystem::path& directory,
+                                    const TitleEffects& reference) {
+        RotationEffects voices(reference,directory);
         using Cue = RoomMusicTimer::Cue;
         using Change = TitleBgm::Change;
         audio::ScopedNullClock clock;
@@ -159,6 +248,7 @@
                 check(tail.generation==original.generation+1 && tail.clip->FrameCount()==tail_frames &&
                       clock.SetMicroseconds(drained-1) && tick()==Cue::none,"Live tail was replaced");
                 Cursor(music.player_,tail.generation,drained-due-1);
+                voices.Launch(drained-1);
                 check(clock.SetMicroseconds(drained) && tick()==Cue::start &&
                       timer.NextBank()==next && draws==cases+1,"Missing or repeated replacement draw");
                 Cursor(music.player_,tail.generation,drained-due);
@@ -166,6 +256,7 @@
                 Music(music,next,0,0,105,incoming,4,true);
                 const auto queued=Inspect(music.player_);
                 arrivals+=queued.clip->FrameCount();
+                voices.Complete(clock,music.player_,queued);
                 const auto wrap=Due(queued.loop->end_frame,44100);
                 check(clock.SetMicroseconds(drained+wrap),"Cannot reach the next song loop");
                 Cursor(music.player_,tail.generation+1,wrap);
@@ -176,6 +267,7 @@
                 ++cases;
             }
         }
+        voices.Summary();
         check(verified.size()==19 && started==verified && cases==84 && pairs.size()==73 &&
               draws==cases,"Incomplete rotation coverage");
         std::cout<<"Timed music banks "<<verified.size()<<" draws "<<draws<<" pairs "<<pairs.size()

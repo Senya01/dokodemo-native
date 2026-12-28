@@ -2799,3 +2799,7 @@ For the first answer, Inu adds ten to nineteen but subtracts ten from twenty. Th
 ## Timed changes between all 19 room tracks
 
 The timer has 84 combinations of a current track and a draw across four groups. Skipping the current track gives 73 distinct ordered pairs. For each draw, advance the private sample clock to ten minutes, prepare the chosen track and inspect the two consecutive streams. Compare the dry track with its reference hash and check both channels of the steady loop, the outgoing tail and the new track. Check the last sample of the tail, the replacement queue and the first wrap in the new loop. The comparison covers 254,239,301 stereo frames before device playback. The separate room input test still exercises the menu delay and the two following selections.
+
+## Overlapping voices during a track change
+
+This queue test distributes all 283 available effect keys over 84 changes. One microsecond before each tail ends it also starts the character channel. Compare both PCM channels, queue generations and buffer identities. At each effect deadline check the previous sample and the finished state while the next song plays. All 367 voices must finish. The controlled overlap tests the Windows queues without assuming these effects all occur during ordinary room music changes.
