@@ -14,6 +14,40 @@ else:
 _ARGUMENT = {0x80, 0x84, 0x85, 0x86, 0x87, 0x90, 0x91, 0x95}
 
 
+# Each resident uses a different word lookup helper. Its return value
+# decides whether this ordinary topic continues or asks for a lesson.
+WORD_STATUS = (0x9408, 0x9453, 0x9450, 0x93f2, 0x937b)
+
+
+def word_checks(rows, actor, entries):
+    """Return original topic checks in roster order, including empty groups."""
+    if type(actor) is not int or not 0 <= actor < len(WORD_STATUS):
+        raise ValueError("Invalid resident number")
+    checks = {pc: [] for pc in entries}
+    if not checks or len(checks) != len(entries):
+        raise ValueError("Empty or repeated ordinary entry")
+    seen = set()
+    topic = None
+    for i, row in enumerate(rows):
+        if row["opcode"] == 0x30:
+            topic = row["code_offset"]
+            if topic in checks:
+                seen.add(topic)
+        if topic not in checks or row["opcode"] not in (0x20, 0x21):
+            continue
+        if not any(r["kind"] == "code" and r["target"] == WORD_STATUS[actor] for r in row["references"]):
+            continue
+        pc = row["code_offset"]
+        if (row["opcode"] != 0x20 or i + 2 >= len(rows)
+                or rows[i+1]["opcode"] != 0x89 or rows[i+1]["code_offset"] != pc + 5
+                or rows[i+2]["opcode"] != 0x11 or rows[i+2]["code_offset"] != pc + 6):
+            raise ValueError("Unexpected word lookup continuation")
+        checks[topic].append(pc + 6)
+    if len(seen) != len(entries):
+        raise ValueError("Ordinary entry missing in script")
+    return checks
+
+
 def _literal_service(tail):
     if not tail:
         return None

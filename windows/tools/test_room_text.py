@@ -57,7 +57,7 @@ def measured_catalog(data, actor, traces, returns):
     print(f"callback_outcomes actor={actor} rows={len(entries)} cells={cells}")
 
 
-def original_questions(data: Path, actor: int):
+def original_questions(data: Path, actor: int, *, include_roster=False):
     """Count each ASK once, in the resident's own fallback entry order."""
     import struct
     from ksc_format import parse_code
@@ -85,10 +85,54 @@ def original_questions(data: Path, actor: int):
             if op["end"] != op["offset"] + 3 or pc in questions or not 1 <= length <= 31:
                 raise ValueError(f"Bad question at fallback entry {rank}")
             questions[pc] = (rank, length)
+    if include_roster:
+        return questions, code, entries
     return questions, code
 
 
-def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog=False, route=None):
+def prompt_pairs(actor, profile, prompts, checks):
+    """Bind the paired exits to the actual topics and consecutive lookups.
+
+    An earlier visit can move the selected topic in the fallback list. Retain
+    both ranks and the previous answer. The script can skip the first filter.
+    """
+    import hashlib
+    import json
+    from collections import Counter
+
+    ranks = {pc: i for i, pc in enumerate(checks)}
+    cases = {}
+    evidence = {}
+    for raw in prompts:
+        who, live, topic, known, declined, previous, *sites = map(int, raw.split()[1:])
+        if (who != actor or live < 0 or live >= len(checks) or topic not in ranks
+                or known not in (0, 1, 2) or len(sites) != known + 1
+                or declined not in (0, 1) or previous not in (0, 1, 2)):
+            raise ValueError("Malformed word request")
+        expected = checks[topic]
+        pos = expected.index(sites[0])
+        if expected[pos:pos + len(sites)] != sites:
+            raise ValueError("Word requests come from different procedures or are out of order")
+        case = (ranks[topic], live, known, previous, pos + known)
+        if cases.get(case, 0) & (1 << declined):
+            raise ValueError("Repeated word request outcome")
+        cases[case] = cases.get(case, 0) | (1 << declined)
+        for pc in sites:
+            evidence[pc] = evidence.get(pc, 0) | (1 if pc == sites[-1] else 2)
+    if any(v != 3 for v in cases.values()):
+        raise ValueError("Missing refusal or editor cancellation")
+    # Bind the original rank, active rank, number of earlier lookups, prior
+    # choice and final filter index without exporting positions or game text.
+    fingerprint = hashlib.sha256(json.dumps(sorted(cases), separators=(",", ":")).encode()).hexdigest()
+    distribution = Counter(key[2] for key in cases)
+    label = (f"word_requests actor={actor} profile={profile} pairs={len(cases)} "
+             f"first={distribution[0]} second={distribution[1]} third={distribution[2]} "
+             f"sites={len({(key[0], key[-1]) for key in cases})} sha256={fingerprint}")
+    return evidence, label
+
+
+def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog=False, route=None,
+                word_evidence=None):
     """Match the native dispatch PCs to decoded commands. Exclude switch data."""
     expected = (21,) if conditions else revisit_profiles(actor) if revisit else range(6)
     if catalog:
@@ -152,6 +196,19 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
                 offset += 16
             result[index // 8] |= 1 << (index % 8)
             previous = pc
+    if word_evidence:
+        # The independent ordered cases must also occur in this exact
+        # run's resident command trace, including the actual call frame.
+        def outcome(values, n):
+            return (values[n // 4] >> (2 * (n % 4))) & 3
+
+        for pc, bits in word_evidence.items():
+            pos, op = by_pc[pc]
+            if (op != 0x11 or bits not in (1, 2, 3) or outcome(edges, branches[pos]) & bits != bits
+                    or by_pc.get(pc-6) != (pos-2, 0x20) or by_pc.get(pc-1) != (pos-1, 0x89)
+                    or not (outcome(frames, calls[pos-2]) & 1)
+                    or not (result[(pos-1)//8] & (1 << ((pos-1)%8)))):
+                raise ValueError("Missing word request call, read or branch in this trace")
     total = sum(v.bit_count() for v in result)
     if not total:
         raise ValueError("Empty program trace")
@@ -342,9 +399,11 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         result = subprocess.run([executable, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 creationflags=flags)
-        traces, returns, guard = [], [], []
+        traces, returns, guard, prompts = [], [], [], []
         for line in result.stdout.splitlines(keepends=True):
-            if line.startswith(b"guard_path "):
+            if line.startswith(b"room_prompt "):
+                prompts.append(line.rstrip(b"\r\n"))
+            elif line.startswith(b"guard_path "):
                 guard.append(line.rstrip(b"\r\n"))
             elif line.startswith(b"room_callbacks "):
                 returns.append(line.rstrip(b"\r\n"))
@@ -354,6 +413,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
                 sys.stdout.buffer.write(line)
         sys.stdout.buffer.flush()
         result.check_returncode()
+        if prompts and categories is None and invitation != 2:
+            raise ValueError("Word request in an unrelated room test")
         if catalog is not None:
             measured_catalog(data, catalog, traces, returns)
         elif returns:
@@ -386,9 +447,15 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
                   sleep, categories, readings, capacity, home_offers, rumors)
         for profile, actor in enumerate(routes, 25):
             if actor is not None:
-                _, code = original_questions(data, actor)
+                _, code, entries = original_questions(data, actor, include_roster=True)
+                evidence = None
+                if profile == 32 or (actor, profile) == (2, 30):
+                    from room_game_inventory import word_checks
+                    checks = word_checks(code, actor, entries)
+                    evidence, label = prompt_pairs(actor, profile, prompts, checks)
+                    print(label)
                 # Some callers continue with a child writing to the same output stream.
-                print(trace_masks(actor, code, traces, route=profile), flush=True)
+                print(trace_masks(actor, code, traces, route=profile, word_evidence=evidence), flush=True)
         revisit = roster_revisit is not None
         if revisit or (roster_sweep is not None and ":" not in roster_sweep):
             actor = roster_revisit if revisit else int(roster_sweep)

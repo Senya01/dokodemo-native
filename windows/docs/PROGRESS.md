@@ -2511,3 +2511,7 @@ One free place lesson and its trait answers start with an unclassified place. Ka
 ## A learned place after Usagi's deferred announcement
 
 The original show lesson is followed by the queued announcement. One of the fourteen announcement cases keeps the actor and word table at the actual return. The ordinary selector then draws a separate conversation whose initial rank was 296. Row 163 matches the location lookup, while the second filter is empty. The later question must allow declining or leaving the editor without losing the place.
+
+## Refusing a word and leaving the editor
+
+The headless room tests now pair declining a word request with opening the editor and leaving it empty. Across the five residents, 114 pairs reach 113 distinct sites. Toro revisits one after each of two previous answers. The test reader checks the roster position, order of lookups, helper call, result read and selected branch against the same actor trace. It emits aggregate counts and a digest of ordinal choices. Inu has no supplemental pair. His existing topic tests already take both paths at all 102 of these lookups.

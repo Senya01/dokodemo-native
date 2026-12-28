@@ -4287,9 +4287,34 @@ ROUTE_COMMANDS = {name: (number, actor, profile, programs, script)
                   for _, name, profile, programs, script in route_tests(actor.lower())}
 
 
+# (actor, route) -> first, second, third request pairs, distinct sites and
+# SHA-256 of the sorted roster ranks, prior choices and final filter indices.
+WORD_REQUESTS = {
+    (0, 32): (3, 54, 2, 58, "1d4ddc2095547dc66f14e9fd7805f101dd04e23bc6597329d46079601541d1dc"),
+    (1, 32): (1, 17, 5, 23, "c62d80ea3aa934eb5434c38e3e6b1503d6041a917350286530de92fc918ae912"),
+    (2, 32): (0, 22, 4, 26, "4f90a8e898065f3ecd67ce42c6a0a4f435f09b9caaec867680ad9c58b51ce013"),
+    (2, 30): (0, 1, 0, 1, "4d33c3ca9daface19be061b5aaa9ea87189ea92759073043647110c842aff2bc"),
+    (3, 32): (0, 0, 0, 0, "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"),
+    (4, 32): (0, 5, 0, 5, "797d91aad85b93cdccd855a3de1fe28f4320cd5ed303b0a7897461e5147e3ed3"),
+}
+
+
+def check_word_requests(name, rows):
+    observed = [s for s in rows if s.startswith(("word_requests", "room_prompt"))]
+    expected = []
+    if name in ROUTE_COMMANDS:
+        actor, _, profile, *_ = ROUTE_COMMANDS[name]
+        if (actor, profile) in WORD_REQUESTS:
+            a, b, c, sites, digest = WORD_REQUESTS[actor, profile]
+            expected.append(f"word_requests actor={actor} profile={profile} pairs={a+b+c} "
+                            f"first={a} second={b} third={c} sites={sites} sha256={digest}")
+    require(observed == expected, f"Missing or misplaced paired word requests in {name}")
+
+
 def checked_trace(name, output, command):
     """Validate the room test's dispatch prelude without changing the saved digest."""
     rows = output.split("\n")
+    check_word_requests(name, rows)
     prefix = "KSC default slot "
     positions = [pos for pos, row in enumerate(rows) if row.startswith(prefix)]
     runner = "room-talk-state-tests.exe" in command.get("programs", ())
@@ -4331,7 +4356,7 @@ def checked_trace(name, output, command):
     # Keep the original trace for the cross-test union. The per-case parser
     # consumes just the gameplay transcript, after both records were checked.
     return "\n".join(row for row in rows[:first] + rows[first + len(expected):]
-                     if not row.startswith("route_commands "))
+                     if not row.startswith(("route_commands ", "word_requests ")))
 
 
 def read_logs(xml_bytes, verbose_bytes, commands, coverage=None):
