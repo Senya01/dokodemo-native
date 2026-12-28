@@ -2923,3 +2923,7 @@ Each of the five guest topic tests follows a visitor who teaches a word and writ
 ## Typed replies to a visiting friend
 
 Each companion also accepts an answer through the third choice. The test supplies text at the script's editor boundary. Canceling once reopens the same question with the answer field still empty. Both the direct reply and the retry require the quoted text in the spoken line and the unquoted input in field 6 after restoring the question table. Keyboard rendering and delivery to the returning guest are separate checks.
+
+## Verifying each guest response
+
+The reader checks the four reports in order for every companion. It requires the guest row, the taught word, both motion requests and the exact message count. That includes Usagi's extra line after the flick. Together the 20 paths contain 105 accepted choices, 96 lines from the question to the closing remark and 20 checks after restoring the tables. Their counts stay separate from the original guest visit matrix.

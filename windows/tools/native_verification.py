@@ -1015,6 +1015,24 @@ def trait_expiry(tests, *, current=True):
     return counts
 
 
+def guest_responses(tests, *, current=True):
+    """Count local reports independently of visiting sessions and peer connections."""
+    from native_code_inventory import ACTORS
+    names = {actor: f"game-{actor.lower()}-guest-topics" for actor in ACTORS}
+    active = {actor: tests[name]["observations"] for actor, name in names.items()
+              if tests.get(name, {}).get("state") == "passed"}
+    result = {actor: {k: v for k, v in obs.items() if k.startswith("guest_reply_")}
+              for actor, obs in active.items()}
+    if not current and not any(result.values()):
+        return {}
+    for actor, fields in result.items():
+        require(fields == {"guest_reply_actions": 2, "guest_reply_texts": 2, "guest_reply_retries": 1,
+                           "guest_reply_choices": 21, "guest_reply_lines": 20 if actor == "Usagi" else 19,
+                           "guest_reply_restores": 4} and all(type(n) is int for n in fields.values()),
+                f"Invalid guest answers or returns for {actor}")
+    return result
+
+
 def gift_capacity(tests, *, current=True):
     """Distinguish a bag that starts full from one filled by this visit."""
     from native_code_inventory import ACTORS
@@ -1218,6 +1236,7 @@ def validate_record(run):
     town_lessons(run["tests"], current=False)
     repeated_destination(run["tests"], current=False)
     gift_capacity(run["tests"], current=False)
+    guest_responses(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -1253,6 +1272,7 @@ def verification(root, features, plan, run=None, local=None):
         town_lessons(results)
         repeated_destination(results)
         gift_capacity(results)
+        guest_responses(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)

@@ -1075,12 +1075,24 @@ def guest_topic_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-guest-topics" for a in actors}, f"Unknown guest topic actor in {name}")
     actor = actors.index(name.split("-")[1])
-    markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ", "Guest teacher ")
+    markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ",
+               "Guest teacher ", "Guest gesture ", "Guest editor ")
     log = iter(line for line in output.splitlines() if line.startswith(markers))
     require(next(log, "") == (f"Guest blood actor {actor} row 601 choices 6 values 4 clear 1 retain 1 "
                               "restores 6 rejected 4"), f"Missing blood type updates and refusals in {name}")
     require(next(log, "") == (f"Guest teacher actor {actor} row 163 from 601 named 5 anonymous 5 "
                               "answers 10 duplicates 0"), f"Missing repeat lessons about the guest's word in {name}")
+    # A guest taught a word and attached a free-form question. Each path
+    # begins from a copy of that visit and finishes the next conversation.
+    selections = messages_after_prompt = 0
+    variants = (("gesture", "choice 1", 5, 89, 42, 4), ("gesture", "choice 2", 5, 90, 51, 4 + (actor == 2)),
+                ("editor", "canceled 0 entries 1", 5, 69, 41, 5), ("editor", "canceled 1 entries 2", 6, 69, 41, 6))
+    for mode, option, count, motion, reply, lines in variants:
+        expected = (f"Guest {mode} actor {actor} {option} source 601 word 163 answers {count} "
+                    f"motion {motion} reply {reply} lines {lines} restored 1")
+        require(next(log, "") == expected, f"Missing guest {mode} {option} for {name}")
+        selections += count
+        messages_after_prompt += lines
     require(next(log, "") == (f"Guest lessons actor {actor} entries 9 answers 112 contacts 9 "
                               "words 8 questions 6 canceled 3"), f"Missing guest lesson outcomes in {name}")
     visits = messages = answers = 0
@@ -1121,7 +1133,9 @@ def guest_topic_measurements(name, output):
             "quiz_name_lessons": 2, "quiz_lesson_answers": 16, "quiz_name_questions": 27,
             "quiz_name_pairs": 9, "quiz_name_incomplete": 1, "quiz_name_uses": 37,
             "guest_blood_types": 4, "guest_privacy": 1, "guest_retained": 1, "guest_card_reads": 6,
-            "guest_write_refusals": 4, "guest_attributions": 5, "guest_unnamed": 5, "guest_repeat_answers": 10}
+            "guest_write_refusals": 4, "guest_attributions": 5, "guest_unnamed": 5, "guest_repeat_answers": 10,
+            "guest_reply_actions": 2, "guest_reply_texts": 2, "guest_reply_retries": 1,
+            "guest_reply_choices": selections, "guest_reply_lines": messages_after_prompt, "guest_reply_restores": 4}
 
 
 def visitor_retry(log, name, actor, row):

@@ -194,7 +194,12 @@ class JournalTests(unittest.TestCase):
         teacher = "Guest teacher actor 2 row 163 from 601 named 5 anonymous 5 answers 10 duplicates 0"
         groups = "Guest quiz categories actor 2 groups 17 returned 34 questions 22 lookups 72 lengths 6 6 0 22"
         names = "Guest quiz names actor 2 lessons 2 answers 16 questions 27 paired 9 incomplete 1 uses 37"
-        log = "\n".join([card, teacher, lesson, revisit, quiz, groups, names, *lines])
+        replies = [
+            "Guest gesture actor 2 choice 1 source 601 word 163 answers 5 motion 89 reply 42 lines 4 restored 1",
+            "Guest gesture actor 2 choice 2 source 601 word 163 answers 5 motion 90 reply 51 lines 5 restored 1",
+            "Guest editor actor 2 canceled 0 entries 1 source 601 word 163 answers 5 motion 69 reply 41 lines 5 restored 1",
+            "Guest editor actor 2 canceled 1 entries 2 source 601 word 163 answers 6 motion 69 reply 41 lines 6 restored 1"]
+        log = "\n".join([card, teacher, *replies, lesson, revisit, quiz, groups, names, *lines])
         actual = measurements(test, log)
         self.assertEqual((actual["guest_cases"], actual["guest_answers"], actual["guest_contacts"]), (392, 2896, 392))
         self.assertEqual((actual["player_traits"], actual["clarifications"]), (19, 152))
@@ -210,7 +215,20 @@ class JournalTests(unittest.TestCase):
         self.assertEqual((actual["quiz_name_lessons"], actual["quiz_lesson_answers"],
                           actual["quiz_name_questions"], actual["quiz_name_pairs"],
                           actual["quiz_name_incomplete"], actual["quiz_name_uses"]), (2, 16, 27, 9, 1, 37))
-        robo = log.replace("actor 2", "actor 1")
+        self.assertEqual((actual["guest_reply_actions"], actual["guest_reply_texts"], actual["guest_reply_retries"],
+                          actual["guest_reply_choices"], actual["guest_reply_lines"], actual["guest_reply_restores"]),
+                         (2, 2, 1, 21, 20, 4))
+        for line in replies:
+            for replacement in ("", line + "\n" + line, line.replace("source 601", "source 602"),
+                                line.replace("restored 1", "restored 0"), line.replace("word 163", "word 164")):
+                with self.assertRaises(ValueError):
+                    measurements(test, log.replace(line, replacement))
+        for before, after in (("motion 89", "motion 90"), ("canceled 1 entries 2", "canceled 1 entries 1"),
+                              ("reply 51 lines 5", "reply 51 lines 4"), ("answers 6 motion 69", "answers 5 motion 69"),
+                              ("\n".join(replies), "\n".join(reversed(replies)))):
+            with self.assertRaises(ValueError):
+                measurements(test, log.replace(before, after))
+        robo = log.replace("actor 2", "actor 1").replace("reply 51 lines 5", "reply 51 lines 4")
         with self.assertRaises(ValueError):
             measurements("game-robo-guest-topics", robo)
         robo = robo.replace("22 lookups 72 lengths 6 6 0 22", "23 lookups 76 lengths 5 5 1 23")
