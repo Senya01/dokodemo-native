@@ -2191,3 +2191,7 @@ Leave the purchase editor empty on the first visit. The next 99 conversations co
 ## Kaeru's TV question after a lesson
 
 The first meeting teaches an entertainer or a show. Only the next meeting draws the invitation from the queue. Six generated titles run with each lesson, including both answers when the show offers a choice. The 18 continuations check 48 uses of the taught name across the two conversations. Usagi now uses the same queue and removal check for the show venue.
+
+## Filter calls and branches by the owning procedure
+
+The interactive map now separates ordinary topics, calendar events and other procedures on each of the three grids for conditional jumps, switch cases and calls. The ordinary topics alone contain 3,305 conditions, 2,657 switch cases and 15,401 call sites. Filtering by the owner preserves the original procedure number and counts each site once across all recorded paths. Selecting a site and opening its procedure works across filters. If the destination grid hides that procedure, the link restores the full grid first.

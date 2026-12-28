@@ -221,9 +221,9 @@ dialog #close {display:block}
 #procedures [data-reach=loaded] {--shade:var(--waiting)}
 #procedures [data-reach=outside] {--shade:var(--other)}
 .program-field .chosen {position:relative;box-shadow:0 0 0 1px var(--bg),0 0 0 3px #fff;z-index:1}
-#scope-buttons {display:flex;flex-wrap:wrap;gap:3px;margin:12px 0}
-#scope-buttons button {font-size:13px;line-height:1.5;padding:4px 10px;background:var(--panel);color:var(--muted)}
-#scope-buttons [aria-pressed=true] {background:var(--ink);color:var(--bg);font-weight:600}
+.scope-buttons {display:flex;flex-wrap:wrap;gap:3px;margin:12px 0}
+.scope-buttons button {font-size:13px;line-height:1.5;padding:4px 10px;background:var(--panel);color:var(--muted)}
+.scope-buttons [aria-pressed=true] {background:var(--ink);color:var(--bg);font-weight:600}
 #procedure-current,#decision-current,#switch-current,#call-current {font-weight:600}
 #procedure-source {font-size:13px;color:var(--muted);line-height:1.55;margin-top:3px}
 @media (max-width:1070px) {
@@ -233,7 +233,7 @@ dialog #close {display:block}
 @media (max-width:685px) {
   #procedure-grid,#decision-grid,#switch-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   .program-group:first-child {grid-column:span 2}
-  #scope-buttons button,.question-actions .link {min-height:32px}
+  .scope-buttons button,.question-actions .link {min-height:32px}
 }
 @media (min-width:1071px) {
   #call-grid {grid-template-columns:1.55fr 1.08fr 1fr 1.06fr .92fr}
@@ -322,7 +322,7 @@ dialog #close {display:block}
     <span><i class="swatch" data-reach="loaded"></i>Loaded only</span>
     <span><i class="swatch" data-reach="outside"></i>Outside the conversation runner</span>
   </div>
-  <div id="scope-buttons" role="group" aria-label="Procedure selection">
+  <div id="scope-buttons" class="scope-buttons" role="group" aria-label="Procedure selection">
     <button data-scope="all" aria-pressed="true">All procedures</button>
     <button data-scope="topics" aria-pressed="false">Ordinary topics</button>
     <button data-scope="calendar" aria-pressed="false">Calendar events</button>
@@ -359,6 +359,7 @@ dialog #close {display:block}
     <span><i class="swatch" data-edge="open"></i>Unseen</span>
     <span><i class="swatch" data-edge="outside"></i>Outside the conversation runner</span>
   </div>
+  <div class="scope-buttons" id="decision-scope" role="group" aria-label="Select procedures for conditional jumps"></div>
   <div id="decision-grid"></div>
   <div class="question-actions">
     <span id="decision-current"></span>
@@ -378,6 +379,7 @@ dialog #close {display:block}
     <span><i class="swatch" data-edge="open"></i>Switch unseen</span>
     <span><i class="swatch" data-edge="outside"></i>Outside the conversation runner</span>
   </div>
+  <div class="scope-buttons" id="switch-scope" role="group" aria-label="Select procedures for switch cases"></div>
   <div id="switch-grid"></div>
   <div class="question-actions">
     <span id="switch-current"></span>
@@ -399,6 +401,7 @@ dialog #close {display:block}
     <span><i class="swatch" data-edge="open"></i>Unseen</span>
     <span><i class="swatch" data-edge="outside"></i>Caller outside the runner</span>
   </div>
+  <div class="scope-buttons" id="call-scope" role="group" aria-label="Select procedures for calls"></div>
   <div id="call-grid"></div>
   <div class="question-actions">
     <span id="call-current"></span>
@@ -622,6 +625,10 @@ dialog #close {display:block}
     first();
   }
   questionMap();
+  function inScope(row,scope) {
+    return scope==="all" || (scope==="topics" && row.topic) || (scope==="calendar" && row.calendar)
+      || (scope==="other" && !row.topic && !row.calendar);
+  }
   function siteMap(sections,kind) {
     const multi=kind==="switch", call=kind==="call";
     const panel=multi?"#switches":call?"#calls":"#decisions";
@@ -629,6 +636,36 @@ dialog #close {display:block}
     const entries=row=>multi?row.switches:call?row.calls:row.decisions;
     const action=multi?"openSwitches":call?"openCalls":"openDecisions";
     if(!sections.every(s=>s.list.some(p=>entries(p).length))) return;
+    // Each panel follows the procedure that owns the site. Its totals do
+    // not depend on which tests happened to reach that procedure.
+    const options=part("scope"), first=new Map();
+    function display(scope) {
+      first.clear();
+      part("grid").replaceChildren();
+      for(const button of options.children)
+        button.setAttribute("aria-pressed",button.dataset.ownerScope===scope);
+      const selection=sections.map(({actor,list})=>({actor,list:list.filter(row=>inScope(row,scope))}));
+      siteGrid(selection,kind,part,entries,first);
+    }
+    for(const {list} of sections) for(const row of list) {
+      if(!entries(row).length) continue;
+      row[action]=()=>{
+        if(!first.has(row)) display("all");
+        first.get(row)();
+      };
+    }
+    for(const scope of ["all","topics","calendar","other"]) {
+      const button=el("button",$("#scope-buttons [data-scope="+scope+"]").textContent);
+      button.dataset.ownerScope=scope;
+      button.onclick=()=>display(scope);
+      button.hidden=!sections.some(({list})=>list.some(row=>inScope(row,scope) && entries(row).length));
+      options.append(button);
+    }
+    $(panel).hidden=part("link").hidden=false;
+    display("all");
+  }
+  function siteGrid(sections,kind,part,entries,locations) {
+    const multi=kind==="switch", call=kind==="call";
     const number=n=>n.toLocaleString("en-US");
     const count=(a,b)=>ratio(number(a),number(b));
     const grid=part("grid"), visits=[], totals={both:0,single:0,open:0,outside:0,target:0,other:0,mixed:0};
@@ -656,10 +693,10 @@ dialog #close {display:block}
       for(const row of list) {
         const first=cells.length;
         if(!entries(row).length) continue;
-        row[action]=()=>{
+        locations.set(row,()=>{
           choose(first);
           reveal(field,first);
-        };
+        });
         const empty=row.loaded?"open":"outside";
         if(call) {
           const sources=["Packaged target","Target outside the package","Indirect target"];
@@ -700,6 +737,7 @@ dialog #close {display:block}
         multi?number(cells.filter(c=>c.terminal).length)+" switches":
         number(single)+" with one path"),field);
       grid.append(group);
+      if(!cells.length) continue;
       field.tabIndex=0;
       field.setAttribute("role","slider");
       field.setAttribute("aria-label",actor+(multi?" switch case":call?" script call":" conditional jump"));
@@ -757,7 +795,6 @@ dialog #close {display:block}
         +number(totals.single)+" with one path · "+number(totals.open)+" unseen in loaded procedures · "
         +number(totals.outside)+" outside.";
     }
-    $(panel).hidden=part("link").hidden=false;
     visits[0].choose(0);
   }
   function programMap() {
@@ -795,9 +832,7 @@ dialog #close {display:block}
       let nextTrained=0;
       let selected=-1, nextGap=0, shown=0, loaded=0, commands=0, points=0, visits=0;
       for(const {actor,list} of sections) {
-        const cells=list.filter(row=>scope==="all" || (scope==="topics" && row.topic)
-          || (scope==="calendar" && row.calendar) || (scope==="other" && !row.topic && !row.calendar)
-          || (row.source & activity[scope]));
+        const cells=list.filter(row=>inScope(row,scope) || (row.source & activity[scope]));
         const group=el("div",undefined,"program-group");
         const field=el("div",undefined,"program-field");
         const title=el("h3",actor);
