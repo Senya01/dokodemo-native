@@ -2831,3 +2831,7 @@ The overview carries the same 84 cases as the interactive map, grouped by the ti
 ## The scope of the silent music tests
 
 The queue checks compare the music and effect samples sent by the game. They cover the first wrap of each replacement track and the end of each voice. Other scene triggers and the final operating system mix stay open.
+
+## When all eight answers are known
+
+The check re-enters topic 903 through the live selector. Every answer updates the same word that Toro showed. After eight distinct words and 800 intervening draws the list is empty. The next visit takes the scripted refusal and another subject returns control.

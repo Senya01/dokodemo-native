@@ -240,4 +240,76 @@ void ToroRomance(const gameplay::RoomTalkState& original,const gameplay::ColdRoo
     }
     std::cout<<"Toro romance spellings declined "<<declined<<" answered "<<accepted<<'\n';
 }
+// Ask one question until its own answers exclude every matching word.
+// Only the unmodified dispatcher advances the list of the last 100 topics.
+struct TraitQuestion {
+    unsigned rank, topic, branch, predicate, trait, words, questions;
+};
+
+void ExhaustTrait(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                  const recovered::PackageView& font,ObservedProgram& seen,TraitQuestion q) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    std::set<int> answered;
+    unsigned gaps=0,accepted=0,intervals=0;
+    for(unsigned i=0;i<=q.words;++i) {
+        const bool empty=i==q.words;
+        auto& current=state->talk;
+        // Project the fresh lookup on a copy. The live reset belongs to the call.
+        auto words=current.vocabulary();
+        words.BeginConversation();
+        Check(words.CountMatches(q.predicate)==q.words-i,"Unexpected number of words before the question");
+        const auto rank=PlaceRank(current,q.topic);
+        if(!i) Check(rank==q.rank,"Wrong first trait question");
+        const auto count=current.fallback_list().CandidateCount();
+        const auto path=talk_sweep::Track(current,true);
+        auto after=std::make_unique<ReturnedVisit>();
+        TopicProbe visit;
+        Counts results;
+        Paths choices{Draws::zero,false,false};
+        Answers prefix;
+        if(!empty) {
+            prefix.resize(q.questions);
+            prefix.back()=i%2;
+        }
+        RunPath(std::move(current),std::move(state->body),font,0,count,rank,q.topic,
+                choices,prefix,results,nullptr,after.get(),&visit);
+        CheckRepeatExit(*path,q.branch,empty);
+        RecordProgram(seen,*path);
+        if(empty) {
+            Check(results.retried==1 && !results.direct,"Empty trait set did not select another topic");
+            break;
+        }
+        Check(results.direct==1 && results.accepted==q.questions,"Missing trait replies");
+        const auto& changed=after->talk.vocabulary();
+        const int mask=1<<q.trait;
+        int word=-1;
+        for(int id=1;id<=162;++id) {
+            if(!words.MatchesPredicate(id,q.predicate) || !(changed.FieldInt(id,15)&mask)) continue;
+            Check(word==-1 && answered.insert(id).second,"Two trait updates or a duplicate word");
+            word=id;
+        }
+        Check(word!=-1 && (changed.FieldInt(word,14)&mask)==(i%2?0:mask),
+              "Trait answer did not update its own word");
+        bool printed=false;
+        for(const auto& [pc,uses]:visit.operands) for(const auto& use:uses) if(use.row==word) {
+            const auto part=visit.messages.at(pc).substr(use.offset,use.length);
+            Check((use.field==1 || use.field==13) && !part.empty() && part==words.FieldText(word,use.field),
+                  "The trait question displayed another word");
+            printed=true;
+        }
+        Check(printed,"Missing spoken trait word");
+        accepted+=results.accepted;
+        state=std::move(after);
+        unsigned draws=0;
+        const auto interval=WaitForRepeat(state,font,0,q.topic,draws);
+        Check(draws==100 && interval.runs==interval.direct+interval.retried,
+              "Incomplete dispatcher interval between trait questions");
+        gaps+=interval.runs;
+        intervals+=draws;
+    }
+    Check(answered.size()==q.words && accepted==q.words*q.questions && intervals==q.words*100,
+          "Incomplete trait history");
+    std::cout<<"Trait exhaustion rank "<<q.rank<<" bit "<<q.trait<<" words "<<answered.size()
+             <<" answers "<<accepted<<" draws "<<intervals<<" contacts "<<gaps<<" retry 1\n";
+}
 } // namespace known_word
