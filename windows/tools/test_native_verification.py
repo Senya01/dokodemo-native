@@ -3681,20 +3681,26 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                "Repeated traits actor 4 pools 2 initial 2 draws 88 answers 528 returned 352\n"
                "Player forms actor 4 gender 1 returned 1\n"
                "Player forms actor 4 gender 2 returned 1\n"
+               "Snack actor 4 hours 24 answered 88 retried 2\n"
                "History actor 4 first 7 interval 693 redraws 14 restored 7\n"
                "Prompt traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
                "City story actor 4 learned 1 row 163 uses 1 returned 1")
         self.assertEqual(measurements(name, log)["redraws"], 14)
         self.assertEqual(measurements(name, log)["restored_topics"], 7)
         self.assertEqual(measurements(name, log)["form_cases"], 2)
-        for receipt in log.splitlines()[-5:]:
+        self.assertEqual(measurements(name, log)["snack_visits"], 88)
+        self.assertEqual(measurements(name, log)["snack_retries"], 2)
+        for receipt in log.splitlines()[-6:]:
             for replacement in ("", receipt + "\n" + receipt, receipt.replace("actor 4", "actor 3")):
                 with self.assertRaises(ValueError):
                     measurements(name, log.replace(receipt, replacement))
         for value in ("interval 693", "redraws 14", "restored 7", "row 163"):
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(value, value[:-1]+"0"))
-        guest = log[:log.index("History actor")].replace("actor 4", "actor 3").replace("Actor 4", "Actor 3")
+        for bad in (log.replace("88 retried 2", "89 retried 1"), log.replace("hours 24", "hours 23")):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+        guest = log[:log.index("Snack actor")].replace("actor 4", "actor 3").replace("Actor 4", "Actor 3")
         guest = guest.replace("gender 1 returned 1", "gender 1 returned 16").replace(
             "gender 2 returned 1", "gender 2 returned 16")
         self.assertEqual(measurements("game-inu-lesson-categories", guest)["history_topics"], 0)

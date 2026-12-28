@@ -3904,7 +3904,8 @@ def measurements(name, output):
                 if line.startswith(("Actor ", "Trait lessons ", "Repeated traits ", "History actor ",
                                     "Robo greetings ", "Robo series ", "Prompt traits ", "City story ",
                                     "Robo birthdays ", "Robo work study ", "Robo age checks ", "Robo place ",
-                                    "Player forms ", "Toro heartbreak ", "Toro partner "))]
+                                    "Player forms ", "Toro heartbreak ", "Toro partner ", "Snack actor ",
+                                    "Time together ", "Habit traits ", "Hourly plan "))]
         require(rows == [
             f"Actor {actor} completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0",
             f"Actor {actor} repeat lessons 76 homophones 19",
@@ -3918,6 +3919,10 @@ def measurements(name, output):
                "Robo work study profiles 4 topics 5 direct 20 replacements 4 age replies 8",
                "Robo age checks birthdays 2 before 2 on 2"] if actor == 1 else []),
             *forms,
+            *([f"Snack actor {actor} hours 24 answered 88 retried 2"] if actor in (0, 4) else []),
+            *(["Time together topics 2 returned 12 retried 2",
+               "Habit traits actor 0 subtypes 1 groups 1 positive 19 negative 0 serial 1",
+               "Hourly plan learned 163 returned 46 retried 1"] if actor == 0 else []),
             *([f"History actor {actor} first {history} interval {interval} redraws {2*history} restored {history}"]
               if history else []),
             *(f"Prompt traits actor {actor} subtypes {n} groups 1 positive {19*n-no} negative {no} serial {n}"

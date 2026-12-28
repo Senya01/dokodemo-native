@@ -327,7 +327,11 @@ def contact_lessons(actor):
         ((2, 0),), (), ((1, 0),),
     )[actor]
     forms = (5, 1, 8, 16, 1)[actor]
-    return traits, dict(form_cases=2*forms, partner_visits=6 if actor == 0 else 0,
+    return traits, dict(snack_visits=88 if actor in (0, 4) else 0,
+                        snack_retries=2 if actor in (0, 4) else 0,
+                        elapsed_visits=12 if actor == 0 else 0, elapsed_retries=2 if actor == 0 else 0,
+                        hourly_visits=46 if actor == 0 else 0, hourly_retries=1 if actor == 0 else 0,
+                        form_cases=2*forms, partner_visits=6 if actor == 0 else 0,
                         heartbreak_returns=6 if actor == 0 else 0, birthday_chats=8 if actor == 1 else 0,
                         occupation_contacts=24 if actor == 1 else 0, age_cutoffs=4 if actor == 1 else 0,
                         history_topics=history, history_intervals=interval, redraws=2*history,

@@ -2647,3 +2647,7 @@ Follow both subjects across the last minute of day two, the first and last minut
 ## One activity for each remaining hour
 
 Teach an activity, answer its 19 trait questions and select the hourly plan on day two. For hours 0 through 22, alternating minute 0 and minute 59, the line must name that activity and show the number of hours left. Repeat with the other clock answer. At 23:59, check the return and the replacement topic.
+
+## Timed questions in the dialogue report
+
+Require the two snack-time rejections from each speaker, the two day-two declines and the final-hour rejection. Record direct visits and replacements separately. Exclude an incomplete question or missing replacement from both counts.
