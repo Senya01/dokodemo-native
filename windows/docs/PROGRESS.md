@@ -2663,3 +2663,7 @@ Before the birthday the first subject must return without showing the recipe and
 ## What Toro remembers from the first day
 
 Play the 18 calendar callbacks with four combinations of answers about relationships, school and work. Reuse each resulting player record in the topics about skipping school or work and an argument. Follow both replies to each question and check the wording selected from the current script.
+
+## How Usagi asks about school and commuting
+
+Answer all twenty first-day callbacks in two rooms. Usagi uses past or present tense for two questions about school subjects, reacts differently to the third answer in another conversation and uses school or work as the destination when asking about transport. Check all eight returns.

@@ -63,4 +63,27 @@ void Toro(const std::filesystem::path& dir,const recovered::PackageView& font,
     }
     std::cout<<"First day Toro profiles 4 callbacks 72 returned "<<visits<<'\n';
 }
+
+void Usagi(const std::filesystem::path& dir,const recovered::PackageView& font,
+           const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,ObservedProgram& seen) {
+    unsigned questions=0;
+    for(bool works:{false,true}) {
+        auto after=Survey(dir,font,base,actor,{2,0x12124,0x12169,0x1220c,20},works,false,seen);
+        const auto subject=[&](unsigned rank,unsigned pc,unsigned answer,unsigned present,unsigned past) {
+            TopicProbe test;
+            CheckProfileTopic(after->talk,after->body,font,2,rank,pc,{answer},test,{},seen);
+            Check(test.messages.count(present)==unsigned(!works) && test.messages.count(past)==unsigned(works),
+                  "Wrong school or work question from Usagi");
+            ++questions;
+        };
+        subject(478,0x1570c,0,0x1575c,0x15787);
+        subject(477,0x15ba3,0,0x15bf3,0x15c20);
+        subject(475,0x16340,2,0x164b7,0x1645f);
+        TopicProbe trip;
+        CheckProfileTopic(after->talk,after->body,font,2,178,0x3b331,{1},trip,{},seen);
+        for(unsigned pc:{0x3b388u,0x3b4a3u}) trip.Expect(pc,works?"\x8e\x64\x8e\x96":"\x8a\x77\x8d\x5a");
+        ++questions;
+    }
+    std::cout<<"First day Usagi profiles 2 callbacks 40 returned "<<questions<<'\n';
+}
 } // namespace first_day

@@ -1416,6 +1416,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             timed_question::Recipe(profile,initialize,font,seen);
             first_day::Toro(dir,font,base,base_actor,seen);
         }
+        if(species==2) first_day::Usagi(dir,font,base,base_actor,seen);
         CheckSingleUse(base,base_actor,font,species,seen);
         CheckSecondWord(base,base_actor,font,species,seen);
         CheckWordAfterTraits(base,base_actor,font,species,seen);
