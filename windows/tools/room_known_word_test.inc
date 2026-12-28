@@ -169,4 +169,42 @@ void RoboContest(const gameplay::RoomTalkState& original,const gameplay::ColdRoo
     }
     std::cout<<"Robo contest returned "<<matches<<'\n';
 }
+// The thread story needs a gift the player likes and optional company.
+// Two people with the same category differ in their relationship to the player.
+void InuThread(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+               const recovered::PackageView& font,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    const Answers gift{7,0,0,0};
+    capacity_test::Lesson(state->talk,state->body,font,0,163,false,8,&gift);
+    RepeatForTraits(state->talk,state->body,font,3,1,1,TraitPolicy::roles,"Gift traits");
+    Check(state->talk.vocabulary().MatchesPredicate(163,0x5201),"No matching gift in Inu's thread story");
+    unsigned named=0,plain=0;
+    for(unsigned relation:{0u,3u}) {
+        auto after=std::make_unique<ReturnedVisit>(*state);
+        const Answers path{1,0,relation,0,0,0};
+        capacity_test::Lesson(after->talk,after->body,font,1,164,false,2,&path);
+        after->talk.vocabulary().BeginConversation();
+        const auto& words=after->talk.vocabulary();
+        const bool partner=relation==3;
+        Check(words.MatchesPredicate(164,0x521f)==partner,"Wrong relationship in the thread story");
+        for(unsigned answer:{0u,1u}) {
+            TopicProbe visit;
+            CheckProfileTopic(after->talk,after->body,font,3,346,0x27440,{answer},visit,{},seen);
+            Check(visit.messages.count(0x2762e)==unsigned(partner) &&
+                  visit.messages.count(0x27644)==unsigned(partner) &&
+                  visit.messages.count(0x2766e)==unsigned(!partner) &&
+                  visit.messages.count(0x276d2)==1-answer && visit.messages.count(0x27718)==answer &&
+                  visit.messages.count(0x2774e),"Inu used the wrong thread story");
+            visit.Expect(0x27584,std::string(words.FieldText(163,1)));
+            if(partner) {
+                const auto& parts=visit.operands.at(0x2762e);
+                Check(!parts.empty() && parts.back().row==164 && parts.back().local==3,
+                      "Inu lost the introduced person");
+                visit.Expect(0x2762e,std::string(words.FieldText(164,parts.back().field)));
+                ++named;
+            } else ++plain;
+        }
+    }
+    std::cout<<"Inu thread story named "<<named<<" plain "<<plain<<'\n';
+}
 } // namespace known_word

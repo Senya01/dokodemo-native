@@ -2731,3 +2731,7 @@ Choose Ordinary topics under Companion programs. Filter topics with missing outc
 ## The ordinary topic grid in the README
 
 Each square follows the conversation order for that companion. Green means that testing reached both outcomes of every local condition. Amber marks missing outcomes. Gray marks topics without a local condition, which are excluded from the count. The interactive map links amber squares to the first gap.
+
+## Inu and the pink thread
+
+Teach Inu a gift and its positive traits, then introduce two people in separate visits. The relationship controls whether the person appears in the story. Both answers reach the final line and return in each version.
