@@ -2483,3 +2483,7 @@ The turn introduced above now follows the posture-specific limits in 9D78. The e
 ## The first step of a repeated turn
 
 A turn can last longer than its animation. B5FC and B624 seek the two controllers independently to tick 160. The player now starts each repeated turn at that first step. For example, Usagi's movement 510 reaches the same two marked steps 24 updates apart. The regression checks every turn sample on all six models, including three triggers of Robo's first-step note during a seated half turn.
+
+## A missing second word after a free lesson
+
+The second lookup in a conversation can fail even after the first succeeds. The lesson checks use ordinary category answers and draw 52 Toro, 13 Robo, 22 Usagi and two Kaeru topics through their resident selectors. For each of these 89 topics one visit declines and a separate visit opens the editor and cancels. Both must consume exactly one answer and return without queuing a replay. The known row retains its spelling and reading, gains one use and keeps the dictionary serial. The editor case observes a fresh reservation for the next row. Both paths leave the row available for a future lesson. The checks read the ordered returns of the word-status helper in each trace. They do not set a script flag, select an alternate entry point or seed a dictionary row.

@@ -222,6 +222,7 @@ struct SuffixProbe {
 // Select only explicitly named random requests. Word lookups, actor
 // requests, follow-up questions and the return still go through RunPath.
 struct TopicProbe {
+    unsigned expected_reservation{},observed_reservations{};
     struct Draw {
         unsigned bound,value,used{};
         talk_sweep::Kind kind=talk_sweep::Kind::draw;
@@ -320,6 +321,12 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             }
             if (talk.word_entry_requested()) {
                 ++editors;
+                if(probe && probe->expected_reservation) {
+                    const auto row=probe->expected_reservation;
+                    Check(talk.vocabulary().FieldInt(row,0)==1 && !talk.vocabulary().HasField(row,1),
+                          "Missing fresh reservation at the question editor");
+                    ++probe->observed_reservations;
+                }
                 if (paths.catalog && species==1) counts.robo_prompts.insert(selected);
                 std::string_view word=suffix.stage==SuffixProbe::editor && paths.draws==Draws::seeded ?
                     "\x82\xc9" : "";
@@ -851,6 +858,7 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
 #include "room_trait_repeat_test.inc"
 #include "room_show_question_test.inc"
 #include "room_editor_question_test.inc"
+#include "room_prompt_test.inc"
 #include "room_talk_revisit_test.inc"
 
 void WriteCalendar(const Counts& totals,const std::vector<unsigned>& entries,
@@ -1374,6 +1382,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="categories") return verify(Route::lessons,[&]{
         CheckLessonChoices(base,base_actor,font,species);
         CheckRepeatedTrait(base,base_actor,font,species);
+        CheckSecondWord(base,base_actor,font,species,seen);
     });
     if(mode=="readings") return verify(Route::reading,[&]{
         CheckReadingRoutes(base,base_actor,font,species,game);

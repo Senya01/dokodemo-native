@@ -1,0 +1,141 @@
+// An existing answer can let the script ask for a different word. Start
+// with real lessons, then enter through the ordinary rank selector. The
+// addresses below identify the five resident versions of the same helper.
+std::vector<unsigned> PromptReturns(const gameplay::RoomScriptVisits& trace,
+                                    unsigned actor,unsigned known) {
+    using Outcome=gameplay::RoomScriptVisits::Outcome;
+    constexpr unsigned status[]{0x9408,0x9453,0x9450,0x93f2,0x937b};
+    const auto& code=trace.program;
+    std::vector<unsigned> sites;
+    for(std::size_t n=1;n<code.size();++n) {
+        if(code[n].site!=status[actor]) continue;
+        const auto call=code[n-1];
+        Check(call.opcode==0x20 && call.outcome==Outcome::target_frame && code[n].opcode==0x30,
+              "Missing word-status procedure entry");
+        // CALL (5 bytes), read the result, then branch if the word was found.
+        const auto result=std::find_if(code.begin()+n,code.end(),[&](const auto& step) {
+            return step.site==call.site+5;
+        });
+        Check(result!=code.end() && result->opcode==0x89 && result+1!=code.end(),
+              "Word-status call did not resume");
+        const auto& branch=*(result+1);
+        Check(branch.site==call.site+6 && branch.opcode==0x11 &&
+              branch.outcome==(sites.size()<known ? Outcome::jump : Outcome::fallthrough),
+              "Wrong outcome for the known or missing word");
+        sites.push_back(branch.site);
+    }
+    Check(sites.size()==known+1,"Wrong number of word-status calls");
+    return sites;
+}
+
+void CheckUnfinishedWord(const ReturnedVisit& before,const recovered::PackageView& font,unsigned actor,
+                         unsigned rank,unsigned known,ObservedProgram& seen) {
+    auto pool=before.talk.fallback_list();
+    const auto count=pool.CandidateCount();
+    const auto topic=pool.Consume(rank);
+    const auto next=163+known;
+    Check(before.talk.learned_word_serial()==known && !before.talk.vocabulary().HasField(next,0),
+          "Unexpected dictionary before second question");
+    for(bool decline:{false,true}) {
+        auto talk=before.talk;
+        const auto trace=talk_sweep::Track(talk,true);
+        Counts totals;
+        Paths path{Draws::zero,false,false};
+        auto after=std::make_unique<ReturnedVisit>();
+        TopicProbe visit;
+        visit.expected_reservation=next;
+        if(!decline) visit.entries={""};
+        RunPath(std::move(talk),before.body,font,actor,count,rank,topic,path,{unsigned(decline)},
+                totals,nullptr,after.get(),&visit);
+        const auto& words=after->talk.vocabulary();
+        Check(totals.direct==1 && totals.accepted==1 && visit.observed_reservations==unsigned(!decline) &&
+              !words.HasField(next,0) && !words.HasField(next,1) && !words.HasField(next,2) &&
+              after->talk.learned_word_serial()==known && after->talk.TakeTopicEnqueues().empty(),
+              "Decline or editor cancellation retained a new word or queued a topic");
+        for(unsigned row=163;row<next;++row) {
+            const auto& old=before.talk.vocabulary();
+            Check(words.FieldText(row,1)==old.FieldText(row,1) && words.FieldText(row,2)==old.FieldText(row,2) &&
+                  words.FieldInt(row,4)==old.FieldInt(row,4)+1,
+                  "Known word changed or was not selected exactly once");
+        }
+        auto free=words;
+        Check(free.ReserveWord()==int(next),"The next lesson would skip the cancelled row");
+        const auto sites=PromptReturns(*trace,actor,known);
+        RecordProgram(seen,*trace);
+        std::cout<<"room_prompt "<<actor<<' '<<rank<<' '<<topic<<' '<<known<<' '<<decline;
+        for(auto site:sites)std::cout<<' '<<site;
+        std::cout<<'\n';
+    }
+}
+
+void CheckSecondWord(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                     const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
+    // Zero-based menu answers and initial roster ranks. Each visit uses
+    // a copy so a previous question cannot change the dictionary or rank.
+    struct Lesson { unsigned model; Answers answers,ranks; };
+    static const Lesson cases[]{
+        {0,{0,0,6,0,0,0},{37,99,170,339,373,391,463,504,506,547,574,601,622,750,811,904}},
+        {0,{1,0,2,0,0,0},{254}},
+        {0,{1,0,2,1,0,0},{378}},
+        {0,{1,0,5,0,0,0},{379}},
+        {0,{10,1,3,0,0},{416}},
+        {0,{11,3,0,0},{208}},
+        {0,{12,0,0,0},{552}},
+        {0,{13,0,0},{217,583,602}},
+        {0,{2,0,0,1,0},{352,413,415,495,898}},
+        {0,{2,0,0,1,3},{274,865}},
+        {0,{5,0,0,4,0,0},{886}},
+        {0,{5,1,0,2,0,0},{161}},
+        {0,{5,1,1,0,0,0},{85}},
+        {0,{6,0,0,0},{396,397}},
+        {0,{6,1,1,0,0},{360}},
+        {0,{6,2,0,0,0},{912,926,962}},
+        {0,{6,5,0,0},{402,417,517,518,545,693,913}},
+        {0,{7,0,2,0,0},{927,936}},
+        {0,{7,1,0,0},{164}},
+        {0,{8,2,0,3},{954}},
+        {1,{0,0,0,0,0,1,0},{410,412,414}},
+        {1,{0,0,6,0,0,3},{386}},
+        {1,{1,0,2,0,2,0},{283}},
+        {1,{10,1,3,0,0},{356}},
+        {1,{2,0,0,1,0},{306}},
+        {1,{2,0,0,1,3},{314}},
+        {1,{4,0,1,0},{29}},
+        {1,{6,1,1,0,0},{38,45,46}},
+        {1,{6,5,0,0},{61}},
+        {2,{0,0,0,0,0,1,0},{340}},
+        {2,{0,0,1,0,0,0,0},{124}},
+        {2,{0,0,6,0,0,0},{135,137,138,333}},
+        {2,{1,0,2,0,0,0},{121}},
+        {2,{1,0,5,0,0,0},{21}},
+        {2,{10,1,3,0,0},{25}},
+        {2,{11,1,0,0},{389}},
+        {2,{16,0,0},{453}},
+        {2,{2,0,0,1,0},{416}},
+        {2,{4,0,1,0},{400}},
+        {2,{5,1,0,2,0,0},{20}},
+        {2,{6,0,0,0},{132,415,417}},
+        {2,{6,2,0,0,0},{463}},
+        {2,{6,3,0,0},{324}},
+        {2,{6,5,0,0},{409}},
+        {2,{7,0,2,0,0},{377}},
+        {2,{7,1,0,0},{482}},
+        {4,{15,2,0,0},{230,234}},
+    };
+    constexpr unsigned expected[]{52,13,22,0,2};
+    std::set<unsigned> selected;
+    for(const auto& item:cases) if(item.model==species) {
+        auto learned=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+        const auto& path=item.answers;
+        capacity_test::Lesson(learned->talk,learned->body,font,0,163,false,path.front()+1,&path);
+        for(unsigned rank:item.ranks) {
+            Check(selected.insert(rank).second,"Repeated second word case");
+            try {
+                CheckUnfinishedWord(*learned,font,species,rank,1,seen);
+            } catch(const std::exception& e) {
+                throw std::runtime_error("Word question at rank "+std::to_string(rank)+": "+e.what());
+            }
+        }
+    }
+    Check(selected.size()==expected[species],"Missing second word cases");
+}
