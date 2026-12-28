@@ -2333,3 +2333,9 @@ Two local participants and a separate cancellation exercise three entries and th
 The waiting hint previously ran off both sides of the screen and the phone question covered the speaker's face. The shorter network instruction fits the 480-pixel frame. Card prompts sit below the face, and the gift prompt sits above the speaker. Other notices keep the centre layout.
 
 The unpaired participants wait for the transition to finish before cancelling. The tests compare the rendered letters in all three lines of each waiting notice against the UI font. The card decision is checked separately, including the selected phone option.
+
+## The two positions in a local card exchange
+
+A card used to appear on the next update after mutual approval. Now each script looks up its seat in both rows of the exchange table. The speaker walks to point 342 or 343, pauses, plays the four-part handoff and introduces itself. The walk back to 341 finishes before GAME53 reveals the other card. The local record channel has already committed the row and closed when the walk starts.
+
+The two speakers use different sides of DIALOG. Style 3 follows the offset, panel and tail choices at 167C0, 168A4 and 16B10. The five actor banks add 25 commands and 20 animation clips. In the first two-process check both seats ran their own actions and both messages. A disconnected player made no handoff. The six command maps cover 4,273 requests, with another 77 entries reserved for internal pose selection. The progress map still separates unmounted source entries.

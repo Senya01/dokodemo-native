@@ -2063,6 +2063,12 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
     else if((scheduled_room_event_ || outing_inventory_ || travel_caller_ || card_phase_==CardPhase::closed ||
              (card_phase_==CardPhase::placing && !callers_.empty() &&
               callers_.back().resume==friends.meeting+0xa4) ||
+             (card_phase_==CardPhase::approved && !callers_.empty() &&
+              (callers_.back().resume==friends.CardTransfer()+0x62 ||
+               callers_.back().resume==friends.CardTransfer()+0x6d ||
+               callers_.back().resume==friends.CardTransfer()+0xd4 ||
+               callers_.back().resume==friends.CardTransfer()+0x10d ||
+               callers_.back().resume==friends.CardTransfer()+0x118)) ||
              (meeting_request_ && meeting_request_->mode==MeetingMode::gifts && !callers_.empty() &&
               callers_.back().resume==friends.GiftOffer()+0x24)) &&
             ref.kind==Kind::constant_ref &&
@@ -2273,12 +2279,14 @@ void RoomTalkState::StartMessage(unsigned site,Value text) {
     // this script's cells 2..4 independently. Kuro also uses style zero.
     const bool secondary=(outing_inventory_ || scheduled_room_event_) && scheduled_secondary_;
     unsigned style=0;
-    if((outing_inventory_ || card_phase_==CardPhase::showing) &&
+    if((outing_inventory_ || card_phase_==CardPhase::approved || card_phase_==CardPhase::showing) &&
        script_locals_.size()>=5 && script_locals_[3].kind==Kind::integer &&
        script_locals_[3].data>0 && script_locals_[4].data>0) {
         const auto& cells=script_locals_;
         Require(cells[2].kind==Kind::integer && cells[4].kind==Kind::integer &&
-                (cells[2].data==0 || cells[2].data==1) && cells[3].data<=10 && cells[4].data<=4,
+                (cells[2].data==0 || cells[2].data==1 ||
+                 (card_phase_==CardPhase::approved && cells[2].data==3)) &&
+                cells[3].data<=10 && cells[4].data<=4,
                 "Unsupported outing dialog layout");
         columns_=unsigned(cells[3].data);
         rows_=unsigned(cells[4].data);
@@ -3479,6 +3487,23 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 return;
             }
         }
+        if(!executing_child_ && card_phase_==CardPhase::approved &&
+           (pc_==friends.CardTransfer()+0x6d || pc_==friends.CardTransfer()+0xff)) {
+            Require(approved_card_ && exchange_inventory_ && meeting_request_ &&
+                    meeting_request_->mode==MeetingMode::cards && !actor_wait_ && !blocks_.empty() &&
+                    blocks_.back().close==friends.meeting+0x176 && blocks_.back().depth+1==callers_.size() &&
+                    blocks_.back().base==stack_.size() && callers_.back().resume==friends.meeting+0xa7 &&
+                    locals_.size()==4, "Unbalanced card handoff");
+            // The Windows channel has already completed both transfers
+            // and closed. Keep the intermediate pose for this update.
+            if(pc_==friends.CardTransfer()+0x6d) {
+                Require(actor_command_==273,"Missing card handoff pose");
+                pc_=friends.CardTransfer()+0xc5;
+                return;
+            }
+            // Skip the second GAME55 release and walk back to point 341.
+            pc_=friends.CardTransfer()+0x105;
+        }
         if(!executing_child_ && card_phase_==CardPhase::closed && pc_==friends.CardTransfer()+0x14f) {
             // 8C6FB follows the two room motions and the final 30-tick hold.
             // Resume the local interview only after this frame is balanced.
@@ -3941,6 +3966,19 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 break;
             }
             if(array.kind==Kind::array) stack_.push_back(array.cells->at(index.data));
+            else if(card_phase_==CardPhase::approved && array.kind==Kind::global_ref &&
+                    array.data==friends.CardActions() && index.kind==Kind::integer) {
+                // Both two-cell rows are checked in the originating KSC
+                // by the actor packer. The next F4 uses the local seat.
+                Require((site==friends.CardTransfer()+0x58 && index.data==0) ||
+                        (site==friends.CardTransfer()+0xca && index.data==1),
+                        "Wrong card action row");
+                const int first=267+2*index.data;
+                auto row=std::make_shared<std::vector<Value>>();
+                row->push_back({Kind::integer,first});
+                row->push_back({Kind::integer,first+1});
+                stack_.push_back({Kind::array,0,{},0,std::move(row)});
+            }
             else if(scheduled_room_event_==0 && actor_number_==3 && array.kind==Kind::constant_ref &&
                     (array.data==0x95f7 || array.data==0x95ff) && index.kind==Kind::integer)
                 stack_.push_back({Kind::code,int(procedure_lists_.at(array.data).at(index.data))});

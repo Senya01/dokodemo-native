@@ -3,6 +3,8 @@
 struct CardViewCheck {
     unsigned preview=0,approved=0,show=0,closing=0,closed=0,restore=0,returned=0,visits=0;
     unsigned stage=0,entry=0,placed=0,restored=0;
+    int seat=-1;
+    unsigned walk=0,idle=0,bow=0,greeting=0,introduction=0,home=0;
     std::array<int,3> room_actor{};
     bool asked=false,announced=false,reset=false,preview_checked=false;
     std::vector<std::uint8_t> entering,settled,background;
@@ -50,16 +52,37 @@ struct CardViewCheck {
             } else if(name=="meeting-card-phone") {
                 Require(asked && preview_checked && !connected && tick>preview+60,
                         "Phone consent preceded the original card preview");
+            } else if(name=="meeting-card-seats") {
+                Require(cards && success && !approved && seat==-1,"Seat changed during card exchange");
+                seat=event.values.at(0).second;
+                Require((seat==0 || seat==1) && event.values.at(1).second==(seat^1),"Invalid card seat");
+            } else if(cards && name=="meeting-stage-command" && approved && !show) {
+                const int command=event.values.at(0).second;
+                if(command==267+seat) {
+                    Require(!walk && tick>approved,"Repeated walk or premature handoff");
+                    walk=tick;
+                } else if(command==273) {
+                    Require(walk && tick>walk && !idle && !bow,"Did not wait for the seat");
+                    idle=tick;
+                } else if(command==269+seat) {
+                    Require(idle && tick>idle && !bow,"Wrong card handoff");
+                    bow=tick;
+                } else if(command==271) {
+                    Require(bow && introduction && tick>introduction && !home,"Returned before exchanging greetings");
+                    home=tick;
+                } else Require(command==41 && home && tick>home,"Card announcement skipped the handoff");
             } else if(name=="meeting-card-approved") {
                 Require(cards && success && connected && !approved && event.values.at(0).second==601 &&
                         event.values.at(1).second==1,"Missing mutual approval for GAME53");
                 approved=tick;
             } else if(name=="meeting-card-show") {
-                Require(approved && tick==approved+1 && !show && event.values.at(0).second==601 &&
+                Require(approved && home && tick>home && !show && event.values.at(0).second==601 &&
                         event.values.at(1).second==53 && status.dialogue_motion==41,
                         "Wrong received card, animation or announcement");
                 visits=unsigned(event.values.at(2).second);
                 show=tick;
+                std::cout<<"Card handoff seat "<<seat<<" approach "<<267+seat<<" pose 273 exchange "
+                         <<269+seat<<" messages 2 return 271 show 53"<<std::endl;
             } else if(name=="meeting-card-closing") {
                 Require(announced && !closing && tick>=show+60 && event.values.at(0).second==62,
                         "GAME62 preceded the received-card message or hold");
@@ -106,7 +129,17 @@ struct CardViewCheck {
         if(!show) {
             if(status.message_pc==0x8a14e && status.message_revealed && !status.displayed_lines.empty())
                 asked=true;
-            if(connected && preview_checked)
+            if(approved && status.message_revealed && !status.displayed_lines.empty()) {
+                if(status.message_pc==0x8a16d && !greeting) {
+                    Require(bow && tick>=bow && !home,"Greeting preceded the exchange animation");
+                    greeting=tick;
+                }
+                if(status.message_pc==0x8a18a && !introduction) {
+                    Require(greeting && tick>greeting && !home,"Missing first message of the card handoff");
+                    introduction=tick;
+                }
+            }
+            if(connected && preview_checked && !approved)
                 Require(Crop(background,0,26,71,146,96)==Crop(run.frame,offset,26,71,146,96),
                         "Unapproved contact visible while waiting");
             return;

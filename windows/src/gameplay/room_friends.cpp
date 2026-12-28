@@ -273,15 +273,15 @@ void RoomTalkState::ApproveCard(unsigned row,const RoomCardSeats& seats,bool sha
     if(locals_.size()!=4 || !seats.matches(vocabulary_.FriendCard(row)))
         throw std::logic_error("Registered card belongs to a different participant");
     // 8C5C4, 8C5D1, 8C5F6 and 8C619. The Windows meeting selects the
-    // seats after consent, so bind the four locals before GAME53 resumes.
+    // seats after consent, so bind the four locals before the first walk.
     locals_[0]={Kind::integer,int(seats.local())};
     locals_[1]={Kind::integer,int(seats.other())};
     locals_[2]={Kind::truth,int(share_phone)};
     locals_[3]={Kind::integer,int(seats.peer_id()^0x08000000u)-0x08000000};
-    // 8C567 has already registered the peer. The record channel replaces
-    // the transport between the local phone decision and the GAME53 call.
+    // The local record channel has committed the peer. Resume at the
+    // first seat lookup, before the two greetings and GAME53.
     approved_card_=row;
-    pc_=route.CardTransfer()+0x118;
+    pc_=route.CardTransfer()+0x54;
     card_phase_=CardPhase::approved;
     phase_=Phase::running;
 }

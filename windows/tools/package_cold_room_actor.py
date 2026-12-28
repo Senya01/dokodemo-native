@@ -247,6 +247,23 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             require(at(meeting+0x9c, "81 0a 01") and script.startswith(motion, meeting+0x9f)
                     and at(meeting+0xa4, "8b 23 00"), "Unexpected meeting speaker placement")
             requests.add(struct.unpack_from("<H", script, meeting+0x9d)[0])
+            # Each actor script has two rows of two action IDs. The row is
+            # selected by the phase of the exchange, the column by the seat.
+            transfer = int.from_bytes(script[meeting+0xf1:meeting+0xf4], "little")
+            require(at(meeting+0xf0, "21") and transfer == meeting-0xa7c,
+                    "Unexpected card handoff")
+            actions, = struct.unpack_from("<H", script, transfer+0x55)
+            require(global_word(actions) == 0x90000002, "Missing card action rows")
+            for step in range(2):
+                row = actions+3+3*step
+                require(global_word(actions+1+step) == (0xb0040000 | row)
+                        and global_word(row) == 0x90000002, "Unexpected card action row")
+                for seat in range(2):
+                    command = global_word(row+1+seat)
+                    require(command == 0x20000000 + 267+2*step+seat, "Unexpected card seat action")
+                    requests.add(command & 0xffff)
+            for delta in (0x65, 0x105, 0x110):
+                requests.add(struct.unpack_from("<H", script, transfer+delta+1)[0])
             for commands, offset in ((requests, 0xa0), (guest_commands, 0xc3), (guest_commands, 0xd2)):
                 pc = scene+offset
                 require(script[pc] == 0x95 and at(pc+3, "90 00 00 f4") and script.startswith(motion, pc+7),

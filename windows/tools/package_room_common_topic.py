@@ -1501,8 +1501,8 @@ def introduction_wait(data, h, root):
     transfer = call(meeting+0xf0)
     card = call(transfer+0x15b, 3)
     # Enter the original preview at GAME61. The native consent and link
-    # supply the approved row before resuming at GAME53. Keep both actor
-    # messages, the two event waits and the return to the room.
+    # supply the approved row and seats. Keep the two walks, handoff,
+    # greeting, receipt, event waits and return to the room.
     opened, closed = call(transfer+0x2f), call(transfer+0x13e)
     require(variable(meeting+0x9c, 0x81)==266 and call(meeting+0x9f, 1)==position_speaker,
             f"{species} unexpected card speaker entry")
@@ -1533,7 +1533,28 @@ def introduction_wait(data, h, root):
     builtin(restore+10, 0x23, 0)
     for message in (question, received):
         builtin(message+5, 0x22, 2)
-    first.update({transfer, opened, closed, question, received, restore, position_speaker})
+    # The peer record is already committed when the two local seats are
+    # known. Bind both halves of the exchange to the same script and actor.
+    handoff = call(transfer+0xf8)
+    require(variable(transfer+0x54, 0x95) == variable(transfer+0xc5, 0x95) == state+0x1a8 and
+            code[transfer+0x57:transfer+0x5d] == bytes.fromhex("85 f4 90 00 00 f4") and
+            code[transfer+0xc8:transfer+0xcf] == bytes.fromhex("80 01 f4 90 00 00 f4") and
+            variable(transfer+0x65, 0x81) == variable(transfer+0x110, 0x81) == 273 and
+            variable(transfer+0x105, 0x81) == 271 and
+            all(call(transfer+at, 1) == position_speaker for at in (0x5d, 0x68, 0xcf, 0x108, 0x113)) and
+            variable(transfer+0xd4, 0x90) == 0 and jumps_to(transfer+0xd7, transfer+0xeb) and
+            jumps_to(transfer+0xe7, transfer+0xf8, 0x10) and code[transfer+0xdb] == 0x85 and
+            code[transfer+0xeb:transfer+0xed] == bytes((0x80, 3)) and
+            code[transfer+0xdc:transfer+0xe4] == code[transfer+0xed:transfer+0xf5] ==
+                bytes.fromhex("80 09 80 04 80 64 80 64") and
+            code[transfer+0xff:transfer+0x102] == bytes((0x80, 55, 0x86)) and
+            code[handoff:handoff+3] == bytes((0x30, 2, 0x48)), f"{species} unexpected card exchange")
+    for offset in (0x62, 0xfc, 0x10d):
+        builtin(transfer+offset, 0x23, 0)
+    for offset in (0xe4, 0xf5):
+        builtin(transfer+offset, 0x35, 5)
+    builtin(transfer+0x102, 0xf0, 2)
+    first.update({transfer, opened, closed, question, received, restore, position_speaker, handoff})
     locate = call(card+8, 1)
     # A successful card interview writes the absolute local row. Circle tries
     # the row-specific report first, then one mode-3 callback. Both successes
