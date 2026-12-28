@@ -511,14 +511,54 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new, 1))
 
+    def test_sound_positions_distinguish_repetition_and_extra_tracks(self):
+        from native_verification import cue_cells, cue_key_counts, CUE_SOURCE
+        from record_native_run import cue_sources, pack_cues
+        plan = "677X66SSU"
+        self.assertEqual(cue_key_counts(plan, dict(base=".1RX..", gait="R1.X..", tail="...X1.")),
+                         ("GBBXT6SSU", 3))
+        for bad in (".1RX.", ".1RX..X", ".1RR..", "X1RX.."):
+            with self.assertRaises(ValueError):
+                cue_key_counts(plan, {"base": bad})
+        pattern = "6"*301+"777XX"+"S"*21+"U"*9
+        data = pack_cues("plan", 0, pattern, CUE_SOURCE)
+        self.assertEqual(cue_cells(data, 0, "plan"), pattern)
+        for value in (7, 1 << 48, -1, True):
+            with self.assertRaises(ValueError):
+                cue_cells(dict(data, cue_grid_plan_0_0=value), 0, "plan")
+        with self.assertRaises(ValueError):
+            cue_sources("Sound plan 0 mounted=195 other=12 unnamed=3 states="+pattern)
+
+    def test_motion_sound_exercises_keep_the_guest_walk_separate(self):
+        from native_verification import CUE_BANKS, cue_roles, cue_cells
+        from record_native_run import cue_commands
+        lines = []
+        for actor, bank in enumerate(CUE_BANKS):
+            states = "R" + "."*(sum(bank[3:5])-1) + "X"*bank[5]
+            for role in cue_roles(actor):
+                lines.append(f"Command cues {role} {actor} events=2 last=0 off_grid=0 blend=1 restarts=0 states={states}")
+        valid = "\n".join(lines)
+        result = cue_commands(valid)
+        self.assertEqual(cue_cells(result, 5, "approach"), "R"+"."*24)
+        for old, new in (("approach", "base"), ("gait 1", "gait 0"), ("XX", "X."), ("events=2", "events=1"),
+                         ("last=0", "last=3"), ("R.", "R"), (lines[-1], ""), ("R.", "1.")):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                cue_commands(valid.replace(old, new, 1))
+
     def test_corner_needs_both_activity_sequences(self):
         corner = ["Command 533 stopped at 1800,1500", "Command 538 stopped at 2600,2300"]
         done = "Kaeru approach completed in 89 moving updates"
         followup = "Command 539 stopped at 2600,2300"
-        text = "\n".join([*corner, done, *corner, followup, done])
+        poses = [f"First-pass actor {a} command {cmd} round {r} release {end} sounds {at}"
+                 for a in range(5) for r in range(2)
+                 for cmd, end, at in [(37, 18, 13), (44, 26, ["10 26", "15", "10 26", "10 26", "10 26"][a]),
+                                      (49, 22, [13, 13, 13, 17, 13][a])]]
+        text = "\n".join([*corner, done, *corner, followup, done, *poses, "First-pass poses 30 events 38 wrong 0"])
         result = measurements("game-room-actor", text)
-        self.assertEqual(result, {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539})
-        for bad in (text.replace("539", "538"), text.replace("2600", "1800", 1),
+        self.assertEqual(result, {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539,
+                                  "cue_poses": 30, "cue_pose_events": 38})
+        for bad in (text.replace("10 26", "10", 1), text.replace("17", "13", 1), text.replace(poses[0], "", 1),
+                    text.replace("539", "538"), text.replace("2600", "1800", 1),
                     text.replace(done, "", 1), text + "\n" + done):
             with self.assertRaises(ValueError):
                 measurements("game-room-actor", bad)
@@ -2476,8 +2516,15 @@ Effect catalogue extra 69 frames 907424 zero_gain 27 zero_frames 268884
 Effect CComCap sequence 1 second 3925 stops 70075 73162 frames 76249 ended 5 muted 1
 Effect CComCap sequence 3 second 0 stops 16660 33320 frames 33320 ended 5 muted 1
 Effect standalone D1 keys 14 requests 140 parallel 9 new_frames 0
-Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurrent 4 ended 4 reused 1"""
+Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurrent 4 ended 4 reused 1
+Actor sounds runs=3 updates=100 events=5 sha256=a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+Actor playback started=4 missing=1 overlaps=2 peak=3 reused=1 frames=1000"""
         result = measurements(name, log)
+        self.assertEqual((result["cue_hash_7"], result["cue_frames"]), (0xa1a1a1a1, 1000))
+        for bad in (log.replace("missing=1", "missing=0"), log.replace("a1a1", "a1"),
+                    log.replace("peak=3", "peak=2"), log.replace("Actor sounds", "Skipped")):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
         self.assertEqual((result["stereo_frames"], result["absent_keys"], result["se_settings"]),
                          (186970660, 4, 5))
         self.assertEqual((result["dak_keys"], result["dak_dry_variants"], result["dak_stereo_frames"]),

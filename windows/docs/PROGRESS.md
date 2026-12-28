@@ -2409,3 +2409,7 @@ The regression holds poses 37, 44 and 49 for 100 updates each, twice for each re
 ## Sound positions across the complete source motion set
 
 Read section 0x40 on every motion in the six original banks. Preserve clip, object, section and key order for the 1,011 packaged motions and compare the timeline with the native mesh reader. The 1,769 positions inside a clip include 20 conditional sounds. Four more are after the last tick. Keep the 91 sound positions on 61 additional ASC labels and nine positions on 11 files without a label outside playback credit. Some of these files are silent.
+
+## Validate motion sound positions and queued audio together
+
+For each bank retain the source type, per-exercise hit counts (zero, one or repeated) and distinct positions credited to the first successful exercise. Compare the entire ordered event digest from two command traversals, the second with the null player, and check its voice allocations, overlaps and missing samples. Reject reordered or missing banks, misplaced past-end positions, and shifted sounds across 30 pose requests. A hit means an actor requested a sound. Playback counts are reported independently.

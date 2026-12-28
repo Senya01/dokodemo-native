@@ -600,6 +600,121 @@ def actor_command_summary(tests):
     return groups
 
 
+# DAK section 0x40. Counts by bank are in clip, object, section and key
+# order. Entries after the clip duration still occupy a source position.
+# Mounted clips, other ASC names, unnamed files, types 6/7, past end,
+# sound positions on the last two groups of unmounted files.
+CUE_BANKS = ((195, 12, 3, 301, 3, 2, 21, 9), (197, 11, 2, 308, 3, 0, 8, 0),
+             (194, 10, 2, 348, 3, 0, 20, 0), (189, 12, 2, 350, 4, 0, 23, 0),
+             (221, 9, 1, 417, 7, 2, 13, 0), (15, 7, 1, 25, 0, 0, 6, 0))
+CUE_SOURCE = "67XSU"
+CUE_HITS = ".1RX"
+CUE_PLAN = "6111b1787ddf194a278db7809cf184411dd923c962546974dcaf2b3e87b5ea03"
+
+
+def cue_roles(actor):
+    return ("base", "gait", "tail") if actor < 5 else ("base", "approach")
+
+
+def cue_cells(data, actor, role):
+    bank = CUE_BANKS[actor]
+    width = sum(bank[3:] if role == "plan" else bank[3:6])
+    alphabet = CUE_SOURCE if role == "plan" else CUE_HITS
+    states = []
+    for offset in range(0, width, 16):
+        value = data.get(f"cue_grid_{role}_{actor}_{offset//16}")
+        n = min(16, width-offset)
+        require(type(value) is int and 0 <= value < 1 << (3*n), "Invalid motion sound word")
+        for bit in range(n):
+            index = (value >> (3*bit)) & 7
+            require(index < len(alphabet), "Unknown motion sound state")
+            states.append(alphabet[index])
+    return "".join(states)
+
+
+def cue_plan_line(actor, states):
+    mounted, other, unnamed, *counts = CUE_BANKS[actor]
+    require(tuple(states.count(k) for k in CUE_SOURCE) == tuple(counts) and
+            len(states) == sum(counts) and states.endswith("S"*counts[3]+"U"*counts[4]),
+            "Motion sound population differs from the original bank")
+    return f"Sound plan {actor} mounted={mounted} other={other} unnamed={unnamed} states={states}"
+
+
+def cue_plan_digest(lines):
+    require(hashlib.sha256("\n".join(lines).encode("ascii")).hexdigest() == CUE_PLAN,
+            "Motion sound order differs from the six source banks")
+
+
+def cue_key_counts(plan, hits):
+    """Credit each position to the first exercise reaching it. Keep overlaps."""
+    marks = list(plan)
+    seen = [0]*len(plan)
+    for role, track in hits.items():
+        require(len(track) == len(plan.rstrip("SU")), "Wrong length for actor sound track")
+        for i, state in enumerate(track):
+            require((state == "X") == (plan[i] == "X"), "Sound after the clip ended or missing live key")
+            if state in "1R":
+                if not seen[i]:
+                    marks[i] = role[0].upper()
+                seen[i] += 1 if state == "1" else 2
+    return "".join(marks), sum(n > 1 for n in seen)
+
+
+def cue_summary(tests):
+    names = ("game-motion-source", "game-actor-commands", "game-effect-voices", "game-room-actor")
+    rows = [tests.get(name) for name in names]
+    # Historical records predate the separate per-position evidence.
+    if not any(row and any(k.startswith("cue_grid_") or k in ("cue_runs", "cue_poses")
+                           for k in row["observations"]) for row in rows):
+        return []
+    require(all(rows), "Incomplete motion sound test set")
+    if any(row["state"] != "passed" for row in rows):
+        return []
+    for row, program in zip(rows, ("", "cold-room-actor-tests.exe", "title-transition-tests.exe",
+                                   "cold-room-actor-tests.exe")):
+        require(row["programs"] == ([program] if program else []) and
+                row["scripts"] == ([] if program else ["test_room_motion_source.py"]), "Wrong sound test runner")
+    source, actual, audio, poses = (row["observations"] for row in rows)
+    for row, expected in ((source, True), (actual, False)):
+        keys = {f"cue_grid_{role}_{actor}_{i//16}" for actor, bank in enumerate(CUE_BANKS)
+                for role in (("plan",) if expected else cue_roles(actor))
+                for i in range(0, sum(bank[3:] if expected else bank[3:6]), 16)}
+        require({k for k in row if k.startswith("cue_grid_")} == keys, "Wrong motion sound grid extent")
+    groups, lines = [], []
+    for actor, bank in enumerate(CUE_BANKS):
+        plan = cue_cells(source, actor, "plan")
+        lines.append(cue_plan_line(actor, plan))
+        hits = {role: cue_cells(actual, actor, role) for role in cue_roles(actor)}
+        marks, repeated = cue_key_counts(plan, hits)
+        events = 0
+        for role, track in hits.items():
+            n = actual.get(f"cue_events_{role}_{actor}")
+            require(type(n) is int and n >= track.count("1") + 2*track.count("R") and
+                    (track.count("R") > 0 or n == track.count("1")), "Invalid sound event total")
+            events += n
+        groups.append(dict(source=len(plan), playable=bank[3]+bank[4], late=bank[5], conditional=bank[4],
+                           base=marks.count("B"), gait=marks.count("G"), tail=marks.count("T"),
+                           approach=marks.count("A"), repeated=repeated, events=events,
+                           other=bank[6], unnamed=bank[7], missed=marks.count("6")+marks.count("7")))
+    cue_plan_digest(lines)
+    require(source.get("files") == sum(sum(bank[:3]) for bank in CUE_BANKS) and
+            source.get("clips") == sum(bank[0] for bank in CUE_BANKS) and
+            source.get("dak_commands") == sum(row["playable"] for row in groups) and
+            source.get("dak_past_end") == sum(row["late"] for row in groups), "Motion inventory mismatch")
+    keys = ["cue_runs", "cue_updates", "cue_events", *(f"cue_hash_{i}" for i in range(8))]
+    require(all(type(actual.get(k)) is int and actual[k] == audio.get(k) for k in keys) and
+            all(0 <= actual[k] < 2**32 for k in keys[3:]), "Actor and playback timelines differ")
+    require(actual["cue_runs"] == actual["commands"] + 60 + 20 + 1 and
+            actual["cue_updates"] > sum(actual[f"asc_updates_{i}"] for i in range(6)) and
+            actual["cue_events"] == sum(row["events"] for row in groups) ==
+            audio.get("cue_started", -1) + audio.get("cue_missing", -1), "Incomplete actor sound traversal")
+    require(audio.get("cue_peak", 0) > 1 and audio.get("cue_reused", 0) + audio["cue_peak"] == audio["cue_started"] and
+            0 < audio.get("cue_overlaps", 0) < audio["cue_started"] < audio.get("cue_frames", 0),
+            "Wrong actor playback accounting")
+    require((poses.get("cue_poses"), poses.get("cue_pose_events")) == (30, 38), "Missing first-pass cases")
+    return groups
+
+
 def validate_record(run):
     """Reject malformed, edited or incomplete records before deriving any green cells."""
     require(run["schema"] == 1 and run["platform"] == "Windows x64" and run["configuration"] == "Release"
@@ -629,6 +744,7 @@ def validate_record(run):
     require(programs == run["binaries"].keys(), "Programs do not match test registrations")
     program_summary(run["tests"], run.get("script_coverage"))
     actor_command_summary(run["tests"])
+    cue_summary(run["tests"])
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 

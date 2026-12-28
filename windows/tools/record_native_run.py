@@ -16,6 +16,7 @@ from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION,
+    CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
     TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS
@@ -2869,6 +2870,79 @@ def topic_conditions(output):
                 retry_draws=paths-direct+4, declined_topics=paths-direct+5, returned_contacts=paths+2)
 
 
+def pack_cues(role, actor, states, alphabet):
+    return {f"cue_grid_{role}_{actor}_{offset//16}":
+            sum(alphabet.index(c) << (3*bit) for bit, c in enumerate(states[offset:offset+16]))
+            for offset in range(0, len(states), 16)}
+
+
+def cue_sources(output):
+    lines = [s for s in output.splitlines() if s.startswith("Sound plan")]
+    require(len(lines) == len(CUE_BANKS), "Missing source sound bank")
+    data = {}
+    for actor, line in enumerate(lines):
+        states = line.partition("states=")[2]
+        require(line == cue_plan_line(actor, states), "Wrong motion sound source")
+        data.update(pack_cues("plan", actor, states, CUE_SOURCE))
+    cue_plan_digest(lines)
+    return data
+
+
+def cue_commands(output):
+    lines = [s for s in output.splitlines() if s.startswith("Command cues")]
+    roles = [(actor, role) for actor in range(len(CUE_BANKS)) for role in cue_roles(actor)]
+    require(len(lines) == len(roles), "Missing motion sound exercises")
+    data = {}
+    for line, (actor, role) in zip(lines, roles):
+        count = sum(CUE_BANKS[actor][3:6])
+        m = re.fullmatch(rf"Command cues {role} {actor} events=([1-9]\d*) last=(\d+) off_grid=(\d+) "
+                         rf"blend=(\d+) restarts=(\d+) states=([{CUE_HITS}]{{{count}}})", line)
+        require(m, "Unexpected motion sound exercise or bank")
+        events, last, between, blends, restarts = map(int, m.groups()[:5])
+        states = m[6]
+        require(max(last, between) <= events and states.count("X") == CUE_BANKS[actor][5] and
+                0 < states.count("1") + 2*states.count("R") <= events and
+                (states.count("R") or events == states.count("1")), "Inconsistent sound exercise counts")
+        for key, n in zip(("events", "last", "off_grid", "blend", "restarts"),
+                          (events, last, between, blends, restarts)):
+            data[f"cue_{key}_{role}_{actor}"] = n
+        data.update(pack_cues(role, actor, states, CUE_HITS))
+    return data
+
+
+def cue_stream(output, playback):
+    lines = [s for s in output.splitlines() if s.startswith(("Actor sounds", "Actor playback"))]
+    require(len(lines) == 1+int(playback), "Missing or duplicate actor sound stream")
+    m = re.fullmatch(r"Actor sounds runs=([1-9]\d*) updates=([1-9]\d*) events=([1-9]\d*) sha256=([0-9a-f]{64})", lines[0])
+    require(m, "Invalid actor sound stream")
+    data = dict(cue_runs=int(m[1]), cue_updates=int(m[2]), cue_events=int(m[3]))
+    for i in range(8):
+        data[f"cue_hash_{i}"] = int(m[4][8*i:8*(i+1)], 16)
+    if playback:
+        m = re.fullmatch(r"Actor playback started=(\d+) missing=(\d+) overlaps=(\d+) peak=(\d+) "
+                         r"reused=(\d+) frames=(\d+)", lines[1])
+        require(m, "Invalid actor playback statistics")
+        numbers = tuple(map(int, m.groups()))
+        started, missing, overlaps, peak, reused, frames = numbers
+        require(started+missing == data["cue_events"] and peak > 1 and reused+peak == started and
+                0 < overlaps < started < frames, "Invalid motion playback or slot reuse")
+        for key, n in zip(("started", "missing", "overlaps", "peak", "reused", "frames"), numbers):
+            data["cue_"+key] = n
+    return data
+
+
+def cue_pose_measurements(output):
+    lines = [s for s in output.splitlines() if s.startswith("First-pass")]
+    ordered = []
+    for actor in range(5):
+        for cycle in range(2):
+            for cmd, release, frames in ((37, 18, "13"), (44, 26, "15" if actor == 1 else "10 26"),
+                                         (49, 22, "17" if actor == 3 else "13")):
+                ordered.append(f"First-pass actor {actor} command {cmd} round {cycle} release {release} sounds {frames}")
+    require(lines == ordered+["First-pass poses 30 events 38 wrong 0"], "Missing first-pass sound or wrong tick")
+    return dict(cue_poses=len(ordered), cue_pose_events=38)
+
+
 def command_measurements(output, observed):
     prefix = "Command run " if observed else "Command plan "
     alphabet = ASC_EXECUTION if observed else ASC_ALPHABET
@@ -2970,9 +3044,9 @@ def motion_clip_measurements(output):
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-motion-source":
-        return {**motion_source_measurements(output), **command_measurements(output, False)}
+        return {**motion_source_measurements(output), **command_measurements(output, False), **cue_sources(output)}
     if name == "game-actor-commands":
-        return command_measurements(output, True)
+        return {**command_measurements(output, True), **cue_commands(output), **cue_stream(output, False)}
     if name == "game-motion-effects":
         return {**motion_clip_measurements(output), **motion_sequence_measurements(output)}
     if name == "game-room-actor":
@@ -2981,7 +3055,8 @@ def measurements(name, output):
         done = "Kaeru approach completed in 89 moving updates"
         require(rows == [*corner, done, *corner, "Command 539 stopped at 2600,2300", done],
                 "Missing obstacle detour at the corner or after the following activity")
-        return {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539}
+        return {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539,
+                **cue_pose_measurements(output)}
     if name == "game-topic-conditions":
         return topic_conditions(output)
     if match := re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-midnight-contact", name):
@@ -3701,7 +3776,7 @@ def measurements(name, output):
     if name == "game-audio-frame":
         return audio_frame_measurements(output)
     if name == "game-effect-voices":
-        return effect_measurements(output)
+        return {**effect_measurements(output), **cue_stream(output, True)}
     if name == "game-destination-seasons":
         return solar_measurements(output)
     if name.endswith("-scene-jobs"):
