@@ -2971,3 +2971,7 @@ The January 1 birthday grid shows each companion's two matching visits, the same
 ## Birthdays in the README
 
 The five squares at the end of each companion's row show visits on December 31, the first minute of the birthday, a repeat at noon, the last minute of the birthday on an independent card, and January 2. A regular farewell is the expected outcome on adjacent dates and on the repeat. The two fresh birthday visits include the greeting.
+
+## The school word game
+
+After a return trip to a learned school, each companion first plays with three associated words and then with fifteen in an independent branch. The game announces all three or stops at the eleventh, with a numbered line for every answer. A word learned at home and a word whose association was declined stay out of both lists. A full bag leads to two different responses and leaves the companion at school.

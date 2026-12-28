@@ -1,8 +1,103 @@
+// A school visit can lead to a word game before a souvenir. A full
+// bag keeps the companion at school after the game in all five scripts.
+static void WordGameAtSchool(const gameplay::RoomTalkState& source,const gameplay::ColdRoomActor& current,
+                             const recovered::PackageView& font,unsigned actor,const std::filesystem::path& data) {
+    struct Lines {unsigned open,word,index,close,refusal,farewell;};
+    constexpr Lines scripts[]{
+        {0x12100,0x12129,0x12133,0x12162,0x1235e,0x7d5fa},
+        {0x12b04,0x12b36,0x12b40,0x12b70,0x12d91,0x5beec},
+        {0x126d9,0x12702,0x1270c,0x12756,0x1296a,0x9695},
+        {0x13130,0x13159,0x13163,0x13194,0x133d0,0xa60c},
+        {0x12c3d,0x12c66,0x12c70,0x12cbc,0x12edc,0x95a4},
+    };
+    const auto& lines=scripts[actor];
+    for(unsigned path:{35u,69u}) {
+        auto copy=std::make_unique<gameplay::RoomTalkState>(source);
+        auto& talk=*copy;
+        recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(168,1,"Local association");
+        const auto& words=talk.vocabulary();
+        Check(talk.destination_word()==163 && talk.contact_location().scene==9 && words.HasField(163,10) &&
+              words.HasField(165,10) && !words.HasField(164,10) && !words.HasField(166,10),
+              "Wrong school vocabulary");
+        const auto group=words.FieldInt(163,10);
+        auto body=std::make_unique<gameplay::ColdRoomActor>(current);
+        std::vector<unsigned> candidates{165};
+        for(unsigned i=4; i<=(path==69?17u:5u);++i) {
+            const unsigned row=163+i;
+            capacity_test::Lesson(talk,*body,font,i,row,false,17);
+            Check(words.HasField(row,10) && words.FieldInt(row,10)==group,"Missing new association");
+            candidates.push_back(row);
+        }
+        const auto serial=talk.learned_word_serial();
+        auto bag=std::make_unique<gameplay::RoomInventory>();
+        std::string reason;
+        if(!bag->Load(data,reason)) throw std::runtime_error(reason);
+        Check(bag->AwardGift(0,0,"Toro",2026,1,1)==0,"Expected opening inventory slot");
+        constexpr int limit=gameplay::RoomInventory::slot_count;
+        for(int i=1;i<limit;++i) bag->StoreOutingGift(i,18,0,0x0260101,"Existing","Kept");
+        unsigned returned=0;
+        talk.BindOutingGiftReturn([&](bool handled){if(handled) ++returned;});
+        Check(talk.BeginOutingGift(*bag),"Cannot start the school visit");
+        unsigned last=0;
+        bool drawn=false,refused=false,answered=false;
+        std::vector<unsigned> spoken;
+        for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
+            if(auto bound=talk.random_requested()) {
+                const bool select=!drawn && *bound==100;
+                drawn|=select;
+                talk.SupplyRandom(select?path:0);
+            }
+            Check(!talk.word_entry_requested() && !talk.inventory_requested() &&
+                  !talk.outing_scene_request(),"Unexpected screen during the school word game");
+            unsigned key=0;
+            if(talk.answer_interactive() && !answered) {
+                // Both replies to the full-bag message lead to the same exit.
+                const unsigned index=path==69;
+                Check(talk_sweep::Observe(talk).resume==lines.refusal-6 && talk.answer_options().size()==2 &&
+                      !spoken.empty() && spoken.back()==lines.close,"Missing full-bag answer");
+                key=talk.answer_cursor()==index?0x2000:0x40;
+                answered=key==0x2000;
+            }
+            talk.Step(key,true,true,&font,false,{},actor?&rng:nullptr,true);
+            if(key) talk.Step(0,true,true,&font,false,{},actor?&rng:nullptr,true);
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Word game frontier "+std::to_string(*pc));
+            if(!talk.message_pc() || last==talk.message_pc()) continue;
+            last=talk.message_pc();
+            if(last==lines.refusal) {
+                Check(!refused && !spoken.empty() && spoken.back()==lines.close,"Premature school refusal");
+                refused=true;
+            }
+            if(last!=lines.open && last!=lines.word && last!=lines.index && last!=lines.close) continue;
+            if(last!=lines.index) {
+                const auto row=last==lines.word?candidates.at(spoken.size()/2):163u;
+                const auto spelling=words.FieldText(row,1);
+                Check(!spelling.empty() && talk.text().find(spelling)!=std::string::npos,"Wrong school association");
+            }
+            spoken.push_back(last);
+        }
+        // The script announces at most eleven entries even when more
+        // words share the location's relation group.
+        const unsigned count=path==35?3:11;
+        std::vector<unsigned> expected{lines.open};
+        for(unsigned i=0;i<count;++i) expected.insert(expected.end(),{lines.word,lines.index});
+        expected.push_back(lines.close);
+        Check(drawn && answered && refused && spoken==expected && last==lines.farewell && returned==1 &&
+              talk.finished() && talk.ordinary_source_return() && talk.contact_location().scene==9 &&
+              talk.destination_word()==163 && talk.learned_word_serial()==serial && bag->count()==limit,
+              "Incomplete school word game");
+        std::cout<<"School game actor "<<actor<<" draw "<<path<<" place 163 linked "<<candidates.size()
+                 <<" spoken "<<count<<" labels "<<count<<" scene 9 returns "<<returned<<std::endl;
+    }
+}
+
 // Start the two catalog entries with the normal first-day dictionary.
 // A school or employer can trigger an immediate outing, even when it was
 // not available from the menu at the start of the day.
 template<typename Initialize>
-void CheckPlaceVisits(const recovered::PackageView& font,unsigned species,const Initialize& initialize) {
+void CheckPlaceVisits(const recovered::PackageView& font,unsigned species,const Initialize& initialize,
+                      const std::filesystem::path& data) {
     constexpr unsigned roots[]{0x11b96,0x1258d,0x12169,0x12ba0,0x126dc};
     for(unsigned branch=0;branch<5;++branch) {
         const auto root=roots[species]+(branch?0xa3:0);
@@ -114,6 +209,7 @@ void CheckPlaceVisits(const recovered::PackageView& font,unsigned species,const 
             Check(!term.empty() && offset!=std::string::npos &&
                   question.find(spelling,offset+term.size())!=std::string::npos,
                   "Wrong word or destination in the association prompt");
+            if(!branch) WordGameAtSchool(talk,body,font,species,data);
             const auto before=words.FieldInt(166,4);
             // Ask twice on the school visit and twice after returning from
             // the employer. Both words are eligible on the first request.

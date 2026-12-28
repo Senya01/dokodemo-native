@@ -1482,7 +1482,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckVocabularyCapacity(base,base_actor,font,species);
     });
     if(mode=="home-offers") return verify(Route::places,[&]{
-        CheckPlaceVisits(font,species,tracked);
+        CheckPlaceVisits(font,species,tracked,dir.parent_path());
         CheckHomeOffers(base,base_actor,font,species,seen);
         CheckTripPrompts(base,base_actor,font,species,seen);
     });
