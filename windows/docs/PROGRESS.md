@@ -2571,3 +2571,7 @@ Each procedure gets four independent marks for contacts that finished on the fir
 ## Selection report regressions
 
 The report tests exercise all four exits and reject missing, duplicate and foreign contact traces. A small overlapping example checks that recording the same command under several outcomes adds just one command to the total. The per-procedure marks preserve those different outcomes.
+
+## Following a subject change on the map
+
+In the interactive map, open Topic selection and choose Explore procedures by selection. The controls show all outcomes, first choice, second choice, third choice and backup. A procedure can participate in several outcomes. Its square stays in original script order. Color and command totals cover all groups that reached it. Selecting a square shows which of the four outcomes it participated in.

@@ -271,6 +271,10 @@ dialog #close {display:block}
 .scope-buttons button {font-size:13px;line-height:1.5;padding:4px 10px;background:var(--panel);color:var(--muted)}
 .scope-buttons [aria-pressed=true] {background:var(--ink);color:var(--bg);font-weight:600}
 #procedure-current,#decision-current,#switch-current,#call-current {font-weight:600}
+#selection-tools {border-top:1px solid var(--line);margin:10px 0}
+#selection-tools .count {font-size:12px;margin-left:6px;color:inherit}
+#procedure-grid.by-selection {grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}
+.by-selection .program-field {grid-template-columns:repeat(auto-fill,minmax(11px,1fr));grid-auto-rows:11px}
 #procedure-source {font-size:13px;color:var(--muted);line-height:1.55;margin-top:3px}
 @media (max-width:1070px) {
   #procedure-grid,#decision-grid,#switch-grid,#call-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -405,6 +409,7 @@ dialog #close {display:block}
   </div>
   <p id="topic-info"></p>
   <p class="description" id="topic-controls"></p>
+  <button class="link" id="open-selections" hidden>Explore procedures by selection</button>
 </section>
 <section id="questions" aria-labelledby="qh" hidden>
   <div class="header-line"><h2 id="qh">Ordinary conversations</h2><span id="question-total" class="muted"></span></div>
@@ -447,6 +452,11 @@ dialog #close {display:block}
     <button data-scope="openings" aria-pressed="false" hidden>First day</button>
     <button data-scope="answers" aria-pressed="false" hidden>Answer paths</button>
     <button data-scope="endings" aria-pressed="false" hidden>Endings</button>
+    <button data-scope="selection" aria-pressed="false" hidden>Topic selection</button>
+  </div>
+  <div id="selection-tools" hidden>
+    <div class="scope-buttons" id="selection-scope" role="group" aria-label="How the conversation ended"></div>
+    <p class="description" id="selection-info" aria-live="polite"></p>
   </div>
   <div id="procedure-grid"></div>
   <div class="question-actions">
@@ -1279,19 +1289,29 @@ dialog #close {display:block}
           words:(word&2048)?wordGroups[topicIndex++]||"":"",
           calls:data.calls?.[list.length]||"",
           switches,draws,
+          selection:parseInt(data.selection_paths?.[list.length]||"0",16),
           calendar:(word>>>26)&3,
           reach:hit===size?"all":hit?"some":loaded?"loaded":"outside"});
       }
       sections.push({actor,list});
     }
-    const display=scope=>{
+    const returns=["First choice","Second choice","Third choice","Backup"];
+    const choices=$("#selection-scope");
+    const display=(scope,selection=15)=>{
+      const selecting=scope==="selection";
+      $("#selection-tools").hidden=!selecting;
+      grid.classList.toggle("by-selection",selecting);
+      for(const button of choices.children)
+        button.setAttribute("aria-pressed",Number(button.dataset.selection)===selection);
       for(const button of controls) button.setAttribute("aria-pressed",button.dataset.scope===scope);
       grid.replaceChildren();
       const jumps=[], waiting=[], later=[];
       let nextTrained=0;
       let selected=-1, nextGap=0, shown=0, loaded=0, commands=0, points=0, visits=0;
       for(const {actor,list} of sections) {
-        const cells=list.filter(row=>inScope(row,scope) || (row.source & activity[scope]));
+        const cells=list.filter(row=>selecting?(row.selection & selection):
+          inScope(row,scope) || (row.source & activity[scope]));
+        if(!cells.length) continue;
         const group=el("div",undefined,"program-group");
         const field=el("div",undefined,"program-field");
         const title=el("h3",actor);
@@ -1316,7 +1336,9 @@ dialog #close {display:block}
           const text=actor+" · Procedure "+number(c.ordinal)+" · "+count(c.hit,c.size)+" commands";
           const route=c.calendar?"Calendar · "+situations[c.calendar]:c.topic?"Ordinary topic":"Other procedure";
           const paths=reports.filter((_,k)=>c.source&(1<<k)).join(", ");
-          const source=route+" · "+(c.loaded?"Loaded · "+(paths||"No direct dispatch"):"Outside the conversation runner");
+          const endings=returns.filter((_,k)=>c.selection & (1<<k)).join(", ");
+          const source=route+" · "+(c.loaded?"Loaded · "+(paths||"No direct dispatch"):"Outside the conversation runner")
+            +(endings?" · Contact outcomes · "+endings:"");
           field.setAttribute("aria-valuenow",i+1);
           field.setAttribute("aria-valuetext",text+" · "+source);
           if(!mark) return;
@@ -1338,6 +1360,7 @@ dialog #close {display:block}
         cells.forEach((c,i)=>{
           const node=el("span");
           node.dataset.reach=c.reach;
+          if(c.selection) node.dataset.selection=c.selection;
           node.dataset.index=i;
           node.setAttribute("aria-hidden","true");
           c.node=node;
@@ -1370,7 +1393,14 @@ dialog #close {display:block}
       trained.onclick=()=>{ if(later.length) jumps[later[nextTrained++%later.length]].select(); };
       if(scope==="calendar") $("#procedure-notes").textContent+=" "+number(later.length)
         +" returned only after lessons and a card interview.";
-      if(activity[scope]) $("#procedure-notes").textContent+=" This filter selects procedures. Command counts include every group that reached them.";
+      if(selecting) {
+        const test=run.tests["game-topic-conditions"].observations;
+        const counts=[test.direct,test.second_choices,test.third_choices,test.backup_returns];
+        const n=counts.reduce((sum,k,i)=>sum+((selection & (1<<i))?k:0),0);
+        $("#selection-info").textContent=number(n)+(n===1?" contact":" contacts")+" · "+number(shown)
+          +" distinct procedures. Each group includes the whole conversation, including earlier declined subjects. A procedure can appear in more than one group.";
+      }
+      if(selecting || activity[scope]) $("#procedure-notes").textContent+=" Command counts include every group that reached the selected procedures.";
       gap.hidden=!waiting.length;
       gap.onclick=()=>{
         const jump=jumps[waiting[nextGap++%waiting.length]];
@@ -1384,6 +1414,25 @@ dialog #close {display:block}
       const {scope}=button.dataset;
       if(activity[scope]) button.hidden=!sections.every(s=>s.list.some(row=>row.source & activity[scope]));
       button.onclick=()=>display(scope);
+    }
+    const observed=sections.flatMap(s=>s.list).filter(c=>c.selection);
+    if(observed.length) {
+      $("#scope-buttons [data-scope=selection]").hidden=false;
+      const link=$("#open-selections");
+      link.hidden=false;
+      link.onclick=()=>{
+        display("selection");
+        choices.firstElementChild.focus({preventScroll:true});
+        $("#procedures").scrollIntoView({block:"start"});
+      };
+      for(const [k,name] of ["All outcomes",...returns].entries()) {
+        const flag=k?1<<(k-1):15;
+        const button=el("button",name);
+        button.dataset.selection=flag;
+        button.append(el("span",number(observed.filter(c=>c.selection & flag).length),"count"));
+        button.onclick=()=>display("selection",flag);
+        choices.append(button);
+      }
     }
     siteMap(sections,"decision");
     siteMap(sections,"switch");
