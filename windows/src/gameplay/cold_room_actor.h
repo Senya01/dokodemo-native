@@ -75,7 +75,7 @@ class ColdRoomActor {
     RoomPoseBlend blend_{};
     unsigned blend_ticks_ = 0, blend_elapsed_ = 0, species_ = 0, invite_motion_ = 0, anchor_ = 0;
     bool clip_started_ = false, first_sample_ = false, repeated_clip_ = false;
-    std::vector<std::vector<std::pair<unsigned, uint32_t>>> sound_keys_;
+    std::vector<std::vector<RoomMotionSoundKey>> sound_keys_;
     std::vector<std::vector<RoomMotionEffectKey>> effect_keys_;
     std::vector<RoomSound> sounds_;
     std::vector<RoomMotionEffectSpawn> effect_spawns_;

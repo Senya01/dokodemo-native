@@ -28,6 +28,12 @@ def minimal_logs():
     )
 
 
+def altered_cue_hash(log):
+    """Change one hex digit of the actual timeline, even after a new capture."""
+    digest, = re.findall(r"^.* cue timeline .* sha256 ([a-f0-9]{64})$", log, re.MULTILINE)
+    return digest, ("1" if digest[0] == "0" else "0") + digest[1:]
+
+
 class JournalTests(unittest.TestCase):
     def test_stay_releases_all_but_the_current_and_previous_visit(self):
         from stay_installations import stay_installations
@@ -2502,7 +2508,7 @@ Motion absent 4 audible 1 bgm_queues 1"""
         name = "game-effect-voices"
         log = """Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1
 Effect motion 4/5 banks 5 volume 80 ticks 2560 1920 1280 1600 1920
-Effect cue timeline 1860 past_end 4 sha256 a72e45cc8039e451606f0c99e34e8c90d3004229c58c95d883bfbea7e140be03
+Effect cue timeline 1860 past_end 4 sha256 4f4acef2fb3f3ff2b3df79addc561969b74803ad226b8cb8eccfdc5c35072009
 Effect DAK commands 1860 keys 204 dry_variants 552 absent 4 scaled 2760 stereo 25113340
 Effect bank 0 dry 57 samples 766444 absent 1
 Effect bank 1 dry 44 samples 595224 absent 1
@@ -2550,7 +2556,7 @@ Actor playback started=4 missing=1 overlaps=2 peak=3 reused=1 frames=1000"""
                               ("stereo 283", "stereo 282"), ("3716288", "3716287"), ("gain 93", "gain 92"),
                               ("commands 1860", "commands 1769"), ("dry_variants 552", "dry_variants 535"),
                               ("scaled 2760", "scaled 2759"), ("25113340", "25113339"),
-                              ("sha256 a72e", "sha256 a72d"), ("past_end 4", "past_end 3"),
+                              altered_cue_hash(log), ("past_end 4", "past_end 3"),
                               ("volume 80", "volume 100"), ("1280 1600", "1600 1280"),
                               ("completed 5", "completed 4"), ("159880", "159879"),
                               ("extra 65", "extra 69"), ("zero_gain 27", "zero_gain 26"),
@@ -2657,14 +2663,14 @@ Motion bank 2 commands 89,90,263,264 isolated 1062,1063,1263
 Motion bank 3 commands 89,90,263,264 isolated 1062,1063,1263
 Motion bank 4 commands 89,90,263,264,902,903,1023,1024 isolated 1062,1063,1203,1205,1263
 Motion bank 5 commands 255,257,258 isolated 1264,1266,1267
-Motion cue timeline 1860 past_end 4 sha256 a72e45cc8039e451606f0c99e34e8c90d3004229c58c95d883bfbea7e140be03
+Motion cue timeline 1860 past_end 4 sha256 4f4acef2fb3f3ff2b3df79addc561969b74803ad226b8cb8eccfdc5c35072009
 Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=25 textures=119"""
         from record_native_run import motion_source_measurements as read
         result = read(log)
         self.assertEqual((result["direct"], result["effects"], result["keys"]), (35, 24, 25))
         for before, after in (("bank 0", "bank 1"), ("255,257,258", "255,258,257"), ("1203", "1202"),
                               ("89,90", "89,1062"), ("bank 5", "bank 4"), ("25 textures", "24 textures"),
-                              ("textures=119", "textures=118"), ("sha256 a72e", "sha256 a72f"),
+                              ("textures=119", "textures=118"), altered_cue_hash(log),
                               ("past_end 4", "past_end 5"), (log, log+"\n"+log)):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 read(log.replace(before, after, 1))

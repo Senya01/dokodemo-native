@@ -48,7 +48,7 @@ struct ActorSoundRun {
 // change the clip, or even request the same clip again, after sampling it.
 // Only the cursor at entry identifies the sounds due on this update.
 class ActorCueTest {
-    struct Key { unsigned tick, word, index; };
+    struct Key { unsigned tick, word, index; int node; };
     struct Clip { unsigned length; std::vector<Key> keys; };
     ActorSoundRun& run_;
     unsigned model_;
@@ -133,8 +133,8 @@ class ActorCueTest {
             throw std::runtime_error(error);
         for (unsigned i=0;mesh.Duration(i);++i) {
             Clip clip{mesh.Duration(i),{}};
-            for (auto [at,word]:mesh.SoundKeys(i)) {
-                clip.keys.push_back({at,word,unsigned(hits_.size())});
+            for (auto [at,word,node]:mesh.SoundKeys(i)) {
+                clip.keys.push_back({at,word,unsigned(hits_.size()),node});
                 hits_+=at>clip.length?'X':'.';
             }
             clips_.push_back(std::move(clip));

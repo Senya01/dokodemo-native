@@ -2463,3 +2463,7 @@ The README uses every original record number as a position in the actor grid. To
 ## Seated expressions in all three postures
 
 A seated reaction can move the face and arms while retaining the leg pose. B800 resolves logical motions 13 and 14 to idle before choosing the mood variant. Modes 3, 4 and 5 keep their own lower-body track at B9B8, B9E4 and B9F0. The actor test checks the two tracks during requests 261, 722 and 509 on each resident. It also checks both selectors at all six moods and eight posture values on the five residents and the guest. The effect fixture reads the same selectors, including the empty headers before Kuro's motions.
+
+## The joint behind each sound
+
+The DAK reader keeps the destination joint with each sound key. The source test and the silent player independently include it in their ordered digest together with bank, clip, duration, trigger time and sound word. This distinguishes a footstep from a cue on the face even when both use the same note. The check covers 1,860 keys within the duration and four after the end.

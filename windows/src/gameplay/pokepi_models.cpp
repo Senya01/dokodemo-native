@@ -1118,8 +1118,8 @@ void RoomObjectMotions::Advance(const RoomMesh& background) {
         motion.time=motion.clip==12 ? (motion.time+160)%duration : std::min(motion.time+160,duration);
     }
 }
-std::vector<std::pair<unsigned,uint32_t>> RoomMesh::SoundKeys(unsigned clip) const {
-    std::vector<std::pair<unsigned,uint32_t>> keys;
+std::vector<RoomMotionSoundKey> RoomMesh::SoundKeys(unsigned clip) const {
+    std::vector<RoomMotionSoundKey> keys;
     for (const auto &object : data_->mesh.clips.at(clip).tracks.objects) {
         for (const auto &track : object.sections) {
             if (track.type != 0x40 || track.components != 2)
@@ -1127,7 +1127,7 @@ std::vector<std::pair<unsigned,uint32_t>> RoomMesh::SoundKeys(unsigned clip) con
             for (size_t i = 0; i + 1 < track.keyWords.size(); i += 2) {
                 const auto word = track.keyWords[i + 1];
                 if ((word >> 24) == 6 || (word >> 24) == 7)
-                    keys.emplace_back(track.keyWords[i], word);
+                    keys.push_back({track.keyWords[i],word,object.targetNodeIndex});
             }
         }
     }

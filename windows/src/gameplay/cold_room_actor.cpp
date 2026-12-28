@@ -122,8 +122,8 @@ void ColdRoomActor::RepeatMotionSounds() {
     // At B624 the same-motion path seeks to 160. The callback at 899E0
     // sees the old pass counter. B63C marks the repeated pass afterwards.
     if (!repeated_clip_ && time_ >= mesh_.Duration(clip_)) {
-        for (const auto& [at,word] : sound_keys_.at(clip_))
-            if (at == 160 && word >> 24 == 7) QueueMotionSound(word);
+        for (const auto& cue : sound_keys_.at(clip_))
+            if (cue.tick == 160 && cue.word >> 24 == 7) QueueMotionSound(cue.word);
     }
     repeated_clip_ = true;
 }
@@ -500,12 +500,12 @@ bool ColdRoomActor::Advance(std::optional<uint32_t> calendar_minute) {
                     position[axis]=root[12+axis]+root[axis]*local[0]+root[axis+4]*local[1]+root[axis+8]*local[2];
                 effect_spawns_.push_back({resource,position});
             }
-            for (const auto &[at, word] : sound_keys_.at(clip_)) {
+            for (const auto& cue : sound_keys_.at(clip_)) {
                 // 8850 dispatches both types through 889C. Only type 7
                 // consults the active motion's pass counter at 8974.
-                if (word >> 24 == 7 && repeated_clip_) continue;
-                if ((at > previous || first_sample_) && at <= time_)
-                    QueueMotionSound(word);
+                if (cue.word >> 24 == 7 && repeated_clip_) continue;
+                if ((cue.tick > previous || first_sample_) && cue.tick <= time_)
+                    QueueMotionSound(cue.word);
             }
             first_sample_ = false;
         }

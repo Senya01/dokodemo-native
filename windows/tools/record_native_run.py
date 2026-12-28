@@ -1537,7 +1537,7 @@ def audio_frame_measurements(output):
 
 # Read once from the source motions and once through the native mesh.
 MOTION_CUES = ("cue timeline 1860 past_end 4 sha256 "
-               "a72e45cc8039e451606f0c99e34e8c90d3004229c58c95d883bfbea7e140be03")
+               "4f4acef2fb3f3ff2b3df79addc561969b74803ad226b8cb8eccfdc5c35072009")
 
 
 def effect_measurements(output):

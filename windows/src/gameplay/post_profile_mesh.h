@@ -55,6 +55,12 @@ struct RoomActorRegion {
     std::array<float,2> target;
 };
 
+struct RoomMotionSoundKey {
+    unsigned tick;
+    std::uint32_t word;
+    int node;
+};
+
 struct RoomMotionEffectKey {
     unsigned tick;
     int node;
@@ -79,7 +85,7 @@ class RoomMesh {
                                                const std::array<float,2>& to) const;
     RoomLighting Lighting(unsigned clip, uint32_t time) const { return Lighting({{clip, time}}); }
     RoomLighting Lighting(const std::vector<std::pair<unsigned, uint32_t>>& active_clips) const;
-    std::vector<std::pair<unsigned,uint32_t>> SoundKeys(unsigned clip) const;
+    std::vector<RoomMotionSoundKey> SoundKeys(unsigned clip) const;
     std::vector<RoomMotionEffectKey> EffectKeys(unsigned clip) const;
     uint32_t Duration(unsigned clip) const;
     bool Draw(const std::vector<std::pair<unsigned, uint32_t>> &active_clips,

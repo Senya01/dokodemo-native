@@ -121,9 +121,9 @@ def cue_order(tracks, labels, clips, actor, timeline):
     require(len(mounted) + len(outside) + len(unnamed) == len(tracks), "Ambiguous motion bank")
     states = []
     for slot, name in enumerate(mounted + outside + unnamed):
-        for duration, tick, word in tracks[name]:
+        for duration, tick, word, node in tracks[name]:
             if slot < len(mounted):
-                timeline["hash"].update(struct.pack("<5I", actor, slot, duration, tick, word))
+                timeline["hash"].update(struct.pack("<6I", actor, slot, duration, tick, word, node))
                 timeline["past_end" if tick > duration else "commands"] += 1
                 states.append("X" if tick > duration else str(word >> 24))
             else:
@@ -158,7 +158,7 @@ def check_actor(root, main, isolated, actor, species, timeline):
                 if section["type"] == 0x40:
                     for tick, word in section["key_words"]:
                         require(word >> 24 in (6, 7), "Unknown motion sound type")
-                        sounds.append((motion["duration_word"], tick, word))
+                        sounds.append((motion["duration_word"], tick, word, obj["target_node_index"]))
                 if section["type"] == 0x41:
                     for tick, control, _ in section["key_words"]:
                         require(control >> 24 == 128 and (control & 255) in DESCRIPTORS,

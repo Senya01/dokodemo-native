@@ -59,8 +59,9 @@ struct TitleEffectTests {
                               ("actor-" + std::to_string(bank) + ".bin");
             if (!mesh.Load(path,error)) throw std::runtime_error(error);
             for (unsigned i = 0; mesh.Duration(i); ++i) {
-                for (const auto& [at,word] : mesh.SoundKeys(i)) {
-                    const std::uint32_t fields[]{bank,i,mesh.Duration(i),at,word};
+                for (const auto& [at,word,node] : mesh.SoundKeys(i)) {
+                    check(node>=0, "Motion sound has no actor joint");
+                    const std::uint32_t fields[]{bank,i,mesh.Duration(i),at,word,unsigned(node)};
                     timeline.update(reinterpret_cast<const std::uint8_t*>(fields),sizeof(fields));
                     if (at > mesh.Duration(i)) {
                         ++past_end;
