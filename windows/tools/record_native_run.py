@@ -752,7 +752,7 @@ def gift_measurements(name, output):
         (11, "67d04", "137f4", (7, 11), 102, (109, 108)),
     )[actor]
     who = actors[actor].title()
-    prefixes = ("Room effects ", "Gift draw ", "Input outing count ", "Away scene ",
+    prefixes = ("Room effects ", "Gift draw ", "Repeated place gift draw ", "Input outing count ", "Away scene ",
                 "Learned ", "Contact 3 topic ", "After answer ", "Opened slot ",
                 "DOKODEMO_NULL_PCM", "Audio delivery ", "Roof ", "Trip ", "After reward ", "Bag ",
                 "Restored gift ", "Souvenir actor ", "Curtain actor ", "Trip inventory ") + tuple(a.title()+" outing gift " for a in actors)
@@ -788,6 +788,13 @@ def gift_measurements(name, output):
         for value in services.split(","):
             key = "gift_game_" + value
             dispatch[key] = dispatch.get(key, 0) + 1
+    if actor == 0:
+        extra = take("Repeated place gift draw 0 answer 2 editors 1 choices 2 linked 0 returns 1 "
+                     "item 117 services (6,12,21,22,23,27,36,37,41,44,45,73)")[1]
+        for value in extra.split(","):
+            key = "gift_game_" + value
+            dispatch[key] = dispatch.get(key, 0) + 1
+        dispatch["repeated_place"] = 1
     # The script test requests the first eligible item. In the actual room,
     # selecting sign text consumes draws before the school gift is selected.
     eligible = ((50, 52, 53, 57, 58, 60), (49, 51, 54, 55, 59, 61)) if actor == 2 else ((unit[0],), (unit[1],))
@@ -853,7 +860,7 @@ def gift_measurements(name, output):
                 trips += 1
     take(f"{who} outing gift completed both answers, two cold inventory visits and one declined lesson")
     require(next(lines, None) is None, "Duplicate outing observations")
-    return {**dispatch, "script_cases": len(cases), "linked_paths": sum(bool(c[4]) for c in cases),
+    return {**dispatch, "script_cases": len(cases) + int(actor == 0), "linked_paths": sum(bool(c[4]) for c in cases),
             "cancelled_lessons": 1, "deliveries": 2, "visitor_commands": 18, "speaker_panels": 12,
             "two_note_frames": 50416, "second_note_tail": 1192, "delivery_events": 2,
             "delivery_renders": 10, "muted_renders": 2, "channel_reuses": 8, "cold_visits": 2,

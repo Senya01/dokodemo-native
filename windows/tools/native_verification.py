@@ -683,7 +683,8 @@ def program_summary(tests, maps):
                             and obs["direct"] + obs["retries"] + obs["declined"] == obs["paths"],
                             f"Incomplete conversation replies for {actor}")
                 if profile == 41:
-                    require(obs.get("script_cases") == (10 if name == "toro" else 6)
+                    cases = (11 if "repeated_place" in obs else 10) if name == "toro" else 6
+                    require(obs.get("script_cases") == cases
                             and obs.get("deliveries") == obs.get("cold_visits") == 2,
                             f"Incomplete outing gift checks for {actor}")
                 if profile == 42:
@@ -1011,6 +1012,22 @@ def trait_expiry(tests, *, current=True):
     return counts
 
 
+def repeated_destination(tests, *, current=True):
+    """Keep the original ten trials readable. A current run includes the repeated name."""
+    row = tests.get("game-toro-outing-gifts", {})
+    if row.get("state") != "passed":
+        return False
+    obs = row["observations"]
+    if not current and "repeated_place" not in obs and "gift_game_21" not in obs:
+        require(obs.get("script_cases") == 10, "Invalid historical gift trial count")
+        return False
+    required = {"script_cases": 11, "repeated_place": 1, "gift_game_21": 1,
+                "gift_game_22": 11, "gift_game_36": 10, "gift_game_37": 9}
+    require(all(type(obs.get(k)) is int and obs[k] == n for k, n in required.items()),
+            "Invalid repeated-place trial or gift dispatch counts")
+    return True
+
+
 def town_lessons(tests, *, current=True):
     """Check all the town replies and Kaeru's subsequent creature question."""
     from native_code_inventory import ACTORS
@@ -1161,6 +1178,7 @@ def validate_record(run):
     kaeru_childhood(run["tests"], current=False)
     sender_lessons(run["tests"], current=False)
     town_lessons(run["tests"], current=False)
+    repeated_destination(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -1194,6 +1212,7 @@ def verification(root, features, plan, run=None, local=None):
         kaeru_childhood(results)
         sender_lessons(results)
         town_lessons(results)
+        repeated_destination(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)

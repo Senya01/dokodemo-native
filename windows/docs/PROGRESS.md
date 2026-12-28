@@ -2887,3 +2887,7 @@ The test log checks each destination, the previously selected word and the scene
 ## The same place twice
 
 Respond to Toro with the same spelling and reading as the active location. Both names appear in one message. The script recognizes the duplicate without creating a row or linking the word to itself. The visitor still delivers the second souvenir and the room returns home.
+
+## One more gift trial and its services
+
+The first ten trials remain separate. The additional case contains the original name check, the second souvenir, one editor and a single return. The reader checks the actual service list, including GAME21, and refuses swapped gifts and duplicate lines.
