@@ -2499,3 +2499,7 @@ Two Toro, five Robo and four Usagi conversations have a third word check that ea
 ## Empty requests in the second player profile
 
 The profile's row 600 changes the direction of Toro's verb question and the name filter in Robo's comparison. Other tests already exercised the replies with matching lessons for both profiles. Here a newly entered room with the second profile has neither word. Each topic must allow an immediate refusal or a cancelled editor and return with the first free row still available.
+
+## The second visit to Toro's question about a person
+
+Toro's first visit to rank 970 stores an answer in two independent flags at bit 86. For each of the two answers the ordinary selector consumes 100 intervening draws. On the next eligible visit it offers the name editor if there is no suitable word. A refusal and a cancelled edit must both return without adding a name. The test looks up the current rank on a copy of the pool, then checks the selector consumed it on the live conversation.

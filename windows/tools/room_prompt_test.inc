@@ -29,7 +29,7 @@ std::vector<unsigned> PromptReturns(const gameplay::RoomScriptVisits& trace,
 }
 
 void CheckUnfinishedWord(const ReturnedVisit& before,const recovered::PackageView& font,unsigned actor,
-                         unsigned rank,unsigned known,ObservedProgram& seen) {
+                         unsigned rank,unsigned known,ObservedProgram& seen,unsigned previous=0) {
     auto pool=before.talk.fallback_list();
     const auto count=pool.CandidateCount();
     const auto topic=pool.Consume(rank);
@@ -62,7 +62,7 @@ void CheckUnfinishedWord(const ReturnedVisit& before,const recovered::PackageVie
         Check(free.ReserveWord()==int(next),"The next lesson would skip the cancelled row");
         const auto sites=PromptReturns(*trace,actor,known);
         RecordProgram(seen,*trace);
-        std::cout<<"room_prompt "<<actor<<' '<<rank<<' '<<topic<<' '<<known<<' '<<decline;
+        std::cout<<"room_prompt "<<actor<<' '<<rank<<' '<<topic<<' '<<known<<' '<<decline<<' '<<previous;
         for(auto site:sites)std::cout<<' '<<site;
         std::cout<<'\n';
     }
@@ -190,5 +190,35 @@ void CheckThirdWord(const gameplay::RoomTalkState& base,const gameplay::ColdRoom
         capacity_test::Lesson(state->talk,state->body,font,1,164,false,item.second.front()+1,&item.second);
         if(item.policy) RepeatForTraits(state->talk,state->body,font,species,2,1,*item.policy,"Prompt traits");
         CheckUnfinishedWord(*state,font,species,item.rank,2,seen);
+    }
+}
+
+// Toro's first visit only records a yes or no. The missing-person
+// editor belongs to the later visit, after 100 other roster draws.
+void CheckLaterPerson(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                      const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x1eeda;
+    const auto flag=[](const gameplay::RoomTalkState& talk,unsigned bank) {
+        return bool(talk.ContactHistoryTables().at(bank).children.at(0).children.at(86/28).word&(1u<<(86%28)));
+    };
+    Check(!flag(base,1) && PlaceRank(base,topic)==970,"Expected the first question about a person");
+    for(unsigned reply:{0u,1u}) {
+        auto state=std::make_unique<ReturnedVisit>();
+        auto talk=base;
+        const auto trace=talk_sweep::Track(talk,true);
+        Counts totals;
+        Paths path{Draws::zero,false,false};
+        RunPath(std::move(talk),actor,font,0,base.fallback_list().CandidateCount(),970,topic,
+                path,{reply},totals,nullptr,state.get());
+        Check(totals.direct==1 && totals.accepted==1 && flag(state->talk,1) &&
+              flag(state->talk,2)==!reply && !state->talk.learned_word_serial(),
+              "The first answer did not set the two independent flags");
+        RecordProgram(seen,*trace);
+        unsigned draws=0;
+        const auto between=WaitForRepeat(state,font,0,topic,draws);
+        Check(draws==100 && between.direct+between.retried==between.runs &&
+              flag(state->talk,1) && flag(state->talk,2)==!reply,
+              "The answer changed during the exclusion interval");
+        CheckUnfinishedWord(*state,font,0,PlaceRank(state->talk,topic),0,seen,reply+1);
     }
 }
