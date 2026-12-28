@@ -3139,3 +3139,7 @@ Each script rank gets one bit in exactly one of three groups. The controlled con
 ## Exploring partner decisions
 
 Open Card topics to see a panel for each resident. Each digit on a tile identifies the selected answer in order. A dash marks a path without a question. The arrow keys follow the current grid width, and Home and End reach the first and last path for the resident. These local conversations are counted separately from physical device checks.
+
+## The post-interview route grid
+
+The README separates the 301 partner conversation paths from the card exchange itself. Each resident’s block uses the callback order. A statement takes one square, a single question takes two and a second question takes four. This measures the recorded interview and control stream. Hardware checks and general decision coverage keep their own denominators.
