@@ -3175,3 +3175,7 @@ Each resident’s block uses destination order and the menu order within an invi
 ## Changing the word after Back
 
 Each category that permits travel now gets a second path. The player chooses Back, replaces the draft and selects the same category on the reopened menu. The resident visits the same place with the second word, returns and keeps a single entry. The test checks the labels in order against the original script pool and confirms that the first draft never occupied a slot. The 142 separate cancellations continue to leave that slot free.
+
+## The second word on the map
+
+Show the second word after Back switches the same invitation rows between direct travel and a new editor followed by travel. The selected square stays in place. The number of replies and the description change for a replacement. A blue arrow always represents the one cancellation path for that menu.
