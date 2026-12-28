@@ -2963,3 +2963,7 @@ Each companion receives a card with a January 1 birthday. In separate scenarios 
 ## Guest birthday records
 
 The guest test reader checks the five visits in each companion's trace. Ten birthday visits produce 62 greeting lines across the five companions. Ten visits on adjacent dates and five repeat visits produce zero birthday greetings. A missing record, a duplicate greeting or the wrong companion's line count invalidates the report.
+
+## The guest calendar on the map
+
+The January 1 birthday grid shows each companion's two matching visits, the same-day repeat, and the two adjacent dates. Each column represents one check in a local guest test. Use Tab to move between the conversation and birthday grids. The arrow keys move within a grid. The selected tile shows the guest card outcome and links to the registered test and its source.
