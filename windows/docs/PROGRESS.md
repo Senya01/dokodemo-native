@@ -2867,3 +2867,7 @@ All five profiles check the slot without a letter and each of the five senders. 
 ## The player's town
 
 All five companions ask for a town, accept the edited name and use it in the first reply. Usagi and Kaeru each have two possible replies. All seven paths check the place classification, the residence flag and the return from the script.
+
+## The town in Kaeru's creature question
+
+After each of the two answers to the calendar prompt, declining to name a creature makes Kaeru refer to the current town. A fresh profile skips the two location lines. The two paths rejoin at the same closing line.

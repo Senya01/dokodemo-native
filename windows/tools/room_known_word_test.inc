@@ -352,6 +352,24 @@ void KaeruStory(const std::filesystem::path& dir,const gameplay::RoomTalkState& 
     std::cout<<"Kaeru childhood named "<<named<<" fallback "<<fallback<<" restored 3 removed 3\n";
 }
 
+// In the ordinary creature conversation, declining to name a creature
+// can refer to the player's town. Use the actual second answer with and
+// without the earlier calendar lesson. Its lookup is not the editor filter.
+void KaeruResident(const gameplay::RoomTalkState& room,const gameplay::ColdRoomActor& body,
+                   const recovered::PackageView& font,bool known,ObservedProgram& seen) {
+    TopicProbe reply;
+    CheckProfileTopic(room,body,font,4,98,0x48baa,{1},reply,{},seen);
+    Check(reply.messages.count(0x48dbc) && reply.messages.count(0x48e3d) &&
+          reply.messages.count(0x48df0)==unsigned(known) && reply.messages.count(0x48e11)==unsigned(known) &&
+          !reply.messages.count(0x48c43),"The creature question ignored the residence");
+    if(known) {
+        const auto& terms=reply.operands.at(0x48df0);
+        Check(terms.size()==1 && terms.front().row==163 && terms.front().field==1 &&
+              terms.front().local==6,"The creature reply used a different place");
+        reply.Expect(0x48df0,std::string(room.vocabulary().FieldText(163,1)));
+    }
+}
+
 // The calendar asks where the player lives. Its entry supplies both the
 // place class and the residence flag. A free place lesson alone cannot
 // substitute for the answer to this question.
@@ -398,6 +416,11 @@ void Residence(const gameplay::RoomTalkState& original,const gameplay::ColdRoomA
               "The residence reply lost the town or took the wrong answer");
         visit.Expect(route.first,name);
         RecordProgram(seen,*trace);
+        if(species==4) KaeruResident(after->talk,after->body,font,true,seen);
+    }
+    if(species==4) {
+        KaeruResident(original,actor,font,false,seen);
+        std::cout<<"Kaeru creature residence 2 unregistered 1 mentions 2\n";
     }
     std::cout<<"Residence actor "<<species<<" town 163 class 64 detail 288 answers "<<variants<<'\n';
 }
