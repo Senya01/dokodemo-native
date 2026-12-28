@@ -15,12 +15,21 @@ from test_slot_recovery import FILES, SLOT, require, snapshot
 ACTORS = ("toro", "robo", "usagi", "inu", "kaeru")
 
 
-def run_letter(test, media, source, index, live, report=None):
+def run_letter(test, media, source, index, live, report=None, *, trial=None, traces=None):
     """Run one controlled sender/recipient event against a private copy of a slot."""
+    require(os.name == "nt" and os.environ.get("DOKODEMO_TEST_AUDIO") == "null",
+            "A silent Windows launch is required for letter tests")
+    require((trial is None) == (traces is None), "A measured letter needs an explicit owner and choice")
     name = ACTORS[index]
     mode = "live" if live else "cold"
     operation = "--return-letter-live" if live else "--return-letter-slot"
     answer = (index + int(live)) % 2
+    extra = []
+    if trial is not None:
+        sender, answer = trial
+        require(0 <= sender < len(ACTORS) and answer in (0, 1) and not report,
+                "Invalid return-letter case")
+        extra = [str(sender)]
     expected = snapshot(source)
     require(expected.keys() == set(FILES), "The letter source slot is incomplete")
     with TemporaryDirectory(prefix=f"letter-{name}-", dir=media.parent) as directory:
@@ -28,14 +37,24 @@ def run_letter(test, media, source, index, live, report=None):
         shutil.copytree(media / "assets", install / "assets", copy_function=os.link)
         donor = install / "input" / SLOT
         shutil.copytree(source, donor)
-        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-        result = subprocess.run([test, install, operation, donor, str(answer)], timeout=900,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=flags)
+        result = subprocess.run([test, install, operation, donor, str(answer), *extra], timeout=900,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                creationflags=subprocess.CREATE_NO_WINDOW)
+        lines = result.stdout.splitlines(keepends=True)
+        raw = [line.rstrip(b"\r\n") for line in lines if line.startswith(b"room_trace ")]
+        output = b"".join(line for line in lines if not line.startswith(b"room_trace "))
         if report:
-            (report / f"{name}-{mode}.log").write_bytes(result.stdout)
+            (report / f"{name}-{mode}.log").write_bytes(output)
         else:
-            sys.stdout.buffer.write(result.stdout)
+            sys.stdout.buffer.write(output)
             sys.stdout.buffer.flush()
+        if trial is not None:
+            prefix = f"Letter route reader {index} sender {sender} mode {mode} choice {answer+1} ".encode()
+            require(len(raw) == 1 and raw[0].startswith(f"room_trace {index} 61 ".encode()) and
+                    output.count(prefix) == 1, "Missing letter script or wrong reader, sender or choice")
+            traces.extend(raw)
+        else:
+            require(not raw, "Unexpected return-letter trace")
         require(snapshot(donor) == snapshot(source) == expected, "Letter test changed its input")
         prefix = f"Letter actor {index} {mode} choice {answer+1} descriptor ".encode()
         passed = (result.returncode == 0 and result.stdout.count(prefix) == 1 and

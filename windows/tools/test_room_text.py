@@ -201,10 +201,10 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     if catalog:
         expected = (22, 23, 24)
     if route is not None:
-        if revisit or catalog or conditions or not (25 <= route <= 45 or 56 <= route <= 60):
+        if revisit or catalog or conditions or not (25 <= route <= 45 or 56 <= route <= 61):
             raise ValueError("Invalid route program trace")
         # First visit, repeat visits and answers run in fresh processes.
-        expected = (route,) * {44: 19, 45: 6}.get(route, 1)
+        expected = (route,) * {44: 19, 45: 6, 61: 20}.get(route, 1)
     if len(traces) != len(expected):
         raise ValueError("Missing or repeated program trace")
     instructions = [r for r in code if r["opcode"] >= 0]

@@ -204,9 +204,16 @@ def main():
         if args.night or args.wake:
             return night(test, package, temp, start, args.actor, args.wake)
         if args.letters:
-            for in_room in (False, True):
-                require(run_letter(test, package, start / "savedata" / SLOT, args.actor, in_room),
-                        "The saved letter did not return to activity")
+            from test_room_text import original_questions, trace_masks
+            traces = []
+            for sender in range(5):
+                for in_room in (False, True):
+                    for choice in (0, 1):
+                        require(run_letter(test, package, start / "savedata" / SLOT, args.actor, in_room,
+                                           trial=(sender, choice), traces=traces),
+                                "The saved letter did not return to activity")
+            _, code = original_questions(package / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP", args.actor)
+            print(trace_masks(args.actor, code, traces, route=61))
             return
         if args.invitations:
             return invitations(test, package, temp, start, args.actor)

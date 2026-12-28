@@ -592,7 +592,7 @@ int CheckExtendedReturn(const std::filesystem::path& install,ending_program::Vis
 }
 
 int CheckReturnLetter(const std::filesystem::path& install, const std::filesystem::path& donor,
-                      unsigned answer, bool live) {
+                      unsigned answer, bool live, std::optional<unsigned> source) {
     using namespace dokodemo::gameplay;
     Require(answer<2,"Invalid return-letter answer");
     const auto slot=install/"savedata"/"UCJS10002000";
@@ -601,7 +601,8 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
     auto input=DecodeRetailUtilityRequest(original,RetailSaveProfile{});
     const auto reader=input.profile.ReadProfile();
     auto sender=reader;
-    sender.actor=reader.actor==3 && live ? 1u : (reader.actor+(live?3u:2u))%5;
+    sender.actor=source.value_or(reader.actor==3 && live ? 1u : (reader.actor+(live?3u:2u))%5);
+    Require(sender.actor<5 && reader.actor<5,"Unknown return-letter participant");
     Require(sender.nickname.Assign("PreviousActor") && sender.player.Assign("PreviousPlayer"),
             "Invalid test sender profile");
     input.profile.Adopt(sender);
@@ -647,6 +648,9 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
                 boot.MountDataArchive(install/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP") &&
                 boot.PrepareTitle() && boot.Title().title_complete(),"Could not cold-load the letter room");
     };
+    std::shared_ptr<const RoomScriptVisits> visits;
+    ending_program::ObservedProgram observed;
+    std::size_t dispatches=0;
     std::vector<std::uint8_t> staged;
     {
         BootToDisplay boot;
@@ -664,6 +668,7 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
             }
             Require(bool(boot.RoomActivity().started_command),"Could not start activity on the prior day");
             previous_activity=boot.RoomActivity().serial;
+            if(source) visits=boot.TraceCurrentScript(reader.actor);
             boot.SetUpdateCalendar(clock);
         }
         const auto resumed=[&] {
@@ -674,6 +679,12 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
         for (unsigned i=0;i<5200 && !(returns && resumed());++i) {
             const auto held=std::exchange(buttons,0u);
             step(held);
+            if(!live && !i && source) {
+                // The first update mounts the room before the actor starts the letter.
+                for(const auto& event:boot.DepartureEvents())
+                    Require(std::string_view(event.name)!="scheduled-room-event","Letter began before attachment");
+                visits=boot.TraceCurrentScript(reader.actor);
+            }
             if (held==0x2000 && choices>accepted &&
                 boot.RoomConversation().chosen_option==int(choices==2?answer+1:1))
                 accepted=choices;
@@ -710,6 +721,12 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
                  <<" staged="<<staged.size()<<std::endl;
         Require(starts==1 && offered && choices==2 && accepted==2 && returns==1 && !staged.empty() &&
                 resumed() && untouched,"Incomplete letter room or premature save");
+        if(source) {
+            Require(visits && !visits->program.empty(),"Missing return-letter script");
+            // Freeze the visit before System Save and the independent read-only boot.
+            dispatches=visits->program.size();
+            ending_program::RecordProgram(observed,*visits);
+        }
         const auto wait=[&](unsigned ticks) { while(ticks--) step(); };
         const auto press=[&](unsigned button) { step(button); step(); };
         for(unsigned i=0;i<80 && !boot.RoomTeaching().menu_open;++i) { press(0x20); wait(8); }
@@ -756,6 +773,13 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
     std::cout<<"Letter actor "<<reader.actor<<" "<<(live?"live":"cold")
              <<" choice "<<answer+1<<" descriptor "<<descriptor
              <<" saved and cold-resumed without replay\n";
+    if(source) {
+        std::cout<<"Letter route reader "<<reader.actor<<" sender "<<sender.actor
+                 <<" mode "<<(live?"live":"cold")<<" choice "<<answer+1
+                 <<" descriptor "<<descriptor<<" dispatches "<<dispatches<<" saved 1 replay 0\n";
+        ending_program::roster_sweep::WriteCommands(observed,reader.actor,
+            ending_program::roster_sweep::Profile::letter_visit);
+    }
     return 0;
 }
 

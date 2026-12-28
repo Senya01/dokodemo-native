@@ -3063,3 +3063,7 @@ Five numbered draws per companion lead to a kept or discarded present. Compare t
 ## Opening gifts in the README
 
 Each resident has twenty tiles in the same order as the recorded paths. First come five pairs for the initial stay. Then come five pairs after a letter. Both the interactive grid and the static image omit this section without a current and complete check.
+
+## The previous companion's letter on day four
+
+All five readers receive a letter from each of the five previous companions. Each pair gets both replies after loading day four and both after passing midnight in the room. One actor can succeed a previous companion of the same species. Check the two questions, diary text and descriptor, return to activity, manual System save and independent cold read with no duplicate letter. The component supplies a prior adoption and a day-three slot. The installation and save are temporary.
