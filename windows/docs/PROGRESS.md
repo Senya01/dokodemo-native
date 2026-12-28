@@ -2129,3 +2129,7 @@ A frame match requires a new stack entry for this call, the expected resume addr
 ## Following a call back to its owner
 
 In **Script calls**, one square is one call instruction. Green marks sites that always entered the requested target in the observed runs, blue marks other handling, and amber marks both. Unseen sites distinguish a loaded caller from a caller outside the conversation runner. Use **Find indirect call** for a target chosen from the script stack. **Show procedure** opens the owner even when it is hidden by a filter. **Show calls** returns to the first call in that procedure. Arrow keys move within each character's grid.
+
+## Call sites in the README
+
+The **Script calls** grid follows each companion's program order. A site visited by several tests gets one square even when it used both outcomes. The percentages in the badge continue to count unique instruction positions and branch outcomes. Adding the call view cannot raise either total. These script calls are distinct from the 743 requests to GAME services.

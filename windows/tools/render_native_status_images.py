@@ -111,7 +111,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"question": "ABC", "procedure": "AB", "decision": "A", "switch": "A"}[kind]
+        accepted = {"question": "ABC", "procedure": "AB", "decision": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
                     text(left+panel-padding, top+16, f"{reached:,}/{len(cells):,}", 11, "#d0e0ec", end=True)))
@@ -166,6 +166,20 @@ def switch_states(procedures, outcomes):
                 raise ValueError("Invalid switch choices")
             missed = "-" if proc == "-" else "B" if "1" in arms else "C"
             states.extend("A" if arm == "1" else missed for arm in arms)
+    return "".join(states)
+
+
+def call_states(procedures, outcomes):
+    """The low pair in each status records the observed call outcomes."""
+    states = []
+    for proc, row in zip(procedures, outcomes, strict=True):
+        for digit in row:
+            if digit not in "01234689ab":
+                raise ValueError("Invalid call result")
+            value = int(digit, 16) & 3
+            if (not value and proc == "A") or (value and proc in "C-"):
+                raise ValueError("Call observation disagrees with its procedure")
+            states.append(("-" if proc == "-" else "C", "A", "B", "M")[value])
     return "".join(states)
 
 
@@ -358,6 +372,18 @@ def map_svg(data: dict) -> str:
             choices = {actor: switch_states(grid[actor], packed[actor]["switches"]) for actor in grid}
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, choices, palette, 4, "switch")
             svg.append(text(margin, bottom+10, "Each switch includes a final default case. Some choices may be unreachable.", 12, "#aec6db"))
+            bottom += 19
+        if all("call_sites" in row for row in programs.values()):
+            palette = {"A": ("#39b873", "Entered target"), "B": ("#7abfff", "Other handling"),
+                       "M": ("#efbe60", "Both observed"), "C": ("#8090a1", "Unseen"),
+                       "-": ("#344152", "Caller outside runner")}
+            visited = total("call_targets") + total("call_other") + total("call_mixed")
+            label = (f'Script calls    {visited:,}/{total("call_sites"):,} sites reached'
+                     f'    ·    {total("indirect_calls"):,} indirect sites')
+            top = section(bottom+18, label, palette.values())
+            calls = {actor: call_states(grid[actor], packed[actor]["calls"]) for actor in grid}
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, calls, palette, 4, "call")
+            svg.append(text(margin, bottom+10, "Other handling includes C++ routines, pauses and redirects. A call does not prove a return.", 12, "#aec6db"))
             bottom += 19
     height = bottom + margin - gap
     return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "

@@ -3602,6 +3602,22 @@ class DialogueTests(unittest.TestCase):
                      4, "switch")
         self.assertIn(">5/12<", "".join(svg))
 
+    def test_readme_calls_keep_one_square_per_site(self):
+        from render_native_status_images import call_states, dense_panels
+        states = call_states("ABC-", ["1369ab", "024", "408", "84"])
+        self.assertEqual(states, "AMBABMCBCCCC--")
+        for proc, invalid in (("A", "0"), ("-", "9"), ("C", "1"), ("B", "5"),
+                              ("A", "7"), ("A", "f")):
+            with self.assertRaises(ValueError):
+                call_states(proc, [invalid])
+        with self.assertRaises(ValueError):
+            call_states("AB", ["1"])
+        svg = []
+        dense_panels(svg, 14, 30, 902, 9, {"Toro": states}, dict.fromkeys(states, ("#fff", "cells")),
+                     4, "call")
+        self.assertIn(">7/14<", "".join(svg))
+        self.assertEqual(sum(int(v) for v in re.findall(r'data-count="(\d+)"', "".join(svg))), 14)
+
     def test_badges_count_dispatch_positions_and_distinct_outcomes(self):
         from render_native_coverage import script_totals
         from render_native_status_images import map_badge_svg
