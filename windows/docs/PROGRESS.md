@@ -3191,3 +3191,7 @@ Of the 383 repeat invitations, 41 let the player choose any of the 18 categories
 ## Finding a word menu
 
 The map separates the 41 invitations offering every category from the 142 with a shorter list. Each filter preserves the choice of first or replacement word. Within a menu the numbered squares follow the game’s list, with an arrow for the final option to start over. The README shows both trips and the one cancellation for each menu.
+
+## The first question when the class is fixed
+
+For 200 invitations the destination already sets the class. The next question can change a shop, place, action, food, object, or form of address. Some invitations go straight to confirmation. The five tests follow all 881 travel choices on both drafts and all 200 cancellations. The name menus check the five displayed suffixes against the current word and the saved form, including the separate editor for a custom ending.

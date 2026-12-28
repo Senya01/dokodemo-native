@@ -32,6 +32,41 @@ InvitationRules WordRules(const gameplay::RoomVocabulary& dictionary,unsigned fi
     return {limit,types,type_matches && name_matches};
 }
 
+// A single class bypasses the general word menu. Its next screen
+// depends on the qualifier in field 8 of the first predicate group.
+std::vector<std::pair<int,int>> FixedAnswers(const gameplay::RoomVocabulary& dictionary,
+                                             unsigned filter,unsigned types) {
+    const auto terms=dictionary.PredicateGroup(filter,0);
+    int qualifier=0;
+    for(std::size_t n=0;n<terms.size();n+=3)
+        if(terms[n]==8 && terms[n+1]==6) qualifier=terms[n+2];
+    switch(types) {
+    // Six built-in forms of address and the custom suffix editor.
+    case 1: return std::vector<std::pair<int,int>>(7,{1,18});
+    case 8: return std::vector<std::pair<int,int>>(7,{8,4});
+    case 32:
+        if(qualifier==64) return {{32,80},{32,96},{32,112}};
+        if(!qualifier) return {{32,18},{32,34},{32,50}};
+        break;
+    case 64:
+        if(qualifier==2) return {{64,6},{64,10},{64,18}};
+        if(qualifier==4) return {{64,6}};
+        if(qualifier==8192 || qualifier==16384) return {{64,qualifier|4096}};
+        if(!qualifier) return {{64,32},{64,20480},{64,6},{64,1024},{64,2048},{64,1}};
+        break;
+    case 128: return {{128,2},{128,4},{128,1}};
+    case 256: return {{256,0}};
+    case 512: return {{512,2}};
+    case 4096: return {{4096,2}};
+    case 8192:
+        if(qualifier==8) return {{8192,8}};
+        if(!qualifier) return {{8192,2},{8192,8},{8192,1}};
+        break;
+    case 65536: return {{65536,0}};
+    }
+    throw std::runtime_error("Unknown fixed invitation qualifier");
+}
+
 // Each category list ends with an option to re-enter the word.
 std::vector<std::pair<int,int>> OfferedClasses(const gameplay::RoomVocabulary& dictionary,
                                                unsigned types,unsigned secondary) {
@@ -120,7 +155,11 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                       rng.Snapshot().seed==stream.Snapshot().seed,"Wrong known destination");
                 auto& words=room.vocabulary();
                 ReserveTourWords(room.vocabulary(),unsigned(tour.words.size()));
-                const auto result=PlayInvitation(room,body,font,rng,id,actor,input,false,choice);
+                const bool names=choice && choice->fixed && choice->count==8;
+                const bool custom=names && choice->answer==6;
+                auto typed=input;
+                if(custom) typed.push_back(std::string("\x82\xbd\x82\xf1"));
+                const auto result=PlayInvitation(room,body,font,rng,id,actor,typed,false,choice);
                 const bool reuse=expected==OfferResult::reuse;
                 const bool cancel=expected==OfferResult::cancel;
                 const bool away=expected==OfferResult::learn || reuse;
@@ -160,10 +199,15 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                     Check(result.editors==2 && !copy.HasField(177,1) && copy.ReserveWord()==177,
                           "Back and cancel kept a word or lost its slot");
                 } else {
-                    Check(result.editors==(choice->retry?2u:1u) && copy.FindWritten(input.back())==177 &&
+                    Check(result.editors==(choice->retry?2u:1u)+custom && copy.FindWritten(input.back())==177 &&
                           copy.FieldText(177,2)==input.back() && !(copy.FieldInt(177,11)&4),
                           "The word is missing or still marked away after restoring the home state");
                 }
+                if(names && !cancel) {
+                    const auto& suffix=custom?typed.back():choice->suffix;
+                    Check(copy.FieldText(177,13)==input.back()+suffix,
+                          "Stored form of address differs from the invitation menu");
+                } else if(choice->fixed) Check(copy.FieldText(177,13).empty(),"Unexpected name from the previous draft");
                 Check(type==choice->type && detail==choice->detail,
                       "An invitation restored the wrong category or qualifier");
                 Check(!choice->menu.empty(),"Missing category labels");
@@ -173,7 +217,7 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                     Check(!cancel && choice->back_site==choice->site && copy.FindWritten(input.front())<0 &&
                           copy.ReserveWord()==178,"Replacing a word after Back changed its menu or used another slot");
                 }
-                std::cout<<(choice->retry?"Lesson retry actor ":"Lesson route actor ")<<actor
+                std::cout<<(choice->fixed?"Follow ":"Lesson ")<<(choice->retry?"retry actor ":"route actor ")<<actor
                          <<" descriptor "<<id<<" filter "<<filter
                          <<" extra "<<secondary<<" scene "<<kind<<" mask "<<WordRules(owner.vocabulary(),filter).types
                          <<" intro "<<choice->site<<" count "<<choice->count<<" pick "<<choice->answer
@@ -183,11 +227,14 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
             std::cout<<"Starting familiar actor "<<actor<<" descriptor "<<id<<std::endl;
             attempt({short_word},OfferResult::learn);
             const auto rules=WordRules(owner.vocabulary(),filter);
-            const auto classes=OfferedClasses(owner.vocabulary(),rules.types,secondary);
+            const bool fixed=rules.types && !(rules.types & (rules.types-1));
+            const auto classes=fixed?FixedAnswers(owner.vocabulary(),filter,rules.types):
+                                     OfferedClasses(owner.vocabulary(),rules.types,secondary);
             if(!classes.empty()) {
                 for(unsigned answer=0;answer<=classes.size();++answer) {
                     const auto [type,detail]=answer<classes.size()?classes[answer]:std::pair{0,0};
                     InvitationChoice choice{answer,unsigned(classes.size()+1),type,detail};
+                    choice.fixed=fixed;
                     if(answer==classes.size()) {
                         attempt({short_word,""},OfferResult::cancel,&choice);
                         continue;
@@ -197,10 +244,11 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                     // draft must never become a separate dictionary entry.
                     InvitationChoice retry{answer,unsigned(classes.size()+1),type,detail};
                     retry.retry=true;
+                    retry.fixed=fixed;
                     attempt({short_word,sample.substr(6,4)},OfferResult::learn,&retry);
                 }
                 const auto* bytes=reinterpret_cast<const std::uint8_t*>(labels.data());
-                std::cout<<"Lesson labels actor "<<actor<<" descriptor "<<id<<" count "<<classes.size()+1
+                std::cout<<(fixed?"Follow labels actor ":"Lesson labels actor ")<<actor<<" descriptor "<<id<<" count "<<classes.size()+1
                          <<" sha256 "<<dokodemo::core::sha256_hex(bytes,labels.size())<<std::endl;
             }
             attempt({sample.substr(0,2*rules.limit)},OfferResult::learn);

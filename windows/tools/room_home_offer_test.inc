@@ -103,6 +103,8 @@ struct InvitationChoice {
     bool retry=false;
     unsigned back_site=0;
     std::string menu;
+    bool fixed=false;
+    std::string suffix;
 };
 
 struct LearnVisit {
@@ -131,7 +133,7 @@ LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
             if(choice && choice->retry && editors==1)
                 Check(choice->back_site && answers==2 && !talk.vocabulary().HasField(177,1) &&
                       talk.vocabulary().FindWritten(replies.front())<0 &&
-                      talk.vocabulary().FindWritten(replies.back())<0,
+                      talk.vocabulary().FindWritten(replies.at(1))<0,
                       "Back kept the abandoned word before re-entry");
             const auto& kana=replies[editors++];
             talk.FinishWordEntry(kana,kana);
@@ -146,10 +148,20 @@ LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
                 Check(editors==(back || !choice->retry?1u:2u) && talk.answer_options().size()==choice->count &&
                       choice->answer<choice->count && !choice->confirmed,"Wrong invitation menu");
                 std::string menu;
+                unsigned index=0;
                 for(const auto& item:talk.answer_options()) {
                     Check(!item.empty() && item.find('\0')==std::string::npos,"Invalid invitation label");
-                    menu+=item;
+                    if(choice->fixed && choice->count==8 && index>=1 && index<=5) {
+                        // Normalize only the typed prefix for comparison with
+                        // the original parameterized menu and the first draft.
+                        const auto& word=replies.at(editors-1);
+                        Check(item.size()>word.size() && item.compare(0,word.size(),word)==0,
+                              "Form of address uses the wrong word");
+                        menu+=item.substr(word.size());
+                        if(selecting && choice->answer==index) choice->suffix=item.substr(word.size());
+                    } else menu+=item;
                     menu+='\0';
+                    ++index;
                 }
                 if(back || !choice->retry) choice->menu=menu;
                 else Check(menu==choice->menu,"Back changed the category list");
