@@ -2435,3 +2435,7 @@ BA60 scans 64 words starting at a record payload. Kuro has empty entries before 
 ## Empty repeats and busy actors
 
 Exercise commands 1 through 1,294 on each model. Check the logical motions of all six actors against the 102 selectors and distinguish the 17 empty repeats. On each rejection the actor must keep its cursor, advance its current animation, and honour a queued walking command. The same guard checks cover requests 0 and 1,295. An empty repeat differs from a finite no-op that immediately returns.
+
+## Per-command classification from the original motion tables
+
+Read the original 64-word selector windows and all 7,764 command records. Check every packed word and motion label. The source walk distinguishes 6,309 direct finishes, 697 no-ops, 657 repeating commands, 84 transfers and 17 empty repeats. Check that the isolated fixture and the primary banks agree on the 35 timed sequences and 24 single-clip entries.

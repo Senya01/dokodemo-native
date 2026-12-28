@@ -97,12 +97,15 @@ def normal_release(commands, number):
     chain = set()
     while number not in chain:
         chain.add(number)
-        for inst in instructions(commands[number]):
+        ops = instructions(commands[number])
+        for inst in ops:
             if inst[0] in (0x8000, 0x8043):
                 return "D" if len(chain) == 1 else "T"
             if inst[0] == 0x8020 and inst[1] == 0:
                 require(len(chain) == 1, "Unexpected transfer to an unlimited loop")
-                return "R"
+                # 8021 with no intervening instruction cannot yield a frame.
+                # This is an explicit refusal in the port.
+                return "G" if next(ops)[0] == 0x8021 else "R"
             if inst[0] == 0x8001:
                 number = inst[1]
                 break
@@ -131,7 +134,14 @@ def cue_order(tracks, labels, clips, actor, timeline):
 
 def check_actor(root, main, isolated, actor, species, timeline):
     group = BparArchive(root.payload(root.by_name(species+".BPM")))
-    asc = parse_asc(member(group, f"{species}/{species}.ASC"))
+    script = member(group, f"{species}/{species}.ASC")
+    asc = parse_asc(script)
+    # BA60 scans 64 words, including any intervening ASQ headers.
+    for i, block in enumerate(asc["blocks"][:17]):
+        source = struct.unpack_from("<65I", script, block["offset"]+16)
+        actual = next((source[k+1] for k, op in enumerate(source[:64]) if op == 0x8010), None)
+        expected = (0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,4,4)[i] if actor == 5 else i
+        require(actual == expected, f"Selector {species} {i+1} changed")
     labels = [f"{species}/{item['name'].upper()}.DAK" for item in asc["names"]]
     require(len(set(labels)) == len(labels), "Duplicate motion name")
     files = [m.name for m in group.members if m.name.endswith(".DAK")]
@@ -158,39 +168,34 @@ def check_actor(root, main, isolated, actor, species, timeline):
     base = f"actor-{actor}"
     model, = (m.name for m in group.members if m.name.endswith(".DVS"))
     clips, commands = packed_controls(main/(base+".ascbin"), asc["blocks"])
-    # The outgoing gift script uses record 1 for the visit and reaction
-    # commands. The primary models do have ASC slots with these numbers,
-    # but those are not the actions the script requests.
+    require(len(asc["blocks"]) == len(commands) == 1294, "Incomplete actor command table")
+    require(clips == tuple(range(len(labels))), "An ASC label is missing from the actor")
+    # The separate fixture selects the scripted requests plus timed-effect
+    # aliases only. Keep checking speaker roles on that smaller set.
+    extra, tests = packed_controls(isolated/(base+".ascbin"), asc["blocks"])
     guest_actions = set(range(253, 261))
-    require(commands.keys() & guest_actions == (guest_actions if actor == 5 else set()),
+    require(tests.keys() & guest_actions == (guest_actions if actor == 5 else set()),
             "Gift motion assigned to the wrong actor")
-    require(actor != 0 or 28 in commands, "Missing Toro reaction at C5AE")
-    require((272 in commands) == (actor < 5), "Wrong gift exchange speaker")
+    require(actor != 0 or 28 in tests, "Missing Toro reaction at C5AE")
+    require((272 in tests) == (actor < 5), "Wrong gift exchange speaker")
     for command in range(266,272):
-        require((command in commands) == (actor < 5), "Wrong card speaker or seat")
+        require((command in tests) == (actor < 5), "Wrong card speaker or seat")
     require(effects <= set(clips), "Shipping model omitted a timed key")
     textures = mesh(main/(base+".bin"), group, model, [labels[i] for i in clips], species+"/GIM")
     cue_order(tracks, labels, clips, actor, timeline)
-    normal = effect_commands(commands, effects)
-    require(len(asc["blocks"]) == 1294, "Actor command extent changed")
-    states = ["E" if row["words"][0] == 0x8000 else "." for row in asc["blocks"]]
-    for index in commands:
-        if index < 20:
-            states[index-1] = "L"
-        elif commands[index][0] == 0x8000:
-            states[index-1] = "N"
-        else:
-            states[index-1] = normal_release(commands, index)
+    states = ["N" if commands[i][0] == 0x8000 else normal_release(commands, i)
+              for i in range(1, len(commands)+1)]
     print(f"Command plan {actor} states=" + "".join(states))
 
-    # Check only the additional direct entries in the isolated bank. Older
-    # local fixtures can have a smaller unrelated command list.
-    extra, tests = packed_controls(isolated/(base+".ascbin"), asc["blocks"])
+    # Direct one-clip commands and their sequences are now in both banks.
     require(effects <= set(extra), "Test model omitted a timed key")
     mesh(isolated/(base+".bin"), group, model, [labels[i] for i in extra], species+"/GIM")
-    aliases = effect_commands({cmd: row for cmd, row in tests.items() if cmd not in commands}, effects)
-    require(len(aliases) == len(effects) and all(len(tests[cmd]) == 4 and tests[cmd][0] == 0x8010
-            and tests[cmd][3] == 0x8000 for cmd in aliases), "Expected one direct entry per effect motion")
+    timed = effect_commands(commands, effects)
+    require(timed == effect_commands(tests, effects), "Fixture disagrees on timed commands")
+    aliases = effect_commands({i: row for i, row in commands.items()
+                               if len(row) == 4 and row[0] == 0x8010 and row[3] == 0x8000}, effects)
+    require(len(aliases) == len(effects), "Expected one direct entry per effect motion")
+    normal = timed.keys() - aliases.keys()
     print(f"Motion bank {actor} commands " + ",".join(map(str, sorted(normal))) +
           " isolated " + ",".join(map(str, sorted(aliases))))
     return Counter(files=len(files), clips=len(clips), keys=keys, effects=len(effects),
