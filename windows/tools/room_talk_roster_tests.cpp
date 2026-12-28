@@ -1384,6 +1384,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckRepeatedTrait(base,base_actor,font,species);
         CheckSecondWord(base,base_actor,font,species,seen);
         CheckWordAfterTraits(base,base_actor,font,species,seen);
+        CheckThirdWord(base,base_actor,font,species,seen);
     });
     if(mode=="readings") return verify(Route::reading,[&]{
         CheckReadingRoutes(base,base_actor,font,species,game);

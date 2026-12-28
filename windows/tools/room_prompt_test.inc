@@ -161,3 +161,34 @@ void CheckWordAfterTraits(const gameplay::RoomTalkState& base,const gameplay::Co
         CheckUnfinishedWord(*state,font,species,item.rank,1,seen);
     }
 }
+
+// With two usable words the third request becomes reachable. Draw the
+// same topic on each copy. Both dictionary lookups must complete first.
+void CheckThirdWord(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                    const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
+    struct Topic {
+        unsigned model,rank;
+        Answers first,second;
+        std::optional<TraitPolicy> policy;
+    };
+    static const Topic cases[]{
+        {0,172,{5,0,0,4,0,0},{0,0,6,0,0,0},TraitPolicy::roles},
+        {0,898,{2,0,0,1,0},{1,0,2,0,0,0}},
+        {1,18,{6,3,0,4},{6,1,1,0,0},TraitPolicy::mixed},
+        {1,19,{6,3,0,0},{6,1,1,0,0},TraitPolicy::roles},
+        {1,24,{6,3,0,0},{0,0,6,0,0,0},TraitPolicy::roles},
+        {1,29,{4,0,1,0},{6,3,0,0},TraitPolicy::roles},
+        {1,356,{10,1,3,0,0},{4,0,1,0}},
+        {2,20,{5,1,0,2,0,0},{5,1,0,2,0,0},TraitPolicy::roles},
+        {2,137,{0,0,6,0,0,0},{6,5,0,0}},
+        {2,138,{0,0,6,0,0,0},{6,5,0,0}},
+        {2,324,{6,3,0,0},{12,0,0,0}},
+    };
+    for(const auto& item:cases) if(item.model==species) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+        capacity_test::Lesson(state->talk,state->body,font,0,163,false,item.first.front()+1,&item.first);
+        capacity_test::Lesson(state->talk,state->body,font,1,164,false,item.second.front()+1,&item.second);
+        if(item.policy) RepeatForTraits(state->talk,state->body,font,species,2,1,*item.policy,"Prompt traits");
+        CheckUnfinishedWord(*state,font,species,item.rank,2,seen);
+    }
+}

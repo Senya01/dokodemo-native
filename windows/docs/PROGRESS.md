@@ -2491,3 +2491,7 @@ The second lookup in a conversation can fail even after the first succeeds. The 
 ## A requested word depends on a remembered opinion
 
 Two Toro and four Robo conversations need a prior opinion as well as a matching word class. Each starts with one ordinary lesson, then repeats the word to answer the 19 eligible questions. Robo's rank 18 (zero based) also needs a negative answer to trait nine. The tests check both refusal and cancellation of the next word. Each must return directly, record one use of the original word and leave row 164 free.
+
+## A third lookup in an ordinary conversation
+
+Two Toro, five Robo and four Usagi conversations have a third word check that earlier profiles only continued past. Each case teaches two separate words. Six cases also answer 19 questions for each word. Two independent continuations reach the third lookup after using both retained rows. Declining the request and cancelling its editor both return to the owning caller and leave row 165 available.
