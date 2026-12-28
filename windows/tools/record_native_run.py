@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
-    GUEST_REMARKS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
+    GUEST_INVITATION_WORDS, GUEST_REMARKS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
     TORO_TRAIT_QUESTIONS, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -1097,7 +1097,7 @@ def guest_topic_measurements(name, output):
     actor = actors.index(name.split("-")[1])
     markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ", "Guest birthday ",
                "Guest teacher ", "Guest gesture ", "Guest editor ", "Guest delivery ", "Guest capacity ", "Guest vacancy ",
-               "Private remark ")
+               "Private remark ", "Guest invitation ", "Guest repeat ")
     log = iter(line for line in output.splitlines() if line.startswith(markers))
     require(next(log, "") == (f"Guest blood actor {actor} row 601 choices 6 values 4 clear 1 retain 1 "
                               "restores 6 rejected 4"), f"Missing blood type updates and refusals in {name}")
@@ -1141,6 +1141,21 @@ def guest_topic_measurements(name, output):
         require(next(log, "") == (f"Private remark actor {actor} topic {remark_source} reply {pair} "
                                   "messages 4 remaining 0 third 4 repeats 0"),
                 f"Missing remark, reply or later visit for {name} pair {pair}")
+    activity, place, meal = GUEST_INVITATION_WORDS[actors[actor].title()]
+    accepted = declined = alternatives = 0
+    for subject, word in enumerate((activity, place, meal)):
+        for answer in (0, 1):
+            require(next(log, "") == (f"Guest invitation actor {actor} subject {subject} visit 6 word {word} "
+                                      f"answer {answer} return 1 restored 1"),
+                    f"Missing sixth-visit invitation for {name}, subject {subject}, answer {answer}")
+            require(next(log, "") == (f"Guest repeat actor {actor} subject {subject} visit 7 word {word} "
+                                      f"answer {answer} offered 0 alternative 1 restored 1"),
+                    f"Missing seventh-visit replacement for {name}, subject {subject}, answer {answer}")
+            if answer:
+                declined += 1
+            else:
+                accepted += 1
+            alternatives += 1
     visits = messages = answers = 0
     require(next(log, "") == f"Guest return actor {actor} row 601 visits 2 answers 9 flags 24 contacts 1",
             f"Missing second visit or automatic question in {name}")
@@ -1191,7 +1206,10 @@ def guest_topic_measurements(name, output):
             "guest_birthday_exits": 5, "guest_birthday_repeats": 1, "guest_birthday_duplicates": 0,
             "guest_birthday_restores": 5,
             "guest_note_topic": remark_source, "guest_note_pairs": 4, "guest_note_first_lines": 16,
-            "guest_note_next_lines": 16, "guest_note_remaining": 0, "guest_note_repeats": 0}
+            "guest_note_next_lines": 16, "guest_note_remaining": 0, "guest_note_repeats": 0,
+            "guest_invite_activity": activity, "guest_invite_place": place, "guest_invite_meal": meal,
+            "guest_invite_accept": accepted, "guest_invite_decline": declined,
+            "guest_invite_alternatives": alternatives, "guest_invite_repeated": 0}
 
 
 def visitor_retry(log, name, actor, row):

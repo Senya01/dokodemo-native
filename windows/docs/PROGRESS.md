@@ -3087,3 +3087,7 @@ After an introduction and a second meeting, the same visitor completes quizzes o
 ## The seventh visit
 
 Restore both tables after each sixth visit and submit the same invitation again. Check the actual branch that recognizes the earlier question, the skipped offer and the call that picks one of nineteen player traits. The same word's usage increases once. The old reply remains in slot two and the new question occupies slot three after another table restore. These are local guest visits.
+
+## Checks on returning guests
+
+The reader checks the first eligible activity, place and meal for the resident. For each subject, both choices must return on visit six. The next visit must recognize the same word and record a different question. Reject a missing, repeated or reordered line, a mismatched resident or word and a missing restore. Older results omit the invitation counts.

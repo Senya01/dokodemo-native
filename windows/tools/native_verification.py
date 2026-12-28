@@ -1123,6 +1123,13 @@ def card_reports(tests, *, current=True):
 
 GUEST_REMARKS = {"Toro": 0x61F5E, "Robo": 0x1F007, "Usagi": 0x3E502, "Inu": 0x46089, "Kaeru": 0x1F795}
 
+# First draw from each live subject list after five prior guest visits.
+# The lists differ between residents. Check both replies against the same row.
+GUEST_INVITATION_WORDS = {
+    "Toro": (77, 125, 23), "Robo": (74, 121, 26), "Usagi": (78, 129, 26),
+    "Inu": (74, 124, 21), "Kaeru": (77, 131, 27),
+}
+
 
 def guest_responses(tests, *, current=True):
     """Count local reports independently of visiting sessions and peer connections."""
@@ -1133,7 +1140,8 @@ def guest_responses(tests, *, current=True):
     result = {actor: {k: v for k, v in obs.items() if k.startswith("guest_reply_")}
               for actor, obs in active.items()}
     has_delivery = any(k.startswith("guest_delivery_") for obs in active.values() for k in obs)
-    has_note = any(k.startswith("guest_note_") for obs in active.values() for k in obs)
+    has_invitations = any(k.startswith("guest_invite_") for obs in active.values() for k in obs)
+    has_note = has_invitations or any(k.startswith("guest_note_") for obs in active.values() for k in obs)
     has_birthday = has_note or any(k.startswith("guest_birthday_") for obs in active.values() for k in obs)
     has_book = has_birthday or any(k.startswith("guest_book_") for obs in active.values() for k in obs)
     if not current and not any(result.values()) and not has_delivery and not has_book:
@@ -1176,6 +1184,15 @@ def guest_responses(tests, *, current=True):
                     and all(type(n) is int for n in note.values()),
                     f"Invalid private remark or third visit for {actor}")
             fields.update(note)
+        if current or has_invitations:
+            invite = {k: v for k, v in active[actor].items() if k.startswith("guest_invite_")}
+            activity, place, meal = GUEST_INVITATION_WORDS[actor]
+            require(invite == {"guest_invite_activity": activity, "guest_invite_place": place,
+                               "guest_invite_meal": meal, "guest_invite_accept": 3, "guest_invite_decline": 3,
+                               "guest_invite_alternatives": 6, "guest_invite_repeated": 0}
+                    and all(type(n) is int for n in invite.values()),
+                    f"Invalid sixth or seventh guest visit for {actor}")
+            fields.update(invite)
     return result
 
 
