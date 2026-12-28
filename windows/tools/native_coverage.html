@@ -206,6 +206,7 @@ dialog #close {display:block}
 #procedure-grid,#decision-grid,#switch-grid,#call-grid {display:grid;grid-template-columns:1.32fr 1fr 1.03fr 1fr 1fr;gap:6px}
 #decisions .description,#switches .description,#calls .description {margin:9px 0}
 #decision-grid,#switch-grid,#call-grid {margin-top:12px}
+#switches [data-edge=bounded] {--shade:#a29acc}
 :is(#decisions,#switches) [data-edge=both] {--shade:var(--green)}
 :is(#decisions,#switches) [data-edge=single] {--shade:#efbe60}
 :is(#decisions,#switches,#calls) [data-edge=open] {--shade:#8090a1}
@@ -376,6 +377,7 @@ dialog #close {display:block}
   <div class="legend" aria-label="Observed switch cases">
     <span><i class="swatch" data-edge="both"></i>Selected</span>
     <span><i class="swatch" data-edge="single"></i>Other case selected</span>
+    <span id="switch-bounds" hidden><i class="swatch" data-edge="bounded"></i>Default excluded by draw</span>
     <span><i class="swatch" data-edge="open"></i>Switch unseen</span>
     <span><i class="swatch" data-edge="outside"></i>Outside the conversation runner</span>
   </div>
@@ -386,10 +388,11 @@ dialog #close {display:block}
     <button class="link" id="switch-one">Find untested case</button>
     <button class="link" id="switch-empty">Find unseen switch</button>
     <button class="link" id="switch-default">Find default</button>
+    <button class="link" id="switch-bound" hidden>Find excluded default</button>
     <button class="link" id="switch-owner">Show procedure</button>
   </div>
   <p class="description" id="switch-notes"></p>
-  <p class="description">A choice counts only when the script selects it. Two cases can lead to the same instruction. Some defaults may be unreachable during ordinary play.</p>
+  <p class="description">Only selected cases count as covered. Two cases can lead to the same instruction.<span id="switch-why" hidden> A purple default follows a random draw with an explicit case for every possible result. It remains in the total and earns no credit.</span></p>
 </section>
 <section id="calls" aria-labelledby="call-title" hidden>
   <div class="header-line"><h2 id="call-title">Script calls</h2><span id="call-total" class="muted"></span></div>
@@ -668,7 +671,7 @@ dialog #close {display:block}
     const multi=kind==="switch", call=kind==="call";
     const number=n=>n.toLocaleString("en-US");
     const count=(a,b)=>ratio(number(a),number(b));
-    const grid=part("grid"), visits=[], totals={both:0,single:0,open:0,outside:0,target:0,other:0,mixed:0};
+    const grid=part("grid"), visits=[], totals={both:0,single:0,bounded:0,open:0,outside:0,target:0,other:0,mixed:0};
     const labels=["Unseen","Continued only","Jumped only","Both paths"];
     let selected=-1, switches=0, reached=0, defaults=0;
     const reveal=(field,i)=>{
@@ -717,8 +720,11 @@ dialog #close {display:block}
             for(let i=0;i<bits.length;i++) {
               const last=i===bits.length-1, selected=bits[i]==="1";
               const name=last?"Default":"Case "+count(i+1,bits.length-1);
-              const result=selected?"selected":used?"not selected":"switch unseen";
-              append(row,selected?"both":used?"single":empty,prefix+name+" · "+result,last);
+              const bounded=last && row.draws[idx]==="1";
+              const result=bounded?"all "+number(bits.length-1)+" draw values have a case":
+                selected?"selected":used?"not selected":"switch unseen";
+              const state=selected?"both":bounded?"bounded":used?"single":empty;
+              append(row,state,prefix+name+" · "+result,last);
             }
           });
         } else {
@@ -747,7 +753,7 @@ dialog #close {display:block}
       function choose(i,mark=true) {
         const c=cells[i];
         const text=actor+" · Procedure "+number(c.row.ordinal)+" · "+c.label
-                  +(c.state==="outside"?" · Outside the conversation runner":"");
+                  +(!c.row.loaded?" · Outside the conversation runner":"");
         field.setAttribute("aria-valuenow",i+1);
         field.setAttribute("aria-valuetext",text);
         if(!mark) return;
@@ -786,9 +792,13 @@ dialog #close {display:block}
         +number(totals.open)+" unseen in loaded procedures · "+number(totals.outside)+" outside.";
     } else if(multi) {
       finder("default",c=>c.terminal);
+      finder("bound",c=>c.state==="bounded");
+      part("bounds").hidden=part("why").hidden=!totals.bounded;
       part("total").textContent=count(totals.both,visits.length)+" cases selected";
       part("notes").textContent=count(reached,switches)+" switches reached · "+number(defaults)+" defaults selected · "
-        +number(totals.single)+" untested cases in reached switches · "+number(totals.outside)+" outside.";
+        +number(totals.single)+" other untested cases in reached switches · "
+        +(totals.bounded?number(totals.bounded)+" defaults excluded by draw · ":"")
+        +number(visits.filter(c=>!c.row.loaded).length)+" outside.";
     } else {
       part("total").textContent=count(totals.both,visits.length)+" tested both ways";
       part("notes").textContent=count(2*totals.both+totals.single,2*visits.length)+" outcomes reached · "
@@ -811,15 +821,19 @@ dialog #close {display:block}
     const sections=[];
     for(const actor of Object.keys(v.programs)) {
       const data=run.script_coverage[actor], packed=data.procedures||data, list=[], digits=v.programs[actor].digits;
+      let switchStart=0;
       for(let pos=0;pos<packed.length;pos+=digits) {
         const word=parseInt(packed.slice(pos,pos+digits),16);
         const size=word&1023, hit=(word>>12)&1023, loaded=!!(word&1024);
         // Route groups from the fifth onward exceed JavaScript's 32-bit bitwise range.
         const routes=Math.floor(word / 2**28);
+        const switches=data.switches?.[list.length]?.split(".").filter(Boolean)||[];
+        const draws=data.draw_defaults?.slice(switchStart,switchStart+switches.length)||"";
+        switchStart+=switches.length;
         list.push({size,hit,loaded,topic:!!(word&2048),ordinal:list.length+1,source:((word>>>22)&15)|(routes<<4),
           decisions:data.decisions?.[list.length]||"",
           calls:data.calls?.[list.length]||"",
-          switches:data.switches?.[list.length]?.split(".").filter(Boolean)||[],
+          switches,draws,
           calendar:(word>>>26)&3,
           reach:hit===size?"all":hit?"some":loaded?"loaded":"outside"});
       }
