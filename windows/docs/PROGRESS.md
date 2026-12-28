@@ -2467,3 +2467,7 @@ A seated reaction can move the face and arms while retaining the leg pose. B800 
 ## The joint behind each sound
 
 The DAK reader keeps the destination joint with each sound key. The source test and the silent player independently include it in their ordered digest together with bank, clip, duration, trigger time and sound word. This distinguishes a footstep from a cue on the face even when both use the same note. The check covers 1,860 keys within the duration and four after the end.
+
+## Sounds from the visible motion
+
+When an expression shares a model with a seated pose, each motion can author sounds for the same joint. The player follows the complementary weights set at BE90 and checked at 8A120. The 686 test hears the upper-body sounds on each resident and excludes five sound keys on joints held by the seat. The second track also contributes its own keys when Kuro uses a shared lower-body motion. The actor and null player compare complete ordered event streams across all six banks.

@@ -473,6 +473,7 @@ bool ColdRoomActor::Advance(std::optional<uint32_t> calendar_minute) {
             ++blend_elapsed_;
             blend_.weight = float(blend_elapsed_) / blend_ticks_;
         } else {
+            const auto prior_lower = secondary_time_;
             if (secondary_clip_ >= 0)
                 secondary_time_ = std::min(mesh_.Duration(secondary_clip_), secondary_time_ + 160);
             const auto previous = time_;
@@ -500,12 +501,25 @@ bool ColdRoomActor::Advance(std::optional<uint32_t> calendar_minute) {
                     position[axis]=root[12+axis]+root[axis]*local[0]+root[axis+4]*local[1]+root[axis+8]*local[2];
                 effect_spawns_.push_back({resource,position});
             }
+            // BE90 and A928 set complementary joint weights. On normal
+            // advances 8A120 skips the callback for a zero-weight joint.
+            const auto lower_joint = [&](int node) {
+                return node >= 0 && std::find(secondary_nodes_.begin(), secondary_nodes_.end(),
+                                               unsigned(node)) != secondary_nodes_.end();
+            };
             for (const auto& cue : sound_keys_.at(clip_)) {
                 // 8850 dispatches both types through 889C. Only type 7
                 // consults the active motion's pass counter at 8974.
                 if (cue.word >> 24 == 7 && repeated_clip_) continue;
+                if (secondary_clip_ >= 0 && cue.tick && lower_joint(cue.node)) continue;
                 if ((cue.tick > previous || first_sample_) && cue.tick <= time_)
                     QueueMotionSound(cue.word);
+            }
+            if (secondary_clip_ >= 0) {
+                for (const auto& cue : sound_keys_.at(secondary_clip_)) {
+                    if (lower_joint(cue.node) && prior_lower < cue.tick && cue.tick <= secondary_time_)
+                        QueueMotionSound(cue.word);
+                }
             }
             first_sample_ = false;
         }

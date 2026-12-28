@@ -541,6 +541,7 @@ int main(int argc,char** argv) try {
     if (!room.Load(path,error,true)) throw std::runtime_error(error);
     Check(room.ContainsActor({600,-300}) && !room.ContainsActor({9000,9000}),"GAME19 DVS region query");
     dokodemo::gameplay::ActorCueTest::CheckSeats(argv[1]);
+    dokodemo::gameplay::ActorCueTest::CheckWeightedSound(argv[1]);
     VerifyFirstPassSounds(argv[1]);
     VerifyBlockedApproach(argv[1],false);
     VerifyBlockedApproach(argv[1],true);

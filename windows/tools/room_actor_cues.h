@@ -75,6 +75,30 @@ class ActorCueTest {
             throw std::runtime_error("Refused command lost a pending movement");
     }
 
+    static void CheckWeightedSound(const std::filesystem::path& dir) {
+        // 686 ends with a motion that also authors foot sounds on four of
+        // the five residents. At posture 4 the legs keep motion 13.
+        for (unsigned model=0; model<5; ++model) {
+            ColdRoomActor actor;
+            std::string error;
+            if (!actor.Load(dir,model,1,error)) throw std::runtime_error(error);
+            constexpr unsigned final[]{82,68,22,80,90};
+            constexpr unsigned upper[]{3,3,2,2,3}, lower[]{0,1,2,1,1};
+            const auto target=actor.clips_.at(final[model]);
+            if (!actor.Request(686)) throw std::runtime_error("Missing seat command");
+            unsigned heard=0;
+            for (unsigned frame=0; !actor.command_ready(); ++frame) {
+                const bool watched=actor.clip_==target;
+                if (watched && (actor.field50_!=4 || actor.secondary_clip_!=int(actor.clips_.at(13))))
+                    throw std::runtime_error("Lost lower channel before seat sound");
+                if (frame>=3000 || !actor.Advance()) throw std::runtime_error("Seat did not release");
+                if (watched) heard+=unsigned(actor.sounds().size());
+            }
+            if (heard!=upper[model] || actor.sound_keys_.at(target).size()!=upper[model]+lower[model])
+                throw std::runtime_error("Unweighted seated sound on model "+std::to_string(model));
+        }
+    }
+
     static void CheckSeats(const std::filesystem::path& dir) {
         for (unsigned model=0; model<6; ++model) {
             ColdRoomActor actor;
@@ -152,6 +176,13 @@ class ActorCueTest {
         if (!actor.command_ready() && actor.source_field50()==0)
             moving_.insert(actor.clip_);
         const unsigned tick=actor.time_;
+        const int lower=actor.secondary_clip_;
+        const unsigned lower_tick=actor.secondary_time_;
+        const auto belongs_to_lower=[&](const Key& k) {
+            for (unsigned node:actor.secondary_nodes_)
+                if (int(node)==k.node) return true;
+            return false;
+        };
         const bool blend=actor.blend_elapsed_<actor.blend_ticks_;
         const bool restart=tick==clip.length && !actor.wait_clip_;
         const bool start=actor.first_sample_ || restart;
@@ -160,20 +191,12 @@ class ActorCueTest {
         if (!actor.Advance()) throw std::runtime_error("Actor update failed: "+actor.error());
         const auto& sounds=actor.sounds();
         // Observe the next cursor without consulting the production pass flag.
-        const bool changed=slot!=actor.clip_;
+        const bool changed=slot!=actor.clip_ || lower!=actor.secondary_clip_;
         const bool seek=!changed && tick==clip.length && actor.time_==0;
         if (blend) ++blended_;
         else if (restart) ++restarts_;
         size_t used=0;
-        for (const auto& k:clip.keys) {
-            // Positive ticks belong to 1..160, 161..320, etc. A final key
-            // counts on the last advancing update, never on a held tail.
-            if (blend || k.tick>clip.length) continue;
-            const bool first_only=k.word>>24==7;
-            if (first_only && !first_pass_) continue;
-            const bool due=first_only && seek ? k.tick==160 :
-                           k.tick ? tick<clip.length && (k.tick-1)/160==tick/160 : start;
-            if (!due) continue;
+        auto consume=[&](const Key& k, unsigned duration) {
             if (used==sounds.size()) throw std::runtime_error("Motion skipped a scheduled cue");
             const auto& actual=sounds[used++];
             if (actual.bank!=model_ || actual.group!=((k.word>>16)&255) ||
@@ -182,8 +205,26 @@ class ActorCueTest {
             auto& hit=hits_.at(k.index);
             hit=hit=='.'?'1':'R';
             ++events_;
-            last_+=k.tick==clip.length;
+            last_+=k.tick==duration;
             between_+=k.tick%160!=0;
+        };
+        for (const auto& k:clip.keys) {
+            // Positive ticks belong to 1..160, 161..320, etc. A final key
+            // counts on the last advancing update, never on a held tail.
+            if (blend || k.tick>clip.length) continue;
+            const bool first_only=k.word>>24==7;
+            if (first_only && !first_pass_) continue;
+            const bool due=first_only && seek ? k.tick==160 :
+                           k.tick ? tick<clip.length && (k.tick-1)/160==tick/160 : start;
+            // Direct cursor seeks at 89954 use the original object list.
+            if (lower>=0 && k.tick && !(first_only && seek) && belongs_to_lower(k)) continue;
+            if (due) consume(k,clip.length);
+        }
+        if (lower>=0 && !blend) {
+            const auto& legs=clips_.at(lower);
+            for (const auto& k:legs.keys)
+                if (belongs_to_lower(k) && k.tick && k.tick<=legs.length && lower_tick<legs.length &&
+                    (k.tick-1)/160==lower_tick/160) consume(k,legs.length);
         }
         if (used!=sounds.size()) throw std::runtime_error("Unexpected motion cue");
         if (changed) first_pass_=true;
