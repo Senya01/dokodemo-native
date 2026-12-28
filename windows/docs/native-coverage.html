@@ -1058,6 +1058,8 @@ dialog #close {display:block}
     const part=suffix=>$("#"+kind+"-"+suffix);
     const entries=row=>multi?row.switches:call?row.calls:row.decisions;
     const action=multi?"openSwitches":call?"openCalls":"openDecisions";
+    const wordView=kind==="decision" && sections.every(s=>s.list.some(p=>p.words.includes("1")));
+    const help=part("help").textContent;
     if(!sections.every(s=>s.list.some(p=>entries(p).length))) return;
     // Each panel follows the procedure that owns the site. Its totals do
     // not depend on which tests happened to reach that procedure.
@@ -1067,8 +1069,13 @@ dialog #close {display:block}
       part("grid").replaceChildren();
       for(const button of options.children)
         button.setAttribute("aria-pressed",button.dataset.ownerScope===scope);
-      const selection=sections.map(({actor,list})=>({actor,list:list.filter(row=>inScope(row,scope))}));
-      siteGrid(selection,kind,part,entries,first);
+      const words=scope==="words";
+      const selection=sections.map(({actor,list})=>({
+        actor,list:list.filter(row=>words?row.words.includes("1"):inScope(row,scope))
+      }));
+      part("help").textContent=words?
+        "Each square is a conditional jump in an ordinary conversation. A known word continues the story. When a word is missing, the character asks for it. Select a square to find its original procedure.":help;
+      siteGrid(selection,kind,part,entries,first,words);
     }
     for(const {list} of sections) for(const row of list) {
       if(!entries(row).length) continue;
@@ -1084,15 +1091,22 @@ dialog #close {display:block}
       button.hidden=!sections.some(({list})=>list.some(row=>inScope(row,scope) && entries(row).length));
       options.append(button);
     }
+    if(wordView) {
+      const button=el("button","Word checks");
+      button.dataset.ownerScope="words";
+      button.onclick=()=>display("words");
+      options.append(button);
+    }
     $(panel).hidden=part("link").hidden=false;
     display("all");
   }
-  function siteGrid(sections,kind,part,entries,locations) {
+  function siteGrid(sections,kind,part,entries,locations,words) {
     const multi=kind==="switch", call=kind==="call";
     const number=n=>n.toLocaleString("en-US");
     const count=(a,b)=>ratio(number(a),number(b));
     const grid=part("grid"), visits=[], totals={both:0,single:0,bounded:0,open:0,outside:0,target:0,other:0,mixed:0};
     const labels=["Unseen","Continued only","Jumped only","Both paths"];
+    const wordLabels=["Unseen","Missing word only","Known word only","Known and missing"];
     let selected=-1, switches=0, reached=0, defaults=0;
     const reveal=(field,i)=>{
       field.focus({preventScroll:true});
@@ -1149,9 +1163,12 @@ dialog #close {display:block}
           });
         } else {
           for(let i=0;i<row.decisions.length;i++) {
+            const lookup=row.words[i]==="1";
+            if(words && !lookup) continue;
             const value=Number(row.decisions[i]);
             append(row,value===3?"both":value?"single":empty,
-              "Condition "+count(i+1,row.decisions.length)+" · "+labels[value]);
+              "Condition "+count(i+1,row.decisions.length)+" · "+(lookup?"Word check · "+wordLabels[value]:labels[value]));
+            if(lookup) cells.at(-1).outcome=value;
           }
         }
       }
@@ -1166,7 +1183,7 @@ dialog #close {display:block}
       if(!cells.length) continue;
       field.tabIndex=0;
       field.setAttribute("role","slider");
-      field.setAttribute("aria-label",actor+(multi?" switch case":call?" script call":" conditional jump"));
+      field.setAttribute("aria-label",actor+(multi?" switch case":call?" script call":words?" word check":" conditional jump"));
       field.setAttribute("aria-valuemin",1);
       field.setAttribute("aria-valuemax",cells.length);
       field.setAttribute("aria-describedby",kind+"-help");
@@ -1221,7 +1238,13 @@ dialog #close {display:block}
         +number(visits.filter(c=>!c.row.loaded).length)+" outside.";
     } else {
       part("total").textContent=count(totals.both,visits.length)+" tested both ways";
-      part("notes").textContent=count(2*totals.both+totals.single,2*visits.length)+" outcomes reached · "
+      if(words) {
+        const topics=sections.reduce((n,section)=>n+section.list.length,0);
+        part("notes").textContent=number(topics)+" ordinary topics · "
+          +number(visits.filter(c=>c.outcome&2).length)+" known · "
+          +number(visits.filter(c=>c.outcome&1).length)+" missing · "
+          +number(totals.open)+" unseen. These checks are already included in the branch totals.";
+      } else part("notes").textContent=count(2*totals.both+totals.single,2*visits.length)+" outcomes reached · "
         +number(totals.single)+" with one path · "+number(totals.open)+" unseen in loaded procedures · "
         +number(totals.outside)+" outside.";
     }
@@ -1241,7 +1264,8 @@ dialog #close {display:block}
     const sections=[];
     for(const actor of Object.keys(v.programs)) {
       const data=run.script_coverage[actor], packed=data.procedures||data, list=[], digits=v.programs[actor].digits;
-      let switchStart=0;
+      const wordGroups=data.word_checks?.split(".")||[];
+      let switchStart=0, topicIndex=0;
       for(let pos=0;pos<packed.length;pos+=digits) {
         const word=parseInt(packed.slice(pos,pos+digits),16);
         const size=word&1023, hit=(word>>12)&1023, loaded=!!(word&1024);
@@ -1252,6 +1276,7 @@ dialog #close {display:block}
         switchStart+=switches.length;
         list.push({size,hit,loaded,topic:!!(word&2048),ordinal:list.length+1,source:((word>>>22)&15)|(routes<<4),
           decisions:data.decisions?.[list.length]||"",
+          words:(word&2048)?wordGroups[topicIndex++]||"":"",
           calls:data.calls?.[list.length]||"",
           switches,draws,
           calendar:(word>>>26)&3,

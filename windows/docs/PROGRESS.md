@@ -2523,3 +2523,7 @@ The topic reader finds 1,361 checks in 1,197 of the 3,118 ordinary topics. It ac
 ## Word request regression checks
 
 The source reader checks the five lookup continuations and their owners. Each supplemental request summary must immediately precede the matching command trace. Synthetic regressions reject crossed topics, skipped lookups, a missing editor exit, another actor's call frame, changed branch results and the same number of word checks moved to different positions.
+
+## Find a word check on the coverage map
+
+Select Word checks in Conditional jumps to see only the ordinary topic branches that ask for vocabulary. The grid preserves the resident, original procedure and conditional ordinal. Keyboard navigation, the procedure link and the return link stay in this subset when available. Totals distinguish a known word, a missing word and both outcomes.
