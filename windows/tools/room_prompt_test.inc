@@ -250,6 +250,58 @@ void CheckRepeatExit(const gameplay::RoomScriptVisits& trace,unsigned pc,bool se
     }
 }
 
+// Unlike the guards that ask for a new subject, Robo's 14312 helper
+// changes the greeting and continues the same topic.
+void CheckRoboRepeat(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                     const recovered::PackageView& font,ObservedProgram& seen) {
+    struct Greeting {unsigned rank,topic,bit,branch,opening,followup;};
+    constexpr Greeting items[]{
+        {508,0x14a00,29,0x14a1a,0x14a24,0x14aa5},
+        {499,0x15cf1,43,0x15d02,0x15d14,0x15d7b},
+        {491,0x16cc4,52,0x16cde,0x16ce8,0x16d6a},
+        {486,0x17816,55,0x1783e,0x17848,0x178a7},
+        {485,0x17a61,56,0x17a89,0x17a93,0x17af4},
+        {484,0x17cd7,57,0x17cfd,0x17d07,0x17d5f},
+        {483,0x17f80,58,0x17fc4,0x17fce,0x18058},
+    };
+    using Outcome=gameplay::RoomScriptVisits::Outcome;
+    for(const auto& [rank,topic,bit,branch,opening,followup]:items) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+        for(bool repeat:{false,true}) {
+            if(repeat) {
+                unsigned draws=0;
+                const auto gap=WaitForRepeat(state,font,1,topic,draws);
+                Check(draws==100 && gap.runs==100 && gap.direct==100,
+                      "Unexpected interval before Robo's second greeting");
+            }
+            Check(TopicRead(state->talk,bit)==repeat,"Wrong Robo history before an ordinary contact");
+            const auto select=PlaceRank(state->talk,topic);
+            Check(repeat || select==rank,"Wrong greeting source");
+            const auto trace=talk_sweep::Track(state->talk,true);
+            Counts totals;
+            TopicProbe visit;
+            Paths path{Draws::zero,false,false};
+            RunPath(state->talk,state->body,font,1,state->talk.fallback_list().CandidateCount(),
+                    select,topic,path,{},totals,nullptr,state.get(),&visit);
+            const auto& code=trace->program;
+            const auto gate=std::find_if(code.begin(),code.end(),[&](const auto& step) {
+                return step.site==branch;
+            });
+            Check(totals.direct==1 && TopicRead(state->talk,bit) && gate!=code.end() &&
+                  gate->opcode==0x12 && gate->outcome==(repeat?Outcome::jump:Outcome::fallthrough),
+                  "The greeting branch did not match the saved answer");
+            // Two first greetings jump over the returning player's line.
+            const bool shared=rank!=486 && rank!=485;
+            Check(visit.messages.count(opening)==!repeat && visit.messages.count(followup)==(shared||repeat) &&
+                  std::any_of(code.begin(),gate,[](const auto& step) {
+                      return step.site==0x9ff6 && step.opcode==0x30;
+                  })==repeat,"Missing or repeated Robo introduction");
+            RecordProgram(seen,*trace);
+        }
+    }
+    std::cout<<"Robo greetings first 7 interval 700 repeat 7 returns 14\n";
+}
+
 void CheckSingleUse(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
                     const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
     constexpr HistoryTopic refs[]{

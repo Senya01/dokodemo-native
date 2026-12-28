@@ -2547,3 +2547,7 @@ These five Robo topics mark the answer before returning. After the same 100 inte
 ## Kaeru's single-use vocabulary questions
 
 In each of seven separate conversations Kaeru opens a word editor. Leaving it empty keeps the question available. Completing the lesson writes row 163 and the topic's first-visit flag. After 100 other draws, both the live character and a separate contact-table restore now decline that question. The script chooses another topic and returns. These checks cover 14 replacement conversations.
+
+## Robo's second greeting
+
+The first and later meetings enter the same topic and return directly in each of seven cases. After the ordinary exclusion interval, Robo reaches 9FF6 and skips the first greeting. Five cases continue on a line shared with the first meeting. The other two give returning players their own line. The test checks the actual message positions, history bit and direction of the conditional.
