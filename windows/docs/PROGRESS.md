@@ -2237,3 +2237,7 @@ The script index recognizes a narrow sequence. A literal positive bound feeds th
 ## Find defaults excluded by the draw
 
 Purple squares show where the random draw can only choose explicit cases. Find excluded default selects one of them and reports how many values the cases cover. Find untested case skips them. Both navigation and procedure filters keep each switch associated with its original procedure.
+
+## Show draw defaults on the README map
+
+The static map uses the same purple squares as the interactive panel. A note reports how many defaults follow an exhaustive draw. These squares remain in the denominator of the outcomes badge. The number of selected cases still comes exclusively from visits.

@@ -3654,6 +3654,13 @@ class DialogueTests(unittest.TestCase):
         from render_native_status_images import dense_panels, switch_states
         states = switch_states("ABC-", ["101.11", "00.10", "", "000"])
         self.assertEqual(states, "ABAAACCAB---")
+        self.assertEqual(switch_states("ABC-", ["101.11", "00.10", "", "000"], "00111"),
+                         "ABAAACDAD--D")
+        for flags in ("", "11", "x", "00"):
+            with self.assertRaises(ValueError):
+                switch_states("A", ["10"], flags)
+        with self.assertRaises(ValueError):
+            switch_states("A", ["11"], "1")
         for invalid in ("0..0", "10.0", "1", "0"*65, "2", "7"):
             with self.assertRaises(ValueError):
                 switch_states("-", [invalid])

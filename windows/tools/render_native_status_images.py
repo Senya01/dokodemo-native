@@ -155,9 +155,10 @@ def decision_states(procedures, outcomes):
     return "".join(states)
 
 
-def switch_states(procedures, outcomes):
+def switch_states(procedures, outcomes, draw_defaults=None):
     """Show every case and the final default in declaration order."""
     states = []
+    position = 0
     for proc, row in zip(procedures, outcomes, strict=True):
         if not row:
             continue
@@ -166,6 +167,16 @@ def switch_states(procedures, outcomes):
                 raise ValueError("Invalid switch choices")
             missed = "-" if proc == "-" else "B" if "1" in arms else "C"
             states.extend("A" if arm == "1" else missed for arm in arms)
+            if draw_defaults is not None:
+                if position >= len(draw_defaults) or draw_defaults[position] not in "01":
+                    raise ValueError("Invalid default classification")
+                if draw_defaults[position] == "1":
+                    if len(arms) < 2 or arms.endswith("1"):
+                        raise ValueError("Bounded draw selected its default")
+                    states[-1] = "D"
+                position += 1
+    if draw_defaults is not None and position != len(draw_defaults):
+        raise ValueError("Extra default classification")
     return "".join(states)
 
 
@@ -366,12 +377,19 @@ def map_svg(data: dict) -> str:
         if all("switches" in row for row in programs.values()):
             palette = {"A": ("#39b873", "Selected"), "B": ("#efbe60", "Other case selected"),
                        "C": ("#8090a1", "Switch unseen"), "-": ("#344152", "Outside this runner")}
+            bounded = sum(row.get("bounded_draws", 0) for row in programs.values())
+            if bounded:
+                palette["D"] = ("#a29acc", "Default excluded by draw")
             label = (f'Switch cases    {total("selected_arms"):,}/{total("arms"):,} selected'
                      f'    ·    {total("used_switches"):,}/{total("switches"):,} switches reached')
             top = section(bottom+18, label, palette.values())
-            choices = {actor: switch_states(grid[actor], packed[actor]["switches"]) for actor in grid}
+            choices = {actor: switch_states(grid[actor], packed[actor]["switches"],
+                                           packed[actor].get("draw_defaults")) for actor in grid}
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, choices, palette, 4, "switch")
-            svg.append(text(margin, bottom+10, "Each switch includes a final default case. Some choices may be unreachable.", 12, "#aec6db"))
+            note = (f"{bounded:,} defaults follow a draw with a case for every possible result. "
+                    "They stay in the total and earn no credit." if bounded else
+                    "Each switch includes a final default case. Some choices may be unreachable.")
+            svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
             bottom += 19
         if all("call_sites" in row for row in programs.values()):
             palette = {"A": ("#39b873", "Entered target"), "B": ("#7abfff", "Other handling"),
