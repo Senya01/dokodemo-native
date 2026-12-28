@@ -385,6 +385,15 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
             # A690(+54), including quiet-hours mood changes during the return.
             requests.update((2, 3, 4, 6, 7, 8, 10, 11, 12))
             requests.add(13)  # B9B8: second channel of actor mode 3 uses BA60(13).
+        # Check the speaker on the script's requests before adding any
+        # direct test commands or the rest of the animation bank.
+        guest_actions = set(range(253, 261))
+        require(requests & guest_actions == (guest_actions if actor == 5 else set()),
+                "Gift motion assigned to the wrong actor")
+        require(actor != 0 or 28 in requests, "Missing Toro reaction at C5AE")
+        require((272 in requests) == (actor < 5), "Wrong gift exchange speaker")
+        for command in range(266, 272):
+            require((command in requests) == (actor < 5), "Wrong card speaker or seat")
         if effect_test:
             # The source ASC table exposes single-animation entries for effect
             # motions. Keep these for direct actor requests as well as sequences.
@@ -398,6 +407,10 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
         widths = {0x8000: 1, 0x8001: 2, 0x8010: 3, 0x8020: 2, 0x8021: 1,
                   0x8030: 3, 0x8031: 1, 0x8040: 2, 0x8041: 1, 0x8042: 1, 0x8043: 1}
         remaining = set(requests)
+        if not effect_test:
+            # B1D4 passes the positive ASC record number to the actor.
+            # Keep all ASQ payloads in order, including selector records.
+            remaining.update(range(1, len(asc["blocks"])+1))
         while remaining:
             command = remaining.pop()
             require(0 < command <= len(asc["blocks"]), f"Invalid ASC target {species} {command}")

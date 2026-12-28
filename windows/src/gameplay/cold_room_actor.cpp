@@ -65,7 +65,7 @@ bool ColdRoomActor::Load(const std::filesystem::path &dir, unsigned actor, int p
         }
         for (unsigned i = 0, n = f.Count(1294); i < n; ++i) {
             auto &words = next.commands_[f.Word()];
-            words.resize(f.Count(136)); // Kaeru ASC300 contains 136 source words.
+            words.resize(f.Count(324)); // The longest sequence is Robo ASC 19.
             for (auto &w : words)
                 w = f.Word();
         }
@@ -169,14 +169,20 @@ unsigned ColdRoomActor::MotionVariant() const {
     return 0;
 }
 uint32_t ColdRoomActor::LogicalMotion(unsigned record) const {
-    const auto &words = commands_.at(record);
-    // BA60 resolves the first 8010 of this actor's logical ASC record.
-    unsigned p = 0;
-    while (p < words.size() && words[p] == 0x8020)
-        p += 2;
-    if (words.at(p) != 0x8010)
-        throw std::runtime_error("missing logical actor motion");
-    return words.at(p + 1);
+    // BA60 scans 64 words from the ASQ payload, even past an 8000.
+    // The packed records keep the padding and omit each four-word header.
+    // In particular Kuro's empty 13 and 14 find their motion in 15.
+    unsigned remaining = 64;
+    for (;;) {
+        const auto& words = commands_.at(record++);
+        for (size_t p = 0; p < words.size() && remaining; ++p, --remaining) {
+            if (words[p] == 0x8010)
+                return words.at(p + 1);
+        }
+        if (remaining <= 4) break;
+        remaining -= 4;
+    }
+    throw std::runtime_error("missing logical actor motion");
 }
 bool ColdRoomActor::StartLogical(unsigned record) {
     return StartClip(LogicalMotion(record));
@@ -195,7 +201,14 @@ void ColdRoomActor::StartCommand(unsigned record) {
     wait_clip_ = false;
 }
 bool ColdRoomActor::Request(unsigned command) {
-    if (command < 20 || !commands_.count(command))
+    const auto found=commands_.find(command);
+    if (!command || found==commands_.end()) return false;
+    // The alternate participant's 8020 0 / 8021 placeholders have no
+    // motion to yield on. 24308 immediately rejoins the dispatcher.
+    // Refuse the request before replacing the current command.
+    const auto& words=found->second;
+    constexpr uint32_t empty_repeat[]{0x8020,0,0x8021};
+    if (std::search(words.begin(),words.end(),std::begin(empty_repeat),std::end(empty_repeat))!=words.end())
         return false;
     pending_activity_.reset();
     activity_active_ = false;
