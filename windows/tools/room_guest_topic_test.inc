@@ -606,11 +606,10 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
     return talk;
 }
 
-static gameplay::RoomTalkState ReceivedCardFrom(const gameplay::RoomTalkState& original,
-                                                 const std::filesystem::path& media,unsigned sender) {
-    auto talk=original;
+static auto VisitingCard(const std::filesystem::path& media,unsigned sender,
+                         const std::string& guest,std::uint32_t id) {
     gameplay::ProfileText nickname,name,phone;
-    Check(nickname.Assign("POKE") && name.Assign("MINA"),"Invalid visiting profile");
+    Check(nickname.Assign("POKE") && name.Assign(guest),"Invalid visiting profile");
     gameplay::RoomVocabulary peer;
     const auto profile=gameplay::AdoptProfile(sender,nickname,name,2,1980,1,1,1,phone,{0,0,0,12,19,11,2026});
     std::string error;
@@ -619,9 +618,99 @@ static gameplay::RoomTalkState ReceivedCardFrom(const gameplay::RoomTalkState& o
     rng.ApplyInitializerTimeT32(168,1,"Visiting profile");
     peer.SetCalendarMinute(14140079);
     peer.StartActorScript(rng.NextC3234(),&rng);
-    Check(talk.vocabulary().ReceiveFriendCard(peer.OfferFriendCard(false,0x8001000u))==601,"Guest card not received");
+    return peer.OfferFriendCard(false,id);
+}
+
+static gameplay::RoomTalkState ReceivedCardFrom(const gameplay::RoomTalkState& original,
+                                                 const std::filesystem::path& media,unsigned sender) {
+    auto talk=original;
+    Check(talk.vocabulary().ReceiveFriendCard(VisitingCard(media,sender,"MINA",0x8001000u))==601,
+          "Guest card not received");
     return talk;
 }
+
+static void GuestNotebookLimit(gameplay::RoomTalkState full,const recovered::PackageView& font,
+                               const std::filesystem::path& media,unsigned actor) {
+    auto& book=full.vocabulary();
+    for(unsigned i=1;i<=99;++i) {
+        const auto card=VisitingCard(media,(actor+1)%5,"G"+std::to_string(i),0x8001000+i);
+        Check(book.ReceiveFriendCard(card)==600+i,"Friend book filled out of order");
+    }
+    const auto extra=VisitingCard(media,(actor+1)%5,"EXTRA",0x8002000);
+    Check(!book.FriendCardSlot(extra),"A full friend book offered an extra slot");
+    // Each new conversation clears bit 1 in field 11, including blank
+    // rows. Account for tagged zero without skipping any of the 700 rows.
+    auto expected=book.DictionarySaveTable();
+    auto& rows=expected.children.at(0);
+    Check(rows.children.size()==700,"Wrong joined book size");
+    for(auto& row:rows.children) {
+        auto& flags=row.children.at(0).children.at(11).word;
+        flags=0x20000000u | (flags&0x0ffffffdu);
+    }
+    const auto before=gameplay::EncodeKscSaveGraph(rows);
+    constexpr unsigned notice[][3]{{0xbe15,0xbe46,0xbe77},{0xc931,0xc962,0xc98f},
+                                   {0xbd0e,0xbd38,0xbd68},{0xca7f,0xcaac,0xcadc},{0xc759,0xc782,0xc7b2}};
+    constexpr unsigned rejected[][5]{{0xbd53,0xbd69,0xbdac,0xbdc1,0xbdf6},{0xc87c,0xc88f,0xc8cc,0xc8e5,0xc8f8},
+                                     {0xbc6d,0xbc83,0xbcc4,0xbcd9,0},{0xc9c7,0xc9da,0xca17,0xca36,0xca4b},
+                                     {0xc69e,0xc6b7,0xc6f3,0xc70e,0xc723}};
+    for(bool proceed:{false,true}) {
+        auto talk=full;
+        Check(talk.BeginFriendsIntroduction(),"Missing full book introduction");
+        unsigned questions=0,last=0,updates=0,resumed=0;
+        bool called=false;
+        unsigned warned=0,blocked=0;
+        for(unsigned tick=0;tick<15000 && !talk.finished();++tick) {
+            if(auto bound=talk.random_requested()) {
+                Check(*bound>0,"Empty full book draw");
+                talk.SupplyRandom(0);
+            }
+            if(talk.TakeVisitorContact()) ++updates;
+            if(talk.waiting_for_introduction()) ++resumed;
+            if(talk.visible() && talk.message_revealed() && last!=talk.message_pc()) {
+                last=talk.message_pc();
+                if(!questions) {
+                    Check(warned<3 && notice[actor][warned]==last,"Wrong full notebook notice");
+                    ++warned;
+                } else if(questions==3) {
+                    Check(blocked<5 && rejected[actor][blocked]==last,"Unexpected full book response");
+                    ++blocked;
+                }
+            }
+            Check(!talk.word_entry_requested() && !talk.choosing_visitor(),"Unexpected full book editor");
+            unsigned button=0;
+            if(talk.answer_interactive()) {
+                Check(questions<3 && talk.answer_options().size()==(questions?3u:2u),"Unexpected full book menu");
+                button=talk.answer_cursor()==unsigned(!proceed) ? 0x2000 : 0x40;
+            }
+            const auto open=talk.TakeScheduledNavigation();
+            const bool request=!called && open && *open;
+            talk.TakeFriendsBanner();
+            talk.Step(button,true,true,&font,false,request);
+            if(button==0x2000) {
+                Check(talk.answer_closing() && talk.last_answer()==(proceed?1:2),"Wrong full book choice");
+                ++questions;
+            }
+            if(button) talk.Step(0,true,true,&font);
+            if(request) {
+                Check(talk.TakeIntroductionReturn() && talk.BeginFriendsIntroduction(),"Missing full book guest");
+                called=true;
+            }
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Missing full book response "+std::to_string(*pc));
+        }
+        const auto& current=talk.vocabulary();
+        Check(talk.finished() && !talk.ordinary_active() && talk.ordinary_source_return() &&
+              !updates && called==proceed && warned==3 && questions==(proceed?3u:1u) &&
+              blocked==(proceed ? (actor==2?4u:5u) : 0u) && (proceed ? resumed>=3600 : !resumed),
+              "Unfinished full book refusal or spurious guest");
+        Check(!current.FriendCardSlot(extra) && before==gameplay::EncodeKscSaveGraph(current.DictionarySaveTable().children.at(0)),
+              "A rejected introduction changed the dictionary");
+        std::cout<<"Guest capacity actor "<<actor<<" proceed "<<proceed<<" friends 99 warnings "<<warned
+                 <<" answers "<<questions<<" refusal "<<blocked<<" contacts "<<updates
+                 <<" rows 700"<<std::endl;
+    }
+}
+
 
 static void CheckReceivedGuest(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
                                const std::filesystem::path& media,unsigned actor) {
@@ -850,6 +939,7 @@ void GuestResponse(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
 void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor,
                       const std::filesystem::path& media,const gameplay::ColdRoomActor& body) {
     CheckReceivedGuest(original,font,media,actor);
+    GuestNotebookLimit(original,font,media,actor);
     GuestTotals lessons;
     for(auto decision:{GuestLesson::cancel_word, GuestLesson::cancel_question, GuestLesson::first,
                        GuestLesson::second, GuestLesson::third, GuestLesson::fourth, GuestLesson::own,

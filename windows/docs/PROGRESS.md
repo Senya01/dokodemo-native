@@ -2935,3 +2935,7 @@ After each of the four player responses, the test invites the visitor back throu
 ## Matching deliveries to the reply that produced them
 
 Each reply must be followed by its own second visit in the trace. The single-line pat ending gives five messages including the question sequence. A flick or text reply gives six. The verifier checks 23 messages per companion across four visits and rejects a missing, duplicated, reordered or mismatched return. Clearing, reuse and cancellation are verified separately from the original question.
+
+## A full friend notebook
+
+Fill slots 601 through 699 with distinct locally offered cards. The first menu allows cancellation or continuing with a full book. Continuing and selecting a new guest produces each companion's refusal and no visitor contact. Both paths check all 700 joined rows against their starting contents after the conversation reset of field 11, including tagged zero in previously empty cells. No real peer or user notebook is needed.
