@@ -2967,3 +2967,7 @@ The guest test reader checks the five visits in each companion's trace. Ten birt
 ## The guest calendar on the map
 
 The January 1 birthday grid shows each companion's two matching visits, the same-day repeat, and the two adjacent dates. Each column represents one check in a local guest test. Use Tab to move between the conversation and birthday grids. The arrow keys move within a grid. The selected tile shows the guest card outcome and links to the registered test and its source.
+
+## Birthdays in the README
+
+The five squares at the end of each companion's row show visits on December 31, the first minute of the birthday, a repeat at noon, the last minute of the birthday on an independent card, and January 2. A regular farewell is the expected outcome on adjacent dates and on the repeat. The two fresh birthday visits include the greeting.
