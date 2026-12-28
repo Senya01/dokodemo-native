@@ -2490,6 +2490,28 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_motion_clips_include_every_key_and_both_terminals(self):
+        name = "game-motion-effects"
+        timeline = (((1062, 9), (1063, 1), (1193, 2), (1263, 4)),
+                    ((1062, 9), (1063, 1), (1193, 2), (1202, 4), (1205, 4), (1263, 4)),
+                    ((1062, 9), (1063, 1), (1263, 4)), ((1062, 9), (1063, 1), (1263, 4)),
+                    ((1062, 9), (1063, 1), (1203, 3), (1205, 3), (1263, 4)),
+                    ((1264, 3), (1266, 3), (1267, 3)))
+        lines = []
+        for actor, clips in enumerate(timeline):
+            for cmd, effect in clips:
+                n = 2 if cmd == 1264 else 1
+                lines.append(f"actor={actor} asc={cmd} effect={effect} instances={n} retired={n} visible_pixel_samples=1")
+        lines.append("Motion clips: entries=24 keys=25 terminal=2")
+        log = "\n".join(lines)
+        result = measurements(name, log)
+        self.assertEqual((result["rendered"], result["retired"], result["terminal_keys"]), (25, 25, 2))
+        for before, after in (("actor=1 asc=1202", "actor=0 asc=1202"), ("instances=2", "instances=1"),
+                              ("retired=2", "retired=1"), ("terminal=2", "terminal=1"), ("effect=3", "effect=4"),
+                              ("samples=1", "samples=0"), (lines[0], lines[1]), (lines[-1], ""), (log, log+"\n"+log)):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
+
     def test_solar_boundaries_include_fixed_scenes_and_both_edges(self):
         name = "game-destination-seasons"
         events = ["Solar clock changeovers 12 minutes 10080"]

@@ -2277,3 +2277,9 @@ The Topic selection panel shows one square for each of the 3,118 entries. Switch
 ## Conversation outcomes in the README
 
 The README map groups conversation tiles by resident and combines outcomes from all seven vocabulary states. A tile with both a retry and a direct return has its own colour. A recovery keeps a visible marker even if another run also returned directly. This view does not change the instruction or branch counts.
+
+## The last key in a motion clip
+
+The isolated actor test plays 24 single-motion ASC entries from six models. It checks every update from the first request to the command return. The 25 keys include the last frame of Robo's motion 202 and both consecutive keys in Kuro's motion 16. An independent draw check for each key requires visible pixels, retirement on the expected descriptor and frame, and a clear buffer on the next draw. There are also checks for pool capacity, invalid resource IDs and scene reset.
+
+The single-motion requests use an extra test bank. These results cover the timing and rendering of the individual clips. A request for an isolated motion does not show how a normal activity plays or repeats it.

@@ -173,7 +173,7 @@
           "id": "gfx-motion-effects",
           "status": "basic",
           "title": "Other DAK visual events",
-          "detail": "EF1–EF4 and EF9 run from the original DAK trigger through rendering and cleanup. Tests covered 13 selected ASC commands on six models and Toro's normal farewell.",
+          "detail": "EF1–EF4 and EF9 run from the original DAK trigger through rendering and cleanup. Tests check all 25 timed keys in 24 isolated motion clips on six models, including two end keys, and Toro's normal farewell.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_motion_effects.cpp",

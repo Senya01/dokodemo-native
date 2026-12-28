@@ -2846,8 +2846,27 @@ def topic_conditions(output):
                 retry_draws=paths-direct+4, declined_topics=paths-direct+5, returned_contacts=paths+2)
 
 
+def motion_effect_measurements(output):
+    rows = [s for s in output.splitlines() if s.startswith(("actor=", "Motion clips:"))]
+    expected = {(a, cmd): (kind, 1) for a in range(5) for cmd, kind in ((1062, 9), (1063, 1), (1263, 4))}
+    expected.update({(a, 1193): (2, 1) for a in (0, 1)})
+    expected.update({(1, 1202): (4, 1), (1, 1205): (4, 1), (4, 1203): (3, 1), (4, 1205): (3, 1),
+                     (5, 1264): (3, 2), (5, 1266): (3, 1), (5, 1267): (3, 1)})
+    require(len(rows) == len(expected)+1 and rows[-1] == "Motion clips: entries=24 keys=25 terminal=2",
+            "Incomplete DAK clip coverage")
+    keys = 0
+    for line, ((actor, cmd), (kind, count)) in zip(rows[:-1], sorted(expected.items()), strict=True):
+        require(re.fullmatch(rf"actor={actor} asc={cmd} effect={kind} instances={count} retired={count} "
+                             r"visible_pixel_samples=[1-9]\d*", line), "Wrong DAK effect or lifetime")
+        keys += count
+    return {"actors": 6, "isolated_clips": len(expected), "timed_keys": keys, "terminal_keys": 2,
+            "rendered": keys, "retired": keys}
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name == "game-motion-effects":
+        return motion_effect_measurements(output)
     if name == "game-room-actor":
         rows = [s for s in output.splitlines() if s.startswith(("Command ", "Kaeru approach completed"))]
         corner = ["Command 533 stopped at 1800,1500", "Command 538 stopped at 2600,2300"]

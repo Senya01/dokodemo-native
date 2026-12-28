@@ -43,55 +43,7 @@ uint64_t PosePixels(const ColdRoomActor &actor) {
     return digest;
 }
 
-void VerifyMotionEffects(const std::filesystem::path& dir, const std::filesystem::path& actors) {
-    using namespace dokodemo::gameplay;
-    struct Case { unsigned actor, command, resource; };
-    const Case cases[] {
-        {0,1063,1}, {0,1193,2}, {0,1263,4}, {0,1062,9},
-        {1,1202,4}, {1,1205,4}, {2,1063,1}, {3,1263,4},
-        {4,1203,3}, {4,1205,3}, {5,1264,3}, {5,1266,3}, {5,1267,3}
-    };
-    const auto media=dir/"assets/game/post-profile";
-    RoomMotionEffects renderer;
-    Check(!renderer.Spawn(media,{5,{}}),"An inactive source descriptor was accepted");
-    constexpr std::size_t pixels=512*272;
-    for (const auto& test : cases) {
-        ColdRoomActor actor;
-        std::string error;
-        Check(actor.Load(actors,test.actor,1,error),error.c_str());
-        Check(actor.Request(test.command),"Missing source effect ASC");
-        for (unsigned i=0;i<130 && actor.effect_spawns().empty();++i) Step(actor);
-        Check(!actor.effect_spawns().empty(),"Source actor did not emit the timed DAK key");
-        for (const auto& spawn : actor.effect_spawns()) {
-            Check(spawn.resource==test.resource,"Wrong source effect descriptor");
-            Check(renderer.Spawn(media,spawn),"No effect instance allocated");
-        }
-
-        const auto& anchor=actor.effect_spawns().front().position;
-        const float scale=.001f;
-        const std::array<float,16> camera{scale,0,0,0, 0,0,.0001f,0, 0,scale,0,0,
-                                          -scale*anchor[0],-scale*anchor[2],-.0001f*anchor[1],1};
-        std::vector<std::uint8_t> vram(10*pixels);
-        unsigned visible=0, retired=0;
-        for (unsigned tick=0;tick<240 && retired<actor.effect_spawns().size();++tick) {
-            std::fill(vram.begin(),vram.end(),0);
-            const auto finished=renderer.Draw(camera,vram,0);
-            retired+=finished[test.resource];
-            for (std::size_t i=0;i<4*pixels;i+=4)
-                if (vram[i] || vram[i+1] || vram[i+2]) ++visible;
-        }
-        std::cout<<"actor="<<test.actor<<" asc="<<test.command<<" effect="<<test.resource
-                 <<" instances="<<actor.effect_spawns().size()<<" retired="<<retired
-                 <<" visible_pixel_samples="<<visible<<'\n';
-        Check(visible>0 && retired==actor.effect_spawns().size(),
-              "Effect did not render and retire through the room pipeline");
-    }
-    for (unsigned i=0;i<20;++i)
-        Check(renderer.Spawn(media,{9,{}}),"Source pool refused a vacant entry");
-    Check(!renderer.Spawn(media,{9,{}}),"The source effect pool exceeded its capacity");
-    renderer.Clear();
-    Check(renderer.Spawn(media,{9,{}}),"Scene change did not clear the effect pool");
-}
+#include "room_motion_effect_test.inc"
 
 void VerifyActivities(const std::filesystem::path &dir, const ColdRoomActor &after_farewell) {
     using namespace dokodemo::gameplay;
