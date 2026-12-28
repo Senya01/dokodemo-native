@@ -2,6 +2,8 @@
 // committed row after saving, independently of the presentation's state.
 struct CardViewCheck {
     unsigned preview=0,approved=0,show=0,closing=0,closed=0,restore=0,returned=0,visits=0;
+    unsigned stage=0,entry=0,placed=0,restored=0;
+    std::array<int,3> room_actor{};
     bool asked=false,announced=false,reset=false,preview_checked=false;
     std::vector<std::uint8_t> entering,settled,background;
     dokodemo::gameplay::Cb2aScene scene;
@@ -24,8 +26,25 @@ struct CardViewCheck {
         const auto status=run.room.conversation_snapshot();
         for(const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
-            if(name=="meeting-card-preview") {
-                Require(cards && !connected && !preview && event.values.at(0).second==32,
+            if(cards && name=="meeting-stage-open") {
+                Require(!stage && !connected,"Repeated card stage");
+                for(unsigned n=0;n<3;++n) room_actor[n]=event.values.at(n).second;
+                stage=tick;
+            } else if(cards && name=="meeting-stage-command" && event.values.at(0).second==266) {
+                Require(stage && stage<tick && !entry && !preview,"Wrong entry into MEISHI");
+                entry=tick;
+            } else if(name=="meeting-card-ready") {
+                Require(entry && tick>entry+4 && !placed && event.values.at(0).second==266 &&
+                        !event.values.at(1).second && !event.values.at(2).second,
+                        "Card preview skipped the ASC266 wait");
+                placed=tick;
+            } else if(cards && name=="meeting-stage-close") {
+                Require(placed && !restored && (!approved || closing),"Unbalanced card stage");
+                for(unsigned n=0;n<3;++n)
+                    Require(event.values.at(n).second==room_actor[n],"Card changed the room actor");
+                restored=tick;
+            } else if(name=="meeting-card-preview") {
+                Require(cards && !connected && !preview && placed==tick && event.values.at(0).second==32,
                         "Wrong GAME61 opening or repeated preview");
                 preview=tick;
             } else if(name=="meeting-card-phone") {
@@ -46,7 +65,7 @@ struct CardViewCheck {
                         "GAME62 preceded the received-card message or hold");
                 closing=tick;
             } else if(name=="meeting-card-closed") {
-                Require(closing && !closed && tick==closing+36 && event.values.at(0).second==33,
+                Require(closing && !closed && tick==closing+36 && tick==restored && event.values.at(0).second==33,
                         "Wrong card close event or radial cover");
                 closed=tick;
             } else if(name=="meeting-card-received") {

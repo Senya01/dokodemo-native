@@ -1126,8 +1126,11 @@ class JournalTests(unittest.TestCase):
         log = "\n".join((*self.received_interview(1, True), *follow(1),
                          *self.received_interview(2, True), *follow(2),
                          "Card phone participant 1 default private shared 1",
+                         "MEISHI ASC 266 ready before GAME61 room restored exchange 1",
                          "Card phone participant 2 default private shared 0",
+                         "MEISHI ASC 266 ready before GAME61 room restored exchange 1",
                          "Card phone participant 0 default private shared 0",
+                         "MEISHI ASC 266 ready before GAME61 room restored exchange 0",
                          "Source cancellation returned to the room with an empty notebook",
                          "Card registration cold 1 row 601 tag 2 visits 1 flag 3224 fields 9",
                          "cold_meeting actor=0 row=601 owner=SORA nickname=matched",
@@ -1138,6 +1141,10 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(measurements(name, log)["diary_fields"], 6)
         self.assertEqual(measurements(name, log)["card_phone_private"], 1)
         self.assertEqual(measurements(name, log)["post_card_returns"], 2)
+        self.assertEqual(measurements(name, log)["speaker_opens"], 3)
+        for token in ("ASC 266", "ready before GAME61", "restored exchange 0"):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(token, "", 1))
         self.assertEqual(measurements(name, log)["card_cues"], 4)
         for token in ("events 32 33", "fields 4", "frames 4 9", "participant 1 row 601", "cues 2", "preview 1"):
             with self.assertRaises(ValueError):
@@ -2589,7 +2596,7 @@ Motion bank 2 commands 89,90,263,264 isolated 1062,1063,1263
 Motion bank 3 commands 89,90,263,264 isolated 1062,1063,1263
 Motion bank 4 commands 89,90,263,264,902,903,1023,1024 isolated 1062,1063,1203,1205,1263
 Motion bank 5 commands 255,257,258 isolated 1264,1266,1267
-Motion inventory clips=990 commands=4320 direct=35 effects=24 files=1083 keys=25 textures=119"""
+Motion inventory clips=990 commands=4325 direct=35 effects=24 files=1083 keys=25 textures=119"""
         from record_native_run import motion_source_measurements as read
         result = read(log)
         self.assertEqual((result["direct"], result["effects"], result["keys"]), (35, 24, 25))

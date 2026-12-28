@@ -2321,3 +2321,9 @@ The static chart includes a strip of 1,294 positions for each model, in the same
 The host now waits for PRESENT to draw its background and deliver event 32. The script runs ASC272 at point 344 before the connection opens. The meeting uses a separate actor state so the player's interrupted activity, coordinates and facing survive a cancellation or receipt.
 
 The test covers a successful exchange, cancellation while waiting and cancellation after both offers were prepared. Five openings and five restorations are checked across the participants, including two receipts and three cancellations. Each of the five companion scripts also runs against the waiting event in isolation. This covers local participants on one computer.
+
+## Position the speaker before the card preview
+
+The meeting now runs ASC266 and waits for the actor to settle at point 341 before opening the card. Previewing a card no longer keeps the pose from the previous room activity. The interrupted actor returns before event 33 on completion, or when the player cancels.
+
+Two local participants and a separate cancellation exercise three entries and three restorations. The checks bind the placement to the original command, coordinates and ready event. The peer card is shown only after both participants have agreed.

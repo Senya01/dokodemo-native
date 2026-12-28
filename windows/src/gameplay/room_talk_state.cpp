@@ -2061,6 +2061,8 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
         }
     }
     else if((scheduled_room_event_ || outing_inventory_ || travel_caller_ || card_phase_==CardPhase::closed ||
+             (card_phase_==CardPhase::placing && !callers_.empty() &&
+              callers_.back().resume==friends.meeting+0xa4) ||
              (meeting_request_ && meeting_request_->mode==MeetingMode::gifts && !callers_.empty() &&
               callers_.back().resume==friends.GiftOffer()+0x24)) &&
             ref.kind==Kind::constant_ref &&
@@ -3457,6 +3459,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             --child_budget_;
         }
         if(friends_introduction_ && !executing_child_ && AdvanceIntroduction()) return;
+        if(!executing_child_ && card_phase_==CardPhase::placing && pc_==friends.meeting+0xa7) {
+            Require(exchange_inventory_ && meeting_request_ && meeting_request_->mode==MeetingMode::cards &&
+                    !actor_wait_ && !blocks_.empty() && blocks_.back().close==friends.meeting+0x176 &&
+                    blocks_.back().depth==callers_.size() && blocks_.back().base==stack_.size() &&
+                    locals_.size()==7, "Card placement did not return to the meeting");
+            card_phase_=CardPhase::starting;
+            EnterProcedure(friends.CardTransfer(),{},false,false);
+        }
         if(!executing_child_ && card_phase_==CardPhase::preview) {
             // The native channel selects its peer after consent. Skip the
             // original seat lookup and enter the event-32 wait at 8C5DB.

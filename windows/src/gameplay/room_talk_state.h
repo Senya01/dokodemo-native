@@ -172,7 +172,7 @@ public:
     bool BeginFriendsExchange(unsigned argument,RoomInventory& inventory);
     void EnablePeerMeetings() { peer_meetings_enabled_=true; }
     std::optional<MeetingPlace> meeting_request() const { return meeting_request_; }
-    enum class CardPhase { inactive, starting, preview, consent, approved, showing, closing, closed, returned };
+    enum class CardPhase { inactive, placing, starting, preview, consent, approved, showing, closing, closed, returned };
     CardPhase card_phase() const { return card_phase_; }
     std::optional<unsigned> approved_card() const { return approved_card_; }
     void BeginCardPreview();

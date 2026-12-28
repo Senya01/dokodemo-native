@@ -976,6 +976,10 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     }
     Require(meeting!=refuse && closed && received==exchanges && run.room.activity_snapshot().serial>activity &&
             ReadRetailSlot(slot)==baseline,"Exchange did not return to activity or saved without a request");
+    if(mode==MeetingMode::cards) {
+        Require(card_view.preview && card_view.restored>card_view.preview,"MEISHI did not restore the room actor");
+        std::cout<<"MEISHI ASC 266 ready before GAME61 room restored exchange "<<unsigned(exchanges)<<std::endl;
+    }
     if(mail_stage) mail.Verify();
     if (words) {
         if (bad_reply)

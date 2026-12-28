@@ -2892,7 +2892,7 @@ def motion_source_measurements(output):
             test.extend((1202 if actor == 1 else 1203, 1205))
         require(row == f"Motion bank {actor} commands " + ",".join(map(str, normal)) +
                 " isolated " + ",".join(map(str, sorted(test))), "Actor effects do not match the two exercise sets")
-    totals = {"clips": 990, "commands": 4320, "direct": 35, "effects": 24, "files": 1083,
+    totals = {"clips": 990, "commands": 4325, "direct": 35, "effects": 24, "files": 1083,
               "keys": 25, "textures": 119}
     require(rows[-1] == "Motion inventory " + " ".join(f"{key}={value}" for key, value in totals.items()),
             "Unexpected source or shipping motion inventory")
@@ -3492,6 +3492,11 @@ def measurements(name, output):
                 "speaker_opens": 5, "speaker_returns": 5}
     if name == "game-peer-card":
         consent = [line for line in output.splitlines() if line.startswith("Card phone ")]
+        stage = "MEISHI ASC 266 ready before GAME61 room restored exchange "
+        phases = [line for line in output.splitlines() if line.startswith(("Card phone ", "MEISHI "))]
+        require(len(consent)==3 and phases==[value for i,row in enumerate(consent)
+                                            for value in (row,stage+str(int(i!=2)))],
+                "Missing card speaker or room restoration")
         require(consent == [f"Card phone participant {side} default private shared {int(side==1)}"
                             for side in (1, 2, 0)], "Unverified phone permission at a card exchange")
         rows = [line for line in output.splitlines() if line.startswith("Card registration cold ")]
@@ -3525,7 +3530,7 @@ def measurements(name, output):
                     "Meeting postscript or return mismatched")
         return {**card_views(output, [(1, 1)]),
                 "local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1,
-                "post_card_contacts": 2, "post_card_returns": 2,
+                "post_card_contacts": 2, "post_card_returns": 2, "speaker_opens": 3, "speaker_returns": 3,
                 "card_phone_shared": 1, "card_phone_private": 1, "transferred_fields": 18,
                 **card_interviews(output, False)}
     if name == "game-room-vocabulary":

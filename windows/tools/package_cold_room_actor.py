@@ -244,6 +244,9 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                     and at(swap+0x4a, "81 10 01") and script.startswith(motion, swap+0x4d),
                     "Unexpected gift speaker action")
             requests.add(struct.unpack_from("<H", script, swap+0x4b)[0])
+            require(at(meeting+0x9c, "81 0a 01") and script.startswith(motion, meeting+0x9f)
+                    and at(meeting+0xa4, "8b 23 00"), "Unexpected meeting speaker placement")
+            requests.add(struct.unpack_from("<H", script, meeting+0x9d)[0])
             for commands, offset in ((requests, 0xa0), (guest_commands, 0xc3), (guest_commands, 0xd2)):
                 pc = scene+offset
                 require(script[pc] == 0x95 and at(pc+3, "90 00 00 f4") and script.startswith(motion, pc+7),

@@ -258,9 +258,11 @@ void RoomTalkState::BeginCardPreview() {
        blocks_.back().base!=stack_.size() || locals_.size()!=7 || locals_[0].kind!=Kind::integer ||
        locals_[0].data!=int(MeetingMode::cards) || !code_.count(route.CardTransfer()))
         throw std::logic_error("Invalid card presentation frame");
-    card_phase_=CardPhase::starting;
+    // The local meeting service takes the place of venue discovery.
+    // Run the actor placement and BI23 wait before opening MEISHI.
+    card_phase_=CardPhase::placing;
+    pc_=route.meeting+0x9c;
     phase_=Phase::running;
-    EnterProcedure(route.CardTransfer(),{},false,false);
 }
 
 void RoomTalkState::ApproveCard(unsigned row,const RoomCardSeats& seats,bool share_phone) {
@@ -304,7 +306,7 @@ void RoomTalkState::EndCardView(bool completed,std::optional<unsigned> received_
        pc_!=route.CardTransfer()+(completed ? 0x14f : 0x3a) || !exchange_inventory_ || executing_child_ ||
        meeting_event_depth_ || blocks_.empty() || blocks_.back().close!=route.meeting+0x176 ||
        blocks_.back().depth+1!=callers_.size() || blocks_.back().base!=stack_.size() ||
-       callers_.back().resume!=route.meeting+0x90 || locals_.size()!=4)
+       callers_.back().resume!=route.meeting+0xa7 || locals_.size()!=4)
         throw std::logic_error("Unbalanced card presentation");
     auto parent=std::move(callers_.back());
     callers_.pop_back();
@@ -498,7 +500,8 @@ void RoomTalkState::ReturnGiftSwap() {
 }
 
 void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> received_card,bool share_phone) {
-    if(card_phase_!=CardPhase::inactive) EndCardView(completed,received_card);
+    const bool cards=card_phase_!=CardPhase::inactive;
+    if(cards) EndCardView(completed,received_card);
     const auto entry=friends_routes[actor_number_].meeting;
     if (phase_!=Phase::meeting || !meeting_request_ || !exchange_inventory_ ||
         blocks_.empty() || blocks_.back().close!=entry+0x176)
@@ -510,7 +513,7 @@ void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> rec
             throw std::logic_error("Gift exchange has not reached its return");
         if(pc_!=entry+0x90) ReturnGiftSwap();
     }
-    if(pc_!=entry+0x90) throw std::logic_error("Invalid meeting continuation");
+    if(pc_!=entry+(cards?0xa7:0x90)) throw std::logic_error("Invalid meeting continuation");
     meeting_request_.reset();
     phase_=Phase::running;
     if (completed) {

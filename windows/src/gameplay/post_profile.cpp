@@ -880,6 +880,11 @@ bool PostProfile::Data::UpdateCardView() {
     case Phase::preview:
         if(entered) {
             card_view.emplace(game_directory/"assets/game/room-talk",profile->actor);
+            const auto xy=actor.position();
+            if(!suspended_actor || !actor.command_ready() || actor.command()!=266 ||
+               xy[0]!=card_view->pose()[0] || xy[1]!=card_view->pose()[1])
+                throw std::logic_error("Card speaker missed coordinate 341");
+            DepartureEvent("meeting-card-ready",{{"command",int(actor.command())},{"x",int(xy[0])},{"y",int(xy[1])}});
             // 41EC0 opens mode zero. The initial cover has its own update
             // and the source script waits 60 ticks before asking for consent.
             effects.push_back({5,1,6,128,false});
@@ -908,7 +913,7 @@ bool PostProfile::Data::UpdateCardView() {
         if(card_view->covered()) {
             // 41DD0 waits for the iris to close. 1ABA4 restores the room
             // and posts 33 before 8BF9B runs the two actor commands.
-            actor.SetPresentationPose(std::nullopt);
+            EndMeetingStage();
             talk.SignalCardView(33);
             DepartureEvent("meeting-card-closed",{{"event",33}});
         }
@@ -916,7 +921,7 @@ bool PostProfile::Data::UpdateCardView() {
     case Phase::returned:
         FinishMeeting(false);
         break;
-    case Phase::starting: case Phase::approved: case Phase::closed:
+    case Phase::placing: case Phase::starting: case Phase::approved: case Phase::closed:
         break;
     case Phase::inactive:
         throw std::logic_error("Missing card presentation");
@@ -936,6 +941,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         meeting_result_ticks=0;
         if (request.mode==MeetingMode::cards) {
             share_phone=false;
+            BeginMeetingStage();
             talk.BeginCardPreview();
         }
         if (request.mode==MeetingMode::gifts) {
@@ -1178,7 +1184,6 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     prepared_card.reset();
     prepared_row.reset();
     if(card_view) {
-        actor.SetPresentationPose(std::nullopt);
         card_view.reset();
         last_card_phase=RoomTalkState::CardPhase::inactive;
     }
@@ -2225,7 +2230,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         const auto& eye=card_display->eye();
         fov=card_display->fov();
         view=RoomCamera(eye[0],eye[2],fov,-eye[1]);
-        actor.SetPresentationPose(card_display->pose());
+        // ASC266 has already placed and turned the actor at point 341.
     }
     if (present) {
         if (!roulette_gui || !font || actor_departed || secondary_visible)
@@ -2284,7 +2289,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         report_view = false;
     }
     const auto draw_actors = [&] {
-        if (!actor_departed && !actor.Draw(view,vram,offset,&lighting))
+        // Keep the room in view until ASC266 releases the waiting script.
+        const auto& visible=suspended_actor && !card_display && !present ? *suspended_actor : actor;
+        if (!actor_departed && !visible.Draw(view,vram,offset,&lighting))
             throw std::runtime_error("Room actor draw failed");
         if (secondary_visible && !secondary_actor->Draw(view,vram,offset,&lighting))
             throw std::runtime_error("Secondary room actor draw failed");
