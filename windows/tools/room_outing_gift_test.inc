@@ -24,7 +24,7 @@ void PrepareOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageVie
 
 struct OutingGiftCase {
     unsigned draw,answer;
-    bool prepared=true,linked=false,full=false;
+    bool prepared=true,linked=false,full=false,repeat_place=false;
 };
 
 constexpr OutingGiftCase outing_gift_cases[]{
@@ -34,6 +34,7 @@ constexpr OutingGiftCase outing_gift_cases[]{
     {70,1},{99,2},
     {0,1,false},                 // no suitable word, cancel the proposed lesson
     {70,1,true,false,true},      // full bag
+    {0,2,true,false,false,true}, // the player gives the location itself
 };
 
 void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView& font,
@@ -55,6 +56,7 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         Check(source==163,"Expected the learned location");
         PrepareOutingGift(talk,font,true,true);
     }
+    const auto serial=talk.learned_word_serial();
     unsigned returns=0;
     // Exclude the setup lessons and the trip to the destination.
     const auto visits=talk_sweep::Track(talk,true);
@@ -71,7 +73,13 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         }
         if(talk.word_entry_requested()) {
             ++editors;
-            talk.FinishWordEntry("","");
+            if(route.repeat_place) {
+                Check(!actor && source==163 && editors==1,"Missing place for the repeated answer");
+                const auto& words=talk.vocabulary();
+                const std::string name(words.FieldText(source,1)),reading(words.FieldText(source,2));
+                Check(name=="\x82\xdc\x82\xbf" && name==reading,"Missing edited location name");
+                talk.FinishWordEntry(name,reading);
+            } else talk.FinishWordEntry("","");
         }
         if(!talk.answer_visible()) answered=false;
         if(!buttons && !answered && talk.answer_interactive()) {
@@ -92,6 +100,13 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         if(talk.message_pc() && last!=talk.message_pc()) {
             last=talk.message_pc();
             seen.push_back(last);
+            if(last==0x121ec && route.repeat_place) {
+                const auto& title=talk.vocabulary().FieldText(source,1);
+                const auto first=talk.text().find(title);
+                Check(!title.empty() && first!=std::string::npos &&
+                      talk.text().find(title,first+title.size())!=std::string::npos,
+                      "The player and companion did not refer to the same place");
+            }
             const auto& panels=expected.panels;
             if(auto line=std::find(panels.begin(),panels.end(),last);line!=panels.end()) {
                 const bool guest=(line-panels.begin())%2==0;
@@ -125,7 +140,14 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
     }
     const auto count=[&](unsigned site) { return std::count(seen.begin(),seen.end(),site); };
     const auto item=inventory->slot_item(1);
-    std::cout<<"Gift draw "<<route.draw<<" answer "<<route.answer<<" editors "<<editors
+    if(route.repeat_place) {
+        const auto& words=talk.vocabulary();
+        Check(count(0x121e3)==1 && count(0x121ec)==1 && count(0x12210)==1 &&
+              !words.HasField(163,10) && !words.HasField(165,1) && talk.learned_word_serial()==serial,
+              "Repeating a place created a link or allocated another word");
+    }
+    std::cout<<(route.repeat_place?"Repeated place gift draw ":"Gift draw ")
+             <<route.draw<<" answer "<<route.answer<<" editors "<<editors
              <<" choices "<<answers<<" linked "<<count(0x12129)<<" returns "<<returns<<" item "
              <<(item?item->id:-1)<<" services "<<talk_sweep::DispatchIds(visits->services)<<std::endl;
     Check(talk.finished() && talk.ordinary_source_return() && returns==1,"Outing gift did not return");

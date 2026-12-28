@@ -2883,3 +2883,7 @@ During ten repeat visits, each companion accepts one association and the player 
 ## The third reading at each stop
 
 The test log checks each destination, the previously selected word and the scene where the third word was read. A missing, extra or reordered reading fails validation. These ten readings belong to the same ten visits as the earlier pairs.
+
+## The same place twice
+
+Respond to Toro with the same spelling and reading as the active location. Both names appear in one message. The script recognizes the duplicate without creating a row or linking the word to itself. The visitor still delivers the second souvenir and the room returns home.
