@@ -2599,3 +2599,7 @@ Use two sets of answers to the group one questions. Each runs the full catalog o
 ## Toro chooses words for the player and a friend
 
 Visit five topics on each player profile. Teach a friend of the same gender for one question and play 100 intervening draws before a follow-up about a person. Check the conditional instruction and its actual successor on each path, including the cases where the selected wording is assembled later.
+
+## Robo at the birthday thresholds
+
+Use an adopted birthday and the ordinary age calculation on adjacent dates. Robo changes the food reply on the 20th birthday and the proverb on the 23rd. Check the three-option food prompt, the two-option follow-up to the proverb and both player branches after a shop lesson and its trait questions.
