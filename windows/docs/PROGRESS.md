@@ -2775,3 +2775,7 @@ The script index checks both lookup procedures after normalizing the actor-speci
 ## What Toro plans to buy
 
 When the player has not bought anything recently, Toro can ask what they plan to buy. Cancel and teach a wearable item on separate visits. Check the exact menu sequence, the return after cancellation and the spelling Toro repeats from the new row.
+
+## Where to buy it
+
+The next shopping question accepts an item and then a destination. Cancelling just the second editor keeps the item. Finishing both leaves two different words. The test checks the rows and spelling used when Toro mentions the place and then the purchase.

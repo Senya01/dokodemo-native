@@ -73,6 +73,31 @@ void CheckToroPurchasePlans(const gameplay::RoomTalkState& base,const gameplay::
     }
 }
 
+void CheckToroShoppingTrip(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                           const recovered::PackageView& font,ObservedProgram& seen) {
+    const EditorQuestion trip{0,1046,0x1574a,0x1585b,0x158dc,
+                              {"\x82\xcd\x82\xa9\x82\xdc","\x82\xdc\x82\xbf"}};
+    for(unsigned written=0;written<=2;++written) {
+        TopicProbe visit;
+        Answers menus{3};
+        if(written) menus.insert(menus.end(),{19,2,5,3});
+        if(written==2) menus.insert(menus.end(),{7,2,5});
+        const auto saved=trip.Run(base,actor,font,seen,written,menus,
+                                  written?Answers{0,13}:Answers{},visit);
+        const auto& words=saved->talk.vocabulary();
+        Check(visit.messages.count(0x157f8)==unsigned(written>0),"Wrong transition to the place editor");
+        if(written) {
+            Check(words.FieldInt(163,7)==8192 && words.FieldInt(163,8)==8,"Missing purchase");
+            trip.Expect(visit,0x157f8,0);
+        }
+        if(written==2) {
+            Check(words.FieldInt(164,7)==64 && words.FieldInt(164,8)==32,"Missing shopping destination");
+            trip.Expect(visit,0x15868,1);
+            trip.Expect(visit,0x158a0,0);
+        }
+    }
+}
+
 // An empty station list opens an editor. The next eligible appearance
 // uses the station in the shooting-location story without a second editor.
 void CheckInuStation(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

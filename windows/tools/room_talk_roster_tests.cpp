@@ -1301,6 +1301,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             }
             profile.gender=prior;
             CheckToroPurchasePlans(base,base_actor,font,seen);
+            CheckToroShoppingTrip(base,base_actor,font,seen);
             CheckToroFreeTime(base,base_actor,font,seen);
             CheckToroLottery(base,base_actor,font,seen);
         }
