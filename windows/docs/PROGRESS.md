@@ -2955,3 +2955,7 @@ The Guests section has one row per companion. Use the arrow keys to inspect four
 ## Local visits in the README
 
 The README shows one square per local outcome and companion, using the same order as the Guests section on the interactive page. The set covers four deliveries, keeping a full book when declining or trying to add a guest, and three successful refills per companion. A missing companion hides the section until a new full record is available.
+
+## Birthdays on received cards
+
+Each companion receives a card with a January 1 birthday. In separate scenarios the guest hears their name at 00:00 and 23:59 on January 1. The minute before and the first minute after the day give the regular farewell. A repeat visit at noon reads the restored dictionary and question tables and skips the greeting. All five visits per companion use the scripted closing menu. The tests supply calendar inputs directly and leave the system clock alone.

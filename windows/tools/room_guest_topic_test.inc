@@ -165,7 +165,7 @@ struct GuestBloodQuestion {
         Check(message==replies[actor][answer<4?0:answer-3],"Wrong response to guest blood type");
         answered=true;
     }
-    void Verify(const gameplay::RoomVocabulary& v) const {
+    void Verify(const gameplay::RoomVocabulary& v,bool birthday=false) const {
         // The AB button uses two full-width letters. The recorded answer
         // spells the same two letters in ASCII before the type suffix.
         constexpr std::string_view groups[]{"\x82\x60","\x82\x61","\x82\x6e","\x82\x60\x82\x61"};
@@ -177,7 +177,7 @@ struct GuestBloodQuestion {
         constexpr unsigned values[]{0x20000000,0x20000001,0x20000003,0x20000002,0,0x20000001};
         Check(asked && answered && card.size()==30 && card[1].text=="MINA" &&
               card[19].word==0x28001000 && card[20].word==0x20000002 && card[23].word==0x20800101 &&
-              card[24].word==values[answer] && !card[25].word && card[29].word==0x20000004,
+              card[24].word==values[answer] && !card[25].word && card[29].word==(birthday?0x20000804u:0x20000004u),
               "Wrong guest card after the interview");
         Check(v.QuestionField(0,0)==0x20001014 && v.QuestionField(0,1)==0x20000259 &&
               !v.QuestionText(0,3).empty() && !v.QuestionText(0,4).empty() &&
@@ -250,29 +250,91 @@ struct GuestDelivery {
     }
 };
 
+// The guest's card has a January 1 birthday. The script compares only
+// month/day and remembers that it has already congratulated this guest.
+struct GuestBirthday {
+    enum class Visit { outside, first, repeat };
+    std::array<int32_t,5> date;
+    Visit visit;
+    unsigned closing;
+    std::vector<unsigned> greetings,goodbyes;
+    bool named=false,answered=false;
+
+    bool marked() const { return visit!=Visit::outside; }
+
+    void Observe(const gameplay::RoomTalkState& talk,unsigned actor,unsigned pc,unsigned choices) {
+        constexpr unsigned start[]{0xc80a,0xd323,0xc6e0,0xd598,0xd184};
+        constexpr unsigned end[]{0xc8c6,0xd3d3,0xc7ce,0xd641,0xd254};
+        if(start[actor]<=pc && pc<end[actor]) {
+            Check(choices==8 && !answered && talk.vocabulary().FieldInt(601,29)==0x804,
+                  "Guest birthday flag or timing");
+            greetings.push_back(pc);
+            named|=talk.text().find("MINA")!=std::string::npos;
+        }
+        if(choices==9) {
+            Check(answered,"Guest farewell before the answer");
+            goodbyes.push_back(pc);
+        }
+    }
+
+    void Choose(const gameplay::RoomTalkState& talk,unsigned actor) {
+        constexpr unsigned resumes[]{0xff6a,0x10abc,0xfeb2,0x10d2f,0x10920};
+        const auto& opts=talk.answer_options();
+        Check(!answered && talk_sweep::Observe(talk).resume==resumes[actor] && opts.size()==2 &&
+              opts[0]!=opts[1] && talk.answer_cursor()==closing,"Guest birthday closing choice");
+        answered=true;
+    }
+
+    void Verify(const gameplay::RoomVocabulary& v,unsigned actor) const {
+        static const std::vector<unsigned> lines[]{
+            {0xc812,0xc819,0xc833,0xc85d,0xc870,0xc897},
+            {0xd32b,0xd343,0xd36e,0xd383,0xd3a7},
+            {0xc6e8,0xc6ef,0xc709,0xc733,0xc748,0xc757,0xc76c,0xc781,0xc7a9},
+            {0xd5a4,0xd5cc,0xd5f1,0xd615},
+            {0xd18c,0xd193,0xd1ad,0xd1df,0xd1f0,0xd201,0xd226}};
+        constexpr unsigned bye[][2]={{0xc8ce,0xc8ed},{0xd3db,0xd3fa},{0xc7d6,0xc7f5},
+                                     {0xd649,0xd66c},{0xd25c,0xd27b}};
+        Check(visit==Visit::first ? named && greetings==lines[actor] : greetings.empty(),
+              "Wrong birthday greeting or repeated birthday");
+        Check(answered && goodbyes==std::vector<unsigned>{bye[actor][0],bye[actor][1]},
+              "Birthday visit did not rejoin the ordinary farewell");
+        const auto card=v.FriendCard(601).children;
+        Check(card.size()==30 && card[1].text=="MINA" && card[23].word==0x20800101 &&
+              card[20].word==(visit==Visit::repeat?0x20000003u:0x20000002u) &&
+              card[29].word==(marked()?0x20000804u:0x20000004u) && card[24].word==0x20000000 &&
+              v.QuestionField(0,0)==0x20001014 && v.QuestionField(0,1)==0x20000259 &&
+              !v.QuestionField(1,0),"Wrong guest after birthday visit");
+    }
+};
+
 void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageView& font,unsigned actor,
-                       GuestQuiz* quiz=nullptr,GuestBloodQuestion* blood=nullptr,GuestDelivery* delivery=nullptr) {
-    Check(int(quiz!=nullptr)+int(blood!=nullptr)+int(delivery!=nullptr)<=1,"Conflicting guest questions");
+                       GuestQuiz* quiz=nullptr,GuestBloodQuestion* blood=nullptr,GuestDelivery* delivery=nullptr,
+                       GuestBirthday* birthday=nullptr) {
+    const bool repeat=birthday && birthday->visit==GuestBirthday::Visit::repeat;
+    Check(int(quiz!=nullptr)+int(blood!=nullptr)+int(delivery!=nullptr)+int(repeat)<=1 &&
+          (!birthday || blood || repeat),"Conflicting guest questions");
     constexpr unsigned entry[]{0xc7a8,0xd2c3,0xc688,0xd53d,0xd127};
     std::vector<std::pair<unsigned,unsigned>> menus{
         {3,0},{3,1},{2,1},{quiz?4u:3u,0}
     };
-    if(delivery) {
-        menus.back().second=2;
+    if(delivery || repeat) {
+        menus.back()={repeat?4u:3u,2u};
         menus.insert(menus.end(),{{3,2},{7,6}});
     } else if(blood) menus.insert(menus.end(),{{2,1},{6,blood->answer}});
     else if(!quiz) menus.insert(menus.end(),{{2,1},{8,7}});
     else if(quiz->empty) menus.insert(menus.end(),{{2,1},{3,2},{2,1}});
     else menus.emplace_back(3,quiz->answer);
     menus.insert(menus.end(),3,{2,1});
-    talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,quiz?15:10})));
+    if(birthday) menus.back().second=birthday->closing;
+    const auto date=birthday?birthday->date:std::array<int32_t,5>{2026,11,19,12,quiz?15:10};
+    talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(date)));
     Check(talk.BeginFriendsIntroduction(),"Missing next guest invitation");
     unsigned questions=0,updates=0,last=0,lines=0,resumed=0;
     bool called=false,selected=false,prompt=false,picked=false;
     for(unsigned tick=0;tick<15000 && !talk.finished();++tick) {
         if(auto bound=talk.random_requested()) {
             unsigned choice=0;
-            if(!delivery && questions==4 && !picked) {
+            if(!delivery && !repeat && questions==4 && !picked) {
                 Check(*bound==(quiz?5u:blood?7u:4u) && prompt,"Unexpected automatic topic list");
                 picked=true;
                 if(quiz) choice=quiz->odd?4:3;
@@ -290,6 +352,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
             if(delivery) delivery->Observe(talk,actor,last,questions);
             if(quiz) quiz->Response(actor,last);
             if(blood) blood->Response(actor,last);
+            if(birthday) birthday->Observe(talk,actor,last,questions);
             if(!delivery && last==entry[actor]+8) {
                 Check(questions==4 && !prompt,"Guest prompt out of order");
                 prompt=true;
@@ -312,6 +375,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
             button=talk.answer_cursor()==index?0x2000:0x40;
             if(quiz && !quiz->empty && questions==4 && button==0x2000) quiz->Inspect(talk,actor);
             if(blood && questions==5 && button==0x2000) blood->Inspect(talk,actor,last);
+            if(birthday && questions==8 && button==0x2000) birthday->Choose(talk,actor);
         }
         const auto open=talk.TakeScheduledNavigation();
         const bool request=!called && open && *open;
@@ -333,11 +397,13 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     const auto& vocab=talk.vocabulary();
     const auto card=vocab.FriendCard(601).children;
     Check(talk.finished() && talk.ordinary_source_return() && called && selected &&
-          (delivery || (prompt && picked)) &&
+          (repeat || delivery || (prompt && picked)) &&
           updates==1 && resumed>=3600 && questions==std::size(menus) && lines>=16,
           "Incomplete guest return");
     if(delivery) return delivery->Verify(vocab,actor);
-    if(blood) return blood->Verify(vocab);
+    if(birthday) birthday->Verify(vocab,actor);
+    if(repeat) return;
+    if(blood) return blood->Verify(vocab,birthday && birthday->marked());
     Check(card.size()==30 && card[1].text=="A" && card[20].word==(quiz?0x20000003u:0x20000002u) &&
           card[29].word==0x20000018 &&
           vocab.QuestionField(0,0)==0x20004014 && vocab.QuestionField(1,0)==0x20002014 &&
@@ -788,6 +854,29 @@ static void CheckReceivedGuest(const gameplay::RoomTalkState& original,const rec
         }
     }
     std::cout<<"Guest blood actor "<<actor<<" row 601 choices 6 values 4 clear 1 retain 1 restores 6 rejected 4"<<std::endl;
+    using Visit=GuestBirthday::Visit;
+    unsigned total=0;
+    for(GuestBirthday event: {GuestBirthday{{2026,12,31,23,59},Visit::outside,1},
+                              GuestBirthday{{2027,1,1,0,0},Visit::first,0},
+                              GuestBirthday{{2027,1,1,23,59},Visit::first,1},
+                              GuestBirthday{{2027,1,2,0,0},Visit::outside,0}}) {
+        auto talk=guest;
+        GuestBloodQuestion question{0};
+        CheckGuestRevisit(talk,font,actor,nullptr,&question,nullptr,&event);
+        const auto& v=talk.vocabulary();
+        talk.vocabulary()=original.vocabulary().WithSaveTables(v.DictionarySaveTable(),v.QuestionSaveTable());
+        question.Verify(v,event.marked());
+        event.Verify(v,actor);
+        total+=unsigned(event.greetings.size());
+        if(event.visit!=Visit::first || event.closing) continue;
+        // A third visit now offers four topics. Cancel the question editor,
+        // take the regular exit and verify that no new greeting played.
+        GuestBirthday again{{2027,1,1,12,0},Visit::repeat,1};
+        CheckGuestRevisit(talk,font,actor,nullptr,nullptr,nullptr,&again);
+        again.Verify(original.vocabulary().WithSaveTables(v.DictionarySaveTable(),v.QuestionSaveTable()),actor);
+    }
+    std::cout<<"Guest birthday actor "<<actor<<" row 601 adjacent 2 greetings 2 lines "<<total
+             <<" exits 5 repeats 1 duplicates 0 restores 5"<<std::endl;
 }
 
 // An existing word learned from a guest credits the person who taught
