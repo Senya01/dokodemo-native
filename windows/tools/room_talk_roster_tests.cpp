@@ -1142,14 +1142,15 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckTravelPeriods(base,base_actor,font,species,tracked);
     });
     if(mode=="invitation") {
-        if(species==0) {
+        if(species==0 || species==1) {
             for(unsigned month=1;month<=12;++month) {
                 profile.adopted_at[5]=month;
                 auto state=std::make_unique<ReturnedVisit>();
                 initialize(state->talk,state->body,2,12);
-                calendar_contact::Toro(state->talk,state->body,font,month,seen);
-                std::cout<<"Calendar actor 0 month "<<month<<" season "<<(month%12)/3
-                         <<" answers 4 returned 2\n";
+                if(species) calendar_contact::Robo(state->talk,state->body,font,month,seen);
+                else calendar_contact::Toro(state->talk,state->body,font,month,seen);
+                std::cout<<"Calendar actor "<<species<<" month "<<month<<" season "<<(month%12)/3
+                         <<(species?" answers 14 returned 8\n":" answers 4 returned 2\n");
             }
             profile.adopted_at[5]=11;
         }

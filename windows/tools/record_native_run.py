@@ -2503,11 +2503,13 @@ def dialogue_measurements(name, output):
         require(test and test[1] in TALK_ACTORS, f"Unknown dialogue test {name}")
         actor, mode = TALK_ACTORS.index(test[1]), test[2]
         if mode == "invitation-answers":
-            if actor == 0:
+            if actor in (0, 1):
+                keys, visits = ((4, 2), (14, 8))[actor]
                 for month in range(1, 13):
                     require(next(lines, "") == (
-                        f"Calendar actor 0 month {month} season {month%12//3} answers 4 returned 2"),
+                        f"Calendar actor {actor} month {month} season {month%12//3} answers {keys} returned {visits}"),
                         f"Incomplete seasonal conversation in {name}")
+            if actor == 0:
                 # The local game follows lessons. Keep these paths distinct
                 # from the cold invitation tree at the eight original draws.
                 rounds = (("empty-pool", "891a4"), ("reply", "88cee"), ("reply-n", "88ca0"),
@@ -2530,7 +2532,6 @@ def dialogue_measurements(name, output):
                 extra = {"chain_rounds": len(rounds), "chain_answers": moves, "chain_editors": entries,
                          "chain_replies": replies, "ending_choices": 4, "ending_revisits": 40,
                          "ending_resets": 4, "ending_answers": 120, "ending_returns": 48}
-                extra.update(calendar_months=12, calendar_answers=48, calendar_returns=24)
             elif actor == 1:
                 require(next(lines, "") == (
                     "Robo news returned 248 selected 246 stories 63 phrases 216 previous 124 fallback 2"),
@@ -2583,6 +2584,8 @@ def dialogue_measurements(name, output):
                             f"Missing completed {side} match {1+again} in {name}")
                 extra = {"battle_matches": 4, "battle_answers": 54, "battle_editors": 6,
                          "battle_duplicates": 2, "battle_reuses": 8}
+            if actor in (0, 1):
+                extra.update(calendar_months=12, calendar_answers=keys*12, calendar_returns=visits*12)
             # CheckInvitations exhausts every answer prefix at eight fixed draws.
             expected = ((16, 16, 10, 0), (24, 40, 27, 0), (22, 34, 18, 0),
                         (50, 100, 104, 0), (63200, 692104, 62, 24300))[actor]

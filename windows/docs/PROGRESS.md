@@ -2085,3 +2085,7 @@ The room clock stays at noon on 19 November 2026 while the profile form supplies
 ## Toro describes the four seasons
 
 A room fixture for each month exercises both answers to the seasonal question at entry 773. The checks compare the season name in the first message, the phrase from the corresponding branch in the next message and the description reused in the last line. All 24 visits returned to the caller after 48 accepted answers.
+
+## Robo's seasonal questions
+
+Two different questions use the same local game calendar. Entry 287 checks the season name, two substitutions, the early exit and both endings for each follow-up answer. Entry 284 uses a different word during the summer months. The recorded controls include both answers and the short reply. Across the year 96 conversations used 168 answers.

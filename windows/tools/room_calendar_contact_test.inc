@@ -16,4 +16,36 @@ void Toro(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& act
         Check(!visit.messages.count(answer?0x32cf1:0x32d43),"Both endings of Toro's question ran");
     }
 }
+
+void Robo(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
+          const recovered::PackageView& font,unsigned month,ObservedProgram& seen) {
+    const auto& pool=talk_sweep::ReadSpeech(talk).pool;
+    const unsigned season=(month%12)/3;
+    constexpr unsigned first[]{0xc87e,0xc84c,0xc862,0xc86e};
+    constexpr unsigned second[]{0xc883,0xc851,0xc869,0xc879};
+    for(unsigned path=0;path<5;++path) {
+        TopicProbe visit;
+        const bool stop=path==4;
+        const unsigned ending=path%2;
+        std::map<unsigned,unsigned> arms;
+        if(!stop) {
+            visit.draws[0x330c7]={2,ending};
+            arms[0x330c8]=ending+1;
+        }
+        CheckProfileTopic(talk,actor,font,1,287,0x32f37,stop?Answers{1}:Answers{0,path/2},visit,arms,seen);
+        visit.Expect(0x32fdd,pool.at(0x9336+3*season));
+        Check(visit.messages.count(0x3302d)==stop,"Wrong early exit in Robo's seasonal answer");
+        if(!stop) {
+            visit.Expect(0x33062,pool.at(first[season]));
+            visit.Expect(0x33098,pool.at(second[season]));
+            Check(visit.messages.count(ending?0x33100:0x330d0),"Wrong ending in Robo's reply");
+        }
+    }
+    for(unsigned path=0;path<3;++path) {
+        TopicProbe visit;
+        CheckProfileTopic(talk,actor,font,1,284,0x33567,path==2?Answers{1}:Answers{0,path},visit,{},seen);
+        visit.Expect(0x335f3,pool.at(season==2?0xc8eb:0xc8f0));
+        Check(visit.messages.count(path==2?0x33644:0x336ff),"Missing Robo answer after weather choice");
+    }
+}
 } // namespace calendar_contact
