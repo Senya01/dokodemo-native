@@ -245,6 +245,37 @@ def topic_states(actor, size, early, later):
     return cols
 
 
+# Hash the ordered flags with an explicit boundary for every ordinary
+# topic, even when it contains no conditional or no word lookup.
+WORD_LAYOUTS = {
+    "Toro": (1057, 614, 687, "68d97303ada018f89eca49fc73ef4b81419f3082ff3a2bd28238ade9233e1a87"),
+    "Robo": (512, 207, 248, "9c9e0a772137e38e18647f44722ffb3698ae211c17dc19ae1fe9f5110aebfbaa"),
+    "Usagi": (490, 167, 205, "96d2f39058a808b55a837f85daabe8ec7d03c29f12bdbf12951850d85a4f8db0"),
+    "Inu": (512, 102, 102, "3eabef74998864371fea9a0ccb23662faf9a61f121c6eb8db4dcd3e4f502336c"),
+    "Kaeru": (547, 107, 119, "612f02af7375d88cacba9973c1790d245ab2ef45f59902add0db7590f5b61873"),
+}
+
+
+def word_counts(actor, layout, patterns, mask):
+    require(isinstance(mask, str) and re.fullmatch(r"[01.]+", mask)
+            and actor in WORD_LAYOUTS, f"Invalid word request layout for {actor}")
+    topics = mask.split(".")
+    marked = sum("1" in row for row in topics)
+    sites = mask.count("1")
+    expected = (len(topics), marked, sites, hashlib.sha256(mask.encode()).hexdigest())
+    require(expected == WORD_LAYOUTS[actor], f"Unexpected word request positions for {actor}")
+    ordinary = [outcomes for tag, outcomes in zip(layout, patterns, strict=True) if tag & 2048]
+    require(len(ordinary) == len(topics), f"Invalid ordinary topic count for {actor}")
+    counts = Counter()
+    for keys, values in zip(topics, ordinary, strict=True):
+        require(len(keys) == len(values), f"Word checks moved between {actor} topics")
+        counts.update(v for flag, v in zip(keys, values, strict=True) if flag == "1")
+    require(set(counts) <= set("0123") and sum(counts.values()) == sites,
+            f"Missing or invalid word checks for {actor}")
+    return dict(word_sites=sites, word_topics=marked, word_known=counts["2"] + counts["3"],
+                word_missing=counts["1"] + counts["3"], word_both=counts["3"])
+
+
 def program_summary(tests, maps):
     """Check the contributing runs and their union before drawing the procedure map."""
     if not maps:
@@ -288,6 +319,9 @@ def program_summary(tests, maps):
     has_switches = any(key.endswith("_switches") for key in index)
     has_calls = any(key.endswith("_call_sites") for key in index)
     has_bounds = any(key.endswith("_bounded_draws") for key in index)
+    has_words = any(key.endswith(("_word_sites", "_word_topics", "_word_known", "_word_missing", "_word_both"))
+                    for key in index)
+    require(not has_words or has_bounds, "Missing switch layout before word checks")
     require(not has_bounds or has_calls, "Missing call counts in bounded draw record")
     require(not has_calls or has_switches, "Missing switch counts in call record")
     require(not has_switches or has_decisions, "Missing branch counts in switch record")
@@ -312,6 +346,8 @@ def program_summary(tests, maps):
                 fields.add("calls")
             if has_bounds:
                 fields.add("draw_defaults")
+            if has_words:
+                fields.add("word_checks")
             require(isinstance(packed, dict) and set(packed) == fields and
                     isinstance(packed["decisions"], list) and len(packed["decisions"]) == entries,
                     f"Incomplete conditional map for {actor}")
@@ -523,6 +559,12 @@ def program_summary(tests, maps):
                     and all(type(index.get(name+"_"+key)) is int and index[name+"_"+key] == value
                             for key, value in observed.items()), f"Call totals disagree for {actor}")
             summary[actor].update(observed, loaded_calls=loaded_calls, indirect_calls=indirect)
+        if has_words:
+            layout = [int(packed[i:i+digits], 16) for i in range(0, len(packed), digits)]
+            expected = word_counts(actor, layout, patterns, maps[actor]["word_checks"])
+            require(all(type(index.get(name+"_"+key)) is int and index[name+"_"+key] == value
+                        for key, value in expected.items()), f"Word request totals disagree for {actor}")
+            summary[actor].update(expected)
     return summary
 
 

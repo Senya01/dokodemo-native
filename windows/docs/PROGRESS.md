@@ -2515,3 +2515,7 @@ The original show lesson is followed by the queued announcement. One of the four
 ## Refusing a word and leaving the editor
 
 The headless room tests now pair declining a word request with opening the editor and leaving it empty. Across the five residents, 114 pairs reach 113 distinct sites. Toro revisits one after each of two previous answers. The test reader checks the roster position, order of lookups, helper call, result read and selected branch against the same actor trace. It emits aggregate counts and a digest of ordinal choices. Inu has no supplemental pair. His existing topic tests already take both paths at all 102 of these lookups.
+
+## Word requests in ordinary conversations
+
+The topic reader finds 1,361 checks in 1,197 of the 3,118 ordinary topics. It accepts a direct call to the resident's word helper followed by the result read and the zero test. A known word takes the jump. A missing word continues to the request. The map uses the original conditional outcomes and an ordered position mask with a boundary for every ordinary topic. Calendar and helper procedures are outside this subset. The additional breakdown contributes no new sites to the parent count.

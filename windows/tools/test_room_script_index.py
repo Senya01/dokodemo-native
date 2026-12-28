@@ -97,6 +97,27 @@ def verify_card_participants(data, bindings, key):
         raise ValueError("Matching did not receive the temporary table")
 
 
+def word_layout(rows, actor, entries):
+    """One flag per conditional, one group per ordinary topic in code order."""
+    from room_game_inventory import word_checks
+
+    checks = word_checks(rows, actor, entries)
+    words = []
+    ordinary = False
+    for row in rows:
+        pc, op = row["code_offset"], row["opcode"]
+        if op == 0x30:
+            ordinary = pc in checks
+            if ordinary:
+                active = checks[pc]
+                words.append("")
+        elif ordinary and op in (0x11, 0x12):
+            words[-1] += "1" if pc in active else "0"
+    if len(words) != len(entries) or sum(s.count("1") for s in words) != sum(map(len, checks.values())):
+        raise ValueError("Missing or repeated word request branch")
+    return ".".join(words)
+
+
 def program_layout(rows, size, spans, topics):
     """Align the executable's actual byte ranges with whole 0x30 procedures.
 
@@ -204,7 +225,8 @@ def check_program(game, executable, key, number, data, header, rows):
     entries = struct.unpack_from(f"<{count}I", roster, 8)
     if any(v >> 28 != 7 for v in entries):
         raise ValueError("Missing roster procedure reference")
-    groups = program_layout(rows, header.code_size, spans, [v & 0xfffffff for v in entries])
+    roots = [v & 0xfffffff for v in entries]
+    groups = program_layout(rows, header.code_size, spans, roots)
     fields = "".join(f"{n:03x}" for n in groups)
     code = []
     switches = []
@@ -223,7 +245,8 @@ def check_program(game, executable, key, number, data, header, rows):
             conditions[site//8] |= 1 << (site%8)
     print(f"program_layout actor={number} ranges={len(spans)} bytes={sum(hi-lo for lo, hi in spans)} "
           f"groups={len(groups)} cells={fields} conditions={conditions.hex()} switches={''.join(switches)} "
-          f"calls={call_layout(rows, groups)} draw_defaults={draw_defaults(data, rows)}")
+          f"calls={call_layout(rows, groups)} draw_defaults={draw_defaults(data, rows)} "
+          f"word_checks={word_layout(rows, number, roots)}")
 
 
 def main():
