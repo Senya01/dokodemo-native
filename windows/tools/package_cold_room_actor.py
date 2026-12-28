@@ -18,6 +18,9 @@ from package_room_talk import (EXCHANGE_ROUTES, NAMED_INTROS, NAMED_PENULTIMATE,
 # Within the scene body, GAME37 has selected KURO for these motion-helper calls.
 # The intervening 39 uses builtin 22 directly.
 KURO_REQUESTS = (0x13, 0xa8, 0xdb)
+# GAME37 selects record 1 at these delivery operands, including the two
+# direct calls at +12B and +136. Keep the receiver tied to the call site.
+GIFT_GUEST_REQUESTS = (0x12b, 0x136, 0x1b7, 0x1be, 0x1c5, 0x1e2, 0x1e9, 0x1f0)
 
 
 def cold_room_actor_media(root, boot, *, effect_test=False):
@@ -122,6 +125,7 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                     and at(off+8,"8b 23 00"), "Unexpected TV control")
             requests.add(script[off+1])
             instructions = parse_code(script_file)
+            _, gift_scene, gift_calls = gift_procedures(species, script_file, instructions)
             callbacks, _, _ = room_invitation(script_file,header,species,instructions)
             callbacks.update(room_sleep_check(script_file,header,species,instructions)[0])
             inside = False
@@ -164,7 +168,8 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                 if op["opcode"] == 0x80 and at(pc+2,"84 8b 22 02") and any(
                         start <= pc < start+len(raw) for start, raw in blocks.items()):
                     requests.add(script[pc+1])
-                if (op["opcode"] == 0x81 and at(pc+3,motion_call) and pc-scene not in KURO_REQUESTS) and any(
+                if (op["opcode"] == 0x81 and at(pc+3,motion_call)
+                        and pc-scene not in KURO_REQUESTS and pc-gift_scene not in GIFT_GUEST_REQUESTS) and any(
                         start <= pc < start+len(raw) for start, raw in blocks.items()):
                     requests.add(struct.unpack_from("<H", script, pc+1)[0])
             requests.update((30,74,144,146,147,150,151,152,186))
@@ -226,7 +231,7 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
         if actor < 5:
             # The active script selects one primary and two visiting commands
             # by destination. The guest bank is the union of all five scripts.
-            _, scene, calls = gift_procedures(species, script_file, instructions)
+            scene, calls = gift_scene, gift_calls
             inventory = GIFT_SOURCES[species].inventory
             motion = b"\x20\x01" + calls[9].to_bytes(3, "little")
             require(motion == script[walk+3:walk+8], "Gift motion belongs to another actor")
@@ -242,7 +247,7 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                     commands.add(command & 0xffff)
             for commands, base, offsets in (
                 (requests, inventory, (0xd, 0x67, 0x72, 0x7d, 0x88, 0xaf, 0xbe, 0xd3, 0xda, 0xe5, 0xec)),
-                (guest_commands, scene, (0x12b, 0x136, 0x1b7, 0x1be, 0x1c5, 0x1e2, 0x1e9, 0x1f0)),
+                (guest_commands, scene, GIFT_GUEST_REQUESTS),
             ):
                 for offset in offsets:
                     pc = base+offset

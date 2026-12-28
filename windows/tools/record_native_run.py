@@ -2860,7 +2860,7 @@ def motion_source_measurements(output):
             test.extend((1202 if actor == 1 else 1203, 1205))
         require(row == f"Motion bank {actor} commands " + ",".join(map(str, normal)) +
                 " isolated " + ",".join(map(str, sorted(test))), "Actor effects do not match the two exercise sets")
-    totals = {"clips": 990, "commands": 4320, "direct": 35, "effects": 24, "files": 1083,
+    totals = {"clips": 990, "commands": 4315, "direct": 35, "effects": 24, "files": 1083,
               "keys": 25, "textures": 119}
     require(rows[-1] == "Motion inventory " + " ".join(f"{key}={value}" for key, value in totals.items()),
             "Unexpected source or shipping motion inventory")

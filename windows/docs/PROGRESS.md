@@ -2295,3 +2295,9 @@ All 79 instances have an expected retirement draw. Eight sequences overlap two e
 The game-motion-source test scans all 1,083 DAK files in six actor archives, including files with no command label. It checks all 990 packed actor clips, the bodies of all 4,320 packaged ASC entries, six actor models, five effect models and 119 texture bindings against the player's DATA.BP. Texture checks compare the base image after decoding. The test reads the shipping and isolated banks separately and never exports game data.
 
 The command scan uses instruction widths so it cannot mistake an operand for a motion request. The 35 shipping commands with direct effect references and the 24 isolated requests match the actor test lists. A packaged command by itself is evidence of inclusion only. This check does not exercise every command or verify the final composed image.
+
+## The gift visitor owns the two delivery commands
+
+The delivery script selects the second scene record before it calls ASC255 and ASC256. The packer now checks the call sites in that script before adding an action to the resident's bank. The old scan also included those two visitor actions for Usagi, Inu and Kaeru. Directly requesting ASC256 exposed a loop with no animation to advance on Usagi. No regular session was observed requesting that loop on a resident.
+
+All five companions still complete both deliveries with Kuro. The tests check 90 visitor requests, 60 dialogue panels, ten returns from saved visits and ten placements and removals. A fresh export also picks up Toro's ASC28 from the existing conversation scripts. The latest source comparison covers 4,315 bank entries, including pose selectors, in place of the earlier 4,320.
