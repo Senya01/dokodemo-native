@@ -55,6 +55,37 @@ void CheckSeasonQuestion(const gameplay::RoomTalkState& talk,const gameplay::Col
              <<" returned "<<returned<<'\n';
 }
 
+// The first job title uses the general group. The final reference
+// checks the player's profile as well as the gender of the second job.
+void CheckUsagiJobs(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                    const recovered::PackageView& font,unsigned profile,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+    const auto trace=talk_sweep::Track(state->talk,true);
+    const auto& words=state->talk.vocabulary();
+    unsigned questions=0;
+    for(unsigned n=0;n<2;++n) {
+        const Answers path{2,0,profile^n,0,0};
+        questions+=capacity_test::Lesson(state->talk,state->body,font,n,163+n,false,3,&path);
+    }
+    const unsigned filter=profile?0x52b1:0x52c3;
+    Check(words.FieldInt(600,9)==(profile?1:2) && words.MatchesPredicate(163,0x529f) &&
+          words.MatchesPredicate(164,0x529f) && words.MatchesPredicate(164,filter) &&
+          !words.MatchesPredicate(163,filter),"Wrong job or player profile");
+    TopicProbe visit;
+    CheckProfileTopic(state->talk,state->body,font,2,341,0x276b5,{},visit,{},seen);
+    for(unsigned i=0;i<2;++i) {
+        const unsigned site=i?0x277a8:0x27726;
+        const auto& fields=visit.operands.at(site);
+        const auto form=words.ResolveDisplayName(163+i);
+        visit.Expect(site,form.text);
+        Check(fields.size()==1 && fields[0].row==int(163+i) && fields[0].field==form.field &&
+              fields[0].local==i,"Usagi mixed the two job titles");
+    }
+    RecordProgram(seen,*trace);
+    std::cout<<"Usagi jobs profile "<<profile<<" answers "<<questions
+             <<" rows 163/164 filter "<<filter<<" returned 1\n";
+}
+
 void CheckUsagiComparison(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
                           const recovered::PackageView& font,unsigned profile,ObservedProgram& seen) {
     constexpr unsigned topic=0x23d3f,prompt=0x23e6e;

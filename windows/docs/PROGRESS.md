@@ -2151,3 +2151,7 @@ Three separate comparisons use the city and country spellings from the returned 
 ## Robo quotes a variety show
 
 Two profiles for the named peer exercise the same conversation. Each teaches a peer and a variety show, then checks the dialogue without an eligible activity. Both mentions use the original fallback. With a third lesson, both mentions instead use the spelling from row 165. The name in row 163 and the title in row 164 retain their distinct display fields. All four visits reach both closing lines and return.
+
+## Usagi talks about two jobs
+
+Each profile teaches two occupations with different gender flags. Both titles qualify for the first line. Only the second title matches the additional profile constraint. Two direct conversations check both on-screen strings and their distinct word references after 24 accepted lesson answers.

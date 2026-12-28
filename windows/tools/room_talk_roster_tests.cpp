@@ -503,8 +503,6 @@ void CheckToroEndings(const gameplay::RoomTalkState& base,const gameplay::ColdRo
              <<" returned "<<counts.direct<<'\n';
 }
 
-#include "room_profile_question_test.inc"
-
 // These two entries compare the day counter before reading elapsed time
 // from the adoption clock. Use independent copies of the untouched room.
 void CheckElapsedQuestions(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
@@ -631,6 +629,7 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 #include "room_sleep_response_test.inc"
 #include "room_lesson_choices_test.inc"
 #include "room_vocabulary_capacity_test.inc"
+#include "room_profile_question_test.inc"
 #include "room_home_offer_test.inc"
 #include "room_place_visit_test.inc"
 #include "room_familiar_trip_test.inc"
@@ -1253,6 +1252,8 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 calendar_contact::Usagi(state->talk,state->body,font,month,seen);
             }
             profile.adopted_at[5]=11;
+            CheckUsagiJobs(base,base_actor,font,0,seen);
+            CheckUsagiJobs(other,body,font,1,seen);
             CheckUsagiComparison(base,base_actor,font,0,seen);
             CheckUsagiComparison(other,body,font,1,seen);
             for(unsigned gender:{0u,1u}) {

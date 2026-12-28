@@ -2606,6 +2606,11 @@ def dialogue_measurements(name, output):
                         f"Incomplete seasonal account for month {month} in {name}")
                 extra.update(season_lines=24, season_accounts=12)
                 extra.update(season_months=12, season_phrases=14, season_answers=114, season_returns=114)
+                for gender, predicate in enumerate((0x52c3, 0x52b1)):
+                    require(next(lines, "") == (
+                        f"Usagi jobs profile {gender} answers 12 rows 163/164 filter {predicate} returned 1"),
+                        f"Incomplete occupation story for profile {gender} in {name}")
+                extra.update(job_profiles=2, job_lessons=4, job_answers=24, job_returns=2)
                 for row in (-1, 163):
                     for gender in (0, 1):
                         if row == 163:
