@@ -40,6 +40,34 @@ void CheckInuStation(const gameplay::RoomTalkState& base,const gameplay::ColdRoo
         RecordProgram(seen,*trace);
         if(!choice) state=std::move(after);
     }
+    // The station also qualifies in the second predicate group of the
+    // market conversation. Compare the same three purchases without it.
+    constexpr unsigned market=0x316a8;
+    const auto& learned=state->talk.vocabulary();
+    Check(!learned.MatchesPredicate(163,0x5c94,0) && learned.MatchesPredicate(163,0x5c94,1),
+          "Wrong market station filter");
+    unsigned named=0,plain=0;
+    for(bool known:{false,true}) for(unsigned choice=0;choice<3;++choice) {
+        auto talk=known?state->talk:base;
+        talk.vocabulary().BeginConversation();
+        TopicProbe visit;
+        CheckProfileTopic(talk,known?state->body:actor,font,3,PlaceRank(talk,market),market,
+                          {choice},visit,{{0x317d6,choice+1}},seen);
+        const unsigned lines[]{0x317f4,0x3188a,0x31936};
+        Check(visit.options.size()==1 && visit.options.front().size()==3 &&
+              visit.messages.count(0x31707)==unsigned(known) && visit.messages.count(0x31711) &&
+              visit.messages.count(0x3199b),"Wrong station or missing purchase");
+        visit.Expect(lines[choice],visit.options.front().at(choice));
+        if(known) {
+            visit.Expect(0x31707,station);
+            const auto& use=visit.operands.at(0x31707);
+            Check(use.size()==1 && use.front().local==3 && use.front().row==163 && use.front().field==1,
+                  "Wrong market station");
+            ++named;
+        } else ++plain;
+    }
+    std::cout<<"Inu market anonymous "<<plain<<" named "<<named<<'\n';
+
     unsigned draws=0;
     const auto gap=WaitForRepeat(state,font,3,topic,draws);
     Check(gap.direct==100 && gap.runs==100 && draws==100 && state->talk.learned_word_serial()==1,

@@ -2695,3 +2695,7 @@ Add the comedy conversation to the birthday checks. Declining to enter a line at
 ## Inu checks the names already learned
 
 Teach a name through each of the six relationship choices. Distinguish both predicate groups and check the initial request or the return to the ordinary topic selector, including which new topic actually ran.
+
+## A station name carries over to the flea market
+
+Run all three purchases before and after the station lesson. Require the second station filter and the exact operand that introduces the place. Match the chosen answer to the purchase in each reply.
