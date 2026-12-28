@@ -1535,7 +1535,7 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
         const auto id=named_outing_options_[last_answer_-1];
         const auto& item=named_outing_destinations_[id];
         const int eligible=vocabulary_.FirstOutingMatch(item.primary);
-        const unsigned count=vocabulary_.Candidates(item.primary,item.secondary,true);
+        const unsigned count=vocabulary_.Candidates(item.primary,item.secondary,true,destination_word());
         const int preferred=vocabulary_.FinishLookup(count?rng.NextC3234()%count:0);
         const int row=preferred>=0?preferred:eligible;
         Require(row>=0,"Actor outing lost the selected dictionary word");
@@ -1718,6 +1718,18 @@ bool RoomTalkState::TakeOutingWideCamera() { return std::exchange(outing_wide_,f
 std::optional<bool> RoomTalkState::TakeOutingWipe() { return std::exchange(outing_wipe_,{}); }
 void RoomTalkState::StampContactLocation(std::uint32_t minute) {
     outing_script_cells_[0x3de7]={Kind::calendar_time,static_cast<int>(minute & 0x0fffffffu)};
+}
+
+// 1113 tests the active location index, then reads slot 2 of that
+// descriptor. A proposed outing can already have a title before it is active.
+std::optional<unsigned> RoomTalkState::destination_word() const {
+    const auto& location=global_arrays_.at(contact_scripts[actor_number_].lesson_fields-7);
+    const auto& index=location.at(0);
+    if(index.kind==Kind::nil || (index.kind==Kind::integer && !index.data)) return {};
+    const auto& word=location.at(2);
+    Require(index.kind==Kind::integer && index.data>0 && word.kind==Kind::integer && word.data>=0,
+            "Missing word for active destination");
+    return unsigned(word.data);
 }
 
 RoomContactLocation RoomTalkState::contact_location() const {
@@ -2673,7 +2685,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         Require(argc==3 && args[0].kind==Kind::constant_ref &&
             (args[1].kind==Kind::constant_ref || args[1].kind==Kind::nil) &&
             args[2].kind==Kind::truth,"Invalid word selection");
-        random_bound_=vocabulary_.Candidates(args[0].data,args[1].data,args[2].data!=0);
+        random_bound_=vocabulary_.Candidates(args[0].data,args[1].data,args[2].data!=0,destination_word());
         if(random_bound_) { random_use_=RandomUse::word; phase_=Phase::random; return; }
         result_={Kind::integer,vocabulary_.FinishLookup(0)}; return;
     }

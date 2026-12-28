@@ -147,6 +147,7 @@ public:
     bool TakeOutingRoomRequest();
     bool BeginOutingReturn();
     RoomContactLocation contact_location() const;
+    std::optional<unsigned> destination_word() const;
     std::vector<std::string> current_outing_names() const;
     const auto& outing_descriptor() const { return outing_snapshot_; }
     bool visiting_place() const { return place_visit_; }

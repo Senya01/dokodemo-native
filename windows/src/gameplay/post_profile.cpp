@@ -2625,7 +2625,7 @@ unsigned PostProfile::Data::ChooseNamedTopic(unsigned minute, recovered::RngNati
                 }
                 // Old media did not include this procedure.
                 auto& vocabulary=talk.vocabulary();
-                const auto count=vocabulary.Candidates(route.reading_filter,0,true);
+                const auto count=vocabulary.Candidates(route.reading_filter,0,true,talk.destination_word());
                 vocabulary.FinishLookup(count ? rng.NextC3234()%count : 0);
                 if (count) return route.reading_question;
             } else if (roll<58 && talk.rumors().candidates()) {

@@ -73,6 +73,9 @@ void CheckPlaceVisits(const recovered::PackageView& font,unsigned species,const 
                   "Missing active place or deadline");
             const auto label=talk.outing_descriptor()->label;
             DriveTravelMenu(talk,body,font,rng,2,species,{});
+            // The first extra word comes from a home lesson. Both spellings
+            // differ from their readings so the reading question can use them.
+            capacity_test::Lesson(talk,body,font,1,164,false,17);
             const auto option="\x16Nana\x16\x82\xcc"+label;
             unsigned repeat=0;
             // Each unchosen mix of descriptors ends with the normal cancel row.
@@ -86,7 +89,23 @@ void CheckPlaceVisits(const recovered::PackageView& font,unsigned species,const 
                   d.description.find("$_YOU")==std::string::npos,
                   "Personal place lost its name or player on the second visit");
             const auto row=d.word;
+            capacity_test::Lesson(talk,body,font,2,165,false,17);
+            Check(!words.HasField(164,10) && words.HasField(163,10) && words.HasField(165,10) &&
+                  words.FieldInt(165,10)==words.FieldInt(163,10),"Lesson lost its place association");
+            if(!branch) {
+                // Both are eligible. With rank zero, the destination's group
+                // wins before the usual low-usage scan. After confirming that
+                // reading the same request must fall back to the home word.
+                CheckTravelReading(talk,body,font,species,165);
+                CheckTravelReading(talk,body,font,species,164);
+            }
             DriveTravelMenu(talk,body,font,rng,2,species,{});
+            if(branch) {
+                // Without a current destination, rank zero picks the older
+                // home word even though the other still has a group.
+                CheckTravelReading(talk,body,font,species,164);
+                CheckTravelReading(talk,body,font,species,165);
+            }
             std::cout<<"Personal trip actor "<<species<<" descriptor "<<descriptor<<" scene "<<destination
                      <<" row "<<row<<" home "<<(talk.contact_location().scene==0)<<std::endl;
         }

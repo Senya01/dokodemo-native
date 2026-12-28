@@ -1903,10 +1903,9 @@ void MemoLesson(const std::filesystem::path& dir,const recovered::PackageView& f
 // The selector, initial question, proposal and acknowledgement have
 // distinct source addresses in each actor's script.
 enum class ReadingAnswer { confirm, defer, cancel_edit, retry_edit, append_kana };
-void ReadingQuestion(gameplay::RoomTalkState talk,const recovered::PackageView& font,
-                     const std::string& spelling,const std::string& reading,ReadingAnswer answer,
-                     gameplay::RoomWordEntry* keyboard=nullptr,unsigned actor=0,
-                     gameplay::ColdRoomActor* body=nullptr) {
+void AnswerReading(gameplay::RoomTalkState& talk,const recovered::PackageView& font,int row,
+                   const std::string& spelling,const std::string& reading,ReadingAnswer answer,
+                   gameplay::RoomWordEntry* keyboard,unsigned actor,gameplay::ColdRoomActor* body) {
     struct Sites { unsigned select, written, reading, correct, preview, proposed, echo; };
     static constexpr Sites sites[]{
         {0x4e27,0x41fd,0x4212,0x4230,0x4287,0x429e,0xc266},
@@ -1918,7 +1917,6 @@ void ReadingQuestion(gameplay::RoomTalkState talk,const recovered::PackageView& 
     Check(actor<std::size(sites),"Unknown reading script");
     const auto& site=sites[actor];
     auto& words=talk.vocabulary();
-    const int row=int(*talk.learned_word_row());
     words.BeginConversation();
     Check(talk.BeginOrdinaryTopic(site.select),"Start ordinary reading question");
     std::vector<unsigned> asks;
@@ -2028,8 +2026,16 @@ void ReadingQuestion(gameplay::RoomTalkState talk,const recovered::PackageView& 
                  <<" one keyboard, three answers, memo row "<<row<<" tab 5\n";
     }
     if(!confirmed) words.ChangeMemoReading(row,edited);
-    words.BeginConversation();
-    Check(talk.BeginOrdinaryTopic(site.select),"Recheck confirmed or edited row");
+}
+
+void ReadingQuestion(gameplay::RoomTalkState talk,const recovered::PackageView& font,
+                     const std::string& spelling,const std::string& reading,ReadingAnswer answer,
+                     gameplay::RoomWordEntry* keyboard=nullptr,unsigned actor=0,
+                     gameplay::ColdRoomActor* body=nullptr) {
+    const int row=int(*talk.learned_word_row());
+    AnswerReading(talk,font,row,spelling,reading,answer,keyboard,actor,body);
+    talk.vocabulary().BeginConversation();
+    Check(talk.BeginOrdinaryTopic(talk.reading_entry()),"Recheck confirmed or edited row");
     talk.Step(0,true,true,&font);
     Check(talk.finished() && talk.ordinary_rejected() && !talk.random_requested(),
           "Previously confirmed or edited reading still offered");
@@ -4766,6 +4772,13 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
     }
 }
 }
+void CheckTravelReading(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+                        const recovered::PackageView& font,unsigned actor,int row) {
+    const auto& words=talk.vocabulary();
+    AnswerReading(talk,font,row,std::string(words.FieldText(row,1)),std::string(words.FieldText(row,2)),
+                  ReadingAnswer::confirm,nullptr,actor,&body);
+}
+
 void CheckReadingRoutes(gameplay::RoomTalkState& talk, const gameplay::ColdRoomActor& actor,
                         const recovered::PackageView& font, unsigned species, const std::filesystem::path& game) {
     const std::string written="\x8b\x83\x82\xab", reading="\x82\xc8\x82\xab";

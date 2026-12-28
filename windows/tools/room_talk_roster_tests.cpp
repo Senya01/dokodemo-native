@@ -34,6 +34,8 @@ void PrepareDisclosedCard(const std::filesystem::path&,const recovered::PackageV
 void CheckInuAddress(const gameplay::RoomTalkState&,std::string_view);
 void CheckCompanionExchange(const std::filesystem::path&, const recovered::PackageView&,
                             unsigned, gameplay::RoomTalkState&, gameplay::ColdRoomActor&);
+void CheckTravelReading(gameplay::RoomTalkState&,gameplay::ColdRoomActor&,
+                        const recovered::PackageView&,unsigned,int);
 void CheckReadingRoutes(gameplay::RoomTalkState&, const gameplay::ColdRoomActor&,
                         const recovered::PackageView&, unsigned, const std::filesystem::path&);
 

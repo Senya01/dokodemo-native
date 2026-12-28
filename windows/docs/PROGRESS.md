@@ -2759,3 +2759,7 @@ Use the link below the topic map to see which procedures ran during a completed 
 ## Two different retry counts in the overview
 
 Topic selection uses all seven vocabulary groups. The next comparison of first and later choices uses a separate set of controlled conversations. Its procedure totals include both the declined subject and the eventual response.
+
+## The reading question follows the current destination
+
+Each companion learns a word at home and another on a return visit. The first reading question at school should use the word linked there. Once that reading is confirmed, the same request falls back to the home word. After an employer visit the ordinary home order applies again. All five actors previously used home order while away.
