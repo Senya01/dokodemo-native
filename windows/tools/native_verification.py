@@ -159,7 +159,7 @@ ROUTE_PROFILES = (
     (("earned-trips", 26), ("trip-series", 27), ("familiar-trips", 28),
      ("travel-periods", 29), ("home-offers", 35), ("outing-gifts", 41)),
     (("lesson-categories", 32), ("reading-confirmation", 33), ("vocabulary-capacity", 34)),
-    (("invitation-answers", 30), ("sleep-replies", 31), ("rumors", 36)),
+    (("invitation-answers", 30), ("sleep-replies", 31), ("rumors", 36), ("room-letters", 61)),
     (("ending", 38),),
     (("earned-stay", 39),),
     (("answers", 40),),
@@ -177,11 +177,11 @@ def route_tests(actor):
             elif suffix == "ending":
                 programs = ["post-profile-tests.exe"]
                 script = "test_toro_ending.py"
-            elif suffix in ("visitors", "guest-lessons"):
+            elif suffix in ("visitors", "guest-lessons", "room-letters"):
                 programs = ["post-profile-tests.exe"]
                 if actor == "toro":
                     programs.append("room-contact-tests.exe")
-                script = "test_room_friends_menu.py"
+                script = "test_room_continuity.py" if suffix == "room-letters" else "test_room_friends_menu.py"
             elif suffix in ("home-offers", "rumors", "outing-gifts", "friends-menu", "first-questions"):
                 programs.insert(0, "post-profile-tests.exe")
                 if actor == "toro":
@@ -192,13 +192,13 @@ def route_tests(actor):
 
 
 def route_observations(tests, actor, *, decisions=True, endings=True, openings=True, replies=True, gifts=True,
-                       friends=True, visitors=True):
+                       friends=True, visitors=True, letters=True):
     for group, name, profile, programs, script in route_tests(actor):
         # Archived eight-digit maps include four route groups at most.
         if ((profile >= 36 and not decisions) or (profile >= 38 and not endings)
                 or (profile >= 39 and not openings) or (profile >= 40 and not replies)
                 or (profile >= 41 and not gifts) or (profile >= 42 and not friends)
-                or (profile >= 44 and not visitors)):
+                or (profile >= 44 and not visitors) or (profile >= 61 and not letters)):
             continue
         t = tests.get(name, {})
         require(t.get("state") == "passed" and t.get("programs") == programs and t.get("scripts") == [script],
@@ -473,6 +473,8 @@ def program_summary(tests, maps):
     gifts = 41 in profiles
     friends = 42 in profiles
     visitors = 44 in profiles
+    letters = 61 in profiles
+    require(not letters or visitors, "Missing visitor routes before letter delivery")
     require(visitors == (45 in profiles) and (not visitors or friends), "Incomplete visitor routes")
     require(friends == (43 in profiles) and (not friends or gifts), "Incomplete friends menu routes")
     require(not gifts or replies, "Missing answer routes before outing gifts")
@@ -669,7 +671,7 @@ def program_summary(tests, maps):
             added = [0] * len(ROUTE_PROFILES)
             for n, label, profile, obs in route_observations(
                     tests, name, decisions=has_decisions, endings=endings, openings=openings,
-                    replies=replies, gifts=gifts, friends=friends, visitors=visitors):
+                    replies=replies, gifts=gifts, friends=friends, visitors=visitors, letters=letters):
                 hits, gain = obs.get("route_commands"), obs.get("additional_commands")
                 require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
@@ -1033,6 +1035,35 @@ def trait_expiry(tests, *, current=True):
     return counts
 
 
+def return_letters(tests, *, current=True):
+    """Each visit saves a sender-specific page and reopens without replay."""
+    from native_code_inventory import ACTORS
+    if not current and not any("letter_paths" in t.get("observations", {}) or
+                               t.get("observations", {}).get("route_profile") == 61 for t in tests.values()):
+        return {}
+    summary = {}
+    for actor in ACTORS:
+        name = f"game-{actor.lower()}-room-letters"
+        r = tests.get(name)
+        if not r or r["state"] != "passed":
+            continue
+        programs = ["post-profile-tests.exe"] + (["room-contact-tests.exe"] if actor == "Toro" else [])
+        require(r["programs"] == programs and r["scripts"] == ["test_room_continuity.py"],
+                f"Unexpected return-letter runner for {actor}")
+        obs = r["observations"]
+        expected = {"route_profile": 61, "letter_paths": (1 << 20)-1, "letter_senders": 5,
+                    "letter_saves": 20, "letter_restarts": 20}
+        require(all(type(obs.get(k)) is int and obs[k] == n for k, n in expected.items()),
+                f"Missing day-four letter outcomes for {actor}")
+        dispatches = obs.get("letter_dispatches")
+        hits, extra = obs.get("route_commands"), obs.get("additional_commands")
+        require(all(type(k) is int for k in (hits, extra, dispatches)) and
+                0 <= extra <= hits <= dispatches and hits > 0 and dispatches >= 20,
+                f"Invalid day-four letter commands for {actor}")
+        summary[actor] = {"paths": obs["letter_paths"], "commands": hits, "additional": extra}
+    return summary
+
+
 def opening_presents(tests, *, current=True):
     """Keep the first inventory visit separate from later outings and visitors."""
     from native_code_inventory import ACTORS
@@ -1354,6 +1385,7 @@ def validate_record(run):
     guest_responses(run["tests"], current=False)
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
+    return_letters(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -1392,6 +1424,7 @@ def verification(root, features, plan, run=None, local=None):
         guest_responses(results)
         card_reports(results)
         opening_presents(results)
+        return_letters(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)

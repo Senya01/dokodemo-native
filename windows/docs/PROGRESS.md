@@ -3067,3 +3067,7 @@ Each resident has twenty tiles in the same order as the recorded paths. First co
 ## The previous companion's letter on day four
 
 All five readers receive a letter from each of the five previous companions. Each pair gets both replies after loading day four and both after passing midnight in the room. One actor can succeed a previous companion of the same species. Check the two questions, diary text and descriptor, return to activity, manual System save and independent cold read with no duplicate letter. The component supplies a prior adoption and a day-three slot. The installation and save are temporary.
+
+## The letter script and the saved diary
+
+Each reader has twenty return-letter traces. Check the sender-specific page against the digest of that reader’s five descriptors, and require every script trace to be nonempty. The program map counts their union once in the invitation group. Each trace starts in the mounted room and ends at activity resumption, before the explicit save and independent reload.

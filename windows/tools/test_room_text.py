@@ -230,7 +230,7 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     selected = 0
     for row, profile in zip(traces, expected, strict=True):
         prefix = f"room_trace {actor} {profile} ".encode()
-        if not row.startswith(prefix) or len(row[len(prefix):]) % 8 or (route in (44, 45) and row == prefix):
+        if not row.startswith(prefix) or len(row[len(prefix):]) % 8 or (route is not None and row == prefix):
             raise ValueError("Wrong program trace header or extent")
         previous = -1
         offset = len(prefix)

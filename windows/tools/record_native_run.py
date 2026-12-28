@@ -3220,6 +3220,55 @@ def trait_histories(actor, output):
     return trait_expiry({"game-toro-lesson-categories": {"state": "passed", "observations": obs}})
 
 
+# One digest per reader, in the sender order of the installed diary descriptors.
+LETTER_ORDER = (
+    "54e1e331e5dbcde3ff3be972d9a8bd588f7f6a9dc3905cf0aa24e1316354f8fa",
+    "cb245fd679e6aa455c64e6eee6dc3a6fce2f27f227f3b551412656db5d6c5db6",
+    "0955f79a95735154ae1ebb668e63d6360c03e67362d9fcea8b35972bb26defe8",
+    "d63cf3f5ff302a91e62aa93ff057ef686783fb20b1685b0ade4b2bbc10198e75",
+    "62fdfdffbd93d452781234f696c765677cf54e6787119b82abe689b2914825aa",
+)
+
+
+def letter_visits(name, output):
+    """Match the sender, both ways to enter day four and both responses."""
+    actor = name.split("-")[1]
+    reader = tuple(w.lower() for w in ACTORS).index(actor)
+    rows = [r for r in output.splitlines() if r.startswith(("Letter ", actor+" cold ", actor+" live "))]
+    require(len(rows) == 80, f"Expected twenty complete letter visits for {actor}")
+    i = dispatches = mask = 0
+    descriptors = bytearray()
+    for sender in range(5):
+        original = None
+        for live, mode in enumerate(("cold", "live")):
+            prefix = f"Letter actor {reader} {mode}"
+            for option in (1, 2):
+                stage, receipt, route, status = rows[i:i+4]
+                i += 4
+                require(re.fullmatch(
+                    rf"{prefix} start=1 offer=1 options=2 accepted=2 returned=1 activity=[1-9]\d* "
+                    rf"serial={live}->{live+1} untouched=1 staged=[1-9]\d*", stage),
+                    f"Incomplete day-four letter, activity or staged entry for {actor}")
+                match = re.fullmatch(rf"{prefix} choice {option} descriptor (\d+) saved and cold-resumed without replay",
+                                     receipt)
+                require(match, f"Missing restart after a letter to {actor}")
+                descriptor = int(match[1])
+                if original is None:
+                    original = descriptor
+                require(0 <= descriptor < 140 and descriptor == original, "Diary changed across letter choices")
+                trace = re.fullmatch(
+                    rf"Letter route reader {reader} sender {sender} mode {mode} choice {option} "
+                    rf"descriptor {descriptor} dispatches ([1-9]\d*) saved 1 replay 0", route)
+                require(trace and status == f"{actor} {mode} PASS", "Wrong letter sender, mode or script result")
+                dispatches += int(trace[1])
+                mask |= 1 << (4*sender + 2*live + option-1)
+        descriptors.append(original)
+    require(len(set(descriptors)) == 5 and hashlib.sha256(descriptors).hexdigest() == LETTER_ORDER[reader],
+            f"Wrong diary page for a previous companion of {actor}")
+    return {"letter_paths": mask, "letter_senders": len(descriptors), "letter_dispatches": dispatches,
+            "letter_saves": i//4, "letter_restarts": i//4}
+
+
 def repeated_forms(output):
     """Match both reactions to a previously unread reply and its replacement."""
     records = [line for line in output.splitlines() if line.startswith("card-retry")]
@@ -4102,6 +4151,8 @@ def measurements(name, output):
         expected = f"Verified actor {actor} after 30 contacts, one cancelled lesson and a cold reload"
         require(output.splitlines().count(expected) == 1, f"Missing long-session reload for {name}")
         return {**long_series(output, actor), "cold_resumes": 1}
+    if name.endswith("-room-letters"):
+        return letter_visits(name, output)
     if name.endswith("-room-continuity"):
         match = re.search(r"^Verified (\d+) room contacts, diary timer, next-day contact, System saves and cold lesson$",
                           output, re.MULTILINE)
@@ -4784,7 +4835,7 @@ def checked_trace(name, output, command):
         trace_members(rows, actor, number, profile, read_script_index(ROOT)[actor]["instructions"], route=True)
     else:
         require(not any(row.startswith("route_commands") for row in rows), f"Unexpected route trace in {name}")
-    if name.endswith(("-place-revisits", "-visitors", "-guest-lessons", "-day-places")):
+    if name.endswith(("-place-revisits", "-visitors", "-guest-lessons", "-day-places", "-room-letters")):
         require(not runner, f"Unexpected component runner in profile-only test {name}")
     if not runner:
         require(not positions, f"Unexpected slot checks in {name}")

@@ -1956,6 +1956,63 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    @patch("record_native_run.LETTER_ORDER", [hashlib.sha256(bytes(range(5))).hexdigest()]*5)
+    def test_return_letters_bind_reader_sender_answer_and_reload(self):
+        from native_verification import return_letters
+        from record_native_run import letter_visits
+
+        def example(reader, name):
+            rows = []
+            for sender in range(5):
+                for live, mode in enumerate(("cold", "live")):
+                    for choice in (1, 2):
+                        rows.extend((f"Letter actor {reader} {mode} start=1 offer=1 options=2 accepted=2 "
+                                     f"returned=1 activity=368 serial={live}->{live+1} untouched=1 staged=123",
+                                     f"Letter actor {reader} {mode} choice {choice} descriptor {sender} "
+                                     "saved and cold-resumed without replay",
+                                     f"Letter route reader {reader} sender {sender} mode {mode} choice {choice} "
+                                     f"descriptor {sender} dispatches 401 saved 1 replay 0",
+                                     f"{name} {mode} PASS"))
+            return rows
+
+        tests = {}
+        for reader, name in enumerate(("toro", "robo", "usagi", "inu", "kaeru")):
+            key = f"game-{name}-room-letters"
+            rows = example(reader, name)
+            obs = letter_visits(key, "\n".join(rows))
+            self.assertEqual(obs["letter_dispatches"], 20*401)
+            self.assertEqual(obs["letter_paths"], 0xfffff)
+            programs = ["post-profile-tests.exe"] + ([] if reader else ["room-contact-tests.exe"])
+            tests[key] = {"programs": programs, "scripts": ["test_room_continuity.py"], "state": "passed",
+                          "observations": {**obs, "route_profile": 61, "route_commands": 10, "additional_commands": 1}}
+            for broken in (rows[:-1], rows + rows[-4:], rows[4:]+rows[:4], rows[:4]*20):
+                with self.assertRaises(ValueError):
+                    letter_visits(key, "\n".join(broken))
+            for token in ("start=1", "options=2", "accepted=2", "untouched=1", "returned=1", "serial=1->2",
+                          "sender 4", "live choice 2", "descriptor 3", "dispatches 401", "saved 1", "replay 0", "PASS"):
+                with self.assertRaises(ValueError):
+                    letter_visits(key, "\n".join(rows).replace(token, "-", 1))
+            # The same wrong page on all four visits should still be rejected.
+            with self.assertRaises(ValueError):
+                letter_visits(key, "\n".join(rows).replace("descriptor 2", "descriptor 6"))
+
+        self.assertEqual(len(return_letters(tests)), 5)
+        self.assertEqual(return_letters({}, current=False), {})
+        key = "game-toro-room-letters"
+        old = {key: {**tests[key], "observations": {}}}
+        self.assertEqual(return_letters(old, current=False), {})
+        with self.assertRaises(ValueError):
+            return_letters(old)
+        for field in tests[key]["observations"]:
+            for bad in (None, True, -1):
+                damaged = deepcopy(tests)
+                damaged[key]["observations"][field] = bad
+                with self.assertRaises(ValueError):
+                    return_letters(damaged)
+        with self.assertRaises(ValueError):
+            return_letters({key: {**tests[key], "scripts": ["test_room_friends_menu.py"]}})
+        self.assertEqual(return_letters({key: {**tests[key], "state": "failed"}}), {})
+
     def test_visit_profiles_match_each_branch_and_preserve_distinct_pcs(self):
         from native_verification import route_tests
         from record_native_run import join_procedures, route_map, trace_members
@@ -1966,16 +2023,17 @@ class JournalTests(unittest.TestCase):
                 ((0, 0x30), (2, -1), (6, 0x31), (7, 0x30), (12, 0x31))]
         logs, results = {}, {}
         cases = list(route_tests("toro"))
-        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39, 40, 41, 42, 43, 44, 45])
+        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39, 40, 41, 42, 43, 44, 45, 61])
         for group, name, profile, programs, script in cases:
             # One shared instruction, plus different replies on two visits.
             tail = {25: "00000631", 27: "00000730", 31: "00000c31"}.get(profile, "")
             row = f"room_trace 0 {profile} 00000030{tail}".encode()
-            batch = [row] * {44: 19, 45: 6}.get(profile, 1)
+            batch = [row] * {44: 19, 45: 6, 61: 20}.get(profile, 1)
             line = trace_masks(0, code, batch, route=profile)
-            if profile in (44, 45):
+            if profile in (44, 45, 61):
                 self.assertEqual(programs, ["post-profile-tests.exe", "room-contact-tests.exe"])
-                self.assertEqual(script, "test_room_friends_menu.py")
+                expected = "test_room_continuity.py" if profile == 61 else "test_room_friends_menu.py"
+                self.assertEqual(script, expected)
                 for bad in (batch[:-1], batch + [row], batch[:-1] + [row[:-8]],
                             batch[:-1] + [row.replace(b"trace 0 ", b"trace 1 ")]):
                     with self.assertRaises(ValueError):
@@ -2009,6 +2067,14 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             procedure_states(packed[:-1], 9)
         from native_verification import route_observations
+        letter = "game-toro-room-letters"
+        self.assertEqual(results[letter]["observations"]["route_profile"], 61)
+        prior = {name: result for name, result in results.items() if name != letter}
+        self.assertEqual(len(list(route_observations(prior, "toro", letters=False))), 20)
+        with self.assertRaises(ValueError):
+            route_map(prior, logs, "Toro", 0, 4, 3)
+        with self.assertRaises(ValueError):
+            route_map(results, {**logs, letter: logs["game-toro-guest-lessons"]}, "Toro", 0, 4, 3)
         earlier = {name: result for name, result in results.items() if not name.endswith(("visitors", "guest-lessons"))}
         self.assertEqual(len(list(route_observations(earlier, "toro", visitors=False))), 18)
         with self.assertRaises(ValueError):
