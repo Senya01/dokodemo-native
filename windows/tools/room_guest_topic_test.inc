@@ -659,6 +659,90 @@ void GuestWordAgain(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
           words.FieldInt(163,12)==opinions[answer],"The existing guest word changed unexpectedly");
 }
 
+void GuestResponse(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
+                   const recovered::PackageView& font,unsigned actor,unsigned answer) {
+    constexpr unsigned gateway[]{0x10b3d,0x1168f,0x10a85,0x11902,0x114f3};
+    constexpr unsigned prompt[]{0xb4c8,0xbfbb,0xb3f3,0xc12a,0xbde0};
+    constexpr unsigned gesture[][5]{{0x2b5e,0x2b46,0x2b7f,0x2b73,0x2a47},
+                                    {0x2b45,0x2b31,0x2b62,0x2b5c,0x2a2e}};
+    constexpr unsigned reply[][5]{{0xb59f,0xc090,0xb4c7,0xc201,0xbebb},
+                                  {0xb5d2,0xc0c5,0xb4fc,0xc23a,0xbef3}};
+    constexpr unsigned closing[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
+    constexpr unsigned choices[]{2,5,7,2,3};
+    constexpr const char* labels[]{"\x82\xc8\x82\xc5\x82\xc8\x82\xc5","\x82\xc5\x82\xb1\x83\x73\x83\x93"};
+    auto& words=talk.vocabulary();
+    const auto incoming=words;
+    const auto question=words.QuestionText(1,3)+"\x82\xc1\x82\xc4\x81\x63\nB"+
+                        (actor==4?"\x83\x50\x83\x8d":"")+"\x81\x48";
+    std::vector<unsigned> lines,motions;
+    Check(words.QuestionField(1,0)==0x20200104 && words.QuestionText(1,5)=="B" &&
+          !words.QuestionField(1,6),"Missing pending question");
+    Check(talk.BeginOrdinaryTopic(gateway[actor]),"Missing guest report");
+    unsigned previous=0,last=0,answers=0;
+    for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
+        if(!body.Advance()) throw std::runtime_error(body.error());
+        if(auto bound=talk.random_requested()) {
+            Check(*bound>0,"Empty guest reply draw");
+            talk.SupplyRandom(0);
+        }
+        Check(!talk.word_entry_requested(),"Unexpected reply editor");
+        if(talk.message_revealed() && talk.message_pc() && last!=talk.message_pc()) {
+            last=talk.message_pc();
+            if(last==prompt[actor]) {
+                Check(answers==4 && lines.empty() && talk.text()==question &&
+                      words.QuestionField(1,0)==0x20200102 && !words.QuestionField(1,6),
+                      "Guest prompt or answer phase");
+            }
+            if(last==prompt[actor] || !lines.empty()) lines.push_back(last);
+        }
+        unsigned button=0;
+        if(talk.answer_interactive() && !previous) {
+            Check(answers<5 && talk.answer_options().size()==choices[answers],"Unexpected guest prompt list");
+            const auto target=answers==4 ? answer : 0u;
+            button=talk.answer_cursor()==target ? 0x2000 : 0x40;
+            if(button==0x2000) {
+                if(answers==4) {
+                    Check(last==prompt[actor] && talk.answer_options()[0]==labels[0] &&
+                          talk.answer_options()[1]==labels[1],"Guest gesture choices");
+                }
+                ++answers;
+            }
+        }
+        talk.Step(button,true,body.command_ready(),&font);
+        previous=button;
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Missing guest reply "+std::to_string(*pc));
+        if(button==0x2000) Check(talk.last_answer()==int(answers==5 ? answer+1 : 1),"Incorrect guest answer");
+        if(auto cmd=talk.actor_command()) {
+            if(answers==5 && last!=closing[actor]) motions.push_back(*cmd);
+            Check(body.Request(*cmd),"Unsupported guest reply motion");
+        }
+        body.SetMood(talk.mood());
+    }
+    std::vector<unsigned> expected{prompt[actor],gesture[answer][actor],reply[answer][actor]};
+    if(actor==2 && answer==1) expected.push_back(0xb50e);
+    expected.push_back(closing[actor]);
+    const auto restore=incoming.WithSaveTables(words.DictionarySaveTable(),words.QuestionSaveTable());
+    // The pat script issues 74 and then 42 in the same update. Only 42
+    // reaches the actor. Check the two requests before the closing motion.
+    constexpr unsigned commands[][2]{{89,42},{90,51}};
+    Check(talk.finished() && !talk.ordinary_active() && talk.ordinary_source_return() &&
+          answers==5 && lines==expected,"Missing gesture reply or ordinary guest return");
+    Check(motions.size()>=2 && motions[0]==commands[answer][0] && motions[1]==commands[answer][1],
+          "Wrong motion sequence for gesture");
+    Check(restore.QuestionField(1,0)==0x20200112 && restore.QuestionField(1,1)==0x20000259 &&
+          restore.QuestionText(1,3)==restore.FieldText(163,1) && restore.QuestionText(1,5)=="B" &&
+          restore.QuestionText(1,6)==labels[answer] && !restore.QuestionField(2,0) &&
+          restore.FieldInt(163,16)==601 && restore.FieldText(601,1)=="A",
+          "Guest reply or lesson lost across table restoration");
+    for(unsigned i=0;i<7;++i) {
+        Check(restore.QuestionField(0,i)==incoming.QuestionField(0,i) &&
+              restore.QuestionText(0,i)==incoming.QuestionText(0,i),"Reply overwrote another question");
+    }
+    std::cout<<"Guest gesture actor "<<actor<<" choice "<<answer+1<<" source 601 word 163 answers "<<answers
+             <<" motion "<<motions[0]<<" reply "<<motions[1]<<" lines "<<lines.size()<<" restored 1"<<std::endl;
+}
+
 void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor,
                       const std::filesystem::path& media,const gameplay::ColdRoomActor& body) {
     CheckReceivedGuest(original,font,media,actor);
@@ -668,6 +752,10 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
                        GuestLesson::rewrite, GuestLesson::withdraw}) {
         try {
             auto guest=CheckGuestPlay(original,font,{0,0,0,0,0,0,decision},lessons);
+            if(decision==GuestLesson::own) {
+                for(unsigned answer=0;answer<2;++answer)
+                    GuestResponse(guest,body,font,actor,answer);
+            }
             if(decision==GuestLesson::first) {
                 for(bool removed:{false,true}) for(unsigned answer=0;answer<5;++answer)
                     GuestWordAgain(guest,body,font,actor,removed,answer);

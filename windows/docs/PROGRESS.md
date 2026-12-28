@@ -2915,3 +2915,7 @@ The report connects each second gift to the declined question, the subsequent di
 ## Counting souvenir outcomes
 
 The five gift checks include 49 script trials. Toro has 13 and each of the other four companions has nine. The room tests also use two cold visits per companion, one for each answer. The slot number in a script trial is zero-based. The first 169 gifts occupy slots 0 through 168.
+
+## Two gestures for a guest question
+
+Each of the five guest topic tests follows a visitor who teaches a word and writes a custom question. A separate conversation reads that question, displays the two gesture labels and accepts a pat or a flick. Both paths check the requests reaching the actor, each script's reply and the return from the conversation. Restoring the two tables preserves the selected answer, the visitor's ownership of the word and the unrelated question. This is a local component check. It does not involve a second machine.
