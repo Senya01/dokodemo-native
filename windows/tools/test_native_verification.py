@@ -3048,10 +3048,13 @@ Motion inventory clips=1011 commands=4351 direct=35 effects=24 files=1083 keys=2
         lines = []
         for job, (scene, topic, row, id_, alt) in enumerate(((9, "11b96", 110, 50, 51), (4, "11c39", 111, 19, 20))):
             for serial in range(1, 10+job):
+                entry, answers = (0x8506d, 2) if serial == 6 else (serial, 1)
                 lines.extend((
-                    f"Contact {serial} topic {serial:x} last a6df messages 3 answers 1 editors 0 "
+                    f"Contact {serial} topic {entry:x} last a6df messages 3 answers {answers} editors 0 "
                     f"completed 1 frame {300*serial}",
                     f"After contact {serial} activity {serial+1} command 402"))
+                if serial == 6:
+                    lines.append(f"Conversation pose job {job} serial 6 start 1600 events 2 1610 1626")
             lines.extend((
                 f"Descriptor {id_} scene {scene} row 163 label 4142",
                 f"After offer 1 answers 5 editors 1 entered {scene} ASC 344",
@@ -3074,6 +3077,13 @@ Motion inventory clips=1011 commands=4351 direct=35 effects=24 files=1083 keys=2
         self.assertEqual((result["earlier_contacts"], result["direct_visits"], result["cold_revisits"]),
                          (19, 2, 2))
         self.assertEqual((result["memo_reopens"], result["messages"], result["answers"]), (2, 14, 4))
+        self.assertEqual((result["conversation_poses"], result["pose_sounds"]), (2, 4))
+        for before, after in (("job 1 serial", "job 0 serial"), ("1610 1626", "1610 1627"),
+                              ("1600 events 2 1610 1626", "1550 events 1 1560"),
+                              ("1600 events 2 1610 1626", "1800 events 2 1810 1826"),
+                              ("topic 8506d", "topic 8506e"), ("answers 2 editors 0", "answers 1 editors 0")):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         # The selector may return the new word or another point in the same scene.
         def choose(report, old, new):
             for field in ("destination", "variant", "descriptor"):

@@ -2421,3 +2421,7 @@ The interactive map now shows 1,873 source positions. Select a sound to inspect 
 ## Motion sound positions in the README
 
 Use the same per-position tests for the README and the interactive grid. Every source sound has its own square, including the small guest bank. Distinguish out-of-range keys, unmounted names and unlabelled files. The totals below the grid describe the silent audio queue. This grid does not add feature credit or certify physical audio.
+
+## Toro's first-pass voice in two room visits
+
+The sixth ordinary conversation before the school and workplace lessons runs 8506D. In both tests pose 44 starts at update 6,508. Its scaled group 3 sound 29 at volume 60 appears ten updates later, then once at the same-motion seek 16 updates after that. Require both triggers between contacts, even if an answer is submitted on a sound update. With the old sound reader, the same controlled conversation returned without issuing either request. These are headless room tests with planned day-group draws. They measure game requests before the player.

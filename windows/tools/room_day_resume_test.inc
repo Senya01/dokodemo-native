@@ -12,6 +12,11 @@ struct ResumeDayRoom {
     std::optional<TripEvent> destination;
     std::vector<TripEvent> notebook_events, inventory_actions, erased;
     std::vector<std::vector<std::uint8_t>> calendar_diaries;
+    // Include the updates that submit an answer. The next neutral
+    // update clears the sound list.
+    bool trace_pose=false;
+    unsigned pose_start=0;
+    std::vector<unsigned> pose_sounds;
 
     ResumeDayRoom(const std::filesystem::path& install, const dokodemo::gameplay::RetailUtilityContents& saved,
                   const Calendar& test_calendar)
@@ -23,6 +28,17 @@ struct ResumeDayRoom {
     void Step(unsigned buttons=0) {
         if (!room.Draw(frame,(frames++%2)*surface,buttons,&font,&rng,&calendar,keyboard.get()))
             throw std::runtime_error(room.last_error());
+        if (trace_pose) {
+            const auto view=room.conversation_snapshot();
+            if (view.topic_pc==0x8506d && view.serial==6) {
+                if(view.dialogue_motion==44 && !pose_start) pose_start=frames;
+                for(const auto& cue:room.requested_effects()) {
+                    if(cue.bank || cue.group!=3 || cue.sequence!=29) continue;
+                    Require(cue.scaled && cue.volume==60,"Wrong gain in Toro's first-pass sound");
+                    pose_sounds.push_back(frames);
+                }
+            }
+        }
         for (const auto& event:room.departure_events()) {
             const std::string_view name=event.name;
             if(name=="calendar-diary-staged") {

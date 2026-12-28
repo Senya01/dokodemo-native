@@ -518,7 +518,7 @@ def day_place_measurements(name, output):
     school = (0x11b96, 0x1258d, 0x12169, 0x12ba0, 0x126dc)[actor]
     first = (110, 69, 99, 107, 87)[actor]
     skipped = (8, 10, 10, 9, 7)[actor]
-    prefixes = ("Contact ", "After contact ", "Descriptor ", "After offer ", "Visit ", "First-day visit ",
+    prefixes = ("Contact ", "After contact ", "Conversation pose ", "Descriptor ", "After offer ", "Visit ", "First-day visit ",
                 "Restored invite actor ", "Invitation list actor ", "Starting conversation actor ",
                 "Resumed destination ", "Trip memo ", "Visible repeat panels actor ", "Return visit actor ")
     events = iter(line for line in output.splitlines() if line.startswith(prefixes))
@@ -541,6 +541,13 @@ def day_place_measurements(name, output):
             after = take(rf"After contact {serial} activity ([1-9]\d*) command [1-9]\d*")
             require(int(warm[2]) > last_frame and int(after[1]) > last_activity and warm[1] not in seen
                     and int(warm[1], 16) != topic, f"Invalid day group progression for {name}")
+            if not actor and serial == 6:
+                pose = take(rf"Conversation pose job {job} serial 6 start ([1-9]\d*) events 2 (\d+) (\d+)")
+                start_frame, first_key, seek = map(int, pose.groups())
+                require(warm[1] == "8506d" and " answers 2 editors 0 " in warm[0] and
+                        last_frame < start_frame and seek < int(warm[2]) and
+                        (first_key, seek) == (start_frame+10, start_frame+26),
+                        "First-pass voice outside Toro's conversation or wrong seek")
             last_frame, last_activity = int(warm[2]), int(after[1])
             seen.add(warm[1])
         contacts += before
@@ -556,7 +563,8 @@ def day_place_measurements(name, output):
     require(next(events, None) is None, f"Repeated day group event for {name}")
     return {"lessons": 2, "earlier_contacts": contacts, "direct_visits": 2, "home_returns": 4,
             "saves": 2, "cold_revisits": 2, "memo_reopens": 2, "away_conversations": 2,
-            "messages": messages, "answers": answers, "visible_lines": 12}
+            "messages": messages, "answers": answers, "visible_lines": 12,
+            **({"conversation_poses": 2, "pose_sounds": 4} if not actor else {})}
 
 
 def offer_measurements(name, output):

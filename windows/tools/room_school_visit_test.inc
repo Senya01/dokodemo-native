@@ -51,8 +51,18 @@ int CheckSchoolVisit(const std::filesystem::path& game,const std::filesystem::pa
     unsigned steps=0,contacts=0,consumed=0;
     while(consumed<earlier-7) {
         steps+=PlanDayRow(*run,2);
+        run->trace_pose=!actor && contacts==5;
         const auto result=run->Contact();
         ++contacts;
+        if(run->trace_pose) {
+            run->trace_pose=false;
+            std::cout<<"Conversation pose job "<<job<<" serial "<<contacts<<" start "<<run->pose_start
+                     <<" events "<<run->pose_sounds.size();
+            for(auto frame:run->pose_sounds) std::cout<<' '<<frame;
+            std::cout<<std::endl;
+            Require(result.topic==0x8506d && result.answers==2 && run->pose_start &&
+                    run->pose_sounds==std::vector<unsigned>{run->pose_start+10,run->pose_start+26},"Missing Toro's start or the same-motion seek");
+        }
         const auto current=rows.find(result.topic);
         if(current==rows.end()) {
             Require(contacts==1,"Unexpected contact outside the day group");
