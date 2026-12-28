@@ -1092,6 +1092,36 @@ def opening_presents(tests, *, current=True):
     return summary
 
 
+# Completed paths per post-interview callback, in the installed table's order.
+# 1 is a statement, 2 a single question and 4 two successive questions.
+PARTNER_WIDTHS = {
+    "Toro": "222222222222222222422222222222222222222222442224",
+    "Robo": "2222222212122211222111111111111111112111",
+    "Usagi": "224222212222222222222222222222222",
+    "Inu": "1122111111111111111111111111124",
+    "Kaeru": "111111111111111111211211111224",
+}
+
+
+def partner_replies(tests, *, current=True):
+    """Keep local partner conversations separate from unanswered requests."""
+    record = tests.get("game-room-talk-state")
+    if not record or record["state"] != "passed":
+        return {}
+    obs = record["observations"]
+    fields = {k: v for k, v in obs.items() if k.startswith("interview_")}
+    if not current and not fields:
+        return {}
+    expected = {}
+    for actor, widths in PARTNER_WIDTHS.items():
+        key = "interview_" + actor.lower()
+        for width in (1, 2, 4):
+            expected[key + "_" + str(width)] = sum(1 << i for i, n in enumerate(widths) if n == str(width))
+    require(fields == expected and all(type(n) is int for n in fields.values()) and obs.get("partner_topics") == 182,
+            "Incomplete partner menu coverage")
+    return {actor: [int(width) for width in widths] for actor, widths in PARTNER_WIDTHS.items()}
+
+
 def card_reports(tests, *, current=True):
     """Match both owners of direct and deferred replies on this build."""
     from native_code_inventory import ACTORS
@@ -1423,6 +1453,7 @@ def validate_record(run):
     repeated_destination(run["tests"], current=False)
     gift_capacity(run["tests"], current=False)
     guest_responses(run["tests"], current=False)
+    partner_replies(run["tests"], current=False)
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     return_letters(run["tests"], current=False)
@@ -1462,6 +1493,7 @@ def verification(root, features, plan, run=None, local=None):
         repeated_destination(results)
         gift_capacity(results)
         guest_responses(results)
+        partner_replies(results)
         card_reports(results)
         opening_presents(results)
         return_letters(results)

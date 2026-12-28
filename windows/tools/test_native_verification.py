@@ -631,13 +631,28 @@ class JournalTests(unittest.TestCase):
             refused = (4, 0, 1, 1, 1)[actor]
             rows.append(f"partner-topics actor={actor} accepted={count} rejected={refused} retained={refused} "
                         f"deferred=4 reports=4 forgotten=4 birthday-peer={(actor + 1) % 5}")
+        from itertools import product
+        from native_verification import PARTNER_WIDTHS, partner_replies
+        masks = {}
+        for actor, (name, widths) in enumerate(PARTNER_WIDTHS.items()):
+            for width in (1, 2, 4):
+                masks[f"interview_{name.lower()}_{width}"] = sum(
+                    1 << i for i, n in enumerate(widths) if n == str(width))
+            for rank, width in enumerate(map(int, widths)):
+                entry = 5000 + 100 * rank
+                for path in product(range(2), repeat=width.bit_length()-1):
+                    choices = "".join(f" {entry+5+i*10}/2/{pick}" for i, pick in enumerate(path))
+                    rows.append(f"Partner path actor {actor} rank {rank} body {entry} choices{choices} done")
+            paths, questions, depth = ((104, 120, 2), (56, 32, 1), (67, 70, 2), (37, 14, 2), (37, 16, 2))[actor]
+            rows.append(f"Partner replies actor {actor} paths {paths} questions {questions} "
+                        f"alternate {questions//2} depth {depth}")
         rows.append("GAME20 actors 5 states 3 fields 11 reads 330 previous 5 reset 5")
         rows.extend(("Departure activity 395 interrupt 1 release 1 waits 61 lamp 154 off 1 next 174",
                      "Departure activity home period 0 lamp 153 after 176 before 157"))
         rows.extend(visits)
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
-            "opening_gift_choices": 25,
+            **masks, "opening_gift_choices": 25,
             **{name+"_opening_paths": 0xfffff for name in ("toro", "robo", "usagi", "inu", "kaeru")},
             **{name+"_opening_lines": 30 if name == "inu" else 20
                for name in ("toro", "robo", "usagi", "inu", "kaeru")},
@@ -656,6 +671,29 @@ class JournalTests(unittest.TestCase):
             "restored_requests": 30, "prior_reply_cases": 10,
             "actors": 5, "recipient_picks": 10, "question_asks": 105,
             "question_editors": 15, "restored_questions": 10})
+        log = [r for r in rows if r.startswith("Partner path ")]
+        for row in (log[0], log[1], log[-1]):
+            for replacement in ("", row+"\n"+row, row.replace("/2/", "/3/"), row.replace("rank ", "rank 1")):
+                with self.assertRaises(ValueError):
+                    measurements(test, output.replace(row, replacement))
+        for before, after in (("5005/2/0", "5005/2/1"), ("5005/2/1", "5010/2/1"),
+                              ("body 5100", "body 5000"), ("paths 104", "paths 103")):
+            with self.assertRaises(ValueError):
+                measurements(test, output.replace(before, after, 1))
+
+        def decoded(values, current=True):
+            obs = {"partner_topics": 182, **values}
+            return partner_replies({test: {"state": "passed", "observations": obs}}, current=current)
+
+        self.assertEqual(sum(sum(n) for n in decoded(masks).values()), 301)
+        self.assertEqual(decoded({}, False), {})
+        for key in masks:
+            for replacement in (True, masks[key] ^ 1, None):
+                values = {**masks, key: replacement}
+                if replacement is None:
+                    del values[key]
+                with self.assertRaises(ValueError):
+                    decoded(values)
         for token in ("interrupt 1", "release 1 waits", "waits 61", "lamp 154", "lamp 153", "next 174",
                       "services 21,38,42", "restored 1 services", "fields 11", "reads 330", "reset 5", "Actor 2", "row 601", "picks 2", "asks 21", "editors 3", "template 1",
                       "comparison 1", "cancellations 2", "restored 2", "picks 7", "asks 44", "created 6",

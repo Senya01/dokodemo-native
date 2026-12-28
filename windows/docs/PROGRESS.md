@@ -3131,3 +3131,7 @@ Use the completed interview as the starting point for each previous-partner topi
 ## The source positions of partner replies
 
 The room test independently reads each companion’s partner table in the installed DATA.BP. Check all 182 callback targets in rank order, including two Robo questions in a shared procedure and the extra question reached through Toro’s three-way table. The post-interview stream takes the third child. Compare every prompt position and every binary answer in the native trace with the resulting 301 paths. This check covers the selected local card and does not require another device.
+
+## Recording menu depth for every partner topic
+
+Each script rank gets one bit in exactly one of three groups. The controlled contacts contain 77 statements, 98 single questions and seven topics with two questions. Each rank must retain the same procedure and prompt positions on replay. The report checks all 301 completions, 252 confirmed inputs and 126 selections of the second answer. It rejects missing and extra records, changes of order and incorrect totals. A historical result without these masks cannot populate the new tiles.

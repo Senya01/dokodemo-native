@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
-    GUEST_INVITATION_WORDS, GUEST_REMARKS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
+    GUEST_INVITATION_WORDS, GUEST_REMARKS, PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
     TORO_TRAIT_QUESTIONS, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -3372,6 +3372,43 @@ def opening_draws(output):
     return {"opening_gift_choices": len(set(slots)), **summary}
 
 
+def partner_measurements(output):
+    """Verify all paths after test_room_text validates the source addresses."""
+    from itertools import product
+
+    log = iter(line for line in output.splitlines() if line.startswith(("Partner path ", "Partner replies ")))
+    result = {}
+    for actor, (name, widths) in enumerate(PARTNER_WIDTHS.items()):
+        bodies = set()
+        masks = {1: 0, 2: 0, 4: 0}
+        paths = questions = alternate = depth = 0
+        for rank, width in enumerate(map(int, widths)):
+            size = width.bit_length() - 1
+            depth = max(size, depth)
+            expected = None
+            for answers in product(range(2), repeat=size):
+                row = re.fullmatch(rf"Partner path actor {actor} rank {rank} body ([1-9]\d*) choices"
+                                   + "".join(rf" ([1-9]\d*)/2/{pick}" for pick in answers) + " done",
+                                   next(log, ""))
+                require(row, f"Missing partner answer for {name} rank {rank}")
+                if expected is None:
+                    expected = row.groups()
+                    require(expected[0] not in bodies and len(set(expected)) == size + 1,
+                            f"Duplicate partner topic or question in {name}")
+                    bodies.add(expected[0])
+                require(row.groups() == expected, f"Partner prompt changed for {name} rank {rank}")
+                paths += 1
+                questions += size
+                alternate += sum(answers)
+            masks[width] |= 1 << rank
+        require(next(log, "") == (f"Partner replies actor {actor} paths {paths} questions {questions} "
+                                  f"alternate {alternate} depth {depth}"), f"Wrong partner totals for {name}")
+        for width, mask in masks.items():
+            result[f"interview_{name.lower()}_{width}"] = mask
+    require(next(log, None) is None, "Duplicate partner output")
+    return result
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-motion-source":
@@ -3470,7 +3507,7 @@ def measurements(name, output):
                 "profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
                 "gift_views": len(viewers), "nonzero_receipts": 2, "view_events": 2 * len(viewers),
                 "gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),
-                "partner_topics": sum(count for count, _ in coverage),
+                **partner_measurements(output), "partner_topics": sum(count for count, _ in coverage),
                 "partner_refusals": sum(refused for _, refused in coverage),
                 "partner_reports": len(partners) * 4, "forgotten_cards": len(partners) * 4,
                 "sender_profiles": len(greetings), "memo_lessons": 3 * len(greetings),
