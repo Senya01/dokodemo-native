@@ -452,8 +452,14 @@ void CheckNameQuizzes(gameplay::RoomTalkState guest,gameplay::ColdRoomActor body
              <<" paired "<<shown<<" incomplete "<<missing<<" uses "<<uses<<std::endl;
 }
 
+struct VacantGuestRow {
+    unsigned actor,slot;
+    unsigned row() const { return 600+slot; }
+    std::string occupied_name() const { return slot==99 ? "G98" : "G99"; }
+};
+
 gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
-                    const GuestTrial& test,GuestTotals& totals) {
+                    const GuestTrial& test,GuestTotals& totals,const VacantGuestRow* opening=nullptr) {
     auto talk=original;
     talk.SetOutingEnvironment(false,false,2,0);
     Check(talk.BeginFriendsIntroduction(),"Missing guest invitation");
@@ -464,6 +470,8 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
     std::vector<std::pair<unsigned,unsigned>> menus{
         {3,0},{2,0},{2,test.gender},{2,test.greeting},{counts[topic],test.ask_again?2:test.answer}
     };
+    if(opening) menus.at(1).first=3; // The notebook already has 98 other people.
+    unsigned repeated=0;
     if(test.ask_again) menus.emplace_back(2,test.answer);
     const auto lesson=test.lesson;
     const bool accepting=lesson!=GuestLesson::none;
@@ -507,11 +515,27 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
         if(updates && talk.waiting_for_introduction()) ++resumed;
         if(talk.visible() && talk.message_revealed() && last!=talk.message_pc()) {
             last=talk.message_pc();
+            if(opening && questions==2 && editors==1) {
+                constexpr unsigned duplicate[][3]{{0xbcb3,0xbcd1,0},{0xc804,0xc824,0},{0xbbe4,0xbbf7,0xbc1e},
+                                                 {0xc959,0xc977,0},{0xc60c,0xc61f,0xc649}};
+                Check(repeated<3 && last==duplicate[opening->actor][repeated],"Missed a duplicate name warning");
+                if(!repeated) Check(talk.text().find(opening->occupied_name())!=std::string::npos,
+                                    "Wrong person in duplicate name warning");
+                ++repeated;
+            }
             ++lines;
         }
         unsigned button=0;
         if(talk.word_entry_requested()) {
-            if(!editors && questions==2) talk.FinishWordEntry("A","A");
+            if(opening && !editors && questions==2) {
+                const auto existing=opening->occupied_name();
+                talk.FinishWordEntry(existing,existing);
+            } else if(opening && editors==1 && questions==2) {
+                const auto count=opening->actor==2 || opening->actor==4 ? 3u : 2u;
+                Check(repeated==count && !talk.vocabulary().HasField(opening->row(),0),
+                      "Duplicate filled the free row");
+                talk.FinishWordEntry("A","A");
+            } else if(!editors && questions==2) talk.FinishWordEntry("A","A");
             else if(editors==1 && accepting && questions==6) {
                 if(learned) talk.FinishWordEntry(spelling,spelling);
                 else talk.FinishWordEntry("","");
@@ -546,10 +570,12 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
         if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Missing operation "+std::to_string(*pc));
     }
     Check(talk.finished() && talk.ordinary_source_return() && called && selected && picked_trait==(topic==4) &&
-          updates==1 && resumed>=3600 && questions==menus.size() && editors==1+unsigned(accepting)+unsigned(typed) && lines>0,
+          updates==1 && resumed>=3600 && questions==menus.size() &&
+          editors==1+unsigned(accepting)+unsigned(typed)+unsigned(opening!=nullptr) && lines>0,
           "Incomplete first visit");
     const auto& vocab=talk.vocabulary();
-    const auto saved=vocab.FriendCard(601);
+    const unsigned owner=opening ? opening->row() : 601u;
+    const auto saved=vocab.FriendCard(owner);
     const auto& guest=saved.children;
     constexpr unsigned relation[]{4,12,16,32,1,1},status[]{256,32,64,128};
     constexpr unsigned flags[]{8,16,32,64,0},categories[]{0x4000,0x2000,0x8000,0x20000,0x10000};
@@ -564,7 +590,7 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
           guest[20].word==0x20000001 && guest[27].word==(topic==1?0x20000000|opinion:0u) &&
           guest[29].word==(flags[topic]?0x20000000|flags[topic]:0u),"Wrong guest card");
     Check(vocab.QuestionField(0,0)==(0x20000014|categories[topic]) &&
-          vocab.QuestionField(0,1)==0x20000259 && !vocab.QuestionText(0,3).empty() &&
+          vocab.QuestionField(0,1)==0x20000000u+owner && !vocab.QuestionText(0,3).empty() &&
           !vocab.QuestionText(0,4).empty() &&
           (vocab.QuestionField(1,0)!=0)==pending,"Wrong guest answer");
     if(accepting) {
@@ -709,8 +735,28 @@ static void GuestNotebookLimit(gameplay::RoomTalkState full,const recovered::Pac
                  <<" answers "<<questions<<" refusal "<<blocked<<" contacts "<<updates
                  <<" rows 700"<<std::endl;
     }
+    for(const unsigned slot:{1u,50u,99u}) {
+        auto available=full;
+        const VacantGuestRow opening{actor,slot};
+        Check(available.vocabulary().EraseFriendCard(slot) &&
+              available.vocabulary().FriendCardSlot(extra)==opening.row(),"Wrong vacancy in the friend list");
+        GuestTotals totals;
+        auto after=CheckGuestPlay(available,font,{0,0,0,0,0,0},totals,&opening);
+        const auto& current=after.vocabulary();
+        Check(totals.contacts==1 && totals.visits==1 && totals.answers==7 &&
+              !current.FriendCardSlot(extra),"Missing replacement visit");
+        const auto restored=book.WithSaveTables(current.DictionarySaveTable(),current.QuestionSaveTable());
+        Check(restored.FieldText(opening.row(),1)=="A" && !restored.HasField(opening.row(),19) &&
+              restored.QuestionField(0,1)==0x20000000u+opening.row(),"Wrong owner after friend replacement");
+        for(unsigned i=1;i<=99;++i) if(i!=slot) {
+            const auto prior=rows.children.at(600+i).children.at(0);
+            Check(gameplay::EncodeKscSaveGraph(prior)==gameplay::EncodeKscSaveGraph(restored.FriendCard(600+i)),
+                  "Replacing a guest changed a neighboring card");
+        }
+        std::cout<<"Guest vacancy actor "<<actor<<" row "<<opening.row()<<" duplicate "<<(slot==99?698:699)
+                 <<" entries 2 contacts "<<totals.contacts<<" neighbors 98"<<std::endl;
+    }
 }
-
 
 static void CheckReceivedGuest(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
                                const std::filesystem::path& media,unsigned actor) {

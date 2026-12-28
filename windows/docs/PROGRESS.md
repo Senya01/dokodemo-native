@@ -2939,3 +2939,7 @@ Each reply must be followed by its own second visit in the trace. The single-lin
 ## A full friend notebook
 
 Fill slots 601 through 699 with distinct locally offered cards. The first menu allows cancellation or continuing with a full book. Continuing and selecting a new guest produces each companion's refusal and no visitor contact. Both paths check all 700 joined rows against their starting contents after the conversation reset of field 11, including tagged zero in previously empty cells. No real peer or user notebook is needed.
+
+## One free friend row and a repeated name
+
+Remove exactly one guest from the full notebook at absolute row 601, 650 or 699. In each introduction the player first supplies a name still in the book. Its owner is near the end of the search. The companion warns the player and opens the editor again. Only the next name fills the vacancy. Check the relationship question, one visitor contact and all 98 neighboring cards after restoring the dictionary and questions.
