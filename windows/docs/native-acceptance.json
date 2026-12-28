@@ -150,7 +150,7 @@
             "gfx-ef9",
             "gfx-motion-effects"
           ],
-          "expect": "Selected EF1–EF4 and EF9 effects are checked for appearance and cleanup.",
+          "expect": "Check the appearance and retirement of EF1–EF4 and EF9, including consecutive and terminal keys, loop handoffs, normal endings and interrupted commands.",
           "tests": [
             "game-motion-effects",
             "game-toro-ending"

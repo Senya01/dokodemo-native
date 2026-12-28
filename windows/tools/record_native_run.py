@@ -2846,7 +2846,39 @@ def topic_conditions(output):
                 retry_draws=paths-direct+4, declined_topics=paths-direct+5, returned_contacts=paths+2)
 
 
-def motion_effect_measurements(output):
+def motion_sequence_measurements(output):
+    # Each ASC89 hands off to 90 with the old EF9 still active. Count both
+    # commands, but only one sequence. The interrupt cases use the same ASCs.
+    required = {(a, cmd, 0): count for a in range(5) for cmd, count in ((89, 3), (263, 1), (264, 1))}
+    required.update({(a, 510, 0): 8 for a in (0, 1)})
+    required.update({(a, 540, stop): 1-stop for a in (0, 1) for stop in (0, 1)})
+    required.update({(a, cmd, stop): 2 for a in (1, 4) for cmd in (902, 903, 1023, 1024) for stop in (0, 1)})
+    required.update({(5, 255, 0): 2, (5, 257, 0): 1, (5, 258, 0): 1})
+    rows = [s for s in output.splitlines() if s.startswith("Motion sequence")]
+    require(len(rows) == len(required)+1 and
+            rows[-1] == "Motion sequences: commands=35 sequences=40 exits=10 keys=79 retired=79",
+            "Incomplete motion sequence run")
+    lengths = {}
+    overlaps = 0
+    for line in rows[:-1]:
+        fields = re.fullmatch(r"Motion sequence: actor=(\d) command=(\d+) exit=([01]) keys=(\d+) "
+                              r"retired=(\d+) peak=(\d+) frames=([1-9]\d*)", line)
+        require(fields, "Invalid motion sequence")
+        actor, cmd, stop, count, retired, peak, duration = map(int, fields.groups())
+        key = actor, cmd, stop
+        require(key not in lengths and count == retired == required.get(key), "Wrong motion sequence or key count")
+        require(peak == (2 if cmd in (89, 510, 255) else int(count > 0)) and duration <= 2500,
+                "Invalid actor effect overlap or duration")
+        overlaps += peak == 2
+        lengths[key] = duration
+    for (actor, cmd, stop), duration in lengths.items():
+        if stop:
+            require(duration < lengths[actor, cmd, 0], "Interrupt missed the cleanup path")
+    return {"shipping_commands": 35, "sequences": len(lengths), "interrupts": sum(s for a, c, s in lengths),
+            "sequence_effects": sum(required.values()), "overlaps": overlaps}
+
+
+def motion_clip_measurements(output):
     rows = [s for s in output.splitlines() if s.startswith(("actor=", "Motion clips:"))]
     expected = {(a, cmd): (kind, 1) for a in range(5) for cmd, kind in ((1062, 9), (1063, 1), (1263, 4))}
     expected.update({(a, 1193): (2, 1) for a in (0, 1)})
@@ -2866,7 +2898,7 @@ def motion_effect_measurements(output):
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-motion-effects":
-        return motion_effect_measurements(output)
+        return {**motion_clip_measurements(output), **motion_sequence_measurements(output)}
     if name == "game-room-actor":
         rows = [s for s in output.splitlines() if s.startswith(("Command ", "Kaeru approach completed"))]
         corner = ["Command 533 stopped at 1800,1500", "Command 538 stopped at 2600,2300"]

@@ -29,7 +29,7 @@ unsigned CheckEffectLifetime(dokodemo::gameplay::RoomMotionEffects& renderer,
     const auto frames=EffectFrames(spawn.resource);
     unsigned visible=0;
     for (unsigned frame=1;frame<=frames+1;++frame) {
-        std::fill(vram.begin(),vram.end(),0);
+        std::fill(vram.begin(),vram.end(),std::uint8_t{0});
         const auto finished=renderer.Draw(camera,vram,0);
         for (unsigned id=0;id<finished.size();++id)
             Check(finished[id]==unsigned(id==spawn.resource && frame==frames),
@@ -99,10 +99,116 @@ void VerifyMotionClips(const std::filesystem::path& media, const std::filesystem
     std::cout<<"Motion clips: entries="<<requests.size()<<" keys="<<keys<<" terminal="<<terminal<<'\n';
 }
 
+// Use the shipping ASC tables here. Follow the production draw order:
+// advance the actor, enqueue this update's keys, then draw the entire pool.
+struct RunningEffects {
+    dokodemo::gameplay::RoomMotionEffects renderer;
+    std::map<unsigned,std::array<unsigned,14>> due;
+    std::array<float,16> view{};
+    std::vector<std::uint8_t> vram=std::vector<std::uint8_t>(10*512*272);
+    unsigned frame=0,live=0,peak=0,emitted=0,retired=0,visible=0;
+
+    void Tick(const std::filesystem::path& media, const ColdRoomActor* actor, unsigned expected) {
+        ++frame;
+        if (actor) for (const auto& spawn:actor->effect_spawns()) {
+            Check(spawn.resource==expected,"Wrong effect in a production ASC");
+            Check(renderer.Spawn(media,spawn),"Could not queue an actor effect");
+            ++due[frame+EffectFrames(spawn.resource)-1][spawn.resource];
+            view=EffectView(spawn);
+            ++emitted;
+            peak=std::max(peak,++live);
+        }
+        if (!live) return;
+        std::fill(vram.begin(),vram.end(),std::uint8_t{0});
+        const auto finished=renderer.Draw(view,vram,0);
+        const auto found=due.find(frame);
+        for (unsigned id=0;id<finished.size();++id) {
+            Check(finished[id]==(found==due.end()?0u:found->second[id]),
+                  "Overlapping actor effects retired on the wrong draw");
+            retired+=finished[id];
+            live-=finished[id];
+        }
+        if (found!=due.end()) due.erase(found);
+        for (std::size_t i=0;i<4*512*272;i+=4)
+            if (vram[i] || vram[i+1] || vram[i+2]) { ++visible; break; }
+    }
+};
+
+void VerifyMotionSequences(const std::filesystem::path& dir, const std::filesystem::path& media) {
+    std::set<std::pair<unsigned,unsigned>> commands;
+    unsigned sequences=0,exits=0,emitted=0,retired=0;
+    auto run=[&](unsigned model, unsigned command, unsigned resource, unsigned count, bool interrupt=false) {
+        ColdRoomActor actor;
+        std::string error;
+        if (!actor.Load(dir,model,1,error)) throw std::runtime_error(error);
+        Check(actor.Request(command),"Effect sequence missing from the shipping actor bank");
+        commands.emplace(model,command);
+        RunningEffects effects;
+        bool interrupted=false,changed=false,released=false;
+        while (actor.command() && effects.frame<2400) {
+            if (!actor.Advance()) throw std::runtime_error("Effect sequence: "+actor.error());
+            effects.Tick(media,&actor,changed ? 1u : resource);
+            if (command==89 && !changed && actor.command_ready() && effects.emitted>=2) {
+                // Leave the indefinite loop with EF9 still live. The first
+                // clip of ASC90 emits EF1 while that instance is on screen.
+                Check(effects.emitted==2 && effects.live==1 && actor.Request(90),"ASC89 loop handoff");
+                commands.emplace(model,90);
+                changed=true;
+            } else if (changed && !released && actor.command_ready()) {
+                Check(actor.command()==90 && effects.emitted==3 && actor.InterruptCommand(),
+                      "ASC90 did not release its actor control");
+                released=true;
+            } else if (interrupt && !interrupted && !actor.source_flag25a() &&
+                       actor.source_field5c()==1 &&
+                       (command==540 ? actor.source_field50()==4 : effects.emitted==1)) {
+                // GAME26 must pass the unlocked 8043 tail. In 540 that
+                // skips EF2. The 902 family instead plays its exit effect.
+                Check(actor.InterruptCommand(),"No unlocked ASC effect exit");
+                interrupted=true;
+            }
+        }
+        Check(!actor.command() && actor.command_ready(),"Actor sequence did not finish");
+        Check(interrupted==interrupt && (command!=89 || (changed && released)),
+              "Effect test did not take its requested exit");
+        while (effects.live && effects.frame<2500) effects.Tick(media,nullptr,0);
+        std::cout<<"Motion sequence: actor="<<model<<" command="<<command<<" exit="<<interrupted
+                 <<" keys="<<effects.emitted<<" retired="<<effects.retired<<" peak="<<effects.peak
+                 <<" frames="<<effects.frame<<'\n';
+        if (effects.emitted!=count || effects.retired!=count || !effects.due.empty() ||
+            bool(count)!=bool(effects.visible))
+            throw std::runtime_error("Wrong effect sequence for actor "+std::to_string(model)+
+                                     " command "+std::to_string(command));
+        if (command==89 || command==255)
+            Check(effects.peak==2,"The second effect did not overlap its predecessor");
+        ++sequences;
+        if (interrupted) ++exits;
+        emitted+=effects.emitted;
+        retired+=effects.retired;
+    };
+    for (unsigned actor=0;actor<5;++actor) {
+        run(actor,89,9,3);
+        for (unsigned command:{263u,264u}) run(actor,command,4,1);
+        if (actor<=1) {
+            run(actor,510,2,8);
+            run(actor,540,2,1);
+            run(actor,540,2,0,true);
+        }
+        if (actor==1 || actor==4)
+            for (unsigned command:{902u,903u,1023u,1024u})
+                for (bool interrupt:{false,true}) run(actor,command,actor==1 ? 4 : 3,2,interrupt);
+    }
+    run(5,255,3,2);
+    run(5,257,3,1);
+    run(5,258,3,1);
+    std::cout<<"Motion sequences: commands="<<commands.size()<<" sequences="<<sequences<<" exits="<<exits
+             <<" keys="<<emitted<<" retired="<<retired<<'\n';
+}
+
 void VerifyMotionEffects(const std::filesystem::path& dir, const std::filesystem::path& actors) {
     using namespace dokodemo::gameplay;
     const auto media=dir/"assets/game/post-profile";
     VerifyMotionClips(media,actors);
+    VerifyMotionSequences(dir,media);
     RoomMotionEffects renderer;
     for (const auto id:{0u,5u,6u,7u,8u,10u,11u,12u,13u,14u,~0u})
         Check(!renderer.Spawn(media,{id,{}}),"An inactive source descriptor was accepted");

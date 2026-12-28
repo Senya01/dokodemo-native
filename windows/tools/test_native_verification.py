@@ -2491,7 +2491,7 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
                 measurements(name, log.replace(before, after, 1))
 
     def test_motion_clips_include_every_key_and_both_terminals(self):
-        name = "game-motion-effects"
+        from record_native_run import motion_clip_measurements as read
         timeline = (((1062, 9), (1063, 1), (1193, 2), (1263, 4)),
                     ((1062, 9), (1063, 1), (1193, 2), (1202, 4), (1205, 4), (1263, 4)),
                     ((1062, 9), (1063, 1), (1263, 4)), ((1062, 9), (1063, 1), (1263, 4)),
@@ -2504,13 +2504,35 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
                 lines.append(f"actor={actor} asc={cmd} effect={effect} instances={n} retired={n} visible_pixel_samples=1")
         lines.append("Motion clips: entries=24 keys=25 terminal=2")
         log = "\n".join(lines)
-        result = measurements(name, log)
+        result = read(log)
         self.assertEqual((result["rendered"], result["retired"], result["terminal_keys"]), (25, 25, 2))
         for before, after in (("actor=1 asc=1202", "actor=0 asc=1202"), ("instances=2", "instances=1"),
                               ("retired=2", "retired=1"), ("terminal=2", "terminal=1"), ("effect=3", "effect=4"),
                               ("samples=1", "samples=0"), (lines[0], lines[1]), (lines[-1], ""), (log, log+"\n"+log)):
             with self.subTest(field=before), self.assertRaises(ValueError):
-                measurements(name, log.replace(before, after, 1))
+                read(log.replace(before, after, 1))
+
+    def test_motion_sequences_run_both_exits_and_retire_overlaps(self):
+        from record_native_run import motion_sequence_measurements as read
+        log = []
+        for actor, commands in enumerate(((89, 263, 264, 510, 540), (89, 263, 264, 510, 540, 902, 903, 1023, 1024),
+                                          (89, 263, 264), (89, 263, 264), (89, 263, 264, 902, 903, 1023, 1024),
+                                          (255, 257, 258))):
+            for cmd in commands:
+                for stop in range(2 if cmd >= 540 else 1):
+                    count = {89: 3, 263: 1, 264: 1, 510: 8, 540: 1-stop, 257: 1, 258: 1}.get(cmd, 2)
+                    peak = 2 if cmd in (89, 255, 510) else int(count != 0)
+                    log.append(f"Motion sequence: actor={actor} command={cmd} exit={stop} keys={count} "
+                               f"retired={count} peak={peak} frames={300 if stop else 800}")
+        log.append("Motion sequences: commands=35 sequences=40 exits=10 keys=79 retired=79")
+        output = "\n".join(log)
+        result = read(output)
+        self.assertEqual((result["sequences"], result["interrupts"], result["overlaps"]), (40, 10, 8))
+        for before, after in (("actor=0", "actor=1"), ("retired=3", "retired=2"), ("peak=2", "peak=1"),
+                              ("exit=1", "exit=0"), ("keys=0", "keys=1"), ("frames=300", "frames=800"),
+                              (log[0], log[1]), (log[-1], ""), ("keys=79", "keys=80"), ("command=510", "command=511")):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                read(output.replace(before, after, 1))
 
     def test_solar_boundaries_include_fixed_scenes_and_both_edges(self):
         name = "game-destination-seasons"

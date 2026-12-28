@@ -2283,3 +2283,9 @@ The README map groups conversation tiles by resident and combines outcomes from 
 The isolated actor test plays 24 single-motion ASC entries from six models. It checks every update from the first request to the command return. The 25 keys include the last frame of Robo's motion 202 and both consecutive keys in Kuro's motion 16. An independent draw check for each key requires visible pixels, retirement on the expected descriptor and frame, and a clear buffer on the next draw. There are also checks for pool capacity, invalid resource IDs and scene reset.
 
 The single-motion requests use an extra test bank. These results cover the timing and rendering of the individual clips. A request for an isolated motion does not show how a normal activity plays or repeats it.
+
+## Overlapping effects during ordinary actions
+
+The actor test uses the same media as the game for 40 sequences covering 35 distinct actor and command pairs. ASC89 repeats before it hands off to 90 with the last EF9 still active. The test checks the three and five repeats of ASC510, both keys in Kuro's ASC255 and both exits of 540, 902, 903, 1023 and 1024 on the applicable models. An interruption can skip the effect or play an exit clip. The check rejects an interruption that takes as long as a normal run.
+
+All 79 instances have an expected retirement draw. Eight sequences overlap two effects, including two different resources during a handoff. The sequences are requested directly on the native actor and rendered into an offscreen buffer. This test does not claim that regular play selected each command.
