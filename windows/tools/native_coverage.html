@@ -309,6 +309,8 @@ dialog #close {display:block}
 #excursion-grid[data-reentry=true] [data-path=visit] {--shade:#ce99ec}
 #excursion-mode {display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px}
 #excursion-mode input {accent-color:#ce99ec;width:18px;height:18px;margin:0}
+.excursion-controls {display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;font-size:13px}
+#excursion-picker {font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:5px 8px;margin-left:4px}
 #partners {container:partners / inline-size}
 #partner-grid {display:grid;grid-template-columns:2.4fr 1.35fr 1.55fr 1fr 1fr;gap:7px;margin:12px 0}
 #partner-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(25px,1fr));grid-auto-rows:25px}
@@ -620,8 +622,17 @@ dialog #close {display:block}
 
 <section id="excursions" aria-labelledby="excursion-heading" hidden>
   <div class="header-line"><h2 id="excursion-heading">Words for a repeat outing</h2><span id="excursion-total" class="muted"></span></div>
-  <p class="description" id="excursion-help">A number is a category on the first word menu. Each blue arrow is Back followed by Cancel. Choose a square or use the arrow keys to see the result. Later questions use the first reply.</p>
-  <label id="excursion-mode"><input type="checkbox" id="excursion-retry" aria-controls="excursion-grid">Show the second word after Back</label>
+  <p class="description" id="excursion-help">A number is a category on the first word menu. A blue arrow reopens the editor and cancels. Choose a square or use the arrow keys to see the result. Later questions use the first reply.</p>
+  <div class="excursion-controls">
+    <label id="excursion-filter">Word menu
+      <select id="excursion-picker" aria-controls="excursion-grid">
+        <option value="all">All invitations</option>
+        <option value="class">Limited categories</option>
+        <option value="open">All 18 categories</option>
+      </select>
+    </label>
+    <label id="excursion-mode"><input type="checkbox" id="excursion-retry" aria-controls="excursion-grid">Show the replacement word</label>
+  </div>
   <div id="excursion-grid"></div>
   <div id="excursion-info">
     <div role="status"><strong id="excursion-title"></strong><p id="excursion-description"></p></div>
@@ -1516,76 +1527,89 @@ dialog #close {display:block}
   function outingLessons() {
     const actors=Object.entries(v.outing_lessons||{});
     if(!fresh || !actors.length) return;
-    let active, words=0, cancellations=0;
-    const mode=$("#excursion-retry"), refresh=[];
-    const paired=actors.every(([,menus])=>Object.values(menus).every(menu=>menu.retries===menu.rows.length-1));
-    $("#excursion-mode").hidden=!paired;
+    const mode=$("#excursion-retry"), picker=$("#excursion-picker");
+    const cases=actors.flatMap(([,menus])=>Object.values(menus));
+    $("#excursion-filter").hidden=!cases.some(m=>!m.mask) || !cases.some(m=>m.mask);
+    $("#excursion-mode").hidden=!cases.every(m=>m.retries===m.rows.length-1);
+    picker.value="all";
     mode.checked=false;
+    const draw=()=>{
+      let active, words=0, cancellations=0;
+      const refresh=[];
+      $("#excursion-grid").replaceChildren();
+      for(const [actor,menus] of actors) {
+        const cases=Object.entries(menus).filter(([,m])=>
+          picker.value==="all" || (picker.value==="class"?!!m.mask:!m.mask));
+        if(!cases.length) continue;
+        addGroup(actor,cases);
+      }
+      const update=()=>{
+        $("#excursion-grid").dataset.reentry=mode.checked;
+        $("#excursion-total").textContent=(words+cancellations)+" choices · "+words+
+          (mode.checked?" replacements · ":" visits · ")+cancellations+" cancellations";
+        refresh.forEach(repaint=>repaint());
+      };
+      mode.onchange=update;
+      update();
+      function addGroup(actor,cases) {
+        const choices=cases.flatMap(([id,{scene,rows}])=>rows.map(([label,kind,detail,answers],i)=>
+          ({id,scene,label,kind,detail,answers,number:i+1})));
+        const group=el("div",undefined,"questions-group");
+        const heading=el("h3",actor);
+        heading.append(el("span",choices.length+" choices","count"));
+        const caption=el("p","","caption");
+        const field=el("div",undefined,"questions-field");
+        field.tabIndex=0;
+        field.setAttribute("role","slider");
+        field.setAttribute("aria-label",actor+" outing choices");
+        field.setAttribute("aria-valuemin","1");
+        field.setAttribute("aria-valuemax",choices.length);
+        field.setAttribute("aria-describedby","excursion-help");
+        group.append(heading,el("p",cases.length+" menus"),field,caption);
+        $("#excursion-grid").append(group);
+        choices.forEach((choice,i)=>{
+          const {id,number,kind,label}=choice;
+          const node=el("span",kind?number:"↩");
+          node.dataset.index=i;
+          node.dataset.path=kind?"visit":"back";
+          choice.summary=actor+" · Invitation "+id+" · Row "+number+" · "+label;
+          node.title=choice.summary;
+          if(kind) words++; else cancellations++;
+          field.append(node);
+          choice.node=node;
+        });
+        const choose=(index,mark=true)=>{
+          const {id,scene,label,node,kind,detail,answers}=choices[index];
+          caption.textContent="#"+id+" · "+label;
+          field.setAttribute("aria-valuenow",index+1);
+          field.setAttribute("aria-valuetext",node.title);
+          if(!mark) return;
+          if(active) active.classList.remove("chosen");
+          active=node;
+          active.classList.add("chosen");
+          $("#excursion-title").textContent=node.title;
+          $("#excursion-description").textContent=!kind?
+            "The editor opened again. Cancel left slot 177 free in the restored dictionary.":
+            mode.checked?
+            (answers+1)+" answers. The second word replaced the draft. After visiting scene "+scene+
+            " the resident came home with a single new entry in slot 177 (class "+kind+", subtype "+detail+").":
+            answers+" answers. The resident visited scene "+scene+" and came home. Word 177 kept class "+kind+
+            " and subtype "+detail+" after restoring the dictionary.";
+          $("#excursion-test").href="#"+testId("game-"+actor.toLowerCase()+"-familiar-trips");
+        };
+        linkGrid(field,choices,choose);
+        choose(0,!active);
+        refresh.push(()=>{
+          for(const entry of choices)
+            entry.node.title=entry.summary+(mode.checked && entry.kind?" · After Back":"");
+          choose(Number(field.getAttribute("aria-valuenow"))-1,active.parentElement===field);
+        });
+      }
+    };
     $("#excursions").hidden=$("#excursions-link").hidden=false;
     $("#excursion-code").href=source+"tools/room_familiar_trip_test.inc";
-    for(const [actor,menus] of actors) {
-      const cases=Object.entries(menus);
-      const choices=cases.flatMap(([id,{scene,rows}])=>rows.map(([label,kind,detail,answers],i)=>
-        ({id,scene,label,kind,detail,answers,number:i+1})));
-      const group=el("div",undefined,"questions-group");
-      const heading=el("h3",actor);
-      heading.append(el("span",choices.length+" choices","count"));
-      const caption=el("p","","caption");
-      const field=el("div",undefined,"questions-field");
-      field.tabIndex=0;
-      field.setAttribute("role","slider");
-      field.setAttribute("aria-label",actor+" outing choices");
-      field.setAttribute("aria-valuemin","1");
-      field.setAttribute("aria-valuemax",choices.length);
-      field.setAttribute("aria-describedby","excursion-help");
-      group.append(heading,el("p",cases.length+" menus"),field,caption);
-      $("#excursion-grid").append(group);
-      choices.forEach((choice,i)=>{
-        const {id,number,kind,label}=choice;
-        const node=el("span",kind?number:"↩");
-        node.dataset.index=i;
-        node.dataset.path=kind?"visit":"back";
-        choice.summary=actor+" · Invitation "+id+" · Row "+number+" · "+label;
-        node.title=choice.summary;
-        if(kind) words++; else cancellations++;
-        field.append(node);
-        choice.node=node;
-      });
-      const choose=(index,mark=true)=>{
-        const {id,scene,label,node,kind,detail,answers}=choices[index];
-        caption.textContent="#"+id+" · "+label;
-        field.setAttribute("aria-valuenow",index+1);
-        field.setAttribute("aria-valuetext",node.title);
-        if(!mark) return;
-        if(active) active.classList.remove("chosen");
-        active=node;
-        active.classList.add("chosen");
-        $("#excursion-title").textContent=node.title;
-        $("#excursion-description").textContent=!kind?
-          "The editor opened again. Cancel left slot 177 free in the restored dictionary.":
-          mode.checked?
-          (answers+1)+" answers. The second word replaced the draft. After visiting scene "+scene+
-          " the resident came home with a single new entry in slot 177 (class "+kind+", subtype "+detail+").":
-          answers+" answers. The resident visited scene "+scene+" and came home. Word 177 kept class "+kind+
-          " and subtype "+detail+" after restoring the dictionary.";
-        $("#excursion-test").href="#"+testId("game-"+actor.toLowerCase()+"-familiar-trips");
-      };
-      linkGrid(field,choices,choose);
-      choose(0,!active);
-      refresh.push(()=>{
-        for(const entry of choices)
-          entry.node.title=entry.summary+(mode.checked && entry.kind?" · After Back":"");
-        choose(Number(field.getAttribute("aria-valuenow"))-1,active.parentElement===field);
-      });
-    }
-    const update=()=>{
-      $("#excursion-grid").dataset.reentry=mode.checked;
-      $("#excursion-total").textContent=(words+cancellations)+" choices · "+words+
-        (mode.checked?" replacements · ":" visits · ")+cancellations+" cancellations";
-      refresh.forEach(repaint=>repaint());
-    };
-    mode.onchange=update;
-    update();
+    picker.onchange=draw;
+    draw();
   }
   outingLessons();
 

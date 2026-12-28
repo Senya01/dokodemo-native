@@ -528,7 +528,7 @@ def map_svg(data: dict) -> str:
             total = sum(map(len, excursions.values()))
             top = section(bottom+18, f"Outing words    {total} menus · {paths:,} paths", palette.values())
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 8, "excursion")
-            caption = ("Each pair visits the same place with a first word or its replacement. Blue ends each menu with Back and Cancel."
+            caption = ("Green and purple pair a visit with its replacement word. Blue closes the editor without keeping a draft."
                        if replaced else "Each square shows an invitation choice. Blue ends each menu with Back and Cancel.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
