@@ -2595,3 +2595,7 @@ Robo asks about a birthday from the local card interview. Run both answers with 
 ## What Robo learns about school and work
 
 Use two sets of answers to the group one questions. Each runs the full catalog of 20 selections. Then ask about school, work, adulthood and a meal. Repeat the ordinary questions with no catalog answers just before and on the 21st birthday. Check the two alternatives at each of four age prompts, 20 direct conversations and four replacement topics.
+
+## Toro chooses words for the player and a friend
+
+Visit five topics on each player profile. Teach a friend of the same gender for one question and play 100 intervening draws before a follow-up about a person. Check the conditional instruction and its actual successor on each path, including the cases where the selected wording is assembled later.

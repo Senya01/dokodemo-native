@@ -858,6 +858,7 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
 #include "room_trait_repeat_test.inc"
 #include "room_show_question_test.inc"
 #include "room_prompt_test.inc"
+#include "room_player_forms_test.inc"
 #include "room_editor_question_test.inc"
 #include "room_talk_revisit_test.inc"
 
@@ -1402,6 +1403,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckRoboBirthdays(dir,profile,initialize,font,seen);
             CheckRoboClasses(dir,profile,initialize,font,seen);
         }
+        player_forms::Verify(profile,initialize,font,species,seen);
         CheckSingleUse(base,base_actor,font,species,seen);
         CheckSecondWord(base,base_actor,font,species,seen);
         CheckWordAfterTraits(base,base_actor,font,species,seen);
