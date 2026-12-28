@@ -3111,3 +3111,7 @@ Require eight ordered reminders per actor between topics two and three in the in
 ## Following a remembered answer
 
 Choose an actor, the relationship answer on the card and the next action. The Reminders grid shows whether the local guest card cleared or retained one request after the other report played. Keyboard selection links each outcome to its guest test. The grid appears only when all five actors have complete records from the current revision.
+
+## The reminder pairs in the README
+
+Each actor now has four pairs of local relationship decisions in the code map. Each pair starts after the player has heard the other report. Dismissing the reminder clears both questions, while asking again retains one. These forty cases have their own legend and never add to the count of distinct script outcomes.
