@@ -2,7 +2,7 @@
 // with real lessons, then enter through the ordinary rank selector. The
 // addresses below identify the five resident versions of the same helper.
 std::vector<unsigned> PromptReturns(const gameplay::RoomScriptVisits& trace,
-                                    unsigned actor,unsigned known) {
+                                    unsigned actor,unsigned known,bool missing=true) {
     using Outcome=gameplay::RoomScriptVisits::Outcome;
     constexpr unsigned status[]{0x9408,0x9453,0x9450,0x93f2,0x937b};
     const auto& code=trace.program;
@@ -24,7 +24,7 @@ std::vector<unsigned> PromptReturns(const gameplay::RoomScriptVisits& trace,
               "Wrong outcome for the known or missing word");
         sites.push_back(branch.site);
     }
-    Check(sites.size()==known+1,"Wrong number of word-status calls");
+    Check(sites.size()==known+unsigned(missing),"Wrong number of word-status calls");
     return sites;
 }
 
@@ -221,4 +221,53 @@ void CheckLaterPerson(const gameplay::RoomTalkState& base,const gameplay::ColdRo
               "The answer changed during the exclusion interval");
         CheckUnfinishedWord(*state,font,0,PlaceRank(state->talk,topic),0,seen,reply+1);
     }
+}
+
+// With only a city the city-only story is ready, but all three
+// comparisons must still request a country. Classify the place by
+// answering Kaeru, without applying a dictionary mask from the test.
+void CheckCityOnly(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                   const recovered::PackageView& font,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+    capacity_test::Lesson(state->talk,state->body,font,0,163,false,7);
+    RepeatForTraits(state->talk,state->body,font,4,1,1,TraitPolicy::roles,"Prompt traits");
+    Check(state->talk.vocabulary().FieldInt(163,8)==32,"The place was already classified");
+    auto city=std::make_unique<ReturnedVisit>();
+    {
+        constexpr unsigned classify=0x1445c;
+        const auto trace=talk_sweep::Track(state->talk,true);
+        Counts result;
+        Paths path{Draws::zero,false,false};
+        TopicProbe visit;
+        RunPath(state->talk,state->body,font,4,state->talk.fallback_list().CandidateCount(),
+                PlaceRank(state->talk,classify),classify,path,{0},result,nullptr,city.get(),&visit);
+        Check(result.direct==1 && result.accepted==1 && visit.messages.count(0x145b7) &&
+              city->talk.vocabulary().FieldInt(163,8)==96,"The city answer was lost");
+        RecordProgram(seen,*trace);
+    }
+    const auto& words=city->talk.vocabulary();
+    Check(words.MatchesPredicate(163,0x40c4) && words.CountMatches(0x40c4)==1,
+          "The city-only story needs one place");
+    for(unsigned rank:{530u,531u,535u}) {
+        auto pool=base.fallback_list();
+        const auto selected=pool.Consume(rank);
+        CheckUnfinishedWord(*city,font,4,PlaceRank(city->talk,selected),1,seen);
+    }
+    constexpr unsigned topic=0x16b9e;
+    auto talk=city->talk;
+    const auto trace=talk_sweep::Track(talk,true);
+    auto after=std::make_unique<ReturnedVisit>();
+    TopicProbe visit;
+    Counts result;
+    Paths path{Draws::zero,false,false};
+    RunPath(std::move(talk),city->body,font,4,city->talk.fallback_list().CandidateCount(),
+            PlaceRank(city->talk,topic),topic,path,{},result,nullptr,after.get(),&visit);
+    Check(result.direct==1 && !result.accepted && visit.messages.count(0x16c18) &&
+          visit.messages.count(0x16cb8) && after->talk.learned_word_serial()==1 &&
+          after->talk.vocabulary().FieldInt(163,4)==words.FieldInt(163,4)+1,
+          "The city-only story did not use the single classified place");
+    Check(PromptReturns(*trace,4,1,false)==std::vector<unsigned>{0x16c0b},
+          "Wrong city-only branch");
+    RecordProgram(seen,*trace);
+    std::cout<<"City story actor 4 learned 1 row 163 uses 1 returned 1\n";
 }

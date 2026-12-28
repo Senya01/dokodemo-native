@@ -2503,3 +2503,7 @@ The profile's row 600 changes the direction of Toro's verb question and the name
 ## The second visit to Toro's question about a person
 
 Toro's first visit to rank 970 stores an answer in two independent flags at bit 86. For each of the two answers the ordinary selector consumes 100 intervening draws. On the next eligible visit it offers the name editor if there is no suitable word. A refusal and a cancelled edit must both return without adding a name. The test looks up the current rank on a copy of the pool, then checks the selector consumed it on the live conversation.
+
+## One classified city in Kaeru's notebook
+
+One free place lesson and its trait answers start with an unclassified place. Kaeru asks about the place and the city answer changes its detail from 32 to 96. A new city-only story consumes the row and returns directly. Three different city and country comparisons now make it past the city lookup and need the missing second word. The six refusal and cancellation paths are separate visits from this state.
