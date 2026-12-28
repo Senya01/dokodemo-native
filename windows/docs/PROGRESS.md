@@ -2855,3 +2855,7 @@ A local introduction and a received card can have the same name. Only the receiv
 ## The five states of a friend card
 
 Require six answers after receiving or reloading a card and nine answers without a qualifying card. The local name alone, a blank notebook and a removed card each account for three fallback replies.
+
+## The first lessons after a companion leaves
+
+Every companion can arrive with a letter from any of the five, including a previous companion of the same species. Five controls start without a letter. The one-time memo appears during lesson one with a sender and lesson two without one. The greeting, gift and first diary check finish before the lesson trace starts.

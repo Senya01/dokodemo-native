@@ -27,11 +27,12 @@ gameplay::AcceptedProfile Profile(unsigned actor,std::string_view name,std::stri
     return gameplay::AdoptProfile(actor,nick,user,1,1990,1,1,1,phone,{0,0,0,12,day,11,2026});
 }
 
-void Run(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor,bool letter) {
+void Run(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor,bool letter,
+         unsigned previous_actor,std::shared_ptr<const gameplay::RoomScriptVisits>* trace=nullptr) {
     const auto& sites=scripts[actor];
     // The old Toro is actor 0 for the ROBO run. With no GAME75, the
     // zero-initialized actor cell and the absent nickname must still mean NIL.
-    const auto old=Profile((actor+4)%5,"Sora","Aki",5);
+    const auto old=Profile(previous_actor,"Sora","Aki",5);
     const auto current=Profile(actor,"Moko","Nana",19);
     gameplay::RetailSaveProfile save;
     {
@@ -99,6 +100,9 @@ void Run(const std::filesystem::path& dir,const recovered::PackageView& font,uns
     unsigned name_lines=0;
     for(unsigned stage=0;stage<=written.size();++stage) {
         const bool memo=stage==memo_lesson;
+        // Start after the real greeting returned. Only the three complete
+        // lesson calls below contribute to the lesson command map.
+        if(stage==1 && trace) *trace=talk_sweep::Track(talk,true);
         if(stage) Check(talk.BeginTeaching(),"Lesson did not acquire the room after greeting");
         unsigned buttons=0,editors=0,plain=0,named=0,gifts=0,modals=0,active_names=0;
         unsigned last=stage?talk.message_pc():0;
@@ -194,7 +198,8 @@ void Run(const std::filesystem::path& dir,const recovered::PackageView& font,uns
               name_lines==(letter?3u:0u),
               "Wrong memo branch, name, questions or one-time flag");
     }
-    std::cout<<"sender-greeting actor="<<actor<<" sender="<<(prior?int(prior->actor):-1)
+    std::cout<<(trace?"sender-lessons actor=":"sender-greeting actor=")
+             <<actor<<" sender="<<(prior?int(prior->actor):-1)
              <<" greeting_answers="<<introduction.size()<<" gifts=1 diaries=1 lessons=3 memo_lesson="<<memo_lesson
              <<" memo_answers=2 name_lines="<<name_lines<<" repeats=0 flags="<<talk.progress_flags()<<'\n';
 }
@@ -204,7 +209,7 @@ void CheckSenderGreeting(const std::filesystem::path& dir,const recovered::Packa
     Check(actor<std::size(sender_greeting::scripts),"Invalid sender greeting actor");
     for(bool letter:{false,true}) {
         try {
-            sender_greeting::Run(dir,font,actor,letter);
+            sender_greeting::Run(dir,font,actor,letter,(actor+4)%5);
         } catch(const std::exception& e) {
             throw std::runtime_error("Sender greeting actor "+std::to_string(actor)+" letter "+
                                      std::to_string(letter)+": "+e.what());

@@ -4801,6 +4801,14 @@ void CheckReadingRoutes(gameplay::RoomTalkState& talk, const gameplay::ColdRoomA
     std::cout<<"Actor "<<species<<" reading paths "<<completed<<" from learned row 163\n";
 }
 
+std::shared_ptr<const gameplay::RoomScriptVisits> TraceSenderLessons(
+        const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor,int sender) {
+    Check(actor<5 && sender>=-1 && sender<5,"Unknown companion for the sender history");
+    std::shared_ptr<const gameplay::RoomScriptVisits> trace;
+    sender_greeting::Run(dir,font,actor,sender>=0,sender>=0?unsigned(sender):(actor+4)%5,&trace);
+    return trace;
+}
+
 void CheckFallbackRoster(const std::filesystem::path&, const recovered::PackageView&, unsigned,
                          std::string_view mode="first");
 void CheckFriendsIntroduction(const std::filesystem::path&, const recovered::PackageView&);

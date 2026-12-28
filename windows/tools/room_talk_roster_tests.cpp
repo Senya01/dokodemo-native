@@ -32,6 +32,8 @@ using namespace dokodemo;
 void PrepareDisclosedCard(const std::filesystem::path&,const recovered::PackageView&,unsigned,
                           gameplay::RoomTalkState&,gameplay::ColdRoomActor&,gameplay::RoomInventory&,bool close_friend=false);
 void CheckInuAddress(const gameplay::RoomTalkState&,std::string_view);
+std::shared_ptr<const gameplay::RoomScriptVisits> TraceSenderLessons(
+        const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor,int sender);
 void CheckCompanionExchange(const std::filesystem::path&, const recovered::PackageView&,
                             unsigned, gameplay::RoomTalkState&, gameplay::ColdRoomActor&);
 void CheckTravelReading(gameplay::RoomTalkState&,gameplay::ColdRoomActor&,
@@ -1407,6 +1409,13 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckSleepResponses(base,base_actor,font,species);
     });
     if(mode=="categories") return verify(Route::lessons,[&]{
+        // Exercise the first three lessons with no letter and after a letter
+        // from each previous companion, including a return of the same species.
+        for(int sender=-1;sender<5;++sender) {
+            const auto trace=TraceSenderLessons(dir,font,species,sender);
+            Check(trace && !trace->program.empty(),"Missing the three lessons after re-adoption");
+            RecordProgram(seen,*trace);
+        }
         CheckLessonChoices(base,base_actor,font,species);
         CheckRepeatedTrait(base,base_actor,font,species);
         if(species==1) {
