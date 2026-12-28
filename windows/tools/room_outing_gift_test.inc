@@ -22,7 +22,53 @@ void PrepareOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageVie
 }
 
 
-enum class GiftSetup { usual, full, repeat_place, last_slot };
+// The return script reads this same slot again after the inventory closes.
+void DiscardNewSouvenir(gameplay::RoomInventory& bag,int slot) {
+    auto wait=[&](auto ready) {
+        for(int i=0;i<180 && !ready();++i) bag.Step(0);
+        Check(ready(),"The gift menu did not reach the requested state");
+    };
+    auto key=[&](unsigned button) { bag.Step(button); bag.Step(0); };
+    constexpr unsigned circle=0x2000,down=0x40,right=0x20,cross=0x4000;
+    bag.Open(slot,0);
+    wait([&]{return bag.list_ready();});
+    Check(bag.selected_item() && bag.selected_item()->slot==slot && bag.action_count()==5 &&
+          bag.count()==gameplay::RoomInventory::slot_count,"Wrong souvenir in the home bag");
+    const auto gift=*bag.selected_item();
+    key(circle);
+    wait([&]{return bag.actions_ready();});
+    for(int i=0;i<3;++i) key(down);
+    Check(bag.action_cursor()==3,"Missing discard action at home");
+    key(circle);
+    wait([&]{return bag.active_discard_choice()==0;});
+    key(right);
+    Check(bag.active_discard_choice()==1,"Cannot decline the discard question");
+    key(circle);
+    wait([&]{return bag.actions_ready();});
+    Check(!bag.requested_action() && bag.action_cursor()==3 && bag.selected_item() &&
+          bag.selected_item()->slot==slot && bag.selected_item()->fields==gift.fields,
+          "Declining discard changed the delivered item");
+    key(circle);
+    wait([&]{return bag.active_discard_choice()==0;});
+    key(circle);
+    wait([&]{return bag.requested_action()==16;});
+    const auto* pending=bag.action_item();
+    Check(pending && pending->slot==slot && pending->id==gift.id && pending->fields==gift.fields &&
+          pending->name==gift.name && pending->description==gift.description && !bag.PlacementWord(slot,6),
+          "Wrong pending discard or item removed before confirmation");
+    gameplay::RoomSceneModels models;
+    gameplay::RoomCalendarItems calendar;
+    std::string error;
+    if(!models.StoreGift(calendar,bag,slot,error)) throw std::runtime_error(error);
+    bag.CompleteAction();
+    Check(bag.list_ready() && !bag.requested_action() && !bag.slot_item(slot) &&
+          bag.count()==gameplay::RoomInventory::slot_count-1,"Discard did not free the last slot");
+    key(cross);
+    Check(bag.closed(),"Gift menu remained open after discard");
+    std::cout<<"Souvenir discard slot "<<slot<<" item "<<gift.id<<" declined 1 action 16 kept "<<bag.count()<<std::endl;
+}
+
+enum class GiftSetup { usual, full, repeat_place, last_slot, discard };
 
 struct OutingGiftCase {
     unsigned draw,answer;
@@ -39,6 +85,7 @@ constexpr OutingGiftCase outing_gift_cases[]{
     {70,1,true,false,GiftSetup::full},
     {0,2,true,false,GiftSetup::repeat_place},
     {70,1,true,false,GiftSetup::last_slot},
+    {70,2,true,false,GiftSetup::discard},
 };
 
 void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView& font,
@@ -55,7 +102,8 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
     const bool full=route.setup==GiftSetup::full;
     const bool last_slot=route.setup==GiftSetup::last_slot;
     const bool repeat_place=route.setup==GiftSetup::repeat_place;
-    const int occupied=full ? capacity : last_slot ? capacity-1 : 1;
+    const bool discard=route.setup==GiftSetup::discard;
+    const int occupied=full ? capacity : (last_slot || discard) ? capacity-1 : 1;
     std::vector<gameplay::RoomInventoryItem> originals;
     for(int i=0;i<occupied;++i) {
         if(i) inventory->StoreOutingGift(i,18,0,0x0260101,"Existing","Kept");
@@ -148,7 +196,14 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         if(auto slot=talk.inventory_requested()) {
             Check(!full && *slot==occupied && inventory_visits==0,"Opened the wrong received gift");
             ++inventory_visits;
-            talk.FinishInventory(false);
+            const auto* received=inventory->slot_item(*slot);
+            Check(received && received->id==int(expected.first_eligible.at(route.answer-1)) &&
+                  !received->name.empty() && !received->description.empty(),"Wrong received souvenir");
+            if(discard) {
+                Check(!talk.contact_location().scene,"Discard must run after the return home");
+                DiscardNewSouvenir(*inventory,*slot);
+            }
+            talk.FinishInventory(!inventory->slot_item(*slot));
         }
     }
     const auto count=[&](unsigned site) { return std::count(seen.begin(),seen.end(),site); };
@@ -174,9 +229,14 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
     };
     Check(count(refused[actor])==int(full),"Unexpected pre-visit capacity message");
     for(unsigned line:warnings[actor]) Check(count(line)==int(last_slot),"Incorrect last-slot warning");
-    if(last_slot) {
-        // The four lines belong to the gift owner. Its return still runs the common farewell.
-        constexpr unsigned goodbye[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
+    constexpr unsigned removed[]{0x11eca,0x128d9,0x124bc,0x12efc,0x12a20};
+    // The common farewell still runs after the gift owner returns.
+    constexpr unsigned goodbye[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
+    Check(count(removed[actor])==int(discard),"Wrong reply after closing the bag");
+    if(discard) {
+        Check(!item && answers==2 && seen.size()>=2 && seen.back()==goodbye[actor] &&
+              seen[seen.size()-2]==removed[actor],"Missing discard reaction or farewell");
+    } else if(last_slot) {
         Check(answers==3 && seen.size()>=5 && seen.back()==goodbye[actor] &&
               std::equal(seen.end()-5,seen.end()-1,warnings[actor]),"Missing warning or farewell");
     }
@@ -184,7 +244,8 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         std::cout<<"Gift capacity actor "<<actor<<" retained "<<originals.size()
                  <<" received "<<(inventory_visits?occupied:-1)<<" home "<<scenes
                  <<" refused "<<count(refused[actor])<<" warning "<<count(warnings[actor][3])<<std::endl;
-    std::cout<<(repeat_place?"Repeated place gift draw ":last_slot?"Last slot gift draw ":"Gift draw ")
+    std::cout<<(discard?"Discard gift draw ":repeat_place?"Repeated place gift draw ":
+                last_slot?"Last slot gift draw ":"Gift draw ")
              <<route.draw<<" answer "<<route.answer<<" editors "<<editors
              <<" choices "<<answers<<" linked "<<count(0x12129)<<" returns "<<returns<<" item "
              <<(item?item->id:-1)<<" services "<<talk_sweep::DispatchIds(visits->services)<<std::endl;
@@ -201,8 +262,8 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
     if(actor) {
         const auto delta=route.answer-1;
         Check(scenes==1 && gift_choices==1 && inventory_visits==1 &&
-              item && item->id==int(expected.first_eligible.at(delta)) && !item->name.empty() &&
-              !item->description.empty() && count(expected.home)==1 &&
+              (discard || (item && item->id==int(expected.first_eligible.at(delta)))) &&
+              count(expected.home)==1 &&
               selections==std::vector<unsigned>{1,0,1,0,1,0} &&
               commands==std::vector<unsigned>{212+expected.scene,232+expected.scene,39,41,255,256,
                                              257+delta,259+delta,253+delta} &&
@@ -219,11 +280,11 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         Check(count(msg)==1,"Missing a change of speaker or balloon layout");
     const unsigned delta=route.answer-1;
     Check(scenes==1 && inventory_visits==1 && gift_choices==1 && count(0x11e85)==1 &&
-          count(0x11ea3)==1 && talk.contact_location().scene==0 &&
+          count(0x11ea3)==int(!discard) && talk.contact_location().scene==0 &&
           selections==std::vector<unsigned>{1,0,1,0,1,0} &&
           std::count(host.begin(),host.end(),87)==1 &&
           commands==std::vector<unsigned>{224,244,39,41,255,256,257+delta,259+delta,253+delta} &&
-          item && item->id==(delta?117:112) && !item->name.empty() && !item->description.empty(),
+          (discard || (item && item->id==(delta?117:112))),
           "Incorrect gift, actor commands or transfer");
 }
 
@@ -239,7 +300,8 @@ void CheckNamedDelivery(const std::filesystem::path& dir,const recovered::Packag
     delivery_program::ObservedProgram delivered;
     constexpr OutingGiftCase routes[]{
         {0,1},{0,2},{35,1},{35,2},{70,1},{70,2},
-        {70,1,true,false,GiftSetup::full},{70,1,true,false,GiftSetup::last_slot}
+        {70,1,true,false,GiftSetup::full},{70,1,true,false,GiftSetup::last_slot},
+        {70,2,true,false,GiftSetup::discard}
     };
     for(const auto route:routes) {
         gameplay::RoomTalkState talk;

@@ -2,6 +2,8 @@
 #include "room_talk_sweep.h"
 #include "gameplay/room_talk_state.h"
 #include "gameplay/room_inventory.h"
+#include "gameplay/room_calendar_items.h"
+#include "gameplay/room_scene_models.h"
 #include "gameplay/boot_to_display.h"
 #include "gameplay/cold_room_actor.h"
 #include "script_vm.h"

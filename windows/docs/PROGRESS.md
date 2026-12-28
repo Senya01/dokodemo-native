@@ -2903,3 +2903,7 @@ The reader checks the companion, previous count, slot, refusal, warning, service
 ## Temporary installations during souvenir tests
 
 Four private installations suffice for a branch that used to keep up to sixteen. The test removes the cold viewer before placement, releases each trip on return and rechecks the input save between branches. An interrupted trip also releases its files.
+
+## Discarding a souvenir on arrival
+
+Choose the second gift with only the final slot open. Decline the discard question once, return to that action and confirm it. Event 16 frees the same slot. The script sees the missing item, uses the companion's discard line and closes the conversation. The other 169 items keep their original data.
