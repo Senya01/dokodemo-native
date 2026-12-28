@@ -3123,3 +3123,7 @@ Start on the roof with an opening gift and no words for the two souvenir groups.
 ## Counting gift lessons and deliveries
 
 The Toro gift test now has 23 script contacts. Six handle the lessons and four later contacts deliver the resulting items. Check each editor, restored word count, answer, intervening prompt and service list in order. The original cases, including cancelling without teaching either word, remain separate. The two cold inventory visits still come from the independent session test. Historical runs keep their original counts.
+
+## Alternatives after a card exchange
+
+Use the completed interview as the starting point for each previous-partner topic. For every interactive prompt, remember its script position and menu size. Advance the last choice with an untried answer and replay its prefix, checking each cursor, acknowledgement, exclusion and return. The five lists contain 182 topics. With the disclosed local card and fixed random stream they give 301 completed paths, including 119 alternatives to always accepting the first option. Other card histories and random streams can lead elsewhere.

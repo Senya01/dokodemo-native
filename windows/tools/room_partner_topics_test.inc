@@ -64,8 +64,34 @@ void Complete(RoomActivityEvent& events,const RoomTalkState& talk,unsigned actor
           "Partner cleanup ended at a frontier");
 }
 
+// Walk only choices that appeared on the current partner's card.
+// A later question can disappear or change length after a different answer.
+struct PartnerAnswers {
+    struct Choice { unsigned resume, count, pick; };
+    std::vector<Choice> path;
+    unsigned depth=0;
+
+    unsigned Next(unsigned resume,unsigned count) {
+        if(depth==path.size()) path.push_back({resume,count,0});
+        const auto choice=path.at(depth++);
+        Check(choice.resume==resume && choice.count==count && choice.pick<count,"Partner question changed on replay");
+        return choice.pick;
+    }
+
+    bool Advance() {
+        Check(depth==path.size(),"A partner question disappeared on replay");
+        depth=0;
+        while(!path.empty()) {
+            auto& tail=path.back();
+            if(++tail.pick<tail.count) return true;
+            path.pop_back();
+        }
+        return false;
+    }
+};
+
 unsigned Draw(RoomTalkState& talk,const Side& who,RoomActivityEvent& events,recovered::RngNativeOwner& rng,
-              unsigned rank,unsigned previous=0,bool refuse=false) {
+              unsigned rank,unsigned previous=0,bool refuse=false,PartnerAnswers* answers=nullptr) {
     const auto script=scripts[who.actor];
     const unsigned count=script.count-unsigned(previous!=0);
     Check(talk.fallback_list().PartnerCandidateCount()==count,"Wrong partner candidate count");
@@ -79,6 +105,8 @@ unsigned Draw(RoomTalkState& talk,const Side& who,RoomActivityEvent& events,reco
     if(refuse && !who.actor) regular.emplace(events);
     const auto selection=Select(events,talk,who.actor,who.minute,rng);
     bool drew=false,visible=false,named=false;
+    unsigned reply=0;
+    bool scrolling=false,held=false;
     for(unsigned i=0;i<16000 && !talk.finished();++i) {
         if(auto bound=talk.random_requested()) {
             Check(*bound>0 && (drew || *bound==count),"Partner procedure lost the first draw");
@@ -89,18 +117,28 @@ unsigned Draw(RoomTalkState& talk,const Side& who,RoomActivityEvent& events,reco
                 drew=true;
             }
         }
-        const bool confirm=talk.answer_interactive();
-        if(confirm) {
+        unsigned buttons=0;
+        if(talk.answer_interactive()) {
             const auto& options=talk.answer_options();
-            Check(talk.answer_cursor()==0 && !options.empty(),"Unexpected initial partner cursor");
-            for(const auto& option:options) Check(!option.empty(),"Missing partner choice");
+            if(!scrolling) {
+                Check(talk.answer_cursor()==0 && !options.empty(),"Unexpected initial partner cursor");
+                for(const auto& option:options) Check(!option.empty(),"Missing partner choice");
+                reply=answers ? answers->Next(talk_sweep::Observe(talk).resume,unsigned(options.size())) : 0;
+                scrolling=true;
+            }
+            Check(talk.answer_cursor()<=reply,"Skipped the selected partner reply");
+            if(!held) buttons=talk.answer_cursor()==reply?0x2000:0x40;
         }
-        talk.Step(confirm?0x2000:0,true,true,&who.font,false,{},&rng);
+        held=buttons!=0;
+        talk.Step(buttons,true,true,&who.font,false,{},&rng);
         if(!talk.error().empty()) throw std::runtime_error(talk.error());
         if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Missing partner procedure "+std::to_string(*pc));
         Check(!talk.meeting_request() && !talk.gift_requested() && !talk.inventory_requested() &&
               !talk.word_entry_requested() && !talk.choosing_visitor(),"Unexpected modal in partner body");
-        if(confirm) Check(talk.answer_closing() && talk.last_answer()==1,"Wrong partner answer");
+        if(buttons==0x2000) {
+            Check(talk.answer_closing() && talk.last_answer()==int(reply+1),"Wrong partner answer");
+            scrolling=false;
+        }
         if(talk.visible() && talk.message_indirect_topic()==target && !talk.text().empty()) {
             visible=true;
             for(const auto& word:talk.message_word_operands()) {
@@ -111,7 +149,7 @@ unsigned Draw(RoomTalkState& talk,const Side& who,RoomActivityEvent& events,reco
             }
         }
     }
-    Check(drew && talk.finished() && talk.fallback_list().PartnerCandidateCount()+1==count,
+    Check(!scrolling && drew && talk.finished() && talk.fallback_list().PartnerCandidateCount()+1==count,
           "Missing partner return or exclusion");
     History(talk,previous?previous:target,previous?target:0);
     if(refuse) {
@@ -304,7 +342,7 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
     Check(host->talk.vocabulary().HasField(601,25),"Missing disclosed test phone");
     std::map<unsigned,unsigned> visited;
     ObservedProgram seen;
-    const auto run=[&](unsigned rank,bool refuse) {
+    const auto run=[&](unsigned rank,bool refuse,PartnerAnswers* answers=nullptr) {
         try {
             // Each rank starts at the same actual post-interview state.
             auto copy=std::make_unique<RoomTalkState>(host->talk);
@@ -312,10 +350,17 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
             recovered::RngNativeOwner rng;
             rng.ApplyInitializerTimeT32(168,actor+1,"Partner conversation");
             const auto trace=talk_sweep::Track(*copy,true);
-            const auto body=Draw(*copy,*host,events,rng,rank,0,refuse);
+            const bool first=answers && answers->path.empty();
+            const auto body=Draw(*copy,*host,events,rng,rank,0,refuse,answers);
             if(!refuse) {
-                Check(visited.emplace(body,rank).second,"Duplicate partner body");
+                const auto [it,inserted]=visited.emplace(body,rank);
+                Check(it->second==rank && inserted==first,
+                      "Partner selection changed on replay");
                 RecordProgram(seen,*trace);
+                std::cout<<"Partner path actor "<<actor<<" rank "<<rank<<" body "<<body<<" choices";
+                for(const auto& choice:answers->path)
+                    std::cout<<" "<<choice.resume<<"/"<<choice.count<<"/"<<choice.pick;
+                std::cout<<" done"<<std::endl;
             } else {
                 Check(visited.at(body)==rank,"A missing phone changed the draw order");
                 const auto ring=copy->fallback_list().PartnerSaveTable();
@@ -331,7 +376,19 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
                                      " refusal "+std::to_string(refuse)+" "+e.what());
         }
     };
-    for(unsigned rank=0;rank<script.count;++rank) run(rank,false);
+    unsigned paths=0,questions=0,alternate=0,max_depth=0;
+    for(unsigned rank=0;rank<script.count;++rank) {
+        PartnerAnswers answers;
+        do {
+            run(rank,false,&answers);
+            ++paths;
+            questions+=answers.depth;
+            max_depth=std::max(max_depth,answers.depth);
+            for(const auto choice:answers.path) alternate+=choice.pick!=0;
+        } while(answers.Advance());
+    }
+    std::cout<<"Partner replies actor "<<actor<<" paths "<<paths<<" questions "<<questions
+             <<" alternate "<<alternate<<" depth "<<max_depth<<std::endl;
     Check(visited.size()==script.count,"Incomplete partner coverage");
     mail_forms::Exchange(*peer,*host,2,{},false,false);
     peer->Finish(2);
