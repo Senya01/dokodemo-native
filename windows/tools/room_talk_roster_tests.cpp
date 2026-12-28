@@ -625,6 +625,7 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 #include "room_battle_test.inc"
 #include "room_ranking_test.inc"
 #include "room_news_test.inc"
+#include "room_calendar_contact_test.inc"
 
 void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
                       const recovered::PackageView& font,unsigned actor,ObservedProgram& seen) {
@@ -1141,6 +1142,17 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckTravelPeriods(base,base_actor,font,species,tracked);
     });
     if(mode=="invitation") {
+        if(species==0) {
+            for(unsigned month=1;month<=12;++month) {
+                profile.adopted_at[5]=month;
+                auto state=std::make_unique<ReturnedVisit>();
+                initialize(state->talk,state->body,2,12);
+                calendar_contact::Toro(state->talk,state->body,font,month,seen);
+                std::cout<<"Calendar actor 0 month "<<month<<" season "<<(month%12)/3
+                         <<" answers 4 returned 2\n";
+            }
+            profile.adopted_at[5]=11;
+        }
         if(species==2) {
             CheckMonthlyRanking(base,base_actor,font,0,seen);
             profile.gender=1;

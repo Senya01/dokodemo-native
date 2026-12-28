@@ -2081,3 +2081,7 @@ Entry 374 follows the player profile and a two-way draw. The tests compare the p
 ## Inu checks the player's age
 
 The room clock stays at noon on 19 November 2026 while the profile form supplies birthdays on the 18th, 19th and 20th. The years span ages 9 to 100. The first decade uses a fixed guess. A teenager gets a higher guess, and an older player gets a lower one. Each variable case checks all six offsets, both displayed numbers and both follow-up answers. A separate refusal skips the guess. Twelve profiles produced 67 guesses, 280 accepted answers and 146 returns. The test uses private profile values and leaves the system clock alone.
+
+## Toro describes the four seasons
+
+A room fixture for each month exercises both answers to the seasonal question at entry 773. The checks compare the season name in the first message, the phrase from the corresponding branch in the next message and the description reused in the last line. All 24 visits returned to the caller after 48 accepted answers.

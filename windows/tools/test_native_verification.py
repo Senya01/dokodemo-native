@@ -3695,7 +3695,12 @@ class DialogueTests(unittest.TestCase):
                          f"reply {reply} outcome {site} restored 1 returned 1"
                          for mode, count, reply, site in rounds]
                 endings = "Toro endings changed 4 revisits 40 initial 4 answers 120 cancel 4 retry 4 returned 48"
-                log = "\n".join([*games, endings, log])
+                year = [f"Calendar actor 0 month {m} season {s} answers 4 returned 2"
+                        for m, s in enumerate((0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 0), 1)]
+                log = "\n".join([*year, *games, endings, log])
+                expected.update(calendar_months=12, calendar_answers=48, calendar_returns=24)
+                self.reject_changes(name, log, (year[11], year[0]), ("season 2", "season 3"),
+                                    ("answers 4 returned 2", "answers 4 returned 1"))
                 expected.update(chain_rounds=9, chain_answers=75, chain_editors=8, chain_replies=2,
                                 ending_choices=4, ending_revisits=40, ending_resets=4, ending_answers=120,
                                 ending_returns=48)
