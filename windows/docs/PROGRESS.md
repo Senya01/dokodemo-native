@@ -2543,3 +2543,7 @@ The first and later visits traverse the original dispatcher for three Toro topic
 ## Remembered Robo topics
 
 These five Robo topics mark the answer before returning. After the same 100 intervening selections, trying each topic again reaches its own refusal and the dispatcher successfully redraws. The branch and return are checked twice at each site, with the live actor and after loading the saved contact history and selection ring.
+
+## Kaeru's single-use vocabulary questions
+
+In each of seven separate conversations Kaeru opens a word editor. Leaving it empty keeps the question available. Completing the lesson writes row 163 and the topic's first-visit flag. After 100 other draws, both the live character and a separate contact-table restore now decline that question. The script chooses another topic and returns. These checks cover 14 replacement conversations.

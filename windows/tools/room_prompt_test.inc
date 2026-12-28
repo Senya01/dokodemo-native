@@ -253,6 +253,13 @@ void CheckRepeatExit(const gameplay::RoomScriptVisits& trace,unsigned pc,bool se
 void CheckSingleUse(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
                     const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
     constexpr HistoryTopic refs[]{
+        {4,348,0x27eec,0x27f00,5},
+        {4,347,0x281a3,0x281b7,6},
+        {4,128,0x44d37,0x44d4a,0},
+        {4,126,0x4516e,0x45182,1},
+        {4,124,0x45526,0x4553a,2},
+        {4,115,0x46a15,0x46a29,3},
+        {4,101,0x485bf,0x485d3,4},
         {1,481,0x185b0,0x185c4,16},
         {1,480,0x187e6,0x187fa,17},
         {1,470,0x19a66,0x19a7a,27},
@@ -293,8 +300,13 @@ void CheckSingleUse(const gameplay::RoomTalkState& base,const gameplay::ColdRoom
             const auto one=talk_sweep::Track(first,true);
             Counts totals;
             Paths path{Draws::zero,false,false};
+            TopicProbe lesson;
+            if(species==4) lesson.entries={"\x82\xc8\x82\xc2\x82\xdf"};
             RunPath(std::move(first),actor,font,species,base.fallback_list().CandidateCount(),
-                    rank,topic,path,{},totals,nullptr,state.get());
+                    rank,topic,path,{},totals,nullptr,state.get(),species==4?&lesson:nullptr);
+            if(species==4) Check(state->talk.learned_word_serial()==1 &&
+                    state->talk.vocabulary().FindWritten(lesson.entries.front())==163,
+                    "Kaeru must learn the word before marking this visit");
             Check(totals.direct==1 && TopicRead(state->talk,bit),"Missing first visit mark");
             CheckRepeatExit(*one,gate,false);
             RecordProgram(seen,*one);
