@@ -3027,3 +3027,7 @@ Start with an empty five-entry notebook and one acquaintance. In each script an 
 ## What the visitor says after telling a secret
 
 Restore the full contact tables before the second visit and the spent tables before the third. All four reply pairs run against the same acquaintance for each of the five residents. The third visit plans its quiz from the current vocabulary, including the word Usagi learned. It takes the four standard messages without repeating the private remark. This checks the table round trip in memory.
+
+## Checks on the guest remarks
+
+Every guest test reports its own ordinary topic and the two answers for each of four return visits. The checks reject a wrong resident, missing or reordered pairs, a remaining note, a repeated secret, or an incomplete third visit. Historical results without this check do not contribute these counts.

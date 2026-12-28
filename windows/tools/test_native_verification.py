@@ -266,7 +266,10 @@ class JournalTests(unittest.TestCase):
             "Guest vacancy actor 2 row 699 duplicate 698 entries 2 contacts 1 neighbors 98"]
         birthday = ("Guest birthday actor 2 row 601 adjacent 2 greetings 2 lines 18 "
                     "exits 5 repeats 1 duplicates 0 restores 5")
-        log = "\n".join([card, birthday, *capacity, teacher, *reports, lesson, revisit, quiz, groups, names, *lines])
+        remarks = [f"Private remark actor 2 topic 255234 reply {pair} messages 4 remaining 0 third 4 repeats 0"
+                   for pair in range(1, 5)]
+        log = "\n".join([card, birthday, *capacity, teacher, *reports, lesson, *remarks, revisit,
+                         quiz, groups, names, *lines])
         actual = measurements(test, log)
         self.assertEqual((actual["guest_cases"], actual["guest_answers"], actual["guest_contacts"]), (392, 2896, 392))
         self.assertEqual((actual["player_traits"], actual["clarifications"]), (19, 152))
@@ -298,7 +301,15 @@ class JournalTests(unittest.TestCase):
                               ("repeats 1", "repeats 0"), ("duplicates 0", "duplicates 1"), ("restores 5", "restores 4")):
             with self.assertRaises(ValueError):
                 measurements(test, log.replace(birthday, birthday.replace(before, after)))
-        for line in [birthday, *capacity]:
+        self.assertEqual([actual["guest_note_" + field] for field in
+                          ("topic", "pairs", "first_lines", "next_lines", "remaining", "repeats")],
+                         [0x3E502, 4, 16, 16, 0, 0])
+        for before, after in (("topic 255234", "topic 126983"), ("reply 1", "reply 4"),
+                              ("messages 4", "messages 1"), ("remaining 0", "remaining 1"),
+                              ("third 4", "third 3"), ("repeats 0", "repeats 1")):
+            with self.assertRaises(ValueError):
+                measurements(test, log.replace(remarks[0], remarks[0].replace(before, after)))
+        for line in [birthday, *capacity, *remarks]:
             for replacement in ("", line + "\n" + line, line.replace("actor 2", "actor 3")):
                 with self.assertRaises(ValueError):
                     measurements(test, log.replace(line, replacement))
@@ -325,6 +336,7 @@ class JournalTests(unittest.TestCase):
                 measurements(test, log.replace(before, after))
         robo = log.replace("actor 2", "actor 1").replace("reply 51 lines 5", "reply 51 lines 4")
         robo = robo.replace("refusal 4 contacts", "refusal 5 contacts")
+        robo = robo.replace("topic 255234", "topic 126983")
         robo = robo.replace("greetings 2 lines 18", "greetings 2 lines 10")
         with self.assertRaises(ValueError):
             measurements("game-robo-guest-topics", robo)

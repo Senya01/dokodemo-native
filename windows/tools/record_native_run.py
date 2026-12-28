@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
-    PARTNER_PROGRAMS, rotation_routes, rotation_summary,
+    GUEST_REMARKS, PARTNER_PROGRAMS, rotation_routes, rotation_summary,
     TORO_TRAIT_QUESTIONS, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -1096,7 +1096,8 @@ def guest_topic_measurements(name, output):
     require(name in {f"game-{a}-guest-topics" for a in actors}, f"Unknown guest topic actor in {name}")
     actor = actors.index(name.split("-")[1])
     markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ", "Guest birthday ",
-               "Guest teacher ", "Guest gesture ", "Guest editor ", "Guest delivery ", "Guest capacity ", "Guest vacancy ")
+               "Guest teacher ", "Guest gesture ", "Guest editor ", "Guest delivery ", "Guest capacity ", "Guest vacancy ",
+               "Private remark ")
     log = iter(line for line in output.splitlines() if line.startswith(markers))
     require(next(log, "") == (f"Guest blood actor {actor} row 601 choices 6 values 4 clear 1 retain 1 "
                               "restores 6 rejected 4"), f"Missing blood type updates and refusals in {name}")
@@ -1135,6 +1136,11 @@ def guest_topic_measurements(name, output):
         delivered_lines += size
     require(next(log, "") == (f"Guest lessons actor {actor} entries 9 answers 112 contacts 9 "
                               "words 8 questions 6 canceled 3"), f"Missing guest lesson outcomes in {name}")
+    remark_source = GUEST_REMARKS[actors[actor].title()]
+    for pair in range(1, 5):
+        require(next(log, "") == (f"Private remark actor {actor} topic {remark_source} reply {pair} "
+                                  "messages 4 remaining 0 third 4 repeats 0"),
+                f"Missing remark, reply or later visit for {name} pair {pair}")
     visits = messages = answers = 0
     require(next(log, "") == f"Guest return actor {actor} row 601 visits 2 answers 9 flags 24 contacts 1",
             f"Missing second visit or automatic question in {name}")
@@ -1183,7 +1189,9 @@ def guest_topic_measurements(name, output):
             "guest_book_neighbors": 98 * len(vacancies),
             "guest_birthday_adjacent": 2, "guest_birthday_greetings": 2, "guest_birthday_lines": birthday_lines,
             "guest_birthday_exits": 5, "guest_birthday_repeats": 1, "guest_birthday_duplicates": 0,
-            "guest_birthday_restores": 5}
+            "guest_birthday_restores": 5,
+            "guest_note_topic": remark_source, "guest_note_pairs": 4, "guest_note_first_lines": 16,
+            "guest_note_next_lines": 16, "guest_note_remaining": 0, "guest_note_repeats": 0}
 
 
 def visitor_retry(log, name, actor, row):

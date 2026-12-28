@@ -1059,6 +1059,9 @@ def card_reports(tests, *, current=True):
     return summary
 
 
+GUEST_REMARKS = {"Toro": 0x61F5E, "Robo": 0x1F007, "Usagi": 0x3E502, "Inu": 0x46089, "Kaeru": 0x1F795}
+
+
 def guest_responses(tests, *, current=True):
     """Count local reports independently of visiting sessions and peer connections."""
     from native_code_inventory import ACTORS
@@ -1068,7 +1071,8 @@ def guest_responses(tests, *, current=True):
     result = {actor: {k: v for k, v in obs.items() if k.startswith("guest_reply_")}
               for actor, obs in active.items()}
     has_delivery = any(k.startswith("guest_delivery_") for obs in active.values() for k in obs)
-    has_birthday = any(k.startswith("guest_birthday_") for obs in active.values() for k in obs)
+    has_note = any(k.startswith("guest_note_") for obs in active.values() for k in obs)
+    has_birthday = has_note or any(k.startswith("guest_birthday_") for obs in active.values() for k in obs)
     has_book = has_birthday or any(k.startswith("guest_book_") for obs in active.values() for k in obs)
     if not current and not any(result.values()) and not has_delivery and not has_book:
         return {}
@@ -1102,6 +1106,14 @@ def guest_responses(tests, *, current=True):
                     and all(type(n) is int for n in birthday.values()),
                     f"Invalid guest birthday or repeat for {actor}")
             fields.update(birthday)
+        if current or has_note:
+            note = {k: v for k, v in active[actor].items() if k.startswith("guest_note_")}
+            require(note == {"guest_note_topic": GUEST_REMARKS[actor], "guest_note_pairs": 4,
+                             "guest_note_first_lines": 16, "guest_note_next_lines": 16,
+                             "guest_note_remaining": 0, "guest_note_repeats": 0}
+                    and all(type(n) is int for n in note.values()),
+                    f"Invalid private remark or third visit for {actor}")
+            fields.update(note)
     return result
 
 
