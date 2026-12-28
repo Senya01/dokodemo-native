@@ -171,6 +171,27 @@ dialog #close {display:block}
   .tile,.swatch {border:1px solid ButtonText}
   .tile[aria-pressed=true] {outline:2px solid Highlight}
 }
+#motion [data-asc=D] {--shade:var(--green)}
+#motion [data-asc=R] {--shade:#70d9bf}
+#motion [data-asc=T] {--shade:var(--blue)}
+#motion [data-asc=N] {--shade:var(--amber)}
+#motion [data-asc=L] {--shade:#ce99ec}
+#motion [data-asc=E] {--shade:#374457}
+#motion [data-asc="."] {--shade:var(--open)}
+#motion .description {margin:9px 0}
+#motion-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:12px 0}
+#motion-grid .questions-group {grid-column:auto}
+#motion-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(7px,1fr));grid-auto-rows:7px}
+#motion-grid .peer {position:relative;outline:1px solid white;z-index:1}
+#motion-grid .selection {display:flex;align-items:center;gap:6px;color:var(--ink);margin:7px 0 0}
+#motion-form {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#asc-number {width:5.7em;padding:3px 6px;background:var(--panel);border:1px solid var(--open);border-radius:4px}
+#motion-current {font-size:14px;font-weight:600}
+@media (max-width:1220px) {#motion-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:650px) {
+  #motion-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #motion-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(6px,1fr));grid-auto-rows:6px}
+}
 #topics [data-result=direct] {--shade:var(--green)}
 #topics [data-result=both] {--shade:#67b8f5}
 #topics [data-result=retry] {--shade:#eab65a}
@@ -273,6 +294,7 @@ dialog #close {display:block}
 <nav aria-label="Map controls">
   <div class="links">
     <a href="#features">Features</a><a href="#checks">Windows checks</a><a href="#cases">Tests</a>
+    <a id="motion-link" href="#motion" hidden>Actors</a>
     <a id="topic-link" href="#topics" hidden>Topics</a><a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a>
     <a id="decision-link" href="#decisions" hidden>Branches</a><a id="switch-link" href="#switches" hidden>Switches</a>
     <a id="call-link" href="#calls" hidden>Calls</a><a href="#code">Code</a><a href="#run">Run details</a>
@@ -301,6 +323,25 @@ dialog #close {display:block}
   <table id="matrix" aria-label="Companion test results"><thead></thead><tbody></tbody></table>
   <p class="description">Types checks categories, repeat lessons and homophones. Edit and Load follow a corrected reading through a restart. Place checks words taught on two trips. Unlock checks 28 offers per companion. Trip checks the invitation and cancellation. Visit checks conversations and memos at every earned place, including one across closing time. Tour keeps all 14 places together in memory. Known checks familiar destinations and word lengths. Hours follows menu trips at both ends of all six periods across seven seasons. Jobs checks activities and approaches, including 924 detours. 194 activity rows need separate setup. Meet checks offers, eligibility and cancellation. Ask checks 17 waiting actions, a timeout, an empty visitor name, the player's reply and two restarts. Guest checks saved birthdays, automatic questions, duplicate names and a second visit from the guest list. Topics checks five first-visit questions, a guest lesson, and both quizzes on a third visit. Gift follows both presents home and into a fresh game process. Rumor checks a saved local story. Series follows consecutive conversations across saves. Long checks 30 conversations, a cancelled lesson and a cold restart. Diary checks a second-day entry after ten contacts, a save and an independent evening restart. Dates covers calendar topics through the day before departure. Night, Wake and Dreams cover sleep and morning responses. Answers checks dialogue choices and Replies covers timed invitations.</p>
   <div class="map test-map"></div>
+</section>
+<section id="motion" aria-labelledby="motion-heading" hidden>
+  <div class="header-line"><h2 id="motion-heading">Actor commands</h2><span id="motion-total" class="muted"></span></div>
+  <p class="description" id="motion-help">Each model has the same 1,294 positions in its ASC table. Pick a square to compare that command across models. Arrow keys move the selection. The tests request commands directly, outside dialogue.</p>
+  <div id="motion-legend" class="legend" aria-label="Command outcomes"></div>
+  <div class="question-actions">
+    <form id="motion-form">
+      <label>ASC number <input id="asc-number" type="number" min="1" max="1294" step="1" required></label>
+      <button class="link">Show</button>
+    </form>
+    <button class="link" id="next-loop">Find repeat</button>
+    <button class="link" id="next-transfer">Find transfer</button>
+    <button class="link" id="next-omitted">Find source only</button>
+    <a id="actor-run-link">Command test</a>
+    <a id="actor-index-link">Source check</a>
+  </div>
+  <div id="motion-grid"></div>
+  <p id="motion-current" role="status"></p>
+  <p class="description" id="motion-note">Pose slots are internal animation selectors. A source-only entry is present in the original table and absent from the game package for that model. It may belong to a different participant. Empty source slots contain only an end command.</p>
 </section>
 <section id="topics" aria-labelledby="topics-heading" hidden>
   <div class="header-line"><h2 id="topics-heading">Topic selection</h2><span id="topic-total" class="muted"></span></div>
@@ -586,6 +627,96 @@ dialog #close {display:block}
       cells[next].node.scrollIntoView({block:"nearest"});
     };
   }
+  function actorMap() {
+    if(!fresh || !run || !v.actor_commands?.length) return;
+    const plan=run.tests["game-motion-source"].observations;
+    const actors=["Toro","Robo","Usagi","Inu","Kaeru","Kuro"];
+    const labels={D:"Return",R:"Repeat",T:"Transfer",N:"No-op",L:"Pose slot",".":"Source only",E:"Empty"};
+    const fmt=n=>n.toLocaleString("en-US");
+    const counts={}, groups=[], all=[];
+    let current=null;
+    $("#motion").hidden=$("#motion-link").hidden=false;
+    $("#actor-index-link").href="#"+testId("game-motion-source");
+    $("#actor-run-link").href="#"+testId("game-actor-commands");
+    const summary=c=>c.actor+" · ASC "+c.number+" · "+labels[c.code];
+    function paint(node,code) {
+      node.dataset.asc=code;
+    }
+    function select(cell) {
+      const {number}=cell;
+      for(const row of groups) {
+        const c=row.cells[number-1];
+        row.field.setAttribute("aria-valuenow",number);
+        row.field.setAttribute("aria-valuetext",summary(c));
+        if(current) row.cells[current.number-1].node.classList.remove("chosen","peer");
+        c.node.classList.add(c===cell?"chosen":"peer");
+        paint(row.dot,c.code);
+        row.note.textContent=labels[c.code];
+      }
+      current=cell;
+      $("#asc-number").value=number;
+      $("#motion-current").textContent=summary(cell);
+    }
+    v.actor_commands.forEach((stats,a)=>{
+      const group=el("div",undefined,"questions-group");
+      const heading=el("h3",actors[a]);
+      const count=el("p",fmt(stats.requests)+" tested");
+      const field=el("div",undefined,"questions-field");
+      field.tabIndex=0;
+      field.setAttribute("role","slider");
+      field.setAttribute("aria-label",actors[a]+" actor command");
+      field.setAttribute("aria-valuemin","1");
+      field.setAttribute("aria-valuemax","1294");
+      field.setAttribute("aria-describedby","motion-help");
+      const cells=[];
+      for(let i=0;i<1294;i++) {
+        const word=plan["asc_grid_"+a+"_"+Math.floor(i/16)];
+        const code=".ELNDRT"[Math.floor(word/2**(3*(i%16)))%8];
+        const node=el("span");
+        const cell={actor:actors[a],number:i+1,node,field,code};
+        counts[code]=(counts[code]||0)+1;
+        node.dataset.index=i;
+        node.setAttribute("aria-hidden","true");
+        paint(node,code);
+        node.title=summary(cell);
+        field.append(node);
+        cells.push(cell);
+        all.push(cell);
+      }
+      const line=el("p",undefined,"selection");
+      const note=el("span"),dot=el("i",undefined,"swatch");
+      line.append(dot,note);
+      linkGrid(field,cells,i=>select(cells[i]));
+      group.append(heading,count,field,line);
+      groups.push({cells,field,note,dot});
+      $("#motion-grid").append(group);
+    });
+    for(const [code,label] of Object.entries(labels)) {
+      const item=el("span"),dot=el("i",undefined,"swatch");
+      paint(dot,code);
+      item.append(dot,label+" "+fmt(counts[code]||0));
+      $("#motion-legend").append(item);
+    }
+    const checks=v.actor_commands.reduce((n,x)=>n+x.requests,0);
+    $("#motion-total").textContent=fmt(checks)+" requests tested · "+fmt(all.length)+" source positions";
+    function reveal(c) {
+      c.field.focus({preventScroll:true});
+      select(c);
+      c.node.scrollIntoView({block:"nearest"});
+    }
+    for(const [id,kind] of [["next-loop","R"],["next-transfer","T"],["next-omitted","."]]) {
+      const matches=all.filter(c=>c.code===kind);
+      $("#"+id).hidden=!matches.length;
+      $("#"+id).onclick=()=>reveal(matches[(matches.indexOf(current)+1)%matches.length]);
+    }
+    $("#motion-form").onsubmit=e=>{
+      e.preventDefault();
+      const model=actors.indexOf(current.actor);
+      reveal(groups[model].cells[$("#asc-number").valueAsNumber-1]);
+    };
+    select(groups[5].cells[255]);
+  }
+  actorMap();
   function topicMap() {
     if (!fresh || !run || !v.programs || v.programs.Toro?.first_direct===undefined) return;
     const profiles=["Starting words","Categories","Paired words","Traits","Preferences","Traits + preferences","Word roles"];
@@ -1231,7 +1362,7 @@ dialog #close {display:block}
     const record = fresh && run.tests[item.name];
     detail.append(el("code",item.name));
     if (record) {
-      const evidence = Object.entries(record.observations).filter(([key])=>!/^\w+_cells_\d+$/.test(key));
+      const evidence = Object.entries(record.observations).filter(([key])=>!/^(?:\w+_cells_\d+|(?:asc|topic)_grid_\d+_\d+)$/.test(key));
       detail.append(el("p",secs(record.duration_ms)+" · Windows x64 Release · "+short(v.source_revision),"muted"));
       if (evidence.length) {
         detail.append(el("h3","Observed in this test"),definitionList(evidence.map(
@@ -1394,13 +1525,14 @@ dialog #close {display:block}
     const noActors=!$("#matrix button:enabled");
     $("#matrix").hidden=noActors;
     $("#cases .description").hidden=noActors;
+    $("#motion").hidden=$("#motion-link").hidden || only.checked || !!query;
     $("#topics").hidden=$("#topic-link").hidden || only.checked || !!query;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
     $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

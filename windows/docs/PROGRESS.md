@@ -2307,3 +2307,7 @@ All five companions still complete both deliveries with Kuro. The tests check 90
 The source test reads each of the 1,294 positions on six models. A separate C++ test requests every playable entry on a fresh native actor. It waits for the actor to report readiness, checks transfers and lets repeating poses continue for another 120 updates before handing off to ASC39. The recorder compares the two results for each individual position.
 
 Of 4,238 requests, 3,783 play and return, 380 release control while repeating, 67 transfer and eight end immediately. The other cells represent 77 pose slots, 689 empty entries and 2,760 source entries outside the current game package. Some actions belong to another actor. This test exercises the actor directly. It does not show which actions a story will request or establish that every pose looks right.
+
+## Compare an ASC number across models
+
+Open the animation section of the code map and enter a command number. All six rows highlight the same position, with a separate result for each actor. For example, 256 repeats on Kuro and is absent from the five resident banks. Use the arrow keys to move or jump to the next transfer, loop or source entry outside the package. The two test links open the independent source scan and execution records.

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 from native_code_inventory import ACTORS, CPP_TEXT, collect_code
-from native_verification import ROOT, load_json, program_summary, verification
+from native_verification import ROOT, actor_command_summary, load_json, program_summary, verification
 from render_native_status_images import (
     acceptance_counts, badge_svg, code_badge_svg, format_progress_percent, map_badge_svg, map_svg,
 )
@@ -273,6 +273,8 @@ def build(boot=None, record=RUN, local=None):
     status["questions"] = conversation_results(status)
     status["programs"] = (program_summary(run["tests"], run.get("script_coverage"))
                           if run and not status["stale"] and status["verified_targets"] else {})
+    status["actor_commands"] = (actor_command_summary(run["tests"])
+                                if run and not status["stale"] and status["verified_targets"] else [])
     data["verification"] = status
     passed, checks_total = acceptance_counts(status)
     owners = load_json(ROOT / "docs/native-owners.json")
