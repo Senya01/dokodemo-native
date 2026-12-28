@@ -1075,11 +1075,15 @@ def guest_topic_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-guest-topics" for a in actors}, f"Unknown guest topic actor in {name}")
     actor = actors.index(name.split("-")[1])
-    markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ",
+    markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ", "Guest birthday ",
                "Guest teacher ", "Guest gesture ", "Guest editor ", "Guest delivery ", "Guest capacity ", "Guest vacancy ")
     log = iter(line for line in output.splitlines() if line.startswith(markers))
     require(next(log, "") == (f"Guest blood actor {actor} row 601 choices 6 values 4 clear 1 retain 1 "
                               "restores 6 rejected 4"), f"Missing blood type updates and refusals in {name}")
+    birthday_lines = (12, 10, 18, 8, 14)[actor]
+    require(next(log, "") == (f"Guest birthday actor {actor} row 601 adjacent 2 greetings 2 lines {birthday_lines} "
+                              "exits 5 repeats 1 duplicates 0 restores 5"),
+            f"Missing birthday, ordinary farewell or restored greeting check for {name}")
     refusal = 4 if actor == 2 else 5
     for proceed, count, blocked in ((0, 1, 0), (1, 3, refusal)):
         require(next(log, "") == (f"Guest capacity actor {actor} proceed {proceed} friends 99 warnings 3 "
@@ -1156,7 +1160,10 @@ def guest_topic_measurements(name, output):
             "guest_delivery_reuses": len(variants), "guest_delivery_cancels": len(variants),
             "guest_book_friends": 99, "guest_book_full_cases": 2, "guest_book_full_contacts": 0,
             "guest_book_refusal_lines": refusal, "guest_book_replacements": len(vacancies),
-            "guest_book_neighbors": 98 * len(vacancies)}
+            "guest_book_neighbors": 98 * len(vacancies),
+            "guest_birthday_adjacent": 2, "guest_birthday_greetings": 2, "guest_birthday_lines": birthday_lines,
+            "guest_birthday_exits": 5, "guest_birthday_repeats": 1, "guest_birthday_duplicates": 0,
+            "guest_birthday_restores": 5}
 
 
 def visitor_retry(log, name, actor, row):

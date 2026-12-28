@@ -1024,7 +1024,8 @@ def guest_responses(tests, *, current=True):
     result = {actor: {k: v for k, v in obs.items() if k.startswith("guest_reply_")}
               for actor, obs in active.items()}
     has_delivery = any(k.startswith("guest_delivery_") for obs in active.values() for k in obs)
-    has_book = any(k.startswith("guest_book_") for obs in active.values() for k in obs)
+    has_birthday = any(k.startswith("guest_birthday_") for obs in active.values() for k in obs)
+    has_book = has_birthday or any(k.startswith("guest_book_") for obs in active.values() for k in obs)
     if not current and not any(result.values()) and not has_delivery and not has_book:
         return {}
     for actor, fields in result.items():
@@ -1047,6 +1048,16 @@ def guest_responses(tests, *, current=True):
                     and all(type(n) is int for n in book.values()),
                     f"Invalid full notebook or replacement for {actor}")
             fields.update(book)
+        if current or has_birthday:
+            birthday = {k: v for k, v in active[actor].items() if k.startswith("guest_birthday_")}
+            lines = {"Toro": 12, "Robo": 10, "Usagi": 18, "Inu": 8, "Kaeru": 14}
+            require(birthday == {"guest_birthday_adjacent": 2, "guest_birthday_greetings": 2,
+                                 "guest_birthday_lines": lines[actor], "guest_birthday_exits": 5,
+                                 "guest_birthday_repeats": 1, "guest_birthday_duplicates": 0,
+                                 "guest_birthday_restores": 5}
+                    and all(type(n) is int for n in birthday.values()),
+                    f"Invalid guest birthday or repeat for {actor}")
+            fields.update(birthday)
     return result
 
 

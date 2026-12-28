@@ -2959,3 +2959,7 @@ The README shows one square per local outcome and companion, using the same orde
 ## Birthdays on received cards
 
 Each companion receives a card with a January 1 birthday. In separate scenarios the guest hears their name at 00:00 and 23:59 on January 1. The minute before and the first minute after the day give the regular farewell. A repeat visit at noon reads the restored dictionary and question tables and skips the greeting. All five visits per companion use the scripted closing menu. The tests supply calendar inputs directly and leave the system clock alone.
+
+## Guest birthday records
+
+The guest test reader checks the five visits in each companion's trace. Ten birthday visits produce 62 greeting lines across the five companions. Ten visits on adjacent dates and five repeat visits produce zero birthday greetings. A missing record, a duplicate greeting or the wrong companion's line count invalidates the report.
