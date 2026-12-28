@@ -3714,13 +3714,22 @@ class DialogueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             measurements("game-robo-roster-revisit", text + "\n" + summary)
 
+    def test_readme_preserves_outcomes_across_topic_states(self):
+        from render_native_status_images import topic_results
+        rows = [[1, 2, 1, 4, 4] for _ in range(7)]
+        rows[-1][2:4] = [2, 1]
+        self.assertEqual(topic_results(rows), "ACBGH")
+        for bad in (rows[:-1], [*rows[:6], [1]], [*rows[:6], [1, 1, 8, 1, 1]]):
+            with self.assertRaises(ValueError):
+                topic_results(bad)
+
     def test_readme_uses_the_same_question_and_procedure_counts(self):
         from render_native_status_images import dense_panels, procedure_states
         # The four conditions use the full cell, including high callback bits.
         states = procedure_states("".join(f"{n:07x}" for n in (
             1026 | (2 << 12) | (1 << 22), 1026 | (1 << 12) | (1 << 25) | (2 << 26), 1026, 2)))
         self.assertEqual(states, "ABC-")
-        for group, size in (("question", 5), ("procedure", 4), ("decision", 4)):
+        for group, size in (("question", 5), ("topic", 5), ("procedure", 4), ("decision", 4)):
             grid = dict(Toro=states*300, Robo="B"*530, Usagi="A"*499, Inu="C"*375, Kaeru="-"*478)
             tags = []
             bottom = dense_panels(tags, 14, 30, 902, 9, grid, dict.fromkeys(states, ("#fff", "cells")), size, group)

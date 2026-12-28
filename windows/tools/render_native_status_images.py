@@ -111,7 +111,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"question": "ABC", "procedure": "AB", "decision": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"topic": "ABG", "question": "ABC", "procedure": "AB", "decision": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
                     text(left+panel-padding, top+16, f"{reached:,}/{len(cells):,}", 11, "#d0e0ec", end=True)))
@@ -192,6 +192,24 @@ def call_states(procedures, outcomes):
                 raise ValueError("Call observation disagrees with its procedure")
             states.append(("-" if proc == "-" else "C", "A", "B", "M")[value])
     return "".join(states)
+
+
+def topic_results(columns):
+    """Combine the seven sweeps while keeping a direct return on a guarded rank."""
+    if len(columns) != 7:
+        raise ValueError("Incomplete topic histories")
+    result = []
+    for row in zip(*columns, strict=True):
+        flags = 0
+        for value in row:
+            if type(value) is not int or not 1 <= value <= 7:
+                raise ValueError("Bad topic outcome")
+            flags |= value
+        if flags & 4:
+            result.append("G" if flags & 1 else "H")
+        else:
+            result.append({1: "A", 2: "C", 3: "B"}[flags])
+    return "".join(result)
 
 
 def map_svg(data: dict) -> str:
@@ -342,6 +360,25 @@ def map_svg(data: dict) -> str:
     # run must never inherit the previous distribution of visits.
     questions = verification.get("questions")
     programs = verification.get("programs")
+    if programs and not progress["stale"] and all("ever_direct" in row for row in programs.values()):
+        from native_verification import topic_states
+        tests = verification["run"]["tests"]
+        grid = {}
+        for actor, summary in programs.items():
+            first, later = (tests[f"game-{actor.lower()}-roster-{key}"]["observations"]
+                            for key in ("sweep", "revisit"))
+            grid[actor] = topic_results(topic_states(actor, summary["topics"], first, later))
+        total_topics = sum(map(len, grid.values()))
+        returned = sum(row["ever_direct"] for row in programs.values())
+        retried = sum(row["ever_retry"] for row in programs.values())
+        palette = {"A": ("#39b873", "Direct return"), "B": ("#67b8f5", "Direct and retried"),
+                   "C": ("#efbe60", "Another topic selected"), "G": ("#ce99ec", "Includes recovery")}
+        label = f"Topic selection    {returned:,}/{total_topics:,} returned directly    ·    {retried:,} with a retry"
+        top = section(bottom+18, label, palette.values())
+        palette["H"] = ("#ce99ec", "Recovery without a direct return")
+        bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 5, "topic")
+        svg.append(text(margin, bottom+10, "One cell per topic across seven vocabulary states. A retry means the game selected a different subject.", 12, "#aec6db"))
+        bottom += 19
     if questions and not progress["stale"]:
         palette = {"A": ("#39b873", "Starting words"), "B": ("#67b8f5", "After lessons"),
                    "C": ("#ce99ec", "Other situations"), "G": ("#eab65a", "Skipped by script"),

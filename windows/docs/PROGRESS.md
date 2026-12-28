@@ -2273,3 +2273,7 @@ Each of the five residents has a conversation list. For every position, the swee
 ## Inspecting the conversation list
 
 The Topic selection panel shows one square for each of the 3,118 entries. Switch between vocabulary states and inspect any entry with the keyboard. The three search buttons locate a retry, an observed recovery or an entry without a direct return. The sweep and revisit links identify the tests behind each result. A normal retry counts as an observed selection. It does not confirm the dialogue that would follow an accepted choice.
+
+## Conversation outcomes in the README
+
+The README map groups conversation tiles by resident and combines outcomes from all seven vocabulary states. A tile with both a retry and a direct return has its own colour. A recovery keeps a visible marker even if another run also returned directly. This view does not change the instruction or branch counts.
