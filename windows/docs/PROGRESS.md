@@ -3055,3 +3055,7 @@ Keep each introduction separate from travel and guest exchanges. Collect both ch
 ## The first inventory visit in the report
 
 The test reads its candidate order from the local game and compares all 100 outcomes in order. The report checks a digest of those 25 identities and retains only outcome masks, counts and script coverage. Each discard has two spoken lines, or three for Inu. A missing selection or a single changed field rejects the record.
+
+## Opening gift choices on the interactive map
+
+Five numbered draws per companion lead to a kept or discarded present. Compare the first stay and the stay after an earlier resident left a letter. The panel links each choice to its test and separates the outcome from command totals for the whole introduction.
