@@ -1284,7 +1284,7 @@ separate. A note with zero gain still occupies its channel for the duration
 of the original sample.
 
 The null-output check covers 14,150 scaled clips plus 75 menu renders.
-It also reads 1,723 commands from the packaged motions. Their 521 available
+It also reads 1,749 commands from the packaged motions. Their 527 available
 key and volume pairs run at all five settings, including volumes between
 the fixed test points. Group 4, sequence 5 now appears in all five actor
 banks. Each motion uses volume 80 at its own source tick.
@@ -2363,3 +2363,9 @@ In a headless room test at 17:00, a new Usagi slot with no lesson showed just th
 A headless test uses two destination masks in copies of the room state. With no destinations, each companion must show the five refusal messages in order and issue motions 48, 52 and 36. With places available, the actor asks the question with motion 41. Selecting the last row cancels. Both paths leave the original room and its unlock flags intact.
 
 Kaeru has three possible opening messages. With the component's continuous draw stream, five refusals reached all three. Across the five companions the test observed nine refusals, seven distinct openings, five cancellations, 50 messages and 32 requests to the native actor. The number of attempts depends on the component's starting state.
+
+## The sound cues in card exchanges and outings
+
+The new motion files added 26 timed requests and six combinations of an existing sound with a new volume. The previous effect test rejected the larger bank. The source reader now fingerprints every sound key in the shipped motions in playback order, including the actor, clip position, duration, key tick and control word. An independent native walk of the loaded meshes must produce the same fingerprint.
+
+The native check covers 1,749 keys up to the final tick, plus four keys beyond their clip durations. Of the 198 distinct sound IDs, four have no samples. The other IDs give 527 combinations of note and volume. At five SE settings the PCM checks cover 24,450,440 stereo frames. This test measures prepared buffers and key tables. It does not claim that a player has seen every scene or heard the output from a physical device.

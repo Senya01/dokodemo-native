@@ -1526,6 +1526,11 @@ def audio_frame_measurements(output):
             "editor_voices": int(bank[2]), "room_voices": int(bank[3]), "silent_keys": int(bank[4])}
 
 
+# Read once from the source motions and once through the native mesh.
+MOTION_CUES = ("cue timeline 1749 past_end 4 sha256 "
+               "75f6ae564a8fdae4045e0f2659ee32383f0fc2bc24685de5599e5f3e29655c25")
+
+
 def effect_measurements(output):
     """Require one dry-note roster per bank and a complete null-queue run."""
     # Motion banks in loader order and SE_SYS. Each dry sample is checked
@@ -1537,7 +1542,8 @@ def effect_measurements(output):
     frames = 50 * sum(row[1] for row in roster) + 5 * 231252
     expected = ["Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1",
                 "Effect motion 4/5 banks 5 volume 80 ticks 2560 1920 1280 1600 1920",
-                "Effect DAK commands 1723 keys 198 dry_variants 521 absent 4 scaled 2605 stereo 24278940"]
+                "Effect " + MOTION_CUES,
+                "Effect DAK commands 1749 keys 198 dry_variants 527 absent 4 scaled 2635 stereo 24450440"]
     expected.extend(f"Effect bank {i} dry {count} samples {size} absent {skipped}"
                     for i, (count, size, skipped) in enumerate(roster))
     reference_frames = sum(row[1] for row in roster)
@@ -1555,8 +1561,8 @@ def effect_measurements(output):
     return {"banks": 6, "notes": notes, "absent_keys": absent, "se_settings": 5, "menu_clips": 75,
             "reference_banks": 6, "reference_clips": notes, "reference_frames": reference_frames,
             "reference_gain": 93,
-            "dak_commands": 1723, "dak_keys": 198, "dak_dry_variants": 521, "dak_scaled_clips": 2605,
-            "dak_stereo_frames": 24278940, "catalogue_extra": 71, "catalogue_extra_frames": 914424,
+            "dak_commands": 1749, "dak_keys": 198, "dak_dry_variants": 527, "dak_scaled_clips": 2635,
+            "dak_past_end": 4, "dak_stereo_frames": 24450440, "catalogue_extra": 71, "catalogue_extra_frames": 914424,
             "motion_45_completions": 5, "motion_45_frames": 159880,
             "zero_gain_notes": 27, "zero_gain_frames": 268884,
             "stop_keys": 14, "stop_calls": 140, "parallel_voices": 9, "stop_frames": 0,
@@ -2890,6 +2896,8 @@ def command_measurements(output, observed):
 
 
 def motion_source_measurements(output):
+    require([s for s in output.splitlines() if s.startswith("Motion cue ")] == ["Motion " + MOTION_CUES],
+            "Unexpected sound keys in source motions")
     rows = [s for s in output.splitlines() if s.startswith(("Motion bank", "Motion inventory"))]
     require(len(rows) == 7, "Missing actor bank or effect inventory")
     for actor, row in enumerate(rows[:-1]):
@@ -2907,7 +2915,7 @@ def motion_source_measurements(output):
               "keys": 25, "textures": 119}
     require(rows[-1] == "Motion inventory " + " ".join(f"{key}={value}" for key, value in totals.items()),
             "Unexpected source or shipping motion inventory")
-    return totals
+    return dict(totals, dak_commands=1749, dak_past_end=4)
 
 
 def motion_sequence_measurements(output):

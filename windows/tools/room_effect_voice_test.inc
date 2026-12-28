@@ -45,7 +45,8 @@ struct TitleEffectTests {
     // appearing in a file does not establish that a scene will request it.
     static std::set<Key> CheckMotions(Effects& effects, const std::filesystem::path& directory) {
         std::map<Key,std::set<unsigned>> requests;
-        unsigned commands = 0;
+        unsigned commands = 0, past_end = 0;
+        core::Sha256 timeline;
         // The gift dialogue adds the 4/5 motion to the other four banks.
         // Match each actor's own DAK tick before merging duplicate requests.
         constexpr unsigned at45[]{2560,1920,1280,1600,1920};
@@ -58,7 +59,12 @@ struct TitleEffectTests {
             if (!mesh.Load(path,error)) throw std::runtime_error(error);
             for (unsigned i = 0; mesh.Duration(i); ++i) {
                 for (const auto& [at,word] : mesh.SoundKeys(i)) {
-                    if (at > mesh.Duration(i)) continue;
+                    const std::uint32_t fields[]{bank,i,mesh.Duration(i),at,word};
+                    timeline.update(reinterpret_cast<const std::uint8_t*>(fields),sizeof(fields));
+                    if (at > mesh.Duration(i)) {
+                        ++past_end;
+                        continue;
+                    }
                     if (bank < 5 && (word & 0xFFFF00FFu) == 0x06040005u) {
                         check(word == 0x06045005u && at == at45[bank] && mesh.Duration(i) == 5760,
                               "Wrong 4/5 motion volume, tick or duration");
@@ -102,9 +108,11 @@ struct TitleEffectTests {
                 }
             }
         }
-        check(commands == 1723 && requests.size() == 198 && dry.size() == 194 &&
-              variants == 521 && missing == 4 && renders == 2605 && frames == 24278940,
+        check(commands == 1749 && past_end == 4 && requests.size() == 198 && dry.size() == 194 &&
+              variants == 527 && missing == 4 && renders == 2635 && frames == 24450440,
               "Incomplete motion sound volume matrix");
+        std::cout << "Effect cue timeline " << commands << " past_end " << past_end
+                  << " sha256 " << core::hex_digest(timeline.digest()) << '\n';
         std::cout << "Effect DAK commands " << commands << " keys " << requests.size()
                   << " dry_variants " << variants << " absent " << missing
                   << " scaled " << renders << " stereo " << frames << '\n';

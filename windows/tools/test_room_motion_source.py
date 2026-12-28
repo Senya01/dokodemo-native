@@ -1,5 +1,6 @@
 """Reconcile the six actor banks and their timed effects with the local DATA.BP."""
 import argparse
+import hashlib
 from collections import Counter
 import mmap
 from pathlib import Path
@@ -108,7 +109,23 @@ def normal_release(commands, number):
     raise ValueError("Cyclic ASC transfer")
 
 
-def check_actor(root, main, isolated, actor, species):
+def cue_order(group, labels, clips, actor, timeline):
+    # The source records appear in clip, object, section and key order.
+    # Include keys past the final tick, which never reach the sound queue.
+    for slot, number in enumerate(clips):
+        motion = parse_dak(member(group, labels[number]))
+        duration = motion["duration_word"]
+        for obj in motion["objects"]:
+            for section in obj["sections"]:
+                if section["type"] != 0x40:
+                    continue
+                for tick, word in section["key_words"]:
+                    if word >> 24 == 6:
+                        timeline["hash"].update(struct.pack("<5I", actor, slot, duration, tick, word))
+                        timeline["past_end" if tick > duration else "commands"] += 1
+
+
+def check_actor(root, main, isolated, actor, species, timeline):
     group = BparArchive(root.payload(root.by_name(species+".BPM")))
     asc = parse_asc(member(group, f"{species}/{species}.ASC"))
     labels = [f"{species}/{item['name'].upper()}.DAK" for item in asc["names"]]
@@ -141,6 +158,7 @@ def check_actor(root, main, isolated, actor, species):
         require((command in commands) == (actor < 5), "Wrong card speaker or seat")
     require(effects <= set(clips), "Shipping model omitted a timed key")
     textures = mesh(main/(base+".bin"), group, model, [labels[i] for i in clips], species+"/GIM")
+    cue_order(group, labels, clips, actor, timeline)
     normal = effect_commands(commands, effects)
     require(len(asc["blocks"]) == 1294, "Actor command extent changed")
     states = ["E" if row["words"][0] == 0x8000 else "." for row in asc["blocks"]]
@@ -172,17 +190,20 @@ def verify(game, fixture):
     main, isolated = game/folder, fixture/folder
     require(main.resolve() != isolated.resolve(), "Use a separate test bank")
     total = Counter()
+    timeline = dict(hash=hashlib.sha256(), commands=0, past_end=0)
     archive = game/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     with archive.open("rb") as src, mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as media:
         root = BparArchive(Region(media), alignment=2048)
         for actor, name in enumerate(ACTORS):
-            total.update(check_actor(root, main, isolated, actor, name))
+            total.update(check_actor(root, main, isolated, actor, name, timeline))
         pack = BparArchive(root.payload(root.by_name("EFFECTMODEL.BPM")))
         require({m.name for m in pack.members if m.name.endswith(".DAK")} ==
                 {f"EF{i}.DAK" for i in DESCRIPTORS}, "Effect model set changed")
         for res in sorted(DESCRIPTORS):
             total["textures"] += mesh(main/f"motion-ef{res}.bin", pack, f"EF{res}.DVS",
                                       [f"EF{res}.DAK"], "GIM")
+    print("Motion cue timeline", timeline["commands"], "past_end", timeline["past_end"],
+          "sha256", timeline["hash"].hexdigest())
     print("Motion inventory " + " ".join(f"{key}={total[key]}" for key in sorted(total)))
 
 
