@@ -2417,3 +2417,7 @@ For each bank retain the source type, per-exercise hit counts (zero, one or repe
 ## Motion sound grid for the six actor banks
 
 The interactive map now shows 1,873 source positions. Select a sound to inspect which command, gait, interruption or guest test triggered it, including repeated hits in each exercise. Keyboard jumps find first-pass and unmounted positions. The player panel reports clip starts, requests without a sample and overlapping voices separately. Old runs without these measurements leave the sound grid hidden.
+
+## Motion sound positions in the README
+
+Use the same per-position tests for the README and the interactive grid. Every source sound has its own square, including the small guest bank. Distinguish out-of-range keys, unmounted names and unlabelled files. The totals below the grid describe the silent audio queue. This grid does not add feature credit or certify physical audio.

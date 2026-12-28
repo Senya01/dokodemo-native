@@ -102,8 +102,10 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     """Fit source tables across one row without resizing individual cells."""
     padding = 6
     space = width - gap * (len(grid)-1) - 2*padding*len(grid)
-    columns = {name: 1 for name in grid}
-    for _ in range(space//step - len(grid)):
+    # Even small guest banks need room for the name and numerator.
+    minimum = (89 + step) // step
+    columns = {name: minimum for name in grid}
+    for _ in range(space//step - sum(columns.values())):
         name = max(grid, key=lambda actor: len(grid[actor])/columns[actor])
         columns[name] += 1
     height = 30 + step*max((len(c)+columns[k]-1)//columns[k] for k, c in grid.items())
@@ -111,7 +113,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"motion": "DRTN", "topic": "ABG", "question": "ABC", "procedure": "AB", "decision": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "topic": "ABG", "question": "ABC", "procedure": "AB", "decision": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
                     text(left+panel-padding, top+16, f"{reached:,}/{len(cells):,}", 11, "#d0e0ec", end=True)))
@@ -376,6 +378,34 @@ def map_svg(data: dict) -> str:
         bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 5, "motion")
         svg.append(text(margin, bottom+10, "One square per ASC entry. Tests request commands directly. "
                         "A source-only entry is absent from that model’s package.", 12, "#aec6db"))
+        bottom += 19
+    if verification.get("motion_sounds") and not progress["stale"]:
+        from native_verification import cue_cells, cue_key_counts, cue_roles
+        tests = verification["run"]["tests"]
+        plan = tests["game-motion-source"]["observations"]
+        hits = tests["game-actor-commands"]["observations"]
+        player = tests["game-effect-voices"]["observations"]
+        grid = {}
+        for actor, name in enumerate(("Toro", "Robo", "Usagi", "Inu", "Kaeru", "Kuro")):
+            source = cue_cells(plan, actor, "plan")
+            tracks = {role: cue_cells(hits, actor, role) for role in cue_roles(actor)}
+            marks, _ = cue_key_counts(source, tracks)
+            grid[name] = marks.translate(str.maketrans("67", "MM"))
+        total = sum(map(len, grid.values()))
+        counted = sum(row["playable"]-row["missed"] for row in verification["motion_sounds"])
+        palette = {"B": ("#39b873", "Command"), "G": ("#7abfff", "Gait"),
+                   "T": ("#ce99ec", "Interruption"), "A": ("#70d9bf", "Guest walk"),
+                   "X": ("#efbe60", "Past end"), "S": ("#7b8998", "Unpackaged"),
+                   "U": ("#465365", "No ASC name")}
+        if any("M" in marks for marks in grid.values()):
+            palette["M"] = ("#ff8468", "Untested")
+        label = f"Motion sounds    {counted:,} triggered    ·    {total:,} source positions"
+        top = section(bottom+18, label, palette.values())
+        bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 6, "cue")
+        svg.append(text(margin, bottom+10,
+                        f"Silent playback    {player['cue_events']:,} events    ·    {player['cue_started']:,} clip starts"
+                        f"    ·    {player['cue_missing']:,} without a sample    ·    {player['cue_peak']} simultaneous voices",
+                        12, "#aec6db"))
         bottom += 19
     if programs and not progress["stale"] and all("ever_direct" in row for row in programs.values()):
         from native_verification import topic_states
