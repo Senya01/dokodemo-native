@@ -250,6 +250,75 @@ void CheckRepeatExit(const gameplay::RoomScriptVisits& trace,unsigned pc,bool se
     }
 }
 
+// NEKO 14A3F. Declining to say who it was must not set the
+// "already asked" latch. Only a finished exchange enables the callback.
+void CheckHeartbreak(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                     const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x14a3f;
+    const std::string person="\x82\xc8\x82\xc2\x82\xdf";
+    const Answers action{5,0,1,0,0,0};
+    auto before=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+    capacity_test::Lesson(before->talk,before->body,font,0,163,false,6,&action);
+    const auto& words=before->talk.vocabulary();
+    Check(words.MatchesPredicate(163,0x3f15) && words.MatchesPredicate(163,0x3f1b) &&
+          !TopicRead(before->talk,6) && !TopicRead(before->talk,6,2),"Missing action for the heartbreak story");
+    for(unsigned choice:{0u,1u,2u}) {
+        const bool cancel=choice==2, yes=choice!=1;
+        auto talk=before->talk;
+        const auto count=talk.fallback_list().CandidateCount();
+        const auto rank=PlaceRank(talk,topic);
+        const auto trace=talk_sweep::Track(talk,true);
+        auto state=std::make_unique<ReturnedVisit>();
+        Counts result;
+        TopicProbe visit;
+        if(yes) visit.entries={cancel?"":person};
+        Paths path{Draws::zero,false,false};
+        RunPath(std::move(talk),before->body,font,0,count,rank,topic,path,{unsigned(!yes)},
+                result,nullptr,state.get(),&visit);
+        const auto& learned=state->talk.vocabulary();
+        Check(result.accepted==(cancel?2u:yes?9u:1u) &&
+              state->talk.learned_word_serial()==(choice?1u:2u) &&
+              (!choice ? learned.FindWritten(person)==164 && visit.messages.count(0x14b9f)
+                       : !learned.HasField(164,0) && !visit.messages.count(0x14b9f)),
+              "Wrong dictionary or reaction after the question about a name");
+        Check(result.direct==1 && visit.messages.count(0x14ad4) && !visit.messages.count(0x14d06) &&
+              !visit.messages.count(0x14d3c) && TopicRead(state->talk,6)==!cancel &&
+              TopicRead(state->talk,6,2)==yes,"Heartbreak wrote the wrong first answer");
+        RecordProgram(seen,*trace);
+        unsigned draws=0;
+        const auto between=WaitForRepeat(state,font,0,topic,draws);
+        Check(draws==100 && between.direct+between.retried==between.runs &&
+              TopicRead(state->talk,6)==!cancel && TopicRead(state->talk,6,2)==yes,
+              "The answer changed during the exclusion interval");
+        const auto& source=state->talk;
+        const auto& saved=source.vocabulary();
+        for(bool restored:{false,true}) {
+            auto again=restored?base:source;
+            if(restored) {
+                again.RestoreContactHistory(source.ContactHistoryTables(),source.ProgressFlagWords());
+                again.fallback_list().RestoreSaveTable(source.fallback_list().SaveTable());
+                again.vocabulary().RestoreSaveTables(saved.DictionarySaveTable(),saved.QuestionSaveTable());
+            }
+            const auto options=again.fallback_list().CandidateCount();
+            const auto second=PlaceRank(again,topic);
+            const auto replay=talk_sweep::Track(again,true);
+            auto after=std::make_unique<ReturnedVisit>();
+            Counts second_result;
+            Paths retry{Draws::zero,false,false};
+            TopicProbe later;
+            RunPath(std::move(again),state->body,font,0,options,second,topic,retry,
+                    cancel?Answers{1}:Answers{1,1},second_result,nullptr,after.get(),&later);
+            Check(second_result.direct==1 && second_result.accepted==(cancel?1u:2u) &&
+                  later.messages.count(0x14ad4)==cancel && later.messages.count(0x14e34)==!cancel &&
+                  later.messages.count(0x14d06)==(choice==0) && later.messages.count(0x14d3c)==(choice==1) &&
+                  TopicRead(after->talk,6) && TopicRead(after->talk,6,2)==(choice==0),
+                  "Wrong recollection of the heartbreak answer");
+            RecordProgram(seen,*replay);
+        }
+    }
+    std::cout<<"Toro heartbreak learned 1 no 1 cancelled 1 repeated 3 restored 3\n";
+}
+
 // The first question requests a word. Only the deferred story with a
 // real answer sets bit 70 and enables the other three questions.
 void CheckRoboSeries(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

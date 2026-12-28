@@ -2579,3 +2579,7 @@ In the interactive map, open Topic selection and choose Explore procedures by se
 ## Selection paths at a glance
 
 The After a decline strip on the README map covers 107 procedures in 2,351 controlled contacts. Each companion panel counts procedures seen in a retried conversation out of those seen in the condition tests. Blue indicates a procedure visited in both a first-choice contact and a retried one. The eight purple cells occur only when all three draws decline. These contacts are a subset of the script checks and do not increase the denominator of the badge.
+
+## Toro remembers the answer about heartbreak
+
+Give Toro an action through a regular lesson, then answer the question about a breakup. Accept a name, say no or back out of the editor. On cancellation Toro remembers the initial answer but leaves the question open. After 100 other draws, verify both recollections and the new offer on a cancellation. Each case runs with current room state and again from the exported contact, selection and dictionary tables. This is a component restore within the test.

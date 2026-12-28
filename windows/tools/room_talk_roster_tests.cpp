@@ -1404,7 +1404,10 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckSecondWord(base,base_actor,font,species,seen);
         CheckWordAfterTraits(base,base_actor,font,species,seen);
         CheckThirdWord(base,base_actor,font,species,seen);
-        if(!species) CheckLaterPerson(base,base_actor,font,seen);
+        if(!species) {
+            CheckLaterPerson(base,base_actor,font,seen);
+            CheckHeartbreak(base,base_actor,font,seen);
+        }
         if(species==4) CheckCityOnly(base,base_actor,font,seen);
         if(species<2) {
             // Profile bit 1 selects the other action or name list. Test the
