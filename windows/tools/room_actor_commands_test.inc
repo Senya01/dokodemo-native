@@ -1,11 +1,11 @@
 // Distinguish an actor that finished from one that released the caller but
 // kept playing. Do not equate admission of an ASC with either outcome.
-char ExerciseCommand(ColdRoomActor& actor, unsigned original, unsigned& steps) {
+char ExerciseCommand(ColdRoomActor& actor, unsigned original, unsigned& steps, ActorCueTest& cues) {
     Check(actor.command()==original && !actor.command_ready(),"Command was not admitted cleanly");
     bool transferred=false;
     auto advance=[&] {
         Check(++steps<=20000,"Command did not release its caller");
-        if (!actor.Advance()) throw std::runtime_error("Actor update failed: "+actor.error());
+        cues.Step(actor);
         for (auto v:actor.position()) Check(std::isfinite(v),"Invalid actor position");
         if (actor.command() && actor.command()!=original) transferred=true;
     };
@@ -32,6 +32,7 @@ void VerifyAllCommands(const std::filesystem::path& dir) {
         ColdRoomActor initial;
         std::string error;
         if (!initial.Load(dir,model,1,error)) throw std::runtime_error(error);
+        ActorCueTest cues(dir,model);
         auto actor=initial;
         std::string states;
         unsigned total=0,longest=0;
@@ -42,7 +43,7 @@ void VerifyAllCommands(const std::filesystem::path& dir) {
             }
             unsigned steps=0;
             try {
-                states+=ExerciseCommand(actor,cmd,steps);
+                states+=ExerciseCommand(actor,cmd,steps,cues);
             } catch (const std::exception& e) {
                 throw std::runtime_error("Actor "+std::to_string(model)+" ASC "+std::to_string(cmd)+
                                          " update "+std::to_string(steps)+" "+e.what());
@@ -52,6 +53,7 @@ void VerifyAllCommands(const std::filesystem::path& dir) {
             actor=initial;
         }
         Check(!actor.Request(1295),"Request outside the actor command table succeeded");
+        cues.Report();
         std::cout<<"Command run "<<model<<" steps="<<total<<" longest="<<longest<<" states="<<states<<'\n';
     }
 }

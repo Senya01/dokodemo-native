@@ -53,6 +53,7 @@ class ColdRoomActor {
     unsigned command() const { return command_; }
 
   private:
+    friend class ActorCueTest;
     bool StartClip(uint32_t motion, unsigned blend_ticks = 0);
     unsigned MotionVariant() const;
     uint32_t LogicalMotion(unsigned record) const;

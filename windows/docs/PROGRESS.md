@@ -2369,3 +2369,9 @@ Kaeru has three possible opening messages. With the component's continuous draw 
 The new motion files added 26 timed requests and six combinations of an existing sound with a new volume. The previous effect test rejected the larger bank. The source reader now fingerprints every sound key in the shipped motions in playback order, including the actor, clip position, duration, key tick and control word. An independent native walk of the loaded meshes must produce the same fingerprint.
 
 The native check covers 1,749 keys up to the final tick, plus four keys beyond their clip durations. Of the 198 distinct sound IDs, four have no samples. The other IDs give 527 combinations of note and volume. At five SE settings the PCM checks cover 24,450,440 stereo frames. This test measures prepared buffers and key tables. It does not claim that a player has seen every scene or heard the output from a physical device.
+
+## What the actors actually play during a request
+
+The command test checks the sounds emitted by each actor against a fresh read of its motion bank. It checks every update, including empty queues, holds, blends, loop restarts and the handoff to ASC39. The comparison uses the motion cursor before the update because the script can already be on a different clip when the caller resumes.
+
+Across 4,274 requests and 1,004,561 updates, the default starting conditions trigger 39,907 events at 1,688 of the 1,749 available positions. They include 460 events on a clip's last tick and four events on a key between frame boundaries. There are also four keys past the end of their clips. Repeated keys and identical sound IDs retain separate positions. This is coverage of the actor's requests before mixing.

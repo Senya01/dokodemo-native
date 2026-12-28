@@ -1,4 +1,5 @@
 #include "gameplay/cold_room_actor.h"
+#include "room_actor_cues.h"
 #include "gameplay/room_motion_effects.h"
 #include "gameplay/room_activity_phase.h"
 #include "gameplay/room_activity_selector.h"
@@ -15,6 +16,7 @@
 #include <stdexcept>
 
 using dokodemo::gameplay::ColdRoomActor;
+using dokodemo::gameplay::ActorCueTest;
 
 namespace {
 void Check(bool ok, const char *message) {
