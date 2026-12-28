@@ -2539,3 +2539,7 @@ For 21 ordinary topics, the first answer sets the corresponding history bit. The
 ## Toro's remembered answers
 
 The first and later visits traverse the original dispatcher for three Toro topics. Each exclusion interval takes 100 selections across 99 completed conversations, including one redraw. Both live and restored histories retain the first-visit bit. The original procedure returns its refusal, the next topic runs and the actor returns to the room.
+
+## Remembered Robo topics
+
+These five Robo topics mark the answer before returning. After the same 100 intervening selections, trying each topic again reaches its own refusal and the dispatcher successfully redraws. The branch and return are checked twice at each site, with the live actor and after loading the saved contact history and selection ring.
