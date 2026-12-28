@@ -587,6 +587,16 @@ def actor_command_summary(tests):
     for k in ("loops", "transfers", "requests"):
         require(sum(x[k] for x in groups) == actual.get("commands" if k == "requests" else k),
                 f"ASC {k} total disagrees with command cells")
+    # The activity checker compares every packed command to its original
+    # words. Cross-check each resident separately so swapping equal totals
+    # between banks cannot pass.
+    for name, row in zip(("toro", "robo", "usagi", "inu", "kaeru"), groups):
+        jobs = tests.get(f"game-{name}-scene-jobs")
+        if jobs and jobs["state"] == "passed":
+            measured = jobs["observations"]
+            require(measured.get("original_commands") == ASC_ENTRIES and
+                    measured.get("matched_commands") == row["requests"] + row["selectors"],
+                    f"Activity and motion bank disagree for {name}")
     return groups
 
 

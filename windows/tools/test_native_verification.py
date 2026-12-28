@@ -591,7 +591,8 @@ class JournalTests(unittest.TestCase):
         self.assertEqual((parsed["in_range_turns"], parsed["direct_paths"], parsed["detours"]), (2571, 1631, 183))
         self.assertEqual((parsed["original_commands"], parsed["matched_commands"], parsed["classified_rows"]),
                          (1294, 842, 1523))
-        for old, new in ((events[-1], ""), ("packed 842", "packed 843"), ("prior 19", "prior 20"),
+        for old, new in ((events[-1], ""), ("packed 842", "packed 679"), ("packed 842", "packed 1295"),
+                         ("packed 842", "packed 0842"), ("prior 19", "prior 20"),
                          ("classes bb49", "classes 0b49"), (events[-1], events[-1] + "\n" + events[-1]),
                          ("ready 1523", "ready 1522"), ("scene 9 ", "scene 8 "), ("seated 1", "seated 0"),
                          ("inside 60 direct 32", "inside 61 direct 31"), ("detour 30", "detour 29"),
@@ -2550,6 +2551,21 @@ Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurr
                 target[key] = value
                 actor_command_summary(tests)
             target[key] = old
+        # An unrelated scene can legitimately grow a resident bank. Its
+        # exact size must still match both independent command traces.
+        for companion in ("toro", "robo", "usagi", "inu", "kaeru"):
+            key = f"game-{companion}-scene-jobs"
+            tests[key] = dict(state="passed", observations={"original_commands": ASC_ENTRIES, "matched_commands": 17})
+        self.assertEqual(groups, actor_command_summary(tests))
+        toro = tests["game-toro-scene-jobs"]["observations"]
+        inu = tests["game-inu-scene-jobs"]["observations"]
+        toro["matched_commands"], inu["matched_commands"] = 16, 18
+        with self.assertRaisesRegex(ValueError, "bank disagree for toro"):
+            actor_command_summary(tests)
+        toro["matched_commands"] = 17
+        with self.assertRaisesRegex(ValueError, "bank disagree for inu"):
+            actor_command_summary(tests)
+        inu["matched_commands"] = 17
         # A swap preserves the total number of running loops and returns.
         swapped = "\n".join(runs).replace("DRTD", "RDTD", 1)
         tests["game-actor-commands"]["observations"] = command_measurements(swapped, True)
