@@ -2147,3 +2147,7 @@ A lesson distinguishes doing something for someone from having it done for you. 
 Two lessons introduce distinct place names. An ordinary conversation classifies one as a city or a rural area. The resident then completes 99 other conversations, including one retry, to consume the 100 intervening draws before the same question can select the second place. Only this second lookup requests the other word. The history check counts writes from the previous cursor so it still works with a full ring.
 
 Three separate comparisons use the city and country spellings from the returned dictionary. Reversing both classifications swaps the names in all three. The intervening conversations establish the history interval. They do not earn coverage for a retried topic.
+
+## Robo quotes a variety show
+
+Two profiles for the named peer exercise the same conversation. Each teaches a peer and a variety show, then checks the dialogue without an eligible activity. Both mentions use the original fallback. With a third lesson, both mentions instead use the spelling from row 165. The name in row 163 and the title in row 164 retain their distinct display fields. All four visits reach both closing lines and return.

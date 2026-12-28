@@ -2577,11 +2577,16 @@ def dialogue_measurements(name, output):
                     require(next(lines, "") == (
                         f"Robo comparison profile {gender} filter {predicate} row 163 field 13 answers 2 returned 2"),
                         f"Missing Robo profile question in {name}")
+                for gender in range(2):
+                    require(next(lines, "") == (
+                        f"Robo show person {gender} answers 13/19 title 164 learned 165 returned 2"),
+                        f"Missing Robo show question or activity in {name}")
                 require(next(lines, "") == (
                     "Robo news returned 248 selected 246 stories 63 phrases 216 previous 124 fallback 2"),
                     f"Incomplete Robo news dispatch in {name}")
                 extra = {"news_shows": 248, "news_stories": 6, "news_selected": 246,
                          "news_phrases": 216, "news_previous": 124, "news_fallback": 2,
+                         "show_lessons": 6, "show_answers": 38, "show_fallback": 2, "show_returns": 4,
                          "comparison_names": 2, "comparison_traits": 38, "comparison_answers": 4,
                          "comparison_returns": 4}
             elif actor == 2:

@@ -833,6 +833,7 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
 }
 
 #include "room_place_question_test.inc"
+#include "room_show_question_test.inc"
 #include "room_talk_revisit_test.inc"
 
 void WriteCalendar(const Counts& totals,const std::vector<unsigned>& entries,
@@ -1280,7 +1281,10 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             }
             profile=prior;
         }
-        if(species==1) CheckBulletins(base,base_actor,font,dir,seen);
+        if(species==1) {
+            CheckRoboShow(base,base_actor,font,seen);
+            CheckBulletins(base,base_actor,font,dir,seen);
+        }
         if(species==4) CheckKaeruPlaces(base,base_actor,font,seen);
         CheckInvitations(base,base_actor,font,species,seen);
         return roster_sweep::WriteCommands(seen,species,Route::invite);

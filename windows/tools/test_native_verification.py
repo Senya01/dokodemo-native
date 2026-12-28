@@ -3830,7 +3830,11 @@ class DialogueTests(unittest.TestCase):
                     "Robo comparison profile 0 filter 18874 row 163 field 13 answers 2 returned 2",
                     "Robo comparison profile 1 filter 18844 row 163 field 13 answers 2 returned 2",
                 ]
-                log = "\n".join([traits, comparisons[0], traits, comparisons[1], news, log])
+                shows = [f"Robo show person {g} answers 13/19 title 164 learned 165 returned 2" for g in range(2)]
+                log = "\n".join([traits, comparisons[0], traits, comparisons[1], *shows, news, log])
+                expected.update(show_lessons=6, show_answers=38, show_fallback=2, show_returns=4)
+                self.reject_changes(name, log, (shows[1], shows[0]), ("13/19", "13/18"),
+                                    ("title 164", "title 163"), ("learned 165", "learned 164"))
                 expected.update(comparison_names=2, comparison_traits=38, comparison_answers=4,
                                 comparison_returns=4)
                 self.reject_changes(name, log, (comparisons[1], comparisons[0]), ("positive 19", "positive 18"),
