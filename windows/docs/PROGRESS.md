@@ -2241,3 +2241,9 @@ Purple squares show where the random draw can only choose explicit cases. Find e
 ## Show draw defaults on the README map
 
 The static map uses the same purple squares as the interactive panel. A note reports how many defaults follow an exhaustive draw. These squares remain in the denominator of the outcomes badge. The number of selected cases still comes exclusively from visits.
+
+## Gifts on a trip in the script map
+
+The Trips filter now includes the gift conversation at each companion's first destination. Recording starts at the delivery entry after preparation and the outward journey. Each choice checks the two speakers, the trip home, the visitor's motions and the actual inventory item. The negative cases on the roof also check a cancelled lesson and a full bag.
+
+The five outing tests check 34 script cases. Each test also exercises both item choices in the room and reopens the inventory from the saved files. Only the component's script commands contribute to this trace. The two cold visits per actor are separate checks. The map counts a command once even when several gifts use it.

@@ -37,7 +37,8 @@ constexpr OutingGiftCase outing_gift_cases[]{
 };
 
 void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView& font,
-                     const std::filesystem::path& game,OutingGiftCase route,unsigned actor=0) {
+                     const std::filesystem::path& game,OutingGiftCase route,
+                     delivery_program::ObservedProgram& delivered,unsigned actor=0) {
     const auto& expected=deliveries.at(actor);
     recovered::RngNativeOwner rng;
     rng.ApplyInitializerTimeT32(168,1,"Outing transfer");
@@ -55,7 +56,8 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         PrepareOutingGift(talk,font,true,true);
     }
     unsigned returns=0;
-    const auto visits=talk_sweep::Track(talk);
+    // Exclude the setup lessons and the trip to the destination.
+    const auto visits=talk_sweep::Track(talk,true);
     talk.BindOutingGiftReturn([&](bool handled){if(handled) ++returns;});
     Check(talk.BeginOutingGift(*inventory) && !talk.BeginOutingGift(*inventory),"Missing gift owner");
     unsigned last=0,editors=0,answers=0,buttons=0,scenes=0,inventory_visits=0,gift_choices=0,preludes=0;
@@ -127,6 +129,9 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
              <<" choices "<<answers<<" linked "<<count(0x12129)<<" returns "<<returns<<" item "
              <<(item?item->id:-1)<<" services "<<talk_sweep::DispatchIds(visits->services)<<std::endl;
     Check(talk.finished() && talk.ordinary_source_return() && returns==1,"Outing gift did not return");
+    Check(!visits->program.empty() && visits->program.front().site==expected.entry,
+          "Wrong outing gift script entry");
+    delivery_program::RecordProgram(delivered,*visits);
     if(actor) {
         const auto delta=route.answer-1;
         Check(scenes==1 && gift_choices==1 && inventory_visits==1 &&
@@ -178,6 +183,7 @@ void CheckNamedDelivery(const std::filesystem::path& dir,const recovered::Packag
     profile.adopted_at={0,0,0,12,19,11,2026};
     profile.nickname.Assign("Pokepi");
     profile.player.Assign("Nana");
+    delivery_program::ObservedProgram delivered;
     for(unsigned draw:{0u,35u,70u}) for(unsigned answer:{1u,2u}) {
         gameplay::RoomTalkState talk;
         std::string error;
@@ -221,6 +227,7 @@ void CheckNamedDelivery(const std::filesystem::path& dir,const recovered::Packag
         Check(accepted && arrived && talk.finished() && talk.ordinary_source_return() &&
               talk.contact_location().scene==expected.scene,"No handoff at first destination");
         std::cout<<"Actor "<<actor<<" scene "<<expected.scene<<" draw "<<draw<<" answer "<<answer<<std::endl;
-        CheckOutingGift(talk,font,game,{draw,answer},actor);
+        CheckOutingGift(talk,font,game,{draw,answer},delivered,actor);
     }
+    delivery_program::roster_sweep::WriteCommands(delivered,actor,delivery_program::roster_sweep::Profile::outing_gifts);
 }

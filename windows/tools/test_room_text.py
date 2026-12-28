@@ -94,7 +94,7 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     if catalog:
         expected = (22, 23, 24)
     if route is not None:
-        if revisit or catalog or conditions or not 25 <= route <= 40:
+        if revisit or catalog or conditions or not 25 <= route <= 41:
             raise ValueError("Invalid route program trace")
         expected = (route,)
     if len(traces) != len(expected):
@@ -368,6 +368,10 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         if answers is not None:
             _, code = original_questions(data, answers)
             print(trace_masks(answers, code, traces, route=40))
+        if outing_gifts or actor_gifts is not None:
+            actor = 0 if outing_gifts else actor_gifts
+            _, code = original_questions(data, actor)
+            print(trace_masks(actor, code, traces, route=41), flush=True)
         # The order after catalog_resident follows roster_sweep::Profile.
         routes = (guest_topics, earned_trips, trip_series, familiar_trips, travel_periods, invitation,
                   sleep, categories, readings, capacity, home_offers, rumors)

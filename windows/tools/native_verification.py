@@ -145,7 +145,7 @@ def valid_stamp(stamp):
 ROUTE_PROFILES = (
     (("guest-topics", 25),),
     (("earned-trips", 26), ("trip-series", 27), ("familiar-trips", 28),
-     ("travel-periods", 29), ("home-offers", 35)),
+     ("travel-periods", 29), ("home-offers", 35), ("outing-gifts", 41)),
     (("lesson-categories", 32), ("reading-confirmation", 33), ("vocabulary-capacity", 34)),
     (("invitation-answers", 30), ("sleep-replies", 31), ("rumors", 36)),
     (("ending", 38),),
@@ -165,19 +165,20 @@ def route_tests(actor):
             elif suffix == "ending":
                 programs = ["post-profile-tests.exe"]
                 script = "test_toro_ending.py"
-            elif suffix in ("home-offers", "rumors"):
+            elif suffix in ("home-offers", "rumors", "outing-gifts"):
                 programs.insert(0, "post-profile-tests.exe")
                 if actor == "toro":
                     programs.append("room-contact-tests.exe")
-                script = "test_room_home_offers.py" if suffix == "home-offers" else "test_room_rumors.py"
+                script = "test_room_" + suffix.replace("-", "_") + ".py"
             yield group, f"game-{actor}-{suffix}", profile, programs, script
 
 
-def route_observations(tests, actor, *, decisions=True, endings=True, openings=True, replies=True):
+def route_observations(tests, actor, *, decisions=True, endings=True, openings=True, replies=True, gifts=True):
     for group, name, profile, programs, script in route_tests(actor):
         # Archived eight-digit maps include four route groups at most.
         if ((profile >= 36 and not decisions) or (profile >= 38 and not endings)
-                or (profile >= 39 and not openings) or (profile >= 40 and not replies)):
+                or (profile >= 39 and not openings) or (profile >= 40 and not replies)
+                or (profile >= 41 and not gifts)):
             continue
         t = tests.get(name, {})
         require(t.get("state") == "passed" and t.get("programs") == programs and t.get("scripts") == [script],
@@ -211,6 +212,8 @@ def program_summary(tests, maps):
     endings = 38 in profiles
     openings = 39 in profiles
     replies = 40 in profiles
+    gifts = 41 in profiles
+    require(not gifts or replies, "Missing answer routes before outing gifts")
     require(not replies or openings, "Missing first-day routes before the answer sweep")
     require(not openings or endings, "Missing earlier ending routes")
     digits = 9 if endings else 8 if profiles else 7
@@ -361,7 +364,7 @@ def program_summary(tests, maps):
             combined = [0] * len(ROUTE_PROFILES)
             added = [0] * len(ROUTE_PROFILES)
             for n, label, profile, obs in route_observations(
-                    tests, name, decisions=has_decisions, endings=endings, openings=openings, replies=replies):
+                    tests, name, decisions=has_decisions, endings=endings, openings=openings, replies=replies, gifts=gifts):
                 hits, gain = obs.get("route_commands"), obs.get("additional_commands")
                 require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
@@ -381,6 +384,10 @@ def program_summary(tests, maps):
                             and 0 < obs["non_first"] <= obs["answers"] and obs["direct"] > 0
                             and obs["direct"] + obs["retries"] + obs["declined"] == obs["paths"],
                             f"Incomplete conversation replies for {actor}")
+                if profile == 41:
+                    require(obs.get("script_cases") == (10 if name == "toro" else 6)
+                            and obs.get("deliveries") == obs.get("cold_visits") == 2,
+                            f"Incomplete outing gift checks for {actor}")
                 combined[n] += hits
                 added[n] += gain
             if partners:

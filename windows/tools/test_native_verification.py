@@ -1439,7 +1439,7 @@ class JournalTests(unittest.TestCase):
                 ((0, 0x30), (2, -1), (6, 0x31), (7, 0x30), (12, 0x31))]
         logs, results = {}, {}
         cases = list(route_tests("toro"))
-        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39, 40])
+        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39, 40, 41])
         for group, name, profile, programs, script in cases:
             # One shared instruction, plus different replies on two visits.
             tail = {25: "00000631", 27: "00000730", 31: "00000c31"}.get(profile, "")
@@ -1474,6 +1474,17 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             procedure_states(packed[:-1], 9)
         from native_verification import route_observations
+        gifts = "game-toro-outing-gifts"
+        self.assertEqual(results[gifts]["observations"]["route_profile"], 41)
+        self.assertEqual(results[gifts]["scripts"], ["test_room_outing_gifts.py"])
+        self.assertEqual(results[gifts]["programs"],
+                         ["post-profile-tests.exe", "room-talk-state-tests.exe", "room-contact-tests.exe"])
+        before_gifts = {name: result for name, result in results.items() if name != gifts}
+        self.assertEqual(len(list(route_observations(before_gifts, "toro", gifts=False))), 15)
+        with self.assertRaises(ValueError):
+            route_map(before_gifts, logs, "Toro", 0, 4, 3)
+        with self.assertRaises(ValueError):
+            route_map(results, {**logs, gifts: logs["game-toro-trip-series"]}, "Toro", 0, 4, 3)
         answers = "game-toro-answers"
         self.assertEqual(results[answers]["observations"]["route_profile"], 40)
         self.assertEqual(results[answers]["observations"]["additional_commands"], 0)
@@ -3353,8 +3364,20 @@ class DialogueTests(unittest.TestCase):
                          for op in DEFAULT_SLOT_CHECKS)
         body = "first\nsecond"
         self.assertEqual(checked_trace(name, prefix + body, runner), body)
-        self.assertEqual(checked_trace("game-toro-outing-gifts", "audio\n" + prefix + body, runner),
-                         "audio\n" + body)
+        from native_code_inventory import read_script_index
+        from record_native_run import ROOT
+        gift = "game-toro-outing-gifts"
+        delivery = {"programs": ["post-profile-tests.exe", "room-talk-state-tests.exe", "room-contact-tests.exe"],
+                    "scripts": ["test_room_outing_gifts.py"]}
+        size = read_script_index(ROOT)["Toro"]["instructions"]
+        line = f"route_commands actor=0 profile=41 total={size} seen=1 mask=01" + "00"*((size+7)//8-1)
+        log = "audio\n" + prefix + line + "\n" + body
+        self.assertEqual(checked_trace(gift, log, delivery), "audio\n" + body)
+        for text, command in ((log, runner), (log.replace(line, ""), delivery),
+                              (log.replace("audio\n", ""), delivery),
+                              (log.replace("profile=41", "profile=40"), delivery)):
+            with self.assertRaises(ValueError):
+                checked_trace(gift, text, command)
         for text in (body, prefix + prefix + body, body + "\n" + prefix, prefix.replace(" 8 ", " 9 ") + body,
                      prefix.replace("frame", "ignored") + body):
             with self.assertRaises(ValueError):

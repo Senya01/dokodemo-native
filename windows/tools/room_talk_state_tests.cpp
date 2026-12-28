@@ -4480,6 +4480,9 @@ void CheckOutingActorWait(gameplay::RoomTalkState& talk,const recovered::Package
     }
 }
 
+namespace delivery_program {
+#include "room_talk_program_test.inc"
+}
 #include "room_outing_gift_test.inc"
 #include "room_sender_greeting_test.inc"
 
@@ -4548,7 +4551,8 @@ public:
     }
 };
 
-void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned gifts=0,bool busy=false) {
+void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned gifts=0,bool busy=false,
+                delivery_program::ObservedProgram* delivered=nullptr) {
     gameplay::AcceptedProfile profile{};
     profile.nickname.Assign("Toro");
     profile.player.Assign("Nana");
@@ -4707,7 +4711,8 @@ void HomeOuting(const std::filesystem::path& dir,const recovered::PackageView& f
                   place.kind==12 && place.transfer_minute==12345678,
                   "Ordinary contact lost the selected roof or its transfer time");
             if(gifts) {
-                CheckOutingGift(talk,font,dir.parent_path(),outing_gift_cases[gifts-1]);
+                Check(delivered!=nullptr,"Missing roof delivery record");
+                CheckOutingGift(talk,font,dir.parent_path(),outing_gift_cases[gifts-1],*delivered);
                 return;
             }
             Check(talk.BeginOutingReturn() && !talk.BeginOutingReturn(),"Roof return entry or nested entry");
@@ -4823,10 +4828,12 @@ int main(int argc,char** argv) {
             return 0;
         }
         if(argc==4 && std::string_view(argv[3])=="--outing-gifts") {
+            delivery_program::ObservedProgram delivered;
             for(unsigned trial=1;trial<=std::size(outing_gift_cases);++trial) {
                 std::cout<<"Trial "<<trial<<std::endl;
-                HomeOuting(argv[1],font,trial);
+                HomeOuting(argv[1],font,trial,false,&delivered);
             }
+            delivery_program::roster_sweep::WriteCommands(delivered,0,delivery_program::roster_sweep::Profile::outing_gifts);
             return 0;
         }
         if (argc==5) {
