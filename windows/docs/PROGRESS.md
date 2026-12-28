@@ -2747,3 +2747,7 @@ Check the spelling decline and the two accepted answers separately. The Inu repo
 ## The full conversation after a declined subject
 
 The conversation runner records commands only after the subject and its replacement return to the dispatcher. It checks the original choice, the decline, the second draw and its return. Protected exits stay separate from retries.
+
+## Vocabulary groups in the command report
+
+The report keeps the two first-attempt sources and the seven replacement groups in each procedure. It counts shared commands just once. The validator checks the runner, group order, input sizes, visit flags, overlap and the measured procedure sets for every companion.

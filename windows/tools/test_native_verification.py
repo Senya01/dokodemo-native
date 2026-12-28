@@ -1590,6 +1590,64 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 record(profile, visits)
 
+    def test_vocabulary_replacements_are_separate_from_first_attempts(self):
+        from native_verification import TOPIC_STATES, check_roster_commands
+        from record_native_run import roster_sources
+
+        a, b = ("game-toro-roster-"+mode for mode in ("sweep", "revisit"))
+        early = {p+"retry": 1 for p in TOPIC_STATES[:6]}
+        later = {"roles_retry": 1}
+        results = {a: {"observations": early}, b: {"observations": later}}
+        lines = {a: ["direct_commands actor=0 reports=6 total=5 seen=2 mask=03"],
+                 b: ["direct_commands actor=0 reports=11 total=5 seen=2 mask=14"]}
+        lines[a].extend(f"roster_commands actor=0 profile={i} total=5 seen=2 mask=06" for i in range(6))
+        lines[b].append("roster_commands actor=0 profile=6 total=5 seen=1 mask=08")
+        for name in (a, "game-inu-roster-revisit"):
+            with self.assertRaises(ValueError):
+                roster_sources(results, lines, [1026, 1027], a, name, 5, None)
+        start, revisit, flags = roster_sources(results, lines, [1026, 1027], a, b, 5, None)
+        self.assertEqual((start, revisit, flags), (7, 28, "0fd1fe"))
+        self.assertEqual((early["direct_commands"], early["replaced_commands"], early["overlap_commands"]),
+                         (2, 2, 1))
+        self.assertEqual((later["direct_commands"], later["replaced_commands"], later["overlap_commands"]),
+                         (2, 1, 0))
+
+        packed = f"{(1026 | (2 << 12) | (1 << 22)):09x}{(1027 | (3 << 12) | (3 << 22)):09x}"
+        def check(left=early, right=later, cells=flags):
+            return check_roster_commands("Toro", left, right, packed, 9, cells)
+        self.assertEqual(check(), (3, 3))
+        for cells in (None, "", flags[:-1], flags+"000", "0fz1fe", "2fd1fe", "0ff1fe", "001102"):
+            with self.assertRaises(ValueError):
+                check(cells=cells)
+        for key in ("overlap_commands", "replacement_commands", "direct_commands", "roster_commands"):
+            with self.assertRaises(ValueError):
+                check(left=early | {key: 0})
+        for invalid in (None, True, 0, "1", -1):
+            with self.assertRaises(ValueError):
+                check(left=early | {"after_lessons_retry": invalid})
+        for key in ("roles_retry", "roles_replacement_commands", "replaced_commands"):
+            with self.assertRaises(ValueError):
+                check(right=later | {key: False})
+
+    def test_vocabulary_trace_owner_order_and_repetition(self):
+        from record_native_run import roster_records, trace_members
+
+        records = [f"roster_commands actor=3 profile={i} total=3 seen=2 mask=06" for i in range(6)]
+        owner = "game-inu-roster-sweep"
+        self.assertEqual(roster_records(owner, records), records)
+        self.assertEqual(roster_records("game-usagi-roster-sweep", []), [])
+        self.assertEqual(trace_members(records[:1], "Inu", 3, 0, 3, roster=True), 6)
+        for group in (records[:-1], records[::-1], records+records[:1], [records[0]]*6):
+            with self.assertRaises(ValueError):
+                roster_records(owner, group)
+        for name in ("game-usagi-roster-sweep", "game-actor-script-index", "game-toro-roster-sweep",
+                     "game-inu-roster-revisit", "game-topic-conditions"):
+            with self.assertRaises(ValueError):
+                roster_records(name, records)
+        for options in (dict(route=True), dict(retry=True), dict(roster=True, retry=True)):
+            with self.assertRaises(ValueError):
+                trace_members(records[:1], "Inu", 3, 0, 3, **options)
+
     def test_selection_sources_can_overlap_without_inflating_command_totals(self):
         from record_native_run import selection_masks
         combined, choices, counts = selection_masks("Kaeru", [1027, 1026, 1025], [3, 14, 6, 20])

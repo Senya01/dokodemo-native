@@ -4151,14 +4151,14 @@ class ConditionalCoverage:
         return result
 
 
-def trace_members(records, actor, number, expected, size, *, route=False, retry=False, decisions=None):
+def trace_members(records, actor, number, expected, size, *, route=False, retry=False, roster=False, decisions=None):
     """Read one mask in the original, switch-free command order."""
-    rows = [s for s in records if s.startswith(("direct_commands", "route_commands", "retry_commands"))]
+    rows = [s for s in records if s.startswith(("direct_commands", "route_commands", "retry_commands", "roster_commands"))]
     require(len(rows) == 1, f"Expected exactly one command mask for {actor}")
-    require(not (route and retry), "Ambiguous command trace owner")
+    require(route + retry + roster <= 1, "Ambiguous command trace owner")
     header = f"direct_commands actor={number} reports"
-    if route or retry:
-        kind = "route" if route else "retry"
+    if route or retry or roster:
+        kind = "route" if route else "retry" if retry else "roster"
         header = f"{kind}_commands actor={number} profile"
     match = re.fullmatch(rf"{header}={expected} total={size} "
                          rf"seen=([1-9]\d*) mask=([0-9a-f]{{{2*((size+7)//8)}}})"
@@ -4304,6 +4304,64 @@ def selection_records(name, records):
     return groups
 
 
+# Six independent sweeps start in the first test. The relationship sweep
+# belongs to revisit. Usagi has two guarded exits and no replacement in each.
+ROSTER_GROUPS = {f"game-{actor.lower()}-roster-{mode}": (i, start, stop)
+                 for i, actor in enumerate(ACTORS)
+                 for mode, start, stop in (("sweep", 0, 6), ("revisit", 6, 7))}
+
+
+def roster_records(name, records):
+    rows = [s for s in records if s.startswith("roster_commands")]
+    if name not in ROSTER_GROUPS:
+        require(not rows, f"Unexpected ordinary replacement in {name}")
+        return
+    i, start, stop = ROSTER_GROUPS[name]
+    profiles = [] if i == 2 else range(start, stop)
+    require(len(rows) == len(profiles) and all(
+        row.startswith(f"roster_commands actor={i} profile={p} ") for row, p in zip(rows, profiles)),
+        f"Wrong ordinary replacement reports in {name}")
+    return rows
+
+
+def roster_sources(results, lines, layout, a, b, size, decisions):
+    """Retain the two direct sources, then each replacement group, per procedure."""
+    require(ROSTER_GROUPS[a][0] == ROSTER_GROUPS[b][0] and ROSTER_GROUPS[a][1] == 0
+            and ROSTER_GROUPS[b][1] == 6, "Mismatched roster traces")
+    batches = []
+    members = [0] * 9
+    for table, name in enumerate((a, b)):
+        i, start, stop = ROSTER_GROUPS[name]
+        expected = 6 if table == 0 else (11, 13, 9, 9, 7)[i]
+        traces = roster_records(name, lines[name])
+        records = [s for s in lines[name] if not s.startswith("roster_commands")]
+        direct = trace_members(records, ACTORS[i], i, expected, size, decisions=decisions)
+        members[table] = direct
+        obs = results[name]["observations"]
+        union = 0
+        for p in range(start, stop):
+            bits = 0 if i == 2 else trace_members([traces[p-start]], ACTORS[i], i, p, size,
+                                                   roster=True, decisions=decisions)
+            prefix = TOPIC_STATES[p]
+            require(bool(bits) == bool(obs[prefix+"retry"]), f"Unexpected retry mask for {name}")
+            members[p+2] = bits
+            obs[prefix+"replacement_commands"] = bits.bit_count()
+            union |= bits
+        obs.update(direct_commands=direct.bit_count(), roster_commands=(direct | union).bit_count(),
+                   replaced_commands=union.bit_count(), overlap_commands=(direct & union).bit_count())
+        batches.append(direct | union)
+    # A packed cell is a set of sources. A visit can belong to many sets.
+    cells = []
+    for group in layout:
+        width = group & 1023
+        mask = (1 << width) - 1
+        flags = sum(bool(v & mask) << n for n, v in enumerate(members))
+        cells.append(f"{flags:03x}")
+        members = [v >> width for v in members]
+    require(not any(members), f"Invalid ordinary trace width for {a}")
+    return batches[0], batches[1], "".join(cells)
+
+
 def program_map(results, lines):
     """Join script layout, ordinary and calendar visits, and individually checked routes."""
     index = "game-actor-script-index"
@@ -4348,8 +4406,7 @@ def program_map(results, lines):
         calls = CallCoverage(match[6], size, index_row["opcodes"])
         decisions = ConditionalCoverage(match[4], size, binary_count, switches, calls)
         a, b = names[2*i:2*i+2]
-        initial = trace_members(lines[a], actor, i, 6, size, decisions=decisions)
-        repeat = trace_members(lines[b], actor, i, (11, 13, 9, 9, 7)[i], size, decisions=decisions)
+        initial, repeat, sources = roster_sources(results, lines, layout, a, b, size, decisions)
         traces = [0]*4
         for n, (key, line) in enumerate(zip(CONTROL_PROFILES[i], scenarios[i], strict=True)):
             traces[n] = trace_members([line], actor, i, key if n else 1, size, retry=bool(n), decisions=decisions)
@@ -4400,8 +4457,7 @@ def program_map(results, lines):
         for tag, count in (("loaded_commands", compiled), ("loaded_procedures", groups),
                            ("loaded_bytes", int(match[2])), ("ordinary_entries", ordinary)):
             totals[actor.lower()+"_"+tag] = count
-        for key, bits in ((a, initial), (b, repeat)):
-            results[key]["observations"]["direct_commands"] = bits.bit_count()
+        cells[actor]["roster_paths"] = sources
         results[b]["observations"]["additional_commands"] = (repeat & ~initial).bit_count()
     return cells
 
@@ -4446,6 +4502,13 @@ def checked_trace(name, output, command):
     rows = output.split("\n")
     check_word_requests(name, rows)
     selection_records(name, rows)
+    replacements = roster_records(name, rows)
+    if replacements:
+        i, start, stop = ROSTER_GROUPS[name]
+        actor = ACTORS[i]
+        size = read_script_index(ROOT)[actor]["instructions"]
+        for p, row in zip(range(start, stop), replacements):
+            trace_members([row], actor, i, p, size, roster=True)
     prefix = "KSC default slot "
     positions = [pos for pos, row in enumerate(rows) if row.startswith(prefix)]
     runner = "room-talk-state-tests.exe" in command.get("programs", ())

@@ -287,6 +287,59 @@ SELECTION_LAYOUTS = {
 }
 
 
+# Two first-attempt masks and seven replacement masks per procedure,
+# in the same actor order as the full contact sweep.
+ROSTER_LAYOUTS = {
+    "Toro": "4f1bd6bcb78829344fbf165eb4497ab537bb822f4773e2f136397cf331828048",
+    "Robo": "7b197dbf9a6febb7de246819cee9eca4333b17f3d1c9dd6c9dfedfe1ec42bccf",
+    "Usagi": "a2d95e292c4e188c63caa6da3d31c0de8a2bea2d9b82df0128f3af78b06b9ee3",
+    "Inu": "1e25289ebaefd56d2d223b7419a65dfe9d3ef91e70189880dfbfbac60746df5e",
+    "Kaeru": "c1c5077dd2fc9b319b1e065aaccc936f562ad1f5e5e2cc517dbe79f6fe31c35e"
+}
+
+
+def check_roster_commands(actor, early, later, packed, digits, paths):
+    """Match the two direct reports and seven replacement groups to procedure visits."""
+    require(isinstance(paths, str) and len(paths)*digits == 3*len(packed) and paths
+            and all(c in "0123456789abcdef" for c in paths), f"Invalid roster sources for {actor}")
+    spans = {}
+    for i in range(len(paths)//3):
+        flags = int(paths[i*3:i*3+3], 16)
+        word = int(packed[i*digits:(i+1)*digits], 16)
+        # 0 and 1 are first-attempt sources, 2..7 are the first six sets
+        # of replacements and bit 8 belongs to the last vocabulary profile.
+        require(flags <= 511 and bool(flags & 0xfd) == bool(word & (1 << 22))
+                and bool(flags & 0x102) == bool(word & (1 << 23)), f"Wrong roster owner for {actor}")
+        visits, commands = spans.get(flags, (0, 0))
+        spans[flags] = visits+1, commands+((word >> 12) & 1023)
+
+    def checked(obs, name, mask):
+        value = obs.get(name)
+        lower = sum(count for flags, (count, _) in spans.items() if flags & mask)
+        upper = sum(width for flags, (_, width) in spans.items() if flags & mask)
+        require(type(value) is int and lower <= value <= upper, f"Bad {name} in the {actor} roster")
+        return value
+
+    totals = []
+    for obs, bit, states in ((early, 1, range(6)), (later, 2, (6,))):
+        direct = checked(obs, "direct_commands", bit)
+        groups = [checked(obs, TOPIC_STATES[p]+"replacement_commands", 4 << p) for p in states]
+        retries = [obs.get(TOPIC_STATES[p]+"retry") for p in states]
+        require(all(type(total) is int and total >= 0 and bool(n) == bool(total)
+                    for n, total in zip(groups, retries)),
+                f"Missing or unexpected replacement commands for {actor}")
+        mask = sum(4 << p for p in states)
+        retry = checked(obs, "replaced_commands", mask)
+        total = checked(obs, "roster_commands", bit | mask)
+        shared = obs.get("overlap_commands")
+        possible = sum(width for flags, (_, width) in spans.items() if flags & bit and flags & mask)
+        require(direct and max(groups) <= retry <= sum(groups) and type(shared) is int
+                and 0 <= shared <= min(direct, retry, possible) and direct + retry - shared == total,
+                f"Bad roster command union for {actor}")
+        totals.append(total)
+    return tuple(totals)
+
+
 def check_selection_commands(actor, scenarios, packed, digits, choices):
     name = actor.lower()
     require(isinstance(choices, str) and len(choices)*digits == len(packed)
@@ -442,6 +495,12 @@ def program_summary(tests, maps):
     has_ordinary = any(key.endswith(("_topic_conditions", "_topic_both", "_topic_outcomes",
                                        "_topic_unseen", "_branching_topics", "_paired_topics"))
                        for key in index)
+    has_roster = (any(isinstance(data, dict) and "roster_paths" in data for data in maps.values())
+                  or any(k in ("roster_commands", "overlap_commands", "replaced_commands")
+                         or k.endswith("replacement_commands")
+                         for actor in ACTORS for mode in ("sweep", "revisit")
+                         for k in tests.get(f"game-{actor.lower()}-roster-{mode}", {}).get("observations", {})))
+    require(not has_roster or has_ordinary, "Roster visits without ordinary decisions")
     require(not has_ordinary or has_retries, "Ordinary decisions without selection traces")
     require(not has_retries or (has_selections and has_words), "Unbound selection traces")
     require(not has_words or has_bounds, "Missing switch layout before word checks")
@@ -473,6 +532,8 @@ def program_summary(tests, maps):
                 fields.add("word_checks")
             if has_retries:
                 fields.add("selection_paths")
+            if has_roster:
+                fields.add("roster_paths")
             require(isinstance(packed, dict) and set(packed) == fields and
                     isinstance(packed["decisions"], list) and len(packed["decisions"]) == entries,
                     f"Incomplete conditional map for {actor}")
@@ -571,8 +632,14 @@ def program_summary(tests, maps):
             reached += bool(count)
             full += count == size
             roots += topic and bool(count)
-        initial = original.get("direct_commands")
-        repeat = later.get("direct_commands")
+        if has_roster:
+            sources = maps[actor]["roster_paths"]
+            initial, repeat = check_roster_commands(actor, original, later, packed, digits, sources)
+            require(hashlib.sha256(sources.encode()).hexdigest() == ROSTER_LAYOUTS[actor],
+                    f"Roster procedure sources changed for {actor}")
+        else:
+            initial = original.get("direct_commands")
+            repeat = later.get("direct_commands")
         second = later.get("additional_commands")
         third = (check_selection_commands(actor, scenarios, packed, digits, maps[actor]["selection_paths"])
                  if has_retries else scenarios.get(name+"_direct_commands"))
