@@ -132,7 +132,11 @@ def partner_paths(actor, topics):
 
 def outing_prompts(name, script, code):
     """Match the subtype switch to the first question in each of its handlers."""
+    import hashlib
+    from ksc_format import parse_header
     from package_room_teaching_category import prompted_lesson_entries
+
+    header = parse_header(script)
 
     family = prompted_lesson_entries(name, code, script)
     starts = [i for i, op in enumerate(code) if op["opcode"] == 0x30] + [len(code)]
@@ -154,15 +158,19 @@ def outing_prompts(name, script, code):
             if key is None or key >> 28 != 2 or (key & 0x0fffffff) in menus:
                 raise ValueError(f"Repeated or missing invitation class in {name}")
             target = op["references"][0]["target"]
-            intro = []
+            intro, labels = [], []
             for item in bodies[target]:
                 if item["opcode"] == 0x48:
                     intro.append(item["code_offset"])
+                if item["opcode"] == 0x88:
+                    offset = item["offset"] + 1
+                    start = header.pool_start + int.from_bytes(script[offset:offset+2], "little")
+                    labels.append(script[start:script.index(0, start)+1])
                 if item["opcode"] == 0x8b and script[item["offset"]+1] == 0x21:
                     size = script[item["offset"]+2]
-                    if len(intro) != 1 or not 2 <= size <= 19:
+                    if len(intro) != 1 or len(labels) != size or not 2 <= size <= 19:
                         raise ValueError(f"Unexpected word prompt in {name}")
-                    menus[key & 0x0fffffff] = (intro[0], size)
+                    menus[key & 0x0fffffff] = (intro[0], size, hashlib.sha256(b"".join(labels)).hexdigest())
                     break
             key = None
     if key != 0 or len(menus) != 9 or len(set(menus.values())) != 9:
@@ -182,9 +190,9 @@ def check_outing_lessons(data, actor, code, output):
     rows = list(outing_rows(script, header, roster))
     starts = f"Starting familiar actor {actor} descriptor ".encode()
     log = iter(line for line in output.splitlines()
-               if line.startswith((b"Starting familiar ", b"Lesson route ")))
+               if line.startswith((b"Starting familiar ", b"Lesson route ", b"Lesson labels ", b"Lesson retry ")))
     seen = set()
-    questions = choices = 0
+    questions = choices = retries = 0
     for line in log:
         if not line.startswith(starts):
             raise ValueError("Unexpected category reply outside an invitation")
@@ -211,7 +219,7 @@ def check_outing_lessons(data, actor, code, output):
             continue
         if mask not in menus:
             raise ValueError(f"Unknown invitation category {mask} for {name}")
-        intro, count = menus[mask]
+        intro, count, labels = menus[mask]
         questions += 1
         for pick in range(count):
             prefix = (f"Lesson route actor {actor} descriptor {descriptor} filter {primary & 65535} "
@@ -220,9 +228,18 @@ def check_outing_lessons(data, actor, code, output):
             if not next(log, b"").startswith(prefix.encode("ascii")):
                 raise ValueError(f"Missing or misplaced {name} invitation reply {descriptor}/{pick}")
             choices += 1
+            if pick < count-1:
+                retry = prefix.replace("Lesson route ", "Lesson retry ") + "2 "
+                if not next(log, b"").startswith(retry.encode("ascii")):
+                    raise ValueError(f"Missing replacement word for {name} row {descriptor}/{pick}")
+                retries += 1
+        expected = f"Lesson labels actor {actor} descriptor {descriptor} count {count} sha256 {labels}"
+        if next(log, b"") != expected.encode("ascii"):
+            raise ValueError(f"Incorrect invitation choices for {name} row {descriptor}")
     if len(seen) != (77, 76, 77, 76, 77)[actor]:
         raise ValueError(f"Incomplete invitation roster for {name}")
-    print(f"Lesson catalog actor {actor} offers {len(seen)} prompts {questions} replies {choices}", flush=True)
+    print(f"Lesson catalog actor {actor} offers {len(seen)} prompts {questions} replies {choices} "
+          f"retries {retries}", flush=True)
 
 
 def original_questions(data: Path, actor: int, *, include_roster=False):

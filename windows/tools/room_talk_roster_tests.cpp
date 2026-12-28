@@ -1,3 +1,4 @@
+#include "core_hash.h"
 #include "room_arrival_checks.h"
 #include "room_talk_sweep.h"
 #include "gameplay/room_pending_topics.h"

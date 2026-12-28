@@ -98,6 +98,11 @@ struct InvitationChoice {
     int type,detail;
     unsigned site=0;
     bool confirmed=false;
+    // On a retry, choose Back first. Then confirm answer in the
+    // reopened menu after entering a different word.
+    bool retry=false;
+    unsigned back_site=0;
+    std::string menu;
 };
 
 struct LearnVisit {
@@ -123,6 +128,11 @@ LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
         if(arrived) speech.Observe(talk,false);
         if(talk.word_entry_requested()) {
             Check(editors<replies.size(),"Unexpected invitation editor");
+            if(choice && choice->retry && editors==1)
+                Check(choice->back_site && answers==2 && !talk.vocabulary().HasField(177,1) &&
+                      talk.vocabulary().FindWritten(replies.front())<0 &&
+                      talk.vocabulary().FindWritten(replies.back())<0,
+                      "Back kept the abandoned word before re-entry");
             const auto& kana=replies[editors++];
             talk.FinishWordEntry(kana,kana);
         }
@@ -130,14 +140,24 @@ LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
         if(!talk.answer_visible()) answered=false;
         if(talk.answer_interactive() && !answered && !held) {
             unsigned option=!answers && replies.empty()?2:1;
-            const bool selecting=choice && answers==1;
-            if(selecting) {
-                Check(editors==1 && talk.answer_options().size()==choice->count &&
+            const bool back=choice && choice->retry && answers==1;
+            const bool selecting=choice && answers==(choice->retry?2u:1u);
+            if(selecting || back) {
+                Check(editors==(back || !choice->retry?1u:2u) && talk.answer_options().size()==choice->count &&
                       choice->answer<choice->count && !choice->confirmed,"Wrong invitation menu");
-                option=choice->answer+1;
+                std::string menu;
+                for(const auto& item:talk.answer_options()) {
+                    Check(!item.empty() && item.find('\0')==std::string::npos,"Invalid invitation label");
+                    menu+=item;
+                    menu+='\0';
+                }
+                if(back || !choice->retry) choice->menu=menu;
+                else Check(menu==choice->menu,"Back changed the category list");
+                option=back?choice->count:choice->answer+1;
             }
             if(talk.answer_cursor()+1!=option) keys=0x40;
             else {
+                if(back) choice->back_site=last;
                 if(selecting) {
                     choice->site=last;
                     choice->confirmed=true;

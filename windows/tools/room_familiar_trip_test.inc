@@ -102,6 +102,7 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
             unsigned kind=1;
             while(kind<19 && first[kind+1]<=id) ++kind;
             unsigned filter=0,secondary=0;
+            std::string labels;
             // Each alternative gets the same pre-selection state and draw.
             const auto attempt=[&](std::vector<std::string> input,OfferResult expected,
                                    InvitationChoice* choice=nullptr) {
@@ -155,13 +156,21 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                     Check(result.editors==2 && !copy.HasField(177,1) && copy.ReserveWord()==177,
                           "Back and cancel kept a word or lost its slot");
                 } else {
-                    Check(result.editors==1 && copy.FindWritten(short_word)==177 &&
-                          copy.FieldText(177,2)==short_word && !(copy.FieldInt(177,11)&4),
+                    Check(result.editors==(choice->retry?2u:1u) && copy.FindWritten(input.back())==177 &&
+                          copy.FieldText(177,2)==input.back() && !(copy.FieldInt(177,11)&4),
                           "The word is missing or still marked away after restoring the home state");
                 }
                 Check(type==choice->type && detail==choice->detail,
                       "An invitation restored the wrong category or qualifier");
-                std::cout<<"Lesson route actor "<<actor<<" descriptor "<<id<<" filter "<<filter
+                Check(!choice->menu.empty(),"Missing category labels");
+                if(labels.empty()) labels=choice->menu;
+                Check(labels==choice->menu,"Category labels depend on the menu choice");
+                if(choice->retry) {
+                    Check(!cancel && choice->back_site==choice->site && copy.FindWritten(input.front())<0 &&
+                          copy.ReserveWord()==178,"Replacing a word after Back changed its menu or used another slot");
+                }
+                std::cout<<(choice->retry?"Lesson retry actor ":"Lesson route actor ")<<actor
+                         <<" descriptor "<<id<<" filter "<<filter
                          <<" extra "<<secondary<<" scene "<<kind<<" mask "<<WordRules(owner.vocabulary(),filter).types
                          <<" intro "<<choice->site<<" count "<<choice->count<<" pick "<<choice->answer
                          <<" editors "<<result.editors<<" answers "<<result.answers<<" away "<<result.arrived
@@ -175,9 +184,20 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                 for(unsigned answer=0;answer<=classes.size();++answer) {
                     const auto [type,detail]=answer<classes.size()?classes[answer]:std::pair{0,0};
                     InvitationChoice choice{answer,unsigned(classes.size()+1),type,detail};
-                    if(answer<classes.size()) attempt({short_word},OfferResult::learn,&choice);
-                    else attempt({short_word,""},OfferResult::cancel,&choice);
+                    if(answer==classes.size()) {
+                        attempt({short_word,""},OfferResult::cancel,&choice);
+                        continue;
+                    }
+                    attempt({short_word},OfferResult::learn,&choice);
+                    // Reopen the same list with a second word. The first
+                    // draft must never become a separate dictionary entry.
+                    InvitationChoice retry{answer,unsigned(classes.size()+1),type,detail};
+                    retry.retry=true;
+                    attempt({short_word,sample.substr(6,4)},OfferResult::learn,&retry);
                 }
+                const auto* bytes=reinterpret_cast<const std::uint8_t*>(labels.data());
+                std::cout<<"Lesson labels actor "<<actor<<" descriptor "<<id<<" count "<<classes.size()+1
+                         <<" sha256 "<<dokodemo::core::sha256_hex(bytes,labels.size())<<std::endl;
             }
             attempt({sample.substr(0,2*rules.limit)},OfferResult::learn);
             if(rules.limit<8) attempt({sample.substr(0,2*rules.limit+2)},OfferResult::retained_at_home);

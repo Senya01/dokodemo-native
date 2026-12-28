@@ -3171,3 +3171,7 @@ Outing words groups the repeat invitations by resident, then by destination numb
 ## The outing choices in the README
 
 Each resident’s block uses destination order and the menu order within an invitation. Green squares cover the chosen word, trip and return. A blue square ends each menu with Back and an empty editor. These local runs exercise 142 category screens from 383 invitations. They do not measure every conversation branch or a physical controller.
+
+## Changing the word after Back
+
+Each category that permits travel now gets a second path. The player chooses Back, replaces the draft and selects the same category on the reopened menu. The resident visits the same place with the second word, returns and keeps a single entry. The test checks the labels in order against the original script pool and confirms that the first draft never occupied a slot. The 142 separate cancellations continue to leave that slot free.

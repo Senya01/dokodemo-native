@@ -429,7 +429,7 @@ def tour_measurements(name, output):
             "cancelled_menus": int(summary[1]), "known_options_across_periods": sum(pools)}
 
 
-def read_lesson_menu(lines, actor, key, scene, prompts):
+def read_lesson_menu(lines, actor, key, scene, prompts, labels):
     """Require one observed outcome per row, including Back followed by cancel."""
     mask, rows = lesson_menu(key)
     filters = None
@@ -447,6 +447,15 @@ def read_lesson_menu(lines, actor, key, scene, prompts):
         require(filters == (primary, extra) and max(filters) <= 65535
                 and intro == prompts.setdefault(mask, intro) and len(set(prompts.values())) == len(prompts),
                 f"Inconsistent invitation question for actor {actor}, descriptor {key}")
+        if accepts:
+            retry = (match[0].replace("Lesson route ", "Lesson retry ")
+                     .replace(f"editors 1 answers {answers} ", f"editors 2 answers {answers+1} "))
+            require(next(lines, "") == retry, f"Wrong re-entry for invitation {actor}/{key}/{pick}")
+    if rows:
+        digest = re.fullmatch(rf"Lesson labels actor {actor} descriptor {key} count {len(rows)} sha256 ([0-9a-f]{{64}})",
+                              next(lines, ""))
+        require(digest and labels.setdefault(mask, digest[1]) == digest[1]
+                and len(set(labels.values())) == len(labels), f"Inconsistent menu labels for {actor}/{key}")
     return len(rows)
 
 
@@ -464,8 +473,8 @@ def familiar_measurements(name, output):
               8: (2,8,20,28,51,57,94)}
     length = {entry: n for n, ids in limits.items() for entry in ids}
     lines = iter(s for s in output.splitlines() if s.startswith((
-        "Starting familiar ", "Familiar actor ", "Lesson route ", "Lesson catalog ")))
-    prompts, lessons = {}, {}
+        "Starting familiar ", "Familiar actor ", "Lesson route ", "Lesson retry ", "Lesson labels ", "Lesson catalog ")))
+    prompts, lessons, labels, retries = {}, {}, {}, {}
     visited = set()
     paths = reused = over = maximum = 0
     for _ in offers:
@@ -474,9 +483,10 @@ def familiar_measurements(name, output):
         key = int(start[1])
         require(key in offers and key not in visited, f"Unexpected or repeated known invitation in {name}")
         visited.add(key)
-        count = read_lesson_menu(lines, actor, key, offers[key], prompts)
+        count = read_lesson_menu(lines, actor, key, offers[key], prompts, labels)
         if count:
             lessons[f"outing_lesson_{key}"] = count
+            retries[f"outing_retry_{key}"] = count-1
         limit = length.get(key, 6)
         result = re.fullmatch(rf"Familiar actor {actor} scene {offers[key]} descriptor {key} "
                               rf"limit {limit} reuse ([01])", next(lines, ""))
@@ -491,9 +501,10 @@ def familiar_measurements(name, output):
     require(reused == (21,16,14,16,18)[actor] and
             next(lines, "") == f"Familiar actor {actor} covered {len(offers)} offers in {paths} paths"
             and next(lines, "") == (f"Lesson catalog actor {actor} offers {len(offers)} "
-                                    f"prompts {len(lessons)} replies {sum(lessons.values())}")
+                                    f"prompts {len(lessons)} replies {sum(lessons.values())} "
+                                    f"retries {sum(retries.values())}")
             and not next(lines, None), f"Incomplete known-place outcomes for {name}")
-    return {**lessons, "offers": len(offers), "paths": paths, "maximum_length_visits": maximum,
+    return {**lessons, **retries, "offers": len(offers), "paths": paths, "maximum_length_visits": maximum,
             "over_limit_stays": over, "reused_words": reused, "second_editors": len(offers)-reused}
 
 

@@ -1130,7 +1130,10 @@ def outing_lessons(tests, *, current=True):
     records = {actor: tests.get(f"game-{actor.lower()}-familiar-trips", {}) for actor in ACTORS}
     fields = {a: {k: v for k, v in record.get("observations", {}).items() if k.startswith("outing_lesson_")}
               for a, record in records.items()}
-    if not current and not any(fields.values()):
+    retries = {a: {k: v for k, v in record.get("observations", {}).items() if k.startswith("outing_retry_")}
+               for a, record in records.items()}
+    with_retry = current or any(retries.values())
+    if not with_retry and not any(fields.values()):
         return {}
     result = {}
     for i, actor in enumerate(ACTORS):
@@ -1147,6 +1150,12 @@ def outing_lessons(tests, *, current=True):
         require(fields[actor] == expected and all(type(n) is int for n in fields[actor].values())
                 and record["observations"].get("offers") == len(offers),
                 f"Incomplete outing lessons for {actor}")
+        if with_retry:
+            repeats = {f"outing_retry_{k}": len(menu["rows"])-1 for k, menu in menus.items()}
+            require(retries[actor] == repeats and all(type(n) is int for n in retries[actor].values()),
+                    f"Incomplete replacement words for {actor}")
+            for k, menu in menus.items():
+                menu["retries"] = retries[actor][f"outing_retry_{k}"]
         result[actor] = menus
     return result
 
