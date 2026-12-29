@@ -9,7 +9,7 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from native_verification import (
-    rotation_routes, rotation_summary,
+    guest_responses, rotation_routes, rotation_summary,
     MEDIA_INPUTS, ROOT, ROUTE_PROFILES, check_plan, digest, load_json, parts, plan_stamp, plan_tests,
     requirement_states, source_stamp, validate_record, verification,
 )
@@ -350,7 +350,25 @@ class JournalTests(unittest.TestCase):
             "Guest duplicate actor 2 retry 0 replace 0 known 163 editors 1 answers 8 teacher 0 restored 1",
             "Guest duplicate actor 2 retry 1 replace 0 known 163 editors 2 answers 8 teacher 0 restored 1",
             "Guest duplicate actor 2 retry 1 replace 1 known 163 editors 2 answers 14 teacher 601 restored 1"]
-        log = "\n".join([card, birthday, *capacity, *duplicates, teacher, *reports, lesson, *remarks,
+        def guest_lines(number, targets, pool_sizes):
+            output = []
+            for pair in range(1, 5):
+                for slot, group in enumerate((0, 1, 2, 2, 3, 3, 3, 1, 3)):
+                    for roll in (24, 25):
+                        pool, first, last = pool_sizes[group]
+                        if number == 1 and slot == 8 and roll == 25:
+                            pool, first, last = 1, 1, 1
+                        output.append(f"Guest phrase actor {number} option {slot} reply {pair} roll {roll} "
+                                      f"entry {targets[slot]} pool {pool} first {first} last {last} "
+                                      "names 0 lines 4 contact 3")
+                        if not slot and roll == 24:
+                            output.append(remarks[pair - 1])
+            return "\n".join(output)
+
+        usagi_lines = guest_lines(2, (0xE85C, 0xE81E, 0xE7D3, 0xE793, 0xE751, 0xE70F, 0xE6CF, 0xE697, 0xE652),
+                                  ((14, 147, 162), (32, 78, 127), (8, 54, 61), (120, 2, 162)))
+        phrases = usagi_lines.splitlines()
+        log = "\n".join([card, birthday, *capacity, *duplicates, teacher, *reports, lesson, *phrases,
                          *invitations, revisit,
                          quiz, groups, names, *lines[:3], *remembered, *lines[3:]])
         actual = measurements(test, log)
@@ -384,6 +402,32 @@ class JournalTests(unittest.TestCase):
                               ("repeats 1", "repeats 0"), ("duplicates 0", "duplicates 1"), ("restores 5", "restores 4")):
             with self.assertRaises(ValueError):
                 measurements(test, log.replace(birthday, birthday.replace(before, after)))
+        self.assertEqual((actual["guest_phrase_8_entry"], actual["guest_phrase_8_24"],
+                          actual["guest_phrase_8_25"], actual["guest_phrase_cases"],
+                          actual["guest_phrase_visits"], actual["guest_phrase_names"]),
+                         (0xE652, 120, 120, 72, 4592, 0))
+        for before in ("option 8", "reply 4", "roll 25", f"entry {0xE652}", "pool 120",
+                       "first 2", "last 162", "names 0", "lines 4", "contact 3"):
+            with self.assertRaises(ValueError):
+                measurements(test, log.replace(phrases[-1], phrases[-1].replace(before, before + "1")))
+        with self.assertRaises(ValueError):
+            measurements(test, log.replace(phrases[1] + "\n" + phrases[2], phrases[2] + "\n" + phrases[1]))
+        guest_tests = {test: {"state": "passed", "observations": actual}}
+        self.assertEqual(guest_responses(guest_tests)["Usagi"]["guest_phrase_visits"], 4592)
+        for key in list(actual):
+            if key.startswith("guest_phrase_"):
+                value = actual.pop(key)
+                with self.assertRaises(ValueError):
+                    guest_responses(guest_tests, current=False)
+                actual[key] = float(value)
+                with self.assertRaises(ValueError):
+                    guest_responses(guest_tests)
+                actual[key] = value
+        old = {k: v for k, v in actual.items() if not k.startswith("guest_phrase_")}
+        legacy = {test: {"state": "passed", "observations": old}}
+        with self.assertRaises(ValueError):
+            guest_responses(legacy)
+        self.assertNotIn("guest_phrase_visits", guest_responses(legacy, current=False)["Usagi"])
         self.assertEqual([actual["guest_note_" + field] for field in
                           ("topic", "pairs", "first_lines", "next_lines", "remaining", "repeats")],
                          [0x3E502, 4, 16, 16, 0, 0])
@@ -419,7 +463,7 @@ class JournalTests(unittest.TestCase):
                 measurements(test, log.replace(duplicates[2], duplicates[2].replace(before, after)))
         with self.assertRaises(ValueError):
             measurements(test, log.replace("\n".join(duplicates), "\n".join(reversed(duplicates))))
-        for line in [birthday, *capacity, *duplicates, *remarks, *invitations, *remembered]:
+        for line in [birthday, *capacity, *duplicates, *phrases, *invitations, *remembered]:
             for replacement in ("", line + "\n" + line, line.replace("actor 2", "actor 3")):
                 with self.assertRaises(ValueError):
                     measurements(test, log.replace(line, replacement))
@@ -444,7 +488,10 @@ class JournalTests(unittest.TestCase):
                               ("\n".join(reports), "\n".join(reversed(reports)))):
             with self.assertRaises(ValueError):
                 measurements(test, log.replace(before, after))
-        robo = log.replace("actor 2", "actor 1").replace("reply 51 lines 5", "reply 51 lines 4")
+        robo_lines = guest_lines(1, (0xF466, 0xF428, 0xF3DD, 0xF39D, 0xF35B, 0xF319, 0xF2D9, 0xF2A1, 0xF25C),
+                                 ((21, 142, 162), (34, 74, 115), (6, 60, 65), (119, 1, 162)))
+        robo = log.replace(usagi_lines, robo_lines).replace("actor 2", "actor 1")
+        robo = robo.replace("reply 51 lines 5", "reply 51 lines 4")
         robo = robo.replace("refusal 4 contacts", "refusal 5 contacts")
         robo = robo.replace("topic 255234", "topic 126983")
         robo = robo.replace("word 78 ", "word 74 ").replace("word 129 ", "word 121 ")

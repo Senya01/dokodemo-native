@@ -1740,6 +1740,40 @@ def card_reports(tests, *, current=True):
 
 GUEST_REMARKS = {"Toro": 0x61F5E, "Robo": 0x1F007, "Usagi": 0x3E502, "Inu": 0x46089, "Kaeru": 0x1F795}
 
+# Selector site and initial dictionary pools for the guest after one
+# private remark. Each tuple lists the number of ranks, the first and
+# last row numbers, and how many ranks use the alternate form.
+_GUEST_POOLS = {
+    "Toro": (0xE95E, (12, 146, 157, 0), (30, 77, 116, 0), (10, 60, 69, 0), (109, 1, 157, 0)),
+    "Robo": (0xF4B0, (21, 142, 162, 0), (34, 74, 115, 0), (6, 60, 65, 0), (119, 1, 162, 0)),
+    "Usagi": (0xE8A6, (14, 147, 162, 0), (32, 78, 127, 0), (8, 54, 61, 0), (120, 2, 162, 0)),
+    "Inu": (0xF723, (11, 146, 156, 0), (30, 74, 113, 0), (10, 51, 60, 0), (107, 1, 156, 1)),
+    "Kaeru": (0xF314, (17, 146, 162, 0), (45, 77, 130, 0), (10, 54, 63, 0), (134, 1, 162, 0)),
+}
+
+
+def guest_phrases(actor):
+    """Return all nine phrase targets on both sides of the draw at 129E."""
+    selector, purchase, activity, body, any_word = _GUEST_POOLS[actor]
+    groups = (purchase, activity, body, body, any_word, any_word, any_word, activity, any_word)
+    offsets = (74, 136, 211, 275, 341, 407, 471, 527, 596)
+    for option, (pool, offset) in enumerate(zip(groups, offsets)):
+        for roll in (24, 25):
+            counts = (1, 1, 1, 0) if option == 8 and roll == 25 and actor != "Usagi" else pool
+            yield option, roll, selector - offset, *counts
+
+
+def guest_phrase_summary(actor):
+    result = {}
+    ranks = names = 0
+    for option, roll, entry, pool, _, _, alternate in guest_phrases(actor):
+        result[f"guest_phrase_{option}_entry"] = entry
+        result[f"guest_phrase_{option}_{roll}"] = pool
+        ranks += 4 * pool
+        names += 4 * alternate
+    return {**result, "guest_phrase_cases": 72, "guest_phrase_visits": ranks, "guest_phrase_names": names}
+
+
 # First draw from each live subject list after five prior guest visits.
 # The lists differ between residents. Check both replies against the same row.
 GUEST_INVITATION_WORDS = {
@@ -1758,7 +1792,8 @@ def guest_responses(tests, *, current=True):
               for actor, obs in active.items()}
     has_delivery = any(k.startswith("guest_delivery_") for obs in active.values() for k in obs)
     has_known = any(k.startswith("guest_known_") for obs in active.values() for k in obs)
-    has_memory = has_known or any(k.startswith("guest_memory_") for obs in active.values() for k in obs)
+    has_phrases = any(k.startswith("guest_phrase_") for obs in active.values() for k in obs)
+    has_memory = has_phrases or has_known or any(k.startswith("guest_memory_") for obs in active.values() for k in obs)
     has_invitations = has_memory or any(k.startswith("guest_invite_") for obs in active.values() for k in obs)
     has_note = has_invitations or any(k.startswith("guest_note_") for obs in active.values() for k in obs)
     has_birthday = has_note or any(k.startswith("guest_birthday_") for obs in active.values() for k in obs)
@@ -1803,6 +1838,11 @@ def guest_responses(tests, *, current=True):
                     and all(type(n) is int for n in note.values()),
                     f"Invalid private remark or third visit for {actor}")
             fields.update(note)
+        if current or has_phrases:
+            phrases = {k: v for k, v in active[actor].items() if k.startswith("guest_phrase_")}
+            require(phrases == guest_phrase_summary(actor) and all(type(n) is int for n in phrases.values()),
+                    f"Invalid guest phrase, vocabulary count or selection for {actor}")
+            fields.update(phrases)
         if current or has_invitations:
             invite = {k: v for k, v in active[actor].items() if k.startswith("guest_invite_")}
             activity, place, meal = GUEST_INVITATION_WORDS[actor]

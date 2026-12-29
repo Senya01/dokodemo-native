@@ -3493,3 +3493,7 @@ Replay each returning guest phrase on both sides of the dictionary preference th
 ## Every dictionary rank in returning guest speech
 
 Each third visit starts again from the state after the note was read. The check independently enumerates the eligible rows from flags, word category, preference and usage, then tests all 21,028 rank choices across the 360 cases. It checks the selected row, the usage increment and repeat flag, the inserted text and the return. The first test incorrectly expected only field 1. All 45 source procedures ask for the alternate form if present. Inu uses field 13 in 28 cases. These counts describe the tested dictionaries, with no extrapolation to other cards or remote visits.
+
+## Returning guest evidence in the release log
+
+The log reader now checks the procedure, draw, option, answer pair, row limits and name count for all 360 guest cases. The report stores per-option word counts and actual visit totals for each resident. Records produced before these cases were measured still load with no guest phrase credit. The latest run must cover all five residents.

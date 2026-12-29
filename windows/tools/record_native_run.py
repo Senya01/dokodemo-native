@@ -14,7 +14,8 @@ import xml.etree.ElementTree as ET
 
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
-    GUEST_INVITATION_WORDS, GUEST_REMARKS, PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
+    GUEST_INVITATION_WORDS, GUEST_REMARKS, guest_phrases, guest_phrase_summary,
+    PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
     FIRST_MOVES, first_move_ticks, pack_moves,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
@@ -1171,7 +1172,7 @@ def guest_topic_measurements(name, output):
     actor = actors.index(name.split("-")[1])
     markers = ("Guest topic ", "Guest case ", "Guest lesson", "Guest return ", "Guest quiz", "Guest blood ", "Guest birthday ",
                "Guest teacher ", "Guest gesture ", "Guest editor ", "Guest delivery ", "Guest capacity ", "Guest vacancy ", "Guest duplicate ",
-               "Private remark ", "Guest invitation ", "Guest repeat ", "Known reply ")
+               "Guest phrase", "Private remark ", "Guest invitation ", "Guest repeat ", "Known reply ")
     log = iter(line for line in output.splitlines() if line.startswith(markers))
     require(next(log, "") == (f"Guest blood actor {actor} row 601 choices 6 values 4 clear 1 retain 1 "
                               "restores 6 rejected 4"), f"Missing blood type updates and refusals in {name}")
@@ -1217,11 +1218,18 @@ def guest_topic_measurements(name, output):
         delivered_lines += size
     require(next(log, "") == (f"Guest lessons actor {actor} entries 9 answers 112 contacts 9 "
                               "words 8 questions 6 canceled 3"), f"Missing guest lesson outcomes in {name}")
-    remark_source = GUEST_REMARKS[actors[actor].title()]
+    resident = actors[actor].title()
+    remark_source = GUEST_REMARKS[resident]
     for pair in range(1, 5):
-        require(next(log, "") == (f"Private remark actor {actor} topic {remark_source} reply {pair} "
-                                  "messages 4 remaining 0 third 4 repeats 0"),
-                f"Missing remark, reply or later visit for {name} pair {pair}")
+        for slot, roll, entry, pool, first, last, names in guest_phrases(resident):
+            require(next(log, "") == (f"Guest phrase actor {actor} option {slot} reply {pair} roll {roll} "
+                                      f"entry {entry} pool {pool} first {first} last {last} names {names} "
+                                      "lines 4 contact 3"),
+                    f"Missing guest phrase for {name} pair {pair} option {slot} roll {roll}")
+            if slot == 0 and roll == 24:
+                require(next(log, "") == (f"Private remark actor {actor} topic {remark_source} reply {pair} "
+                                          "messages 4 remaining 0 third 4 repeats 0"),
+                        f"Missing remark, reply or later visit for {name} pair {pair}")
     activity, place, meal = GUEST_INVITATION_WORDS[actors[actor].title()]
     accepted = declined = alternatives = 0
     for subject, word in enumerate((activity, place, meal)):
@@ -1292,6 +1300,7 @@ def guest_topic_measurements(name, output):
             "guest_birthday_adjacent": 2, "guest_birthday_greetings": 2, "guest_birthday_lines": birthday_lines,
             "guest_birthday_exits": 5, "guest_birthday_repeats": 1, "guest_birthday_duplicates": 0,
             "guest_birthday_restores": 5,
+            **guest_phrase_summary(resident),
             "guest_note_topic": remark_source, "guest_note_pairs": 4, "guest_note_first_lines": 16,
             "guest_note_next_lines": 16, "guest_note_remaining": 0, "guest_note_repeats": 0,
             "guest_invite_activity": activity, "guest_invite_place": place, "guest_invite_meal": meal,
