@@ -3884,6 +3884,38 @@ def attention_measurements(output):
     return fields
 
 
+def lesson_measurements(output):
+    """Verify button order, nested labels, reservation fields and selector returns."""
+    from room_outing_cases import SUBTYPE_RESULTS, subtype_cases
+
+    log = iter(line for line in output.splitlines() if line.startswith(("Subtype ", "Lesson dispatch ")))
+    labels, fields = {}, {}
+    for key, actor, selector, arm, group, cases in subtype_cases():
+        mask = back = 0
+        rows = SUBTYPE_RESULTS[group]
+        for position, (first, second, value) in enumerate(cases):
+            prefix = f"{actor} {group} {first} {second}"
+            for menu in ((group, 384) if rows[first] == "food" else (group,)):
+                prompt = next(log, "")
+                count = len(SUBTYPE_RESULTS[menu])
+                match = re.fullmatch(rf"Subtype prompt {prefix} ([1-9][0-9]*) {count} ([0-9a-f]{{64}})", prompt)
+                require(match and labels.setdefault((actor, menu), match.groups()) == match.groups(),
+                        f"Unexpected lesson prompt for {key}")
+            if value is None:
+                result = "-2 0 0"
+                back += 1
+            else:
+                result = f"163 {value[0]} {value[1]}"
+            require(next(log, "") == f"Subtype return {prefix} {result}", f"Wrong lesson return for {key}")
+            mask |= 1 << position
+        suffix = f"{group} {len(rows)} {len(cases)} {back}"
+        require(next(log, "") == f"Lesson dispatch {actor} {selector} {arm} {suffix}",
+                f"Wrong lesson dispatch for {key}")
+        fields[key] = mask
+    require(next(log, None) is None, "Extra lesson selector results")
+    return fields
+
+
 def guest_profile_measurements(output):
     """Check the concrete result of each completed card path before setting its bit."""
     from native_verification import guest_profile_cases
@@ -4088,6 +4120,7 @@ def measurements(name, output):
                 "gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),
                 **receipt, **gift_reply_measurements(output), **attention_measurements(output),
                 **partner_measurements(output), **guest_profile_measurements(output),
+                **lesson_measurements(output),
                 "partner_topics": sum(count for count, _ in coverage),
                 "partner_refusals": sum(refused for _, refused in coverage),
                 "partner_reports": len(partners) * 4, "forgotten_cards": len(partners) * 4,

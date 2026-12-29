@@ -1308,6 +1308,24 @@ def guest_profile_cases():
         yield key, name, actor, group, rank, body, width, tuple(zip(inputs, results, strict=True))
 
 
+def lesson_selectors(tests, *, current=True):
+    """These bits describe the direct selector only, never ordinary reachability."""
+    from room_outing_cases import subtype_cases
+
+    record = tests.get("game-room-talk-state")
+    if not record or record["state"] != "passed":
+        return {}
+    fields = {k: v for k, v in record["observations"].items() if k.startswith("lesson_selector_")}
+    if not fields and not current:
+        return {}
+    require(record["programs"] == ["room-talk-state-tests.exe"] and record["scripts"] == ["test_room_text.py"],
+            "Unexpected lesson selector test")
+    expected = {key: (1 << len(cases)) - 1 for key, *_, cases in subtype_cases()}
+    require(fields == expected and all(type(n) is int for n in fields.values()),
+            "Missing lesson selector results")
+    return fields
+
+
 def guest_profile_replies(tests, *, current=True):
     """Match additional card cases only to a complete local partner sweep."""
     record = tests.get("game-room-talk-state")
@@ -2475,6 +2493,7 @@ def validate_record(run):
     invitation_results(run["tests"], current=False)
     partner_replies(run["tests"], current=False)
     guest_profile_replies(run["tests"], current=False)
+    lesson_selectors(run["tests"], current=False)
     outing_lessons(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False, initial=True)
@@ -2534,6 +2553,7 @@ def verification(root, features, plan, run=None, local=None):
         invitation_results(results)
         partner_replies(results)
         guest_profile_replies(results)
+        lesson_selectors(results)
         outing_lessons(results)
         calendar_decisions(results)
         calendar_decisions(results, initial=True)

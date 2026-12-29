@@ -805,6 +805,24 @@ class JournalTests(unittest.TestCase):
                                     f"body {body} result {result}")
         self.assertEqual((len(variants), len(profiles)), (129, 20))
         rows.extend(variants)
+        from room_outing_cases import SUBTYPE_RESULTS, subtype_cases
+        from native_verification import lesson_selectors
+        selectors, direct = {}, []
+        for key, actor, pc, arm, group, cases in subtype_cases():
+            selectors[key] = (1 << len(cases)) - 1
+            top = SUBTYPE_RESULTS[group]
+            back = 0
+            for first, second, result in cases:
+                fields = f"{actor} {group} {first} {second}"
+                for menu in ((group, 384) if top[first] == "food" else (group,)):
+                    count = len(SUBTYPE_RESULTS[menu])
+                    direct.append(f"Subtype prompt {fields} {menu + actor} {count} {menu:064x}")
+                value = "-2 0 0" if result is None else f"163 {result[0]} {result[1]}"
+                back += result is None
+                direct.append(f"Subtype return {fields} {value}")
+            direct.append(f"Lesson dispatch {actor} {pc} {arm} {group} {len(top)} {len(cases)} {back}")
+        self.assertEqual((len(direct), len(selectors)), (495, 45))
+        rows.extend(direct)
         masks = {}
         for actor, (name, widths) in enumerate(PARTNER_WIDTHS.items()):
             for width in (1, 2, 4):
@@ -833,7 +851,7 @@ class JournalTests(unittest.TestCase):
                         attention[key+field] = n
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
-            **masks, **profiles, "opening_gift_choices": 25,
+            **masks, **profiles, **selectors, "opening_gift_choices": 25,
             **{name+"_opening_paths": 0xfffff for name in ("toro", "robo", "usagi", "inu", "kaeru")},
             **{name+"_opening_lines": 30 if name == "inu" else 20
                for name in ("toro", "robo", "usagi", "inu", "kaeru")},
@@ -873,6 +891,28 @@ class JournalTests(unittest.TestCase):
                     measurements(test, output.replace(fragment, replacement))
         record = {"state": "passed", "programs": ["room-talk-state-tests.exe"],
                   "scripts": ["test_room_text.py"]}
+
+        def read_selectors(fields, current=True):
+            return lesson_selectors({test: {**record, "observations": fields}}, current=current)
+
+        self.assertEqual(read_selectors({}, False), {})
+        self.assertEqual(read_selectors(selectors), selectors)
+        self.assertEqual(sum(m.bit_count() for m in selectors.values()), 210)
+        for k, v in selectors.items():
+            for wrong in (True, float(v), v ^ 1, None):
+                invalid = {**selectors, k: wrong}
+                if wrong is None:
+                    del invalid[k]
+                with self.assertRaises(ValueError):
+                    read_selectors(invalid, False)
+        with self.assertRaises(ValueError):
+            read_selectors({})
+        with self.assertRaises(ValueError):
+            read_selectors({**selectors, "lesson_selector_0_10": 1})
+        for fragment in (direct[0], direct[1], direct[12], direct[-1]):
+            for replacement in ("", fragment + "\n" + fragment, fragment + "0"):
+                with self.assertRaises(ValueError):
+                    measurements(test, output.replace(fragment, replacement, 1))
 
         def read_profiles(fields, current=True):
             obs = {"partner_topics": 182, **masks, **fields}

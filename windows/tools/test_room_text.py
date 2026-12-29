@@ -298,39 +298,26 @@ def outing_prompts(name, script, code):
     return roots[0][0]["code_offset"], menus
 
 
-# Rows of the first menu in switch order. A tuple is (class, detail),
-# None is Back. The first row of two menus asks about food or drinks.
-_SUBTYPE_RESULTS = {
-    15: ((4, 0), (1, 0), (2, 0), (8, 4), (8, 0), None),
-    48: ((32, 0), (16, 0), None),
-    384: ((128, 0), (256, 0), None),
-    5: ((1, 0), (4, 0), None),
-    0x3180: ("food", (8192, 0), (8192, 8), (4096, 8), None),
-    0x7382: ("food", (8192, 2), (8192, 8), (4096, 0), (16384, 0), (2, 0), (512, 0), None),
-    0x4002: ((16384, 0), (2, 0), None),
-    0x40040: ((64, 32), (64, 1024), None),
-    0x6000: ((8192, 2), (8192, 8), (16384, 0), None),
-}
-
-
 def subtype_expectations(actor, selector, menus):
     """Program order, raw labels and results for a direct selector test.
 
     The caller in this test supplies a reserved dictionary row and a mask.
     These lines deliberately do not enter the ordinary program traces.
     """
-    if tuple(menus) != (*_SUBTYPE_RESULTS, 0):
+    from room_outing_cases import SUBTYPE_RESULTS
+
+    if tuple(menus) != (*SUBTYPE_RESULTS, 0):
         raise ValueError(f"Unknown lesson dispatch order for actor {actor}")
-    for arm, (key, rows) in enumerate(_SUBTYPE_RESULTS.items(), 1):
+    for arm, (key, rows) in enumerate(SUBTYPE_RESULTS.items(), 1):
         completed = back = 0
         for first, target in enumerate(rows):
             food = target == "food"
-            answers = _SUBTYPE_RESULTS[384] if food else (target,)
+            answers = SUBTYPE_RESULTS[384] if food else (target,)
             for second, value in enumerate(answers):
                 fields = f"{actor} {key} {first} {second}"
                 for menu in ((key, 384) if food else (key,)):
                     pc, count, signature = menus[menu]
-                    if count != len(_SUBTYPE_RESULTS[menu]):
+                    if count != len(SUBTYPE_RESULTS[menu]):
                         raise ValueError(f"Unknown lesson subtype menu {menu} for actor {actor}")
                     yield f"Subtype prompt {fields} {pc} {count} {signature}".encode()
                 if value is None:

@@ -24,6 +24,34 @@ def familiar_offers(actor):
     return {SCENE_START[k] + i: k for k in places for i in range(6 if k in (4, 13) else 5)}
 
 
+# At the selector return, before any follow-up taught in _FAMILIES.
+SUBTYPE_ENTRIES = (0x7e75, 0x7ec0, 0x7ec0, 0x7e5f, 0x7de8)
+# Rows of the first menu in switch order. A tuple is (class, detail),
+# None is Back. The first row of two menus asks about food or drinks.
+SUBTYPE_RESULTS = {
+    15: ((4, 0), (1, 0), (2, 0), (8, 4), (8, 0), None),
+    48: ((32, 0), (16, 0), None),
+    384: ((128, 0), (256, 0), None),
+    5: ((1, 0), (4, 0), None),
+    0x3180: ("food", (8192, 0), (8192, 8), (4096, 8), None),
+    0x7382: ("food", (8192, 2), (8192, 8), (4096, 0), (16384, 0), (2, 0), (512, 0), None),
+    0x4002: ((16384, 0), (2, 0), None),
+    0x40040: ((64, 32), (64, 1024), None),
+    0x6000: ((8192, 2), (8192, 8), (16384, 0), None),
+}
+
+
+def subtype_cases():
+    """One direct test per top-level and nested answer in selector order."""
+    for actor, selector in enumerate(SUBTYPE_ENTRIES):
+        for arm, (key, rows) in enumerate(SUBTYPE_RESULTS.items(), 1):
+            cases = []
+            for first, target in enumerate(rows):
+                answers = SUBTYPE_RESULTS[384] if target == "food" else (target,)
+                cases.extend((first, second, result) for second, result in enumerate(answers))
+            yield f"lesson_selector_{actor}_{arm}", actor, selector, arm, key, tuple(cases)
+
+
 # The first category list in each multi-category family used by these
 # invitations. Values are the written word's fields 7 and 8 after the
 # first reply to each subsequent question. Back has no dictionary entry.

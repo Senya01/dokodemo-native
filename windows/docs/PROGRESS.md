@@ -3757,3 +3757,7 @@ All five companions enter their original category selector from a test caller wi
 ## Source checks for the nested word categories
 
 The installation supplies the real switch keys, question sites, menu sizes and label bytes. The verifier compares all 240 displayed menus, 210 returns and 45 switch totals in execution order. Accepting a choice must set its class and detail in the reserved slot. Each of the 55 Back paths must return the cancellation result without setting either field.
+
+## Recording each direct category choice
+
+The recorder follows the full prompt and return sequence in the talk-state test. A bit represents one completed response, including the distinction between going back at the first prompt and going back in the food submenu. The selector results use fields separate from coverage gathered by the room scripts. Older results without these fields retain no credit for the new cases.
