@@ -200,6 +200,42 @@ def outing_prompts(name, script, code):
     return menus
 
 
+def check_address_editor(script, code, pool, menu):
+    """Match the two correction paths and the saved default to the name menu."""
+    def raw(i):
+        return script[code[i]["offset"]:code[i]["end"]]
+
+    def target(i, opcode):
+        if code[i]["opcode"] != opcode or len(code[i]["references"]) != 1:
+            raise ValueError("Missing address editor branch")
+        return code[i]["references"][0]["target"]
+
+    def label(i):
+        if code[i]["opcode"] != 0x88:
+            raise ValueError("Missing address confirmation label")
+        start = pool + int.from_bytes(raw(i)[1:], "little")
+        return script[start:script.index(0, start)]
+
+    ask = next((i for i in range(menu+1, len(code)) if code[i]["opcode"] in (0x30, 0x31)
+                or (code[i]["opcode"] == 0x8b and raw(i) == b"\x8b\x21\x02")), None)
+    if ask is None or code[ask]["opcode"] != 0x8b or ask < menu+17 or ask+15 >= len(code):
+        raise ValueError("Missing address confirmation")
+    if (label(ask-2), label(ask-1)) != ("そう".encode("cp932"), "まちがい".encode("cp932")):
+        raise ValueError("Unexpected address confirmation choices")
+    # Answer 2 must reopen local pair 3. Empty text jumps past this
+    # confirmation and assigns word + the ordinary honorific to field 13.
+    if (raw(ask+2) != b"\x80\x02" or code[ask+3]["opcode"] != 0xc0
+            or target(ask+4, 0x11) != code[ask+6]["code_offset"]
+            or target(ask+5, 0x10) != code[ask-17]["code_offset"]
+            or raw(ask-17) != b"\x91\x03\0" or code[ask-14]["opcode"] not in (0x20, 0x21)
+            or label(ask-10) or code[ask-9]["opcode"] != 0xc0
+            or target(ask-8, 0x12) != code[ask+7]["code_offset"]
+            or raw(ask+12) != b"\x80\x0d" or code[ask+13]["opcode"] != 0xf5
+            or raw(ask+14) != b"\x8e\x14\x06\0" + "さん".encode("cp932") + b"\0"
+            or code[ask+15]["opcode"] != 0x51):
+        raise ValueError("Unexpected correction or default in the address editor")
+
+
 def fixed_prompts(actor, script, code):
     """Match the first question after a fixed class to its original labels."""
     import hashlib
@@ -236,6 +272,8 @@ def fixed_prompts(actor, script, code):
         if code[ask]["opcode"] == 0x31 or script[code[ask]["offset"]+2] != count:
             raise ValueError(f"Unexpected invitation list at {message:x}")
         labels = []
+        if family == 0:
+            check_address_editor(script, code, header.pool_start, ask)
         for n, op in enumerate(code[ask-count:ask]):
             offset = op["offset"]
             if family == 0 and 1 <= n <= 5:
@@ -283,7 +321,7 @@ def check_outing_lessons(data, actor, code, output):
     starts = f"Starting familiar actor {actor} descriptor ".encode()
     log = iter(line for line in output.splitlines()
                if line.startswith((b"Starting familiar ", b"Lesson route ", b"Lesson labels ", b"Lesson retry ",
-                                   b"Follow route ", b"Follow labels ", b"Follow retry ")))
+                                   b"Follow route ", b"Follow labels ", b"Follow retry ", b"Address actor ")))
     seen = set()
     questions = choices = retries = 0
     for line in log:
@@ -330,6 +368,14 @@ def check_outing_lessons(data, actor, code, output):
                 if not next(log, b"").startswith(retry.encode("ascii")):
                     raise ValueError(f"Missing replacement word for {name} row {descriptor}/{pick}")
                 retries += 1
+                if edits == 3:
+                    for again in (0, 1):
+                        for change, clear in ((0, 1), (1, 0), (1, 1)):
+                            entry = (f"Address actor {actor} descriptor {descriptor} retry {again} "
+                                     f"change {change} clear {clear} editors {2+again+change} "
+                                     f"confirm {1+change-clear} answers ")
+                            if not next(log, b"").startswith(entry.encode("ascii")):
+                                raise ValueError(f"Missing address correction for {name} row {descriptor}")
         expected = f"{tag} labels actor {actor} descriptor {descriptor} count {count} sha256 {labels}"
         if next(log, b"") != expected.encode("ascii"):
             raise ValueError(f"Incorrect invitation choices for {name} row {descriptor}")

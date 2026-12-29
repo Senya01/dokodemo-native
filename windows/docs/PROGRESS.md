@@ -3207,3 +3207,7 @@ The interactive map has resident and menu filters for 41 open lists, 142 limited
 ## Changing a form of address before an outing
 
 All 91 invitations with an address menu now exercise four endings on both the first and replacement words. Accepting a custom suffix and replacing a rejected draft both display the current name in the confirmation. Leaving the suffix empty, including after a rejection, skips that confirmation and appends the default honorific. The lesson must survive travel, a return home and a dictionary restore. The rejected ending must never become part of the final name.
+
+## The decisions behind a custom address
+
+The private installation check locates the confirmation after each resident's name menu and verifies the two labels, the jump back to the editor, and the empty suffix branch that writes the default to field 13. It matches each invitation and both word drafts to the three additional correction paths. This check uses scripts supplied with the local installation.
