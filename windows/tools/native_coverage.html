@@ -308,6 +308,7 @@ dialog #close {display:block}
 #calendar [data-runs=some] {--shade:#299c63}
 #calendar [data-runs=many] {--shade:#49cc69}
 #calendar [data-runs=most] {--shade:#abed77}
+#calendar [data-runs=refused] {--shade:#efbe60}
 #excursion-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,203px),1fr));gap:7px;margin:12px 0}
 #excursion-grid .questions-group {grid-column:auto}
 #excursion-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(25px,1fr));grid-auto-rows:25px}
@@ -634,12 +635,19 @@ dialog #close {display:block}
 
 <section id="calendar" aria-labelledby="calendar-heading" hidden>
   <div class="header-line"><h2 id="calendar-heading">Calendar conversations</h2><span id="calendar-total" class="muted"></span></div>
-  <p class="description" id="calendar-help">Each square is a calendar entry after three lessons and a friend interview. Repeated procedures keep their original positions. Pick a square or use the arrow keys to inspect the choices. Each alternative ran from a recorded decision. Combinations of choices may remain untested.</p>
+  <p class="description" id="calendar-help">Each square is a calendar entry. Switch between the initial vocabulary and the same entry after three lessons and a friend interview. Repeated procedures keep their original positions. Use the arrow keys to inspect choices. Each alternative ran from a recorded decision. Combinations may remain untested.</p>
   <div class="excursion-controls">
+    <label>Household
+      <select id="calendar-stage" aria-controls="calendar-grid">
+        <option value="resident">After lessons</option>
+        <option value="first">Before lessons</option>
+      </select>
+    </label>
     <label>Show entries with
       <select id="calendar-picker" aria-controls="calendar-grid">
         <option value="all">Any outcome</option>
         <option value="labels">Dialogue choices</option>
+        <option value="blocked">An initial refusal</option>
         <option value="quiet">No dialogue choices</option>
         <option value="edits">Text input</option>
         <option value="arrived">Scene changes</option>
@@ -653,6 +661,7 @@ dialog #close {display:block}
       <span><i class="swatch" data-runs="some"></i>10–49</span>
       <span><i class="swatch" data-runs="many"></i>50–99</span>
       <span><i class="swatch" data-runs="most"></i>100+</span>
+      <span id="calendar-refusal-key" hidden><i class="swatch" data-runs="refused"></i>Refused</span>
     </div>
   </div>
   <div id="calendar-grid"></div>
@@ -1571,27 +1580,33 @@ dialog #close {display:block}
   }
   partnerPaths();
   function calendarMap() {
-    const actors=Object.entries(v.calendar_decisions||{});
-    if(!fresh || !actors.length) return;
-    const picker=$("#calendar-picker");
+    if(!fresh || !v.calendar_decisions || !v.initial_calendar) return;
+    const stage=$("#calendar-stage"), picker=$("#calendar-picker");
+    let selection;
     const fmt=n=>n.toLocaleString("en-US");
     const count=(n,thing)=>fmt(n)+" "+thing+(n===1?"":"s");
     const address=n=>"0x"+n.toString(16).toUpperCase();
     const draw=()=>{
+      const first=stage.value==="first";
+      const actors=Object.entries(first?v.initial_calendar:v.calendar_decisions);
+      const keep=selection;
+      $("#calendar-refusal-key").hidden=!first;
       const grid=$("#calendar-grid");
       grid.replaceChildren();
-      let active=null, total=0, paths=0, distinct=0;
+      let active=null, total=0, paths=0, distinct=0, refused=0;
       for(const [actor,rows] of actors) {
         const occurrences=new Map();
         rows.forEach(({entry},i)=>{
           if(!occurrences.has(entry)) occurrences.set(entry,[]);
           occurrences.get(entry).push(i+1);
         });
-        const cells=rows.map((row,i)=>({...row,position:i+1,same:occurrences.get(row.entry)}))
+        const cells=rows.map((row,i)=>({...row,position:i+1,same:occurrences.get(row.entry),
+          early:v.initial_calendar[actor][i],later:v.calendar_decisions[actor][i]}))
           .filter(row=>{
             switch(picker.value) {
               case "all": return true;
-              case "quiet": return !row.labels;
+              case "blocked": return row.early.declined;
+              case "quiet": return !row.declined && !row.labels;
               case "repeat": return row.same.length>1;
               case "long": return row.paths>=100;
               default: return row[picker.value]>0;
@@ -1600,6 +1615,7 @@ dialog #close {display:block}
         if(!cells.length) continue;
         const returns=cells.reduce((n,row)=>n+row.paths,0);
         paths+=returns;
+        refused+=cells.filter(row=>row.declined).length;
         total+=cells.length;
         distinct+=new Set(cells.map(row=>row.entry)).size;
         const group=el("div",undefined,"questions-group");
@@ -1618,8 +1634,9 @@ dialog #close {display:block}
         cells.forEach((row,i)=>{
           const node=el("span");
           node.dataset.index=i;
-          node.dataset.runs=row.paths<10?"few":row.paths<50?"some":row.paths<100?"many":"most";
-          node.title=actor+" · Entry "+row.position+" · "+address(row.entry)+" · "+count(row.paths,"path");
+          node.dataset.runs=row.declined?"refused":row.paths<10?"few":row.paths<50?"some":row.paths<100?"many":"most";
+          node.title=actor+" · Entry "+row.position+" · "+address(row.entry)+" · "+
+            (row.declined?"Refused":count(row.paths,"path"));
           field.append(node);
           row.node=node;
         });
@@ -1633,10 +1650,15 @@ dialog #close {display:block}
           if(active) active.classList.remove("chosen");
           active=node;
           active.classList.add("chosen");
+          selection={actor,position:row.position};
           $("#calendar-title").textContent=node.title;
           const outcomes=[count(labels,"reply button"),count(expired,"timeout"),count(row.draws,"random draw"),
             count(row.lookups,"word lookup"),count(edits,"submission"),count(edits,"cancellation")];
-          $("#calendar-description").textContent=[
+          const before=row.early.declined?"refused":count(row.early.paths,"path");
+          const comparison="Before lessons, "+before+". After lessons, "+count(row.later.paths,"path")+".";
+          $("#calendar-description").textContent=row.declined?
+            "The script declined before offering a choice. "+comparison:[
+            comparison,
             count(choices,"alternative")+" at "+count(sites,"decision site")+".",
             outcomes.join(", ")+".",count(arrived,"scene change")+".",
             row.same.length>1?"This procedure appears in entries "+row.same.join(", ")+".":""
@@ -1644,15 +1666,19 @@ dialog #close {display:block}
           $("#calendar-test").href="#"+testId("game-"+actor.toLowerCase()+"-catalog");
         };
         linkGrid(field,cells,choose);
-        choose(0,!active);
+        const index=cells.findIndex(row=>actor===keep?.actor && row.position===keep.position);
+        if(index!==-1) choose(index);
+        else choose(0,!active);
       }
-      $("#calendar-total").textContent=[fmt(total)+" entries",count(distinct,"procedure"),count(paths,"path")].join(" · ");
+      const totals=[fmt(total)+" entries",count(distinct,"procedure"),count(paths,"path")];
+      if(refused) totals.push(fmt(refused)+" refused");
+      $("#calendar-total").textContent=totals.join(" · ");
       $("#calendar-info").hidden=!total;
       if(!total) grid.append(el("p","No calendar entries match this filter.","muted"));
     };
     $("#calendar").hidden=$("#calendar-link").hidden=false;
     $("#calendar-code").href=source+"tools/room_talk_sweep_test.inc";
-    picker.onchange=draw;
+    stage.onchange=picker.onchange=draw;
     draw();
   }
   calendarMap();
@@ -2784,7 +2810,7 @@ dialog #close {display:block}
     const record = fresh && run.tests[item.name];
     detail.append(el("code",item.name));
     if (record) {
-      const evidence = Object.entries(record.observations).filter(([key])=>!/^(?:\w+_cells_\d+|visit_(?:path|edge)_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
+      const evidence = Object.entries(record.observations).filter(([key])=>!/^(?:\w+_cells_\d+|(?:first_)?visit_(?:path|edge)_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
       detail.append(el("p",secs(record.duration_ms)+" · Windows x64 Release · "+short(v.source_revision),"muted"));
       if (evidence.length) {
         detail.append(el("h3","Observed in this test"),definitionList(evidence.map(

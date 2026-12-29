@@ -278,6 +278,8 @@ def build(boot=None, record=RUN, local=None):
                                 if run and not status["stale"] and status["verified_targets"] else [])
     status["motion_sounds"] = cue_summary(run["tests"]) if status["actor_commands"] else []
     status["calendar_decisions"] = calendar_decisions(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
+    status["initial_calendar"] = (calendar_decisions(run["tests"], initial=True)
+                                  if status["calendar_decisions"] else {})
     status["outing_lessons"] = outing_lessons(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
     data["verification"] = status
     passed, checks_total = acceptance_counts(status)

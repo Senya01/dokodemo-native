@@ -3267,3 +3267,7 @@ The static map shows the same calendar order and path ranges as the interactive 
 ## The calendar before any lessons
 
 The calendar now also runs from the original household before lessons or a card interview. Of 35,833 paths, 35,826 returned directly. Six Toro entries and one Usagi entry declined before presenting a choice. Only direct returns contribute commands. The separate resident check reaches those same seven entries after three lessons and a friend interview.
+
+## The same entry before and after lessons
+
+Switching the household keeps the current calendar position when it matches the filter. Select An initial refusal to find six Toro entries and one Usagi entry that require more vocabulary or a friendship. Amber marks the refusal. On the same row after lessons, the inspector shows the returning paths instead.
