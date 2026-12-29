@@ -2,7 +2,7 @@
 // owns the picker, both question editors and the final return to the room.
 void RunDirectedQuestions(const std::filesystem::path& media,const recovered::PackageView& font,
                           unsigned actor,unsigned contact,unsigned preset,unsigned pair,
-                          ObservedProgram& program,bool retry=false) {
+                          ObservedProgram& program,bool retry=false,unsigned recovery=0) {
     using namespace gameplay;
     Check(actor<5,"Unknown directed question actor");
     const auto profile=[](unsigned species,const char* player) {
@@ -17,7 +17,7 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
     constexpr unsigned comparisons[]{0xb6dd,0xc1dc,0xb614,0xc34d,0xc003};
     constexpr unsigned replies[]{0xc9f3,0xd520,0xc8fd,0xd78d,0xd388};
     Check((contact==601 || contact==602) && preset<=4 && pair<=3,"Unexpected question presets");
-    const bool original=!retry && contact==601 && !preset && !pair;
+    const bool original=!recovery && !retry && contact==601 && !preset && !pair;
     std::string ending="\x92\x6d\x82\xc1\x82\xc4\x82\xe9"; // First template preset.
     std::string comparison="\x8d\x44\x82\xab"; // First comparison preset.
 
@@ -144,6 +144,8 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
             visit.Edit(keyboard.written(),keyboard.reading());
             ++editors;
         };
+        visit.WaitForAsk();
+        const auto initial=talk.answer_options();
         choose(3,2); // Prepare a question.
         Check(talk.TakeFriendsBanner()==true,"Missing introduction title");
         choose(3,2); // Existing friend.
@@ -254,6 +256,36 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
                   "Comparison was not previewed, acknowledged and returned to the addressed menu");
             check_rows(words,2);
         }
+        if(recovery && restored) {
+            // Reserve a third question against the selected card. The fifth
+            // option and the answer timer both leave the three-entry table.
+            choose(6,6);
+            choose(4,4);
+            visit.WaitForAsk();
+            check_rows(words,2,true);
+            Check(talk.answer_options().size()==6,"Missing protected comparison choices");
+            if(recovery==1) choose(6,5);
+            else {
+                for(unsigned elapsed=0;elapsed<5400 && talk.answer_interactive();++elapsed)
+                    talk.Step(0,true,true,&font);
+                Check(!talk.answer_interactive(),"Comparison panel failed to time out");
+            }
+            visit.WaitForAsk();
+            Check(talk.answer_options()==initial && !talk.choosing_visitor() && !talk.TakeVisitorContact() &&
+                  !talk.word_entry_requested() && !talk.counted_contact(),"Lost local question owner after comparison");
+            check_rows(words,2,true);
+            // The lobby timeout owns temporary-row cleanup, independently
+            // of the transfer to the questions menu.
+            visit.Start();
+            check_rows(words,2);
+            Check(EncodeKscSaveGraph(words.QuestionSaveTable().children.at(0))==
+                  EncodeKscSaveGraph(questions.children.at(0)) && CountIntroductionFriends(words)==2 &&
+                  !talk.TakeVisitorContact() && !talk.TakeIntroductionReturn(),
+                  "Comparison recovery altered the two saved questions");
+            RecordProgram(program,*visits);
+            std::cout<<"Directed recovery "<<actor<<" "<<contact<<" "<<recovery<<" 2"<<std::endl;
+            return;
+        }
         choose(6,1); // Finish without adding a question.
         choose(3,3);
         visit.Finish();
@@ -297,5 +329,8 @@ void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::
                 RunDirectedQuestions(media,font,actor,recipient,preset,pair,program);
     for(unsigned recipient:{601u,602u})
         RunDirectedQuestions(media,font,actor,recipient,0,0,program,true);
+    for(unsigned recipient:{601u,602u})
+        for(unsigned recovery:{1u,2u})
+            RunDirectedQuestions(media,font,actor,recipient,0,0,program,false,recovery);
     roster_sweep::WriteCommands(program,actor,roster_sweep::Profile::directed);
 }

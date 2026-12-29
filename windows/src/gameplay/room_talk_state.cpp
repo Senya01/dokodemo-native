@@ -4043,23 +4043,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             }
             // The packer checks all three label tables against the NEKO forms.
             const auto trait_table=unsigned(array.data)-lessons[actor_number_].first_label+lessons[0].first_label;
-            if(friends_introduction_ && introduction_phase_==IntroductionPhase::identity &&
-               site==intro.editor+0x853 && array.kind==Kind::constant_ref &&
-               array.data==intro.presets+0x1a && index.kind==Kind::integer &&
-               (index.data==4 || index.data==-1)) {
-                // CE0A subtracts one even for Back and timeout. F4 fails its
-                // three-element range check here. The local error handler
-                // unwinds to the dispatcher's protected block before the store
-                // or any visit bookkeeping. The guest picker owns input again.
-                const auto& guest=friends_cells_.at(intro.mode);
-                Require(phrase_lists_.at(array.data).size()==3 && !visitor_notebook_open_ &&
-                        !visitor_contact_pending_ && guest.kind==Kind::integer && guest.data>600 &&
-                        guest.data<700 && vocabulary_.HasField(guest.data,1) && !(vocabulary_.FieldInt(guest.data,0)&2),
-                        "Unexpected comparison recovery");
-                stack_.clear(); locals_.clear(); callers_.clear(); blocks_.clear();
-                control_resumes_.clear();
-                result_={}; last_answer_=-1; delay_=0;
-                pc_=friends_routes[actor_number_].dispatcher+0x174;
+            if(friends_introduction_ && site==intro.editor+0x853 &&
+               array.kind==Kind::constant_ref && array.data==intro.presets+0x1a &&
+               index.kind==Kind::integer && (index.data==4 || index.data==-1)) {
+                RecoverComparisonPicker();
                 break;
             }
             if(array.kind==Kind::array) stack_.push_back(array.cells->at(index.data));

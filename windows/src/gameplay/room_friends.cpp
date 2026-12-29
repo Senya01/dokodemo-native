@@ -114,6 +114,43 @@ bool RoomTalkState::CallIntroduction(unsigned target, const std::vector<Value>& 
     return false;
 }
 
+void RoomTalkState::RecoverComparisonPicker() {
+    // All five scripts subtract one from SELECT before indexing the
+    // three comparison endings. Back produces 4 and a timeout produces -1.
+    // Neither reaches the store. The protected dispatcher closes its block
+    // and repeats the current argument, with the temporary row still owned.
+    const auto& route=friends_routes[actor_number_];
+    const auto& intro=introductions[actor_number_];
+    const auto& mode=friends_cells_.at(intro.mode);
+    if(phrase_lists_.at(intro.presets+0x1a).size()!=3 || visitor_notebook_open_ ||
+       visitor_contact_pending_ || mode.kind!=Kind::integer)
+        throw std::runtime_error("Unexpected comparison recovery");
+    const auto valid_card=[&](int row) {
+        return row>600 && row<700 && vocabulary_.HasField(row,1) && !(vocabulary_.FieldInt(row,0)&2);
+    };
+    unsigned resume=0;
+    if(introduction_phase_==IntroductionPhase::identity && valid_card(mode.data)) {
+        resume=route.dispatcher+0x174;
+    } else if(introduction_phase_==IntroductionPhase::menu && mode.data==1 &&
+              indirect_topic_==intro.entry && callers_.size()==6 &&
+              callers_[0].resume==route.dispatcher+0x1a7 && callers_[1].resume==intro.entry+0x84 &&
+              callers_[2].resume==intro.entry-0x31b && callers_[3].resume==intro.entry-0x3d8 &&
+              callers_[4].resume==intro.entry-0x5da && callers_[5].resume==intro.editor+0x921) {
+        // The addressed editor owns the card and the next free question.
+        // On this path the introduction mode is 1, never the card number.
+        const auto& request=callers_[4].locals;
+        if(request.size()<2 || request[0].kind!=Kind::integer || !valid_card(request[0].data) ||
+           request[1].kind!=Kind::integer || unsigned(request[1].data)>=RoomVocabulary::question_slots ||
+           vocabulary_.QuestionField(unsigned(request[1].data),0)!=0x20200203u)
+            throw std::runtime_error("Missing addressed comparison draft");
+        resume=route.dispatcher+0x196;
+    } else throw std::runtime_error("Missing comparison menu owner");
+    stack_.clear(); locals_.clear(); callers_.clear(); blocks_.clear();
+    control_resumes_.clear();
+    result_={}; last_answer_=-1; delay_=0;
+    pc_=resume;
+}
+
 bool RoomTalkState::AdvanceIntroduction() {
     const auto& menu=friends_routes[actor_number_];
     const auto& intro=introductions[actor_number_];

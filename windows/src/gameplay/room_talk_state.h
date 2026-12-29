@@ -366,6 +366,7 @@ private:
                                          introduction_phase_==IntroductionPhase::menu);
     }
     bool CallIntroduction(unsigned target, const std::vector<Value>& args);
+    void RecoverComparisonPicker();
     bool AdvanceIntroduction();
     // A guest can make a new card locally. The player can collect the
     // notebook reward by coming back before that invitation expires.

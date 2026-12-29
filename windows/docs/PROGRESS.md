@@ -3793,3 +3793,7 @@ Pick either contact in the sorted notebook, then verify the name in the question
 ## Discard a question before starting over
 
 Both forms can discard an empty draft, leave the endings list and discard the form, or return to an edited preview before discarding it. The comparison selector subtracts one from its reply. Its sixth option reopens the prior panel. The fifth takes a distinct protected path. These six normal exits must release only the temporary row. Each run then commits two questions and checks both after restoration.
+
+## Recover the addressed comparison editor
+
+An addressed question and a guest question resume different dispatcher branches. When the comparison picker leaves its three preset indices, the local recovery checks all six caller continuations, the selected contact and its pending row. Returning to the local introduction menu keeps the first two questions intact. The lobby releases the pending third row on its own timeout. The native test checks Back and timeout on each of two contacts for all five companions, then compares the saved question table after cleanup.
