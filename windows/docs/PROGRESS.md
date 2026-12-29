@@ -3367,3 +3367,7 @@ The README and interactive map use the same source order. The numerator counts r
 ## The approach before and after a walk
 
 Colour the interactive activity map by starting state or by approach. Switch between the measured approach after each setup and the result without the previous walk. The selected row stays in view while the counts follow the active filter. The Changed after a walk filter isolates the 70 differences.
+
+## The conversation paths in the README
+
+The second row of five panels keeps the same square positions as the activity map. Across 21,283 paths there are 4,163 rows with a turn in place, 2,777 with a straight walk and 308 with a detour. The other 70 change from a turn to a walk after a setup command. Each row counts once even when the actor tested three backgrounds.

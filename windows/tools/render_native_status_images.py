@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -477,6 +477,33 @@ def map_svg(data: dict) -> str:
         bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 5, "activities")
         svg.append(text(margin, bottom+10, "One square per source row. Amber marks separate tests of selection and motion. "
                         "These rows require previous activity 62.", 12, "#aec6db"))
+        bottom += 19
+        # A previous walk can put a companion beyond turning distance.
+        # Distinguish that change even when both cases finish normally.
+        paths = {}
+        for name in grid:
+            marks = []
+            for trace in rows[name]["paths"]:
+                base, after = trace[:3], trace[3:]
+                if after and after != base:
+                    marks.append("C")
+                elif len(set(base)) > 1:
+                    marks.append("M")
+                else:
+                    marks.append(base[0])
+            paths[name] = "".join(marks)
+        cells = "".join(paths.values())
+        palette = {"T": ("#70d9bf", "Turn in place"), "W": ("#39b873", "Straight walk"),
+                   "D": ("#7abfff", "Detour"), "C": ("#ce99ec", "Changed after a walk"),
+                   "M": ("#efbe60", "Varies by background")}
+        legend = [(color, f"{label}  {cells.count(kind):,}")
+                  for kind, (color, label) in palette.items() if kind in cells]
+        checks = sum(len(trace) for bank in rows.values() for trace in bank["paths"])
+        label = f"Conversation approach    {checks:,} paths    ·    {len(cells):,} rows"
+        top = section(bottom+18, label, legend)
+        bottom = dense_panels(svg, margin, top, width-2*margin, gap, paths, palette, 5, "approach")
+        svg.append(text(margin, bottom+10, "Same order as the activity tables. Purple marks a change from turning in place to walking "
+                        "after a previous command.", 12, "#aec6db"))
         bottom += 19
     if verification.get("motion_sounds") and not progress["stale"]:
         from native_verification import cue_cells, cue_key_counts, cue_roles
