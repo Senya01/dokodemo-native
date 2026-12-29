@@ -3909,3 +3909,7 @@ Run the actual first-day callbacks before exporting the history. Flag 15 must al
 ## Toro recalls an answer separately from seeing the question
 
 Three saved history inputs and both answers use the original topic. Its own entry sets the seen flag before the earlier question, so that question stays skipped. Only a mark in the answer bank reverses the two terms. Each test checks their order in the next question, both subsequent lines and the actual return. The imported bit is a component input. It has no demonstrated writer on that route.
+
+## Validate imported histories separately
+
+The report accepts all 36 save graph inputs together. The original conversation returned directly 26 times and a replacement returned 10 times. The import counts are independent of script dispatch coverage. Missing companions, an incorrect outcome, a different binary or a different test driver invalidates the group.

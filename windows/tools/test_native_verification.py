@@ -4165,6 +4165,44 @@ Invitation held controls 6 music 9 menu 0 preload 0"""
             with self.assertRaises(ValueError):
                 restored_contact_measurements(0, bad)
 
+    def test_imported_history_measurements_require_all_owners(self):
+        import copy
+        from native_verification import imported_contact_results
+
+        self.assertEqual(imported_contact_results({}, current=False), {})
+        with self.assertRaises(ValueError):
+            imported_contact_results({})
+        rows = {}
+        for actor, guards, cases, direct, other in (
+                ("toro", 1, 6, 6, {"restored_reversed": 2}),
+                ("robo", 1, 6, 4, {"restored_retry": 2}),
+                ("inu", 8, 24, 16, {"restored_retry": 8})):
+            rows[f"game-{actor}-vm-branches"] = {
+                "state": "passed", "programs": ["room-talk-state-tests.exe"], "scripts": ["test_room_text.py"],
+                "observations": dict(restored_guards=guards, restored_cases=cases, restored_direct=direct, **other)}
+        self.assertEqual(sum(x["cases"] for x in imported_contact_results(rows).values()), 36)
+        for key, value in rows.items():
+            for changed in ({}, {"state": "pending"}, {"programs": ["other.exe"]}, {"scripts": []}):
+                bad = copy.deepcopy(rows)
+                if not changed:
+                    del bad[key]
+                else:
+                    bad[key].update(changed)
+                with self.assertRaises(ValueError):
+                    imported_contact_results(bad, current=False)
+            for field, n in value["observations"].items():
+                for change in (True, n-1, float(n), str(n), None):
+                    bad = copy.deepcopy(rows)
+                    if change is None:
+                        del bad[key]["observations"][field]
+                    else:
+                        bad[key]["observations"][field] = change
+                    with self.assertRaises(ValueError):
+                        imported_contact_results(bad)
+        rows["game-usagi-vm-branches"] = rows["game-inu-vm-branches"]
+        with self.assertRaises(ValueError):
+            imported_contact_results(rows)
+
     def test_selected_script_switches_require_all_direct_returns(self):
         name = "game-usagi-vm-branches"
         rows = [f"VM branch actor 2 rank 108 topic 428d0 site 4296a draw {index}/3 second 0/0 "

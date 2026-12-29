@@ -1999,6 +1999,32 @@ def outing_lessons(tests, *, current=True):
     return result
 
 
+def imported_contact_results(tests, *, current=True):
+    """Synthetic contact graphs are separate from general program coverage."""
+    expected = {
+        "toro": {"guards": 1, "cases": 6, "direct": 6, "reversed": 2},
+        "robo": {"guards": 1, "cases": 6, "direct": 4, "retry": 2},
+        "inu": {"guards": 8, "cases": 24, "direct": 16, "retry": 8},
+    }
+    values = {}
+    for name, record in tests.items():
+        if not name.endswith("-vm-branches"):
+            continue
+        fields = {k[9:]: v for k, v in record.get("observations", {}).items() if k.startswith("restored_")}
+        if not fields:
+            continue
+        actor = name.split("-")[1]
+        require(actor in expected and name == f"game-{actor}-vm-branches"
+                and record.get("state") == "passed" and record.get("programs") == ["room-talk-state-tests.exe"]
+                and record.get("scripts") == ["test_room_text.py"], "Unexpected imported history test")
+        require(all(type(v) is int for v in fields.values()) and fields == expected[actor],
+                "Incomplete restored history paths")
+        values[actor] = fields
+    if current or values:
+        require(values.keys() == expected.keys(), "Missing imported contact use")
+    return values
+
+
 def card_review_results(tests, *, current=True):
     """A local transport test is distinct from the five scripted interview tests."""
     record = tests.get("game-peer-card", {})
@@ -2781,6 +2807,7 @@ def verification(root, features, plan, run=None, local=None):
         card_reports(results)
         card_story_results(results)
         card_review_results(results)
+        imported_contact_results(results)
         opening_presents(results)
         gift_exchanges(results)
         gift_replies(results)
