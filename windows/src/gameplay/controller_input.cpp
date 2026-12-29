@@ -13,9 +13,15 @@ std::uint32_t GameButtons(std::uint32_t raw) {
 
 } // namespace
 
-void SoftkeyDirections::Open(std::uint32_t buttons) {
-    held_.fill(0);
-    Read(buttons);
+void SoftkeyDirections::Open(std::uint32_t buttons, const Samples& current) {
+    // The opening frame has already been sampled by the calling screen.
+    // Once repeats start, only parity matters for a two-frame cadence.
+    for (unsigned i=0;i<held_.size();++i) {
+        const auto count=current[i];
+        if (!(buttons&masks[i])) held_[i]=0;
+        else if (!count) held_[i]=1;
+        else held_[i]=count<=12?count:11u+(count%2==0);
+    }
 }
 
 std::array<bool,4> SoftkeyDirections::Read(std::uint32_t buttons, Mode mode) {

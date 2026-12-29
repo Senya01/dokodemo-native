@@ -206,16 +206,24 @@ bool NicknameEditor::Load(const std::filesystem::path& directory,std::string& er
     return true;
 }
 
-void NicknameEditor::Open(unsigned actor,std::uint32_t buttons) {
-    Begin(default_names.at(actor),buttons);
+void NicknameEditor::Open(unsigned actor,std::uint32_t buttons,
+                          const SoftkeyDirections::Samples& samples) {
+    Begin(default_names.at(actor),buttons,false,samples);
 }
 
 void NicknameEditor::OpenPlayer(std::uint32_t buttons) { Begin("",buttons); }
 
-void NicknameEditor::OpenName(std::string_view previous,std::uint32_t buttons) { Begin(previous,buttons); }
-void NicknameEditor::OpenPhone(std::string_view previous,std::uint32_t buttons) { Begin(previous,buttons,true); }
+void NicknameEditor::OpenName(std::string_view previous,std::uint32_t buttons,
+                              const SoftkeyDirections::Samples& samples) {
+    Begin(previous,buttons,false,samples);
+}
+void NicknameEditor::OpenPhone(std::string_view previous,std::uint32_t buttons,
+                               const SoftkeyDirections::Samples& samples) {
+    Begin(previous,buttons,true,samples);
+}
 
-void NicknameEditor::Begin(std::string_view initial,std::uint32_t buttons,bool phone) {
+void NicknameEditor::Begin(std::string_view initial,std::uint32_t buttons,bool phone,
+                           const SoftkeyDirections::Samples& samples) {
     phone_=phone;
     text_scroll_=0;
     se_mask_=1u<<10; // 1FFFC
@@ -226,7 +234,7 @@ void NicknameEditor::Begin(std::string_view initial,std::uint32_t buttons,bool p
     phase_=Phase::opening;
     frame_=0;
     row_=column_=1;
-    directions_.Open(buttons);
+    directions_.Open(buttons,samples);
     previous_=buttons;
 }
 

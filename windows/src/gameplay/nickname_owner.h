@@ -34,10 +34,13 @@ void DrawConfirmationText(std::string_view question,int left,int y,float scale,
 class NicknameEditor {
 public:
     bool Load(const std::filesystem::path& title_directory, std::string& error);
-    void Open(unsigned actor, std::uint32_t buttons);
+    void Open(unsigned actor, std::uint32_t buttons,
+                  const SoftkeyDirections::Samples& samples={});
     void OpenPlayer(std::uint32_t buttons);
-    void OpenName(std::string_view previous, std::uint32_t buttons);
-    void OpenPhone(std::string_view previous, std::uint32_t buttons);
+    void OpenName(std::string_view previous, std::uint32_t buttons,
+                  const SoftkeyDirections::Samples& samples={});
+    void OpenPhone(std::string_view previous, std::uint32_t buttons,
+                  const SoftkeyDirections::Samples& samples={});
     void Step(std::uint32_t buttons);
     bool AppendCommitted(std::string_view cp932);
     bool EraseLast();
@@ -68,6 +71,7 @@ private:
     bool phone_=false;
     float text_scroll_=0;
     void Select();
-    void Begin(std::string_view initial,std::uint32_t buttons,bool phone=false);
+    void Begin(std::string_view initial,std::uint32_t buttons,bool phone=false,
+               const SoftkeyDirections::Samples& samples={});
 };
 }

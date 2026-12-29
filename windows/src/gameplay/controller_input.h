@@ -39,11 +39,13 @@ private:
 class SoftkeyDirections {
 public:
     static constexpr std::array<std::uint32_t,4> masks{0x40,0x10,0x20,0x80};
-    void Open(std::uint32_t buttons);
+    using Samples = std::array<unsigned,4>;
+    void Open(std::uint32_t buttons, const Samples& current={});
+    const Samples& samples() const { return held_; }
     enum class Mode { keys, candidates };
     std::array<bool,4> Read(std::uint32_t buttons, Mode mode=Mode::keys);
 private:
-    std::array<unsigned,4> held_{};
+    Samples held_{};
 };
 
 struct ControllerFields {

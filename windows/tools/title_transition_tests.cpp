@@ -22,6 +22,22 @@ void check(bool valid, const char* message) {
 }
 
 void check_editor_input(const Path& root) {
+    for (unsigned i=0;i<4;++i) {
+        const auto mask=SoftkeyDirections::masks[i];
+        for (unsigned start=1;start<=37;++start) {
+            SoftkeyDirections keys;
+            SoftkeyDirections::Samples samples{};
+            samples.fill(start);
+            keys.Open(mask,samples);
+            for (unsigned step=0;step<18;++step) {
+                const auto moves=keys.Read(mask);
+                const auto held=start+step;
+                check(moves[i]==(held>=10 && held%2==0),"Repeat lost across owner change");
+            }
+            keys.Read(0);
+            check(keys.Read(mask)[i],"Fresh press lost across owner change");
+        }
+    }
     NicknameEditor keys;
     std::string error;
     check(keys.Load(root/"assets/game/title",error),"Could not load keyboard tables");
@@ -141,6 +157,30 @@ void test_transition(StartupCoordinator& session, BootToDisplay& boot, const Pat
           "Pokepi selection with music and confirmation sound");
     music.Stop();
     check(!music.Playing(), "Track remains active");
+    // Start holding Down during the panel transition. Keep it held until
+    // the keyboard has had time to move from row 1 to the last row.
+    constexpr auto down=0x40u, move=1u<<6;
+    check(boot.AdvanceTitle(0x2000),"Character selection failed");
+    unsigned samples=0;
+    for(unsigned n=0;n<240 && !boot.Title().nickname_requested();++n) {
+        const auto& title=boot.Title();
+        const bool held=title.panel()==3 && title.panel_ticks()>=1;
+        samples+=held;
+        check(boot.AdvanceTitle(held?down:0),"Nickname transition stopped");
+    }
+    check(boot.Title().nickname_requested() && samples>10 && (boot.RequestedEffects()&(1u<<10)),
+          "Missing transition to the nickname editor");
+    unsigned moves=0, expected=0, row=1;
+    for(unsigned n=1;n<=19;++n) {
+        check(boot.AdvanceTitle(down),"Nickname update failed");
+        if(boot.RequestedEffects()&move) moves|=1u<<n;
+        if(n>=10 && row<4 && (samples+n-1)%2==0) {
+            expected|=1u<<n;
+            ++row;
+        }
+    }
+    std::cout<<"Nickname transition held "<<samples<<" moves "<<moves<<" expected "<<expected<<'\n';
+    check(row==4 && moves==expected,"Nickname transition reset the direction age");
 }
 }
 

@@ -3379,3 +3379,7 @@ The profile keyboard now counts button samples while its controls open. In BOOT 
 ## Directional priority in lessons and reading edits
 
 The word editor shares the direction counters with the profile keyboard. A direction first pressed inside an opening clip waits until its repeat is due. BOOT 21DF8 gives the conversion list a different priority. A held horizontal button blocks the other axes, while a held Up without a repeat still permits Down. The tests use the cold list of 24 candidates and check the one-row reading group separately from the two-row word group.
+
+## Carrying a press into the title keyboard
+
+The title passes the number of samples already held to the nickname, player name and phone keyboards. Holding Down for 36 samples through character selection now moves the nickname cursor on updates 11, 13 and 15 after opening. It previously moved one update early. The test drives the title from its logos and checks repeat phases for four directions and 37 starting durations.

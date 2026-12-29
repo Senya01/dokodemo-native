@@ -446,16 +446,17 @@ bool BootToDisplay::UpdateProfile(std::uint32_t buttons) {
         editor_ = Editor::slot_prompt;
         editor_sounds_ = confirmation_.se_mask();
     } else if (title_.nickname_requested()) {
-        if (title_.panel() == 3 && nickname_actor_ != title_.selected_actor()) nickname_.Open(title_.selected_actor(), buttons);
-        else nickname_.OpenName(chosen_nickname_.text(), buttons);
+        if (title_.panel() == 3 && nickname_actor_ != title_.selected_actor())
+            nickname_.Open(title_.selected_actor(), buttons, title_.direction_samples());
+        else nickname_.OpenName(chosen_nickname_.text(), buttons, title_.direction_samples());
         editor_ = Editor::nickname;
         editor_sounds_ = nickname_.se_mask();
     } else if (title_.player_name_requested()) {
-        nickname_.OpenName(player_name_.text(), buttons);
+        nickname_.OpenName(player_name_.text(), buttons, title_.direction_samples());
         editor_ = Editor::player;
         editor_sounds_ = nickname_.se_mask();
     } else if (title_.phone_requested()) {
-        nickname_.OpenPhone(phone_.text(), buttons);
+        nickname_.OpenPhone(phone_.text(), buttons, title_.direction_samples());
         editor_ = Editor::phone;
         editor_sounds_ = nickname_.se_mask();
     } else if (title_.date_requested()) {

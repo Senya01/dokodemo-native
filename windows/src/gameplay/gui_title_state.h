@@ -79,6 +79,9 @@ public:
     float radius() const { return display_radius_; }
     bool bgm_fade_requested() const { return fade_requested_; }
     unsigned panel_ticks() const { return panel_ticks_; }
+    std::array<unsigned,4> direction_samples() const {
+        return {down_ticks_, up_ticks_, right_ticks_, left_ticks_};
+    }
     bool wipe_visible() const { return panel_ != 5 && display_wipe_; }
     int bgm_bank() const { return submitted_bank_; }
     bool bgm_requested() const { return submitted_bank_ >= 0; }
