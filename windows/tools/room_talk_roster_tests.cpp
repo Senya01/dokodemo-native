@@ -871,6 +871,84 @@ void RepeatForTraits(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body
 #include "room_first_day_test.inc"
 #include "room_known_word_test.inc"
 
+// Record the dialogue only once it has returned through the selected room
+// event. RunPath checks the actor and the progress bit on that return.
+unsigned CalendarWordReply(const ReturnedVisit& state,const recovered::PackageView& font,
+                       const gameplay::RoomEventSelection& choice,unsigned gate,bool eligible,
+                       unsigned answer,TopicProbe& probe,ObservedProgram& seen) {
+    auto run=std::make_unique<gameplay::RoomTalkState>(state.talk);
+    const auto trace=talk_sweep::Track(*run,true);
+    Counts checks;
+    Paths path{Draws::zero,false,true};
+    RunPath(std::move(*run),state.body,font,0,0,0,choice.topic_pc.value(),path,{answer},
+            checks,&choice,nullptr,&probe);
+    const auto status=PromptReturns(*trace,0,unsigned(eligible),!eligible);
+    Check(status==Answers{gate} && checks.direct==1 && checks.accepted==1 && checks.alternate==answer &&
+          probe.options.size()==1 && probe.options.front().size()==(eligible?2:3),
+          "Wrong word status or answer on the calendar route");
+    RecordProgram(seen,*trace);
+    return checks.direct;
+}
+
+void CalendarWordAt(const TopicProbe& probe,const gameplay::RoomVocabulary& v,
+                    unsigned site,unsigned local,unsigned row) {
+    const auto& words=probe.operands.at(site);
+    Check(words.size()==1 && words[0].local==local && words[0].row==int(row) && words[0].field==1,
+          "The calendar reply used a different word");
+    const auto spelling=v.FieldText(row,1);
+    const auto& line=probe.messages.at(site);
+    Check(!spelling.empty() && line.substr(words[0].offset,words[0].length)==spelling,
+          "The calendar reply did not display the selected spelling");
+}
+
+// Calendar rows can lead straight into a request for a missing word. An
+// answered editor alone does not show whether the later dialogue runs.
+void CheckDecemberLayers(const std::filesystem::path& dir,const recovered::PackageView& font,
+                         const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                         ObservedProgram& seen) {
+    constexpr unsigned topic=0x812e3;
+    gameplay::RoomActivityEvent calendar;
+    std::string error;
+    if(!calendar.Load(dir,0,error)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,1,"December conversation");
+    gameplay::RoomEventSelection choice;
+    for(unsigned i=0;i<8 && choice.topic_pc!=topic;++i)
+        choice=calendar.SelectCatalogTopic(1u<<27,true,draws);
+    Check(choice.topic_pc==topic && choice.selected_row==53 && !choice.progress_on_success,
+          "The December selector missed the clothing topic");
+    for(unsigned n=0;n<3;++n) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+        auto& current=state->talk;
+        current.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,12,10,14,0})));
+        if(n) capacity_test::Lesson(current,state->body,font,0,163,false,14);
+        if(n==2) capacity_test::Lesson(current,state->body,font,1,164,false,17);
+        auto& v=current.vocabulary();
+        v.BeginConversation();
+        Check(v.CountMatches(0xda11)==unsigned(n>0) &&
+              (!n || (v.MatchesPredicate(163,0xda11) && v.FieldInt(163,7)==8192 && v.FieldInt(163,8)==8)) &&
+              (n!=2 || (v.MatchesPredicate(164,0xda26) && v.FieldInt(164,7)==65536)),
+              "Wrong vocabulary for December layers");
+        for(unsigned answer=0;answer<(n?2u:1u);++answer) {
+            TopicProbe probe;
+            const auto returned=CalendarWordReply(*state,font,choice,0x81343,n!=0,answer,probe,seen);
+            const auto body=n==2 ? 164u : 60u;
+            if(n) {
+                Check(probe.messages.count(0x81369) && probe.messages.count(0x813b1),
+                      "Missing cold weather dialogue");
+                CalendarWordAt(probe,v,0x813d3,3,body);
+                CalendarWordAt(probe,v,0x813fa,2,163);
+            } else {
+                Check(!probe.messages.count(0x81369) && !probe.messages.count(0x813fa),
+                      "The cold dialogue ran before the clothing lesson");
+            }
+            std::cout<<"December layers "<<n<<" table "<<*choice.selected_row<<" options "<<probe.options.front().size()
+                     <<" reply "<<answer+1<<" body "<<(n?body:0)<<" clothes "<<(n?163:0)
+                     <<" returns "<<returned<<std::endl;
+        }
+    }
+}
+
 void WriteCalendar(const Counts& totals,const std::vector<unsigned>& entries,
                    unsigned species,roster_sweep::Profile group) {
     roster_sweep::WriteCommands(totals.commands_seen,species,group);
@@ -1138,6 +1216,7 @@ void CalendarRequirements(const std::filesystem::path& dir,const recovered::Pack
                      <<" expired "<<stats.timeouts<<'\n';
         }
     }
+    if(!species) CheckDecemberLayers(dir,font,original,actor,seen);
     roster_sweep::WriteCommands(seen,species,roster_sweep::Profile::catalog_inputs);
 }
 

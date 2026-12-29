@@ -3088,6 +3088,19 @@ def read_calendar_selections(actor, lines):
     return result
 
 
+def read_december_layers(lines):
+    result = {}
+    for case, body, clothes in ((0, 0, 0), (1, 60, 163), (2, 164, 163)):
+        for answer in ((1, 2) if case else (1,)):
+            match = re.fullmatch(rf"December layers {case} table 53 options {2 if case else 3} reply {answer} "
+                                 r"body (0|[1-9][0-9]*) clothes (0|[1-9][0-9]*) returns 1", next(lines, ""))
+            require(match and tuple(map(int, match.groups())) == (body, clothes),
+                    "Missing selected words in Toro's December reply")
+            key = f"layers_{case}_{answer}"
+            result[key + "_body"], result[key + "_garment"] = map(int, match.groups())
+    return result
+
+
 def resident_calendar(actor, lines):
     """Match the real interview, three lessons and all later callback replies."""
     read_calendar_interview(actor, lines)
@@ -3101,6 +3114,8 @@ def resident_calendar(actor, lines):
     visits = read_calendar_decisions(actor, lines, count)
     visits.update(read_calendar_decisions(actor, lines, count, initial=True))
     visits.update(read_calendar_inputs(actor, lines))
+    if actor == 0:
+        visits.update(read_december_layers(lines))
     reports = 5 if actor in CALENDAR_INPUTS else 4
     mask, cells = next(lines, ""), next(lines, "")
     require(mask.startswith(f"direct_commands actor={actor} reports={reports} ") and

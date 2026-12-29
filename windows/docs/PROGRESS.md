@@ -3697,3 +3697,7 @@ Select a tile to see the guests, words, guest row and outcome for that case. The
 ## The player's return in the README
 
 Each companion has 23 tiles for the independent conversation tests and one for the room and notebook route. The last tile needs a successful read in a fresh process. Both maps use the same order. No new feature or Windows acceptance credit is inferred from the number of cases.
+
+## The December clothing conversation
+
+Toro's December selector reaches row 53. Before either lesson the component takes the first of three choices about learning a word. After a lesson about clothing, both answers reach the line about cold weather. A second lesson replaces the stock body part with the new word. Five script returns check the word status, the two spelling operands and the displayed substrings. The test uses a controlled December date and adds only completed replies to the calendar input traces.
