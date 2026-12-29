@@ -5479,6 +5479,42 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                     with self.assertRaises(ValueError):
                         check_contact_lessons(name, bad, True, True)
 
+    @staticmethod
+    def inu_name_report():
+        prefix = "Lesson callback actor 3 rank 83 topic 334368 store 334743 target 334186 row "
+        pair = [prefix + f"{row} lines {count} editors 2 answers 2 free 163 visits 1 repeat 0 return 1"
+                for row, count in [(0, 4), (600, 0)]]
+        total = "Lesson writers actor 3 assignments 1 targets 1 inputs 2"
+        return "\n".join(pair + [total])
+
+    def test_familiar_name_writers(self):
+        from native_verification import lesson_replies, lesson_writer_totals
+        from record_native_run import read_lesson_replies
+
+        self.assertEqual([lesson_writer_totals(whom) for whom in ("Toro", "Robo", "Usagi", "Inu", "Kaeru")],
+                         [(33, 8), (10, 10), (23, 23), (1, 1), (0, 0)])
+        log = self.inu_name_report()
+        *pair, total = log.splitlines()
+        fields = read_lesson_replies(3, log)
+        self.assertEqual(fields["lesson_reply_334743_lines_0"], 4)
+        self.assertEqual(fields["lesson_reply_334743_lines_600"], 0)
+        self.assertEqual(read_lesson_replies(4, "Lesson writers actor 4 assignments 0 targets 0 inputs 0"), {})
+        for bad in (log.replace("334743", "334744"), log.replace("repeat 0", "repeat 1"),
+                    log.replace("334186", "334187"), log.replace("row 600", "row 0"),
+                    log.replace("inputs 2", "inputs 1"), log.replace("visits 1", "visits 2"),
+                    "\n".join(pair[::-1] + [total]), log + "\n" + pair[0], log.replace(pair[1], "")):
+            with self.assertRaises(ValueError):
+                read_lesson_replies(3, bad)
+        name = "game-inu-lesson-categories"
+        node = dict(state="passed", observations=fields)
+        self.assertEqual(lesson_replies({name: node}), {"Inu": fields})
+        self.assertEqual(lesson_replies({name: {"state": "passed"}}, current=False), {})
+        for bad in ({"game-robo-lesson-categories": node}, {name: {**node, "state": "failed"}},
+                    {name: {"state": "passed"}}, {name: {**node, "observations": {**fields,
+                     "lesson_reply_334743_visits": True}}}):
+            with self.assertRaises(ValueError):
+                lesson_replies(bad)
+
     def test_existing_name_prompts(self):
         from native_verification import profile_name_results
         from record_native_run import profile_name_log
@@ -5610,6 +5646,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                "Prompt traits actor 4 subtypes 1 groups 1 positive 19 negative 0 serial 1\n"
                "City story actor 4 learned 1 row 163 uses 1 returned 1")
         log = self.letter_reports(4) + self.town_reports(4) + log
+        log = "Lesson writers actor 4 assignments 0 targets 0 inputs 0\n" + log
         self.assertEqual(measurements(name, log)["redraws"], 14)
         self.assertEqual(measurements(name, log)["restored_topics"], 7)
         self.assertEqual(measurements(name, log)["form_cases"], 2)
@@ -5642,6 +5679,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                 measurements(name, bad)
         guest = log[:log.index("Snack actor")].replace(self.town_reports(4), self.town_reports(3))
         guest = guest.replace(self.letter_reports(4), self.letter_reports(3))
+        guest = guest.replace("Lesson writers actor 4 assignments 0 targets 0 inputs 0", self.inu_name_report())
         guest = guest.replace("actor 4", "actor 3").replace("Actor 4", "Actor 3")
         guest = guest.replace("gender 1 returned 1", "gender 1 returned 16").replace(
             "gender 2 returned 1", "gender 2 returned 16")

@@ -17,6 +17,7 @@ from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, guest_phrases, guest_phrase_summary,
     INVITATION_CASES, invitation_case,
     NAME_PROMPTS, profile_name_counts, profile_farewell,
+    lesson_inputs, lesson_writer_totals, lesson_reply_counts,
     PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
     FIRST_MOVES, first_move_ticks, pack_moves,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
@@ -3665,6 +3666,23 @@ def motion_clip_measurements(output):
             "rendered": keys, "retired": keys}
 
 
+def read_lesson_replies(actor, output):
+    """A pair belongs to one field store, even when two share a topic or target."""
+    resident = ACTORS[actor]
+    expected = []
+    for case in lesson_inputs(resident):
+        if case["repeat"]:
+            expected.append("Lesson repeat 1 1 4")
+        expected.append(f"Lesson callback actor {actor} " +
+                        " ".join(f"{key} {value}" for key, value in case.items()) + " return 1")
+    assignments, targets = lesson_writer_totals(resident)
+    expected.append(f"Lesson writers actor {actor} assignments {assignments} "
+                    f"targets {targets} inputs {2*assignments}")
+    rows = [s for s in output.splitlines() if s.startswith(("Lesson callback", "Lesson repeat", "Lesson writers"))]
+    require(rows == expected, f"Incomplete lesson callback transcript for {resident}")
+    return lesson_reply_counts(resident)
+
+
 def profile_name_log(actor, output):
     resident = ACTORS[actor]
     expected = []
@@ -4943,6 +4961,7 @@ def measurements(name, output):
         details.update(sender_history(actor, output))
         details.update(town_lesson(actor, output))
         details.update(profile_name_log(actor, output))
+        details.update(read_lesson_replies(actor, output))
         if actor == 4:
             details.update(childhood_named=6, childhood_fallback=9, childhood_restored=3, childhood_removed=3)
         forms = []

@@ -3821,3 +3821,7 @@ The game stores a procedure in field 11 of the current lesson and calls it after
 ## Recognize both names at every lesson writer
 
 The five lesson category checks read every assignment to field 11 in the installed scripts. They match 33 Toro, 10 Robo, 23 Usagi and one Inu assignment to both keyboard results passed to the lesson. Kaeru has no such assignments. These are 134 controlled inputs in 64 topics, including the 26 earlier name cases. The new cases check the editor reservation, the actual indirect call, its return and the next free word. Three Toro topics require teaching a word before the queued visit. In another one, entering the player name schedules the topic again. That check follows the queue, cancels the next editor and confirms the word is still free. These directed component tests do not measure random selection or physical input.
+
+## Link each response to the lesson that installed it
+
+The original 13 name prompts keep their separate farewell measurements. The 54 other assignments record the owner, rank, target, responses, answers, reservations and repeat requests. The checks reject omissions, duplicate rows and a correct reply attached to the wrong lesson. A saved transcript test rejected 342 deleted, duplicated or extended lines and 702 changes to individual reported values. Counts cover directed conversations on the installed scripts. They do not measure other word classes or routes that start outside the lesson.

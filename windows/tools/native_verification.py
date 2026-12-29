@@ -2316,6 +2316,125 @@ NAME_PROMPTS = {
 }
 
 
+# Additional field-11 writers in original script order by resident and rank.
+# Rank, owning topic, writer, target, spoken nickname lines, accepted answers
+# for nickname and player. Two ranks in Toro and one in Usagi have two writers.
+LESSON_WRITERS = {
+    "Toro": (
+        (261, 0x60146, 0x60182, 0xA00A, 3, 1, 1),
+        (274, 0x5F0D8, 0x5F172, 0xA00A, 3, 6, 6),
+        (563, 0x45887, 0x458C9, 0xA00A, 3, 1, 1),
+        (766, 0x33556, 0x33590, 0x9FA0, 2, 1, 1),
+        (817, 0x2EC1E, 0x2EC6C, 0x9FA0, 2, 1, 1),
+        (828, 0x2DBE3, 0x2DC19, 0x9D98, 3, 1, 1),
+        (836, 0x2CFE4, 0x2D016, 0x9D2C, 3, 1, 1),
+        (866, 0x2A24B, 0x2A292, 0x9FA0, 2, 1, 1),
+        (910, 0x25B60, 0x25BA7, 0x9FA0, 2, 1, 1),
+        (911, 0x25A13, 0x25A5A, 0x9FA0, 2, 1, 1),
+        (912, 0x25763, 0x2580B, 0x9FA0, 2, 5, 5),
+        (913, 0x255BB, 0x2565E, 0x9FA0, 2, 5, 5),
+        (924, 0x244FF, 0x24537, 0x9FA0, 2, 1, 1),
+        (942, 0x228E7, 0x22927, 0x9EB6, 3, 1, 1),
+        (954, 0x2163A, 0x2167C, 0xA00A, 3, 1, 1),
+        (985, 0x1C8E7, 0x1C9D7, 0x9FA0, 2, 4, 5),
+        (987, 0x1C3E1, 0x1C46F, 0xA00A, 3, 1, 1),
+        (996, 0x1B53A, 0x1B58B, 0x9E14, 4, 1, 1),
+        (1044, 0x15AA9, 0x15B50, 0x9F22, 3, 1, 1),
+        (1045, 0x158FE, 0x15953, 0x9F22, 3, 1, 1),
+        (1046, 0x1574A, 0x157AA, 0x9FA0, 2, 1, 2),
+        (1047, 0x1532B, 0x153B0, 0x9FA0, 2, 2, 3),
+        (1047, 0x1532B, 0x155CD, 0x9FA0, 2, 3, 3),
+        (1048, 0x14E59, 0x14F26, 0x9F22, 3, 2, 2),
+        (1048, 0x14E59, 0x14FB4, 0x9F22, 3, 2, 2),
+        (1050, 0x14539, 0x146A8, 0x9F22, 3, 2, 2),
+        (1051, 0x143E9, 0x14433, 0x9F22, 3, 1, 1),
+        (1052, 0x142C2, 0x14322, 0x9F22, 3, 1, 1),
+        (1053, 0x14036, 0x14100, 0x9F22, 3, 2, 2),
+        (1056, 0x138D5, 0x13943, 0x9E14, 4, 1, 1),
+    ),
+    "Usagi": (
+        (1, 0x4EC9A, 0x4ED01, 0x4EB8F, 4, 1, 1),
+        (4, 0x4F4CF, 0x4F529, 0x4F401, 3, 1, 1),
+        (150, 0x3F221, 0x3F29C, 0x3F18C, 6, 1, 1),
+        (153, 0x3EA2A, 0x3EAA3, 0x3E95E, 3, 1, 1),
+        (159, 0x3D823, 0x3D889, 0x3D7A9, 3, 1, 1),
+        (160, 0x3D61E, 0x3D6B8, 0x3D5A1, 3, 2, 2),
+        (161, 0x3D45B, 0x3D4BA, 0x3D3A5, 4, 1, 1),
+        (163, 0x3CFD0, 0x3D023, 0x3CF1E, 4, 1, 1),
+        (170, 0x3C265, 0x3C2EC, 0x3C1B7, 3, 2, 3),
+        (172, 0x3BCC5, 0x3BD1C, 0x3BC42, 3, 1, 1),
+        (178, 0x3B331, 0x3B417, 0x3B295, 6, 2, 2),
+        (184, 0x3AA1B, 0x3AA92, 0x3A965, 5, 1, 1),
+        (185, 0x3A841, 0x3A891, 0x3A7D2, 3, 1, 1),
+        (186, 0x3A651, 0x3A6BD, 0x3A5B9, 4, 1, 1),
+        (187, 0x3A2E4, 0x3A3AE, 0x3A20F, 5, 1, 1),
+        (188, 0x3A007, 0x3A159, 0x39F5A, 3, 3, 3),
+        (189, 0x39C61, 0x39CC3, 0x39BCA, 6, 1, 1),
+        (190, 0x39AA0, 0x39B03, 0x39A0E, 6, 1, 1),
+        (192, 0x39591, 0x3961C, 0x393DC, 4, 2, 2),
+        (192, 0x39591, 0x397C4, 0x394C4, 6, 2, 2),
+        (193, 0x392B3, 0x392FD, 0x391A3, 5, 1, 1),
+        (195, 0x38F8D, 0x38FDF, 0x38E4F, 6, 1, 1),
+        (196, 0x38ABD, 0x38B85, 0x389D6, 4, 3, 2),
+    ),
+    "Inu": (
+        (83, 0x51A20, 0x51B97, 0x5196A, 4, 2, 2),
+    ),
+}
+
+
+def lesson_inputs(actor):
+    """Expand each writer to its two independent input records."""
+    for rank, topic, store, target, lines, nickname, player in LESSON_WRITERS.get(actor, ()):
+        queued = actor == "Toro" and rank in (913, 912, 274)
+        prior = queued or (actor, rank) in (("Toro", 985), ("Usagi", 188))
+        continues = ((actor == "Toro" and rank in (261, 1047))
+                     or (actor == "Usagi" and rank in (159, 161, 163)))
+        for row in (0, 600):
+            yield dict(rank=rank, topic=topic, store=store, target=target, row=row,
+                       lines=0 if row else lines, editors=2 + prior - (row == 600 and continues),
+                       answers=player if row else nickname, free=163 + prior, visits=1 + queued,
+                       repeat=int(topic == 0x60146 and row == 600))
+
+
+def lesson_writer_totals(actor):
+    sites = [(topic, target) for _, topic, target, _ in NAME_PROMPTS.get(actor, ())]
+    sites.extend((topic, target) for _, topic, _, target, *_ in LESSON_WRITERS.get(actor, ()))
+    return len(sites), len({t for _, t in sites})
+
+
+def lesson_reply_counts(actor):
+    fields = {}
+    for case in lesson_inputs(actor):
+        key = f"lesson_reply_{case['store']}_"
+        for field in ("rank", "topic", "target", "free", "visits"):
+            fields[key + field] = case[field]
+        for field in ("lines", "editors", "answers", "repeat"):
+            fields[key + field + "_" + str(case["row"])] = case[field]
+    return fields
+
+
+def lesson_replies(tests, *, current=True):
+    """Keep the original 13 name prompts separate from the 54 other writers."""
+    from native_code_inventory import ACTORS
+    sources = {f"game-{actor.lower()}-lesson-categories": actor for actor in ACTORS}
+    fields = {name: {k: v for k, v in test.get("observations", {}).items() if k.startswith("lesson_reply_")}
+              for name, test in tests.items()}
+    if not current and not any(fields.values()):
+        return {}
+    rows = {}
+    for name, found in fields.items():
+        actor = sources.get(name)
+        if actor is None or tests[name].get("state") != "passed":
+            require(not found, f"Unexpected lesson reply in {name}")
+            continue
+        require(found == lesson_reply_counts(actor) and all(type(n) is int for n in found.values()),
+                f"Invalid response at a lesson writer for {actor}")
+        if found:
+            rows[actor] = found
+    return rows
+
+
 def profile_farewell(actor, rank, row):
     if actor == "Toro":
         return 0x7D5FA
@@ -2508,6 +2627,7 @@ def validate_record(run):
     sender_lessons(run["tests"], current=False)
     town_lessons(run["tests"], current=False)
     profile_name_results(run["tests"], current=False)
+    lesson_replies(run["tests"], current=False)
     repeated_destination(run["tests"], current=False)
     gift_capacity(run["tests"], current=False)
     guest_responses(run["tests"], current=False)
@@ -2569,6 +2689,7 @@ def verification(root, features, plan, run=None, local=None):
         sender_lessons(results)
         town_lessons(results)
         profile_name_results(results)
+        lesson_replies(results)
         repeated_destination(results)
         gift_capacity(results)
         guest_responses(results)
