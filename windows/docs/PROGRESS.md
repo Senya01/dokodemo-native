@@ -3259,3 +3259,7 @@ Calendar conversations keeps separate squares for repeated entries. The detail p
 ## The calendar inspector on narrow screens
 
 After a report is replaced in a tab, the old media query releases its listener instead of moving the new report’s inspector into a detached dialog. The calendar can isolate entries without dialogue choices and entries with at least 100 return paths. The detailed counts remain visible when following a test link.
+
+## The resident calendar in the README
+
+The static map shows the same calendar order and path ranges as the interactive map. Brighter shades mark entries that needed more runs to exercise their alternatives. Each row contributes one square even when it shares a procedure with another entry.
