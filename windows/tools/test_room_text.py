@@ -209,6 +209,48 @@ def partner_prompts(name, script, code):
     return [(v & 0x0fffffff, list(prompts(v & 0x0fffffff))) for v in entries]
 
 
+def check_comparison_recovery(name, code, endings):
+    """Follow the local dispatcher and the six active calls at the comparison picker."""
+    from package_room_talk import EXCHANGE_ROUTES
+
+    def expect(pc, data):
+        if pc < 0 or code[pc:pc+len(data)] != data:
+            raise ValueError(f"{name} comparison dispatch mismatch at {pc:x}")
+
+    def call(pc, argc=0):
+        op = bytes((0x20, argc)) if argc else b"\x21"
+        expect(pc, op)
+        start = pc+len(op)
+        target = int.from_bytes(code[start:start+3], "little")
+        if not 0 < target < len(code) or start+3 > len(code):
+            raise ValueError(f"{name} invalid comparison call at {pc:x}")
+        return target
+
+    # A protected block encloses the argument switch. Its handler dispatches
+    # the same argument again. Argument zero belongs to the visiting friend.
+    root = 0x8ddb5 if name == "NEKO" else EXCHANGE_ROUTES[name][0]
+    expect(root, b"\x30\x00\x18" + (root+0x2b2).to_bytes(3, "little"))
+    expect(root+0x2b2, b"\x1a\x10" + (root+2).to_bytes(3, "little"))
+    expect(root+0x16c, b"\x13\0\0\0\x20" + (root+0x17c).to_bytes(3, "little"))
+    call(root+0x174)
+    expect(root+0x18f, b"\x02\0\0\x20" + (root+0x1cc).to_bytes(3, "little"))
+    expect(root+0x196, bytes.fromhex("802a80018bf00299"))
+    expect(root+0x1a0, bytes.fromhex("800151"))
+    entry = call(root+0x1a3)
+    ask = call(entry+0x80)
+    known = call(ask+0x6d)
+    requests = call(known+0x58, 1)
+    thread = call(requests+0x109, 2)
+    form = call(thread+0x76, 2)
+    editor = form-0x63a
+    resumes = (ask+0x71, known+0x5d, requests+0x10e, thread+0x7b)
+    if resumes != (entry-0x31b, entry-0x3d8, entry-0x5da, editor+0x921):
+        raise ValueError(f"{name} invalid addressed question return")
+    picker = call(form+0x1ab)
+    expect(picker+0x82, bytes.fromhex("8b2106898001e17031"))
+    expect(form+0x211, b"\x02\xf5\x99" + endings.to_bytes(2, "little") + b"\x90\x0a\0\xf4\x51")
+
+
 def directed_question_reports(actor, name, script):
     """Check text saved after both forms against their separate tables."""
     from hashlib import sha256
@@ -221,7 +263,9 @@ def directed_question_reports(actor, name, script):
         banks = visitor_question_lists(script, header, 0x2b0c)
     else:
         _, _, banks = exchange_entries(script, header, name)
-    questions, comparisons = (banks[i] for i in sorted(banks))
+    ordinary, comparison = sorted(banks)
+    check_comparison_recovery(name, script[28:header.pool_start], comparison)
+    questions, comparisons = banks[ordinary], banks[comparison]
 
     def digest(reference):
         at = header.pool_start + (reference & 0x0fffffff)

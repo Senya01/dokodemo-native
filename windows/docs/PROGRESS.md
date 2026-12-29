@@ -3797,3 +3797,7 @@ Both forms can discard an empty draft, leave the endings list and discard the fo
 ## Recover the addressed comparison editor
 
 An addressed question and a guest question resume different dispatcher branches. When the comparison picker leaves its three preset indices, the local recovery checks all six caller continuations, the selected contact and its pending row. Returning to the local introduction menu keeps the first two questions intact. The lobby releases the pending third row on its own timeout. The native test checks Back and timeout on each of two contacts for all five companions, then compares the saved question table after cleanup.
+
+## Check the comparison dispatcher in all five scripts
+
+The independent text check follows the menu and six calls in each installed script. It verifies the enclosing handler, the local and visitor branches, the conversion from answer number to index and the exact comparison bank. Sixteen changed instructions or operands per companion were rejected in a separate check on in-memory copies. The original 200 saved wording pairs still match.
