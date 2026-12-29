@@ -4992,9 +4992,18 @@ def measurements(name, output):
         # The menu and conversation start in different room sessions. Do not mix
         # the two music queues, even when both runs happen to pick the same bank.
         controls = [line for line in output.splitlines() if line.startswith(
-            ("Rearm ", "Music rotation ", "Invitation "))]
-        require(len(controls) == 6 and controls[1] == rows[3] and
-                re.fullmatch(r"Rearm state invitation 0 ticks \d+ running 0 argument \d+ current "
+            ("Rearm ", "Music rotation ", "Music outing ", "Invitation "))]
+        require(len(controls) == 7 and controls[1] == rows[3], "Missing music handoff")
+        trip = re.fullmatch(r"Music outing destination ([1-9]\d?) rotation (\d+) away (\d+) home (\d+) "
+                            r"activities (\d+) (\d+) fades 3 loads 2 starts 3 quiet (\d+) (\d+) devices 0",
+                            controls.pop(2))
+        require(trip and trip[2] == banks[3], "Missing outing from the rearmed menu song")
+        trip_fields = ("scene", "rotation", "away", "home", "away_activity", "home_activity",
+                       "away_quiet", "home_quiet")
+        obs.update(("timed_trip_"+key, int(value)) for key, value in
+                   zip(trip_fields, trip.groups(), strict=True))
+        obs.update(timed_trip_fades=3, timed_trip_preloads=2, timed_trip_starts=3, timed_trip_devices=0)
+        require(re.fullmatch(r"Rearm state invitation 0 ticks \d+ running 0 argument \d+ current "
                              + banks[2] + r" activity \d+", controls[0]),
                 "Missing free menu at the music deadline")
         require(re.fullmatch(r"Invitation Audio arrival banks 10 2 10 starts 3 music_queues 9 "

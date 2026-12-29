@@ -2980,12 +2980,23 @@ def rotation_summary(tests, *, current=True):
         expected[f"timed_restart_{target}"] = restart
         expected[f"timed_voices_{old}_{draw}"] = voices
     names = ("room_bank", "next_bank", "rearmed_bank")
+    outing = current or any(k.startswith("timed_trip_") for k in obs)
+    if outing:
+        names += ("timed_trip_scene", "timed_trip_rotation", "timed_trip_away", "timed_trip_home",
+                  "timed_trip_away_activity", "timed_trip_home_activity", "timed_trip_away_quiet",
+                  "timed_trip_home_quiet")
+        expected.update(timed_trip_fades=3, timed_trip_preloads=2, timed_trip_starts=3, timed_trip_devices=0)
     require(obs.keys() == expected.keys() | set(names) and
             all(type(value) is int for value in obs.values()) and
             all(obs[k] == value for k, value in expected.items()), "Incomplete timed music queues")
-    first, second, third = (obs[k] for k in names)
+    first, second, third = (obs[k] for k in names[:3])
     require(9 <= first <= 13 and 9 <= second <= 14 and 9 <= third <= 14 and first != second != third,
             "Unexpected noon track sequence")
+    if outing:
+        require(obs["timed_trip_rotation"] == third and 1 <= obs["timed_trip_scene"] <= 19 and
+                all(9 <= obs[key] <= 13 and 1 <= obs[key+"_activity"] <= 1294 and
+                    1 <= obs[key+"_quiet"] <= 6400 for key in ("timed_trip_away", "timed_trip_home")),
+                "Missing music on the first outing or back home")
     return obs
 
 

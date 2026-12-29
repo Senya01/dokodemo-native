@@ -4045,3 +4045,7 @@ The day-four letter caption gives the five scene numbers in reader order. These 
 ## Music on a trip from the rotation menu
 
 Open the menu as the ten-minute timer selects a new bank. Pick the first destination and go home after the first activity. The null queue test compares the samples of three fades and starts, checks the playback cursor on every update and counts the quiet interval on each scene transfer. The ordinary room controls and the independent invitation still have separate checks.
+
+## The music test follows the same menu into the trip
+
+The outgoing track must match the track chosen at the timer menu. The trip and the return carry their own bank, activity and count of silent music updates. Each validated run includes both transfers and a separate invitation that postponed the music. Older reports retain the narrower timer result.

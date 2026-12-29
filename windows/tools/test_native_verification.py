@@ -4318,6 +4318,7 @@ Audio arrival banks 13 2 13 starts 3 music_queues 9 editor_voices 35 room_voices
 Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
 Rearm state invitation 0 ticks 4 running 0 argument 0 current 14 activity 368
 Music rotation banks 13 14 13 waits 600 180 600 outgoing 53 incoming 27 frames 77988 queues 11
+Music outing destination 12 rotation 13 away 9 home 13 activities 399 340 fades 3 loads 2 starts 3 quiet 21 56 devices 0
 Invitation Audio arrival banks 10 2 10 starts 3 music_queues 9 editor_voices 35 room_voices 52 silent_keys 0
 Invitation Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
 Rearm state invitation 1 ticks 1 running 1 argument 6 current 9 activity 344
@@ -4353,6 +4354,23 @@ Invitation held controls 6 music 9 menu 0 preload 0"""
                         measurements(name, log.replace(line, bad))
         entry = {"state": "passed", "observations": result}
         self.assertEqual(rotation_summary({name: entry}), result)
+        self.assertEqual((result["timed_trip_scene"], result["timed_trip_rotation"],
+                          result["timed_trip_away"], result["timed_trip_home"]), (12, 13, 9, 13))
+        without_trip = dict(entry, observations={k: v for k, v in result.items() if not k.startswith("timed_trip_")})
+        self.assertEqual(rotation_summary({name: without_trip}, current=False), without_trip["observations"])
+        with self.assertRaises(ValueError):
+            rotation_summary({name: without_trip})
+        trip = next(s for s in log.splitlines() if s.startswith("Music outing "))
+        for old, new in (("destination 12", "destination 20"), ("rotation 13", "rotation 14"),
+                         ("away 9", "away 14"), ("home 13", "home 8"), ("399 340", "0 340"),
+                         ("399 340", "399 1295"), ("quiet 21 56", "quiet 0 56"), ("56 devices", "0 devices"),
+                         ("fades 3", "fades 2"), ("loads 2", "loads 1"), ("starts 3", "starts 2"),
+                         ("devices 0", "devices 1")):
+            with self.subTest(change=new), self.assertRaises(ValueError):
+                measurements(name, log.replace(trip, trip.replace(old, new)))
+        for broken in ("", trip+"\n"+trip):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(trip, broken))
         for key in result:
             with self.subTest(counter=key), self.assertRaises(ValueError):
                 rotation_summary({name: dict(entry, observations={k: v for k, v in result.items() if k != key})})
