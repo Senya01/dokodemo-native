@@ -697,7 +697,7 @@
             "room-outing",
             "room-roof-contact"
           ],
-          "expect": "The KSC scenario checks departure, roof and return requests. A room component loads roof resources separately.",
+          "expect": "Verify departure and arrival, the wide view as Toro moves to both ends of the roof, and the next activity at home. Return by menu and by timer with every companion.",
           "tests": [
             "game-post-profile",
             "game-out-and-back",

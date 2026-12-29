@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "outings": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -927,7 +927,24 @@ def map_svg(data: dict) -> str:
                        "when an award or question came first.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
-        from native_verification import calendar_decisions, calendar_inputs, calendar_selections, outing_lessons
+        from native_verification import calendar_decisions, calendar_inputs, calendar_selections, outing_lessons, outing_returns
+        trips = outing_returns(card_tests, current=False)
+        if trips:
+            from native_code_inventory import ACTORS
+            grid = {}
+            for (actor, scene), visits in sorted(trips.items()):
+                key = ACTORS[actor]
+                grid[key] = grid.get(key, "") + ("B" if len(visits) == 2 else "A")
+            count = sum(map(len, trips.values()))
+            scenes = len({scene for _, scene in trips})
+            palette = {"A": ("#39b873", "Manual only"), "B": ("#7abfff", "Manual and timed")}
+            label = f"Outings    {len(trips)} pairs    ·    {scenes} scenes    ·    {count} returns"
+            top = section(bottom+18, label, palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 10, "outings")
+            note = (f"Scenes in numerical order for each companion. All {len(trips)} visits returned by menu. "
+                    f"Another {count-len(trips)} returned on the timer.")
+            svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
+            bottom += 19
         excursions = outing_lessons(card_tests, current=False)
         if excursions:
             replaced = all("retries" in menu for group in excursions.values() for menu in group.values())

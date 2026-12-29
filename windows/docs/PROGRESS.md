@@ -4069,3 +4069,7 @@ Each actor can visit 15 of the 19 locations. The test log pairs every manual ret
 ## The outing grid
 
 Under Outings, each companion has fifteen scene buttons. Choose one to see the manual return, the separate timer where available and the activity on either side. Toro's rooftop entry includes the extreme horizontal positions. Each button links to the test for that visit.
+
+## The README outing strip
+
+Each strip uses scene-number order for the companion's roster. Green marks menu returns and blue adds the second, timed visit. The interactive grid lets you read each scene number and see the two activities that belong to a visit.
