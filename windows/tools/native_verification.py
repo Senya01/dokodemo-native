@@ -1368,7 +1368,15 @@ CONTROLLER_BUTTONS = (
 )
 
 
-def controller_counts():
+# Names and virtual keys in the same game bit order as CONTROLLER_BUTTONS.
+KEYBOARD_KEYS = (
+    ("Up", 0x26), ("Down", 0x28), ("Left", 0x25), ("Right", 0x27),
+    ("Enter", 0x0D), ("Esc", 0x1B), ("T", 0x54), ("Tab", 0x09),
+    ("L", 0x4C), ("R", 0x52), ("F2", 0x71), ("Space", 0x20),
+)
+
+
+def controller_counts(*, keyboard=True):
     """Expected software coverage, independent of any attached hardware."""
     masks = 1 << 16
     chords = 1 << len(CONTROLLER_BUTTONS)
@@ -1381,6 +1389,12 @@ def controller_counts():
                          f"aliases_{bit}": aliases})
     for mode in ("reset", "missing"):
         expected.update({f"{mode}_held": chords - 1, f"{mode}_neutral": chords, f"{mode}_rearmed": chords})
+    if keyboard:
+        expected.update(key_orders=20, key_taps=10, key_reset_variants=512,
+                        virtual_keys=256, key_bindings=len(KEYBOARD_KEYS), key_chords=chords)
+        for bit, (_, key) in enumerate(KEYBOARD_KEYS):
+            expected.update({f"key_{bit}": key, f"key_raw_{bit}": CONTROLLER_BUTTONS[bit][2],
+                             f"key_game_{bit}": 1 << bit, f"key_chords_{bit}": chords // 2})
     return expected
 
 
@@ -1393,7 +1407,10 @@ def controller_input(tests, *, current=True):
         return {}  # Earlier journals recorded no controller measurements.
     require(test.get("programs") == ["controller-input-tests.exe"] and test.get("scripts") == [],
             "Unexpected controller test runner")
-    require(counts == controller_counts() and all(type(n) is int for n in counts.values()),
+    # A previous report can contain controller results without a keyboard.
+    # Do not let a partial keyboard block enter either record format.
+    expected = controller_counts(keyboard=current or "key_orders" in counts)
+    require(counts == expected and all(type(n) is int for n in counts.values()),
             "Controller evidence is missing or differs from the checked input mapping")
     return counts
 

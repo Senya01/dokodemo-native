@@ -1289,10 +1289,17 @@ class JournalTests(unittest.TestCase):
                      "Input reconnect 0 held 4095 neutral 4096 rearmed 4096",
                      "Input reconnect 1 held 4095 neutral 4096 rearmed 4096",
                      "Windows XInput API sampled once per index, attached devices 0/4. No device input was injected.",
+                     "Keyboard orders 20 taps 10 reset variants 512"))
+        virtual = (38, 40, 37, 39, 13, 27, 84, 9, 76, 82, 113, 32)
+        for i in range(12):
+            rows.append(f"Keyboard button {i} key {virtual[i]} raw {raw[i]} delivered {1 << i} chords 2048")
+        rows.extend(("Keyboard keys 256 bindings 12 chords 4096",
                      "Controller poll passed: 65536 Windows and 65536 source button combinations, retention and reconnect."))
         trace = "\n".join(rows)
         counts = measurements(tag, trace)
-        self.assertEqual(len(counts), 69)
+        self.assertEqual(len(counts), 123)
+        self.assertEqual(counts["key_10"], 113)
+        self.assertEqual(counts["key_chords_8"], 2048)
         self.assertEqual(counts["delivered_11"], 2048)
         self.assertEqual(counts["y_last"], 257)
         for n in range(5):
@@ -1320,6 +1327,13 @@ class JournalTests(unittest.TestCase):
         self.assertFalse(controller_input(report(counts, "failed")))
         self.assertFalse(controller_input({}))
         self.assertFalse(controller_input(report({}), current=False))
+        old = {k: v for k, v in counts.items() if not k.startswith("key_") and k != "virtual_keys"}
+        self.assertEqual(len(old), 69)
+        self.assertEqual(controller_input(report(old), current=False), old)
+        with self.assertRaises(ValueError):
+            controller_input(report(old))
+        with self.assertRaises(ValueError):
+            controller_input(report(dict(old, key_1=40)), current=False)
         with self.assertRaises(ValueError):
             controller_input(report({}))
         for field in counts:

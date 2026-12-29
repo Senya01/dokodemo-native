@@ -1730,7 +1730,7 @@ def read_first_moves(name, output):
 def read_controller_input(output):
     """Keep only the fixed software measurements. Never export attached device counts."""
     rows = [line for line in output.splitlines()
-            if line.startswith(("Input ", "Controller poll ", "Windows XInput API "))]
+            if line.startswith(("Input ", "Keyboard ", "Controller poll ", "Windows XInput API "))]
     counts = {}
 
     def read(pattern, *fields):
@@ -1752,12 +1752,18 @@ def read_controller_input(output):
     for i, mode in enumerate(("reset", "missing")):
         read(rf"Input reconnect {i} held (\d+) neutral (\d+) rearmed (\d+)",
              f"{mode}_held", f"{mode}_neutral", f"{mode}_rearmed")
-    require(len(rows) == 2 and
+    require(rows and
             re.fullmatch(r"Windows XInput API sampled once per index, attached devices [0-4]/4\. "
-                         r"No device input was injected\.", rows[0]) and
-            rows[1] == "Controller poll passed: 65536 Windows and 65536 source button combinations, "
-                       "retention and reconnect." and counts == controller_counts(),
-            "Controller transfer, axis bins or reconnection checks are incomplete")
+                         r"No device input was injected\.", rows[0]), "Unexpected Windows controller sample")
+    rows.pop(0)
+    read(r"Keyboard orders (\d+) taps (\d+) reset variants (\d+)", "key_orders", "key_taps", "key_reset_variants")
+    for bit in range(12):
+        read(rf"Keyboard button {bit} key (\d+) raw (\d+) delivered (\d+) chords (\d+)",
+             f"key_{bit}", f"key_raw_{bit}", f"key_game_{bit}", f"key_chords_{bit}")
+    read(r"Keyboard keys (\d+) bindings (\d+) chords (\d+)", "virtual_keys", "key_bindings", "key_chords")
+    require(rows == ["Controller poll passed: 65536 Windows and 65536 source button combinations, "
+                     "retention and reconnect."] and counts == controller_counts(),
+            "Controller, keyboard, axis or reconnection checks are incomplete")
     return counts
 
 
