@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "source_revision": "d78a2ddae57ce0a0ed506e89c03810ea0d399374",
-  "completed_utc": "2026-12-29T05:49:39+00:00",
+  "source_revision": "b0a354f8474fb1050d55c568c2fc607efc88101a",
+  "completed_utc": "2026-12-29T07:13:45+00:00",
   "platform": "Windows x64",
   "configuration": "Release",
   "audio": "null",
   "windows": false,
   "source": {
     "files": 518,
-    "sha256": "a7fd1e68e8fb5350deba66a8c39571e60be43e6b5a2da7f27b730789daa72220"
+    "sha256": "38b2174c4eb49fca9bab700aa027b5573e4af2a24dc3395fffede86d4b87644e"
   },
   "plan_sha256": "c05eabe6bb6bd3a041194e8c78e96e05a39bcfd6b47e7d598d10e868cd60db9d",
   "inputs": {
@@ -42,32 +42,32 @@
     }
   },
   "binaries": {
-    "audio-null-queue-tests.exe": "9128b0f3ceb1d1f3021431bac32398889c26c5a0735d329e9910e6919864fda2",
-    "cold-room-actor-tests.exe": "49e54d48114b9ac90e6e7f501aadfafa24bf215a24940b11dcce8fcfcc053c9e",
-    "controller-input-tests.exe": "7ba6dfc66c3abbbb10729e300d82433047fa0d703eeef7fcbd0434b2c74a1041",
-    "dokodemo-game.exe": "abe9b24438db359fb28d0b89e6c0e843e79d7acc16cf73d49b99b856c101da5c",
-    "framebuffer-memory-tests.exe": "bc24e11a5a6746efe23918871ee9977e67dd751d7dd17720d6ac1266d144ec3e",
-    "ksc_save_graph-tests.exe": "2b6110766befaa567e75c4aa85aa2ae498b793b78f3ff0dd9fce71035faa0034",
-    "post-profile-tests.exe": "995ed91b3e138ca3798d5c62de8d8e718ad68ea8fd88ebf761d28c490cba9166",
-    "profile_date-tests.exe": "72d8429224f9f759e5ce24c385646a56e956355088c11788042fcbf513c96727",
-    "radial_wipe-tests.exe": "ce82e8c3988eeb2881b643bcc8cf75f90b0e9e7e11f5bfc0f7564a45fe7ae8ac",
-    "reading-editor-tests.exe": "7bd8981364368fc6d0cd361db8309cc2f1acf3043099206db9058c484a7d718b",
-    "retail-slot-recovery-tests.exe": "4a0adc869a2e28bf4ef6efeef01b111bd3e6fd1b746032868bc2211d0ed76bb1",
-    "retail_savedata_envelope-tests.exe": "408cf7c818c3f905449129f1625b0cb6aac399478cd032e2b6e0417bd8d3cfae",
-    "room-contact-tests.exe": "9ee44a688acf80bd2b147101aec7f53305951e062dd2285e97ca7a10434e3b71",
-    "room-conversion-history-tests.exe": "1752e27b13a36b3cc9e634f30ea67662d0893d6460b6dd3eb186ac208d689413",
-    "room-inventory-routes-tests.exe": "c73911dff9028e5fcfbb7dcceb928bdf2021473500fa087402971107aaffd4fd",
-    "room-meeting-channel-tests.exe": "e634100d643261603dd5e0808fcc63856ef7c0aea6774423915cff9af73b2b79",
-    "room-readoption-tests.exe": "4c2900f8bf0ea4eb9bf9b02fe0a0a05ba48fac4f429d270d630e7065281bb1c8",
-    "room-talk-state-tests.exe": "8d0ccf1c7a9c32892b2d8f5bec66cd840217d2cf129c31156d78bb8ad848920d",
-    "room-television-tests.exe": "059fea3dcdb4795589e5ecce146afb547a49655ff44289d32b16f978346beaf6",
-    "room-vocabulary-tests.exe": "b874778c9d354a1d5e0e4014e8bb200e07cda5e3cb5041fe5d8eae82a08b075e",
-    "room_input_gate-tests.exe": "0c3237c9e975e0f2448e874ec4d22387c308044ba6f79e08eba2ddc0a5e0143c",
-    "room_word_reading-tests.exe": "8cfd43f8da549474a54a5586fbd5c2c8964fa9b149ec8b1c6da5f3819ec469e3",
-    "startup-logo-sequence-tests.exe": "f8707c98b2ba9530737f37594fff342f11b222d36a84b472f49a909a59e6e7e6",
-    "title-transition-tests.exe": "ed7657d96bc47641cd8475d72c0d52f3bfe7fe935305e736c3fcdf5774f204d7"
+    "audio-null-queue-tests.exe": "8483a420000e2365cd1ea07156deafd361c911089f577ac8c9c362fa7ee66340",
+    "cold-room-actor-tests.exe": "f81a8a772a95f4c98af753744612bf0ffdc2a859d2229c6a2198b21765285fff",
+    "controller-input-tests.exe": "f550cf4c44f256239d887467c3f20810e4eded750cc7e58fc798e24067b07db7",
+    "dokodemo-game.exe": "f04f7628abfd1842a8a2b81320c7ea6e42c9e0a0bd3c14e5bb9a37a1d648562e",
+    "framebuffer-memory-tests.exe": "ebc9a348f02d333d99235fa7d3bd8d54f1f4ccbdc0cbc2c3502794e87ae0ce84",
+    "ksc_save_graph-tests.exe": "22f519714f16627d5d50c19fb186e527c2106bfb0431432e4f3314e598ff0414",
+    "post-profile-tests.exe": "181183c4faa2496637fbd22d2a8532e9c10b4ecafca96a8a72f143aed109b064",
+    "profile_date-tests.exe": "719176efea1687d66e405bbf21dee4b8c829fd1933c10971d0781db0212e093e",
+    "radial_wipe-tests.exe": "17518d12673f2ce6ae49153ee94975c946fd7710aae58c31672d7f4571d260df",
+    "reading-editor-tests.exe": "16e8b7c1fba3dfe9c2499e64ce7216a268cc87f08e60d3723fb190bc98e21101",
+    "retail-slot-recovery-tests.exe": "8729d881d7311ba347087c984f25be8b4da863bad030ad6331b06513a8defc8e",
+    "retail_savedata_envelope-tests.exe": "62eb1ee95c6ee201ce3c988900d4c701c7dfc606d784172ce4913a2f32ea9b5b",
+    "room-contact-tests.exe": "c6a70b7dbed24fa4fe3a84ad01a5f4a9fdfab58bc30e121310369da9d21d8acc",
+    "room-conversion-history-tests.exe": "04d331e7f5c32e958dc2061bd87368efdb4453f095535e602a24a72d16a572a9",
+    "room-inventory-routes-tests.exe": "be2fdb0bb6a091f6b0e696f1e8a7ec41a2a94b6f1ea28469b967ecb7ecad0d28",
+    "room-meeting-channel-tests.exe": "b2d445e969a22616fe1afb098bda7e4f5e2e32ec1eb13f17d72549cc6f2652da",
+    "room-readoption-tests.exe": "1b05c5421e07c5614486c59b6b552b98afcd5450e24bbf38a4527004729f7f9c",
+    "room-talk-state-tests.exe": "b9c2c57b77f5be961947b7c4caf0724c36419158c840a5ef6160367958e1ba7a",
+    "room-television-tests.exe": "785c7abcf03eb6511b1e99e77b20742d84c9306838f07a20124d6afb48ed36cd",
+    "room-vocabulary-tests.exe": "5ce51da28dd1d24c8bcec5f08e8049b6ea9341c9070e3e179898239f7c0b5972",
+    "room_input_gate-tests.exe": "0ff339f890a75e26e633fb9c349f827cd24551fdafe1d4338f2fd139c2d2de82",
+    "room_word_reading-tests.exe": "83f165a08165a7f131c7915f3725712781aa3981019e16bab8bf50a4561fc882",
+    "startup-logo-sequence-tests.exe": "b886a4746b805d1bbe18fa1e200e00e4b834afb1c1ac3c475e7040ad38bba0fe",
+    "title-transition-tests.exe": "26a5c2a0b751b86b0d423ef4195fa019e9e2972e593c045b2c1cb73a6445a0ad"
   },
-  "registration_sha256": "e5b10487ccd0ed5d43349d9c11b4008314ec7e81df8354d7da31bd808726c699",
+  "registration_sha256": "fed9ff29b07725858b9659e50d862f4dd773d0ae6e9ac46652e5211ba706f928",
   "tests": {
     "native-map-targets": {
       "programs": [],
@@ -75,7 +75,7 @@
         "test_native_targets.py"
       ],
       "state": "passed",
-      "duration_ms": 96,
+      "duration_ms": 90,
       "output_sha256": "ff19dc167829b582d1bd1cdbe275fed4f0181caf22ebedd491bc123d100efbc9",
       "observations": {},
       "cmake_line": 71
@@ -86,7 +86,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 17,
+      "duration_ms": 18,
       "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "observations": {},
       "cmake_line": 79
@@ -97,7 +97,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 17,
+      "duration_ms": 15,
       "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "observations": {},
       "cmake_line": 79
@@ -108,7 +108,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 18,
+      "duration_ms": 16,
       "output_sha256": "9f0b351731904dcd8156fdbd8b68017ffdf16284cbea10a4766e15f8223f6aea",
       "observations": {
         "scheduled_handoffs": 4,
@@ -125,7 +125,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 18,
+      "duration_ms": 16,
       "output_sha256": "807457b8795e1f337f49fe6c6b8d6ef61b7e1c2f3c3dab9d019bed3e0c5f4696",
       "observations": {
         "kana": 83,
@@ -141,7 +141,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 25,
+      "duration_ms": 23,
       "output_sha256": "fcc19fd16bad72e01a948594f30559a816d63b6a68adbdfc1063a2859bdd65ba",
       "observations": {},
       "cmake_line": 79
@@ -152,7 +152,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 18,
+      "duration_ms": 17,
       "output_sha256": "ca00323ba0a97272e40de3db18ac81e5e4dd8c80a4c4910392ab2f0f7451092f",
       "observations": {},
       "cmake_line": 79
@@ -163,9 +163,133 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 21,
-      "output_sha256": "3fb4ccdec5ecaae987408318892e3cb8120bb49606f95180eceb4cade7cc7ae0",
-      "observations": {},
+      "duration_ms": 22,
+      "output_sha256": "36237fd801cd1ea352c77ce658766ff665938d8e8cb652b75c26bfbc23b55c2f",
+      "observations": {
+        "poll_calls": 65542,
+        "source_masks": 65536,
+        "disabled": 1,
+        "initial": 2,
+        "retained": 4,
+        "host_0": 1,
+        "raw_0": 16,
+        "delivered_0": 1,
+        "aliases_0": 16,
+        "host_1": 2,
+        "raw_1": 64,
+        "delivered_1": 2,
+        "aliases_1": 16,
+        "host_2": 4,
+        "raw_2": 128,
+        "delivered_2": 4,
+        "aliases_2": 16,
+        "host_3": 8,
+        "raw_3": 32,
+        "delivered_3": 8,
+        "aliases_3": 16,
+        "host_4": 8192,
+        "raw_4": 8192,
+        "delivered_4": 16,
+        "aliases_4": 16,
+        "host_5": 4096,
+        "raw_5": 16384,
+        "delivered_5": 32,
+        "aliases_5": 16,
+        "host_6": 32768,
+        "raw_6": 4096,
+        "delivered_6": 64,
+        "aliases_6": 16,
+        "host_7": 16384,
+        "raw_7": 32768,
+        "delivered_7": 128,
+        "aliases_7": 16,
+        "host_8": 256,
+        "raw_8": 256,
+        "delivered_8": 256,
+        "aliases_8": 16,
+        "host_9": 512,
+        "raw_9": 512,
+        "delivered_9": 512,
+        "aliases_9": 16,
+        "host_10": 32,
+        "raw_10": 1,
+        "delivered_10": 1024,
+        "aliases_10": 16,
+        "host_11": 16,
+        "raw_11": 8,
+        "delivered_11": 2048,
+        "aliases_11": 16,
+        "windows_masks": 65536,
+        "chords": 4096,
+        "aliases": 16,
+        "axis_pairs": 65536,
+        "bins": 256,
+        "x_first": 256,
+        "x_last": 256,
+        "y_first": 255,
+        "y_last": 257,
+        "equal_axes": 256,
+        "reset_held": 4095,
+        "reset_neutral": 4096,
+        "reset_rearmed": 4096,
+        "missing_held": 4095,
+        "missing_neutral": 4096,
+        "missing_rearmed": 4096,
+        "key_orders": 20,
+        "key_taps": 10,
+        "key_reset_variants": 512,
+        "key_0": 38,
+        "key_raw_0": 16,
+        "key_game_0": 1,
+        "key_chords_0": 2048,
+        "key_1": 40,
+        "key_raw_1": 64,
+        "key_game_1": 2,
+        "key_chords_1": 2048,
+        "key_2": 37,
+        "key_raw_2": 128,
+        "key_game_2": 4,
+        "key_chords_2": 2048,
+        "key_3": 39,
+        "key_raw_3": 32,
+        "key_game_3": 8,
+        "key_chords_3": 2048,
+        "key_4": 13,
+        "key_raw_4": 8192,
+        "key_game_4": 16,
+        "key_chords_4": 2048,
+        "key_5": 27,
+        "key_raw_5": 16384,
+        "key_game_5": 32,
+        "key_chords_5": 2048,
+        "key_6": 84,
+        "key_raw_6": 4096,
+        "key_game_6": 64,
+        "key_chords_6": 2048,
+        "key_7": 9,
+        "key_raw_7": 32768,
+        "key_game_7": 128,
+        "key_chords_7": 2048,
+        "key_8": 76,
+        "key_raw_8": 256,
+        "key_game_8": 256,
+        "key_chords_8": 2048,
+        "key_9": 82,
+        "key_raw_9": 512,
+        "key_game_9": 512,
+        "key_chords_9": 2048,
+        "key_10": 113,
+        "key_raw_10": 1,
+        "key_game_10": 1024,
+        "key_chords_10": 2048,
+        "key_11": 32,
+        "key_raw_11": 8,
+        "key_game_11": 2048,
+        "key_chords_11": 2048,
+        "virtual_keys": 256,
+        "key_bindings": 12,
+        "key_chords": 4096
+      },
       "cmake_line": 85
     },
     "game-native-framebuffer": {
@@ -174,7 +298,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 45,
+      "duration_ms": 43,
       "output_sha256": "846e2fa3d1e330c7a732ebd99884ff244669a52c6f09ebf2871fd8014f3238ce",
       "observations": {},
       "cmake_line": 90
@@ -185,7 +309,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 1229,
+      "duration_ms": 1079,
       "output_sha256": "4c55559dcc9b7ac03f8fbec901827d3324f05347ef74a5939612f215900d36e9",
       "observations": {
         "quads": 1728,
@@ -201,7 +325,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 701,
+      "duration_ms": 697,
       "output_sha256": "b52cb480875a52eb1f646a27ce3a2b95585c6e926defb9727820ed621cf6b9bd",
       "observations": {},
       "cmake_line": 96
@@ -214,7 +338,7 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 4926,
+      "duration_ms": 5127,
       "output_sha256": "5f0155cef8889ea8060164f7d3431a37fd0ee3b6f9d1dff74006573d51539e23",
       "observations": {
         "loopback_pairs": 12,
@@ -230,7 +354,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 414,
+      "duration_ms": 374,
       "output_sha256": "6eb4fed0c8a81a1f4c8b82929f410cf9d6822f747200e4e4617bacb9ecf1fa1b",
       "observations": {},
       "cmake_line": 117
@@ -241,7 +365,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 3205,
+      "duration_ms": 2602,
       "output_sha256": "5506bc9a5b4fdae6a0f407861130e424c63f0aecd9e6284ac1d1aed820a308d4",
       "observations": {},
       "cmake_line": 124
@@ -252,8 +376,8 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 27708,
-      "output_sha256": "48479a9706b014a252c26de4a2c05a64653cf2ef02c72a5c3cd8cc3d34aeeffb",
+      "duration_ms": 25575,
+      "output_sha256": "97db439e75d0ec61b4b27cbd55b4c73d5a2ef6c14aeda26b7f4c08f31898b38b",
       "observations": {
         "silent_frames": 356,
         "music_start": 393,
@@ -273,7 +397,7 @@
         "stress_ends": 5,
         "stress_wraps": 2,
         "stress_unavailable": 1,
-        "room_bank": 13,
+        "room_bank": 10,
         "arrival_starts": 3,
         "arrival_queues": 9,
         "gift_cues": 8,
@@ -295,7 +419,7 @@
         "motion_voices": 1,
         "motion_bgm_queues": 1,
         "editor_voices": 35,
-        "room_voices": 45,
+        "room_voices": 51,
         "silent_keys": 0
       },
       "cmake_line": 125
@@ -306,14 +430,14 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 49163,
-      "output_sha256": "98371ae9e8c33fd38b8cae5c5e5b6ac33e4003d5be83cb0f72732fb5cf4e920c",
+      "duration_ms": 47796,
+      "output_sha256": "d7091a6ce3468aeb3ce9257b1ad7c9b9bc0f3f872943a603a56a6cb4d7672007",
       "observations": {
         "music_groups": 4,
         "music_choices": 84,
-        "room_bank": 12,
-        "next_bank": 13,
-        "rearmed_bank": 14,
+        "room_bank": 10,
+        "next_bank": 12,
+        "rearmed_bank": 13,
         "deadline_seconds": 600,
         "retry_seconds": 180,
         "fade_out_ticks": 53,
@@ -552,7 +676,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 5423,
+      "duration_ms": 5099,
       "output_sha256": "3d9a6589ec3ec67ba0fec78bb7f48545b9671b36e45c8673a7618d947c2cc1aa",
       "observations": {
         "banks": 6,
@@ -622,7 +746,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 6792,
+      "duration_ms": 6007,
       "output_sha256": "8410cb465876c67049c3eeca7f8323584af1a22c2f76ed781cc10ee7596f8d4f",
       "observations": {
         "banks": 25,
@@ -643,8 +767,8 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 21428,
-      "output_sha256": "d89747f5dab0f7d55c7f282093a3ea9ee5f498d1d230fde6baa829917c11c229",
+      "duration_ms": 18886,
+      "output_sha256": "72cae68bc93415f2e47bf3a36b0d0625ebd5356ea849a57393d3ee778018a7a3",
       "observations": {},
       "cmake_line": 133
     },
@@ -656,7 +780,7 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 895,
+      "duration_ms": 721,
       "output_sha256": "d8a24dc3f11965209d71b270dcf764d9bb180ada0d542e145fd595b3ab1e38b8",
       "observations": {},
       "cmake_line": 136
@@ -669,7 +793,7 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 769,
+      "duration_ms": 947,
       "output_sha256": "6e21bd26c303377a0ac7eac0f995ab88b5d670a18aa25f6e6dcff75bfee2542b",
       "observations": {},
       "cmake_line": 139
@@ -682,8 +806,8 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 1579,
-      "output_sha256": "027e6c19a36bc85f6b7768e208e3c246469465d31b812a84b680fdc5a2d7a52a",
+      "duration_ms": 1417,
+      "output_sha256": "64c3098cfb5e22d50b56b0dbb7ccf71b21c111535fedd13de380658edfb327a0",
       "observations": {},
       "cmake_line": 142
     },
@@ -693,7 +817,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 648,
+      "duration_ms": 554,
       "output_sha256": "7e6a85556d42312e38f1841bedca9e090cd914dfa8a6454212f67372aa893111",
       "observations": {
         "actors": 5,
@@ -711,7 +835,7 @@
         "room_save_field_index.py"
       ],
       "state": "passed",
-      "duration_ms": 1762,
+      "duration_ms": 1466,
       "output_sha256": "3ed5f587b5f1915ab581438f194daaa6049b5fa0632399d6a8ace9d014f197d2",
       "observations": {
         "actors": 5,
@@ -728,7 +852,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 87680,
+      "duration_ms": 87936,
       "output_sha256": "53809d5d127a796473e3119f343da2ca1689378b34bde13bcfdb1e25dfd38f86",
       "observations": {},
       "cmake_line": 154
@@ -739,7 +863,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 1274,
+      "duration_ms": 1076,
       "output_sha256": "007246f6d4acedd3fd68490a030af047249d79b128dc683b7db266beebf1f2cd",
       "observations": {},
       "cmake_line": 155
@@ -750,7 +874,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 17392,
+      "duration_ms": 17109,
       "output_sha256": "cb80b096d8bfd8ae99640224925492ff6d79d6a0503686d19f17b439bab93f81",
       "observations": {
         "month_changes": 12,
@@ -770,7 +894,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 82,
+      "duration_ms": 80,
       "output_sha256": "f0352132a4b76bdcd647a6e4a07ef78f725dc5b2b255f1855aebc2900fefa4aa",
       "observations": {},
       "cmake_line": 159
@@ -781,7 +905,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 271,
+      "duration_ms": 266,
       "output_sha256": "bddca16edd8ecb7275c066c63d8700427d6e5f5ca54f512bb5d176887d8c8e66",
       "observations": {
         "characters": 5,
@@ -804,7 +928,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 8356,
+      "duration_ms": 8091,
       "output_sha256": "90f1484c2bcaee2a8db94000d1334f79b4b50cf59df41e9795ea8a9f4d500f62",
       "observations": {
         "rows": 166,
@@ -823,7 +947,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 216,
+      "duration_ms": 199,
       "output_sha256": "bf8a3204e8425196964504335004b27c46a12913598a92f3da41f55234394dfe",
       "observations": {
         "illustrations": 5,
@@ -839,7 +963,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 81,
+      "duration_ms": 68,
       "output_sha256": "70adbdf01d0497fe24687d99e6e16c83da6d29f14dbef66e7041331c7bc1c843",
       "observations": {
         "chests": 2,
@@ -857,7 +981,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 5394,
+      "duration_ms": 5170,
       "output_sha256": "f7604a910e646b7e901d16a4893b0690f3cccb4c968570e242c998dc0e20629c",
       "observations": {
         "characters": 5,
@@ -876,7 +1000,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 7012,
+      "duration_ms": 6608,
       "output_sha256": "03bd0f57573871766bf1074b600e7be7d6ab1cd7b0dd2313df67aad69353822d",
       "observations": {
         "characters": 5,
@@ -897,7 +1021,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 2949,
+      "duration_ms": 2705,
       "output_sha256": "7203eedd7558128aa75acb4dca8b53a9b9ab3a84114657419544338af4c0d6e4",
       "observations": {
         "scenes": 19,
@@ -916,7 +1040,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 222,
+      "duration_ms": 197,
       "output_sha256": "ac813212a35626a64cf567bcc3c949cd472a641a9225b9146abeffa09d0c874d",
       "observations": {
         "models": 72,
@@ -936,14 +1060,29 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 6356,
-      "output_sha256": "18cb1d859dea5f392ed51b215424f38e0cc39399728b8fdc03f5aec11ff0168a",
+      "duration_ms": 6674,
+      "output_sha256": "40ec17e01a6262369165f8d92c09d72bab4beac7a646beab128d6b0d7ca8c0ae",
       "observations": {
         "actors": 5,
         "bank_rows": 140,
         "pictures": 680,
         "captions": 25,
-        "sampled_pixels": 5984000
+        "sampled_pixels": 5984000,
+        "first_move_diary_0_0": 582818775306770,
+        "first_move_diary_0_1": 317901150167329,
+        "first_move_diary_0_2": 2276635841042,
+        "first_move_diary_1_0": 582818775306770,
+        "first_move_diary_1_1": 317901150167329,
+        "first_move_diary_1_2": 2276635841042,
+        "first_move_diary_2_0": 582818775306770,
+        "first_move_diary_2_1": 317901150167329,
+        "first_move_diary_2_2": 2276635841042,
+        "first_move_diary_3_0": 582818775306770,
+        "first_move_diary_3_1": 317901150167329,
+        "first_move_diary_3_2": 2276635841042,
+        "first_move_diary_4_0": 582818775306770,
+        "first_move_diary_4_1": 317901150167329,
+        "first_move_diary_4_2": 2276635841042
       },
       "cmake_line": 177
     },
@@ -953,7 +1092,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 174,
+      "duration_ms": 148,
       "output_sha256": "63ae28c15abe4d99229a8202d9c0b2e4b9ec66eeb38442822977b129372d12d6",
       "observations": {
         "moving_items": 4,
@@ -968,7 +1107,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 6628,
+      "duration_ms": 6651,
       "output_sha256": "f91a67af8b838292b1287674df4a5fa0fabed7737842e478f70db453aabce184",
       "observations": {
         "clock_items": 3,
@@ -983,7 +1122,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 256,
+      "duration_ms": 238,
       "output_sha256": "451db6dc4362dc87d2af34f6b2b73693c2e03ce1adcc822797b83a0db12e909b",
       "observations": {
         "gifts": 9,
@@ -999,7 +1138,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 47,
+      "duration_ms": 44,
       "output_sha256": "660ac83255dbe063c74a67189b1a92dd042752470add0bbf2e3813160fb51ff5",
       "observations": {
         "double_sided": 5,
@@ -1014,7 +1153,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 57,
+      "duration_ms": 54,
       "output_sha256": "87abee8decf37705e369c2232f2b8a53c9d8e77556512d16ee616597368de5ce",
       "observations": {
         "models": 3,
@@ -1029,7 +1168,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 93,
+      "duration_ms": 90,
       "output_sha256": "ea6c725cbf20a323ddba24e51f8a008cac02ddbcb779ef1321c77f46172e9918",
       "observations": {
         "additive": 192,
@@ -1045,7 +1184,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 673,
+      "duration_ms": 643,
       "output_sha256": "7e362dc0603aa082b23e884d4f1fc44892dd7a49e08c0c06db84e937b535a3c0",
       "observations": {
         "items": 170,
@@ -1067,8 +1206,8 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 515,
-      "output_sha256": "cf7867b0dcbe957d64491e4adc69e1af93cea817601eb817e4ca1f889e60b1d7",
+      "duration_ms": 487,
+      "output_sha256": "105a49bf06a3bf9606dc128419d65cd787b4f61ac7c82f08d2ecc6d745127299",
       "observations": {
         "contexts": 16,
         "selections": 172,
@@ -1262,7 +1401,55 @@
         "pick_15_3_0_13_options": 1,
         "pick_15_3_1_14_save_request": 1,
         "pick_15_3_2_15_save_request": 1,
-        "results": 16
+        "results": 16,
+        "first_move_menu_0_0": 582818775306770,
+        "first_move_menu_0_1": 317901150167329,
+        "first_move_menu_0_2": 2276635841042,
+        "first_move_menu_1_0": 582818775306770,
+        "first_move_menu_1_1": 317901150167329,
+        "first_move_menu_1_2": 2276635841042,
+        "first_move_menu_2_0": 582818775306770,
+        "first_move_menu_2_1": 317901150167329,
+        "first_move_menu_2_2": 2276635841042,
+        "first_move_menu_3_0": 582818775306770,
+        "first_move_menu_3_1": 317901150167329,
+        "first_move_menu_3_2": 2276635841042,
+        "first_move_menu_4_0": 582818775306770,
+        "first_move_menu_4_1": 317901150167329,
+        "first_move_menu_4_2": 2276635841042,
+        "first_move_menu_5_0": 582818775306770,
+        "first_move_menu_5_1": 317901150167329,
+        "first_move_menu_5_2": 2276635841042,
+        "first_move_menu_6_0": 582818775306770,
+        "first_move_menu_6_1": 317901150167329,
+        "first_move_menu_6_2": 2276635841042,
+        "first_move_menu_7_0": 582818775306770,
+        "first_move_menu_7_1": 317901150167329,
+        "first_move_menu_7_2": 2276635841042,
+        "first_move_menu_8_0": 582818775306770,
+        "first_move_menu_8_1": 317901150167329,
+        "first_move_menu_8_2": 2276635841042,
+        "first_move_menu_9_0": 582818775306770,
+        "first_move_menu_9_1": 317901150167329,
+        "first_move_menu_9_2": 2276635841042,
+        "first_move_menu_10_0": 582818775306770,
+        "first_move_menu_10_1": 317901150167329,
+        "first_move_menu_10_2": 2276635841042,
+        "first_move_menu_11_0": 582818775306770,
+        "first_move_menu_11_1": 317901150167329,
+        "first_move_menu_11_2": 2276635841042,
+        "first_move_menu_12_0": 582818775306770,
+        "first_move_menu_12_1": 317901150167329,
+        "first_move_menu_12_2": 2276635841042,
+        "first_move_menu_13_0": 582818775306770,
+        "first_move_menu_13_1": 317901150167329,
+        "first_move_menu_13_2": 2276635841042,
+        "first_move_menu_14_0": 582818775306770,
+        "first_move_menu_14_1": 317901150167329,
+        "first_move_menu_14_2": 2276635841042,
+        "first_move_menu_15_0": 582818775306770,
+        "first_move_menu_15_1": 317901150167329,
+        "first_move_menu_15_2": 2276635841042
       },
       "cmake_line": 193
     },
@@ -1272,7 +1459,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 74,
+      "duration_ms": 77,
       "output_sha256": "bfe48f4bc191aeb0ad307255d5c3e8ed003bdfd60f727eb1b41f9851617179d9",
       "observations": {
         "actors": 5,
@@ -1297,7 +1484,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3654,
+      "duration_ms": 3533,
       "output_sha256": "6cb96f29d7fbb34b3888baf6d2417e2d7feb7baeb172be5de665586e951268b5",
       "observations": {
         "cases": 41,
@@ -1363,7 +1550,7 @@
         "test_room_script_index.py"
       ],
       "state": "passed",
-      "duration_ms": 3794,
+      "duration_ms": 4376,
       "output_sha256": "7e4adf8a930d09d137c8a6ac3b4c12ecc2da6496b0b423b63caef77e24502496",
       "observations": {
         "actors": 5,
@@ -1524,7 +1711,7 @@
         "test_room_robo_visitor.py"
       ],
       "state": "passed",
-      "duration_ms": 251692,
+      "duration_ms": 260535,
       "output_sha256": "c81ad4412b2f75133d714355b8712e8779144e5ac1b3ba8fa89fe956b313d9c9",
       "observations": {
         "phone_routes": 2,
@@ -1542,7 +1729,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 1061,
+      "duration_ms": 1051,
       "output_sha256": "74027cce4beee4fa9788206a56b5dd112d437ed4f6edd405915e6f2c659e94d9",
       "observations": {
         "actors": 5,
@@ -1567,7 +1754,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 47506,
+      "duration_ms": 47508,
       "output_sha256": "706047577624257867f41a784dc9fab2960ae3cab39650f104f1c3c5511816c8",
       "observations": {
         "scenes": 20,
@@ -1591,7 +1778,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 30,
+      "duration_ms": 32,
       "output_sha256": "83ebd652ad5c32eb08b60d17451235fe42705eac2eb5b9d3c287036d110a7d82",
       "observations": {},
       "cmake_line": 214
@@ -1604,9 +1791,22 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 217,
-      "output_sha256": "6db9d68d3b6f8486086c77f222f7e1f358ca8b98783e56e1f6c97eb0919bcaf9",
-      "observations": {},
+      "duration_ms": 212,
+      "output_sha256": "2ec204982a0c001bb33bf19aa0e6d404be384974280ad339aa52e196c1ee0952",
+      "observations": {
+        "first_move_bag_0_0": 582818775306770,
+        "first_move_bag_0_1": 317901150167329,
+        "first_move_bag_0_2": 2276635841042,
+        "first_move_bag_1_0": 582818775306770,
+        "first_move_bag_1_1": 317901150167329,
+        "first_move_bag_1_2": 2276635841042,
+        "first_move_bag_2_0": 582818775306770,
+        "first_move_bag_2_1": 317901150167329,
+        "first_move_bag_2_2": 2276635841042,
+        "first_move_bag_3_0": 582818775306770,
+        "first_move_bag_3_1": 317901150167329,
+        "first_move_bag_3_2": 2276635841042
+      },
       "cmake_line": 218
     },
     "game-toro-resume-talk": {
@@ -1617,7 +1817,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 70413,
+      "duration_ms": 74894,
       "output_sha256": "97c19114b09ae790b11827a3f3733e0276e3d1c4541c26e007494aefdbce635e",
       "observations": {
         "contacts": 3,
@@ -1636,7 +1836,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 59026,
+      "duration_ms": 59938,
       "output_sha256": "2457ae31441a145b71d28d8b24f81b6d8cfa9dfd5b7fb4fe0765174ae072b517",
       "observations": {
         "contacts": 3,
@@ -1656,7 +1856,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 214593,
+      "duration_ms": 227441,
       "output_sha256": "569cec4f198be73655e8811ab898a9ea1071a55613e5aead3ec528ad7090381a",
       "observations": {
         "consecutive_contacts": 12,
@@ -1673,7 +1873,7 @@
         "test_toro_earned_stay.py"
       ],
       "state": "passed",
-      "duration_ms": 3421130,
+      "duration_ms": 3474170,
       "output_sha256": "1c6756b1a2ec18698a51ec9644045bedc59dfc13ed8bfb8982a97690c40d4602",
       "observations": {
         "days": 24,
@@ -1705,7 +1905,7 @@
         "test_companion_earned.py"
       ],
       "state": "passed",
-      "duration_ms": 3957160,
+      "duration_ms": 4038980,
       "output_sha256": "46fd5ad08612b43aaf0650b47376896452c2690af3fab0faea23430e894981df",
       "observations": {
         "days": 24,
@@ -1737,7 +1937,7 @@
         "test_companion_earned.py"
       ],
       "state": "passed",
-      "duration_ms": 3084760,
+      "duration_ms": 3139620,
       "output_sha256": "ca6bf02c9cccb9868c6eb425f1d6f31fa0ff4b0688fef6c8928c27f5054cc4b2",
       "observations": {
         "days": 24,
@@ -1769,7 +1969,7 @@
         "test_companion_earned.py"
       ],
       "state": "passed",
-      "duration_ms": 3971890,
+      "duration_ms": 4016400,
       "output_sha256": "44e49c430e754710a297a5d632a2c1173b9f8ce5cdb460d7edb8ee87cb991ccd",
       "observations": {
         "days": 24,
@@ -1801,7 +2001,7 @@
         "test_companion_earned.py"
       ],
       "state": "passed",
-      "duration_ms": 3586150,
+      "duration_ms": 3617680,
       "output_sha256": "3f7294cb35c4434b4e7e5d1bc9dc271c0849a9e50cf667138554654fba5a5125",
       "observations": {
         "days": 24,
@@ -1833,7 +2033,7 @@
         "test_companion_stay.py"
       ],
       "state": "passed",
-      "duration_ms": 125906,
+      "duration_ms": 131888,
       "output_sha256": "1966c4c2a26739a39d692e0e8a1d0b4355f91150bec8a981ea4d7832c5a19671",
       "observations": {
         "days": 14,
@@ -1859,7 +2059,7 @@
         "test_companion_stay.py"
       ],
       "state": "passed",
-      "duration_ms": 141318,
+      "duration_ms": 148928,
       "output_sha256": "3f9ae1cacc2788f70ce5c2edcaa51a92ea61c1e98f06d106e4e99ef7a1acfa33",
       "observations": {
         "days": 14,
@@ -1885,7 +2085,7 @@
         "test_companion_stay.py"
       ],
       "state": "passed",
-      "duration_ms": 129927,
+      "duration_ms": 141785,
       "output_sha256": "ab43c2c7c630642deececffbc65a0d1b3bb9cdafdccdc778abe448fb78aac171",
       "observations": {
         "days": 14,
@@ -1911,7 +2111,7 @@
         "test_companion_stay.py"
       ],
       "state": "passed",
-      "duration_ms": 121262,
+      "duration_ms": 129647,
       "output_sha256": "a35cec48ec7014bd896ab652261c04fa525620782dc9fcc61187d75bce26c881",
       "observations": {
         "days": 14,
@@ -1937,7 +2137,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 425479,
+      "duration_ms": 442357,
       "output_sha256": "540d7f281309f5523ed4ca57a587fa7ea364147069040d89124dbca692c5bccc",
       "observations": {
         "new_stays": 2,
@@ -1983,7 +2183,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 143714,
+      "duration_ms": 144447,
       "output_sha256": "89d25a6aeed1d35919511f3f54da2b6bb8c8e6abe13d3b177c4faf02a8c02355",
       "observations": {
         "menu_restrictions": 1,
@@ -2014,7 +2214,7 @@
         "test_slot_recovery.py"
       ],
       "state": "passed",
-      "duration_ms": 3289,
+      "duration_ms": 3228,
       "output_sha256": "d17bb47930d2beef27c40e9cf79437a0dbea765ab0875efae5d60e8e2e01d4bf",
       "observations": {},
       "cmake_line": 262
@@ -2025,7 +2225,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 13,
+      "duration_ms": 14,
       "output_sha256": "5ed38ef59b5c0c1223eeac17b304c6decac66f0b9d7e695ea6a0d2f89b6aa3b5",
       "observations": {
         "legacy": 1,
@@ -2049,7 +2249,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 52625,
+      "duration_ms": 56735,
       "output_sha256": "0e64760ae53e8e2a8455e67eaaa58f251cef81c62a5a0f8b48bdfce86a81faba",
       "observations": {},
       "cmake_line": 267
@@ -2062,8 +2262,8 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 54796,
-      "output_sha256": "a2e4813c2c7d96cd9b8abdf96091ab6c69d827d33307b777cceb8fde6d9ca5d9",
+      "duration_ms": 56999,
+      "output_sha256": "a0b0d5885f762b851c18e6604f0b2e422706b697b0ea1ae8f3554590ace4c827",
       "observations": {
         "card_previews": 2,
         "card_receipts": 2,
@@ -2098,8 +2298,8 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 105963,
-      "output_sha256": "982901af9b95c18b71b16f38a42c64d7eac54c6170e9373747b0d53d3f7ca85f",
+      "duration_ms": 111512,
+      "output_sha256": "b0851fd72f57f1919c3d291bfe6a32bba0351fa12267da5ea77ade18b8b80989",
       "observations": {
         "card_previews": 4,
         "card_receipts": 4,
@@ -2126,8 +2326,8 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 150666,
-      "output_sha256": "750163f639775d869b063e38fb809888926986df326182fce8336f4a3537997a",
+      "duration_ms": 159239,
+      "output_sha256": "33584be5d043baf8be3344a1313b4b63a55f606a5ea5860eb3ead5af5e047f64",
       "observations": {
         "card_previews": 6,
         "card_receipts": 6,
@@ -2153,8 +2353,8 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 109109,
-      "output_sha256": "4cae955b6c8892542b9fa8431259f49af80f2d5412d400ba1125bd69f3ae5a01",
+      "duration_ms": 114704,
+      "output_sha256": "9beb4c18890bd471b5943fc0d65f15e95b0e8862379fb81c59e8f3a6e2a85cc1",
       "observations": {
         "card_previews": 4,
         "card_receipts": 4,
@@ -2178,8 +2378,8 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 52045,
-      "output_sha256": "2cf0af0c84a6572367714c6e6bceaf3c53f8f08a7c2835019bfa825259953383",
+      "duration_ms": 52951,
+      "output_sha256": "e8a53389ce6b01d8fe45dfbae824b7318f1b5bb7b8208075f273148390386a6f",
       "observations": {
         "offers": 5,
         "receipts": 2,
@@ -2200,7 +2400,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 69,
+      "duration_ms": 68,
       "output_sha256": "e598cff7658c2537a7eada4b77104300797564623bcd8435b9f45cf875754be6",
       "observations": {
         "thresholds": 6,
@@ -2220,7 +2420,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 78558,
+      "duration_ms": 82428,
       "output_sha256": "97797b4a35cb6f0670687edcac56aebe35b9c46d315bb8e79784559fbf598d07",
       "observations": {
         "boards": 2,
@@ -2243,7 +2443,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 36924,
+      "duration_ms": 37097,
       "output_sha256": "c811f9a17d74af16f3a2f2c550a275f339a9f76dfc67c76da71baa8c5e98f911",
       "observations": {
         "slots": 3,
@@ -2276,7 +2476,7 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 32135,
+      "duration_ms": 34637,
       "output_sha256": "13d29993fcc2c82b2fd65dafc3240d2544eec0726822f886c4568852fd8533af",
       "observations": {
         "accepted_words": 6,
@@ -2296,16 +2496,16 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 110694,
-      "output_sha256": "d86e506ba662153453d38b9a8423514ae461a10077c77ea4e8b092ef8a0b0141",
+      "duration_ms": 116042,
+      "output_sha256": "096c06b7b14b808dc818b526ada8fa2406980289a1e34431579350daa5a588fe",
       "observations": {
         "card_previews": 2,
         "card_receipts": 2,
         "card_cues": 4,
         "card_frames": 4,
-        "accepted_words": 5,
-        "winning_points": 7,
-        "other_points": 5,
+        "accepted_words": 6,
+        "winning_points": 8,
+        "other_points": 6,
         "scored_slots": 2,
         "cold_awards": 0,
         "no_award_cases": 0
@@ -2320,18 +2520,24 @@
         "test_room_readoption.py"
       ],
       "state": "passed",
-      "duration_ms": 53636,
-      "output_sha256": "2f0881da594d5b36e523624f3c36ac91c4570f46ac1830aadd004d33bdfdaca1",
+      "duration_ms": 53651,
+      "output_sha256": "fe286b551b9134f8a43e4393f8866b5ef608392d662f18d0a6a42ec331b6b7a8",
       "observations": {
         "option_stages": 8,
         "muted_stages": 3,
         "title_music_requests": 1,
-        "room_bank": 11,
+        "room_bank": 10,
         "save_fades": 0,
         "return_fades": 1,
         "return_frames": 39730,
         "silent_updates": 9,
-        "title_update": 37
+        "title_update": 37,
+        "first_move_options_0_0": 582818775306770,
+        "first_move_options_0_1": 317901150167329,
+        "first_move_options_0_2": 2276635841042,
+        "first_move_options_1_0": 582818775306770,
+        "first_move_options_1_1": 317901150167329,
+        "first_move_options_1_2": 2276635841042
       },
       "cmake_line": 305
     },
@@ -2343,7 +2549,7 @@
         "test_room_readoption.py"
       ],
       "state": "passed",
-      "duration_ms": 5142,
+      "duration_ms": 4691,
       "output_sha256": "ca2748a523c93b6d309871de7a74c9a22e8c934668e57add4dbe44b8ab7dd1dd",
       "observations": {
         "clock_notices": 4,
@@ -2364,8 +2570,8 @@
         "test_room_memories.py"
       ],
       "state": "passed",
-      "duration_ms": 65891,
-      "output_sha256": "5c06d548bd7bcb3ca5a3c1f5d4c917ea7cbda91215b57bee019892c338ca3042",
+      "duration_ms": 72614,
+      "output_sha256": "e245293622416e8d06f740da2037085bcac1ce27352f1be0ea1f362046c7c08a",
       "observations": {
         "archive_banks": 10,
         "copied_banks": 2,
@@ -2377,7 +2583,19 @@
         "transferred": 6,
         "retained_bytes": 61960,
         "previous_resident": 0,
-        "new_resident": 1
+        "new_resident": 1,
+        "first_move_archive_1_0": 582818775306770,
+        "first_move_archive_1_1": 317901150167329,
+        "first_move_archive_1_2": 2276635841042,
+        "first_move_archive_0_0": 582818775306770,
+        "first_move_archive_0_1": 317901150167329,
+        "first_move_archive_0_2": 2276635841042,
+        "first_move_options_0_0": 582818775306770,
+        "first_move_options_0_1": 317901150167329,
+        "first_move_options_0_2": 2276635841042,
+        "first_move_options_1_0": 582818775306770,
+        "first_move_options_1_1": 317901150167329,
+        "first_move_options_1_2": 2276635841042
       },
       "cmake_line": 313
     },
@@ -2389,8 +2607,8 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 120250,
-      "output_sha256": "fad42f1e65334fa1738ff9beebb46bb2c89fdd9412622e3a371b6c0fae3d5f5b",
+      "duration_ms": 129746,
+      "output_sha256": "e02ab7f8ff5941758989ad7700f3a08a3c269b61b38647e94666b47385ba74ec",
       "observations": {},
       "cmake_line": 320
     },
@@ -2402,7 +2620,7 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 159557,
+      "duration_ms": 171619,
       "output_sha256": "c56e0b3ce1bd6d70e223bb87098960223a3bccce37c65879b37be96949fba278",
       "observations": {},
       "cmake_line": 326
@@ -2415,7 +2633,7 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 152224,
+      "duration_ms": 158299,
       "output_sha256": "f2cf72b0c6f3146d1f44d4c3ce80fa3d8a2b306c2609d13efa24563e383b4bb3",
       "observations": {},
       "cmake_line": 329
@@ -2428,7 +2646,7 @@
         "test_actor_outing_masks.py"
       ],
       "state": "passed",
-      "duration_ms": 86689,
+      "duration_ms": 87941,
       "output_sha256": "6f6f0fe1cbe0ba209c496af7eccc3abf47abfb478a866515236565cafdeba505",
       "observations": {},
       "cmake_line": 333
@@ -2439,7 +2657,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 38506,
+      "duration_ms": 40014,
       "output_sha256": "2af923fca63eaf0722c6cc110b35ffb75fffa5a8b6222c76cee6fc9f1d5b4cca",
       "observations": {},
       "cmake_line": 336
@@ -2450,7 +2668,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 48305,
+      "duration_ms": 50380,
       "output_sha256": "2022206b6d2c0c9037f1e6e9f21924df3e51614d05964bf842fccda9bbd1f01d",
       "observations": {},
       "cmake_line": 337
@@ -2461,7 +2679,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 21562,
+      "duration_ms": 22613,
       "output_sha256": "4737131b8c56948559cf10397b45003c719ea032e6ddf3790668b8a172bd2090",
       "observations": {},
       "cmake_line": 339
@@ -2472,7 +2690,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 21736,
+      "duration_ms": 21947,
       "output_sha256": "ee9efce1f7e55ddfc1fe4fcc4a63fdc4b6e64ab87a693c6de84b62e8d77b68cc",
       "observations": {},
       "cmake_line": 339
@@ -2483,7 +2701,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 22541,
+      "duration_ms": 23064,
       "output_sha256": "69c5edcd840179fe96db5ec6be76c7d947513073b929cde7ae584470ebb184cd",
       "observations": {},
       "cmake_line": 339
@@ -2496,7 +2714,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 108014,
+      "duration_ms": 112342,
       "output_sha256": "4f1cdb907a114a3730f192f739a0daa5bf0b654349888bd11557a03a15c7e50c",
       "observations": {
         "contacts": 3,
@@ -2515,7 +2733,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 92711,
+      "duration_ms": 96757,
       "output_sha256": "d47804279a4b7db6fb30b7ef838d3e251f378792bc15cb8713c4820ee1c8c4a1",
       "observations": {
         "contacts": 3,
@@ -2534,7 +2752,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 225852,
+      "duration_ms": 219781,
       "output_sha256": "5da364488fdbed954582317c4b6baa3b5156513d09096644d2dfd88bb15ca189",
       "observations": {
         "before_dispatches": 659,
@@ -2574,7 +2792,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 51843,
+      "duration_ms": 55479,
       "output_sha256": "906689fcce9ec57430e7167ba95257132e44f59ce0af8d7d4e9bfd479b439e0e",
       "observations": {},
       "cmake_line": 356
@@ -2587,7 +2805,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 265704,
+      "duration_ms": 277702,
       "output_sha256": "1a899735ea515351c76f0832b1e6c58f87b082ad48d8bcf174c8a02c0ac065a9",
       "observations": {
         "consecutive_contacts": 12,
@@ -2607,7 +2825,7 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 385663,
+      "duration_ms": 396300,
       "output_sha256": "fc26c6bf6d179cfa6039d836c526a9fd33bc0de3f6a6922e48dc55ddfa94f699",
       "observations": {
         "lessons": 2,
@@ -2624,7 +2842,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 33148,
+      "duration_ms": 33365,
       "output_sha256": "b7c01ba2c50eb20ea1b2bf15766bfbad8df071f5256255fbc32b34976a71fa05",
       "observations": {},
       "cmake_line": 368
@@ -2635,7 +2853,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 41377,
+      "duration_ms": 42378,
       "output_sha256": "988cc3c6317460994ab0b18b55ded856d049259fcce3bb07ef89870a5fd1af25",
       "observations": {},
       "cmake_line": 368
@@ -2646,7 +2864,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 37423,
+      "duration_ms": 39105,
       "output_sha256": "de79f5e4c459d0e960baf81aeb5ffe9a745ea0ae9ce21c5cde863435e08831ef",
       "observations": {},
       "cmake_line": 368
@@ -2659,7 +2877,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 78160,
+      "duration_ms": 84467,
       "output_sha256": "4667308e33bfad591d4e7e76a0cc23f0aab0fb2e27e78cc32d36807fb541d81e",
       "observations": {
         "contacts": 3,
@@ -2678,7 +2896,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 73836,
+      "duration_ms": 78319,
       "output_sha256": "d938dd1148c3a28affede1511fbd3b1dc4e40bee4a75f252debfa52a8d9545b7",
       "observations": {
         "contacts": 3,
@@ -2697,7 +2915,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 312085,
+      "duration_ms": 306025,
       "output_sha256": "9bf241fc0860181bb2c5a6854dae4fe89d7e7aeabf3c4ba26b7d76107c446c47",
       "observations": {
         "before_dispatches": 955,
@@ -2737,7 +2955,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 41184,
+      "duration_ms": 44702,
       "output_sha256": "772e933557fc6ef08516b299ca114300c7437c4aca5c59d02c30a69dd29df566",
       "observations": {},
       "cmake_line": 356
@@ -2750,7 +2968,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 243512,
+      "duration_ms": 251912,
       "output_sha256": "573c43447ea6845f153838573ed390660f4617a35f152985b2def6bfc94b7756",
       "observations": {
         "consecutive_contacts": 12,
@@ -2770,7 +2988,7 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 383626,
+      "duration_ms": 395118,
       "output_sha256": "57ec569caaebd22bc0b6ef74aa25ea5f1865306c6fb06d3eec3557d4b7a14563",
       "observations": {
         "lessons": 2,
@@ -2787,7 +3005,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 24291,
+      "duration_ms": 25265,
       "output_sha256": "051e1d5db5baad31dca12848eb4173a932a067b6c2665c84351875622c8773ad",
       "observations": {},
       "cmake_line": 368
@@ -2798,7 +3016,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 31218,
+      "duration_ms": 33498,
       "output_sha256": "429637a9c35b0fb8621c8aed2666724946180c8132fad76ab1216e1ab469494f",
       "observations": {},
       "cmake_line": 368
@@ -2809,7 +3027,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 29610,
+      "duration_ms": 32257,
       "output_sha256": "d80990557a153e382bd67d4b21ef707cf8c046aed8fe671da036df0172d54a15",
       "observations": {},
       "cmake_line": 368
@@ -2822,7 +3040,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 68495,
+      "duration_ms": 76928,
       "output_sha256": "a571c5bc66242dda35d790cfd3f360bdbca229d1f0c4c1d231d6ea7fb183a3a9",
       "observations": {
         "contacts": 3,
@@ -2841,7 +3059,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 62237,
+      "duration_ms": 69461,
       "output_sha256": "69cff13dc13eb8336bdd43ef8d75b313619834774523aca0dadf7d1f56e87aee",
       "observations": {
         "contacts": 3,
@@ -2860,7 +3078,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 259448,
+      "duration_ms": 253674,
       "output_sha256": "71f74a0bef954978b1f173c629a92c40045fb379f6b3859ca3cafe557b765756",
       "observations": {
         "before_dispatches": 714,
@@ -2900,7 +3118,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 44096,
+      "duration_ms": 48264,
       "output_sha256": "e519a50ff0277a260c3f1f1f28f139166c9f306f3bad6bc997378989e1c63e1e",
       "observations": {},
       "cmake_line": 356
@@ -2913,7 +3131,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 261202,
+      "duration_ms": 271924,
       "output_sha256": "2db200d42ec89e4e439ae85bf9a451185902d8652502d3ecd1958de84f9a4fd8",
       "observations": {
         "consecutive_contacts": 12,
@@ -2933,7 +3151,7 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 385079,
+      "duration_ms": 403847,
       "output_sha256": "29224964785a703bb00cce4d63d8bb6c0b925783924592d5654904c04350155c",
       "observations": {
         "lessons": 2,
@@ -2950,7 +3168,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 24036,
+      "duration_ms": 26168,
       "output_sha256": "3aa63deaeb1ef8a2dcd16dd2385acf1feaee9a5f6012834167dc369a5724bc2b",
       "observations": {},
       "cmake_line": 368
@@ -2961,7 +3179,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 33152,
+      "duration_ms": 36801,
       "output_sha256": "a1b611d30e5bcd268f49dde738d49ecdb110e2c69ac9c584c363f22f346ce474",
       "observations": {},
       "cmake_line": 368
@@ -2972,7 +3190,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 32677,
+      "duration_ms": 34790,
       "output_sha256": "96f0ae612bd6965cdf685bd2d297edc7ae3671ebb40cdafa68d5bbd2d425117b",
       "observations": {},
       "cmake_line": 368
@@ -2985,7 +3203,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 68910,
+      "duration_ms": 77287,
       "output_sha256": "35a5aec2f91e4bfa68a181c0e8bfc452fa76eeb64f319936e302240e3c733ebf",
       "observations": {
         "contacts": 3,
@@ -3004,7 +3222,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 56541,
+      "duration_ms": 61630,
       "output_sha256": "d463461ea41b40eca4a7e08d4490ad5ead852b8aab6886bcfaf2d0bacf13472b",
       "observations": {
         "contacts": 3,
@@ -3023,7 +3241,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 242398,
+      "duration_ms": 238955,
       "output_sha256": "29d5ae4175cb611606bdf4285852205e1bf4387c0e182dce69cde0e28a865d97",
       "observations": {
         "before_dispatches": 846,
@@ -3063,7 +3281,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 40250,
+      "duration_ms": 47112,
       "output_sha256": "33266aced2f2f0451e158298b60fec8b6b8fb3d79409604f59ff2e5c15f63f61",
       "observations": {},
       "cmake_line": 356
@@ -3076,7 +3294,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 278063,
+      "duration_ms": 282404,
       "output_sha256": "87924fb44f65ed42babe1277b0d55840ec0796d708d494d2f04c61767a1924bc",
       "observations": {
         "consecutive_contacts": 12,
@@ -3096,7 +3314,7 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 366772,
+      "duration_ms": 386933,
       "output_sha256": "74f753fd1db82721342ffee4e96ab6f8e08337b74fb20b14ecd7c6a2e27e15c3",
       "observations": {
         "lessons": 2,
@@ -3113,7 +3331,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 24489,
+      "duration_ms": 25828,
       "output_sha256": "fbb403f7054951a44dda553264315fe0b1846b24c8c6331f044761acbde09275",
       "observations": {},
       "cmake_line": 368
@@ -3124,7 +3342,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 29815,
+      "duration_ms": 32865,
       "output_sha256": "88bc1d3d2e8a53ecbf2e8d407c5776c24d4605a03eee43af383ed5be623bda77",
       "observations": {},
       "cmake_line": 368
@@ -3135,7 +3353,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 29821,
+      "duration_ms": 31067,
       "output_sha256": "9018e30bab0588952e044ca8b3a89739bb85da12fe2596d73a5acce3887bc0fe",
       "observations": {},
       "cmake_line": 368
@@ -3146,7 +3364,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 300,
+      "duration_ms": 393,
       "output_sha256": "ce93d2a36e2a49a251ab68d23e4b49163af8ab453e3d53df082166beb6649960",
       "observations": {
         "corner_approaches": 2,
@@ -3163,7 +3381,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 887,
+      "duration_ms": 1316,
       "output_sha256": "a40bf8d93ad69548e12e1bd812a4aa1fb27c706a4a5483654c40b7eead5f2cfc",
       "observations": {
         "asc_updates_0": 256371,
@@ -4128,7 +4346,7 @@
         "test_room_motion_source.py"
       ],
       "state": "passed",
-      "duration_ms": 686,
+      "duration_ms": 1053,
       "output_sha256": "9783a55e69fccfe6efe1c6a2b1caac1737ff450f4e9efb210f05dced856b2bc2",
       "observations": {
         "clips": 1072,
@@ -4754,7 +4972,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 995,
+      "duration_ms": 1216,
       "output_sha256": "78c5c30c892c43dc9c02fc8c0ab103387c54f7f1e2d898eebbd8fa3e90633357",
       "observations": {
         "actors": 6,
@@ -4777,7 +4995,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 50,
+      "duration_ms": 67,
       "output_sha256": "063fca2e1df48cc292ab04f6f9e8a54cfc6d19e7093f8cecf2492b34e0614e48",
       "observations": {
         "dictionaries": 5,
@@ -4796,7 +5014,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 152,
+      "duration_ms": 197,
       "output_sha256": "81707f8378bc9fc4c0a201107e04060bbd24bc356c9e80d5f5d3981fbd4809c1",
       "observations": {},
       "cmake_line": 397
@@ -4807,7 +5025,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 489,
+      "duration_ms": 587,
       "output_sha256": "cce2a72cfb52d089994bfe969665e2e9f810975f31f9a7e0663d2d8ba8be142c",
       "observations": {},
       "cmake_line": 403
@@ -4818,7 +5036,7 @@
         "test_room_prediction_ring.py"
       ],
       "state": "passed",
-      "duration_ms": 68,
+      "duration_ms": 90,
       "output_sha256": "b3c9c45a962097e40a48c00982009a4da639da0eb3aa3d96be58e164a227999c",
       "observations": {},
       "cmake_line": 406
@@ -4829,7 +5047,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 54,
+      "duration_ms": 68,
       "output_sha256": "5ed2ee9141d8e5c292e7acbcc7efd4bce1dbc5806c896afe10e3f31b753c282d",
       "observations": {
         "queries": 39937,
@@ -4845,7 +5063,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 55,
+      "duration_ms": 58,
       "output_sha256": "f2ebc1b63949fa5595d4033b89b4310fd7d9811058911f05c7ea44b40f0b321a",
       "observations": {
         "queries": 27135,
@@ -4859,7 +5077,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 78,
+      "duration_ms": 89,
       "output_sha256": "f1ff5cc87959729fc55ca67e1adc952b1e5e665cdf5b7b8d23e7617c990a69a6",
       "observations": {
         "queries": 6723,
@@ -4873,7 +5091,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 393,
+      "duration_ms": 464,
       "output_sha256": "5f19e55e8ee726d2214d69ef64444a614c6b7323d7122ca491f926b7600998d9",
       "observations": {
         "queries": 29177,
@@ -4887,7 +5105,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 275,
+      "duration_ms": 302,
       "output_sha256": "bfb3f0c023d43509d79204e10fe3e02263ea9e969d10261e6468a00d706ffd12",
       "observations": {
         "queries": 13399,
@@ -4904,7 +5122,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 61,
+      "duration_ms": 68,
       "output_sha256": "daed4693a67799621231f7bdb0ef1bc70bd27ee3f717269d9864a18ff27ad222",
       "observations": {
         "queries": 1518,
@@ -4920,7 +5138,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 590,
+      "duration_ms": 665,
       "output_sha256": "96401514595e6dd99314a5321ea5316b8635c58cd2a243d3b33d3c52d4c950ae",
       "observations": {
         "predictions": 1530,
@@ -4945,8 +5163,8 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 6051,
-      "output_sha256": "57dd5f0b48bdb10c32ea3508d6ddf777e7fe8cec1b29236166d8d41b695bda6a",
+      "duration_ms": 6451,
+      "output_sha256": "3c8db2846ac909458f3e43e1d92490487dc6a66d8a8d621aa31ed7a0ccb20513",
       "observations": {
         "departure_interrupts": 1,
         "interrupted_waits": 61,
@@ -5017,6 +5235,15 @@
         "question_asks": 105,
         "question_editors": 15,
         "restored_questions": 10,
+        "first_move_memo_0_0": 582818775306770,
+        "first_move_memo_0_1": 317901150167329,
+        "first_move_memo_0_2": 2276635841042,
+        "first_move_memo_1_0": 2982383753237010,
+        "first_move_memo_1_1": 317901150167329,
+        "first_move_memo_1_2": 2276635841042,
+        "first_move_memo_2_0": 2982383753237010,
+        "first_move_memo_2_1": 317901150167329,
+        "first_move_memo_2_2": 2276635841042,
         "toro_partner_commands": 3047,
         "toro_partner_additional": 2641,
         "toro_form_sender_commands": 1586,
@@ -5088,7 +5315,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 899,
+      "duration_ms": 1117,
       "output_sha256": "7cb3367c3ac78e5643d5ef6ba3545b5d84e9604975d1d91cca065e97106f59bb",
       "observations": {
         "entries": 3118,
@@ -5121,7 +5348,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3091,
+      "duration_ms": 4114,
       "output_sha256": "d0dbbfedb3566acd96359388715227ed22be31b4bf1ff04df922962dd78a90bf",
       "observations": {
         "paths": 3118,
@@ -5141,7 +5368,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1217690,
+      "duration_ms": 1199670,
       "output_sha256": "ed96db846864dc532f6fc835b73b9557d1ec2f349baad33dc7b42695d68c6f5b",
       "observations": {
         "roots": 1057,
@@ -6071,7 +6298,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 298689,
+      "duration_ms": 318748,
       "output_sha256": "2a947c67ca02d2fe4103fe8c529af5ce413269c32f3108b3ab0c9eff62435bb9",
       "observations": {
         "guard_ordinal": 1130,
@@ -6786,7 +7013,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 161,
+      "duration_ms": 180,
       "output_sha256": "52a5938dd865cccb97039e39384a634cc8aa236cff25a14b71f3b64cf3005008",
       "observations": {
         "rng_switches": 1,
@@ -6806,7 +7033,7 @@
         "test_room_activity_paths.py"
       ],
       "state": "passed",
-      "duration_ms": 1559,
+      "duration_ms": 1761,
       "output_sha256": "6e1fdb34eee68c1ee7e461b9deaab4e408e488e6e37be1cbadb7694ca1accb11",
       "observations": {
         "scenes": 20,
@@ -7607,7 +7834,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 170927,
+      "duration_ms": 178899,
       "output_sha256": "e45b3105742976ed3ec72c0480f24a5a9c60f7212c79f7651d37adfa9439051a",
       "observations": {
         "phone_visits": 2,
@@ -7627,7 +7854,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 238211,
+      "duration_ms": 251598,
       "output_sha256": "b2ef954d61cf2ef0aa9222637ce68dd416c8063f7f62eab320c32bc1fe0903ba",
       "observations": {
         "phone_visits": 3,
@@ -7647,7 +7874,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 90308,
+      "duration_ms": 95207,
       "output_sha256": "eae2ebaf8296ba5f4a433f6a257598bd40317e2598b9487b8129f4e23368fafc",
       "observations": {
         "invitations": 3,
@@ -7670,7 +7897,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 394707,
+      "duration_ms": 423471,
       "output_sha256": "0c49f8be46cf2a9c216217f83f6dc7ef52296c264229357183b28d3ce0561b75",
       "observations": {
         "letter_paths": 1048575,
@@ -7693,7 +7920,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 75999,
+      "duration_ms": 79169,
       "output_sha256": "1b3a3a0cdb4f51666aaae128be588dad98440a6cf52e109d7544653fed4de4fa",
       "observations": {
         "activities": 6,
@@ -7711,7 +7938,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 83863,
+      "duration_ms": 88933,
       "output_sha256": "acbc45f60f804c93df8b10a95c798ba3dfac038b09d3b7896c1038ae3390a11b",
       "observations": {
         "declined": 2,
@@ -7728,7 +7955,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3134,
+      "duration_ms": 3897,
       "output_sha256": "488c78f0afe3585cd4a864daf44b1517e9cfffe1df23015abba17f05b0da8a5b",
       "observations": {
         "paths": 16,
@@ -7783,7 +8010,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 557,
+      "duration_ms": 909,
       "output_sha256": "b43e9a713c823e119555ffa1c2cef6de27ce169411cf6ff6101338e11c685638",
       "observations": {
         "responses": 70,
@@ -7803,7 +8030,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 20032,
+      "duration_ms": 25220,
       "output_sha256": "ea2a2b6221999700efe2f0b3b6549a3fa92a09c7fef9df48d03d0f304ab0e448",
       "observations": {
         "categories": 18,
@@ -7885,7 +8112,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 421,
+      "duration_ms": 601,
       "output_sha256": "548f05a26bd0d1c556e729fba869f48fb31f33501b0ba11d8e42d9ca7d49bd23",
       "observations": {
         "lessons": 439,
@@ -7910,7 +8137,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 404,
+      "duration_ms": 583,
       "output_sha256": "e00a483e10c8d8460dcbba90732bcdf3522343e692832e96b21b3a71f614a284",
       "observations": {
         "paths": 5,
@@ -7931,7 +8158,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 71816,
+      "duration_ms": 74967,
       "output_sha256": "b15cf7c5966d17a6e3656cf77edd85a82ac03843380b4c03d7845fe9b4c29f9a",
       "observations": {
         "lessons": 1,
@@ -7956,7 +8183,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 41288,
+      "duration_ms": 45822,
       "output_sha256": "73da74f26d1aec9655bc6b8f4a28b05c88fc118ca7441fc070cdfd0e8e9fd2b5",
       "observations": {
         "paths": 288,
@@ -7981,7 +8208,7 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 130231,
+      "duration_ms": 130688,
       "output_sha256": "5ec0ad9927a6ba2ccedf7c69396c10e2ac9892d5d7e7684a2da21bd6e993d213",
       "observations": {
         "site": 12,
@@ -8008,7 +8235,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 126016,
+      "duration_ms": 125392,
       "output_sha256": "042bd1c455aec33263306b9fe4bceedaa9278bb4987ec0c8be5bc4d1c3ed4099",
       "observations": {
         "invitation_game_22": 6,
@@ -8067,7 +8294,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 359022,
+      "duration_ms": 365663,
       "output_sha256": "9662de80e6dc73a4d78be0f5dcef3d7ae3206a6db105167d706e04536fc4ad46",
       "observations": {
         "lessons": 2,
@@ -8094,7 +8321,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 647,
+      "duration_ms": 1308,
       "output_sha256": "c2a1b40eee1d55db1295b5f0c5228b8e882baea1095c94a4e4f4ff781a0b6406",
       "observations": {
         "places": 14,
@@ -8119,7 +8346,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 406,
+      "duration_ms": 525,
       "output_sha256": "896de89a529f235f5c3aabf55b70d12be958cf34009cbec347f190eab5ecff5e",
       "observations": {
         "live_lessons": 10,
@@ -8145,7 +8372,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 18222,
+      "duration_ms": 18368,
       "output_sha256": "47ffa50332a8752ffae684564ae83c26f06d9c1a9c20baed607f2317d2c09a3d",
       "observations": {
         "outing_lesson_13": 19,
@@ -8340,7 +8567,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1487,
+      "duration_ms": 1638,
       "output_sha256": "0dc6aaacf2d9046f66703c37f17f4280df6673a3c9206441a4261b515ccd66e9",
       "observations": {
         "guest_topics": 5,
@@ -8439,7 +8666,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1747,
+      "duration_ms": 1590,
       "output_sha256": "1013a5b70b4256ac3b7ed92246d34c17003aa5047dec2cf3b029bde077f04f9f",
       "observations": {
         "lessons": 14,
@@ -8465,7 +8692,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1138150,
+      "duration_ms": 1166660,
       "output_sha256": "c99a15a6103fb03a016981e3e9117d9bd51939065907844c4b73ea6d6d7e2a86",
       "observations": {
         "places": 14,
@@ -8497,7 +8724,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 47373,
+      "duration_ms": 48654,
       "output_sha256": "2edb96b3e1fcddca370362ede68a9af48320f9abe7a2b2aa5164a2f4e19040d7",
       "observations": {
         "script_cases": 20,
@@ -8543,7 +8770,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 134403,
+      "duration_ms": 139574,
       "output_sha256": "fca8aa824634fb8a7a62f46ec1ca06fa6b522d8314bf5323a7eab3220dcb9c3d",
       "observations": {
         "custom_questions": 1,
@@ -8578,7 +8805,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 923260,
+      "duration_ms": 947408,
       "output_sha256": "fc6a27d2740a32adb6fd4badc53b2fad6bd24bef78700e79562859ea2d405f39",
       "observations": {
         "registrations": 4,
@@ -8648,7 +8875,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 354974,
+      "duration_ms": 364099,
       "output_sha256": "edefbf49687d333203d1decc5d18ce9e0ebc23193a57438df509aa10c73272be",
       "observations": {
         "guest": 601,
@@ -8680,7 +8907,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 32593,
+      "duration_ms": 34016,
       "output_sha256": "3c94ced66d7867cc8e51b035f684a4bc5921d7f8a35b962a74926fc6bb93dffa",
       "observations": {
         "introduction": 1572,
@@ -8710,7 +8937,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 96109,
+      "duration_ms": 99511,
       "output_sha256": "7830c3e3acfa62ea6be484ea92337aa1d44feaad12a896f15f8157f6e2ae390d",
       "observations": {
         "crossings": 2,
@@ -8732,7 +8959,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 218065,
+      "duration_ms": 219989,
       "output_sha256": "333428134c4abde67aa8fbce1d0aa1cdf186abf99b0a005a9db42d5700d12e3c",
       "observations": {
         "contacts": 10,
@@ -8756,7 +8983,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 452220,
+      "duration_ms": 456522,
       "output_sha256": "896828a02c649121b709ba5f8502d1290fc0e59325551b3d50485c3bed828d70",
       "observations": {
         "consecutive_contacts": 30,
@@ -8782,7 +9009,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 2294820,
+      "duration_ms": 2292910,
       "output_sha256": "26ed207734149786a3ce51b07dc35d7c402d94f4c410de6c382a9599c4fd428f",
       "observations": {
         "timed_controls": 7,
@@ -8817,7 +9044,7 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 518510,
+      "duration_ms": 523324,
       "output_sha256": "f26fdb4a0b89a94f5eaeda61ead75523ce772c4e28cc5d60fe66c1a22c3ba9f5",
       "observations": {
         "gift_game_6": 15,
@@ -8883,7 +9110,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 26304,
+      "duration_ms": 25754,
       "output_sha256": "bd84d772fc27de2fddd499185bab881c953e0f586b4fd1db7600a725b20f85f5",
       "observations": {
         "paths": 1372,
@@ -9719,7 +9946,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 10203,
+      "duration_ms": 11283,
       "output_sha256": "bb846e0b072559561ce4fb6a7634d54a77b75993db2fc7afe7ed67fdbe21c22e",
       "observations": {
         "paths": 7372,
@@ -9742,7 +9969,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 273,
+      "duration_ms": 282,
       "output_sha256": "f7d3cd697edf79fd1af353fd07b274dff9aa88155b3ff6aa546813a14908e0f7",
       "observations": {
         "trials": 28,
@@ -9764,7 +9991,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 768799,
+      "duration_ms": 782739,
       "output_sha256": "ecbf2ad5bd513eb9922e8b2638e328aae372a50417bcde030cf58e8b6197789d",
       "observations": {
         "roots": 512,
@@ -10369,7 +10596,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 218916,
+      "duration_ms": 230209,
       "output_sha256": "39e7c02976ae331aef31bd9c3192f7e0120b6f0c95315811613d1c97455f3237",
       "observations": {
         "roles_roots": 512,
@@ -10710,7 +10937,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 155,
+      "duration_ms": 154,
       "output_sha256": "dfab2ecaea0d1bcfdd690e905cae7f32c4e23fdef09b4063e78531c04a76f63e",
       "observations": {
         "rng_switches": 1,
@@ -10730,7 +10957,7 @@
         "test_room_activity_paths.py"
       ],
       "state": "passed",
-      "duration_ms": 1687,
+      "duration_ms": 2001,
       "output_sha256": "f19cb224336ffbf8715b7153d4118a26c8263e304315dd3e8a938004500cc456",
       "observations": {
         "scenes": 20,
@@ -11483,7 +11710,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 198303,
+      "duration_ms": 206151,
       "output_sha256": "caeeb4a143f0a01668041b493067db76922f79cd8493ce2ff7ee05227d9ab026",
       "observations": {
         "phone_visits": 2,
@@ -11502,7 +11729,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 271376,
+      "duration_ms": 284601,
       "output_sha256": "3240c51eaa0adf3c5aa5fbd077112b2f698287121119b73b5ded0815c342b9e8",
       "observations": {
         "phone_visits": 3,
@@ -11521,7 +11748,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 147414,
+      "duration_ms": 156237,
       "output_sha256": "ed4b8c655ace1446f0169ccebc7b05cdfe700412f0952f9d4880550934143ecf",
       "observations": {
         "invitations": 3,
@@ -11543,7 +11770,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 419546,
+      "duration_ms": 432884,
       "output_sha256": "268cabc7a43de6cdd8303694b6b6cd25a44bb77b7cf23f091d145d79b7e64e70",
       "observations": {
         "letter_paths": 1048575,
@@ -11565,7 +11792,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 111049,
+      "duration_ms": 113262,
       "output_sha256": "eb76a6413251d9fabae5094c456683eec3a08b832912159a6c0896d5a6a831fd",
       "observations": {
         "activities": 6,
@@ -11582,7 +11809,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 124264,
+      "duration_ms": 125901,
       "output_sha256": "5e937b51a341c85156a08f75a3891693f5d3965f7b1f3100cf101a86b62f4541",
       "observations": {
         "declined": 2,
@@ -11599,7 +11826,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3528,
+      "duration_ms": 5723,
       "output_sha256": "7e5f4818175b812d93baa60025623b960927bd92d3dd94ccdec5862be0c58cc7",
       "observations": {
         "paths": 24,
@@ -11644,7 +11871,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 438,
+      "duration_ms": 790,
       "output_sha256": "cfd498abfae6a10f9634b6d39fd874266f478400c84cb7a1fdb03d24d2c77f1f",
       "observations": {
         "responses": 33,
@@ -11664,7 +11891,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3389,
+      "duration_ms": 2793,
       "output_sha256": "4b121b9ab2c614fc357879e26044d723b586218b9bd56e3722cd7ae67d577a6c",
       "observations": {
         "categories": 18,
@@ -11720,7 +11947,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 454,
+      "duration_ms": 1074,
       "output_sha256": "07782c87fb5df35c2ba0f1fb6284f82d3fe068ab72e8b2cd67b632c3e2810851",
       "observations": {
         "lessons": 439,
@@ -11745,7 +11972,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 383,
+      "duration_ms": 364,
       "output_sha256": "101c87492d53d319a4f236cf7011eee2a8e043b7d7c493d647c44549a2a46329",
       "observations": {
         "paths": 5,
@@ -11765,7 +11992,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 75504,
+      "duration_ms": 78496,
       "output_sha256": "60876900e60a4768897cae109894f8405b3042a316296b2dacb7745241126ea2",
       "observations": {
         "lessons": 1,
@@ -11789,7 +12016,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 58282,
+      "duration_ms": 61941,
       "output_sha256": "2ae1ba86018cbc0db6834655d763b457860a60580d4d680529e395523a51bd9d",
       "observations": {
         "paths": 288,
@@ -11813,7 +12040,7 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 156512,
+      "duration_ms": 153590,
       "output_sha256": "d12fe600a3afae8015eba37e151f044e69412496ece256f420e62cbbfd58e2d5",
       "observations": {
         "site": 19,
@@ -11839,7 +12066,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 150946,
+      "duration_ms": 145048,
       "output_sha256": "41c0637e309f991c2cdf429a29741b253cf1d1ba79230b45b0ead94783848bee",
       "observations": {
         "invitation_game_22": 6,
@@ -11896,7 +12123,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 425747,
+      "duration_ms": 424812,
       "output_sha256": "90c7956e609bcafe77e3fba201ed96a57e653226531797ee61c918ffefbc569c",
       "observations": {
         "lessons": 2,
@@ -11921,7 +12148,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 678,
+      "duration_ms": 630,
       "output_sha256": "807b805f6320f930d4ca421dd04bccdba4431556504a5b0a69152134af16bf1f",
       "observations": {
         "places": 14,
@@ -11946,7 +12173,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 410,
+      "duration_ms": 417,
       "output_sha256": "5953ae22d1aa2d1311bde9bac8e1de16a47456a2ed3bd221b910a6076fca9893",
       "observations": {
         "live_lessons": 8,
@@ -11972,7 +12199,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 17976,
+      "duration_ms": 17161,
       "output_sha256": "18180e8ec33653bb4b9c3b248c29881b280fa22cc071c76e508554d366f8c003",
       "observations": {
         "outing_lesson_33": 3,
@@ -12165,7 +12392,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1543,
+      "duration_ms": 1890,
       "output_sha256": "8aa60bfba846db2e6c52850e291e1e7728b1a83d571ac4f77908b140b3a630df",
       "observations": {
         "guest_topics": 5,
@@ -12264,7 +12491,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1356,
+      "duration_ms": 1287,
       "output_sha256": "2f820d85b9e72b0f83481d85de911e61dc8cd3ad6b65c16b20c404c357b9d8c9",
       "observations": {
         "lessons": 14,
@@ -12289,7 +12516,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1371040,
+      "duration_ms": 1409750,
       "output_sha256": "6fa8862c59a1cf7aafd8a586950743ec9955dcda65da36a6da0ee6cf9ce7c919",
       "observations": {
         "places": 14,
@@ -12320,7 +12547,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 65822,
+      "duration_ms": 68845,
       "output_sha256": "e394ee462e1a730007fc5f72a107faf2630ee58ac2e24bb5e8e0a15e8310d0b1",
       "observations": {
         "script_cases": 20,
@@ -12365,7 +12592,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 164652,
+      "duration_ms": 162101,
       "output_sha256": "95caa200119585b523bef45ddd1dab9eeda1d58a0c84d3fc4affafaf59b7b69a",
       "observations": {
         "custom_questions": 1,
@@ -12399,7 +12626,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 985573,
+      "duration_ms": 998978,
       "output_sha256": "3587e9a0ea9991bd85e030625cf20b99cb3153f664f62bbfe9a0bf75f84c2335",
       "observations": {
         "registrations": 4,
@@ -12468,7 +12695,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 404187,
+      "duration_ms": 400861,
       "output_sha256": "68c4d945a177821724c9f315f03b69e830454f9ea5ce06357b28ee46d9b02abd",
       "observations": {
         "guest": 601,
@@ -12500,7 +12727,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 43051,
+      "duration_ms": 43251,
       "output_sha256": "87e895eca4b870ef9e0b232bcecaedee1078d64db2836ec8e725415ea10dd41b",
       "observations": {
         "introduction": 2178,
@@ -12529,7 +12756,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 101802,
+      "duration_ms": 102073,
       "output_sha256": "b562a28cb83000169c792487a9537c38063b3aa54c5938e47d5fbeeebb6d2eef",
       "observations": {
         "crossings": 2,
@@ -12550,7 +12777,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 187594,
+      "duration_ms": 194512,
       "output_sha256": "1e1bb91dc515a47b87e4613183cb3c1a02ba422ef2f319db573365815c33e546",
       "observations": {
         "contacts": 10,
@@ -12573,7 +12800,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 498713,
+      "duration_ms": 521760,
       "output_sha256": "b141f533f118f74595a879025c56bd02a1f648acef794c87136814285cbc8fab",
       "observations": {
         "consecutive_contacts": 30,
@@ -12598,7 +12825,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 2678030,
+      "duration_ms": 2673380,
       "output_sha256": "67eaa46fe9b1fc1b80a5caf4703d201efe1015d3a6d840921997cc4fd814dd02",
       "observations": {
         "timed_controls": 5,
@@ -12632,7 +12859,7 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 264083,
+      "duration_ms": 267580,
       "output_sha256": "53fd384e3c3956142152d34f9492cd19d1eb2065192c24bb98f072d89c952aba",
       "observations": {
         "gift_game_6": 8,
@@ -12689,7 +12916,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 15939,
+      "duration_ms": 16788,
       "output_sha256": "f1c83cffacb565f9a58d05f9e1f1bd7062620c7e128fd7e590817d50d8485534",
       "observations": {
         "paths": 808,
@@ -13293,7 +13520,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3712,
+      "duration_ms": 3710,
       "output_sha256": "9874bc8b1484ff5b37b2121664e68d222ae29315d6e8f43176a7a98e4e0a361b",
       "observations": {
         "paths": 3613,
@@ -13316,7 +13543,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 306998,
+      "duration_ms": 308775,
       "output_sha256": "e3a816cea3661d946f78aa6d2288e92c0c935d12a52f40a094f24a349e9b1d89",
       "observations": {
         "roots": 490,
@@ -13911,7 +14138,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 79473,
+      "duration_ms": 80653,
       "output_sha256": "ffdc24f83a451d4421f2328b0615ef62c8e80a42b3c937814b13410820d93d05",
       "observations": {
         "roles_roots": 490,
@@ -14241,7 +14468,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 151,
+      "duration_ms": 148,
       "output_sha256": "514e78ebe7ff743a4f5ab6cbe0c66d9e4e89b5128c3fe648d432c932b9e2d54d",
       "observations": {
         "rng_switches": 1,
@@ -14261,7 +14488,7 @@
         "test_room_activity_paths.py"
       ],
       "state": "passed",
-      "duration_ms": 1527,
+      "duration_ms": 1624,
       "output_sha256": "7186c93da5c8b743bf2b2f6b6d572a4e1974c48ba76493f78e55fda6c7042f72",
       "observations": {
         "scenes": 20,
@@ -15039,7 +15266,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 182610,
+      "duration_ms": 194366,
       "output_sha256": "d0943d2833dca6f8941ccb905b295043f1c703b2ad5cfa4272cd58aa17bba93f",
       "observations": {
         "phone_visits": 2,
@@ -15058,7 +15285,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 259720,
+      "duration_ms": 256918,
       "output_sha256": "9f8046d4d10e98d5817d23c34dc4b3a6e59cf90aba5e07bc07c343d813fefb3f",
       "observations": {
         "phone_visits": 3,
@@ -15077,7 +15304,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 126280,
+      "duration_ms": 131894,
       "output_sha256": "c82791d6a613d58eb3c25e3fa7bb809106640ed0047af48b992df93c42b99a6b",
       "observations": {
         "invitations": 3,
@@ -15099,7 +15326,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 426418,
+      "duration_ms": 428246,
       "output_sha256": "ea9f13201eb50766acbae4ca89703f86e92af27d826c5994cf82a788d2421fa5",
       "observations": {
         "letter_paths": 1048575,
@@ -15121,7 +15348,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 105515,
+      "duration_ms": 108838,
       "output_sha256": "b4d7526f9e045a4ac4a523f950b616cc91da13948aa30d19701cf9e8c5f14c60",
       "observations": {
         "activities": 6,
@@ -15138,7 +15365,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 94893,
+      "duration_ms": 100173,
       "output_sha256": "e06d91f74492ad0174df3d5a76e052f222fb7a82d13bec82803dfbcf6a28c935",
       "observations": {
         "declined": 2,
@@ -15155,7 +15382,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 924,
+      "duration_ms": 963,
       "output_sha256": "e79ce60a133ebce13242cb7f2a94d9afd6e46aaffec14ee361b3da8f86c007c9",
       "observations": {
         "paths": 22,
@@ -15205,7 +15432,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 595,
+      "duration_ms": 627,
       "output_sha256": "0267566add846ae57a572802ecef6024be6c2a18bab323c8b3085985c91e263d",
       "observations": {
         "responses": 144,
@@ -15225,7 +15452,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3399,
+      "duration_ms": 3330,
       "output_sha256": "3362afa70cc94aef2de34d42f362fe991ac47d48f8acba238f099864d4a1a4d6",
       "observations": {
         "categories": 18,
@@ -15284,7 +15511,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 361,
+      "duration_ms": 384,
       "output_sha256": "523f728e16c5f9cc976ab19d1cac01cf6b9da46f876b089d7375564d47289635",
       "observations": {
         "lessons": 439,
@@ -15309,7 +15536,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 338,
+      "duration_ms": 350,
       "output_sha256": "cf91d1a951bece4aa8761dd2462a9ed197ad0caec8dfcf1b6ae9ac6579ab4b8a",
       "observations": {
         "paths": 5,
@@ -15329,7 +15556,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 66333,
+      "duration_ms": 70454,
       "output_sha256": "f7f96a88d87f92384daeaeae070bd9cae7b49df9477f827546fdf18778c92330",
       "observations": {
         "lessons": 1,
@@ -15353,7 +15580,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 50690,
+      "duration_ms": 52404,
       "output_sha256": "0930d27681f5520b278f86c4e17b7fb39da0c209dea21a93ca2210a5399887d0",
       "observations": {
         "paths": 288,
@@ -15377,7 +15604,7 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 156954,
+      "duration_ms": 148245,
       "output_sha256": "f1c74fe8961fb688c07d0b9c8229f3427bffdf84d9cf4b33c920273304347ff3",
       "observations": {
         "site": 3,
@@ -15403,7 +15630,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 146192,
+      "duration_ms": 138626,
       "output_sha256": "329677b3cf4cb06bb7e2767ce5f900c650c3dd2ff10fbfb188513f34a20ff018",
       "observations": {
         "invitation_game_22": 6,
@@ -15460,7 +15687,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 351340,
+      "duration_ms": 342362,
       "output_sha256": "15929d4c179e403f695ac4f62a002ffba0ea3e96092454e3591fc2c8c6c6fb23",
       "observations": {
         "lessons": 2,
@@ -15485,7 +15712,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 564,
+      "duration_ms": 610,
       "output_sha256": "dd0574cb29feee71c08861d240601e0e2ac2eb21961345cd988715f1900a120e",
       "observations": {
         "places": 14,
@@ -15510,7 +15737,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 366,
+      "duration_ms": 356,
       "output_sha256": "68ea2230d1995cb31d5044a6b44bbfc99662f9351f3db60a84ed1d8be3239d46",
       "observations": {
         "live_lessons": 8,
@@ -15536,7 +15763,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 12690,
+      "duration_ms": 14315,
       "output_sha256": "a68dd385fe09a9b81d4ace9912ddf08edaadd095d0b830d50fa782f4da686a72",
       "observations": {
         "outing_lesson_94": 4,
@@ -15732,7 +15959,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1190,
+      "duration_ms": 1687,
       "output_sha256": "46bb8ae681964f19b3c230574c43e3dc08647474459d143215b9fde91f48d927",
       "observations": {
         "guest_topics": 5,
@@ -15831,7 +16058,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1221,
+      "duration_ms": 1163,
       "output_sha256": "8dc31524073da9c3fcf6accbeb09d2cb2886546cbd1cb8b06a4caacf6d230dca",
       "observations": {
         "lessons": 14,
@@ -15856,7 +16083,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1146850,
+      "duration_ms": 1183900,
       "output_sha256": "c95e38550b51ea82f7d6542356e94ef77455503639746d4fe4c357259984c73c",
       "observations": {
         "places": 14,
@@ -15887,7 +16114,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 59587,
+      "duration_ms": 55687,
       "output_sha256": "f77c94d8e79015c2062cf6d973a297c2b4ccbc8c6ec1e27b04b11ab835ed17fa",
       "observations": {
         "script_cases": 20,
@@ -15932,7 +16159,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 148822,
+      "duration_ms": 149136,
       "output_sha256": "ceca1f1be9c04f6cdabe56933204d1f9c83624b955986acf2dc64e70fdbae5ac",
       "observations": {
         "custom_questions": 1,
@@ -15966,7 +16193,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 927625,
+      "duration_ms": 942444,
       "output_sha256": "d71107713b0b05694101aee456020ff4c524611df0a57126754c769c7c03c8b2",
       "observations": {
         "registrations": 4,
@@ -16035,7 +16262,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 379012,
+      "duration_ms": 365123,
       "output_sha256": "c0e3fa465fc9adaee89eccf1862c845d035d69ef86a47c9c023118b9cdaf12c1",
       "observations": {
         "guest": 601,
@@ -16067,7 +16294,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 56148,
+      "duration_ms": 56807,
       "output_sha256": "b0581d6f8207135c29838c4329b85e66e4256ae2bb1c5a1f9a5fd4b385e646f6",
       "observations": {
         "introduction": 1223,
@@ -16096,7 +16323,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 124791,
+      "duration_ms": 124332,
       "output_sha256": "6e8f1d62d8a78001415909e4b41dab3770cfe7461f9874aa081cf96ac69ab3ec",
       "observations": {
         "crossings": 2,
@@ -16117,7 +16344,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 167952,
+      "duration_ms": 171863,
       "output_sha256": "15c51de5cac6659cd41c87f99a2ef85e35f829b3db77a46daa0c28060847226b",
       "observations": {
         "contacts": 10,
@@ -16140,7 +16367,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 386072,
+      "duration_ms": 401698,
       "output_sha256": "e19f53da7db470a5da56343eaed8bb02feb24f150d9e509738bf89731ad85274",
       "observations": {
         "consecutive_contacts": 30,
@@ -16165,7 +16392,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 2376010,
+      "duration_ms": 2361410,
       "output_sha256": "867a2d846f0f961c7da217e67146631d0301e8266b9a21aa10e9f107f8573cba",
       "observations": {
         "timed_controls": 5,
@@ -16199,7 +16426,7 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 274180,
+      "duration_ms": 283639,
       "output_sha256": "eca4b2a62cce1bffe20ec02e403f798c7ac18c2ab09df30e9586e4cf5f1e86f9",
       "observations": {
         "gift_game_6": 8,
@@ -16256,7 +16483,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 17736,
+      "duration_ms": 18086,
       "output_sha256": "8c3370fc9ccfdfae304c1d46dc74471d60f49c3872beaa23e5c12b10e67f0bb0",
       "observations": {
         "paths": 998,
@@ -16925,7 +17152,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 7806,
+      "duration_ms": 7542,
       "output_sha256": "3136d30343869cdda9a2f88b7e363ca1cefae3c2e470e090915b043f7bfee45d",
       "observations": {
         "paths": 6644,
@@ -16948,7 +17175,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 273320,
+      "duration_ms": 250609,
       "output_sha256": "3768be3b5e555ee9b7100eae011d8058fd9ea52544e4dc097dc672b12f86af6c",
       "observations": {
         "roots": 512,
@@ -17527,7 +17754,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 70781,
+      "duration_ms": 60640,
       "output_sha256": "93a8adc50c0bcfe95573e291a177a7040c1a4f8a5da5108f76ef89aa6cc29ba7",
       "observations": {
         "roles_roots": 512,
@@ -17791,7 +18018,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 140,
+      "duration_ms": 142,
       "output_sha256": "47ec471ffd0ba8eed8bd3f1aa0f5e6c90beb71723ae7ac3a69fcb4c23a0c95b0",
       "observations": {
         "rng_switches": 1,
@@ -17811,7 +18038,7 @@
         "test_room_activity_paths.py"
       ],
       "state": "passed",
-      "duration_ms": 1665,
+      "duration_ms": 1590,
       "output_sha256": "f6cfeecc23b7ce879606130618a2ea27f00a6960efbb3241155f59087136d43a",
       "observations": {
         "scenes": 20,
@@ -18593,7 +18820,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 201653,
+      "duration_ms": 196106,
       "output_sha256": "9602f0742b8dc1acd6f6123f8ca154c8959529eea7712b3f30bb4bed24c5c6ba",
       "observations": {
         "phone_visits": 2,
@@ -18612,7 +18839,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 276025,
+      "duration_ms": 271447,
       "output_sha256": "b67e595da72bc4dba32660badfd944ce98a3f69d6bda15bdaab0656d0f203fea",
       "observations": {
         "phone_visits": 3,
@@ -18631,7 +18858,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 151423,
+      "duration_ms": 150172,
       "output_sha256": "8dfc4c62d8c593005737c7838c0e3a1e4432a798fee148a97fc80f02033b90ca",
       "observations": {
         "invitations": 3,
@@ -18653,7 +18880,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 367060,
+      "duration_ms": 354556,
       "output_sha256": "bc943ac97cb9e4bc7046b78f24557f8d4cadd68f8aad9a2da158ebb91b50f0df",
       "observations": {
         "letter_paths": 1048575,
@@ -18675,7 +18902,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 99820,
+      "duration_ms": 98086,
       "output_sha256": "71339f3f4189a618eec93ce27cbdb14ad19a20bb445a176510c43be56fec1e28",
       "observations": {
         "activities": 6,
@@ -18692,7 +18919,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 103472,
+      "duration_ms": 103820,
       "output_sha256": "10b71603e5858c73f2efc53d4fe0fb177dce533a9200a0b06efe297e87137e6f",
       "observations": {
         "declined": 2,
@@ -18709,7 +18936,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2173,
+      "duration_ms": 2043,
       "output_sha256": "87e8e666e032c509ee78ce12e0aa6e11151195820f8196fdca0d447fffdd6be8",
       "observations": {
         "paths": 50,
@@ -18763,7 +18990,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 563,
+      "duration_ms": 801,
       "output_sha256": "1ce90595a1c5798170b6f14e42a7329b435a9933b7a7da3f5a96a7928c4d8490",
       "observations": {
         "responses": 69,
@@ -18783,7 +19010,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1897,
+      "duration_ms": 1682,
       "output_sha256": "ec1b785972451191b089ca4a568d2dc01e2e00056c98cf3ba919b0c52c0104d5",
       "observations": {
         "categories": 18,
@@ -18851,7 +19078,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 437,
+      "duration_ms": 457,
       "output_sha256": "0d8f9b35514ed5af3fbabeee360ffa21df9c1ba1a1c40dc4a0d0e39cb2e402fa",
       "observations": {
         "lessons": 439,
@@ -18876,7 +19103,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 389,
+      "duration_ms": 502,
       "output_sha256": "64dbb4b5fbe21bbf3f60a1eb5575d771db57c3cacc5833c551460170f7048a5c",
       "observations": {
         "paths": 5,
@@ -18896,7 +19123,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 69867,
+      "duration_ms": 68786,
       "output_sha256": "74861b125b58133ee023503e2ba485a6d4b4880d29404ba3279462da2502bdd1",
       "observations": {
         "lessons": 1,
@@ -18920,7 +19147,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 53876,
+      "duration_ms": 53884,
       "output_sha256": "0fd57b6ce8738bb5f22518fb2ccb55b08944bc4ed88ae34ce45e469041f0c357",
       "observations": {
         "paths": 960,
@@ -18944,7 +19171,7 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 153928,
+      "duration_ms": 144035,
       "output_sha256": "94c558991ad3374ade3e06d5bd67d3bc844404563b0990a8e91fe528b792334d",
       "observations": {
         "site": 16,
@@ -18970,7 +19197,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 149276,
+      "duration_ms": 140870,
       "output_sha256": "b4cb5d06141746b8257a9a35039f326191ebc46f9dbc22d46e2ae838cd1fc53b",
       "observations": {
         "invitation_game_22": 6,
@@ -19027,7 +19254,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 375105,
+      "duration_ms": 354742,
       "output_sha256": "e91313fb02cd12ee0843876e69bd9b12a211aa1f866ca4b1c8359fd32ee4fa5a",
       "observations": {
         "lessons": 2,
@@ -19052,7 +19279,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 577,
+      "duration_ms": 551,
       "output_sha256": "5db222cb80fb606f17debfcb365b14bdf2ee6d3d2a6efb8ef6e0ea2769fce684",
       "observations": {
         "places": 14,
@@ -19077,7 +19304,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 375,
+      "duration_ms": 363,
       "output_sha256": "3c3dde83ffe154a0e10b077ed1915b8f6ea3e4d614e459d57c14191fa8654d6a",
       "observations": {
         "live_lessons": 6,
@@ -19103,7 +19330,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 12787,
+      "duration_ms": 12497,
       "output_sha256": "6c4eedaa2c173b5426f3ed15ea6e87e7fdc4842f8b27628aad670a40a8454861",
       "observations": {
         "outing_lesson_1": 8,
@@ -19296,7 +19523,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1198,
+      "duration_ms": 1167,
       "output_sha256": "b68ce4231fcf320fb7e9be090909b164ae3b3dd7b4772aa6731989302b86e680",
       "observations": {
         "guest_topics": 5,
@@ -19395,7 +19622,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1212,
+      "duration_ms": 1230,
       "output_sha256": "4ad68e28fd80ccb8b23657e11fca5a9bb2e87357e6013f732a2346fa6b18f331",
       "observations": {
         "lessons": 14,
@@ -19420,7 +19647,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1295220,
+      "duration_ms": 1333080,
       "output_sha256": "054464b55d09ac4be09601df031a26868b7d013e1cfef30742a98e195d23770d",
       "observations": {
         "places": 14,
@@ -19451,7 +19678,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 63506,
+      "duration_ms": 61189,
       "output_sha256": "b5d4d5d73ee5f6a28933209e8cc1abcdf4b429c3a27cacadd862aece3ac6c9f7",
       "observations": {
         "script_cases": 20,
@@ -19496,7 +19723,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 154870,
+      "duration_ms": 153186,
       "output_sha256": "d5676228f3b6d30e7d9daeb139eff6c0552ba325f5910b9d3e22c46fc43e4173",
       "observations": {
         "custom_questions": 1,
@@ -19530,7 +19757,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 974569,
+      "duration_ms": 1004750,
       "output_sha256": "11682ff71ac59430f5277e3cdfe6760be79295c078faa3dd4144cbf7f14d4abb",
       "observations": {
         "registrations": 4,
@@ -19599,7 +19826,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 377061,
+      "duration_ms": 365913,
       "output_sha256": "4b8ada52f1145b63547db9eea91c749227034b5f4d4d80789fd168e255e332fd",
       "observations": {
         "guest": 601,
@@ -19631,7 +19858,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 30747,
+      "duration_ms": 29854,
       "output_sha256": "f465b4caee3d265513bdecc825c7bcef19a5dbccf45b439a49a152ac50339e81",
       "observations": {
         "introduction": 1437,
@@ -19660,7 +19887,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 111076,
+      "duration_ms": 111055,
       "output_sha256": "433154418c8deb8a4613af6f6e18c5772b88e040ba17c2f728bb5345ea0d27cc",
       "observations": {
         "crossings": 2,
@@ -19681,7 +19908,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 208217,
+      "duration_ms": 221565,
       "output_sha256": "0f8b8b43b0fb8430e74cbb108ab37d44ff910fcb09469a80c0195ac112264327",
       "observations": {
         "contacts": 10,
@@ -19704,7 +19931,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 411600,
+      "duration_ms": 431772,
       "output_sha256": "879df3fda1a16afbda00388f23275c3591ae1f3b62f89bc87ea282187f6232e8",
       "observations": {
         "consecutive_contacts": 30,
@@ -19729,7 +19956,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 2597950,
+      "duration_ms": 2615010,
       "output_sha256": "514195d452075c12bf4404a56ce3374b5287a5cefbc9cef89b87515b0457929f",
       "observations": {
         "timed_controls": 6,
@@ -19763,7 +19990,7 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 257568,
+      "duration_ms": 270668,
       "output_sha256": "8ae9d25903a0378837f60ed496c61ff13919cdb082d3e32e8991f1e44afd8c88",
       "observations": {
         "gift_game_6": 8,
@@ -19820,7 +20047,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 13431,
+      "duration_ms": 14075,
       "output_sha256": "63010ae230f6ada0d23fae429ceea37a72dbd3d34d810d9cda06b472b3d0e9f4",
       "observations": {
         "paths": 732,
@@ -20528,7 +20755,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2548,
+      "duration_ms": 3719,
       "output_sha256": "ce82a8b2aa032043bb6f76904000c2fa45a79544d11d7a23aef028087fa33c71",
       "observations": {
         "paths": 2692,
@@ -20551,7 +20778,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 183,
+      "duration_ms": 247,
       "output_sha256": "6a40d7281fc826df059fb1fee9f948e35253f126f5389cf162c3ce826fdc0a66",
       "observations": {
         "trials": 32,
@@ -20573,7 +20800,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 342091,
+      "duration_ms": 309675,
       "output_sha256": "ab281573218166f9d019be84583c803615a6c4ff44b02faf9c8b286b12a9d179",
       "observations": {
         "roots": 547,
@@ -21184,7 +21411,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 104090,
+      "duration_ms": 87882,
       "output_sha256": "ab1623c4ae3072d6bc985aec328bfbfce60c0a31d383186fd6597994cc7c6ffc",
       "observations": {
         "roles_roots": 547,
@@ -21495,7 +21722,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 253,
+      "duration_ms": 248,
       "output_sha256": "e7a64f7d770f0aa41ce2d1c0dc4e8abd9c2d6d4dedec253ce2ad6a33f96e1b9e",
       "observations": {
         "rng_switches": 2,
@@ -21515,7 +21742,7 @@
         "test_room_activity_paths.py"
       ],
       "state": "passed",
-      "duration_ms": 1956,
+      "duration_ms": 2000,
       "output_sha256": "ccb4f2e08ee84f6aa84866f56b7f0b531578db07aa5e77024cda80e70790b647",
       "observations": {
         "scenes": 20,
@@ -22276,7 +22503,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 192125,
+      "duration_ms": 188237,
       "output_sha256": "1649a84d1f7a14e337bc7e1ff2d8b8514a65f9c7dc5259546ed02ebe3d0f330a",
       "observations": {
         "phone_visits": 2,
@@ -22295,7 +22522,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 260770,
+      "duration_ms": 255527,
       "output_sha256": "49f6f27f6b288ab53e23690dff6b679faf645e05041bc68826f0fe395b163316",
       "observations": {
         "phone_visits": 3,
@@ -22314,7 +22541,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 127680,
+      "duration_ms": 124289,
       "output_sha256": "d81adc7ab4c3b4ae7631b6342e2e075b14660c97a5a5d0ec750b153dde0fea10",
       "observations": {
         "invitations": 3,
@@ -22336,7 +22563,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 380585,
+      "duration_ms": 370462,
       "output_sha256": "828cecf3761dadb65ce0198e56cc773561a572c43acdbac4d1c4428f86e732eb",
       "observations": {
         "letter_paths": 1048575,
@@ -22358,7 +22585,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 103413,
+      "duration_ms": 98651,
       "output_sha256": "b34c13ef2eb39db992aa3706665d88b4a9a783e3158a1d3cdaf9c1374ac0114d",
       "observations": {
         "activities": 6,
@@ -22375,7 +22602,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 100866,
+      "duration_ms": 97138,
       "output_sha256": "e3585b93ab0bf9d4afd5d43f8f75e8e7146d697c425754720b7db30f1bc55bf2",
       "observations": {
         "declined": 2,
@@ -22392,7 +22619,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 136828,
+      "duration_ms": 124090,
       "output_sha256": "593982afd4a674a9c9bc919c7abfd5fec0b070a0d15ecb515621bf3ebc01dc88",
       "observations": {
         "paths": 63200,
@@ -22457,7 +22684,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 508,
+      "duration_ms": 449,
       "output_sha256": "150cc7c4eed6f9f2ed2263fa9dd26b91cdcd9c2745a011fd5bfdf68d30bda1cb",
       "observations": {
         "responses": 69,
@@ -22477,7 +22704,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2372,
+      "duration_ms": 2065,
       "output_sha256": "8db6d247bb0ceadaa20d423da9fb5eb01e4c84428bbe78722f980abe27a75f9c",
       "observations": {
         "categories": 18,
@@ -22540,7 +22767,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 401,
+      "duration_ms": 356,
       "output_sha256": "024752cfaf73b8c902e9c5f4911a89618c3618a6ec7517fee5020d3fbca43fe5",
       "observations": {
         "lessons": 439,
@@ -22565,7 +22792,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 379,
+      "duration_ms": 341,
       "output_sha256": "fb61008fd06b087d77cb321bcde4464ccb9fad41ad7eb7a11706337e1713b44f",
       "observations": {
         "paths": 5,
@@ -22585,7 +22812,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 66362,
+      "duration_ms": 61110,
       "output_sha256": "fc2aa42c1961e129ad06a61e036dc5ed2c3252e34027d1f9dff0e0b7a4229c26",
       "observations": {
         "lessons": 1,
@@ -22609,7 +22836,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 50898,
+      "duration_ms": 45627,
       "output_sha256": "80cc3627d4c1a0142622cba570896f49740ecaf57fa3e9442c4d1c0beac26a8c",
       "observations": {
         "paths": 288,
@@ -22633,7 +22860,7 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 200507,
+      "duration_ms": 194750,
       "output_sha256": "1b35a621cc4a9b5225c9380c3a6bc902e415a3e92870c765efa5e5e4b4b89a53",
       "observations": {
         "site": 11,
@@ -22659,7 +22886,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 134959,
+      "duration_ms": 132819,
       "output_sha256": "94b13827bb0b0390506106ede7d343b1b41a81127f3396ab4c40c46f6013a0a3",
       "observations": {
         "invitation_game_22": 6,
@@ -22716,7 +22943,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 368207,
+      "duration_ms": 366699,
       "output_sha256": "f0d2d1152370540064678d3a3f4a4e11f193035771298639b25a91f27278e88c",
       "observations": {
         "lessons": 2,
@@ -22741,7 +22968,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 737,
+      "duration_ms": 531,
       "output_sha256": "64dfb09fdad0cacbc786ec7222302de47b4d2cd10e9d39305046bfcc8dea0f03",
       "observations": {
         "places": 14,
@@ -22766,7 +22993,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 410,
+      "duration_ms": 346,
       "output_sha256": "535626c37f81d7c7ffa1ca626d8e5e40536469f9c8f9bf23decb9519fcd99017",
       "observations": {
         "live_lessons": 8,
@@ -22792,7 +23019,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 14294,
+      "duration_ms": 13673,
       "output_sha256": "26c254329c0c08dbce77b533ec9072dc4a89897d7516e9adc097ac67e62a8862",
       "observations": {
         "outing_lesson_112": 4,
@@ -22987,7 +23214,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1297,
+      "duration_ms": 1230,
       "output_sha256": "0acd1abc006f05c49835844923ed855b2169c27f95d3d1a654e52e192aeb7da3",
       "observations": {
         "guest_topics": 5,
@@ -23086,7 +23313,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1261,
+      "duration_ms": 1286,
       "output_sha256": "9e2d038b5c00c7f17bfe8bd196761a859b7f266aeb2350d5a324557518baed7e",
       "observations": {
         "lessons": 14,
@@ -23111,7 +23338,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1227040,
+      "duration_ms": 1264770,
       "output_sha256": "5d349c800f53d2bac5dd0dcddac251308495390f23cbf7a2cdff07c727ca614b",
       "observations": {
         "places": 14,
@@ -23142,7 +23369,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 55451,
+      "duration_ms": 53368,
       "output_sha256": "ec6cba63ca3079ab6a4abcdce90aaa7254484db88fc046d94511bb74e50e87d5",
       "observations": {
         "script_cases": 20,
@@ -23187,7 +23414,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 146138,
+      "duration_ms": 146679,
       "output_sha256": "9c5b8a8c965850c5cee5f9671e27846b922451bdb293bebf67de42272bf4fd48",
       "observations": {
         "custom_questions": 1,
@@ -23221,7 +23448,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 998287,
+      "duration_ms": 1028020,
       "output_sha256": "69b61dc33bd6247a50d7b0dc5b4f4c46ee6b64cbb9263973ecd5aaa112adbd9e",
       "observations": {
         "registrations": 4,
@@ -23290,7 +23517,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 346963,
+      "duration_ms": 350976,
       "output_sha256": "75b57a49337e63c60ebda021e781df57a5107674d8a5496f1849689b73adbd67",
       "observations": {
         "guest": 601,
@@ -23322,7 +23549,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 26970,
+      "duration_ms": 27370,
       "output_sha256": "36a49c69c9c698e34987f99231b637b32dd252f0c41964b068b7c11cb8bda65f",
       "observations": {
         "introduction": 1384,
@@ -23351,7 +23578,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 112216,
+      "duration_ms": 118551,
       "output_sha256": "3e06dbc2d89f500f935e6cb758ee0c5007a2c8f668c3b3c5c401d60fc182c352",
       "observations": {
         "crossings": 2,
@@ -23372,7 +23599,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 150728,
+      "duration_ms": 153144,
       "output_sha256": "52f226737edba6bfc42444e4dd742542a1c100a9ca9851d354df931f71f3b623",
       "observations": {
         "contacts": 10,
@@ -23395,7 +23622,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 503983,
+      "duration_ms": 525831,
       "output_sha256": "0d640692057a7dedd83d41dc764a666ff5a8a0c5f9914742a3ad93cc5db50c1c",
       "observations": {
         "consecutive_contacts": 30,
@@ -23420,7 +23647,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 2575800,
+      "duration_ms": 2587300,
       "output_sha256": "15cf00e9e559b9a17a8ff4b2ba1946c3dd4b25e3c25f29bb0e2046f3a52bfa50",
       "observations": {
         "timed_controls": 8,
@@ -23454,7 +23681,7 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 273380,
+      "duration_ms": 272508,
       "output_sha256": "6dcea7018e4e5f301c1bd9c6b584926f5a090a51596df6a48124ddc14ac08d16",
       "observations": {
         "gift_game_6": 8,
@@ -23511,7 +23738,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 13104,
+      "duration_ms": 12322,
       "output_sha256": "5e9f5b361c290547127cffb422b4f0e897bf971085bf50fc01772980a333543e",
       "observations": {
         "paths": 660,
@@ -24109,7 +24336,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3048,
+      "duration_ms": 2568,
       "output_sha256": "2353cf08fbc3deec4ebfc4ae18877450d97551c1be1983d60d538df0290aeb1e",
       "observations": {
         "paths": 2948,
@@ -24132,7 +24359,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 395781,
+      "duration_ms": 414933,
       "output_sha256": "d2334a595af720b7e2b7f4f7ff78f0619909c86e01d31fd97419cdf472838511",
       "observations": {
         "paths": 301058,
@@ -24152,7 +24379,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 410389,
+      "duration_ms": 421980,
       "output_sha256": "17dba5ca3b2c0ab9b89babde15cdc3f2e05bde69ee8c07b380225e3c6650c6d4",
       "observations": {
         "paths": 301058,
@@ -24165,7 +24392,7 @@
       "cmake_line": 607
     }
   },
-  "duration_ms": 3971000,
+  "duration_ms": 4038000,
   "script_coverage": {
     "Toro": {
       "procedures": "00000001b0000000081f2c054051f2c0740700000001300000002000000004000000001800000002400000001700000002200000000f06004147604001d42304084a48704002d47004001244f0c001a44f06086049404001242304001242304001a42304001244f04001242e05001d42304001245a0f086b48900000003400000001300000001000000000d00000002d00000001600000002400000002e00000040500000041900000002e00000004500000004a00000003a7f3c1f41f7f3c1741702001341300000002408001741700000001d00000005e00000001100000044e00000001100000005c00000001200000004400000001b00000000d00000001901000840800000001a00000001b4c0c264294c0c1e42101000940901000a40a0100104100000000060000000a700000000518002242200000001300000000500000001200000002c00000007d02200340302200940901000a41d01001e41e01002142100000001b0000000140000000150000000130000000380000000060000000120000000120000000060000000060000004140000000071a001541510004948c2f000f41202200640f0200224220300144140200124120000000125f3c0840812201041000000040c122009410452c184185d2c10410592c104100000000085d2c08408592c084080000000074d2c07407592c074074c0c0b40b400c0f40f4c1c2a42a440c0f40f462c0f40f010008408000000006000000006442c3243b01001441400000002d000c1142000000042a00000043c00000042101002d4340000004184d1c1a4214d2c244250100334330000000460000000520100104220000000070000000054b2c13416502c0e40e1a2010413072c0a40a4f2c15415552c1e41e412c09409512c0c40c512c2642602200b40c00000000500000002000000000402005a45d02000d40d02001141100000001502006146100000002d00000003e00000003800000001800000000603001441401001241203001b41e02004e46003003143103001c41c02002942c02001041002001f42201003643900000001d01001b41e00000001800000002100000001a00000002200000002200000001000000002400000018b00000002a00000009602000540500000007500000004c0000000310f2c504504f3c124120f000b40d463c134134f3c1a41a0f08114110f3c2b42b0108064060c0006406453c064060600074070400064060400064060400074070400064060f2c04404062c06406022c0c40c062c064060f2c084080f2c0840802081e41e02000640602000c40c02000c40c0f003443404002d42d01001041001000d40d01000c40c01000740701000740701000740700000002700000002f0f2c9a49b0f2c364360400304300600564560f3c204290600144140f2c4b44b0f2c1c41c0f2c2f43a0f2c2b4320f2c11411072c3b43b062c3543f062c23423062c2f439062c5a462022c74477060c3d440062c24424062c1c41c062c2c434062c2b432062c114110e2c234230e2c2c42c0e2c2b4320e2c4a45c0e2c114110e2c4544e062c2b42b062c2c434062c23423062c284320e2c324320e3c864930e2c1e41e0e2c284320e2c4544e062c1e41e062c2b432062c1e41e062c2b432042c25425042c29434062c24424062c42454062c2d42d062c2c434072c1d41d072c284320f2c4d454062c38438062c29446062c2f42f062c63471020c4544e000c66469020c96499022c4744a020c5f46200000001b0f3c224220f2c264290f3c254250f2c714730f2c434430f2c1941a0f3c3c4540f3c5347b0f3c3843b0f2d635680f3c694690f3c7c4800e2c334360e3c3643c0f3c804810f2c104100f3c114110f2c1b41e02002b42d4f3c154154f3c3f4464f3c7f4834f3c7f4a14f3c5445a4f3c3b43e4f3c5845802002f43501001141100000002f0f3c3e43e0f08444560f08134390f083a4444f3c474474f3c444450f00224220100374370d00234230d00494490d000841e0f00954984e3c244244f3c7c4834e2c324324e2c204234f3c364374f3c564564f2c084084e3c4e4514f2c214214e3c264264e3c1a41a400c114114c2c07407442c1b41b400c11411000c1e41e400c1e41e400c1a41a400c07407410c38438400c1c41c400c1c41c400c1b41b000c17417400c19419400c1f41f080811411452c0c40c00000042100000002200000002200000002d00000002200000002500000002100000002200000000700000001d00000001700000001700000001000000001100000001d00000003000000009700000000a00000001a00000006e00000001d00000001e00000001201001341300000000b01000640601000940901005745f01002b42b01001e43001002642601002342801002842d0100234230f2c08408052c0840800000001600000002700000003c0000000620100224360f2c994990f2c1d41d0f2c0a40a0e2c0c40c01001641601002442401001e42101002a42d01002542501000b40b01002442701000840801004144501000740701001341301000c40c01000940900000001201002942901002f42f01000640601001041501000c40c01000640601000840801000640601000a40a01000b40b01001541501000640601000d40d01000740701000e40e01000740701000e40e01000740701000640601001e41e01001741701001441701001141101000840801000640601000c40c01001141101000640601000740701000b40f01000740701001141101001941901000d40d00000000700000001201000840801000640601000640601000f40f01001041001000d40d01000d40d01000640601000640600000040601001041507002342301000a40a01000340301000a40a01000a40a01000a40a01000640601002242201000640601000640601000640601000d40d01000740701000640601000b40b01000640601000d40d01001741701000e40e01000740701000e40e01001d41d01000c40c01000740701001041001000640601001141101000640601000740701000640601000640601000640601001b41b01000640601001d41d01002142101003343301001c41c01002542501002542801001541501001441401002a42a0100bc4bc01004a45701004344701005645701005b47501003c44201000f4150100b84e901007248401002e42e01003344901003b44401008448f01003644001007d49c01003444e01001f41f01006946c01000b40b0100a14a701009e49e01008e49e01001641601004645d00000041401001141400000041400000041401001141401001141401001141400000041401001141401001741a01001341301018c58c01006946901008448400000043801002845201006c47001003343301003043001006b46b01006846801009049901003644701011e53801002843201005945901001541501003c43c01003d43d0100254250100684680100d64e401004444401004548301006b49901003445001002342901001a41a01002842b01003143501006246a01002442901001e45901000940901003c43c00000003001002a43201005245201002042001007a49b01003b43b06203e43e06201141106204244204205045006200b40b06208148106200c40c02201141106200640606207647604200c40c04201c41c04601d42006603e44406604544b04602042302000740702200740702200640602000a40a02001141102000840803000840802000a40a02000840802000840802000940902000740702000740702000e40e02000740702000940902000840802000840802000d40d02000740702000840802001341402000640602001641602001841802201141102000a40a02207047002200e41102200740702200b40b00000000d00000001002203643902207547503002042002004744a02005e46402002942902000e40e0200ea4f302001941c02002442402005f46802001f42502003b44102008449402202742702001541502000640602000640602200b40b0200054050200ac4be02202c42c1b200a40a00000006d00000001400000001b00000000a00000000a00000002800000000b00000000e00000000b00000000b0000000a400000000b00000000e0000000104c0c0e40e400c77c77400c94c94400c57c57440c84c84440c44c44400c48c48400ce1ce1440ccacca440d10d10480cbacba480c4bc4b400c56c56440c69c69400c4cc4c400c45c45480c5bc5b400c5fc5f400c72c72400c71c71400c6cc6c400c37c37400c35c35400c59c59400c56c56480c71c71400c4dc4d400c7cc7c400c65c65400c48c48400c71c71400c71c71400c86c86400c50c50400c69c69400c87c87400c4fc4f400c54c54400c5dc5d400c4ac4a400c5cc5c400c54c54400c83c83400c4fc4f400c55c55400c5bc5b400c40c40400c51c51400c5fc5f400c86c86400c5fc5f400c73c73400c98c98400c4bc4b400c5ac5a400c8ac8a400c56c56400c52c52400c57c57400c41c41400c5cc5c400c5cc5c400c58c58400c67c67400c4dc4d400c52c52400c48c48400c44c44400c41c41400c64c64400c5ec5e400c8ac8a400c8fc8f400c69c69400c53c53400c6ec6e400c44c44400c7ec7e400c6bc6b400c69c69400c6ec6e400c63c63440c86c86400c8dc8d400c47c8a400c96c96440c9cc9c440cc0cc0400cc3cc3440cb0cb0400c94c94400d1ad1a400c50c50400c4ac4a400c5ac5a440c64c64400c54c54400c40c40400c5dc5d400c3dc3d400c5ac5a400c4ac4a400c3ac3a440c6fc6f400c5bc5b400c62c62440c47c47400c5ac5a400c4ec4e400c5fc5f400c2fc2f400c34c34400c35c35400c43c43400c22c22400c35c35400c4ac4a400c5cc5c400c68c68400c33c36400c35c35440c7ac7a400c33c33400c5ac5a400c4cc4c400c32c32400c51c51400c54c54400c65c65400c39c39440c60c60440c73c73400c40c40400c2dc2d400c47c47400c58c58400c34c34400c50c50400c52c52400c2fc2f400c54c54400c5cc5c400c57c57400c32c35440c59c59440c82c82400c3ec3e400c58c58400c4ac4a400c41c41400c40c40400c3ec3e400c64c64440c65c65440c3bc3b400c27c27400c4ac4a400c56c56400c36c36440c74c74400c67c67400c8bc8b400c45c45400c4cc4c400c69c69400c59c59400c22c22400c5bc5b400c4cc4c400c46c46400c46c46440c56c56400c5bc5b400c41c41400c3dc3d400c3fc3f400c64c64400c44c44400c58c58400c69c69400c4fc4f400c5bc5b400c32c32400c50c50400c4ec4e400c40c40400c57c57400c5dc5d400c45c45400c54c54400c39c39400c4fc4f440c7fc7f400c65c65400c5ec5e400c48c48400c4ac4a400c67c67400c30c30400c40c40400c57c57400c33c33400c38c38400c3cc3c400c5dc5d400c67c67400c3bc3b400c34c34400c35c35400c50c50040c58c58040c5fc5f400c50c50400c34c34400c2ec2e400c59c59400c42c42400c44c44400c41c41400c2fc2f400c4bc4b400c67c67400c52c52400c4cc4c400c30c30400c3bc3b400c5ac5a400c42c42400c51c51400c57c57400c2cc2c400c3ac3a400c34c34400c3ac3a400c65c65400c4bc4b400c32c32480c62c62400c49c49440c92c92400c49c49400c4ec4e400c2bc2b400c5ec5e400c5ec5e400c2ec2e440c5fc5f400c40c40400c42c42400c55c55400c3ec3e440c4cc4c400c42c42400c4ec4e400c50c50400c52c52400c56c56400c44c44400c41c41400c4fc4f400c45c45400c39c39400c3ec3e400c3bc3b400c48c48400c67c67400c37c37480c68c68400c27c27400c46c46400c35c35400c41c41400c55c55400c59c59400c2ec2e400c2fc2f400c39c39400c3ac3a400c44c44400c70c70400c54c54400c3bc3b400c33c33400c39c39480c6fc6f400c26c26400c54c54400c4ac4a400c40c40400c35c35400c4ac4a400c4ac4a400c3ec3e400c3ac3a400c4cc4c400c53c53400c5dc5d400c4fc4f400c4ec4e400c60c60400c46c46400c3ec3e400c4ac4a400c3ec3e480c88c88400c3ac3a400c3ec3e440c71c71400c4dc4d400c59c59400c5ac5a400c53c53400c53c53400c4dc4d400c6dc6d400c43c43400c4ec4e400c42c42400c51c51400c76c76400c6ec6e400c3ec3e400c49c49400c73c73400c45c45400c46c46400c36c36400c2bc2b400c4dc4d400c40c40400c59c59400c5dc5d400c64c64400c4fc4f400c3cc3c400c60c60400c5ec5e400c53c53400c4bc4b400c52c52400c61c61400c4cc4c400c28c28400c58c58400c4fc4f400c4dc4d400c5ac5a400c61c61400c5cc5c400c4dc4d400c50c50400c5ec5e400c61c61400c46c46400c3cc3c400c38c38400c50c50400c5ac5a400c74c74400c38c38400c2bc2b400c28c28400c2ec2e400c3bc3b440c5cc5c400c4ec4e400c6cc6c400c67c67400c55c55400c36c36400c37c37400c32c32400c37c37400c35c35400c25c25400c1ec1e400c4dc4d400c56c56400c4dc4d400c69c69400c26c26400c2fc2f400c30c30400c40c40400c3cc3c400c35c35400c33c33400c3bc3b400c33c33400c33c33400c46c46400c42c42400c4fc4f400c26c26400c20c20400c2fc2f400c4dc4d400c5ac5a400c4bc4b400c40c40400c25c25400c33c33400c2ac2a400c28c28400c43c43400c44c44400c5bc5b400c2ac2a400c2ac2a400c42c42400c66c66400c48c48400c28c28400c46c46400c3ac3a400c69c69400c4ac4a400c67c67400c75c75400c60c60400c48c48400c1fc1f400c3fc3f400c4bc4b400c46c46400c3ec3e400c40c40400c30c30400c2bc2b400c37c37400c4dc4d400c30c30400c20c20400c41c41400c36c36440c5bc5b400c41c41400c5fc5f400c32c32400c4cc4c400c2fc2f400c4ec4e400c42c42400c3cc3c400c33c33400c42c42400c39c39400c26c26400c3ac3a400c34c34400c62c62400c3cc3c400c45c45400c58c58400c4cc4c440c53c53440c5bc5b400c33c33400c46c46400c70c70400c36c36400c40c40400c35c35400c59c59400c2dc2d400c4ec4e400c58c58400c2ac2a400c5fc5f400c68c68400c55c55400c66c66400c3ec3e400c41c41440c4fc4f400c3fc3f400c36c36400c39c39400c2ac2a400c4cc4c400c30c30400c21c21400c4ac4a440c67c67400c46c46400c37c37400c48c48400c3ac3a400c50c50400c47c47400c4dc4d400c5fc5f400c4ec4e400c70c70400c4fc4f400c47c47400c2bc2b400c2cc2c400c3ec3e400c2bc2b400c49c49400c54c54400c50c50400c53c53400c2fc2f440c6ac6a400c4cc4c400c50c50400c47c47400c3cc3c440c61c61400c44c44440c6fc6f400c66c66400c50c50400c33c33400c3cc3c400c46c46400c4cc4c400c2dc2d400c27c27400c31c31400c43c43400c63c63400c2ac2a400c33c33400c43c43400c44c44400c88c88400c23c23400c38c38400c4dc4d400c42c42400c5dc5d400c54c54400c3fc3f400c2ec2e400c62c62400c56c56440c86c86440c6cc6c400c5bc5b400c48c48400c58c58400c48c48400c4cc4c400c32c32400c2ec2e400c3ac3a400c3ac3a400c35c35440c63c63400c4dc4d440c6bc6b400c53c53400c56c56400c35c35400c28c28400c35c35400c2fc2f400c48c48400c4bc4b440c58c58400c4ac4a400c4ec4e400c56c56400c5dc5d400c72c72400c3ec3e400c45c45400c37c37400c40c40400c57c57400c32c32400c22c22400c43c43400c32c32400c42c42400c39c39400c52c52400c65c65400c35c35400c51c51400c54c54400c56c56400c30c30400c4fc4f400c37c37400c2ec2e400c5dc5d400c69c69400c36c36400c5ec5e400c43c43440c5bc5b400c44c44400c47c47400c43c43400c33c33400c4dc4d400c4bc4b400c3ec3e400c46c46400c4bc4b400c2ec2e400c44c44400c38c38400c36c36400c51c51400c24c24400c52c52400c42c42400c45c45400c29c29400c2cc2c400c3cc3c400c4dc4d400c43c43400c26c26400c12412400c34c34400c47c47400c59c59400c53c53400c57c57400c54c54400c60c60400c32c32400c33c33400c41c41400c27c27400c50c50400c33c33400c56c56400c30c30400c1fc1f400c4fc4f400c34c34400c51c51400c5ec5e400c42c42440c3fc3f440c59c59440c55c55400c22c22440c64c64400c5bc5b400c4fc4f400c42c42400c37c37400c41c41400c4bc4b400c41c41400c49c49400c55c55400c39c39440c83c83400c3dc3d400c57c57400c2ac2a400c48c48440c4fc4f440c5cc5c400c3fc3f400c4ec4e400c42c42400c48c48440c81c81400c47c47400c4fc4f400c59c59400c55c55400c59c59400c7bc7b400c55c55400c4cc4c400c6ac6a400c6cc6c400c45c45440c77c77440c7fc7f400c69c69400c53c53400c4fc4f400c62c62440c6cc6c400c52c52400c6cc6c400c6ac6a400c4fc4f400c50c50440c62c62400c5ec5e400c2ec2e400c4ec4e400c46c46400c38c38400c3dc3d440c67c67400c1bc1b400c51c51400c47c47400c35c35400c31c31400c43c43400c4cc4c440c4ac4a400c3ec3e400c3fc3f400c4ac4a400c67c67400c45c45400c44c44400c45c45400c33c33400c56c56400c3dc3d400c41c41400c59c59440c8fc8f400c41c41400c3ac3a400c1bc1b400c5cc5c400c33c33400c24c24400c23c23400c4bc4b400c54c54400c22c22400c3ec3e400c32c32400c44c44400c35c35400c4cc4c400c51c51400c58c58400c3bc3b400c4cc4c400c60c60400c3fc3f400c34c34400c51c51400c33c33400c3ac3a400c5bc5b400c37c37400c45c45040c3bc3b400c3ac3a400c3fc3f400c3ac3a400c38c38400c46c46000c4fc4f400c32c32400c2cc2c400c44c44400c42c42400c62c62400c2bc2b400c33c33400c37c37400c3dc3d400c41c41400c47c47400c38c38400c40c40400c21c21400c51c51400c59c59400c48c48400c3bc3b400c2bc2b400c2bc2b400c43c43400c41c41400c2dc2d400c43c43400c2ac2a400c29c29400c3bc3b400c33c33400c47c47440c6dc6d400c3dc3d400c45c45400c4dc4d400c44c44400c3fc3f400c36c36400c35c35400c3ec3e400c3fc3f400c25c25400c30c30440c77c77400c47c47400c53c53400c59c59400c58c58400c40c40400c44c44400c33c33440c85c85400c37c37400c2bc2b400c2dc2d400c32c32400c41c41400c5ec5e400c4fc4f400c35c35400c6fc6f400c31c31400c2ac2a400c34c34400c54c54400c3ec3e410c2cc2c400c49c49400c48c48400c62c62400c4cc4c400c2ec2e400c59c59400c52c52400c5bc5b400c3bc3b400c3bc3b400c45c45400c54c54400c40c40400c49c49400c3ec3e440c58c58440c74c74400c5bc5b400c40c40400c41c41400c48c48440c65c65400c48c48400c47c47400c39c39400c4ec4e400c50c50400c65c65400c36c36400c43c43440c70c70400c32c32400c45c45400c57c57400c49c49400c48c48400c4bc4b400c28c28400c2ec2e400c54c54400c33c33400c4fc4f400c4dc4d400c34c34400c42c42400c32c32400c37c37400c3bc3b400c41c41400c79c79400c36c36400c40c40400c3ac3a400c36c36400c29c29400c2dc2d400c42c42400c29c29400c38c38400c37c37400c42c42400c2ec2e400c21c21400c38c38400c60c60400c38c38440c74c74400c3dc3d440c85c85400c30c30400c43c43400c47c47400c35c35400c3dc3d440c56c56400c4bc4b400c3cc3c440c68c68400c1cc1c400c41c41400c4cc4c400c57c57400c62c62400c26c26400c3dc3d400c4fc4f400c4bc4b400c5fc5f400c47c47400c57c57400c4cc4c400c38c38400c29c29400c32c32400c32c32400c32c32400c65c65400c33c33400c40c40400c40c40400c1cc1c400c5cc5c400c37c37400c51c51400c2ac2a400c2ac2a400c39c39400c44c44400c3ec3e400c3dc3d4c0c60c60400c58c58400c51c51400c4bc4b400c51c51400c4cc4c400c4cc4c400c3bc3b400c41c41400c5ac5a400c5bc5b400c6cc6c400c6dc6d400c66c66400c4dc4d400c65c65400c5cc5c400c70c70400c62c62400c4fc4f400c5ec5e400c69c69400c7ac7a400c47c47400c81c81400c78c78400c67c67400c3dc3d400c5ec5e440c7ec7e400c59c59400c5ac5a400c66c66400c77c77400c56c56400c4cc4c400c59c59400c59c59400c6cc6c400c55c55400c6ec6e400c57c57400c6ec6e440c87c87400c72c72400c50c50400c55c55400c4ec4e400c46c46400c51c51400c48c48400c32c32400c28c28400c49c49400c57c57400c63c63400c65c65400c7dc7d400c3ec3e400c5bc5b400c52c52400c5ac5a400c5bc5b400c4bc4b400c5ec5e400c3ac3a400c35c35400c88c88400c40c40400c63c63400c3dc3d400c6bc6b400c44c44400c2fc2f400c2ec2e400c2ec2e400c2ec2e400c2cc2c400c1fc1f400c45c45400c2ec2e400c33c33400c5ac5a400c4ac4a400c4dc4d400c51c51400c2dc2d400c34c34400c38c38400c59c59400c49c49440c55c55082014414082070471086050450480c10410480c59c59400c2ac2a400c37c37400c4cc4c400c2cc2c400c3ac3a400c24c24480c3cc3c400c62c62400c3ec3e4c1c13413001c38c38400c56c56400c56c56400c3cc3c400c2ec2e400c57c57400c46c46400c52c52440c78c78400c5cc5c400c44c44400c5fc5f400c65c65440c4dc4d400c81c81480c85c85480c47c47440c56c56400c5cc5c400c4cc4c400c55c55480c41c41400c2fc2f480c3cc3c400c22c22400c50c50441c5bc5b01004744d01004044601004544b01004644c01005647c01004c44f01003043301002f43201005045b01003543801002942c01002a42d01002942c01002f43201003043301002a42d01002a42d01003443701003a43d01002f43201002b42e01003643901002f43201003843b01002f43201003143401003343601003c43f01002442701002c42f01003543801002942c01003f44201002f43201003a43d01003c43f01003f44201003d44001003643901003e44101003c43f01003543801003643901003a43d01003943c01003743a01003543801002642908000540508000f40f08000f40f08000f40f08001041008001041008000f40f08001941908000f40f08000f40f08000f40f08000f40f08001341308000f40f08001941908000f40f08001941908000f40f08000f40f08001a41a08002542508000f40f08001041008000f40f08000f40f08000f40f08000f40f08001541508001941908001841808000f40f08000f40f08000f40f08001341308001a41a08000f40f08000f40f08001041008001e41e08000f40f08000540508000540508000540508000540508000f40f08000f40f08000f40f08000f40f08000f40f08000f40f08000f40f08000f40f08001041008001041008000f40f08001a41a08000f40f08001041008000f40f08001641608001041008000f40f08000f40f08000f40f08000f40f08000f40f08001741721009149d10006947d1000ab4b510005e46410003944a1001385644d1c0440401001742401000c40c02001d4216f3c5345308002142108000740708000740708000740708000740708000f40f08000740708001d41d08000440408000440408000440408001a41a08000e40e00200a40a00604a44a00602842800603443400602042000602442400601641600603e43e00604f45800603c43c00603043000603743700602742700603043000602e42e00603d43d00602a42a00602e42e00604f44f00602b42b00604644600603143b00603b43b00603043000602643100601141100604a44a00603a43a00201641600602142100603243200603843800601f41f00606446400602d42d00602542500602542500602342300603d43d00603943900603643600602142100603443400605c45c00601f41f00602e42e00603f43f00602e42e00604444400603043000603243200605945900605745700604e44e00602b42b00601c44300602f42f00603843800602f42f00603643600603143100603f43f00601f41f00605145100603543500602542500602442400602f42f00603143100602942900602d42d00603043000602742700201041000604344300603143100604244200605c46c00604a46f00602d42d00602242200602942900602142100602242200603843800601041000602d42d0060204200060424420060564560060ac4d100604f46300603c43c00603a45600603b43b00603d43d00604f44f00604544500605145100605145104604b44b04605945904607647e04604b45104602e43104603843805605d45d04604344304606b46b04604044004606846804604944904605745704607947900601c46600604444400605245200601846c00607447700603143100a06b47400e09249500606346300606446400602342300607047000a05945f00604744700605345300607047000a08f49b00a08348600607547500605645600a04f45500000003700000001008000940908003a4420800414410800d74fd10001841810002442418000940918000340321001141101000b40b08001141100000002708000c40c18000f40f18005845821001241221001c41f08001041010000d40d10003f44210002e43110001b41b10001b41b08000b40b00000006818004c46200000001f01000b41a01001742a00000000f01001b41e08001041302001b41e00000001d00000002900000002500000002500000001000000001100000001900000002500000002c00000002c00000009101001441801000d40d01000640600000001301000d40d00000000600000000500000000301000640601000c40c01000640601000640601000640600000001800000000600000040b00000040700000000700000000600000001800000000a00000000600000001600000001a00000000b00000000700000000700000000b00000001e00000000600000000600000000600000001600000001c00000001100000001700000000b00000000b00000000f00000000700000000601001141101001141101001041000000001500000000700000001a00000000700000000b00000004400000003200000000f01001241201001241201001641600000045c00000042100000004200000001a00000011800000001400000008d00000005300000003200000000500000005100000001200000002300000005a0100694690100864a300000002200000003e00000003400000002400000001f00000005200000001101000940900000041701000740701000740700000000800000001a00000002300000003000000006700000001b00000003900000001700000002600000002a00000001d00000000f00000006100000044100000000b00000041f01004c48d00000042100000002a00000040c00000053600000001400000000600000001b00000001900000003e0000000340000001710100024020100624b00000000af00000000d00000000b00000001a00000040300000005700000001f08003743a1a00094101a002648e00000002512203744212201042700000002f01002543d10000c40c00000001a0000004d20000000140100404d300000000c000000054000000007",
@@ -50489,7 +50716,7 @@
       "roster_paths": "0000000030030000000000000000000000000000000000000000000030000000000000000000000030000000000000000000000000000000000000000001ff1ff0000000000000000000000000000000000000000000000000000030030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000030000000000001ff0030001ff0030001ff0031ff0001ff0030030000000000000000000000000000000000001ff0030000000000000000000030000000030030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000030030000030030000030000000030000000000000000030030030030030030030000000000000000000000000000000000000000030030000000030000030030030030030030030030030030000000030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030000030000000000000030030030030030030030030030030030030030030030030030030000030030030030030030030000000000030030030030030030000000000000000000030030030030030030030030030030030030030031ff0030030030030030030030030030000031ff0030030030030031ff0030030030030030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030031fc0030030030030031fc1fc1fc1fc1fc0030030030031fc0030031fc0030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000030030030030030031ff1fc0030030031ff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001ff0000001ff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
     }
   },
-  "junit_sha256": "4532697b9079b92f925af3616e8538508d2d98c6bf1b46d9462d30422d9bbcad",
-  "log_sha256": "5436390101b907b0b3bdcc018dbfee2c09e64d9a91b8224345e5ceddd103f775",
-  "record_sha256": "80ec8cd1e15575b1bc06a79aabaf7bbc7e1af054bd04560388f0fa27c8d54ef6"
+  "junit_sha256": "687f0a078210248bd2b5e4056b0acb1e678ba6b31cb8e6f83f63b9ab03ce185f",
+  "log_sha256": "1addc1fb336b850775a1f35a49ef22e645a1ed4d88feadf00b2aa1fd6486fc14",
+  "record_sha256": "f14b6140b601183bf9d060f0a66606016781182c5c5b6733cc0524f978b558c7"
 }
