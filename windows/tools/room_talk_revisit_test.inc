@@ -117,6 +117,66 @@ void InuThird(const gameplay::RoomTalkState& learned,const gameplay::ColdRoomAct
     }
 }
 
+// The remaining three empty-lookup exits test two different things.
+// First drain the stock group using real, repeat-marked dictionary draws.
+// Then use the ordinary F6 selector, with and without the contact reset.
+// These controlled inputs are never merged into the normal sweep.
+void StockLookups(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                  const recovered::PackageView& font,unsigned species) {
+    struct Filter { unsigned owner,rank,entry,primary,extra,count,site; };
+    constexpr Filter filters[]{
+        {0,914,0x254d0,0x529b,0,30,0x254f2},
+        {0,938,0x22f6e,0x4fc2,0x4fc8,17,0x22f87},
+        {1,186,0x41a4a,0x8bbf,0x8bc5,3,0x41a63}
+    };
+    for(const auto& [owner,rank,entry,primary,extra,count,site]:filters) {
+        if(species!=owner) continue;
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+        auto& words=state->talk.vocabulary();
+        words.BeginConversation();
+        std::set<unsigned> stock,used;
+        for(unsigned row=0;row<words.row_count();++row) if(words.MatchesPredicate(row,primary)) {
+            Check(row && row<=162 && (words.FieldInt(row,0)&0x10),"Expected protected starting word");
+            stock.insert(row);
+        }
+        Check(stock.size()==count,"Wrong number of starting words");
+        while(used.size()<stock.size()) {
+            const unsigned options=words.Candidates(primary,extra,true);
+            Check(options && options<=stock.size()-used.size(),"Bad stock selection");
+            const auto next=unsigned(words.FinishLookup(0));
+            Check(stock.count(next) && used.insert(next).second && (words.FieldInt(next,11)&2),
+                  "Missing stock word, repeated draw or lost mark");
+        }
+        Check(used==stock && !words.Candidates(primary,extra,true) && words.FinishLookup(0)==-1,
+              "The lookup did not exhaust its starting words");
+        for(unsigned reset:{0u,1u}) {
+            if(reset) words.BeginConversation();
+            Check(words.CountMatches(primary)==reset*count,"Wrong contact mark reset");
+            const auto& roster=state->talk.fallback_list();
+            auto order=roster;
+            Check(order.Consume(rank)==entry,"Wrong stock question");
+            roster_sweep::Counts calls;
+            ObservedProgram route;
+            calls.dispatch.enabled=true;
+            calls.after_decline=&route;
+            roster_sweep::Plan plan{entry};
+            roster_sweep::Trial(font,owner,rank,state->talk,state->body,roster,plan,{},calls);
+            const auto& d=calls.dispatch;
+            const auto& seen=calls.direct?calls.commands_seen.sites:route.sites;
+            Check(calls.trials==1 && !calls.errors && calls.direct==reset && calls.retried==1-reset &&
+                  d.accepted==1 && !d.last_resort && d.declined==1-reset && d.reselected==1-reset &&
+                  !calls.messages.empty(),
+                  "Stock question did not return");
+            Check(seen.size()>site+6 && (seen[site]&511)==0x12 && seen[entry]==0x31 &&
+                  seen[site]==(0x12u|((reset+1u)<<9)) &&
+                  seen[site+6]==(reset?0u:0x32u),"Wrong stock predicate result");
+            std::cout<<"Starting lookup actor "<<owner<<" rank "<<rank<<" words "<<count
+                     <<" reset "<<reset<<" direct "<<calls.direct<<" declines "<<d.declined
+                     <<" accepted "<<d.accepted<<" returned 1"<<std::endl;
+        }
+    }
+}
+
 void Inu(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
          const recovered::PackageView& font) {
     for(unsigned bit=0;bit<8;++bit) for(unsigned mode=0;mode<3;++mode) {

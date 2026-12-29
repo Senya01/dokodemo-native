@@ -3953,3 +3953,7 @@ The Conversation endings row follows the procedure grid for retried contacts. Re
 ## Inu after two ordinary refusals and one imported flag
 
 A first-day Inu declines the day-five topic and skips a question after either partner lesson. The last draw now tries each of the eight history checks. All 16 marked inputs reach the backup and return. The 32 controls return from the third topic when the flag is clear or in the other bank. The test serializes and reads that flag in memory. It does not show how an ordinary visit could set it. These visits stay outside the ordinary contact counters.
+
+## What happens when every matching word was used
+
+Two Toro filters match 30 and 17 starting words. The Robo filter matches three. Each test exhausts its own group by drawing every word once through the dictionary. All three questions decline and recover with a replacement. Starting a new conversation clears the repeat marks and all three questions now succeed directly. The marks in these six tests are controlled inputs. Normal conversation coverage still counts only the original runs.

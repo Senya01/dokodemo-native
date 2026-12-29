@@ -1407,6 +1407,7 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
         }
     };
     // Two day-three entries and one friend question before the first interview.
+    restored_contact::StockLookups(base,body,font,actor);
     if(actor==0) three_draws(base,body,{847,846,26},"day=1");
     if(actor==1) three_draws(base,body,{268,267,266},"day=1");
     if(actor==2) {
