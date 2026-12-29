@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
+#include <functional>
 #include <stdexcept>
 #include <utility>
 
@@ -17,6 +18,24 @@ namespace {
 constexpr Cb2aMedia note{"NOTE.CB2A",23129,"bb08a19dc8f597f2fdc2421ba8697b2622a7201923fd6111e16b5c0680461958",
     "note-textures.bin",477800,"2d84b736adc9cc93f2ad45007e396f14e6dd336d75612cbfb708407f9ad90d3c"};
 int Bcd(unsigned n) { return int((n&15)+10*((n>>4)&15)+100*((n>>8)&15)); }
+
+// BOOT 2CFA8 and 2D120 exchange equal keys while partitioning around
+// the middle key. The order of ties matters because the selected row is
+// used directly for invitation, card details, and removal.
+template<class Key,class Before>
+void SortCards(std::vector<unsigned>& rows,int lo,int hi,Key key,Before before) {
+    if (lo>=hi) return;
+    const auto pivot=key(rows[(lo+hi)/2]);
+    int first=lo,last=hi;
+    for (;;) {
+        while (before(key(rows[first]),pivot)) ++first;
+        while (before(pivot,key(rows[last]))) --last;
+        if (first>=last) break;
+        std::swap(rows[first++],rows[last--]);
+    }
+    SortCards(rows,lo,first-1,key,before);
+    SortCards(rows,last+1,hi,key,before);
+}
 }
 bool RoomFriendNotebook::Load(const std::filesystem::path& dir,std::string& error) {
     std::array<std::uint8_t,52> text{};
@@ -65,12 +84,21 @@ int RoomFriendNotebook::ChosenGuest() const {
     return chosen_guest_;
 }
 void RoomFriendNotebook::SortContacts() {
-    const unsigned column=tab_==0 ? 2 : 1;
-    std::sort(contacts_.begin(),contacts_.end(),[&](unsigned a,unsigned b) {
-        if (tab_>=2) return tab_==2 ? a<b : a>b;
-        const auto x=vocabulary_->FieldText(a,column), y=vocabulary_->FieldText(b,column);
-        return x==y ? a<b : x<y;
-    });
+    // Each tab starts from the original slot order. The species tab
+    // first sorts by player name, then by companion type.
+    const int last=int(count())-1;
+    const auto text=[&](unsigned row) -> std::string_view {
+        const unsigned field=tab_==2 ? 21 : 1;
+        // 75778 uses the same fallback for a local guest without a nickname.
+        return vocabulary_->HasField(row,field) ? vocabulary_->FieldText(row,field) : "\x83s\x81[";
+    };
+    const auto number=[&](unsigned row) {
+        const unsigned field=tab_==1 ? 22 : 5;
+        return vocabulary_->HasField(row,field) ? vocabulary_->FieldInt(row,field) : -1;
+    };
+    if (tab_!=3) SortCards(contacts_,0,last,text,std::less<>{});
+    if (tab_==1) SortCards(contacts_,0,last,number,std::less<>{});
+    if (tab_==3) SortCards(contacts_,0,last,number,std::greater<>{});
     selected_=0;
     scroll_=target_scroll_=0;
 }
@@ -183,7 +211,7 @@ void RoomFriendNotebook::HandleInput(std::uint32_t buttons,bool fade_complete,re
         if (move[2] && (tab_<3 || (edges&dirs[2]))) tab_=(tab_+1)%4;
         else if (!move[2] && (tab_ || (edges&dirs[3]))) tab_=(tab_+3)%4;
         if (old!=tab_) {
-            SortContacts();
+            ReadContacts();
             effects_.push_back(6);
         }
     } else if (!contacts_.empty() && (edges&0x2000)) {

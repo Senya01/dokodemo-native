@@ -203,6 +203,61 @@ void CheckFriendColumns(const std::filesystem::path& game,
     changed(render(card,0,true),175,230,480,272);
 }
 
+// BOOT 2CDF8..2CF10 re-reads GAME11 before sorting. Fields 1 and 2
+// deliberately have different orders. Two cards also share a date or kind.
+void CheckFriendOrder(dokodemo::gameplay::RoomVocabulary words,
+                      const dokodemo::gameplay::RoomVocabulary& peer) {
+    using namespace dokodemo::gameplay;
+    RoomFriendNotebook book;
+    const auto key=[&](unsigned button) { book.Step(button,true,nullptr); book.Step(0,true,nullptr); };
+    const auto add=[&](unsigned slot,const char* player,const char* phonetic,int kind,const char* nick,int minute) {
+        auto card=peer.OfferFriendCard(true,42+slot);
+        card.children.at(1).text=player;
+        card.children.at(2).text=phonetic;
+        card.children.at(21).text=nick;
+        card.children.at(22).word=0x20000000u|unsigned(kind);
+        words.SetCalendarMinute(minute);
+        Require(words.ReceiveFriendCard(card)==600+slot,"Wrong friend slot in order test");
+    };
+    add(1,"TOMO","A",2,"HINA",65);
+    add(2,"ERIKA","B",1,"ZOO",90);
+    add(3,"NANA","C",0,"KOTO",22);
+    add(4,"AKI","D",2,"AYU",90);
+    Require(words.IntroduceVisitor("KEI",77)==605,"Wrong local visitor slot");
+    add(6,"SEN","F",1,"NICO",3);
+    const auto check=[&](unsigned tab,std::array<int,6> order) {
+        Require(book.count()==order.size() && book.tab()==tab && !book.selection() && !book.scroll(),
+                "Wrong friend page");
+        for(unsigned i=0;i<order.size();++i) {
+            if(i) key(0x40);
+            if(book.selected_row()!=order[i])
+                std::cout<<"Wrong friend tab "<<tab<<" position "<<i<<" actual "<<book.selected_row()
+                         <<" expected "<<order[i]<<'\n';
+            Require(book.selected_row()==order[i],"Wrong sorted friend");
+        }
+    };
+    book.Open(0,&words);
+    key(0);
+    key(0x80);
+    check(3,{604,602,605,601,603,606});
+    key(0x20);
+    check(0,{604,602,605,603,606,601});
+    key(0x20);
+    check(1,{605,603,606,602,601,604});
+    key(0x20);
+    check(2,{604,601,603,606,602,605});
+    key(0x20);
+    check(3,{604,602,605,601,603,606});
+    add(1,"TOMO","A",2,"HINA",135);
+    book.Open(0,&words,RoomFriendNotebook::Purpose::choose_guest);
+    key(0);
+    key(0x80);
+    check(3,{601,604,602,605,603,606});
+    key(0x40);
+    key(0x2000);
+    Require(book.ChosenGuest()==601,"Invited the wrong friend after receiving the card again");
+}
+
 void FriendEraseTests(const std::filesystem::path& game) {
     using namespace dokodemo::gameplay;
     using calendar_diary_checks::Same;
@@ -228,14 +283,19 @@ void FriendEraseTests(const std::filesystem::path& game) {
         auto full=load(actor,false);
         const auto peer=load((actor+1)%5,true);
         CheckFriendColumns(game,full,peer,actor);
+        CheckFriendOrder(full,peer);
         // Fill both ends of GAME11. Keep one local visitor among same-name peers.
         for (unsigned slot=1;slot<=99;++slot) {
             const auto row=slot==2 ? full.IntroduceVisitor("GUEST",int(minute)) :
                 full.ReceiveFriendCard(peer.OfferFriendCard(true,identity(slot)));
             Require(row==600+slot,"Unexpected slot while filling the friend notebook");
         }
-        CheckFriendArrows(game,full,actor);
-        FriendMenuTests(full);
+        // Keep the 99 equal timestamps for the byte comparison after reconnect.
+        // Set distinct dates on a separate copy for the long navigation test.
+        auto dated=full;
+        for(unsigned slot=1;slot<=99;++slot) dated.WriteNumber(600+slot,5,int(minute+slot));
+        CheckFriendArrows(game,dated,actor);
+        FriendMenuTests(dated);
         const unsigned word=unsigned(full.ReserveWord());
         full.InitializeReserved(word,"WORD","WORD");
         Require(full.AcceptReserved(word) && word<599,"Cannot prepare a learned word for event 30");

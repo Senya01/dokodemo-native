@@ -3403,3 +3403,7 @@ The list checks Down and Up before choosing a tab, as in BOOT 2AD44 through 2AF7
 ## The four columns in the friend notebook
 
 NOTE supplies the row, selection and portrait positions. The notebook reads each player name, companion kind, nickname and meeting date from the same contact. It displays the invitation controls only while choosing a visitor. The test changes six inputs independently for all five companions, checks where each change appears, and follows the paper through both directions on a full page of 99 contacts. These are native frame comparisons. They do not measure pixel identity against a PSP.
+
+## Sorting contacts by last meeting
+
+The tabs now use player name, companion kind, nickname and last meeting in BOOT order. The kind sort also preserves the original two sorting passes and their tie rules. Six contacts exercise the four tabs, including a local visitor, two equal dates and two shared kinds. Receiving another card updates the meeting time in the original slot. An invitation after sorting still points to that slot. Navigation with distinct dates and the byte check after deletion and reconnection use separate copies.
