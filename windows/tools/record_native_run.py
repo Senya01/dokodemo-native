@@ -26,7 +26,7 @@ from native_verification import (
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
-    EXIT_LAYOUTS, INU_HISTORY_RANKS, STOCK_LOOKUPS,
+    EXIT_LAYOUTS, INU_HISTORY_RANKS, STOCK_LOOKUPS, topic_exit_counts,
     TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS, SCENE_START, earned_places, familiar_offers, fixed_class, lesson_menu
@@ -5611,6 +5611,35 @@ def roster_sources(results, lines, layout, a, b, size, decisions):
     return batches[0], batches[1], "".join(cells)
 
 
+def trace_topic_exits(layout, size, exits, mask):
+    """Match three actual command positions for every observed return."""
+    sites = mask.to_bytes((size+7)//8, "little")
+    starts = []
+    pos = 0
+    for group in layout:
+        starts.append(pos)
+        pos += group & 1023
+    require(pos == size and mask >> size == 0, "Invalid command stream for returns")
+
+    def visited(at):
+        return bool(sites[at//8] & (1 << (at % 8)))
+
+    checked = []
+    for row in exits.split("."):
+        index = int(row[:3], 16)
+        parts = [row[:3]]
+        for k in range(3, len(row), 3):
+            value = int(row[k:k+3], 16)
+            offset = value >> 2
+            require(not (value & 1) and 3 <= offset < (layout[index] & 1023), "Bad topic return index")
+            pc = starts[index] + offset
+            hit = visited(pc)
+            require(hit == visited(pc-1) == visited(pc-2), "Incomplete topic return")
+            parts.append(f"{value | int(hit):03x}")
+        checked.append("".join(parts))
+    return checked
+
+
 def program_map(results, lines):
     """Join script layout, ordinary and calendar visits, and individually checked routes."""
     index = "game-actor-script-index"
@@ -5710,6 +5739,13 @@ def program_map(results, lines):
                            ("loaded_bytes", int(match[2])), ("ordinary_entries", ordinary)):
             totals[actor.lower()+"_"+tag] = count
         cells[actor]["roster_paths"] = sources
+        visited = initial | repeat | extra | calendar
+        for trace in masks:
+            visited |= trace
+        exits = trace_topic_exits(layout, size, match[9], visited)
+        counts = topic_exit_counts(actor, cells[actor]["procedures"], 9, exits)
+        cells[actor]["returns"] = exits
+        totals.update({actor.lower()+"_topic_exit_"+k: n for k, n in counts.items()})
         results[b]["observations"]["additional_commands"] = (repeat & ~initial).bit_count()
     return cells
 

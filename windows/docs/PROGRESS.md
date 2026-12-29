@@ -3965,3 +3965,7 @@ The index follows the original list of 3,118 topics, including each companion's 
 ## Verify the lookup controls independently
 
 The verifier checks both partner lessons, all eight bit positions, each rank after two removals and the bank assigned to each flag. It also checks the before and after results for each of the three starting word pools. Only the topic conditions test supplies these 54 observations. They leave the contact totals and the ordinary command traces unchanged.
+
+## Measure returns from the program trace
+
+The recorder matches the literal, result and return to the same procedure in the combined command masks. A visit to the procedure alone cannot cover any of its exits. The verifier checks the original order, command bounds, executed counts and a separate fingerprint of the visit bits. Restored flags and the tests that exhaust word groups do not set these bits.

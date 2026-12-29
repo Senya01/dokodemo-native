@@ -485,6 +485,51 @@ def check_contact_lessons(actor, obs, has_retries, has_ordinary=False):
             f"Missing repeat visit outcomes for {actor}")
 
 
+def topic_exit_counts(actor, packed, digits, exits):
+    """Check the original positions independently of the measured visit bits."""
+    procedures = [int(packed[i:i+digits], 16) for i in range(0, len(packed), digits)]
+    remaining = {i for i, v in enumerate(procedures) if v & 2048}
+    require(isinstance(exits, list) and len(exits) == len(remaining), "Incomplete return map")
+    clean, totals = [], [0]*4
+    for row in exits:
+        require(isinstance(row, str) and len(row) % 3 == 0 and len(row) >= 6
+                and re.fullmatch("[0-9a-f]+", row), "Invalid return encoding")
+        index = int(row[:3], 16)
+        require(index in remaining, f"Wrong or repeated topic for {actor}")
+        remaining.remove(index)
+        word = procedures[index]
+        width, seen = word & 1023, (word >> 12) & 1023
+        last, hits = 0, 0
+        fields = [row[:3]]
+        for k in range(3, len(row), 3):
+            site = int(row[k:k+3], 16)
+            require(last+3 <= site >> 2 < width, "Invalid or overlapping return")
+            last = site >> 2
+            fields.append(f"{site & ~1:03x}")
+            hits += site & 1
+            totals[site & 3] += 1
+        require(3*hits+bool(seen) <= seen and 3*(len(fields)-1-hits) <= width-seen,
+                "Return sites disagree with the commands in this topic")
+        clean.append("".join(fields))
+    require(hashlib.sha256(".".join(clean).encode("ascii")).hexdigest() == EXIT_LAYOUTS[actor],
+            f"Return roster changed for {actor}")
+    missed, accepts, declined_missed, declines = totals
+    # Keep the fingerprint exactly representable in the browser's integer range.
+    stamp = hashlib.sha256(".".join(exits).encode("ascii")).digest()[:6]
+    return {"sites": sum(totals), "success": accepts, "declines": declines,
+            "missing_success": missed, "missing_declines": declined_missed,
+            "order": int.from_bytes(stamp, "big")}
+
+
+def check_exit_counts(actor, packed, digits, exits, index):
+    measured = topic_exit_counts(actor, packed, digits, exits)
+    prefix = actor.lower()+"_topic_exit_"
+    fields = {k[len(prefix):]: n for k, n in index.items() if k.startswith(prefix)}
+    require(measured == fields and all(type(n) is int for n in fields.values()),
+            f"Wrong ordinary return counters for {actor}")
+    return measured
+
+
 def program_summary(tests, maps, *, archived=False):
     """Check the contributing runs and their union before drawing the procedure map."""
     if not maps:
@@ -551,6 +596,11 @@ def program_summary(tests, maps, *, archived=False):
                          or k.endswith("replacement_commands")
                          for actor in ACTORS for mode in ("sweep", "revisit")
                          for k in tests.get(f"game-{actor.lower()}-roster-{mode}", {}).get("observations", {})))
+    has_exits = (any(isinstance(data, dict) and "returns" in data for data in maps.values())
+                 or any("_topic_exit_" in key for key in index))
+    require(not has_exits or has_roster, "Unbound ordinary return map")
+    if has_roster and not archived and lookup_controls(tests, current=False):
+        require(has_exits, "Missing current ordinary return map")
     require(not has_roster or has_ordinary, "Roster visits without ordinary decisions")
     require(not has_ordinary or has_retries, "Ordinary decisions without selection traces")
     require(not has_retries or (has_selections and has_words), "Unbound selection traces")
@@ -599,6 +649,8 @@ def program_summary(tests, maps, *, archived=False):
                 fields.add("selection_paths")
             if has_roster:
                 fields.add("roster_paths")
+            if has_exits:
+                fields.add("returns")
             require(isinstance(packed, dict) and set(packed) == fields and
                     isinstance(packed["decisions"], list) and len(packed["decisions"]) == entries,
                     f"Incomplete conditional map for {actor}")
@@ -841,6 +893,9 @@ def program_summary(tests, maps, *, archived=False):
             require(all(type(index.get(name+"_"+key)) is int and index[name+"_"+key] == value
                         for key, value in expected.items()), f"Ordinary conversation totals disagree for {actor}")
             summary[actor].update(expected)
+        if has_exits:
+            exits = check_exit_counts(actor, packed, digits, maps[actor]["returns"], index)
+            summary[actor].update({"exit_"+k: n for k, n in exits.items()})
     return summary
 
 

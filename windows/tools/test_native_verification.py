@@ -2238,6 +2238,36 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             checked_draw_defaults(["0"], "1", 1)
 
+    def test_return_masks_match_three_positions_in_the_same_procedure(self):
+        from unittest.mock import patch
+        import hashlib
+        from record_native_run import trace_topic_exits
+        from native_verification import check_exit_counts, topic_exit_counts
+        layout = [1026, 3079, 3076]
+        packed = "".join(f"{n | (seen << 12):09x}" for n, seen in zip(layout, (2, 4, 4)))
+        codes = "00200c.00100e018"
+        # The second topic in source order is first in roster order.
+        mask = 0x1e3f
+        found = trace_topic_exits(layout, 13, codes, mask)
+        self.assertEqual(found, ["00200d", "00100f018"])
+        for n in (3, 4, 5, 6, 7, 8, 10, 11, 12, 14):
+            with self.assertRaises(ValueError):
+                trace_topic_exits(layout, 13, codes, mask ^ (1 << n))
+        with patch.dict("native_verification.EXIT_LAYOUTS", {"Test": hashlib.sha256(codes.encode()).hexdigest()}):
+            counts = topic_exit_counts("Test", packed, 9, found)
+            self.assertEqual([counts[k] for k in ("sites", "success", "declines", "missing_success")],
+                             [3, 1, 1, 1])
+            data = {"test_topic_exit_"+k: n for k, n in counts.items()}
+            self.assertEqual(check_exit_counts("Test", packed, 9, found, data), counts)
+            for bad in (found[::-1], found[:1], found*2, ["00200d", "00200d"],
+                        ["00200d", "00100f016"], ["00200d", "00100e019"], ["00200c", "00100f018"],
+                        ["00200d", "00100f01a"], ["00200d", "00100f019"], [None, "00100f018"]):
+                with self.assertRaises(ValueError):
+                    check_exit_counts("Test", packed, 9, bad, data)
+            for field in data:
+                with self.assertRaises(ValueError):
+                    check_exit_counts("Test", packed, 9, found, {**data, field: data[field]+1})
+
     def test_topic_exit_order_literals_and_single_entry(self):
         from test_room_script_index import topic_exit_layout
         ops = (0x30, 0x31, 0x30, 0x13, -1, 0x86, 0x70, 0x31, 0x87, 0x70, 0x31,
