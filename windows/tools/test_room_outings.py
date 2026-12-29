@@ -134,29 +134,35 @@ def main():
         snapshot = Path(directory) / slot.name
         shutil.copytree(slot, snapshot)
 
-        def run(scene):
+        def run(scene, mode="--destination-slot"):
             install = Path(directory) / str(scene)
             shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
             source = install / "input" / slot.name
             shutil.copytree(snapshot, source)
             return subprocess.run(
-                [test, install, "--destination-slot", source, str(scene)],
+                [test, install, mode, source, str(scene)],
                 creationflags=subprocess.CREATE_NO_WINDOW, timeout=240,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             )
 
         with ThreadPoolExecutor(max_workers=args.jobs) as workers:
             checks = {workers.submit(run, scene): scene for scene in scenes}
+            edges = ("west", "east")
+            edge_passes = 0
+            checks.update({workers.submit(run, edge, "--roof-contact-slot"): edge for edge in edges})
             for check in as_completed(checks):
                 result = check.result()
                 sys.stdout.buffer.write(result.stdout)
                 sys.stdout.buffer.flush()
                 if result.returncode:
                     print(f"Destination {checks[check]} exited with 0x{result.returncode:08X}", flush=True)
+                elif checks[check] in edges:
+                    edge_passes += 1
                 else:
                     passed += 1
+    print(f"{edge_passes}/{len(edges)} roof conversations returned home")
     print(f"{passed}/{len(scenes)} destinations returned home")
-    return int(passed != len(scenes))
+    return int(passed != len(scenes) or edge_passes != len(edges))
 
 
 if __name__ == "__main__":

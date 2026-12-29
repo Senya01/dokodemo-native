@@ -2740,6 +2740,8 @@ int main(int argc, char **argv) try {
         return CheckExtendedDays(argv[1],argv[3]);
     if (argc==5 && std::string_view(argv[2])=="--named-contact-slot")
         return CheckNamedContactSlot(argv[1],argv[3],std::stoul(argv[4]));
+    if (argc==5 && std::string_view(argv[2])=="--roof-contact-slot")
+        return CheckRoofConversation(argv[1],argv[3],argv[4]);
     if (argc==5 && std::string_view(argv[2])=="--destination-slot")
         return CheckDestinationSlot(argv[1],argv[3],std::stoul(argv[4]));
     if (argc==4 && std::string_view(argv[2])=="--additional-roof-slot")

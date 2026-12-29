@@ -8,6 +8,14 @@ struct ResumeDayRoom {
     std::vector<std::uint8_t> frame = std::vector<std::uint8_t>(2*1024*1024);
     unsigned frames=0, saves=0, clears=0, restored=0, scheduled=0;
     int previous=-1, day=-1;
+    struct Framing {
+        unsigned serial;
+        int scene;
+        float actor,x;
+        bool wide;
+    };
+    bool watch_framing=false;
+    std::vector<Framing> framing;
     using TripEvent = dokodemo::gameplay::RoomDepartureEvent;
     std::optional<TripEvent> destination;
     std::vector<TripEvent> notebook_events, inventory_actions, erased;
@@ -28,6 +36,10 @@ struct ResumeDayRoom {
     void Step(unsigned buttons=0) {
         if (!room.Draw(frame,(frames++%2)*surface,buttons,&font,&rng,&calendar,keyboard.get()))
             throw std::runtime_error(room.last_error());
+        if (watch_framing) {
+            const auto view=room.activity_snapshot();
+            framing.push_back({view.serial,int(view.inputs.scene),view.subject_x,view.camera_x,view.wide_view});
+        }
         if (trace_pose) {
             const auto view=room.conversation_snapshot();
             if (view.topic_pc==0x8506d && view.serial==6) {

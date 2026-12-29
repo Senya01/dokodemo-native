@@ -104,6 +104,82 @@ struct ContinuousRoom : ResumeDayRoom {
     }
 };
 
+// Start the same real menu outing twice. The small and large delays catch
+// two different activities with Toro clear of the home camera limits.
+int CheckRoofConversation(const std::filesystem::path& game,const std::filesystem::path& slot,
+                          std::string_view side) {
+    using namespace dokodemo::gameplay;
+    const auto original=ReadRetailSlot(slot);
+    auto saved=DecodeRetailUtilityRequest(original,RetailSaveProfile{});
+    Require(saved.profile.ReadProfile().actor==0 && (side=="west" || side=="east"),
+            "Expected Toro and a roof side");
+    auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
+    const auto day=owners.day_words[0].children.at(0).word&0x0fffffff;
+    owners.progress_flags[1].children.at(0).word=0x20000000u|(1u<<12);
+    saved.actor=owners.ToActorGraph();
+    auto clock=saved.profile.SavedAt();
+    clock[1]=clock[2]=0;
+    clock[3]=12;
+    auto run=std::make_unique<ContinuousRoom>(game,saved,clock);
+    run->keyboard=std::make_unique<TitleRenderer>();
+    std::string error;
+    Require(run->keyboard->LoadSoftkey(game/"assets/game/title",error),"Missing roof keyboard");
+    run->Start(day,day);
+    run->OpenMenu();
+    run->Key(0x40); run->Key(0x2000);
+    run->Until([&]{return run->room.conversation_snapshot().option_count>=2;},"Roof unavailable");
+    run->Key(0x2000);
+    run->Until([&]{
+        const auto a=run->room.activity_snapshot();
+        return a.inputs.scene==12 && a.started_command;
+    },"Missing first roof activity");
+    const bool west=side=="west";
+    run->Rest(west?520:1650);
+    const auto before=run->room.activity_snapshot();
+    const float x=west?-1800.f:1800.f;
+    Require(before.wide_view && before.subject_x==x && std::abs(before.camera_x-x)<20.f,
+            "Toro did not reach the roof edge before the conversation");
+    run->watch_framing=true;
+    const auto contact=run->Contact(false,false,12);
+    run->watch_framing=false;
+    const auto after=run->room.activity_snapshot();
+    unsigned zoom=0,wide=0,next_serial=0;
+    float control=0;
+    for(const auto& frame:run->framing) {
+        Require(frame.scene==12,"Left the roof during a conversation");
+        if(frame.serial!=before.serial) {
+            next_serial=frame.serial;
+            break;
+        }
+        if(frame.wide && !zoom) continue;
+        if(!frame.wide) {
+            Require(!wide,"Conversation zoom restarted after the wide view");
+            ++zoom;
+        } else ++wide;
+        // Continue through the first wide samples before the next activity.
+        Require(frame.actor==x && std::abs(frame.x-x)<20.f,"Roof conversation used the home limit");
+        if(wide) control=frame.x;
+    }
+    Require(zoom>25 && wide && control==x && after.wide_view && next_serial>before.serial &&
+            after.serial>=next_serial &&
+            contact.answers==(west?1u:2u) && contact.editors==unsigned(west),
+            "Missing roof dialogue, editor or return to a new activity");
+    run->OpenMenu();
+    run->Key(0x40);
+    Require(run->room.teaching_snapshot().menu_cursor==2,"Missing home command");
+    run->Key(0x2000);
+    run->Until([&]{
+        const auto a=run->room.activity_snapshot();
+        return a.inputs.scene==0 && a.serial>after.serial && a.started_command;
+    },"No new home activity after the roof conversation");
+    Require(ReadRetailSlot(slot)==original && !std::filesystem::exists(game/"savedata"),
+            "Roof conversation changed a save");
+    std::cout<<"Roof contact "<<side<<" zoom "<<zoom<<" wide "<<wide<<" x "<<int(control)
+             <<" answers "<<contact.answers<<" editors "<<contact.editors<<" home "
+             <<*run->room.activity_snapshot().started_command<<std::endl;
+    return 0;
+}
+
 int CheckRoomInvitation(const std::filesystem::path& game,const std::filesystem::path& slot,
                         bool reply,unsigned option) {
     using namespace dokodemo::gameplay;
