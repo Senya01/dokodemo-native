@@ -3713,3 +3713,7 @@ Both selected conversations use fresh tests for each answer. The recorder checks
 ## Blood groups on guest cards
 
 The Usagi, Inu and Kaeru tests exchange local cards with five blood group settings. Each follows the actual label and checks which of four reactions appears. The unknown option uses the missing-value marker and takes none of the four reactions. Both choices from Usagi and Kaeru and the single Inu path give 25 completed replies. The tests use control bytes around the substituted label and do not send data to another computer.
+
+## Birthday checks after exchanging cards
+
+With the room date set to November 19, a local card exchange supplies a matching day in another month, yesterday, today and tomorrow. All five companions check their birthday greeting. Robo also distinguishes the earlier date from the later one and changes its follow-up using the relative gender bits on the card. Both choices run from the corresponding post-exchange state, giving 44 completed replies. No host clock changes are involved.

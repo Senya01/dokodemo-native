@@ -269,6 +269,39 @@ void BloodReplies(const std::filesystem::path& media,const recovered::PackageVie
     }
 }
 
+// The recipient's game date is November 19. Test month and day separately
+// and distinguish the robot's earlier, current and later branches.
+void BirthdayReplies(const std::filesystem::path& media,const recovered::PackageView& font,
+                     const RoomActivityEvent& start,ObservedProgram& seen,unsigned actor) {
+    struct Topic { unsigned rank,body,today; };
+    constexpr Topic topics[]{
+        {39,0x78792,0x78883},{18,0x59132,0x59202},{1,0x5d9b3,0x5db6c},
+        {29,0x612a1,0x61388},{28,0x5fb0d,0x5fcb6}};
+    const auto& topic=topics[actor];
+    constexpr mail_forms::ProfileFields profiles[]{
+        {1,1,19,1},{1,11,18,1},{1,11,19,1},{1,11,20,1},{2,11,19,1},{2,11,20,1}};
+    unsigned variant=0;
+    for(const auto fields:profiles) {
+        if(actor!=1 && fields.gender==2) break;
+        PlayCardReplies(media,font,start,seen,actor,fields,topic.rank,topic.body,2,
+            "birthday",variant++,[&](const CardReply& reply,const PartnerAnswers&,const RoomScriptVisits&) {
+                const bool month=fields.month==11;
+                const bool today=month && fields.day==19;
+                Check(reply.Has(topic.today)==today,"Wrong birthday greeting");
+                if(actor!=1) return today?topic.today:0u;
+                const bool past=month && fields.day<19, future=month && fields.day>19;
+                const bool remaining=today || future;
+                Check(reply.Has(0x5922c)==future && reply.Has(0x591e8)==remaining &&
+                      reply.Has(0x592f7)==past && reply.Has(0x5930c)==past && reply.Has(0x5933d)==past,
+                      "Robot compared the card date incorrectly");
+                const bool same=fields.gender==2;
+                Check(reply.Has(0x59273)==(remaining && same) && reply.Has(0x592a9)==(remaining && !same),
+                      "Robot used the wrong birthday follow-up");
+                return past?0x5930cu:future?0x5922cu:today?topic.today:0u;
+            });
+    }
+}
+
 // Branch from the real phone prompt before the separate refusal run.
 // The keypad owner returns an empty string on cancellation. No number
 // may be substituted from either profile.
@@ -509,6 +542,7 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
         }
     }
     BloodReplies(media,font,start,seen,actor);
+    BirthdayReplies(media,font,start,seen,actor);
     roster_sweep::WriteCommands(seen,actor,roster_sweep::Profile::partner);
     roster_sweep::WriteCommands(requests,peer->actor,roster_sweep::Profile::deferred_sender);
     roster_sweep::WriteCommands(replies,host->actor,roster_sweep::Profile::deferred_recipient);
