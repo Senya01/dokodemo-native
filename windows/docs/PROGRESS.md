@@ -4081,3 +4081,7 @@ Two extra copies of the outing slot let Toro walk to −1800 and +1800 before th
 ## The shared view during a delivery
 
 A gift brings the visitor into the shot. GAME44(2) uses the same horizontal offset while zooming and while tracking. Previously the camera first moved towards the host and then reversed direction. The held view now rounds the weighted position down on every update. The delivery checks compare twenty zoom samples and six subsequent samples for both answers on each of five outings. They also require the visitor and host commands, six speech panels, the gift and a return home.
+
+## Two independent camera records on the roof
+
+The test log links each camera position to the dialogue directly before it and the new activity afterwards. Zoom includes the approach and retreat. Wide counts updates before the next activity. The two results are independent of which test worker finishes first. Missing, duplicate and reversed camera records fail verification.

@@ -19,7 +19,7 @@ from native_verification import (
     NAME_PROMPTS, profile_name_counts, profile_farewell,
     lesson_inputs, lesson_writer_totals, lesson_reply_counts, species_entries, species_counts,
     PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
-    OUTING_FIELDS, outing_routes, outing_returns,
+    OUTING_FIELDS, outing_routes, outing_returns, roof_conversations,
     FIRST_MOVES, first_move_ticks, pack_moves,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
@@ -4275,6 +4275,32 @@ def posture_measurements(output):
     return check_posture_fields(found)
 
 
+def roof_contact_measurements(output):
+    rows = [line for line in output.splitlines() if
+            line.startswith(("Contact ", "After contact ", "Roof contact ")) or "roof conversations returned" in line]
+    require(len(rows) == 7 and rows[-1] == "2/2 roof conversations returned home",
+            "Missing a roof conversation or its final return")
+    fields, sides = {}, set()
+    for start in (0, 3):
+        dialog = re.fullmatch(r"Contact 2 topic 7d43a last [0-9a-f]+ messages (\d+) "
+                              r"answers (\d+) editors (\d+) completed 1 frame (\d+)", rows[start])
+        activity = re.fullmatch(r"After contact 2 activity [1-9]\d* command (\d+)", rows[start+1])
+        camera = re.fullmatch(r"Roof contact (west|east) zoom (\d+) wide (\d+) x (-?\d+) "
+                              r"answers (\d+) editors (\d+) home (\d+)", rows[start+2])
+        require(dialog and activity and camera and camera[1] not in sides and
+                (dialog[2], dialog[3]) == (camera[5], camera[6]), "Mismatched roof conversation and camera")
+        side = camera[1]
+        sides.add(side)
+        x = int(camera[4])
+        require(x < 0 if side == "west" else x > 0, "Wrong roof camera side")
+        prefix = "roof_contact_"+side+"_"
+        for k, value in zip(("messages", "answers", "editors", "end", "away", "zoom", "wide", "distance", "home"),
+                            (*dialog.groups(), activity[1], camera[2], camera[3], abs(x), camera[7]), strict=True):
+            fields[prefix+k] = int(value)
+    roof_conversations({"game-out-and-back": {"state": "passed", "observations": fields}})
+    return fields
+
+
 def travel_measurements(name, output):
     routes = outing_routes()[name]
     lines = [line for line in output.splitlines() if line.startswith("Actor ") and " trip " in line]
@@ -4309,6 +4335,7 @@ def travel_measurements(name, output):
                 "Missing roof camera or destination list")
         for field, value in zip(("left", "right", "west", "east"), sample.groups(), strict=True):
             result["travel_roof_"+field] = int(value)
+        result.update(roof_contact_measurements(output))
     if name in ("game-named-outings", "game-named-outing-roofs"):
         label = "initial outing" if name == "game-named-outings" else "additional roof"
         require(output.splitlines().count(f"4/4 alternate actors passed the {label} route") == 1,

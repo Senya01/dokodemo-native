@@ -1225,6 +1225,29 @@ def phone_visits(tests, *, current=True):
     return result
 
 
+def roof_conversations(tests, *, current=True):
+    """Two independent trips check framing between the approach and the next roof activity."""
+    row = tests.get("game-out-and-back")
+    if not row or row.get("state") != "passed":
+        return {}
+    fields = {k: v for k, v in row["observations"].items() if k.startswith("roof_contact_")}
+    if not current and not fields:
+        return {}
+    require(all(type(v) is int for v in fields.values()), "Invalid roof camera counter")
+    results = {}
+    for side, answers, editors in (("west", 1, 1), ("east", 2, 0)):
+        values = {k: fields.pop(f"roof_contact_{side}_{k}", -1) for k in
+                  ("messages", "answers", "editors", "end", "away", "zoom", "wide", "distance", "home")}
+        require(values["messages"] >= answers and values["answers"] == answers and
+                values["editors"] == editors and values["distance"] == 1800 and
+                25 < values["zoom"] < values["end"] and values["wide"] > 0 and
+                1 <= values["away"] <= 1294 and 1 <= values["home"] <= 1294,
+                f"Missing or invalid {side} roof conversation")
+        results[side] = values
+    require(not fields, "Extra roof contact fields")
+    return results
+
+
 def outing_routes():
     """Routes exercised by CheckDestinationSlot, keyed by the test that owns the visit."""
     from room_outing_cases import EXTRA_OUTINGS, earned_places
@@ -3124,6 +3147,7 @@ def validate_record(run, *, archived=False):
     attention_contacts(run["tests"], current=False)
     return_letters(run["tests"], current=False)
     outing_returns(run["tests"], current=False)
+    roof_conversations(run["tests"], current=False)
     phone_visits(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
@@ -3195,6 +3219,7 @@ def verification(root, features, plan, run=None, local=None):
         attention_contacts(results)
         return_letters(results)
         outing_returns(results)
+        roof_conversations(results)
         phone_visits(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])

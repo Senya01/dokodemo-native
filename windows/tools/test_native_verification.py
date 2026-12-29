@@ -6409,6 +6409,13 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                         "activity serials 3 -> 6 -> 7 at update 4100, automatic return, deadline 5 minutes from departure")
             rows.append(line)
         rows.extend(("Wide roof travel updates 1650 left 568 right 524 west -1800 east 1781",
+                     "Contact 2 topic 7d43a last 7d5fa messages 5 answers 1 editors 1 completed 1 frame 2429",
+                     "After contact 2 activity 6 command 796",
+                     "Roof contact west zoom 530 wide 35 x -1800 answers 1 editors 1 home 346",
+                     "Contact 2 topic 7d43a last 7d577 messages 7 answers 2 editors 0 completed 1 frame 3751",
+                     "After contact 2 activity 11 command 807",
+                     "Roof contact east zoom 770 wide 35 x 1800 answers 2 editors 0 home 374",
+                     "2/2 roof conversations returned home",
                      "15/15 destinations returned home"))
         log = "\n".join(rows)
         obs = measurements(name, log)
@@ -6416,11 +6423,21 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         self.assertEqual(sum(map(len, visits.values())), 16)
         self.assertEqual(len(visits[0, 12]), 2)
         self.assertEqual(visits[0, 12][1]["away"], 788)
+        from native_verification import roof_conversations
+        frame = {name: {"state": "passed", "observations": obs}}
+        contacts = roof_conversations(frame)
+        self.assertEqual((contacts["west"]["answers"], contacts["east"]["editors"]), (1, 0))
+        for key in ("roof_contact_west_wide", "roof_contact_east_end", "roof_contact_east_distance"):
+            for value in (None, True, 0):
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    roof_conversations({name: {"state": "passed", "observations": {**obs, key: value}}})
         for old, new in (("trip 2", "trip 1"), ("model 51", "model 52"), ("RGB 130560", "RGB 0"),
                          ("ASC 795", "ASC 1295"), ("then home ASC 342", "then home ASC 0"),
                          ("3 -> 6", "4 -> 6"), ("4100", "1800"), ("automatic", "manual"),
                          ("5 minutes", "4 minutes"), ("left 568", "left 0"), ("east 1781", "east 942"),
-                         ("-1800", "-2600"), ("right 524", "right 1200"), ("15/15", "14/15")):
+                         ("-1800", "-2600"), ("right 524", "right 1200"), ("15/15", "14/15"),
+                         ("x -1800", "x 1800"), ("530", "25"), ("east zoom", "west zoom"),
+                         ("editors 0 home", "editors 1 home"), ("command 807", "command 1295")):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 measurements(name, log.replace(old, new))
         for line in rows:
