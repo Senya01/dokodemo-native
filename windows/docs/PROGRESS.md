@@ -3813,3 +3813,7 @@ The local guest section separates contact 601 from 602 for each companion. Each 
 ## Contact question tiles in the README
 
 Each companion has two rows for the first contact and two for the second. Green squares cover two presets, blue squares include a typed ending, amber marks draft cancellation and violet marks menu recovery. The README uses the same recorded mask as the interactive map. The 280 squares do not increase the number of registered features or Windows requirements.
+
+## Load the responses to a familiar name
+
+The game stores a procedure in field 11 of the current lesson and calls it after recognizing a profile name or a marked word. Following direct calls alone left seven Toro procedures, 23 Usagi procedures and one Inu procedure out of the installation. The exporter now follows the store and verifies the target. Regenerate the local files from your copy of the game. The change affects Toro topics, Usagi dialogue and vocabulary, and Inu dialogue. In a component comparison with identical driver sources, entering the player name had stopped 42 of 51 selected Toro and Usagi conversations at 26 missing targets. All 42 returned with the new files and the nine control records stayed equal.

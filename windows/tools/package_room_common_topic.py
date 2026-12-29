@@ -359,6 +359,26 @@ def retry_question(data, h, code, species, dispatcher, greeting):
     return entry, filters
 
 
+def lesson_callbacks(code, rows, scratch):
+    """Indirect calls from field 11 on a player name, companion or marked word."""
+    # The lesson stores a code value in its table. Ordinary CALL references
+    # alone cannot discover it. Only follow the store to this specific field.
+    field = b"\x99" + struct.pack("<H", scratch) + b"\x80\x0b\xf5"
+    starts = {r["code_offset"] for r in rows if r["opcode"] == 0x30}
+    handlers = set()
+    for i, row in enumerate(rows):
+        if row["opcode"] != 0x8a:
+            continue
+        at = row["code_offset"]
+        if i < 3 or code[at-6:at] != field or rows[i-3]["code_offset"] != at-6:
+            continue
+        target = row["references"][0]["target"]
+        require(code[at+4:at+5] == b"\x51" and target in starts,
+                f"Invalid lesson callback at {at:X}")
+        handlers.add(target)
+    return handlers
+
+
 def collect_named_contacts(data, species, rows):
     h = parse_header(data)
     code = data[28:h.pool_start]
@@ -545,6 +565,10 @@ def collect_named_contacts(data, species, rows):
         for row in instructions(helper):
             if row["opcode"] in (0x20,0x21):
                 merge(analyze(row["references"][0]["target"]))
+    for pc in sorted(lesson_callbacks(code, rows, scratch)):
+        callback = analyze(pc)
+        require(callback is not None, f"Unresolved {species} lesson callback {pc:X}")
+        merge(callback)
     # The listed mood routine writes the same native clock owner used by
     # the actor's contact controller. The addresses differ by script.
     require(code[mood:mood+12]==b"\x30\x01\x80\x15\x90\0\0\x8b\xf0\x02\x99"+bytes((mood_tick&255,)),
@@ -2375,6 +2399,8 @@ def collect(data):
              0x117f2,0x11810,0x11a79,0x11ab9,0x7476f,0x7479c,0x7d98f,0x7f71e}
     # 2892 reads the partner's companion species (card field 22).
     helpers.add(0x2892)
+    # One handler also belongs to the hand-picked word reuse module.
+    helpers.update(lesson_callbacks(code, rows, 0x2446) - carried.keys())
     additional=(catalog-separate-carried.keys()) | helpers | partners
     catalog_calls=calls | helpers | {0xf30,0x2246,0x2254,0x22f5,0x2945,0x2b74,0x4929,0x13412}
     for raw in (*candidates,*sorted(additional)):
