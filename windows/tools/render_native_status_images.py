@@ -399,6 +399,48 @@ def map_svg(data: dict) -> str:
     # run must never inherit the previous distribution of visits.
     questions = verification.get("questions")
     programs = verification.get("programs")
+    if verification.get("menu_dispatch") and not progress["stale"]:
+        slots = verification["menu_dispatch"]
+        sent = sum(not r["skip"] for r in slots)
+        palette = {"now": ("#39b873", "On close"), "next": ("#84bdc8", "Next step"),
+                   "skip": ("#586676", "Unavailable in this setup")}
+        heading = f"Room menu commands    {sent} sent · {len(slots)-sent} unavailable"
+        top = section(bottom+18, heading, palette.values())
+        step = 25
+        first = top+39
+        svg.append(rectangle(margin, top, width-2*margin, 8*step+46, "#1b242c"))
+        for offset, label in ((12, "Location"), (91, "Past profile"), (190, "Storage")):
+            svg.append(text(margin+offset, top+29, label, 12))
+        for index in range(8):
+            for offset, value in ((12, "Away" if index & 1 else "Home"),
+                                  (91, "Yes" if index & 2 else "No"),
+                                  (190, "Yes" if index & 4 else "No")):
+                svg.append(text(margin+offset, first+index*step+16, value, 12, "#aec6db"))
+        left = margin+255
+        for offset, title in ((0, "Full menu"), (8, "Restricted menu")):
+            block = [s for s in slots if offset <= s["flags"] < offset+8]
+            columns = [s["result"] for s in block if s["flags"] == offset]
+            total = sum(not s["skip"] for s in block)
+            svg.append(text(left, top+14, f"{title} · {total} sent", 12))
+            for i, code in enumerate(columns):
+                svg.append(text(left+i*step+12, top+31, str(code), 11, "#aec6db", center=True))
+            strokes = {key: [] for key in palette}
+            for item in block:
+                x = left+columns.index(item["result"])*step
+                y = first+(item["flags"]-offset)*step+12
+                key = "skip" if item["skip"] else "next" if item["step"] == 2 else "now"
+                strokes[key].append(f"M{x} {y}h24")
+            for key, items in strokes.items():
+                if items:
+                    ink, label = palette[key]
+                    svg.append(f'<path data-series="menus" data-count="{len(items)}" stroke="{ink}" '
+                               f'stroke-width="24" fill="none" d="{"".join(items)}">'
+                               f'<title>{title} · {len(items)} · {label}</title></path>')
+            left += len(columns)*step+24
+        bottom = first+step*8+23
+        caption = "Column numbers are menu results. Green and blue squares trace the input event to its receiving controller."
+        svg.append(text(margin, bottom, caption, 12, "#aec6db"))
+        bottom += 11
     if verification.get("actor_commands") and not progress["stale"]:
         from native_verification import actor_cells
         plan = verification["run"]["tests"]["game-motion-source"]["observations"]

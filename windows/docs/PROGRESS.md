@@ -3323,3 +3323,7 @@ The room menu report ties each physical row and column to its result code, recei
 ## The room menu on the code map
 
 The interactive Room menus section lines up commands across all eight full and eight restricted menu setups. Select a result to compare the same command across locations, prior profiles and available storage. Green marks delivery on close. Blue marks delivery one update later. Gray identifies the condition that prevents the choice. The details name the input event, BOOT handler and associated Release test. An unavailable command receives no delivery credit.
+
+## The two room menus in the README
+
+The README places the full and restricted menus next to each other. Each panel keeps the original result order and eight rows for location, past profiles and storage. Gray squares are intentionally unavailable. The 172 verified selections use the same timing and colors as the interactive map. A stale report hides this layer until the Windows test results are current.
