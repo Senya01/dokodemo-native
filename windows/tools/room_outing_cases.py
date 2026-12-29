@@ -25,6 +25,7 @@ def familiar_offers(actor):
 
 
 # At the selector return, before any follow-up taught in _FAMILIES.
+SUBTYPE_INDEX = 294
 SUBTYPE_ENTRIES = (0x7e75, 0x7ec0, 0x7ec0, 0x7e5f, 0x7de8)
 # Rows of the first menu in switch order. A tuple is (class, detail),
 # None is Back. The first row of two menus asks about food or drinks.

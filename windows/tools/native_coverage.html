@@ -618,6 +618,10 @@ dialog #close {display:block}
 .case-groups .questions-field {grid-template-columns:repeat(auto-fill,minmax(28px,1fr));grid-auto-rows:28px}
 .case-groups .questions-field span {display:grid;place-items:center;color:var(--bg);font:700 12px/1 var(--mono)}
 .case-groups .questions-field span:hover {outline:1px solid white;z-index:1}
+.case-panel [data-case=gap] {--shade:#a0a9b6}
+#selector-traces-rows,#selector-answers-rows {grid-template-columns:repeat(auto-fit,minmax(min(100%,184px),1fr))}
+#selector-traces-rows .questions-field {grid-template-columns:repeat(9,minmax(0,1fr))}
+#selector-answers-rows .questions-field {grid-template-columns:repeat(7,minmax(0,1fr))}
 .case-panel [data-case=main] {--shade:var(--green)}
 .case-panel [data-case=other] {--shade:#84bdc8}
 .case-panel [data-case=prompt] {--shade:var(--amber)}
@@ -1227,6 +1231,33 @@ dialog #close {display:block}
   <div id="excursion-info">
     <div role="status"><strong id="excursion-title"></strong><p id="excursion-description"></p></div>
     <div class="question-actions"><a id="excursion-test">Test details</a><a id="excursion-code" target="_blank" rel="noreferrer">Test source</a></div>
+  </div>
+  <div id="selector-traces" class="case-panel" hidden>
+    <div class="header-line"><h3>Category prompts in script traces</h3><span class="muted" id="selector-traces-total"></span></div>
+    <p class="description" id="selector-traces-help">Each number is one branch of the vocabulary question. A filled tile requires both the switch arm and its call in the recorded script coverage. The direct tests below cannot fill gaps here.</p>
+    <div class="legend">
+      <span data-case="main"><i class="swatch" aria-hidden="true"></i>Branch and call</span>
+      <span data-case="gap"><i class="swatch" aria-hidden="true"></i>Missing trace</span>
+    </div>
+    <div id="selector-traces-rows" class="case-groups"></div>
+    <div class="case-info">
+      <div role="status"><strong id="selector-traces-title"></strong><p id="selector-traces-detail"></p><p id="selector-traces-note"></p></div>
+      <div class="question-actions"><a id="selector-traces-test">Test details</a><a id="selector-traces-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+  <div id="selector-answers" class="case-panel" hidden>
+    <div class="header-line"><h3>Category answers from a test caller</h3><span class="muted" id="selector-answers-total"></span></div>
+    <p class="description" id="selector-answers-help">The test passes a reserved word to each of the nine menus. Numbers identify the menu above. Select a tile to see the buttons and the dictionary result before the next question.</p>
+    <div class="legend">
+      <span data-case="main"><i class="swatch" aria-hidden="true"></i>Category chosen</span>
+      <span data-case="other"><i class="swatch" aria-hidden="true"></i>Food or drink submenu</span>
+      <span data-case="prompt"><i class="swatch" aria-hidden="true"></i>Back</span>
+    </div>
+    <div id="selector-answers-rows" class="case-groups"></div>
+    <div class="case-info">
+      <div role="status"><strong id="selector-answers-title"></strong><p id="selector-answers-detail"></p><p id="selector-answers-note"></p></div>
+      <div class="question-actions"><a id="selector-answers-test">Test details</a><a id="selector-answers-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
   </div>
 </section>
 
@@ -3695,6 +3726,60 @@ dialog #close {display:block}
     draw();
   }
   outingLessons();
+
+  function selectorAnswers() {
+    const test="game-room-talk-state",row=run?.tests?.[test],obs=row?.observations;
+    if(!fresh || row?.state!=="passed" || !obs || $("#excursions-link").hidden || v.lesson_selectors?.length!==45) return;
+    if(Object.keys(obs).filter(k=>k.startsWith("lesson_selector_")).length!==45) return;
+    const person="Person",star="Celebrity",robot="Robot",vehicle="Vehicle",item="Item to use",wear="Clothing";
+    const food="Food or drink",back="Back";
+    const menus=[
+      ["People and jobs",person,star,robot,"Occupation","Description",back],
+      ["Actions","With others","On your own",back],
+      [food,"Food","Drink",back],
+      ["Names",star,person,back],
+      ["Items",food,item,wear,"Book",back],
+      ["Items and more",food,item,wear,"Book",vehicle,robot,"Living thing",back],
+      ["Vehicles and robots",vehicle,robot,back],
+      ["Places","Place name","Foreign country",back],
+      ["Objects and vehicles",item,wear,vehicle,back]
+    ];
+    const hex=n=>"0x"+n.toString(16).toUpperCase(),traces=new Map(),direct=new Map();
+    let seen=0,total=0;
+    for(const {actor,arm,field,key,pc,cases,procedure} of v.lesson_selectors) {
+      const bits=run.script_coverage?.[actor],sw=bits?.switches?.[procedure],calls=bits?.calls?.[procedure];
+      if(!/^[01]{10}$/.test(sw) || !/^[01]{9}$/.test(calls) || obs[field]!==2**cases.length-1) return;
+      if(!traces.has(actor)) {
+        traces.set(actor,{label:actor,note:"",paths:[]});
+        direct.set(actor,{label:actor,note:"9 menus",paths:[]});
+      }
+      const trace=traces.get(actor),choices=direct.get(actor);
+      if(arm!==trace.paths.length+1 || !menus[arm-1]) return;
+      const [menu,...options]=menus[arm-1];
+      const label=arm+" · "+menu,hit=sw[arm-1]==="1" && calls[arm-1]==="1";
+      const location=actor+" · Selector "+hex(pc)+" · Arm "+arm+" · Mask "+hex(key);
+      trace.paths.push({mark:arm,kind:hit?"main":"gap",title:label,
+        detail:hit?"The recorded scripts took this branch and called its handler.":
+          "No complete branch and call pair in the script traces. A direct return alone cannot establish this path.",
+        note:location+" · Script procedure "+(procedure+1)});
+      if(hit) seen++;
+      for(const [first,second,result] of cases) {
+        const nested=options[first]===food;
+        if(!options[first] || (nested && !menus[2][second+1])) return;
+        const path=options[first]+(nested?" → "+menus[2][second+1]:"");
+        const detail=result?"Reserved word 163 · Class "+result[0]+" · Detail "+result[1]:
+          "Back returned −2 and left the class and detail unset.";
+        choices.paths.push({mark:arm,kind:!result?"prompt":nested?"other":"main",
+          title:label+" · "+path,detail,note:location+" · Direct call"});
+        total++;
+      }
+    }
+    if(traces.size!==5 || total!==210) return;
+    for(const row of traces.values()) row.note=row.paths.filter(p=>p.kind==="main").length+" of 9 recorded";
+    casePanel("selector-traces",[...traces.values()],seen+" / 45 observed",test,"test_room_text.py");
+    casePanel("selector-answers",[...direct.values()],total+" / 210 checked",test,"room_talk_state_tests.cpp");
+  }
+  selectorAnswers();
 
   function visitPairs(tables,visits,actions,describe,choose,columns=5) {
     let active;

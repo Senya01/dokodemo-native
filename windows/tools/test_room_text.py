@@ -245,7 +245,9 @@ def outing_prompts(name, script, code):
     roots = [body for body in bodies.values()
              if sum(op["opcode"] in (0x20, 0x21) and op["references"][0]["target"] in family
                     for op in body) == len(family)-1]
-    if len(roots) != 1 or len(bodies) != 10:
+    from room_outing_cases import SUBTYPE_INDEX
+    if (len(roots) != 1 or len(bodies) != 10 or SUBTYPE_INDEX >= len(starts) - 1
+            or roots[0][0] != code[starts[SUBTYPE_INDEX]]):
         raise ValueError(f"Unknown invitation category dispatcher for {name}")
     def pool_label(item):
         offset = item["offset"] + 1

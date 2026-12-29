@@ -3761,3 +3761,7 @@ The installation supplies the real switch keys, question sites, menu sizes and l
 ## Recording each direct category choice
 
 The recorder follows the full prompt and return sequence in the talk-state test. A bit represents one completed response, including the distinction between going back at the first prompt and going back in the food submenu. The selector results use fields separate from coverage gathered by the room scripts. Older results without these fields retain no credit for the new cases.
+
+## What triggered a category question
+
+The Outing words map separates 45 script branches from 210 direct replies. Each menu links to its actor, switch arm, mask and original selector. A missing branch or call stays gray even when its direct answers pass. The source verifier checks the procedure index against each original script. Select a reply to see the category and detail returned before the next question.

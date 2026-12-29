@@ -290,6 +290,18 @@ def guest_profile_layout(tests):
             for key, name, _, group, rank, body, width, cases in guest_profile_cases()]
 
 
+def selector_layout(run):
+    """Match the direct category reports to the corresponding script masks."""
+    from native_verification import lesson_selectors
+    from room_outing_cases import SUBTYPE_INDEX, subtype_cases
+
+    if not lesson_selectors(run["tests"], current=False):
+        return []
+    return [dict(actor=ACTORS[actor], field=field, pc=pc, arm=arm, key=key, cases=cases,
+                 procedure=SUBTYPE_INDEX)
+            for field, actor, pc, arm, key, cases in subtype_cases()]
+
+
 def build(boot=None, record=RUN, local=None):
     data = load_json(ROOT / "docs/native-coverage.json")
     counts = Counter()
@@ -333,6 +345,8 @@ def build(boot=None, record=RUN, local=None):
     status["outing_lessons"] = outing_lessons(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
     status["guest_profiles"] = (guest_profile_layout(run["tests"]) if run and not status["stale"]
                                 and status["verified_targets"] else [])
+    status["lesson_selectors"] = (selector_layout(run) if run and not status["stale"]
+                                  and status["verified_targets"] else [])
     data["verification"] = status
     passed, checks_total = acceptance_counts(status)
     owners = load_json(ROOT / "docs/native-owners.json")
