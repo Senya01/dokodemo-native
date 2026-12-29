@@ -254,9 +254,9 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
 :is(#visits,#cards,#presents,#letters,#invites,#recall) .description {margin:9px 0}
 :is(#present-body,#letter-body,#invite-body) {grid-template-columns:repeat(2,minmax(0,1fr))}
 :is(#present-body,#letter-body,#invite-body) caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
@@ -322,6 +322,37 @@ dialog #close {display:block}
 @container (max-width:440px) {
   #jobs-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   #jobs-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(6px,1fr));grid-auto-rows:6px}
+}
+#controller {container-type:inline-size}
+#pad-grid {display:grid;grid-template-columns:1.04fr 1fr;gap:8px;margin:12px 0}
+#pad-grid h3 {margin-bottom:8px}
+#pad-grid .questions-field {--shade:var(--green);grid-template-columns:repeat(16,minmax(0,1fr));grid-auto-rows:10px}
+#pad-grid .questions-field span:hover {outline:1px solid white;z-index:2}
+#pad-grid #pad-chords {grid-template-columns:repeat(64,minmax(0,1fr));grid-auto-rows:clamp(4px,.78cqw,7px)}
+#pad-chords span.pad-alt {--shade:#279b62}
+#pad-chords span:nth-child(8n) {margin-inline-end:2px}
+#pad-chords span.pad-break {margin-block-end:2px}
+#pad-grid .chosen {background:var(--bg)}
+#pad-grid .pad-bits {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+#pad-grid button {display:block;padding:4px 1px;min-height:32px;font-size:12px;background:#283b4f}
+#pad-grid button[aria-pressed=true] {background:var(--green);color:var(--bg);font-weight:600}
+#pad-grid button:hover {box-shadow:inset 0 0 0 1px var(--ink)}
+#pad-ignored button {font-family:var(--mono)}
+#pad-grid .pad-axes {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#pad-grid .pad-axes .questions-field {--shade:#84bdc8}
+#pad-grid .pad-axes p {margin:8px 0 0;color:var(--muted);font:12px/1.5 var(--mono)}
+#pad-grid #pad-words {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:12px 0}
+#pad-words div {padding:5px 7px;background:var(--bg);font-size:12px;color:var(--muted)}
+#pad-words b {display:block;font:600 16px/1.4 var(--mono);color:var(--ink)}
+@container (max-width:755px) {
+  #pad-grid {grid-template-columns:minmax(0,1fr)}
+  #pad-grid #pad-chords {grid-auto-rows:clamp(4px,1.44cqw,8px)}
+}
+@container (max-width:400px) {
+  #pad-grid #pad-buttons {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #pad-grid .pad-axes {gap:8px}
+  #pad-grid .pad-axes .questions-field {grid-auto-rows:8px}
+  #pad-words b {font-size:14px}
 }
 #menus {container-type:inline-size}
 #menus .legend {margin-top:8px}
@@ -502,6 +533,7 @@ dialog #close {display:block}
 <nav aria-label="Map controls">
   <div class="links">
     <a href="#features">Features</a><a href="#checks">Windows checks</a><a href="#cases">Tests</a>
+    <a id="controller-link" href="#controller" hidden>Controller</a>
     <a id="menus-link" href="#menus" hidden>Room menus</a>
     <a id="motion-link" href="#motion" hidden>Actors</a>
     <a id="jobs-link" href="#jobs" hidden>Activities</a>
@@ -544,6 +576,41 @@ dialog #close {display:block}
   <table id="matrix" aria-label="Companion test results"><thead></thead><tbody></tbody></table>
   <p class="description">Types checks categories, repeat lessons and homophones. Edit and Load follow a corrected reading through a restart. Place checks words taught on two trips. Unlock checks 28 offers per companion. Trip checks the invitation and cancellation. Visit checks conversations and memos at every earned place, including one across closing time. Tour keeps all 14 places together in memory. Known checks familiar destinations and word lengths. Hours follows menu trips at both ends of all six periods across seven seasons. Jobs checks activities and approaches, including 924 detours. 174 rows follow a controlled setup. Another 20 have separate selection and motion tests. Meet checks offers, eligibility and cancellation. Ask checks 17 waiting actions, a timeout, an empty visitor name, the player's reply and two restarts. Guest checks saved birthdays, automatic questions, duplicate names and a second visit from the guest list. Topics checks five first-visit questions, a guest lesson, and both quizzes on a third visit. Gift follows both presents home and into a fresh game process. Rumor checks a saved local story. Series follows consecutive conversations across saves. Long checks 30 conversations, a cancelled lesson and a cold restart. Diary checks a second-day entry after ten contacts, a save and an independent evening restart. Dates covers calendar topics through the day before departure. Night, Wake and Dreams cover sleep and morning responses. Answers checks dialogue choices and Replies covers timed invitations.</p>
   <div class="map test-map"></div>
+</section>
+<section id="controller" aria-labelledby="pad-heading" hidden>
+  <div class="header-line"><h2 id="pad-heading">Windows controller input</h2><span id="pad-total" class="muted"></span></div>
+  <p class="description" id="pad-help">Every green square is a tested combination of game buttons. Pick a square, use the arrows or toggle individual buttons to follow a Windows value into the game. The two stick grids show the tested range for each output byte.</p>
+  <div id="pad-grid">
+    <div class="questions-group">
+      <h3>Game button combinations <span class="count" id="pad-count"></span></h3>
+      <div id="pad-chords" class="questions-field" aria-label="Game button combination" aria-describedby="pad-help"></div>
+      <p>Left to right, then down · 64 per row · 0x000 to 0xFFF</p>
+    </div>
+    <div class="questions-group">
+      <h3>Mapped buttons <span class="count" id="pad-bits-count"></span></h3>
+      <div id="pad-buttons" class="pad-bits" role="group" aria-label="Game buttons"></div>
+      <p id="pad-aliases"></p>
+      <div id="pad-ignored" class="pad-bits" role="group" aria-label="Ignored Windows bits"></div>
+      <div id="pad-words" aria-live="polite" aria-atomic="true">
+        <div>Windows<b id="pad-host"></b></div><div>Raw<b id="pad-raw"></b></div><div>Game<b id="pad-game"></b></div>
+      </div>
+      <div class="pad-axes">
+        <div><h3>Stick X <span class="count" id="pad-x-count"></span></h3>
+          <div class="questions-field" id="pad-x" aria-label="Horizontal output byte"></div>
+          <p id="pad-x-range"></p>
+        </div>
+        <div><h3>Stick Y <span class="count" id="pad-y-count"></span></h3>
+          <div class="questions-field" id="pad-y" aria-label="Vertical output byte"></div>
+          <p id="pad-y-range"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="pad-info">
+    <h3 id="pad-reconnect"></h3>
+    <p id="pad-range"></p>
+    <div class="question-actions"><a id="pad-test">Test details</a><a id="pad-policy">Input checks</a><a id="pad-device">Physical controller · open</a><a id="pad-code" target="_blank" rel="noreferrer">Test source</a></div>
+  </div>
 </section>
 <section id="menus" aria-labelledby="menus-heading" hidden>
   <div class="header-line"><h2 id="menus-heading">Room menu commands</h2><span id="menus-total" class="muted"></span></div>
@@ -1184,6 +1251,107 @@ dialog #close {display:block}
       cells[next].node.scrollIntoView({block:"nearest"});
     };
   }
+  function controllerMap() {
+    const data=v.controller;
+    if(!fresh || !data?.buttons?.length) return;
+    const m=run.tests["controller-input"].observations;
+    const hex=(x,n=4)=>"0x"+x.toString(16).toUpperCase().padStart(n,"0");
+    const fmt=n=>n.toLocaleString("en-US");
+    $("#controller").hidden=$("#controller-link").hidden=false;
+    $("#pad-test").href="#"+testId("controller-input");
+    $("#pad-policy").href="#"+checkId("input-policy");
+    $("#pad-device").href="#"+checkId("xinput-device");
+    $("#pad-device").textContent="Physical controller · "+labels[v.states["xinput-device"]];
+    $("#pad-code").href=source+"tools/presentation_input_tests.cpp";
+    $("#pad-total").textContent=fmt(m.windows_masks)+" Windows values · "+fmt(m.chords)+" game combinations";
+    $("#pad-count").textContent=fmt(m.chords)+" checked";
+    $("#pad-aliases").textContent="Ignored bits · "+m.aliases+" Windows values per combination";
+    $("#pad-reconnect").textContent="Held until release · "+fmt(m.reset_held)+" after reset · "+
+      fmt(m.missing_held)+" after a missing sample";
+    $("#pad-range").textContent="Both checks rearmed all "+fmt(m.reset_rearmed)+" combinations after neutral input. "+
+      "The stick test covered every value on each axis in "+fmt(m.axis_pairs)+" pairs. "+
+      "These are software checks. Hardware has a separate requirement.";
+
+    function grid(selector,size,describe,changed) {
+      const field=$(selector), cells=[];
+      field.tabIndex=0;
+      field.setAttribute("role","slider");
+      field.setAttribute("aria-valuemin","1");
+      field.setAttribute("aria-valuemax",size);
+      const content=document.createDocumentFragment();
+      for(let i=0;i<size;i++) {
+        const node=el("span");
+        node.title=describe(i);
+        node.dataset.index=i;
+        node.setAttribute("aria-hidden","true");
+        if(size===m.chords) {
+          if(((i>>3)^(i>>9))&1) node.classList.add("pad-alt");
+          if((i&511)>=448) node.classList.add("pad-break");
+        }
+        cells.push({node});
+        content.append(node);
+      }
+      field.append(content);
+      let prior;
+      function choose(i) {
+        prior?.classList.remove("chosen");
+        prior=cells[i].node;
+        prior.classList.add("chosen");
+        field.setAttribute("aria-valuenow",i+1);
+        field.setAttribute("aria-valuetext",prior.title);
+        changed(i,prior.title);
+      }
+      linkGrid(field,cells,choose);
+      return choose;
+    }
+
+    const bits=data.buttons.map((name,i)=>({name,host:m["host_"+i],raw:m["raw_"+i],game:m["delivered_"+i]}));
+    const ignored=Array.from({length:16},(_,i)=>1<<i).filter(h=>!bits.some(b=>b.host===h));
+    const describe=i=>hex(i,3)+" · "+(bits.filter(b=>i&b.game).map(b=>b.name).join(" + ")||"All released");
+    let game=0,extra=0;
+    function button(container,label,title,toggle) {
+      const node=el("button",label);
+      node.type="button";
+      node.title=title;
+      node.setAttribute("aria-label",title);
+      node.onclick=toggle;
+      $(container).append(node);
+      return node;
+    }
+    const choose=grid("#pad-chords",m.chords,describe,i=>{
+      game=i;
+      let host=extra,raw=0,down=0;
+      for(const b of bits) {
+        const pressed=!!(game&b.game);
+        b.node.setAttribute("aria-pressed",pressed);
+        if(pressed) { host|=b.host; raw|=b.raw; down++; }
+      }
+      extras.forEach((node,j)=>node.setAttribute("aria-pressed",!!(extra&ignored[j])));
+      $("#pad-bits-count").textContent=down+" of "+bits.length+" down";
+      $("#pad-host").textContent=hex(host);
+      $("#pad-raw").textContent=hex(raw);
+      $("#pad-game").textContent=hex(game,3);
+    });
+    for(const b of bits) {
+      const title=b.name+" · Windows "+hex(b.host)+" · Raw "+hex(b.raw)+" · Game "+hex(b.game,3);
+      b.node=button("#pad-buttons",b.name,title,()=>choose(game^b.game));
+    }
+    const extras=ignored.map(h=>button("#pad-ignored",hex(h),"Ignore Windows bit "+hex(h),
+      ()=>{extra^=h;choose(game);}));
+    choose(1<<4);
+    for(const axis of ["x","y"]) {
+      const target="#pad-"+axis;
+      $(target+"-count").textContent=m.bins+" bins";
+      const range=i=>{
+        // Inverting -32768 saturates, so the top Y bin has an extra value.
+        const low=axis==="x"?256*i-32768:(i===255?-32768:32513-256*i);
+        const high=axis==="x"?low+255:Math.min(32767,32768-256*i);
+        return "Byte "+i+" · "+(high-low+1)+" inputs · "+low+" to "+high;
+      };
+      grid(target,m.bins,range,(_,label)=>{$(target+"-range").textContent=label;})(128);
+    }
+  }
+  controllerMap();
   function roomMenus() {
     const slots=v.menu_dispatch;
     if(!fresh || !slots?.length) return;
@@ -3230,6 +3398,7 @@ dialog #close {display:block}
     detail.append(el("code",item.name));
     if (record) {
       const evidence = Object.entries(record.observations).filter(([key])=>
+        !(item.name==="controller-input" && /^(?:host|raw|delivered|aliases)_/.test(key)) &&
         !(item.name==="game-room-menu-matrix" && /^(?:pick|repeats)_/.test(key)) &&
         !(item.name.endsWith("-scene-jobs") && /^filter_scene_\d+_/.test(key)) &&
         !/^(?:\w+_cells_\d+|calendar_input_\d+_\d+|calendar_pick_\d+|(?:first_)?visit_(?:path|edge)_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
@@ -3400,6 +3569,7 @@ dialog #close {display:block}
     const noActors=!$("#matrix button:enabled");
     $("#matrix").hidden=noActors;
     $("#cases .description").hidden=noActors;
+    $("#controller").hidden=$("#controller-link").hidden || only.checked || !!query;
     $("#menus").hidden=$("#menus-link").hidden || only.checked || !!query;
     $("#motion").hidden=$("#motion-link").hidden || only.checked || !!query;
     $("#jobs").hidden=$("#jobs-link").hidden || only.checked || !!query;
@@ -3420,7 +3590,7 @@ dialog #close {display:block}
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

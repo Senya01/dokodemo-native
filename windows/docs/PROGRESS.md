@@ -3431,3 +3431,7 @@ The controller test carries all 65,536 Windows button masks through the native p
 ## What reaches the game after a controller poll
 
 The controller report checks 69 measurements from controller-input-tests.exe against the expected Windows, raw and game button words. Each of the 4,096 game button combinations has 16 Windows inputs. The analog check visits every value on both signed axes with 65,536 pairs. The report distinguishes an explicit reset from a missing sample and verifies neutral input before recovery. Attached device counts stay local. The hardware check remains open.
+
+## The interactive controller map
+
+The Controller section traces a game button combination to its Windows and raw button words. The four ignored bits change only the Windows value. Each stick grid gives the signed input range for each output byte. The top vertical bin includes the saturated endpoint at -32768 and contains 257 inputs. Software coverage has its own test link alongside the separate hardware requirement. Reports without a current controller measurement hide the grids.
