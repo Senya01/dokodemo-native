@@ -216,248 +216,260 @@
 <g data-layer="acceptance" data-status="blocked"><title>Feature and transition inventory completeness</title><rect x="415" y="442" width="13" height="13" fill="#738292"/></g>
 <text x="14" y="487" font-size="15" fill="#edf3f8">Release tests · needs recheck · local inputs, silent and headless</text>
 <rect x="14" y="496" width="902" height="123" fill="#1b242c"/>
-<text x="92" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Talk</text>
-<text x="160" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Lesson</text>
-<text x="233" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Types</text>
-<text x="295" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Full</text>
-<text x="353" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Edit</text>
-<text x="410" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Load</text>
-<text x="473" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Place</text>
-<text x="546" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Series</text>
-<text x="619" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Diary</text>
-<text x="687" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Dates</text>
-<text x="755" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Rumor</text>
-<text x="823" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Night</text>
-<text x="885" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Wake</text>
+<text x="91" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Talk</text>
+<text x="158" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Lesson</text>
+<text x="231" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Types</text>
+<text x="293" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Full</text>
+<text x="349" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Edit</text>
+<text x="406" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Load</text>
+<text x="468" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Place</text>
+<text x="540" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Series</text>
+<text x="612" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Diary</text>
+<text x="679" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Dates</text>
+<text x="746" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Rumor</text>
+<text x="813" y="512" font-size="12" fill="#aec6db" text-anchor="middle">Jan 1</text>
+<text x="880" y="512" font-size="12" fill="#aec6db" text-anchor="middle">00:00</text>
 <text x="22" y="531" font-size="12" fill="#edf3f8">Toro</text>
-<g data-layer="test" data-status="unverified"><title>game-toro-resume-talk · unverified</title><rect x="86" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-resume-lesson · unverified</title><rect x="154" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-lesson-categories · unverified</title><rect x="227" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-vocabulary-capacity · unverified</title><rect x="289" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-reading-confirmation · unverified</title><rect x="347" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-reading-resume · unverified</title><rect x="404" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-location-lesson · unverified</title><rect x="467" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-room-continuity · unverified</title><rect x="540" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-diary-evening · unverified</title><rect x="613" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-catalog · unverified</title><rect x="681" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-rumors · unverified</title><rect x="749" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-room-night · unverified</title><rect x="817" y="520" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-room-wake · unverified</title><rect x="879" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-resume-talk · unverified</title><rect x="85" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-resume-lesson · unverified</title><rect x="152" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-lesson-categories · unverified</title><rect x="225" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-vocabulary-capacity · unverified</title><rect x="287" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-reading-confirmation · unverified</title><rect x="343" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-reading-resume · unverified</title><rect x="400" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-location-lesson · unverified</title><rect x="462" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-room-continuity · unverified</title><rect x="534" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-diary-evening · unverified</title><rect x="606" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-catalog · unverified</title><rect x="673" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-rumors · unverified</title><rect x="740" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-new-year-contact · unverified</title><rect x="807" y="520" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-midnight-contact · unverified</title><rect x="874" y="520" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="549" font-size="12" fill="#edf3f8">Robo</text>
-<g data-layer="test" data-status="unverified"><title>game-robo-resume-talk · unverified</title><rect x="86" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-resume-lesson · unverified</title><rect x="154" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-lesson-categories · unverified</title><rect x="227" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-vocabulary-capacity · unverified</title><rect x="289" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-reading-confirmation · unverified</title><rect x="347" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-reading-resume · unverified</title><rect x="404" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-location-lesson · unverified</title><rect x="467" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-room-continuity · unverified</title><rect x="540" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-diary-evening · unverified</title><rect x="613" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-catalog · unverified</title><rect x="681" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-rumors · unverified</title><rect x="749" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-room-night · unverified</title><rect x="817" y="538" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-room-wake · unverified</title><rect x="879" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-resume-talk · unverified</title><rect x="85" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-resume-lesson · unverified</title><rect x="152" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-lesson-categories · unverified</title><rect x="225" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-vocabulary-capacity · unverified</title><rect x="287" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-reading-confirmation · unverified</title><rect x="343" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-reading-resume · unverified</title><rect x="400" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-location-lesson · unverified</title><rect x="462" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-room-continuity · unverified</title><rect x="534" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-diary-evening · unverified</title><rect x="606" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-catalog · unverified</title><rect x="673" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-rumors · unverified</title><rect x="740" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-new-year-contact · unverified</title><rect x="807" y="538" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-midnight-contact · unverified</title><rect x="874" y="538" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="567" font-size="12" fill="#edf3f8">Usagi</text>
-<g data-layer="test" data-status="unverified"><title>game-usagi-resume-talk · unverified</title><rect x="86" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-resume-lesson · unverified</title><rect x="154" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-categories · unverified</title><rect x="227" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-vocabulary-capacity · unverified</title><rect x="289" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-reading-confirmation · unverified</title><rect x="347" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-reading-resume · unverified</title><rect x="404" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-location-lesson · unverified</title><rect x="467" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-room-continuity · unverified</title><rect x="540" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-diary-evening · unverified</title><rect x="613" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-catalog · unverified</title><rect x="681" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-rumors · unverified</title><rect x="749" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-room-night · unverified</title><rect x="817" y="556" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-room-wake · unverified</title><rect x="879" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-resume-talk · unverified</title><rect x="85" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-resume-lesson · unverified</title><rect x="152" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-categories · unverified</title><rect x="225" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-vocabulary-capacity · unverified</title><rect x="287" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-reading-confirmation · unverified</title><rect x="343" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-reading-resume · unverified</title><rect x="400" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-location-lesson · unverified</title><rect x="462" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-room-continuity · unverified</title><rect x="534" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-diary-evening · unverified</title><rect x="606" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-catalog · unverified</title><rect x="673" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-rumors · unverified</title><rect x="740" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-new-year-contact · unverified</title><rect x="807" y="556" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-midnight-contact · unverified</title><rect x="874" y="556" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="585" font-size="12" fill="#edf3f8">Inu</text>
-<g data-layer="test" data-status="unverified"><title>game-inu-resume-talk · unverified</title><rect x="86" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-resume-lesson · unverified</title><rect x="154" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-lesson-categories · unverified</title><rect x="227" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-vocabulary-capacity · unverified</title><rect x="289" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-reading-confirmation · unverified</title><rect x="347" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-reading-resume · unverified</title><rect x="404" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-location-lesson · unverified</title><rect x="467" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-room-continuity · unverified</title><rect x="540" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-diary-evening · unverified</title><rect x="613" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-catalog · unverified</title><rect x="681" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-rumors · unverified</title><rect x="749" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-room-night · unverified</title><rect x="817" y="574" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-room-wake · unverified</title><rect x="879" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-resume-talk · unverified</title><rect x="85" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-resume-lesson · unverified</title><rect x="152" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-lesson-categories · unverified</title><rect x="225" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-vocabulary-capacity · unverified</title><rect x="287" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-reading-confirmation · unverified</title><rect x="343" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-reading-resume · unverified</title><rect x="400" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-location-lesson · unverified</title><rect x="462" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-room-continuity · unverified</title><rect x="534" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-diary-evening · unverified</title><rect x="606" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-catalog · unverified</title><rect x="673" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-rumors · unverified</title><rect x="740" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-new-year-contact · unverified</title><rect x="807" y="574" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-midnight-contact · unverified</title><rect x="874" y="574" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="603" font-size="12" fill="#edf3f8">Kaeru</text>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-resume-talk · unverified</title><rect x="86" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-resume-lesson · unverified</title><rect x="154" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-categories · unverified</title><rect x="227" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-vocabulary-capacity · unverified</title><rect x="289" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-reading-confirmation · unverified</title><rect x="347" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-reading-resume · unverified</title><rect x="404" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-location-lesson · unverified</title><rect x="467" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-room-continuity · unverified</title><rect x="540" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-diary-evening · unverified</title><rect x="613" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-catalog · unverified</title><rect x="681" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-rumors · unverified</title><rect x="749" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-room-night · unverified</title><rect x="817" y="592" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-room-wake · unverified</title><rect x="879" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-resume-talk · unverified</title><rect x="85" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-resume-lesson · unverified</title><rect x="152" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-categories · unverified</title><rect x="225" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-vocabulary-capacity · unverified</title><rect x="287" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-reading-confirmation · unverified</title><rect x="343" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-reading-resume · unverified</title><rect x="400" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-location-lesson · unverified</title><rect x="462" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-room-continuity · unverified</title><rect x="534" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-diary-evening · unverified</title><rect x="606" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-catalog · unverified</title><rect x="673" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-rumors · unverified</title><rect x="740" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-new-year-contact · unverified</title><rect x="807" y="592" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-midnight-contact · unverified</title><rect x="874" y="592" width="13" height="13" fill="#efbe60"/></g>
 <rect x="14" y="628" width="902" height="123" fill="#1b242c"/>
-<text x="100" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Invites</text>
-<text x="175" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Letters</text>
-<text x="246" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Ending</text>
-<text x="317" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Answers</text>
-<text x="383" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Sweep</text>
-<text x="449" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Revisit</text>
-<text x="524" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Replies</text>
-<text x="594" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Dreams</text>
-<text x="652" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Trip</text>
-<text x="709" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Places</text>
-<text x="766" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Gift</text>
-<text x="824" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Unlock</text>
-<text x="885" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Visit</text>
+<text x="92" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Night</text>
+<text x="146" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Wake</text>
+<text x="209" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Invites</text>
+<text x="286" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Letters</text>
+<text x="358" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Ending</text>
+<text x="430" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Answers</text>
+<text x="498" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Sweep</text>
+<text x="565" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Revisit</text>
+<text x="642" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Replies</text>
+<text x="714" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Dreams</text>
+<text x="772" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Trip</text>
+<text x="831" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Places</text>
+<text x="889" y="644" font-size="12" fill="#aec6db" text-anchor="middle">Gift</text>
 <text x="22" y="663" font-size="12" fill="#edf3f8">Toro</text>
-<g data-layer="test" data-status="unverified"><title>game-toro-room-invitations · unverified</title><rect x="94" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-room-letters · unverified</title><rect x="169" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-ending · unverified</title><rect x="240" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-answers · unverified</title><rect x="311" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-roster-sweep · unverified</title><rect x="377" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-roster-revisit · unverified</title><rect x="443" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-invitation-answers · unverified</title><rect x="518" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-sleep-replies · unverified</title><rect x="588" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-home-offers · unverified</title><rect x="646" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-day-places · unverified</title><rect x="703" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-outing-gifts · unverified</title><rect x="760" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-earned-trips · unverified</title><rect x="818" y="652" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-place-revisits · unverified</title><rect x="879" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-room-night · unverified</title><rect x="86" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-room-wake · unverified</title><rect x="140" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-room-invitations · unverified</title><rect x="203" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-room-letters · unverified</title><rect x="280" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-ending · unverified</title><rect x="352" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-answers · unverified</title><rect x="424" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-roster-sweep · unverified</title><rect x="492" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-roster-revisit · unverified</title><rect x="559" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-invitation-answers · unverified</title><rect x="636" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-sleep-replies · unverified</title><rect x="708" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-home-offers · unverified</title><rect x="766" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-day-places · unverified</title><rect x="825" y="652" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-outing-gifts · unverified</title><rect x="883" y="652" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="681" font-size="12" fill="#edf3f8">Robo</text>
-<g data-layer="test" data-status="unverified"><title>game-robo-room-invitations · unverified</title><rect x="94" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-room-letters · unverified</title><rect x="169" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-ending · unverified</title><rect x="240" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-answers · unverified</title><rect x="311" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-roster-sweep · unverified</title><rect x="377" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-roster-revisit · unverified</title><rect x="443" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-invitation-answers · unverified</title><rect x="518" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-sleep-replies · unverified</title><rect x="588" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-home-offers · unverified</title><rect x="646" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-day-places · unverified</title><rect x="703" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-outing-gifts · unverified</title><rect x="760" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-earned-trips · unverified</title><rect x="818" y="670" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-place-revisits · unverified</title><rect x="879" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-room-night · unverified</title><rect x="86" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-room-wake · unverified</title><rect x="140" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-room-invitations · unverified</title><rect x="203" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-room-letters · unverified</title><rect x="280" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-ending · unverified</title><rect x="352" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-answers · unverified</title><rect x="424" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-roster-sweep · unverified</title><rect x="492" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-roster-revisit · unverified</title><rect x="559" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-invitation-answers · unverified</title><rect x="636" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-sleep-replies · unverified</title><rect x="708" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-home-offers · unverified</title><rect x="766" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-day-places · unverified</title><rect x="825" y="670" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-outing-gifts · unverified</title><rect x="883" y="670" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="699" font-size="12" fill="#edf3f8">Usagi</text>
-<g data-layer="test" data-status="unverified"><title>game-usagi-room-invitations · unverified</title><rect x="94" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-room-letters · unverified</title><rect x="169" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-ending · unverified</title><rect x="240" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-answers · unverified</title><rect x="311" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-roster-sweep · unverified</title><rect x="377" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-roster-revisit · unverified</title><rect x="443" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-invitation-answers · unverified</title><rect x="518" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-sleep-replies · unverified</title><rect x="588" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-home-offers · unverified</title><rect x="646" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-day-places · unverified</title><rect x="703" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-outing-gifts · unverified</title><rect x="760" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-earned-trips · unverified</title><rect x="818" y="688" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-place-revisits · unverified</title><rect x="879" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-room-night · unverified</title><rect x="86" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-room-wake · unverified</title><rect x="140" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-room-invitations · unverified</title><rect x="203" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-room-letters · unverified</title><rect x="280" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-ending · unverified</title><rect x="352" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-answers · unverified</title><rect x="424" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-roster-sweep · unverified</title><rect x="492" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-roster-revisit · unverified</title><rect x="559" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-invitation-answers · unverified</title><rect x="636" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-sleep-replies · unverified</title><rect x="708" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-home-offers · unverified</title><rect x="766" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-day-places · unverified</title><rect x="825" y="688" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-outing-gifts · unverified</title><rect x="883" y="688" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="717" font-size="12" fill="#edf3f8">Inu</text>
-<g data-layer="test" data-status="unverified"><title>game-inu-room-invitations · unverified</title><rect x="94" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-room-letters · unverified</title><rect x="169" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-ending · unverified</title><rect x="240" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-answers · unverified</title><rect x="311" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-roster-sweep · unverified</title><rect x="377" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-roster-revisit · unverified</title><rect x="443" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-invitation-answers · unverified</title><rect x="518" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-sleep-replies · unverified</title><rect x="588" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-home-offers · unverified</title><rect x="646" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-day-places · unverified</title><rect x="703" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-outing-gifts · unverified</title><rect x="760" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-earned-trips · unverified</title><rect x="818" y="706" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-place-revisits · unverified</title><rect x="879" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-room-night · unverified</title><rect x="86" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-room-wake · unverified</title><rect x="140" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-room-invitations · unverified</title><rect x="203" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-room-letters · unverified</title><rect x="280" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-ending · unverified</title><rect x="352" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-answers · unverified</title><rect x="424" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-roster-sweep · unverified</title><rect x="492" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-roster-revisit · unverified</title><rect x="559" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-invitation-answers · unverified</title><rect x="636" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-sleep-replies · unverified</title><rect x="708" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-home-offers · unverified</title><rect x="766" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-day-places · unverified</title><rect x="825" y="706" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-outing-gifts · unverified</title><rect x="883" y="706" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="735" font-size="12" fill="#edf3f8">Kaeru</text>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-room-invitations · unverified</title><rect x="94" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-room-letters · unverified</title><rect x="169" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-ending · unverified</title><rect x="240" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-answers · unverified</title><rect x="311" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-roster-sweep · unverified</title><rect x="377" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-roster-revisit · unverified</title><rect x="443" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-invitation-answers · unverified</title><rect x="518" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-sleep-replies · unverified</title><rect x="588" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-home-offers · unverified</title><rect x="646" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-day-places · unverified</title><rect x="703" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-outing-gifts · unverified</title><rect x="760" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-earned-trips · unverified</title><rect x="818" y="724" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-place-revisits · unverified</title><rect x="879" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-room-night · unverified</title><rect x="86" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-room-wake · unverified</title><rect x="140" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-room-invitations · unverified</title><rect x="203" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-room-letters · unverified</title><rect x="280" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-ending · unverified</title><rect x="352" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-answers · unverified</title><rect x="424" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-roster-sweep · unverified</title><rect x="492" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-roster-revisit · unverified</title><rect x="559" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-invitation-answers · unverified</title><rect x="636" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-sleep-replies · unverified</title><rect x="708" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-home-offers · unverified</title><rect x="766" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-day-places · unverified</title><rect x="825" y="724" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-outing-gifts · unverified</title><rect x="883" y="724" width="13" height="13" fill="#efbe60"/></g>
 <rect x="14" y="760" width="902" height="123" fill="#1b242c"/>
-<text x="97" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Tour</text>
-<text x="170" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Known</text>
-<text x="250" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Hours</text>
-<text x="323" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Jobs</text>
-<text x="391" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Meet</text>
-<text x="458" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Long</text>
-<text x="525" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Ask</text>
-<text x="599" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Guest</text>
-<text x="684" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Topics</text>
-<text x="770" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Teach</text>
-<text x="862" y="776" font-size="12" fill="#aec6db" text-anchor="middle">24 days</text>
+<text x="101" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Unlock</text>
+<text x="173" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Visit</text>
+<text x="234" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Tour</text>
+<text x="295" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Known</text>
+<text x="361" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Hours</text>
+<text x="422" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Jobs</text>
+<text x="478" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Meet</text>
+<text x="534" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Long</text>
+<text x="590" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Ask</text>
+<text x="652" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Guest</text>
+<text x="723" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Topics</text>
+<text x="794" y="776" font-size="12" fill="#aec6db" text-anchor="middle">Teach</text>
+<text x="871" y="776" font-size="12" fill="#aec6db" text-anchor="middle">24 days</text>
 <text x="22" y="795" font-size="12" fill="#edf3f8">Toro</text>
-<g data-layer="test" data-status="unverified"><title>game-toro-trip-series · unverified</title><rect x="91" y="784" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-familiar-trips · unverified</title><rect x="164" y="784" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-travel-periods · unverified</title><rect x="244" y="784" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-scene-jobs · unverified</title><rect x="317" y="784" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-friends-menu · unverified</title><rect x="385" y="784" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-long-session · unverified</title><rect x="452" y="784" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-first-questions · unverified</title><rect x="519" y="784" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-visitors · unverified</title><rect x="593" y="784" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-guest-topics · unverified</title><rect x="678" y="784" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-guest-lessons · unverified</title><rect x="764" y="784" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-earned-stay · unverified</title><rect x="856" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-earned-trips · unverified</title><rect x="95" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-place-revisits · unverified</title><rect x="167" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-trip-series · unverified</title><rect x="228" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-familiar-trips · unverified</title><rect x="289" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-travel-periods · unverified</title><rect x="355" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-scene-jobs · unverified</title><rect x="416" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-friends-menu · unverified</title><rect x="472" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-long-session · unverified</title><rect x="528" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-first-questions · unverified</title><rect x="584" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-visitors · unverified</title><rect x="646" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-guest-topics · unverified</title><rect x="717" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-guest-lessons · unverified</title><rect x="788" y="784" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-earned-stay · unverified</title><rect x="865" y="784" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="813" font-size="12" fill="#edf3f8">Robo</text>
-<g data-layer="test" data-status="unverified"><title>game-robo-trip-series · unverified</title><rect x="91" y="802" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-familiar-trips · unverified</title><rect x="164" y="802" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-travel-periods · unverified</title><rect x="244" y="802" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-scene-jobs · unverified</title><rect x="317" y="802" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-friends-menu · unverified</title><rect x="385" y="802" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-long-session · unverified</title><rect x="452" y="802" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-first-questions · unverified</title><rect x="519" y="802" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-visitors · unverified</title><rect x="593" y="802" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-guest-topics · unverified</title><rect x="678" y="802" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-guest-lessons · unverified</title><rect x="764" y="802" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-earned-stay · unverified</title><rect x="856" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-earned-trips · unverified</title><rect x="95" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-place-revisits · unverified</title><rect x="167" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-trip-series · unverified</title><rect x="228" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-familiar-trips · unverified</title><rect x="289" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-travel-periods · unverified</title><rect x="355" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-scene-jobs · unverified</title><rect x="416" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-friends-menu · unverified</title><rect x="472" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-long-session · unverified</title><rect x="528" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-first-questions · unverified</title><rect x="584" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-visitors · unverified</title><rect x="646" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-guest-topics · unverified</title><rect x="717" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-guest-lessons · unverified</title><rect x="788" y="802" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-earned-stay · unverified</title><rect x="865" y="802" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="831" font-size="12" fill="#edf3f8">Usagi</text>
-<g data-layer="test" data-status="unverified"><title>game-usagi-trip-series · unverified</title><rect x="91" y="820" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-familiar-trips · unverified</title><rect x="164" y="820" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-travel-periods · unverified</title><rect x="244" y="820" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-scene-jobs · unverified</title><rect x="317" y="820" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-friends-menu · unverified</title><rect x="385" y="820" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-long-session · unverified</title><rect x="452" y="820" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-first-questions · unverified</title><rect x="519" y="820" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-visitors · unverified</title><rect x="593" y="820" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-guest-topics · unverified</title><rect x="678" y="820" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-guest-lessons · unverified</title><rect x="764" y="820" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-earned-stay · unverified</title><rect x="856" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-earned-trips · unverified</title><rect x="95" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-place-revisits · unverified</title><rect x="167" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-trip-series · unverified</title><rect x="228" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-familiar-trips · unverified</title><rect x="289" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-travel-periods · unverified</title><rect x="355" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-scene-jobs · unverified</title><rect x="416" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-friends-menu · unverified</title><rect x="472" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-long-session · unverified</title><rect x="528" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-first-questions · unverified</title><rect x="584" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-visitors · unverified</title><rect x="646" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-guest-topics · unverified</title><rect x="717" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-guest-lessons · unverified</title><rect x="788" y="820" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-earned-stay · unverified</title><rect x="865" y="820" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="849" font-size="12" fill="#edf3f8">Inu</text>
-<g data-layer="test" data-status="unverified"><title>game-inu-trip-series · unverified</title><rect x="91" y="838" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-familiar-trips · unverified</title><rect x="164" y="838" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-travel-periods · unverified</title><rect x="244" y="838" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-scene-jobs · unverified</title><rect x="317" y="838" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-friends-menu · unverified</title><rect x="385" y="838" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-long-session · unverified</title><rect x="452" y="838" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-first-questions · unverified</title><rect x="519" y="838" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-visitors · unverified</title><rect x="593" y="838" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-guest-topics · unverified</title><rect x="678" y="838" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-guest-lessons · unverified</title><rect x="764" y="838" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-earned-stay · unverified</title><rect x="856" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-earned-trips · unverified</title><rect x="95" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-place-revisits · unverified</title><rect x="167" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-trip-series · unverified</title><rect x="228" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-familiar-trips · unverified</title><rect x="289" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-travel-periods · unverified</title><rect x="355" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-scene-jobs · unverified</title><rect x="416" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-friends-menu · unverified</title><rect x="472" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-long-session · unverified</title><rect x="528" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-first-questions · unverified</title><rect x="584" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-visitors · unverified</title><rect x="646" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-guest-topics · unverified</title><rect x="717" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-guest-lessons · unverified</title><rect x="788" y="838" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-earned-stay · unverified</title><rect x="865" y="838" width="13" height="13" fill="#efbe60"/></g>
 <text x="22" y="867" font-size="12" fill="#edf3f8">Kaeru</text>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-trip-series · unverified</title><rect x="91" y="856" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-familiar-trips · unverified</title><rect x="164" y="856" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-travel-periods · unverified</title><rect x="244" y="856" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-scene-jobs · unverified</title><rect x="317" y="856" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-friends-menu · unverified</title><rect x="385" y="856" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-long-session · unverified</title><rect x="452" y="856" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-first-questions · unverified</title><rect x="519" y="856" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-visitors · unverified</title><rect x="593" y="856" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-guest-topics · unverified</title><rect x="678" y="856" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-guest-lessons · unverified</title><rect x="764" y="856" width="13" height="13" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-earned-stay · unverified</title><rect x="856" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-earned-trips · unverified</title><rect x="95" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-place-revisits · unverified</title><rect x="167" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-trip-series · unverified</title><rect x="228" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-familiar-trips · unverified</title><rect x="289" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-travel-periods · unverified</title><rect x="355" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-scene-jobs · unverified</title><rect x="416" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-friends-menu · unverified</title><rect x="472" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-long-session · unverified</title><rect x="528" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-first-questions · unverified</title><rect x="584" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-visitors · unverified</title><rect x="646" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-guest-topics · unverified</title><rect x="717" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-guest-lessons · unverified</title><rect x="788" y="856" width="13" height="13" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-earned-stay · unverified</title><rect x="865" y="856" width="13" height="13" fill="#efbe60"/></g>
 <rect x="14" y="892" width="294" height="74" fill="#1b242c"/>
 <text x="22" y="908" font-size="12" fill="#edf3f8">Companions</text>
-<text x="300" y="908" font-size="11" fill="#aec6db" text-anchor="end">0/63</text>
+<text x="300" y="908" font-size="11" fill="#aec6db" text-anchor="end">0/53</text>
 <g data-layer="test" data-status="unverified"><title>game-inu-additional-outings · unverified</title><rect x="22" y="915" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-inu-introduction · unverified</title><rect x="33" y="915" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-inu-lesson-cancel · unverified</title><rect x="44" y="915" width="9" height="9" fill="#efbe60"/></g>
@@ -465,62 +477,52 @@
 <g data-layer="test" data-status="unverified"><title>game-inu-lesson-robot · unverified</title><rect x="66" y="915" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-inu-linked-stay · unverified</title><rect x="77" y="915" width="9" height="9" fill="#efbe60"/></g>
 <g data-layer="test" data-status="unverified"><title>game-inu-menu-save · unverified</title><rect x="88" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-midnight-contact · unverified</title><rect x="99" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-new-year-contact · unverified</title><rect x="110" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-sustained · unverified</title><rect x="121" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-visitor-phone · unverified</title><rect x="132" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-visitor-phone-revise · unverified</title><rect x="143" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-inu-vm-branches · unverified</title><rect x="154" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-additional-outings · unverified</title><rect x="165" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-introduction · unverified</title><rect x="176" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-cancel · unverified</title><rect x="187" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-film · unverified</title><rect x="198" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-robot · unverified</title><rect x="209" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-linked-stay · unverified</title><rect x="220" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-menu-save · unverified</title><rect x="231" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-midnight-contact · unverified</title><rect x="242" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-new-year-contact · unverified</title><rect x="253" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-sustained · unverified</title><rect x="264" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-visitor-phone · unverified</title><rect x="275" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-visitor-phone-revise · unverified</title><rect x="286" y="915" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-vm-branches · unverified</title><rect x="22" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-kaeru-vm-situations · unverified</title><rect x="33" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-additional-outings · unverified</title><rect x="44" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-introduction · unverified</title><rect x="55" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-lesson-cancel · unverified</title><rect x="66" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-lesson-film · unverified</title><rect x="77" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-lesson-robot · unverified</title><rect x="88" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-linked-stay · unverified</title><rect x="99" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-menu-save · unverified</title><rect x="110" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-midnight-contact · unverified</title><rect x="121" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-new-year-contact · unverified</title><rect x="132" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-sustained · unverified</title><rect x="143" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-visitor-35023 · unverified</title><rect x="154" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-visitor-phone · unverified</title><rect x="165" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-visitor-phone-revise · unverified</title><rect x="176" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-vm-branches · unverified</title><rect x="187" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-robo-vm-situations · unverified</title><rect x="198" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-midnight-contact · unverified</title><rect x="209" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-new-year-contact · unverified</title><rect x="220" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-sustained · unverified</title><rect x="231" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-visitor-phone · unverified</title><rect x="242" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-visitor-phone-revise · unverified</title><rect x="253" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-toro-vm-branches · unverified</title><rect x="264" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-additional-outings · unverified</title><rect x="275" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-introduction · unverified</title><rect x="286" y="926" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-cancel · unverified</title><rect x="22" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-film · unverified</title><rect x="33" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-robot · unverified</title><rect x="44" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-linked-stay · unverified</title><rect x="55" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-menu-save · unverified</title><rect x="66" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-midnight-contact · unverified</title><rect x="77" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-new-year-contact · unverified</title><rect x="88" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-quiz-seeded · unverified</title><rect x="99" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-quiz-zero · unverified</title><rect x="110" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-sustained · unverified</title><rect x="121" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-visitor-phone · unverified</title><rect x="132" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-visitor-phone-revise · unverified</title><rect x="143" y="937" width="9" height="9" fill="#efbe60"/></g>
-<g data-layer="test" data-status="unverified"><title>game-usagi-vm-branches · unverified</title><rect x="154" y="937" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-sustained · unverified</title><rect x="99" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-visitor-phone · unverified</title><rect x="110" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-visitor-phone-revise · unverified</title><rect x="121" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-inu-vm-branches · unverified</title><rect x="132" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-additional-outings · unverified</title><rect x="143" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-introduction · unverified</title><rect x="154" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-cancel · unverified</title><rect x="165" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-film · unverified</title><rect x="176" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-lesson-robot · unverified</title><rect x="187" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-linked-stay · unverified</title><rect x="198" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-menu-save · unverified</title><rect x="209" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-sustained · unverified</title><rect x="220" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-visitor-phone · unverified</title><rect x="231" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-visitor-phone-revise · unverified</title><rect x="242" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-vm-branches · unverified</title><rect x="253" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-kaeru-vm-situations · unverified</title><rect x="264" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-additional-outings · unverified</title><rect x="275" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-introduction · unverified</title><rect x="286" y="915" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-lesson-cancel · unverified</title><rect x="22" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-lesson-film · unverified</title><rect x="33" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-lesson-robot · unverified</title><rect x="44" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-linked-stay · unverified</title><rect x="55" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-menu-save · unverified</title><rect x="66" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-sustained · unverified</title><rect x="77" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-visitor-35023 · unverified</title><rect x="88" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-visitor-phone · unverified</title><rect x="99" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-visitor-phone-revise · unverified</title><rect x="110" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-vm-branches · unverified</title><rect x="121" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-robo-vm-situations · unverified</title><rect x="132" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-sustained · unverified</title><rect x="143" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-visitor-phone · unverified</title><rect x="154" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-visitor-phone-revise · unverified</title><rect x="165" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-toro-vm-branches · unverified</title><rect x="176" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-additional-outings · unverified</title><rect x="187" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-introduction · unverified</title><rect x="198" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-cancel · unverified</title><rect x="209" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-film · unverified</title><rect x="220" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-lesson-robot · unverified</title><rect x="231" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-linked-stay · unverified</title><rect x="242" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-menu-save · unverified</title><rect x="253" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-quiz-seeded · unverified</title><rect x="264" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-quiz-zero · unverified</title><rect x="275" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-sustained · unverified</title><rect x="286" y="926" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-visitor-phone · unverified</title><rect x="22" y="937" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-visitor-phone-revise · unverified</title><rect x="33" y="937" width="9" height="9" fill="#efbe60"/></g>
+<g data-layer="test" data-status="unverified"><title>game-usagi-vm-branches · unverified</title><rect x="44" y="937" width="9" height="9" fill="#efbe60"/></g>
 <rect x="317" y="892" width="294" height="74" fill="#1b242c"/>
 <text x="325" y="908" font-size="12" fill="#edf3f8">Game and platform</text>
 <text x="603" y="908" font-size="11" fill="#aec6db" text-anchor="end">0/84</text>

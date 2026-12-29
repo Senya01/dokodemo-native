@@ -3307,3 +3307,7 @@ Each square in Calendar history represents one source row. Green marks single se
 ## Two conversations on January 1
 
 Five headless room tests start on January 1 with a birthday on the same day. Each companion completes the introduction and receives two ordinary talk inputs with an autonomous activity between them. The controller chooses the topics. The checks require a revealed line from each topic, a nonblank frame, the first answer when prompted, completion and the next activity. Toro, Robo and Inu started with the birthday. Usagi and Kaeru started with New Year. These first-day sessions use the game renderer in memory with a fixed test date and no system clock changes.
+
+## January and midnight on the companion map
+
+The Windows companion matrix has separate Jan 1 and 00:00 columns. Choose Played in the room on Jan 1 on the calendar. Each of the ten entries shows the contact order, a message site, answer count and next activity. The entry points to its own headless room test. The catalog checks remain separate. The midnight tests cross the day boundary and exercise a save and reload.

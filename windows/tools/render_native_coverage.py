@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 from native_code_inventory import ACTORS, CPP_TEXT, collect_code
-from native_verification import (ROOT, actor_command_summary, calendar_decisions, calendar_inputs, calendar_selections, cue_summary, load_json,
+from native_verification import (ROOT, actor_command_summary, calendar_decisions, calendar_inputs, calendar_selections, cue_summary, load_json, new_year_contacts,
                                  outing_lessons, program_summary, verification)
 from render_native_status_images import (
     acceptance_counts, badge_svg, code_badge_svg, format_progress_percent, map_badge_svg, map_svg,
@@ -92,6 +92,7 @@ def case_layout(tests):
         ("Full", "vocabulary-capacity"), ("Edit", "reading-confirmation"),
         ("Load", "reading-resume"), ("Place", "location-lesson"),
         ("Series", "room-continuity"), ("Diary", "diary-evening"), ("Dates", "catalog"), ("Rumor", "rumors"),
+        ("Jan 1", "new-year-contact"), ("00:00", "midnight-contact"),
         ("Night", "room-night"), ("Wake", "room-wake"), ("Invites", "room-invitations"),
         ("Letters", "room-letters"), ("Ending", "ending"), ("Answers", "answers"), ("Sweep", "roster-sweep"),
         ("Revisit", "roster-revisit"), ("Replies", "invitation-answers"), ("Dreams", "sleep-replies"), ("Trip", "home-offers"), ("Places", "day-places"),
@@ -280,6 +281,7 @@ def build(boot=None, record=RUN, local=None):
     status["calendar_decisions"] = calendar_decisions(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
     status["calendar_inputs"] = calendar_inputs(run["tests"]) if status["calendar_decisions"] else {}
     status["calendar_selections"] = calendar_selections(run["tests"]) if status["calendar_decisions"] else {}
+    status["new_year_contacts"] = new_year_contacts(run["tests"]) if status["calendar_decisions"] else {}
     status["initial_calendar"] = (calendar_decisions(run["tests"], initial=True)
                                   if status["calendar_decisions"] else {})
     status["outing_lessons"] = outing_lessons(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}

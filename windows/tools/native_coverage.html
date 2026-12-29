@@ -668,6 +668,7 @@ dialog #close {display:block}
         <option value="repeat">Repeated procedures</option>
         <option value="once">One-time selections</option>
         <option value="pool">Repeatable choices</option>
+        <option value="january">Played in the room on Jan 1</option>
       </select>
     </label>
     <div class="legend" aria-label="Paths per entry">
@@ -684,6 +685,7 @@ dialog #close {display:block}
       <strong id="calendar-title"></strong>
       <p id="calendar-description"></p>
       <p id="calendar-history"></p>
+      <p id="calendar-january" hidden></p>
     </div>
     <div id="calendar-inputs" hidden>
       <div class="header-line"><h3>What opens this conversation?</h3><span class="count" id="input-total"></span></div>
@@ -697,7 +699,7 @@ dialog #close {display:block}
       <div id="input-grid" class="questions-field" tabindex="0" role="slider" aria-label="Tested household combinations" aria-valuemin="1" aria-valuemax="16" aria-describedby="input-instructions"></div>
       <p id="input-result" role="status"></p>
     </div>
-    <div class="question-actions"><a id="calendar-test">Test details</a><a id="calendar-code" target="_blank" rel="noreferrer">Test source</a></div>
+    <div class="question-actions"><a id="calendar-test">Test details</a><a id="calendar-room-test" hidden>Jan 1 room test</a><a id="calendar-code" target="_blank" rel="noreferrer">Test source</a></div>
   </div>
 </section>
 <section id="excursions" aria-labelledby="excursion-heading" hidden>
@@ -1667,7 +1669,8 @@ dialog #close {display:block}
         const history=v.calendar_selections?.[actor]?.rows.flatMap((picks,i)=>
           picks.map((n,j)=>({n,row:i+1,slot:j+1,width:picks.length})));
         const cells=rows.map((row,i)=>({...row,position:i+1,same:occurrences.get(row.entry),pick:history?.[i],
-          early:v.initial_calendar[actor][i],later:v.calendar_decisions[actor][i]}))
+          early:v.initial_calendar[actor][i],later:v.calendar_decisions[actor][i],
+          january:v.new_year_contacts?.[actor]?.[i]}))
           .filter(row=>{
             switch(picker.value) {
               case "all": return true;
@@ -1675,6 +1678,7 @@ dialog #close {display:block}
               case "quiet": return !row.declined && !row.labels;
               case "once": return row.pick?.width===1;
               case "pool": return row.pick?.width>1;
+              case "january": return row.january?.entry===row.entry;
               case "repeat": return row.same.length>1;
               case "long": return row.paths>=100;
               default: return row[picker.value]>0;
@@ -1739,6 +1743,21 @@ dialog #close {display:block}
               "Choice "+pick.slot+" of "+pick.width+". Available again after selection.";
             historyLine.textContent="Source row "+pick.row+" · "+detail+" "+
               count(pick.n,"pick")+" in each birthday test (Jan 1 and Feb 29). History restored in memory.";
+          }
+          const visit=row.january;
+          const note=$("#calendar-january");
+          const link=$("#calendar-room-test");
+          note.hidden=link.hidden=!visit || visit.entry!==row.entry;
+          if(!note.hidden) {
+            const topic=row.position===1?"Birthday":"New Year";
+            const order=visit.order===1?"first":"second";
+            note.textContent="Jan 1 room test · "+topic+" came "+order+". Line "+address(visit.line)+
+              " appeared. "+count(visit.replies,"answer")+". Activity "+visit.activity+
+              " began at update "+fmt(visit.frame)+".";
+            link.href="#"+testId("game-"+actor.toLowerCase()+"-new-year-contact");
+          } else {
+            note.textContent="";
+            link.removeAttribute("href");
           }
           compareInputs(actor,row,first);
           $("#calendar-test").href="#"+testId("game-"+actor.toLowerCase()+"-catalog");
