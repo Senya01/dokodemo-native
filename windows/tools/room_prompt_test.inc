@@ -154,8 +154,9 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
         {0,818,0x2e929,0x2e969,0x9cb4,0x9cc7,{0x9cd9,0x9d00,0x9d11}},
         {0,436,0x5090b,0x5094c,0x9cb4,0x9cc7,{0x9cd9,0x9d00,0x9d11}},
         {0,99,0x6e801,0x6e8aa,0x9cb4,0x9cc7,{0x9cd9,0x9d00,0x9d11}},
+        {1,481,0x185b0,0x1866b,0xa5c8,0xa5d7,{0xa5e1,0xa601,0xa621}},
     };
-    if(species!=0) return;
+    if(species>1) return;
     for(const auto& item:prompts) if(item.actor==species) for(unsigned row:{0u,600u}) {
         auto first=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
         const bool extra=item.topic==0x6e801;
@@ -193,7 +194,7 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
         if(extra) Check(words.FieldInt(163,4)==1,"The earlier person was not used");
 
         const auto& program=trace->program;
-        const auto call=0x897du;
+        const auto call=species?0x89c8u:0x897du;
         const auto point=[&](unsigned site, unsigned opcode) {
             return std::find_if(program.begin(),program.end(),[&](const auto& step) {
                 return step.site==site && step.opcode==opcode;
@@ -212,9 +213,10 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
         }
         Check(row?messages.empty():messages==item.lines,"Unexpected profile name response");
         if(continues) lesson.Expect(0x50a89,typed);
-        else if(row) Check(lesson.messages.count(0x443e),"Missing correction after the player's name");
-        else lesson.Expect(0x9cd9,typed);
-        Check(lesson.messages.count(0x7d5fa),"Profile name prompt missed the farewell");
+        else if(row) Check(lesson.messages.count(species?0x447c:0x443e),"Missing correction after the player's name");
+        else if(!species) lesson.Expect(0x9cd9,typed);
+        else if(item.topic==0x185b0) lesson.Expect(0xa601,typed);
+        Check(lesson.messages.count(species?0x5beec:0x7d5fa),"Profile name prompt missed the farewell");
         RecordProgram(seen,*trace);
         std::cout<<"Name callback actor "<<species<<" rank "<<item.rank<<" topic "<<item.topic
                  <<" target "<<item.callback<<" row "<<row<<" lines "<<messages.size()

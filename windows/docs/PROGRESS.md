@@ -3509,3 +3509,7 @@ Each panel has 72 tiles. Within each set of eight, four prior answer pairs use d
 ## Toro recognizes both names at three prompts
 
 Start three conversations through the normal roster selector. One needs a previous lesson about a person. The six cases submit the nickname or the player's name at the word prompt, follow the callback at 9CB4, then check the next editor or the continuation. In the earthquake story the player name can be used as the known word. No case leaves a new word, a pending story or a gap in the dictionary.
+
+## A joke about Robo in A5C8
+
+Fallback rank 481 selects 185B0. Its word editor sends rows 0 and 600 through the indirect call to A5C8. The nickname prompts a three-line joke. The player name instead prompts a correction. The test checks the return to the story, the farewell and the next free dictionary row.
