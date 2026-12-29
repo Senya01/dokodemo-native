@@ -1,5 +1,6 @@
 #pragma once
 #include "profile_fields.h"
+#include "controller_input.h"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -18,7 +19,8 @@ struct NotebookWord {
 
 class RoomNotebook {
 public:
-    void Open(const RoomVocabulary& vocabulary, std::uint32_t held);
+    void Open(const RoomVocabulary& vocabulary, std::uint32_t held,
+              const DirectionRepeats::Samples& samples={});
     void Step(std::uint32_t buttons, bool fade_complete = true);
     bool visible() const { return phase_ != Phase::closed; }
     bool closing() const { return phase_ == Phase::closing; }
@@ -29,7 +31,7 @@ public:
     bool deletion_pending() const { return phase_ == Phase::delete_word; }
     void FinishDeletion(RoomVocabulary& vocabulary);
     void FinishReading(RoomVocabulary& vocabulary,std::optional<std::string> returned_written,
-                       std::uint32_t held_buttons);
+                       std::uint32_t held_buttons,const DirectionRepeats::Samples& samples={});
     unsigned action_clip() const { return phase_ == Phase::action_close ? 14 : 13; }
     unsigned action_frame() const { return frame_; }
     unsigned action_cursor() const { return action_; }
@@ -54,7 +56,7 @@ private:
     Phase phase_ = Phase::closed;
     std::vector<NotebookWord> words_;
     std::vector<unsigned> visible_, effects_;
-    std::array<unsigned,4> held_{};
+    DirectionRepeats directions_;
     unsigned tab_=1, selected_=0, action_=0, frame_=0, boundary_=0;
     std::uint32_t previous_=0;
     ProfileConfirmation question_;

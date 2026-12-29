@@ -2739,6 +2739,63 @@ void RelearnAfterDeletion(gameplay::RoomTalkState talk,const recovered::PackageV
     };
     const unsigned first=lesson("Ribbon","\x82\xe8\x82\xda\x82\xf1");
     Check(words.FieldInt(first,4)==0,"New first word starts with no conversation selections");
+    {
+        gameplay::RoomNotebook book;
+        book.Open(words,0x20);
+        for(unsigned n=1;n<10;++n) book.Step(0x20,n==9);
+        Check(book.list_ready() && book.tab()==1,"Memo changed during fade");
+        book.Step(0x20);
+        std::cout<<"Input memo first tab "<<book.tab()<<'\n';
+        Check(book.tab()==2,"Memo lost the first opening sample");
+    }
+    for(unsigned duration=1;duration<=37;++duration) {
+        gameplay::DirectionRepeats room;
+        for(unsigned n=0;n<duration;++n) room.Tick(0x20);
+        gameplay::RoomNotebook opening;
+        opening.Open(words,0x20,room.samples());
+        for(unsigned n=0;n<10;++n) opening.Step(0x20,n==9);
+        Check(opening.tab()==1,"Notebook input leaked through the fade");
+        opening.Step(0x20);
+        Check(opening.tab()==1+unsigned(duration%2==0),"First notebook repeat out of phase");
+        opening.Step(0x20);
+        Check(opening.tab()==2,"Missing notebook repeat after entry");
+
+        for(bool accept:{false,true}) {
+            gameplay::RoomNotebook book;
+            auto current=words;
+            book.Open(current,0);
+            book.Step(0);
+            book.Step(0x80);
+            book.Step(0);
+            Check(book.tab()==13 && book.count()==1 && book.selected_item()->row==first,
+                  "Wrong lesson in the word memo");
+            book.Step(0x2000);
+            for(unsigned n=0;n<10;++n) book.Step(0);
+            Check(book.actions_ready() && book.action_cursor()==0,"No reading action");
+            book.Step(0x2000);
+            for(unsigned n=0;n<10;++n) book.Step(0);
+            Check(book.reading_edit_active(),"No reading editor");
+            gameplay::DirectionRepeats editor;
+            for(unsigned n=0;n<duration;++n) {
+                editor.Tick(0x80);
+                book.Step(0x80);
+            }
+            const std::string text=accept?"TEST":std::string(words.FieldText(first,2));
+            book.FinishReading(current,accept?std::optional<std::string>(text):std::nullopt,0x80,editor.samples());
+            Check(book.list_ready() && book.tab()==13 && current.FieldText(first,2)==text &&
+                  book.selected_item()->reading==text,"Editor returned a stale word");
+            const auto next=duration<=10 ? 11-duration : 1+duration%2;
+            for(unsigned n=1;n<next;++n) {
+                book.Step(0x80);
+                Check(book.tab()==13,"A repeat escaped early from the editor");
+            }
+            book.Step(0x80);
+            Check(book.tab()==12,"Missing repeat when leaving the reading editor");
+            book.Step(0x80);
+            Check(book.tab()==12,"Reading editor caused a double press");
+        }
+    }
+    std::cout<<"Input memo opening 37 accept 37 cancel 37\n";
     const std::array<std::string_view,2> important_beautiful{"\x91\xe5\x90\xd8","\x83\x4c\x83\x8c\x83\x43"};
     AskWearableTraits(talk,font,19,{10,15},important_beautiful);
     Check(words.FieldInt(first,4)==1 && words.FieldInt(first,14)==0x82000 && words.FieldInt(first,15)==0x82000 &&

@@ -559,7 +559,7 @@ struct PostProfile::Data {
                     }
                     ReceiveSystemSounds(inventory.TakeEffects());
                 } else if (current_view == View::notebook) {
-                    notebook.Open(talk.vocabulary(), buttons);
+                    notebook.Open(talk.vocabulary(), buttons, directions.samples());
                     RecordMenuDestination("notebook-open");
                     ReceiveSystemSounds(notebook.TakeEffects());
                 } else if (current_view == View::options) {
@@ -661,11 +661,11 @@ struct PostProfile::Data {
             using Phase = RoomWordEntry::Phase;
             switch (word_entry.phase()) {
             case Phase::closed_word:
-                notebook.FinishReading(talk.vocabulary(), word_entry.written(), buttons);
+                notebook.FinishReading(talk.vocabulary(), word_entry.written(), buttons, directions.samples());
                 break;
             case Phase::closed_empty:
             case Phase::timed_out:
-                notebook.FinishReading(talk.vocabulary(), std::nullopt, buttons);
+                notebook.FinishReading(talk.vocabulary(), std::nullopt, buttons, directions.samples());
                 break;
             default: break;
             }

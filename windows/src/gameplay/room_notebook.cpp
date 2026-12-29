@@ -32,11 +32,13 @@ void SortMemo(std::vector<unsigned>& ids, int first, int last, const Before& bef
 }
 }
 
-void RoomNotebook::Open(const RoomVocabulary& vocabulary,std::uint32_t held) {
+void RoomNotebook::Open(const RoomVocabulary& vocabulary,std::uint32_t held,
+                        const DirectionRepeats::Samples& samples) {
     if(visible()) return;
     ReadWords(vocabulary);
     tab_=1; action_=frame_=boundary_=0;
-    previous_=held; held_.fill(0);
+    previous_=held;
+    directions_.Open(held,samples);
     Filter();
     phase_=Phase::opening;
     effects_={12};
@@ -92,7 +94,7 @@ std::vector<unsigned> RoomNotebook::TakeEffects() {
 }
 
 void RoomNotebook::FinishReading(RoomVocabulary& vocabulary,std::optional<std::string> returned_written,
-                                 std::uint32_t held_buttons) {
+                                 std::uint32_t held_buttons,const DirectionRepeats::Samples& samples) {
     if(!reading_edit_active()) return;
     if(returned_written && !returned_written->empty()) {
         auto& word=words_[visible_[selected_]];
@@ -100,7 +102,8 @@ void RoomNotebook::FinishReading(RoomVocabulary& vocabulary,std::optional<std::s
         word.reading=std::move(*returned_written);
     }
     // 2E75C clears the modal owner. 2DE60 rebuilds the list only on a tab change.
-    previous_=held_buttons; held_.fill(0);
+    previous_=held_buttons;
+    directions_.Open(held_buttons,samples);
     action_=frame_=0; phase_=Phase::list;
 }
 
@@ -132,14 +135,8 @@ void RoomNotebook::Step(std::uint32_t buttons,bool fade_complete) {
     const unsigned edge=buttons&~previous_;
     previous_=buttons;
     constexpr unsigned down=0x40,up=0x10,right=0x20,left=0x80,ok=0x2000,back=0x4000;
-    constexpr unsigned dirs[]{down,up,right,left};
-    std::array<bool,4> move{};
-    for(unsigned i=0;i<4;++i) {
-        auto& ticks=held_[i];
-        if(!(buttons&dirs[i])) { ticks=0; continue; }
-        move[i]=(edge&dirs[i]) || (ticks>=10 && !(ticks%2));
-        ticks=ticks<12?ticks+1:11;
-    }
+    // 2E174..2E360 uses the age of each room button through both overlays.
+    const auto move=directions_.Tick(buttons);
     switch(phase_) {
     case Phase::closed:
     case Phase::delete_word:

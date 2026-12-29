@@ -3411,3 +3411,7 @@ The tabs now use player name, companion kind, nickname and last meeting in BOOT 
 ## Holding a filter button while opening the bag
 
 The room passes the four current button ages into the bag, including the gift offer and receipt lists. With Right held on the opening frame, the first repeat now moves the filter at sample 11. The tests cover 37 earlier hold lengths in each of four modes, the final filter, and a fresh press that wraps to the first filter.
+
+## Returning to the word memo with a held arrow
+
+The list now receives the room button ages when it opens and again when the reading keyboard closes. An actual wearable lesson supplies the word. The test covers 37 incoming hold lengths on the opening tab and after each of accepting and cancelling a reading edit. It checks the word, the first move and the following frame before continuing through deletion and a new lesson.
