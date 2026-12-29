@@ -149,7 +149,7 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
     struct Prompt {
         unsigned actor,rank,topic,assign,callback,branch;
         std::vector<unsigned> lines;
-        unsigned nickname;
+        unsigned nickname, nickname_farewell{};
     };
     static const Prompt prompts[]{
         {0,818,0x2e929,0x2e969,0x9cb4,0x9cc7,{0x9cd9,0x9d00,0x9d11},0x9cd9},
@@ -157,6 +157,7 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
         {0,99,0x6e801,0x6e8aa,0x9cb4,0x9cc7,{0x9cd9,0x9d00,0x9d11},0x9cd9},
         {1,481,0x185b0,0x1866b,0xa5c8,0xa5d7,{0xa5e1,0xa601,0xa621},0xa601},
         {1,511,0x1433e,0x14389,0xa807,0xa80d,{0xa817,0xa83f,0xa874},0xa83f},
+        {1,508,0x14a00,0x14ae6,0xa8a1,0xa8b0,{0xa8ba,0xa8de},0xa8de,0x5bec3},
     };
     if(species>1) return;
     for(const auto& item:prompts) if(item.actor==species) for(unsigned row:{0u,600u}) {
@@ -217,12 +218,15 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
         if(continues) lesson.Expect(0x50a89,typed);
         else if(row) Check(lesson.messages.count(species?0x447c:0x443e),"Missing correction after the player's name");
         else if(item.nickname) lesson.Expect(item.nickname,typed);
-        Check(lesson.messages.count(species?0x5beec:0x7d5fa),"Profile name prompt missed the farewell");
+        // Robo selects a farewell with GAME22 after the lesson.
+        const unsigned farewell=!row && item.nickname_farewell ? item.nickname_farewell :
+                                (species?0x5beec:0x7d5fa);
+        Check(lesson.messages.count(farewell),"Profile name prompt missed the farewell");
         RecordProgram(seen,*trace);
         std::cout<<"Name callback actor "<<species<<" rank "<<item.rank<<" topic "<<item.topic
                  <<" target "<<item.callback<<" row "<<row<<" lines "<<messages.size()
                  <<" editors "<<lesson.observed_reservations<<" answers "<<totals.accepted
-                 <<" free "<<free<<" return 1"<<std::endl;
+                 <<" free "<<free<<" farewell "<<farewell<<" return 1"<<std::endl;
     }
 }
 
