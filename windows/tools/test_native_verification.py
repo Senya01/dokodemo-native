@@ -2650,19 +2650,25 @@ class JournalTests(unittest.TestCase):
                 retries = paths if "direct=0 " in row else 0
                 rows[i] += f" accepted={paths} retries={retries} declines={retries} fallback=0"
         rows[10:10] = [
-            "topic_retry actor=4 month=6 last=0 declines=2 accepted=1 fallback=0 returned=1",
-            "topic_retry actor=4 month=6 last=409 declines=3 accepted=0 fallback=1 returned=1"]
+            "topic_retry actor=4 month=6 first=417 second=412 last=0 declines=2 accepted=1 fallback=0 returned=1",
+            "topic_retry actor=4 month=6 first=417 second=412 last=409 declines=3 accepted=0 fallback=1 returned=1"]
+        rows[:0] = [
+            "topic_retry actor=0 day=1 first=847 second=846 last=0 declines=2 accepted=1 fallback=0 returned=1",
+            "topic_retry actor=0 day=1 first=847 second=846 last=26 declines=3 accepted=0 fallback=1 returned=1"]
         log = "\n".join(rows)
         name = "game-topic-conditions"
         self.assertEqual(measurements(name, log), dict(cases=41, paths=2349, direct=705, controls=1644,
                                                        entries=13, catalog_visits=17,
-                                                       second_choices=1644, third_choices=1, backup_returns=1,
-                                                       retry_draws=1648, declined_topics=1649, returned_contacts=2351))
+                                                       second_choices=1644, third_choices=2, backup_returns=2,
+                                                       retry_draws=1652, declined_topics=1654, returned_contacts=2353))
         for bad in (log+"\n"+rows[0], log.replace("row=43", "row=42"), log.replace("direct=0", "direct=1", 1),
                     log.replace("state=5", "state=4"), log.replace("state=7", "state=6"), log[:-1],
                     log.replace("accepted=37", "accepted=36"), log.replace("retries=85", "retries=0", 1),
                     log.replace("declines=2 ", "declines=3 "), log.replace("fallback=1", "fallback=0"),
-                    log.replace(rows[10], ""), log.replace(rows[11], rows[10]),
+                    log.replace("first=847", "first=846"), log.replace("second=846", "second=26"),
+                    log.replace("last=26 ", "last=27 "), log.replace("day=1 ", "day=2 "),
+                    log.replace(rows[0], ""), log.replace(rows[1], rows[0]),
+                    log.replace(rows[12], ""), log.replace("last=409 ", "last=412 "),
                     log.replace("returned=1", "returned=0")):
             with self.assertRaises(ValueError):
                 measurements(name, bad)

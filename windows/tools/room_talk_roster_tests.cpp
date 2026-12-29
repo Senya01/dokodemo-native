@@ -1376,6 +1376,36 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
         Check(paths && !calls.errors && (accept ? direct==paths : !direct),"Unexpected ordinary topic outcome");
         ++tested;
     };
+    // Each run starts with an untouched selector. Descending ranks stay
+    // stable when a declined entry is removed from the candidate list.
+    const auto three_draws=[&](const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& model,
+                               std::array<unsigned,3> ranks,const char* context) {
+        for(bool exhaust:{false,true}) {
+            auto cold=roster;
+            const auto first=cold.Consume(ranks[0]);
+            auto fresh=roster;
+            Check(cold.Consume(ranks[1])==fresh.Consume(ranks[1]),"Second condition gate moved");
+            fresh=roster;
+            const unsigned last=exhaust ? ranks[2] : 0;
+            Check(cold.Consume(last)==fresh.Consume(last),"Third condition gate moved");
+            roster_sweep::Counts checks;
+            checks.dispatch.enabled=true;
+            checks.after_decline=exhaust?&backup:&third;
+            roster_sweep::Plan plan{first};
+            roster_sweep::Trial(font,actor,ranks[0],talk,model,roster,plan,{},checks,
+                                nullptr,0,{ranks[1],last});
+            const auto& d=checks.dispatch;
+            Check(checks.trials==1 && !checks.errors && !checks.direct && checks.retried==1 &&
+                  checks.retry_steps==2 && d.accepted==unsigned(!exhaust) && d.reselected==2 &&
+                  d.declined==2u+exhaust && d.last_resort==unsigned(exhaust) && !checks.messages.empty(),
+                  "Expected third topic or fallback and a full return");
+            std::cout<<"topic_retry actor="<<actor<<" "<<context
+                     <<" first="<<ranks[0]<<" second="<<ranks[1]<<" last="<<last<<" declines="<<d.declined
+                     <<" accepted="<<d.accepted<<" fallback="<<d.last_resort<<" returned=1"<<std::endl;
+        }
+    };
+    // Two day-three entries and one friend question before the first interview.
+    if(actor==0) three_draws(base,body,{847,846,26},"day=1");
     if(actor==0 || actor==2 || actor==4) {
         const auto rank=actor==0 ? 26u : 4u;
         const auto filter=actor==0 ? 0xc563u : actor==2 ? 0x8217u : 0x86a9u;
@@ -1442,33 +1472,7 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
             auto state=std::make_unique<ReturnedVisit>();
             profile.adopted_at[5]=month;
             initialize(state->talk,state->body,2,12);
-            if(month==6) {
-                // In June the three summer questions reject the current date. Pick
-                // in descending order so earlier removals do not shift these ranks.
-                for(bool exhaust:{false,true}) {
-                    auto cold=roster;
-                    const auto first=cold.Consume(417);
-                    auto fresh=roster;
-                    const auto second=cold.Consume(412);
-                    Check(second==fresh.Consume(412),"Second month gate moved");
-                    fresh=roster;
-                    const unsigned last=exhaust ? 409 : 0;
-                    Check(cold.Consume(last)==fresh.Consume(last),"Third month gate moved");
-                    roster_sweep::Counts checks;
-                    checks.dispatch.enabled=true;
-                    checks.after_decline=exhaust?&backup:&third;
-                    roster_sweep::Plan plan{first};
-                    roster_sweep::Trial(font,actor,417,state->talk,state->body,roster,plan,{},checks,
-                                        nullptr,0,{412,last});
-                    const auto& d=checks.dispatch;
-                    Check(checks.trials==1 && !checks.errors && !checks.direct && checks.retried==1 &&
-                          checks.retry_steps==2 && d.accepted==unsigned(!exhaust) && d.reselected==2 &&
-                          d.declined==2u+exhaust && d.last_resort==unsigned(exhaust) && !checks.messages.empty(),
-                          "Expected third topic or fallback and a full return");
-                    std::cout<<"topic_retry actor=4 month=6 last="<<last<<" declines="<<d.declined
-                             <<" accepted="<<d.accepted<<" fallback="<<d.last_resort<<" returned=1"<<std::endl;
-                }
-            }
+            if(month==6) three_draws(state->talk,state->body,{417,412,409},"month=6");
             if(month>=6 && month<=10) {
                 for(unsigned rank:{409u,412u,417u,418u,421u,427u})
                     run(state->talk,state->body,rank,month==7 || month==9,month);
@@ -1482,12 +1486,12 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
     constexpr unsigned replacements[]{131,37,0,31,1445};
     Check(calls.retried==replacements[actor] && calls.retry_steps==calls.retried &&
           calls.dispatch.accepted==calls.direct+calls.retried && !calls.dispatch.last_resort &&
-          second.sites.empty()==!calls.retried && third.sites.empty()==(actor!=4) &&
-          backup.sites.empty()==(actor!=4),"Unexpected replacement conversation trace");
+          second.sites.empty()==!calls.retried && third.sites.empty()==(actor!=0 && actor!=4) &&
+          backup.sites.empty()==(actor!=0 && actor!=4),"Unexpected replacement conversation trace");
     using roster_sweep::Profile;
     roster_sweep::WriteCommands(calls.commands_seen,actor,Profile::conditions);
     if(calls.retried) roster_sweep::WriteCommands(second,actor,Profile::second_choice);
-    if(actor==4) {
+    if(actor==0 || actor==4) {
         roster_sweep::WriteCommands(third,actor,Profile::third_choice);
         roster_sweep::WriteCommands(backup,actor,Profile::backup);
     }

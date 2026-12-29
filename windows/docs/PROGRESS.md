@@ -3921,3 +3921,7 @@ Open Branches and select a tile under Imported contact history. Each triplet com
 ## Read imported outcomes in the README
 
 Each group of three is in clear, first-table and second-table order. The map shows 24 unchanged topics, two with the terms reversed and ten replacement topics. The 36 results have their own legend. They do not increase the ordinary visit count.
+
+## Two late choices on the first day with Toro
+
+The condition test starts twice with a new first-day selector. Ranks 847 and 846 need a later day. Rank 0 then produces an ordinary return. In the other contact, rank 26 needs a friend and the script falls back to its word question. The test checks the actual dispatcher calls, the selected ranks, the conversation history and the full return. The four traces distinguish an immediate choice, a retry, a third choice and the backup. Neither the order of the draws nor their frequency in ordinary play is inferred here.

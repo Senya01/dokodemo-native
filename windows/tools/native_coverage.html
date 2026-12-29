@@ -4397,7 +4397,7 @@ dialog #close {display:block}
     const check=run.tests["game-topic-conditions"].observations;
     $("#topic-controls").textContent="Independent checks followed "+fmt(check.returned_contacts)+
       " conversations. "+fmt(check.direct)+" returned on the first selection, "+fmt(check.second_choices)+
-      " on the second and "+check.third_choices+" on the third. Another reached the backup after three declines. The checks use controlled choices and do not estimate the odds in a playthrough.";
+      " on the second and "+check.third_choices+" on the third. "+check.backup_returns+" reached the backup after three declines. The checks use controlled choices and do not estimate the odds in a playthrough.";
     change(-1);
   }
   topicMap();

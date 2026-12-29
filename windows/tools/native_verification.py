@@ -295,8 +295,20 @@ def word_counts(actor, layout, patterns, mask):
 
 # One ordered hex digit per original procedure. Bits indicate participation
 # in complete contacts resolved on choice one, two, three or the backup.
+# Until the next full run is attached, a previous source tree can still
+# have the original Kaeru-only third choice. Read that exact layout solely
+# to validate a stale record. Never use it to certify the current build.
+PREVIOUS_DRAW_LAYOUTS = {
+    'Toro': 'd03dff7c1df14d796d9a71c65507c67c0fd3780e013882c83d76e3bdcbb288a5',
+    'Robo': '5ba386f8c6db00c60b872c16dafc403cd18299c3d86df7d5c44219c4e84a98c0',
+    'Usagi': '8df8d2f8c3573ffc705e5002825c9376f46659a3803dc58eceb5a16ade63e849',
+    'Inu': '577c4bbc6c81bb60edcc1c8552f521d78e075ad6273ec8af3c9f9912c023644d',
+    'Kaeru': '9dc51511d503c29f1aa133c1e0fc1302d965a6c8fadc7145ad52a23355133529',
+}
+
+
 SELECTION_LAYOUTS = {
-    "Toro": "d03dff7c1df14d796d9a71c65507c67c0fd3780e013882c83d76e3bdcbb288a5",
+    "Toro": "7f1b599824189f5517a74e853892e4323084d699acc1d2f4714470d2d539b50a",
     "Robo": "5ba386f8c6db00c60b872c16dafc403cd18299c3d86df7d5c44219c4e84a98c0",
     "Usagi": "8df8d2f8c3573ffc705e5002825c9376f46659a3803dc58eceb5a16ade63e849",
     "Inu": "577c4bbc6c81bb60edcc1c8552f521d78e075ad6273ec8af3c9f9912c023644d",
@@ -357,10 +369,11 @@ def check_roster_commands(actor, early, later, packed, digits, paths):
     return tuple(totals)
 
 
-def check_selection_commands(actor, scenarios, packed, digits, choices):
+def check_selection_commands(actor, scenarios, packed, digits, choices, *, previous=False):
+    layouts = PREVIOUS_DRAW_LAYOUTS if previous else SELECTION_LAYOUTS
     name = actor.lower()
     require(isinstance(choices, str) and len(choices)*digits == len(packed)
-            and hashlib.sha256(choices.encode()).hexdigest() == SELECTION_LAYOUTS[actor],
+            and hashlib.sha256(choices.encode()).hexdigest() == layouts[actor],
             f"Wrong selection visits for {actor}")
     spans = [0]*16
     for i, val in enumerate(choices):
@@ -461,7 +474,7 @@ def check_contact_lessons(actor, obs, has_retries, has_ordinary=False):
             f"Missing repeat visit outcomes for {actor}")
 
 
-def program_summary(tests, maps):
+def program_summary(tests, maps, *, archived=False):
     """Check the contributing runs and their union before drawing the procedure map."""
     if not maps:
         return {}
@@ -502,11 +515,17 @@ def program_summary(tests, maps):
     has_retries = any(key.endswith(("_retry_commands", "_second_commands", "_third_commands",
                                     "_backup_commands", "_condition_commands", "_shared_commands"))
                       for key in scenarios)
-    if has_selections:
-        require(all(scenarios.get(k) == n for k,n in {
-            "direct": 705, "controls": 1644, "second_choices": 1644, "third_choices": 1,
-            "backup_returns": 1, "retry_draws": 1648, "declined_topics": 1649,
-            "returned_contacts": 2351}.items()), "Incomplete topic return controls")
+    previous = archived and scenarios.get("returned_contacts") == 2351
+    if previous:
+        required = dict(direct=705, controls=1644, second_choices=1644, third_choices=1,
+                        backup_returns=1, retry_draws=1648, declined_topics=1649, returned_contacts=2351)
+        require(has_retries and all(type(scenarios.get(k)) is int and scenarios[k] == n
+                                    for k, n in required.items()), "Incomplete archived topic controls")
+    elif has_selections:
+        require(all(type(scenarios.get(k)) is int and scenarios[k] == n for k,n in {
+            "direct": 705, "controls": 1644, "second_choices": 1644, "third_choices": 2,
+            "backup_returns": 2, "retry_draws": 1652, "declined_topics": 1654,
+            "returned_contacts": 2353}.items()), "Incomplete topic return controls")
     has_decisions = any(key.endswith("_conditionals") for key in index)
     has_switches = any(key.endswith("_switches") for key in index)
     has_calls = any(key.endswith("_call_sites") for key in index)
@@ -676,7 +695,8 @@ def program_summary(tests, maps):
             initial = original.get("direct_commands")
             repeat = later.get("direct_commands")
         second = later.get("additional_commands")
-        third = (check_selection_commands(actor, scenarios, packed, digits, maps[actor]["selection_paths"])
+        third = (check_selection_commands(actor, scenarios, packed, digits, maps[actor]["selection_paths"],
+                                          previous=previous)
                  if has_retries else scenarios.get(name+"_direct_commands"))
         extra = scenarios.get(name+"_additional_commands")
         fourth = calendar.get("direct_commands")
@@ -2682,7 +2702,7 @@ def rotation_summary(tests, *, current=True):
     return obs
 
 
-def validate_record(run):
+def validate_record(run, *, archived=False):
     """Reject malformed, edited or incomplete records before deriving any green cells."""
     require(run["schema"] == 1 and run["platform"] == "Windows x64" and run["configuration"] == "Release"
             and run["audio"] == "null" and run["windows"] is False, "Unknown verification mode")
@@ -2709,7 +2729,7 @@ def validate_record(run):
         require(all(TEST_ID.fullmatch(k) and type(n) is int and n >= 0
                     for k, n in result["observations"].items()), f"Invalid counters for {name}")
     require(programs == run["binaries"].keys(), "Programs do not match test registrations")
-    program_summary(run["tests"], run.get("script_coverage"))
+    program_summary(run["tests"], run.get("script_coverage"), archived=archived)
     actor_command_summary(run["tests"])
     cue_summary(run["tests"])
     rotation_summary(run["tests"], current=False)
@@ -2760,8 +2780,9 @@ def verification(root, features, plan, run=None, local=None):
     if run is None:
         stale.append("No Release run has been recorded.")
     else:
-        validate_record(run)
-        if run["source"] != source_stamp(root):
+        changed = run.get("source") != source_stamp(root)
+        validate_record(run, archived=changed)
+        if changed:
             stale.append("Build, package or test sources changed.")
         if run["plan_sha256"] != plan_stamp(plan, features):
             stale.append("Requirements or feature bindings changed.")
