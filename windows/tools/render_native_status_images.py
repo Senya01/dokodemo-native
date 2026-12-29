@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -517,7 +517,7 @@ def map_svg(data: dict) -> str:
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         card_tests = verification["run"]["tests"]
-        from native_verification import calendar_decisions, outing_lessons
+        from native_verification import calendar_decisions, calendar_inputs, outing_lessons
         excursions = outing_lessons(card_tests, current=False)
         if excursions:
             replaced = all("retries" in menu for group in excursions.values() for menu in group.values())
@@ -562,6 +562,18 @@ def map_svg(data: dict) -> str:
             top = section(bottom+18, label, palette.values())
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 9, "first-calendar")
             caption = "The same entries in the same order. Counts show entries with a direct return. Amber marks a refusal before the first choice."
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+        combinations = calendar_inputs(card_tests, current=False)
+        if combinations:
+            palette = {"A": ("#39b873", "Conversation opened"), "R": ("#efbe60", "Script declined")}
+            grid = {f"{actor} {index+1}": "".join("A" if count else "R" for count in row["direct"])
+                    for actor, entries in combinations.items() for index, row in entries.items()}
+            opened = sum(cells.count("A") for cells in grid.values())
+            label = f"Household combinations    {opened}/{sum(map(len, grid.values()))} opened"
+            top = section(bottom+18, label, palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 6, "household")
+            caption = "Each strip compares two name lessons and an activity, first without a card interview and then with one."
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         interviews = partner_replies(card_tests, current=False)

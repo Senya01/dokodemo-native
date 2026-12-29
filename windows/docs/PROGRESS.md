@@ -3283,3 +3283,7 @@ The five catalog tests include every subset of two lessons about people, one act
 ## The calendar input controls
 
 In Calendar conversations, choose An initial refusal. Select any of the seven affected entries to compare 16 households. The two name lessons, the activity and the card interview can be switched independently. Each square shows the result of a recorded run and the number of paths that returned.
+
+## The seven calendar comparisons in the README
+
+The first eight squares of each strip cover the subsets of three lessons without an interview. The next eight repeat the same inputs after a first card interview. The label uses the same one-based calendar position as the interactive map.
