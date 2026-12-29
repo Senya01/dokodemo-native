@@ -4013,3 +4013,7 @@ For each reader, match all 20 camera records to their sender, day change and ans
 ## The camera result on each letter tile
 
 The existing 100 reply tiles include the camera result after a tested save and restart. The README and interactive map only show that result when all five sets of controls are present. The same visits still count once.
+
+## What the ordinary questions test
+
+The script index binds the rank, procedure, command, original location and two successors of each conditional instruction in all five rosters. It inspects 30 sites in more detail, including how accepted answers reach a range check, how the four seasons are selected and which helper returned the answer text. These are structural checks on the player's copy. They add no execution marks.

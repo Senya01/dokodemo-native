@@ -27,6 +27,7 @@ from native_verification import (
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
     EXIT_LAYOUTS, INU_HISTORY_RANKS, STOCK_LOOKUPS, topic_exit_counts,
+    checked_condition_order,
     TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS, SCENE_START, earned_places, familiar_offers, fixed_class, lesson_menu
@@ -5692,7 +5693,7 @@ def program_map(results, lines):
         match = re.fullmatch(rf"program_layout actor={i} ranges=([1-9]\d*) bytes=([1-9]\d*) "
                              rf"groups={entries} cells=([0-9a-f]{{{3*entries}}}) conditions=([0-9a-f]+) "
                              r"switches=([0-9a-f]+) calls=([0-9a-f]+) draw_defaults=([01]+) "
-                             r"word_checks=([01.]+) exits=([0-9a-f.]+)", row)
+                             r"word_checks=([01.]+) exits=([0-9a-f.]+) choices=([0-9a-f]{64})", row)
         require(match and int(match[2]) <= index_row["code_size"], f"Wrong layout for {actor}")
         require(hashlib.sha256(match[9].encode("ascii")).hexdigest() == EXIT_LAYOUTS[actor],
                 f"Wrong ordinary return layout for {actor}")
@@ -5767,6 +5768,8 @@ def program_map(results, lines):
         counts = topic_exit_counts(actor, cells[actor]["procedures"], 9, exits)
         cells[actor]["returns"] = exits
         totals.update({actor.lower()+"_topic_exit_"+k: n for k, n in counts.items()})
+        order_checks = checked_condition_order(actor, cells[actor], match[10])
+        totals.update({actor.lower()+"_choice_"+k: n for k, n in order_checks.items()})
         results[b]["observations"]["additional_commands"] = (repeat & ~initial).bit_count()
     return cells
 

@@ -190,6 +190,186 @@ def program_layout(rows, size, spans, topics):
             for pc, n in zip(starts, counts, strict=True)]
 
 
+def check_condition_inputs(data, header, rows, actor, review):
+    """Check the input of each annotated test against the local script.
+
+    This is a structural check on the pinned version, not execution evidence.
+    Offsets are relative to the code section. Negative opcodes are switch keys.
+    """
+    if not review:
+        return
+    positions = {row["code_offset"]: i for i, row in enumerate(rows)}
+
+    def need(ok, at):
+        if not ok:
+            raise ValueError(f"{actor} condition input changed at {at:#x}")
+
+    def value(i):
+        row = rows[i]
+        start, op = row["offset"], row["opcode"]
+        if op in (0x20, 0x21):
+            return row["references"][0]["target"]
+        if op in (-1, 0x13):
+            return struct.unpack_from("<I", data, start + (op == 0x13))[0]
+        return int.from_bytes(data[start+1:row["end"]], "little")
+
+    def check(i, *items):
+        for j, spec in enumerate(items, i):
+            r = rows[j]
+            if isinstance(spec, tuple):
+                need(r["opcode"] == spec[0] and value(j) == spec[1], r["code_offset"])
+            else:
+                need(r["opcode"] == spec, r["code_offset"])
+
+    def before(at, *items):
+        check(positions[at]-len(items), *items)
+
+    for _, _, pc, kind in review:
+        need(rows[positions[pc]]["opcode"] == (0x12 if kind == "flag" else 0x11), pc)
+        if kind == "H":
+            bank, local, read = {"Inu": (0x59c8, 0, 0x187f), "Toro": (0x59b6, 0, 0x186a),
+                                 "Robo": (0x59b7, 1, 0x186a)}[actor]
+            before(pc, (0x95, bank), (0x90, local), (0x20, read), 0x89)
+        elif kind == "W":
+            before(pc, (0x90, int(pc == 0x254f2)), (0x80, 255), 0xc0)
+        elif kind == "trait":
+            before(pc, (0x20, 0xad2a if actor == "Toro" else 0xb80c), 0x89)
+        elif kind == "age":
+            # The <=20 arm skips the >20 test. Both read the same year cell.
+            first = {0x57c27: 0x57c0c, 0x57c8f: 0x57c5a}[pc]
+            age = ((0x91, 1), 0x85, 0xf4, (0x80, 20))
+            before(first, *age, 0xc3)
+            check(positions[first], (0x11, pc-8))
+            before(pc, (0x10, value(positions[pc])), *age, 0xc4)
+    if actor == "Toro":
+        # Eight switch arms join at 19189. The default returns before the range test.
+        i = positions[0x190a7]
+        before(0x190a7, (0x8b, 0xa21), 0x89, 0x51, (0x90, 5))
+        for answer in range(1, 9):
+            check(i, (0x13 if answer == 1 else -1, 0x20000000 | answer),
+                  (0x91, 3), 0x88, 0x51, (0x10, 0x19189))
+            need(rows[i]["references"][0]["target"] == rows[i+5]["code_offset"], 0x190a7)
+            i += 5
+        check(i, (-1, 0))
+        before(0x19189, 0x87, 0x70, 0x31)
+        before(0x191d2, (0x90, 5), (0x80, 1), 0xc5, (0x90, 5), (0x80, 8), 0xc3, 0xc8)
+        # Clear and set histories both pass through the same second read.
+        read = ((0x95, 0x59af), (0x90, 0), (0x20, 0x186a), 0x89)
+        before(0x1e59d, (0x30, 6), (0x91, 0), (0x80, 83), 0x51,
+               (0x90, 0), (0x20, 0x138aa), *read)
+        before(0x138bc, *read)
+        check(positions[0x138bc], (0x12, 0x138d0), (0x95, 0x59af), (0x90, 0),
+              0x87, (0x20, 0x181a), (0x10, 0x138d4), (0x21, 0x9bfe), 0x31)
+        check(positions[0x1e59d], (0x12, 0x1e6bc))
+        before(0x1e5e7, (0x8b, 0x221), 0x89, (0x80, 1), 0xc0)
+    if actor == "Usagi":
+        # The assignment leaves a string on the stack. Both entries set local 0.
+        before(0x32554, (0x91, 1), 0x88, 0x50)
+        check(positions[0x32554], (0x11, 0x3255d), (0x91, 0), 0x87, 0x51,
+              (0x10, 0x3257c), (0x91, 0), 0x87, 0x51)
+        before(0x326ae, (0x90, 0))
+        need(not any(rows[j]["opcode"] == 0x91 and not value(j)
+                     for j in range(positions[0x3257c], positions[0x326ae])), 0x326ae)
+    if actor in ("Toro", "Robo"):
+        robo = int(actor == "Robo")
+        table, first = (0x609a, 0x32f5f) if robo else (0x6092, 0x32bdb)
+        # (month % 12) / 3 indexes one of four labels. First three matches
+        # jump past the fourth test. Require all four labels in table order.
+        check(positions[0x2262+robo], 0x30, (0x95, table), (0x21, 0x2246+robo), 0x89,
+              (0x80, 12), 0xd2, (0x80, 3), 0xd1, 0xf4, 0x70, 0x31)
+        n, *labels = struct.unpack_from("<5I", data, header.global_start+4*table)
+        need(n == 0x90000004 and len(set(labels)) == 4 and all(k >> 28 == 5 for k in labels), first)
+        before(first, (0x91, 1), (0x21, 0x2262+robo), 0x89, 0x51,
+               (0x90, 1), (0x88, labels[1] & 0xfffffff), 0xc0)
+        for j, offset in enumerate(labels[1:]+labels[:1]):
+            pc = first+32*j
+            before(pc, (0x90, 1), (0x88, offset & 0xfffffff), 0xc0)
+            if j < 3:
+                check(positions[pc], (0x11, pc+24))
+                before(pc+24, (0x10, first+116))
+        check(positions[first+96], (0x11, first+116))
+        check_trait_results(data, rows, positions, check, before, need, robo)
+
+
+def check_trait_results(data, rows, positions, check, before, need, robo):
+    """Trace the return chain back to the two text choices on a successful answer."""
+    from package_room_trait_topic import trait_forms
+    start, table = (0xb5fd, 0x2b9a) if robo else (0xab1b, 0x2a9e)
+    # The third table is populated only for indices 6 through 12.
+    trait_forms(data, (table, table+23, table+46))
+    shift = start - 0xab1b
+    before(0xab82+shift, (0x90, 1), (0x80, 6), 0xc5, (0x90, 1), (0x80, 12), 0xc3, 0xc8)
+    check(positions[0xab82+shift], (0x11, 0xabc6+shift))
+    for entry, a, b in ((0xab8d, table, table+46), (0xabac, table+46, table)):
+        check(positions[entry+shift], (0x91, 5), (0x99, a), (0x90, 1), 0xf4, 0x51,
+              (0x91, 6), (0x99, b), (0x90, 1), 0xf4, 0x51)
+    check(positions[0xabc6+shift], (0x91, 5), (0x99, table), (0x90, 1), 0xf4, 0x51,
+          (0x91, 6), (0x91, 9), (0x99, table+23), (0x90, 1), 0xf4, 0x51, 0x8e, 0x51)
+
+    def returns(entry):
+        i = positions[entry]+1
+        sites = []
+        while i < len(rows) and rows[i]["opcode"] != 0x30:
+            if rows[i]["opcode"] == 0x31:
+                sites.append(rows[i]["code_offset"])
+            i += 1
+        return sites
+
+    exits = returns(start)
+    need(exits == [0xac7b+shift, 0xacb2+shift], start)
+    for result, pc in enumerate(exits, 5):
+        before(pc, (0x90, result), 0x70)
+    for entry in (0xacbb+shift, 0xad13+shift, 0xad2a+shift):
+        sites = returns(entry)
+        need(len(sites) == 1, entry)
+        if entry == 0xad2a+shift:
+            before(sites[0], (0x20, start), 0x89, 0x70)
+        else:
+            before(sites[0], (0x91, 2), (0x90, 0), (0x90, 1), (0x20, start),
+                   0x89, 0x51, (0x90, 2), 0x70)
+        start = entry
+
+
+def topic_conditions(data, header, rows, topics, actor):
+    """Bind the roster order, procedure, instruction, opcode and both successors."""
+    from native_verification import TOPIC_CONDITIONS
+    rank_for = {pc: n for n, pc in enumerate(topics)}
+    if not rank_for or len(rank_for) != len(topics):
+        raise ValueError("Invalid topic condition roster")
+    groups, sites = set(), [[] for _ in topics]
+    group, rank = -1, None
+    for cmd in rows:
+        at, op = cmd["code_offset"], cmd["opcode"]
+        if op == 0x30:
+            group += 1
+            index = 0
+            rank = rank_for.get(at)
+            if rank is not None:
+                if rank in groups:
+                    raise ValueError("Duplicate ordinary condition owner")
+                groups.add(rank)
+        if rank is None or op < 0:
+            continue
+        if op in (0x11, 0x12):
+            refs = [ref["target"] for ref in cmd["references"] if ref["kind"] == "code"]
+            if len(refs) != 1 or cmd["end"]-cmd["offset"] != 4 or refs[0] == at+4:
+                raise ValueError("Missing or repeated conditional successor")
+            sites[rank].append((group, index, at, op, at+4, refs[0]))
+        index += 1
+    if len(groups) != len(topics):
+        raise ValueError("Incomplete topic condition roster")
+    review = TOPIC_CONDITIONS[actor]
+    if len({(n, k) for n, k, _, _ in review}) != len(review):
+        raise ValueError("Repeated topic condition review")
+    for n, k, pc, _ in review:
+        if not (0 <= n < len(sites) and 0 <= k < len(sites[n]) and sites[n][k][2] == pc):
+            raise ValueError("Misplaced topic condition")
+    check_condition_inputs(data, header, rows, actor, review)
+    encoded = "".join(f"{n}/{k}/{g}/{i}/{pc}/{op}/{a}/{b} " for n, group in enumerate(sites)
+                      for k, (g, i, pc, op, a, b) in enumerate(group))
+    return hashlib.sha256(encoded.encode("ascii")).hexdigest()
+
+
 def topic_exit_layout(rows, topics):
     """Roster rank -> procedure number, then each return in command order.
 
@@ -387,7 +567,8 @@ def check_program(game, executable, key, number, data, header, rows):
     print(f"program_layout actor={number} ranges={len(spans)} bytes={sum(hi-lo for lo, hi in spans)} "
           f"groups={len(groups)} cells={fields} conditions={conditions.hex()} switches={''.join(switches)} "
           f"calls={call_layout(rows, groups)} draw_defaults={draw_defaults(data, rows)} "
-          f"word_checks={word_layout(rows, number, roots)} exits={topic_exit_layout(rows, roots)}")
+          f"word_checks={word_layout(rows, number, roots)} exits={topic_exit_layout(rows, roots)} "
+          f"choices={topic_conditions(data, header, rows, roots, ACTORS[number])}")
 
 
 def main():

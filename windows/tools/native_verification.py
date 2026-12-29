@@ -214,6 +214,38 @@ def route_observations(tests, actor, *, decisions=True, endings=True, openings=T
 
 # Hash the association between each roster rank, its procedure and every
 # return position and literal. Hit bits are added only after the trace join.
+# (zero-based roster rank, conditional within that topic, original PC, evidence)
+# H/W have both directions in separate controls. The other entries identify
+# source constraints to display beside the observed directions. They never
+# set an execution bit. The script-index test checks every address and rank.
+TOPIC_CONDITIONS = {
+    "Toro": ((1015, 1, 0x191d2, "reply"), (973, 0, 0x1e59d, "flag"),
+             (973, 1, 0x1e5e7, "skipped"), (973, 2, 0x1e6c8, "H"),
+             (938, 0, 0x22f87, "W"), (930, 1, 0x23b7e, "trait"),
+             (914, 0, 0x254f2, "W"), (791, 1, 0x31439, "trait"),
+             (773, 3, 0x32c3b, "season")),
+    "Robo": ((287, 3, 0x32fbf, "season"), (252, 1, 0x37b90, "H"),
+             (205, 2, 0x3efc9, "trait"), (204, 2, 0x3f33b, "trait"),
+             (203, 2, 0x3f74d, "trait"), (202, 1, 0x3f977, "trait"),
+             (199, 1, 0x40156, "trait"), (186, 0, 0x41a63, "W"),
+             (186, 1, 0x41b56, "trait"), (2, 1, 0x57c27, "age"),
+             (2, 3, 0x57c8f, "age")),
+    "Usagi": ((249, 1, 0x32554, "assign"), (249, 2, 0x326ae, "join")),
+    "Inu": ((374, 0, 0x22584, "H"), (371, 0, 0x22c13, "H"),
+            (368, 0, 0x23303, "H"), (367, 0, 0x2361d, "H"),
+            (366, 0, 0x23a1f, "H"), (354, 0, 0x25b9b, "H"),
+            (253, 0, 0x3379b, "H"), (249, 0, 0x34042, "H")),
+    "Kaeru": (),
+}
+
+TOPIC_CONDITION_LAYOUTS = {
+    "Toro": "647bba666e2cd568d7fe8eaf40ce8a31affb14435eb59b9b8caf5549757dad22",
+    "Robo": "5df374ba51a3c6e3fc175dde6de6ed90d94f824fb58bfdf7b2002207caa6bb2e",
+    "Usagi": "4eb5e5b7da9f9d8062dc8c2479e9bb105178769b321ee8745fbb98574bedb3b6",
+    "Inu": "260076f0aa45ec9e0c9aa5dd6f9ec78e6cbfea73aa97acbf3e762dcca5f2d386",
+    "Kaeru": "659dc2d404d1b5fa2a8bd3b21d5344e30819e1692f64cc3d6952032be458b1f6",
+}
+
 EXIT_LAYOUTS = {
     "Toro":  "8e1a2bcdbd12f9e30d9e9513b3f9d82065124cd8b9b5fd8f5737e1228893e73c",
     "Robo":  "f56462831af1a79ba55600f3df6546c26737fb303b20bdfdfd2476962cc5c092",
@@ -485,6 +517,17 @@ def check_contact_lessons(actor, obs, has_retries, has_ordinary=False):
             f"Missing repeat visit outcomes for {actor}")
 
 
+def checked_condition_order(actor, record, layout):
+    """Match the source inventory and hash the observed direction at every site."""
+    require(layout == TOPIC_CONDITION_LAYOUTS[actor], f"Wrong topic condition layout for {actor}")
+    groups = [record["decisions"][int(row[:3], 16)] for row in record["returns"]]
+    for rank, offset, _, _ in TOPIC_CONDITIONS[actor]:
+        require(rank < len(groups) and offset < len(groups[rank]), "Missing reviewed condition")
+    ordered = ".".join(groups)
+    return dict(layout=int(layout[:12], 16), review=len(TOPIC_CONDITIONS[actor]),
+                traces=int(hashlib.sha256(ordered.encode("ascii")).hexdigest()[:12], 16))
+
+
 def topic_exit_counts(actor, packed, digits, exits):
     """Check the original positions independently of the measured visit bits."""
     procedures = [int(packed[i:i+digits], 16) for i in range(0, len(packed), digits)]
@@ -601,6 +644,10 @@ def program_summary(tests, maps, *, archived=False):
     require(not has_exits or has_roster, "Unbound ordinary return map")
     if has_roster and not archived and lookup_controls(tests, current=False):
         require(has_exits, "Missing current ordinary return map")
+    reviewed = any("_choice_" in key for key in index)
+    require(not reviewed or has_exits, "Conditional inputs without an ordered roster")
+    if has_exits and not archived:
+        require(reviewed, "Missing the current condition inventory")
     require(not has_roster or has_ordinary, "Roster visits without ordinary decisions")
     require(not has_ordinary or has_retries, "Ordinary decisions without selection traces")
     require(not has_retries or (has_selections and has_words), "Unbound selection traces")
@@ -896,6 +943,10 @@ def program_summary(tests, maps, *, archived=False):
         if has_exits:
             exits = check_exit_counts(actor, packed, digits, maps[actor]["returns"], index)
             summary[actor].update({"exit_"+k: n for k, n in exits.items()})
+        if reviewed:
+            checks = checked_condition_order(actor, maps[actor], TOPIC_CONDITION_LAYOUTS[actor])
+            require(all(type(index.get(name+"_choice_"+k)) is int and index[name+"_choice_"+k] == n
+                        for k, n in checks.items()), f"Topic order or decisions disagree for {actor}")
     return summary
 
 
