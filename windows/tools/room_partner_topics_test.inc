@@ -339,6 +339,37 @@ void ScoreReplies(const std::filesystem::path& media,const recovered::PackageVie
     }
 }
 
+// Relative gender uses bit 2 of field 9. The low two bits separately
+// control the 618BF branch and the text substituted by Kaeru.
+void GenderReplies(const std::filesystem::path& media,const recovered::PackageView& font,
+                   const RoomActivityEvent& start,ObservedProgram& seen,unsigned actor) {
+    struct Topic { unsigned actor,rank,body,first,second; };
+    constexpr Topic topics[]{
+        {1,0,0x5a3c8,0x5a4e8,0x5a4c4},{1,1,0x5a273,0x5a397,0x5a364},
+        {3,26,0x61852,0x618c3,0x618d6},
+        {4,3,0x615a0,0x6161b,0},{4,9,0x60ed0,0x61006,0},{4,11,0x60d02,0x60da7,0},
+        {4,15,0x609cd,0x60a44,0},{4,25,0x60010,0x600cb,0}};
+    for(const auto& topic:topics) if(topic.actor==actor) {
+        for(int gender:{1,2}) {
+            PlayCardReplies(media,font,start,seen,actor,{gender,1,1,1},topic.rank,topic.body,actor==1?2:1,
+                "gender",gender,[&](const CardReply& reply,const PartnerAnswers&,const RoomScriptVisits&) {
+                    if(actor!=4) {
+                        Check(reply.Has(topic.first)==(gender==1) && reply.Has(topic.second)==(gender==2),
+                              "Guest card selected the wrong gender branch");
+                        return gender==1?topic.first:topic.second;
+                    }
+                    const auto& text=reply.lines.at(topic.first);
+                    // At 600CB the label follows another substitution and
+                    // ends at a closing quotation mark, without a trailing 16h.
+                    const auto label=std::string(gender==1?"\x16\x92\x6a":"\x16\x8f\x97")+
+                                     (topic.rank==25?"\x81\x76":"\x16");
+                    Check(text.find(label)!=std::string::npos,"Wrong guest gender label");
+                    return topic.first;
+                });
+        }
+    }
+}
+
 // Branch from the real phone prompt before the separate refusal run.
 // The keypad owner returns an empty string on cancellation. No number
 // may be substituted from either profile.
@@ -581,6 +612,7 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
     BloodReplies(media,font,start,seen,actor);
     BirthdayReplies(media,font,start,seen,actor);
     ScoreReplies(media,font,start,seen,actor);
+    GenderReplies(media,font,start,seen,actor);
     roster_sweep::WriteCommands(seen,actor,roster_sweep::Profile::partner);
     roster_sweep::WriteCommands(requests,peer->actor,roster_sweep::Profile::deferred_sender);
     roster_sweep::WriteCommands(replies,host->actor,roster_sweep::Profile::deferred_recipient);

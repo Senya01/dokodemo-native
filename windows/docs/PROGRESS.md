@@ -3721,3 +3721,7 @@ With the room date set to November 19, a local card exchange supplies a matching
 ## Inu checks the score before replying
 
 After two local card owners return from the exchange, Inu computes 20 plus the result of a draw with bound 80. The component controls just that request. It checks the number in the actual message, the matching pair of replies and the absence of the other pairs at 20, 29, 30, 59, 60 and 99. Only completed script returns enter the instruction map.
+
+## The guest profile in conversation
+
+The same recipient accepts two guest profiles in independent local exchanges. Two Robo topics test the relative gender bit on both answers, Inu tests the low bit, and Kaeru uses five different messages containing the guest label. The check looks inside the actual label span including the form next to another substitution. All 20 replies must return and release the pending contact.
