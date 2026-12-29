@@ -3521,3 +3521,7 @@ Fallback rank 511 selects 1433E. Its word editor sends rows 0 and 600 through th
 ## An accusation that Robo denies in A8A1
 
 Fallback rank 508 selects 14A00. Its word editor sends rows 0 and 600 through the indirect call to A8A1. Only the nickname gets the two-line objection. The last line has to include it. The test checks the return to the story, the farewell and the next free dictionary row.
+
+## A modest reply from Robo in A910
+
+Fallback rank 507 selects 14C51. Its word editor sends rows 0 and 600 through the indirect call to A910. Robo addresses the player before using the nickname in the modest reply. The test checks the return to the story, the farewell and the next free dictionary row.
