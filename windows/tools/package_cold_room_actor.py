@@ -23,6 +23,48 @@ KURO_REQUESTS = (0x13, 0xa8, 0xdb)
 GIFT_GUEST_REQUESTS = (0x12b, 0x136, 0x1b7, 0x1be, 0x1c5, 0x1e2, 0x1e9, 0x1f0)
 
 
+def posture_requests(script, species, motion):
+    """Check the GAME23 switch before selecting the room posture ASCs."""
+    # The switch begins after the GAME45 lock and the first posture read.
+    base = WAKE_CHECKS[species][0] + 0xac
+    def branch(pc, opcode, target):
+        return script[base+pc] == opcode and int.from_bytes(
+            script[base+pc+1:base+pc+4], "little") == base + target
+
+    require(script[base+0x1c:base+0x22] == bytes.fromhex("80 17 84 8b f0 02")
+            and script[base+0x27] == 0x13, f"{species} lost GAME23 before posture selection")
+    cursor = 0x28
+    for value, entry in ((0, 0x2f), (1, 0x5b), (3, 0x92), (4, 0xdf), (5, 0x116), (7, 0x14d)):
+        tag, = struct.unpack_from("<I", script, base+cursor)
+        require(tag == 0x20000000 | value and cursor+7 == entry
+                and branch(entry, 0x21, -0x1c), f"{species} unexpected posture arm {value}")
+        cursor = int.from_bytes(script[base+cursor+4:base+cursor+7], "little") - base
+    require(cursor == 0x189 and script[base+cursor:base+cursor+4] == bytes(4),
+            f"{species} unexpected posture switch end")
+
+    # When a different pose is requested, state 0 goes straight to the
+    # compare and one-tick wait. Only state 1 issues the sitting command.
+    for arm, tail in ((0x2f, 0x50), (0x5b, 0x7c)):
+        require(branch(arm+5, 0x11, arm+13) and branch(arm+9, 0x10, 0x18d)
+                and branch(arm+0x11, 0x11, arm+0x16) and script[base+arm+0x15] == 0x31
+                and script[base+arm+0x16:base+arm+0x1c] == bytes.fromhex("90 00 00 80 01 c0")
+                and branch(arm+0x1c, 0x11, tail) and script[base+tail-1] == 0x31,
+                f"{species} unexpected moving or standing test")
+    require(branch(0x50, 0x10, 0x18d) and branch(0x194, 0x11, 0x19c)
+            and script[base+0x19c:base+0x19f] == bytes.fromhex("80 01 44")
+            and script[base+0x1a2:base+0x1a8] == bytes.fromhex("80 17 84 8b f0 02")
+            and branch(0x1aa, 0x10, 0x24), f"{species} unexpected travel posture retry")
+    found = set()
+    for delta, expected in ((0x7c, 144), (0xbd, 147), (0xc9, 145), (0x100, 151),
+                            (0x137, 152), (0x16e, 150), (0x17a, 146)):
+        pc = base+delta
+        op, command = struct.unpack_from("<BH", script, pc)
+        require(op == 0x81 and command == expected and script[pc+3:pc+8] == motion,
+                f"{species} unexpected posture ASC at {pc:x}")
+        found.add(command)
+    return found
+
+
 def cold_room_actor_media(root, boot, *, effect_test=False):
     def member(archive, name):
         part = archive.payload(archive.by_name(name))
@@ -119,7 +161,7 @@ def cold_room_actor_media(root, boot, *, effect_test=False):
                     require(command == 0x20000000 | (first+i), "Unexpected sleep action")
                     requests.add(command & 0x0fffffff)
             # 8D5D0 and the equivalent posture helper precede both actions.
-            requests.update((144, 145, 146, 147, 150, 151, 152))
+            requests.update(posture_requests(script, species, script[walk+3:walk+8]))
             off = WAKE_CHECKS[species][0]+0x39b
             require(at(off, "81 9c 00") and script[off+3:off+8] == script[walk+3:walk+8]
                     and at(off+8,"8b 23 00"), "Unexpected TV control")

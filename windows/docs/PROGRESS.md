@@ -3649,3 +3649,7 @@ Each companion has two rows of seven pairs in Gift replies. Each pair covers bot
 ## Finish walking before sitting down
 
 The room posture helper used to issue ASC144 while GAME23 was still zero. In all five scripts that arm waits for a new sample. The actor now finishes the walk under its original movement owner before changing posture. The timed room test exercises both targets for all five companions. It checks the destination, the live transition to standing, and each actual start and completion. The previous binary failed on its first moving frame.
+
+## The six GAME23 arms
+
+The packer follows the moving, standing, sitting, two side poses and sleeping entries. It checks where the moving and standing branches diverge and resolves all seven motion calls from each companion’s script. A change to a dispatch key, wait, jump or command can now stop packaging at the relevant posture instead of leaving an unexplained action in the room.
