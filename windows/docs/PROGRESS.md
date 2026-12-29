@@ -3581,3 +3581,7 @@ The room test follows each companion in both seats of a local exchange. It check
 ## What each participant received
 
 The results store the item ID and stop time for each of ten returns. The wheel takes 232 updates for the first seat and 239 for the second. The reader rejects missing or mismatched items, early stops and repeated results. A further pair of receipts checks occupied bags separately.
+
+## Gift receipts on the interactive map
+
+Select a cell in Gift exchanges to see both item IDs, the other companion and the number of wheel updates before the stop. Arrow keys move between seats and companions. The source and test links go to the local exchange check.

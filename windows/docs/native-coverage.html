@@ -229,8 +229,8 @@ dialog #close {display:block}
 @media (max-width:980px) {#rotation-grid {grid-template-columns:3fr 7fr}}
 @media (max-width:515px) {#rotation-grid {grid-template-columns:1fr}}
 @media (forced-colors:active) {#rotation-grid button {border:1px solid ButtonText}}
-:is(#visits,#phones,#cards,#presents,#letters,#invites,#recall) {container:visits / inline-size}
-:is(#visit-body,#card-body,#phone-body,#present-body,#letter-body,#invite-body,#recall-body) {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
+:is(#visits,#phones,#wheels,#cards,#presents,#letters,#invites,#recall) {container:visits / inline-size}
+:is(#visit-body,#card-body,#phone-body,#wheel-body,#present-body,#letter-body,#invite-body,#recall-body) {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
 .visit-table {table-layout:fixed;border-spacing:3px;border-collapse:separate;width:100%;margin:0}
 .visit-table td,.visit-table th {padding:0;text-align:center;border:0}
 .visit-table th {font-size:13px;font-weight:600;white-space:nowrap;color:var(--muted)}
@@ -254,10 +254,11 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
-#phone-info {grid-column:auto}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+#phone-info,#wheel-info {grid-column:auto}
+#wheel-grid button[data-kind=second] {background:var(--blue)}
 @container visits (max-width:544px) {
   #phone-grid thead tr+tr th:not(:first-child) {height:63px}
 }
@@ -308,7 +309,7 @@ dialog #close {display:block}
   #phrase-grid :is(strong,small) {font-size:11px}
 }
 @media (forced-colors:active) {#phrase-grid button {border:1px solid ButtonText}}
-:is(#visits,#phones,#cards,#presents,#letters,#invites,#recall) .description {margin:9px 0}
+:is(#visits,#phones,#wheels,#cards,#presents,#letters,#invites,#recall) .description {margin:9px 0}
 :is(#present-body,#letter-body,#invite-body) {grid-template-columns:repeat(2,minmax(0,1fr))}
 :is(#present-body,#letter-body,#invite-body) caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
 :is(#present-body,#letter-body,#invite-body,#recall-body) .visit-table th[scope=row] {text-align:left;color:var(--muted);font-weight:500}
@@ -331,7 +332,7 @@ dialog #close {display:block}
   :is(#letter-body,#recall-body) .visit-table thead th:nth-child(n+3) {writing-mode:vertical-rl;transform:rotate(180deg);height:57px}
 }
 @container visits (max-width:868px) {
-  :is(#visit-body,#card-body,#phone-body,#present-body,#letter-body,#invite-body,#recall-body) {grid-template-columns:minmax(0,1fr);gap:14px}
+  :is(#visit-body,#card-body,#phone-body,#wheel-body,#present-body,#letter-body,#invite-body,#recall-body) {grid-template-columns:minmax(0,1fr);gap:14px}
 }
 @container visits (max-width:544px) {
   .visit-table {border-spacing:2px}
@@ -629,6 +630,7 @@ dialog #close {display:block}
     <a id="partners-link" href="#partners" hidden>Card topics</a>
     <a id="calendar-link" href="#calendar" hidden>Calendar</a>
     <a id="excursions-link" href="#excursions" hidden>Outing words</a>
+    <a id="wheels-link" href="#wheels" hidden>Gift exchange</a>
     <a id="presents-link" href="#presents" hidden>First gifts</a>
     <a id="letters-link" href="#letters" hidden>Letters</a>
     <a id="topic-link" href="#topics" hidden>Topics</a><a id="question-link" href="#questions" hidden>Questions</a><a id="program-link" href="#procedures" hidden>Procedures</a>
@@ -1047,6 +1049,20 @@ dialog #close {display:block}
   </div>
 </section>
 
+<section id="wheels" aria-labelledby="wheel-heading" hidden>
+  <div class="header-line"><h2 id="wheel-heading">Gift exchanges</h2><span id="wheel-total" class="muted"></span></div>
+  <p class="description" id="wheel-help">Each cell shows the item ID that reached the receiving bag. Select a receipt to see the other participant, the wheel stop and the script commands. Both seats run on the same PC.</p>
+  <div id="wheel-body">
+    <table class="visit-table" id="wheel-grid" aria-labelledby="wheel-heading" aria-describedby="wheel-help">
+      <thead><tr><th scope="col">Seat</th><th scope="col">Toro</th><th scope="col">Robo</th><th scope="col">Usagi</th><th scope="col">Inu</th><th scope="col">Kaeru</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div id="wheel-info">
+      <div role="status"><strong id="wheel-title"></strong><p id="wheel-result"></p><p id="wheel-note"></p></div>
+      <div class="question-actions"><a id="wheel-test">Test details</a><a id="wheel-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+</section>
 <section id="presents" aria-labelledby="present-heading" hidden>
   <div class="header-line"><h2 id="present-heading">First gifts</h2><span id="present-total" class="muted"></span></div>
   <p class="description" id="present-help">Each companion offers one of five gifts. Pick a numbered draw to see what happened when the player kept it or threw it away. Both stays use the same five choices.</p>
@@ -2418,6 +2434,65 @@ dialog #close {display:block}
     });
   }
   phoneVisits();
+
+  function giftWheel() {
+    if(!fresh || !run) return;
+    const key="game-room-talk-state",test=run.tests[key],o=test?.observations;
+    if(test?.state!=="passed" || o?.gift_returns!==10 || o.gift_views!==12 ||
+       o.gift_actors!==5 || o.moved_slots!==5 || o.nonzero_receipts!==2 || o.view_events!==24) return;
+    const people=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const seats=["First","Second"];
+    const samples=seats.map(seat=>people.map(name=>{
+      const field=k=>o[(name+"_gift_"+seat+"_").toLowerCase()+k];
+      return {name,seat,item:field("item"),ticks:field("ticks"),hits:field("commands")};
+    }));
+    if(samples.some((row,j)=>row.some(x=>x.ticks!==(j?239:232) || !Number.isSafeInteger(x.item) ||
+       x.item<1 || !Number.isSafeInteger(x.hits) || x.hits<1))) return;
+    $("#wheels").hidden=$("#wheels-link").hidden=false;
+    $("#wheel-total").textContent=people.length+" pairs · "+o.gift_returns+" receipts";
+    $("#wheel-code").href=source+"tools/room_gift_roulette_test.inc";
+    $("#wheel-test").href="#"+testId(key);
+    const buttons=[];
+    let active;
+    samples.forEach((receipts,j)=>{
+      const row=el("tr"),header=el("th",seats[j]);
+      header.scope="row";
+      row.append(header);
+      receipts.forEach(({name,seat,item,ticks,hits},i)=>{
+        const id=buttons.length,cell=el("td"),button=el("button",String(item));
+        const peer=samples[1-j][(i+(j?-1:1)+people.length)%people.length];
+        button.dataset.kind=j?"second":"first";
+        button.type="button";
+        button.tabIndex=id?-1:0;
+        button.title=name+" · "+seat+" seat · Item "+item;
+        button.setAttribute("aria-label",button.title);
+        button.setAttribute("aria-pressed","false");
+        const choose=()=>{
+          if(active) {
+            active.setAttribute("aria-pressed","false");
+            active.tabIndex=-1;
+          }
+          active=button;
+          active.tabIndex=0;
+          active.setAttribute("aria-pressed","true");
+          $("#wheel-title").textContent=button.title;
+          $("#wheel-result").textContent=name+" received item "+item+" from "+peer.name+
+            " and sent item "+peer.item+" in return.";
+          $("#wheel-note").textContent="The wheel stopped after "+ticks+" updates. "+
+            name+" ran "+hits.toLocaleString("en-US")+" distinct script commands.";
+        };
+        button.addEventListener("focus",choose);
+        button.addEventListener("click",choose);
+        button.addEventListener("keydown",event=>visitCursor(event,buttons,id,people.length));
+        buttons.push(button);
+        cell.append(button);
+        row.append(cell);
+        if(!id) choose();
+      });
+      $("#wheel-grid tbody").append(row);
+    });
+  }
+  giftWheel();
 
   function visitCursor(event,buttons,id,width) {
     const j=id%width;
@@ -4059,6 +4134,7 @@ dialog #close {display:block}
     $("#partners").hidden=$("#partners-link").hidden || only.checked || !!query;
     $("#calendar").hidden=$("#calendar-link").hidden || only.checked || !!query;
     $("#excursions").hidden=$("#excursions-link").hidden || only.checked || !!query;
+    $("#wheels").hidden=$("#wheels-link").hidden || only.checked || !!query;
     $("#presents").hidden=$("#presents-link").hidden || only.checked || !!query;
     $("#letters").hidden=$("#letters-link").hidden || only.checked || !!query;
     $("#invites").hidden=$("#invites-link").hidden || only.checked || !!query;
@@ -4069,7 +4145,7 @@ dialog #close {display:block}
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#phones):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#phones):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#wheels):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
