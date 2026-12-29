@@ -3829,3 +3829,7 @@ The original 13 name prompts keep their separate farewell measurements. The 54 o
 ## Inspect the remaining familiar name responses
 
 The familiar names section lists 108 inputs from 51 additional topics. Tiles stay paired by assignment when a single topic can install two different responses. Select a tile to see the next free word, editor count, regular or calendar rank, and the companion's actual test. The totals exclude the 13 prompts directly above it. Five player-name inputs continue in the same visit and one schedules a later visit.
+
+## Additional familiar names on the README map
+
+The README adds 54 adjacent pairs. In each pair the first square follows a nickname response, and the second shows how the lesson handles the player name. The 108 inputs include five direct continuations and one later visit. The older 13 prompts and their farewells stay separate. These checks reuse the lesson category tests and add no separate acceptance requirement.

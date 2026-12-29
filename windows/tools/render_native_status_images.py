@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -781,8 +781,31 @@ def map_svg(data: dict) -> str:
             count = sum(map(len, grid.values()))
             top = section(bottom+18, f"Familiar names in lessons    {count//2} questions    {count} inputs", palette.values())
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 24, "name")
-            caption = ("Each pair tests both names. Only the earthquake story uses the player’s name "
+            caption = ("In this set, only the earthquake story uses the player’s name "
                        "without asking for another word.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+        from native_verification import LESSON_WRITERS, lesson_replies
+        replies = lesson_replies(verification["run"]["tests"], current=False)
+        if names.keys() == NAME_PROMPTS.keys() and replies.keys() == LESSON_WRITERS.keys():
+            palette = {"N": ("#39b873", "Nickname"), "P": ("#84bdc8", "Player"),
+                       "C": ("#efbe60", "Continue"), "R": ("#ce99ec", "Ask later")}
+            grid = {}
+            for actor, writers in LESSON_WRITERS.items():
+                pairs = []
+                for _, _, at, *_ in sorted(writers, key=lambda row: row[2]):
+                    prefix = f"lesson_reply_{at}_"
+                    later = replies[actor][prefix+"repeat_600"]
+                    first = replies[actor][prefix+"editors_600"] == 1
+                    pairs.append("NR" if later else "NC" if first else "NP")
+                grid[actor] = "".join(pairs)
+            count = sum(map(len, grid.values()))
+            label = f"Other familiar names    {count//2} pairs    {count} inputs"
+            top = section(bottom+18, label, palette.values())
+            # The first two panels fit 24 and 18 columns so each pair stays together.
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 18, "familiar")
+            caption = ("Each pair checks the nickname and the player name. One player answer "
+                       "schedules the same topic for a later visit.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         visits = guest_responses(verification["run"]["tests"], current=False)
