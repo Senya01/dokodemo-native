@@ -3633,3 +3633,7 @@ Closing the received item resumes the original exchange frame. Each companion na
 ## The giver and the notebook
 
 For each of five companions, two seats, seven histories and two replies, the room test follows the incoming gift through the viewer, speaker motions and reaction. The script recognizes the sender by ID. It uses a local alias only when the stored spelling also matches. A missing ID cannot claim the card numbered zero. The test compares three full cards before the farewell and again after the conversation and word lookup reset fields 11 and 17. All 140 replies use controlled local participants. The earlier twelve inventory receipts remain a separate subset.
+
+## Verifying gift replies
+
+The run reader checks 140 replies in order. It ties each answer to its participant, notebook history, delivered item, reaction and return. The public record keeps the row number, name field, visit count and answer mask for each of the 70 pairs. It stores no player names. An older record can omit the entire series. A partial set or a mismatch between the answers invalidates the series.

@@ -3767,6 +3767,39 @@ def opening_draws(output):
     return {"opening_gift_choices": len(set(slots)), **summary}
 
 
+def gift_reply_measurements(output):
+    """Match both reactions to a specific participant and the item they received."""
+    lines = [line for line in output.splitlines() if line.startswith("Gift reply ")]
+    order = ("new", "known", "alias", "renamed", "different", "absent", "single")
+    items = ((113, 16), (100, 18), (114, 14), (111, 17), (98, 19))
+    require(len(lines) == 5 * len(order) * 2 * 2, "Incomplete gift conversation log")
+    events = iter(lines)
+    results = {}
+    for first in range(5):
+        for history in order:
+            for answer in (1, 2):
+                for seat, actor in enumerate((first, (first+1) % 5)):
+                    line = next(events)
+                    match = re.fullmatch(
+                        rf"Gift reply actor={actor} seat={seat} history={history} answer={answer} "
+                        rf"match=(\d+) field=(\d+) visits=(\d+) item={items[actor][seat]} "
+                        rf"reaction={answer} returned=1", line)
+                    require(match, "Missing gift speaker, item, answer or room return")
+                    row, field, visits = map(int, match.groups())
+                    addressed = history in ("alias", "known") or (history == "single" and seat)
+                    identified = addressed or history == "renamed"
+                    target = (602 if history in ("alias", "renamed") else 601) if identified else 0
+                    column = (13 if history == "alias" else 1) if addressed else 0
+                    require((row, field, visits) == (target, column, 2 if identified else 0),
+                            "Gift addressed to the wrong notebook entry")
+                    key = f"{ACTORS[actor].lower()}_gift_reply_{seat}_{history}_"
+                    for name, value in (("row", row), ("field", field), ("visits", visits)):
+                        require(results.setdefault(key+name, value) == value, "Gift answers refer to different cards")
+                    bit = 1 << (answer-1)
+                    results[key+"answers"] = results.get(key+"answers", 0) | bit
+    return results
+
+
 def attention_measurements(output):
     # Column 0 is the clear path. For each nonzero combination of outside,
     # interrupt and lock, check an unchanged region and a change of side.
@@ -3935,7 +3968,7 @@ def measurements(name, output):
                 "profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
                 "gift_views": len(viewers), "nonzero_receipts": 2, "view_events": 2 * len(viewers),
                 "gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),
-                **receipt, **attention_measurements(output),
+                **receipt, **gift_reply_measurements(output), **attention_measurements(output),
                 **partner_measurements(output), "partner_topics": sum(count for count, _ in coverage),
                 "partner_refusals": sum(refused for _, refused in coverage),
                 "partner_reports": len(partners) * 4, "forgotten_cards": len(partners) * 4,

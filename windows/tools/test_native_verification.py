@@ -700,7 +700,10 @@ class JournalTests(unittest.TestCase):
                             f"name_lines={mentions} repeats=0 flags=65")
         gifts = {}
         names = ("toro", "robo", "usagi", "inu", "kaeru")
-        for actor, pair in enumerate(((113, 16), (100, 18), (114, 14), (111, 17), (98, 19))):
+        items = ((113, 16), (100, 18), (114, 14), (111, 17), (98, 19))
+        replies, expected_replies = self.example_gift_replies(items)
+        rows.extend(replies)
+        for actor, pair in enumerate(items):
             for index, role in enumerate(("first", "second")):
                 gifts[f"{names[actor]}_gift_{role}_item"] = pair[index]
                 gifts[f"{names[actor]}_gift_{role}_ticks"] = 239 if index else 232
@@ -754,7 +757,7 @@ class JournalTests(unittest.TestCase):
             "profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
             "gift_views": 12, "nonzero_receipts": 2, "view_events": 24,
             "gift_returns": 10, "gift_actors": 5, "moved_slots": 5,
-            **gifts, **attention,
+            **gifts, **expected_replies, **attention,
             "partner_topics": 182, "partner_refusals": 7, "partner_reports": 20, "forgotten_cards": 20,
             "sender_profiles": 10, "memo_lessons": 30, "sender_mentions": 15, "memo_choices": 20,
             "question_reports": 55, "question_visits": 115, "mail_asks": 925, "mail_returns": 230,
@@ -2787,6 +2790,72 @@ class JournalTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     attention_contacts(tests)
             fields[key] = old
+
+    @staticmethod
+    def example_gift_replies(items):
+        from native_code_inventory import ACTORS
+        expected = {}
+        rows = []
+        for first in range(5):
+            for history in ("new", "known", "alias", "renamed", "different", "absent", "single"):
+                for answer in (1, 2):
+                    for seat, actor in enumerate((first, (first+1) % 5)):
+                        row, field = {"known": (601, 1), "alias": (602, 13), "renamed": (602, 0),
+                                      "single": (601*seat, seat)}.get(history, (0, 0))
+                        rows.append(f"Gift reply actor={actor} seat={seat} history={history} answer={answer} "
+                                    f"match={row} field={field} visits={2 if row else 0} item={items[actor][seat]} "
+                                    f"reaction={answer} returned=1")
+                        key = f"{ACTORS[actor].lower()}_gift_reply_{seat}_{history}_"
+                        expected.update({key+"row": row, key+"field": field, key+"visits": 2 if row else 0,
+                                         key+"answers": 3})
+        return rows, expected
+
+    def test_receipt_identity_and_both_gift_answers(self):
+        from native_code_inventory import ACTORS
+        from native_verification import gift_replies
+        from record_native_run import gift_reply_measurements
+        fields = {"gift_returns": 10, "gift_actors": 5, "moved_slots": 5, "gift_views": 12,
+                  "nonzero_receipts": 2, "view_events": 24}
+        record = {"state": "passed", "programs": ["room-talk-state-tests.exe"],
+                  "scripts": ["test_room_text.py"], "observations": fields}
+        tests = {"game-room-talk-state": record}
+        items = ((113, 16), (100, 18), (114, 14), (111, 17), (98, 19))
+        for actor, pair in zip(ACTORS, items, strict=True):
+            for seat, name in enumerate(("first", "second")):
+                key = f"{actor.lower()}_gift_{name}_"
+                fields.update({key+"commands": 10, key+"additional": 4, key+"item": pair[seat],
+                               key+"ticks": (232, 239)[seat]})
+        self.assertEqual(gift_replies(tests, current=False), {})
+        with self.assertRaises(ValueError):
+            gift_replies(tests)
+        rows, expected = self.example_gift_replies(items)
+        for changed in (rows[:-1], rows + rows[:1], rows[::-1], [rows[1], *rows[1:]]):
+            with self.assertRaises(ValueError):
+                gift_reply_measurements("\n".join(changed))
+        log = "\n".join(rows)
+        for tag in ("match=602", "field=13", "visits=2", "reaction=1", "returned=1", "item=113"):
+            with self.assertRaises(ValueError):
+                gift_reply_measurements(log.replace(tag, tag.split("=")[0]+"=0", 1))
+        readings = gift_reply_measurements(log)
+        self.assertEqual(len(readings), 280)
+        self.assertEqual(readings, expected)
+        fields.update(readings)
+        result = gift_replies(tests)
+        for now in ACTORS:
+            self.assertEqual(result[now][1]["alias"][:4], (602, 13, 2, 3))
+            self.assertEqual(result[now][0]["renamed"][:4], (602, 0, 2, 3))
+            self.assertEqual(result[now][1]["absent"][:4], (0, 0, 0, 3))
+        for key in ("toro_gift_reply_0_alias_field", "robo_gift_reply_1_absent_visits",
+                    "inu_gift_reply_1_single_row", "usagi_gift_reply_0_new_answers",
+                    "kaeru_gift_reply_1_known_field"):
+            saved = fields.pop(key)
+            with self.assertRaises(ValueError):
+                gift_replies(tests, current=False)
+            for value in (saved+1, True, float(saved), -1):
+                fields[key] = value
+                with self.assertRaises(ValueError):
+                    gift_replies(tests)
+            fields[key] = saved
 
     def test_gift_exchange_needs_both_seats(self):
         from native_verification import gift_exchanges

@@ -1142,6 +1142,34 @@ def attention_contacts(tests, *, current=True):
     return result
 
 
+def gift_replies(tests, *, current=True):
+    """Check both answers and the identity branch for each receipt."""
+    from native_code_inventory import ACTORS
+    case = tests.get("game-room-talk-state")
+    if not case or case.get("state") != "passed":
+        return {}
+    fields = case["observations"]
+    if not current and not any("_gift_reply_" in key for key in fields):
+        return {}
+    receipts = gift_exchanges(tests)
+    summary = {}
+    expected = {"new": (0, 0), "known": (601, 1), "alias": (602, 13), "renamed": (602, 0),
+                "different": (0, 0), "absent": (0, 0)}
+    for actor in ACTORS:
+        summary[actor] = []
+        for seat, receipt in enumerate(receipts[actor]):
+            results = {}
+            for history, (row, column) in {**expected, "single": ((601, 1) if seat else (0, 0))}.items():
+                stem = f"{actor.lower()}_gift_reply_{seat}_{history}_"
+                values = tuple(fields.get(stem+key) for key in ("row", "field", "visits", "answers"))
+                require(all(type(value) is int for value in values) and
+                        values == (row, column, 2 if row else 0, 3),
+                        f"Wrong {actor} gift reply for seat {seat+1} and {history} card")
+                results[history] = (*values, receipt[2])
+            summary[actor].append(results)
+    return summary
+
+
 def gift_exchanges(tests, *, current=True):
     """Read the wheel stop, receipt and script counts for each local seat."""
     from native_code_inventory import ACTORS
@@ -2288,6 +2316,7 @@ def validate_record(run):
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     gift_exchanges(run["tests"], current=False)
+    gift_replies(run["tests"], current=False)
     attention_contacts(run["tests"], current=False)
     return_letters(run["tests"], current=False)
     phone_visits(run["tests"], current=False)
@@ -2342,6 +2371,7 @@ def verification(root, features, plan, run=None, local=None):
         card_reports(results)
         opening_presents(results)
         gift_exchanges(results)
+        gift_replies(results)
         attention_contacts(results)
         return_letters(results)
         phone_visits(results)
