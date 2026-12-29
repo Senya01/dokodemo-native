@@ -3569,3 +3569,7 @@ A first-time guest can enter, withhold, revise, cancel or withdraw the number. T
 ## The five guest phone replies
 
 The grid distinguishes entering a number, refusing, revising a draft, canceling in the editor and withdrawing at confirmation. Each tile shows the number of read-backs and the saved outcome. The detail panel gives command counts for the whole test that contains the case.
+
+## Guest phone outcomes in the README
+
+The five columns show what survived saving and reloading the guest card. Sharing and correcting a number retain the confirmed value. Refusal keeps the reply. Cancellation and withdrawal leave the saved number empty.

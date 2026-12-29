@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "phone": "AB", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -665,7 +665,19 @@ def map_svg(data: dict) -> str:
                        "five birthday checks and four answers to a secret.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
-        from native_verification import card_reports, guest_responses, partner_replies, NAME_PROMPTS, profile_name_results
+        from native_verification import card_reports, guest_responses, partner_replies
+        from native_verification import NAME_PROMPTS, profile_name_results, phone_visits
+        phone = phone_visits(verification["run"]["tests"], current=False)
+        if len(phone) == 5:
+            palette = {"A": ("#39b873", "Number stored"), "B": ("#7abfff", "No number")}
+            grid = {actor: "ABABB" for actor in phone}
+            visits_checked = sum(n for rows in phone.values() for n, _, _ in rows)
+            top = section(bottom+18, f"Guest phone numbers    {visits_checked} replies and reloads", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 32, "phone")
+            caption = ("Each row tests sharing, refusing, revising, canceling on the keypad and withdrawing "
+                       "at confirmation, in that order.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
         names = profile_name_results(verification["run"]["tests"], current=False)
         if names.keys() == NAME_PROMPTS.keys():
             palette = {"A": ("#39b873", "Nickname"), "B": ("#84bdc8", "Player name"),
