@@ -1999,6 +1999,26 @@ def outing_lessons(tests, *, current=True):
     return result
 
 
+def card_story_results(tests, *, current=True):
+    """Keep earlier reports readable and require the complete set once a story is recorded."""
+    from native_code_inventory import ACTORS
+    if not current and not any(k.startswith("card_story_") for t in tests.values()
+                               for k in t.get("observations", {})):
+        return {}
+    stories = {}
+    for index, actor in enumerate(ACTORS):
+        _, name, _, programs, script = next(row for row in route_tests(actor.lower()) if row[2] == 42)
+        record = tests.get(name, {})
+        require(record.get("state") == "passed" and record.get("programs") == programs
+                and record.get("scripts") == [script], f"Missing local card interview for {actor}")
+        values = {k[11:]: v for k, v in record["observations"].items() if k.startswith("card_story_")}
+        require(all(type(value) is int for value in values.values()) and values == {
+            "actor": index, "new": 15, "repeat": 15, "question": 602, "award": 610, "returns": 10,
+        }, f"Missing immediate or deferred card stories for {actor}")
+        stories[actor] = values
+    return stories
+
+
 def card_reports(tests, *, current=True):
     """Match both owners of direct and deferred replies on this build."""
     from native_code_inventory import ACTORS
@@ -2679,6 +2699,7 @@ def validate_record(run):
     menu_dispatch(run["tests"], current=False)
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
+    card_story_results(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     gift_exchanges(run["tests"], current=False)
     gift_replies(run["tests"], current=False)
@@ -2742,6 +2763,7 @@ def verification(root, features, plan, run=None, local=None):
         menu_dispatch(results)
         activity_tables(results)
         card_reports(results)
+        card_story_results(results)
         opening_presents(results)
         gift_exchanges(results)
         gift_replies(results)

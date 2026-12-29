@@ -1068,6 +1068,20 @@ def notebook_gifts(actor, output):
             "notebook_returns": 14}
 
 
+def read_card_stories(actor, output):
+    rows = [line for line in output.splitlines() if line.startswith("Story interview")]
+    expected = [(row, reply, 0) for row in (603, 602) for reply in range(1, 5)] + [(602, 0, 1), (610, 0, 1)]
+    require(len(rows) == len(expected), f"Missing or duplicate card stories for resident {actor}")
+    masks = {603: 0, 602: 0}
+    for actual, (row, reply, stored) in zip(rows, expected):
+        require(actual == f"Story interview actor {actor} row {row} reply {reply} stored {stored} return 1",
+                f"Unexpected story on card {row} for resident {actor}")
+        if reply:
+            masks[row] |= 1 << (reply - 1)
+    return {"card_story_actor": actor, "card_story_new": masks[603], "card_story_repeat": masks[602],
+            "card_story_question": expected[8][0], "card_story_award": expected[9][0], "card_story_returns": len(rows)}
+
+
 def meeting_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-friends-menu" for a in actors}, f"Unknown meeting actor in {name}")
@@ -1113,7 +1127,8 @@ def meeting_measurements(name, output):
     require(next(records, "") == f"Room meetings actor {actor} panels 3 eligible 2 saved contacts 2" and
             next(records, "") == f"Verified actor {actor} friends menus with six saved files" and
             next(records, None) is None, f"Incomplete saved meeting counters in {name}")
-    return {"script_cases": len(cases), "refusals": 5, "menu_cancels": 3, "withdrawn_requests": closed,
+    return {**read_card_stories(actor, output), "script_cases": len(cases), "refusals": 5, "menu_cancels": 3,
+            "withdrawn_requests": closed,
             "messages": lines, "commands": commands, "room_actions": 3, "room_messages": balloons,
             "activity_returns": 3, "saved_contacts": 2, "save_files": 6, "card_interviews": 1,
             "numbered_visits": 6, "short_visits": 2, "repeat_returns": 8,

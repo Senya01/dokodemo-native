@@ -1314,6 +1314,25 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 activity_measurements(name, log.replace(old, new, 1))
 
+    def test_card_story_reports_need_each_recipient_and_both_delays(self):
+        from native_code_inventory import ACTORS
+        from native_verification import card_story_results, route_tests
+        tests = {}
+        self.assertEqual(card_story_results(tests, current=False), {})
+        for index, actor in enumerate(ACTORS):
+            _, name, _, programs, script = next(row for row in route_tests(actor.lower()) if row[2] == 42)
+            tests[name] = dict(programs=programs, scripts=[script], state="passed",
+                               observations=dict(card_story_actor=index, card_story_new=15, card_story_repeat=15,
+                                                 card_story_question=602, card_story_award=610, card_story_returns=10))
+        self.assertEqual(list(card_story_results(tests)), list(ACTORS))
+        for name, result in tests.items():
+            for field, value in result["observations"].items():
+                with self.subTest(case=name, field=field), self.assertRaises(ValueError):
+                    card_story_results({**tests, name: {**result, "observations": {
+                        **result["observations"], field: value ^ 1}}}, current=False)
+            with self.assertRaises(ValueError):
+                card_story_results({**tests, name: {**result, "scripts": []}})
+
     def test_local_meetings_bind_venues_actor_returns_and_saved_count(self):
         lines = ["Exchange 0 action 9 venue -1 missing 0"]
         lines += [f"Exchange 0 action 8 venue -1 missing {n}" for n in (3, 2, 1)]
@@ -1322,6 +1341,11 @@ class JournalTests(unittest.TestCase):
         lines.append("Actor 0 first card interview row 601 answer 1 relation 132 address 1 keyboard none asks 4 returns 1")
         lines.append("Actor 0 card handoffs across visits 8 seats 4,4 messages 16")
         lines.append("Actor 0 repeat card row 602 visits 2,10,11,20 numbered 6 short 2 choices 4,4 returns 8")
+        for row in (603, 602):
+            for answer in range(1, 5):
+                lines.append(f"Story interview actor 0 row {row} reply {answer} stored 0 return 1")
+        for row in (602, 610):
+            lines.append(f"Story interview actor 0 row {row} reply 0 stored 1 return 1")
         prior = 0
         for slot, (n, flags, count, gift) in enumerate(((10, 4096, 31, 106), (30, 12288, 15, 49),
                                                       (50, 28672, 5, 116), (99, 61440, 4, 120)), 1):
@@ -1360,6 +1384,13 @@ class JournalTests(unittest.TestCase):
         result = measurements(name, log)
         self.assertEqual((result["script_cases"], result["room_messages"], result["saved_contacts"]), (20, 11, 2))
         self.assertEqual(result["card_interviews"], 1)
+        self.assertEqual([result["card_story_" + field] for field in
+                          ("actor", "new", "repeat", "question", "award", "returns")], [0, 15, 15, 602, 610, 10])
+        for before, after in (("actor 0 row 603", "actor 1 row 603"), ("row 603 reply 1", "row 603 reply 2"),
+                              ("row 602 reply 0", "row 610 reply 0"), ("stored 1", "stored 0"),
+                              ("stored 0 return 1", "stored 0 return 0"), ("Story interview", "Other")):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after, 1))
         self.assertEqual((result["repeat_handoffs"], result["repeat_seats"], result["repeat_messages"]),
                          (8, 2, 16))
         self.assertEqual((result["notebook_awards"], result["notebook_returns"]), (4, 14))
