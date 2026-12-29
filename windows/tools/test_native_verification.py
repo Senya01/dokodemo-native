@@ -9,7 +9,7 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from native_verification import (
-    guest_responses, rotation_routes, rotation_summary,
+    guest_responses, rotation_routes, rotation_summary, outing_returns, outing_routes,
     MEDIA_INPUTS, ROOT, ROUTE_PROFILES, check_plan, digest, load_json, parts, plan_stamp, plan_tests,
     requirement_states, source_stamp, validate_record, verification,
 )
@@ -6379,8 +6379,10 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             lines.append(f"Saved actor 1 learned {course} fields 28708 1 {fields} 132")
         for scene in (1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 14, 15, 16):
             for trip, how in enumerate(("manual", "automatic"), 1):
-                lines.append(f"Actor 1 trip {trip} destination {scene} model {31+3*scene} RGB 130560 ASC 336 "
-                             f"then home ASC 368, {how} return, deadline 7 minutes from departure")
+                model = 51 if scene == 7 else 31+3*scene
+                lines.append(f"Actor 1 trip {trip} destination {scene} model {model} RGB 130560 ASC 336 "
+                             f"then home ASC 368, activity serials {2*trip} -> {2*trip+1} -> {2*trip+2} "
+                             f"at update {2000*trip}, {how} return, deadline 7 minutes from departure")
             lines.append(f"Actor 1 destination {scene} survived System save and cold menu")
         for scene in (11, 15, 16):
             lines.append(f"Actor 1 destination {scene} refused occupation and resumed at home")
@@ -6388,6 +6390,47 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         for index in range(len(lines)):
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(lines[:index] + lines[index+1:]))
+
+    def test_outing_grid_requires_visible_scenes_and_successive_activities(self):
+        plan = outing_routes()
+        destinations = [pair for visits in plan.values() for pair in visits]
+        self.assertEqual(len(destinations), 75)
+        self.assertEqual(len(set(destinations)), 75)
+        self.assertEqual({scene for _, scene in destinations}, set(range(1, 20)))
+        name = "game-out-and-back"
+        rows = []
+        for _, scene in plan[name]:
+            model = 51 if scene == 7 else 31+3*scene
+            line = (f"Actor 0 trip 1 destination {scene} model {model} RGB 130560 ASC 795 then home ASC 342, "
+                    "activity serials 1 -> 2 -> 3 at update 1800")
+            if scene == 12:
+                rows.append(line+", manual return, deadline 10 minutes from departure")
+                line = ("Actor 0 trip 2 destination 12 model 67 RGB 130560 ASC 788 then home ASC 345, "
+                        "activity serials 3 -> 6 -> 7 at update 4100, automatic return, deadline 5 minutes from departure")
+            rows.append(line)
+        rows.extend(("Wide roof travel updates 1650 left 568 right 524 west -1800 east 1781",
+                     "15/15 destinations returned home"))
+        log = "\n".join(rows)
+        obs = measurements(name, log)
+        visits = outing_returns({name: {"state": "passed", "observations": obs}})
+        self.assertEqual(sum(map(len, visits.values())), 16)
+        self.assertEqual(len(visits[0, 12]), 2)
+        self.assertEqual(visits[0, 12][1]["away"], 788)
+        for old, new in (("trip 2", "trip 1"), ("model 51", "model 52"), ("RGB 130560", "RGB 0"),
+                         ("ASC 795", "ASC 1295"), ("then home ASC 342", "then home ASC 0"),
+                         ("3 -> 6", "4 -> 6"), ("4100", "1800"), ("automatic", "manual"),
+                         ("5 minutes", "4 minutes"), ("left 568", "left 0"), ("east 1781", "east 942"),
+                         ("-1800", "-2600"), ("right 524", "right 1200"), ("15/15", "14/15")):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                measurements(name, log.replace(old, new))
+        for line in rows:
+            for new in ("", line+"\n"+line):
+                with self.subTest(line=line), self.assertRaises(ValueError):
+                    measurements(name, log.replace(line, new))
+        old = {name: {"state": "passed", "observations": {}}}
+        self.assertEqual(outing_returns(old, current=False), {})
+        with self.assertRaises(ValueError):
+            outing_returns(old)
 
     def test_command_must_be_headless_and_silent(self):
         with tempfile.TemporaryDirectory() as folder:

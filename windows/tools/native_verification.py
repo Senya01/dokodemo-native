@@ -1225,6 +1225,60 @@ def phone_visits(tests, *, current=True):
     return result
 
 
+def outing_routes():
+    """Routes exercised by CheckDestinationSlot, keyed by the test that owns the visit."""
+    from room_outing_cases import EXTRA_OUTINGS, earned_places
+    start = (12, 19, 3, 16, 11)
+    return {
+        "game-out-and-back": [(0, place) for place in sorted(earned_places(0) | {12})],
+        "game-named-outings": [(i, start[i]) for i in range(1, 5)],
+        "game-named-outing-roofs": [(i, 12) for i in range(1, 5)],
+        **{f"game-{name}-additional-outings": [(i, place) for place in places]
+           for name, (i, places, _) in EXTRA_OUTINGS.items()},
+    }
+
+
+OUTING_FIELDS = ("model", "pixels", "away", "home", "before", "arrival", "after", "updates", "minutes")
+
+
+def outing_returns(tests, *, current=True):
+    """Match scene transfers with both activities, keeping manual and timer returns separate."""
+    routes = outing_routes()
+    if not current and not any(k.startswith("travel_") for name in routes
+                               for k in tests.get(name, {}).get("observations", {})):
+        return {}
+    result = {}
+    for name, visits in routes.items():
+        row = tests.get(name)
+        if not row or row.get("state") != "passed":
+            continue
+        data = {k: v for k, v in row["observations"].items() if k.startswith("travel_")}
+        require(all(type(v) is int for v in data.values()), f"Invalid outing counter for {name}")
+        for actor, scene in visits:
+            pair = result.setdefault((actor, scene), [])
+            timed = actor != 0 or scene == 12
+            for trip in range(1, 3 if timed else 2):
+                prefix = f"travel_{actor}_{scene}_{trip}_"
+                visit = {k: data.pop(prefix+k, -1) for k in OUTING_FIELDS}
+                require(visit["model"] == (51 if scene == 7 else 31+3*scene) and
+                        1000 < visit["pixels"] <= 480*272 and
+                        0 < visit["away"] <= 1294 and 0 < visit["home"] <= 1294 and
+                        0 <= visit["before"] < visit["arrival"] < visit["after"] <= visit["updates"] and
+                        (5 <= visit["minutes"] <= 10 if timed else visit["minutes"] == 0),
+                        f"Invalid trip {trip} to scene {scene} in {name}")
+                if trip == 2:
+                    require(pair[0]["after"] == visit["before"] and pair[0]["updates"] < visit["updates"],
+                            f"Missing activity between the two visits to scene {scene} in {name}")
+                pair.append(visit)
+        if name == "game-out-and-back":
+            left, right, west, east = [data.pop("travel_roof_"+k, -1)
+                                      for k in ("left", "right", "west", "east")]
+            require(0 < left and 0 < right and left+right <= 1650 and
+                    1700 <= west <= 2500 and 1700 <= east <= 2500, "Missing wide roof movement")
+        require(not data, f"Extra outing fields in {name}")
+    return result
+
+
 def return_letters(tests, *, current=True):
     """Each visit saves a sender-specific page and reopens without replay."""
     from native_code_inventory import ACTORS
@@ -3069,6 +3123,7 @@ def validate_record(run, *, archived=False):
     posture_results(run["tests"], current=False)
     attention_contacts(run["tests"], current=False)
     return_letters(run["tests"], current=False)
+    outing_returns(run["tests"], current=False)
     phone_visits(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
@@ -3139,6 +3194,7 @@ def verification(root, features, plan, run=None, local=None):
         posture_results(results)
         attention_contacts(results)
         return_letters(results)
+        outing_returns(results)
         phone_visits(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])

@@ -19,6 +19,7 @@ from native_verification import (
     NAME_PROMPTS, profile_name_counts, profile_farewell,
     lesson_inputs, lesson_writer_totals, lesson_reply_counts, species_entries, species_counts,
     PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
+    OUTING_FIELDS, outing_routes, outing_returns,
     FIRST_MOVES, first_move_ticks, pack_moves,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
@@ -4274,6 +4275,51 @@ def posture_measurements(output):
     return check_posture_fields(found)
 
 
+def travel_measurements(name, output):
+    routes = outing_routes()[name]
+    lines = [line for line in output.splitlines() if line.startswith("Actor ") and " trip " in line]
+    remaining = set(routes)
+    result = {}
+    previous = None
+    for line in lines:
+        match = re.fullmatch(r"Actor (\d+) trip ([12]) destination (\d+) model (\d+) RGB (\d+) ASC (\d+) "
+                             r"then home ASC (\d+), activity serials (\d+) -> (\d+) -> (\d+) at update (\d+)"
+                             r"(?:, (manual|automatic) return, deadline (\d+) minutes from departure)?", line)
+        require(match, f"Malformed scene transfer in {name}")
+        actor, trip, scene = map(int, match.groups()[:3])
+        pair = actor, scene
+        timed = actor != 0 or scene == 12
+        mode = ("manual" if trip == 1 else "automatic") if timed else None
+        require(pair in remaining and match[12] == mode and previous == (None if trip == 1 else pair),
+                f"Unexpected trip for {name}")
+        if trip == 1 and timed:
+            previous = pair
+        else:
+            remaining.remove(pair)
+            previous = None
+        values = (*match.groups()[3:11], match[13] or "0")
+        for field, value in zip(OUTING_FIELDS, values, strict=True):
+            result[f"travel_{actor}_{scene}_{trip}_{field}"] = int(value)
+    require(not remaining, f"Missing scene return in {name}")
+    if name == "game-out-and-back":
+        pan = [line for line in output.splitlines() if line.startswith("Wide roof ")]
+        sample = len(pan) == 1 and re.fullmatch(
+            r"Wide roof travel updates 1650 left (\d+) right (\d+) west -(\d+) east (\d+)", pan[0])
+        require(sample and output.splitlines().count("15/15 destinations returned home") == 1,
+                "Missing roof camera or destination list")
+        for field, value in zip(("left", "right", "west", "east"), sample.groups(), strict=True):
+            result["travel_roof_"+field] = int(value)
+    if name in ("game-named-outings", "game-named-outing-roofs"):
+        label = "initial outing" if name == "game-named-outings" else "additional roof"
+        require(output.splitlines().count(f"4/4 alternate actors passed the {label} route") == 1,
+                f"Missing {label} result")
+        if name == "game-named-outing-roofs":
+            menus = re.findall(r"^Actor (\d+) destination 12 survived System save and cold menu$", output, re.M)
+            require(menus == ["1", "2", "3", "4"], "Missing a roof after restart")
+    outing_returns({name: {"state": "passed", "observations": result}})
+    return result
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-room-timed-actions":
@@ -5139,6 +5185,8 @@ def measurements(name, output):
                 f"Missing contact or rollover checks for {name}")
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         return {**first_series(output, actor), "live_midnights": 1}
+    if name in ("game-out-and-back", "game-named-outings", "game-named-outing-roofs"):
+        return travel_measurements(name, output)
     if name.endswith("-additional-outings"):
         actor, scenes, food = EXTRA_OUTINGS[name.split("-")[1]]
         live = re.findall(r"^Actor (\d+) separate lesson (\w+), 4 follow-up questions, activity and memo verified$",
@@ -5160,7 +5208,7 @@ def measurements(name, output):
                 and refused == [(str(actor), str(scene)) for scene in food],
                 f"Missing lesson, outing, refusal or cold restore for {name}")
         return {"lessons": len(lessons), "destinations": len(scenes), "trips": len(trips),
-                "cold_menus": len(cold), "refusals": len(refused)}
+                "cold_menus": len(cold), "refusals": len(refused), **travel_measurements(name, output)}
     if name.endswith("-vocabulary-capacity"):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
         lines = [s for s in output.splitlines() if s.startswith("Dictionary ")]
