@@ -15,7 +15,7 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
     constexpr unsigned previews[]{0xb19d,0xbc85,0xb0d2,0xbdd2,0xbaa9};
     constexpr unsigned comparisons[]{0xb6dd,0xc1dc,0xb614,0xc34d,0xc003};
     constexpr unsigned replies[]{0xc9f3,0xd520,0xc8fd,0xd78d,0xd388};
-    Check(preset<4 && pair<3,"Unexpected question presets");
+    Check(preset<=4 && pair<=3,"Unexpected question presets");
     const bool original=!preset && !pair;
     std::string ending="\x92\x6d\x82\xc1\x82\xc4\x82\xe9"; // First template preset.
     std::string comparison="\x8d\x44\x82\xab"; // First comparison preset.
@@ -121,7 +121,7 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
             Check(talk.busy_for_room_input() && (picker?talk.choosing_visitor():talk.word_entry_requested()),
                   "Missing directed question input owner");
         };
-        const auto enter=[&](bool alternate) {
+        const auto enter=[&](char letter) {
             wait_for_owner(false);
             Check(!talk.keyboard_initial_reading() && !talk.visitor_phone_requested(),
                   "Directed question opened the wrong keyboard");
@@ -131,14 +131,14 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
                 for(unsigned tick=0;tick<10;++tick) keyboard.Step(0,&font);
                 Check(!keyboard.boundary_pc(),"Directed question hit a keyboard boundary");
             };
-            // Reach the first Latin group, select A or B and commit the raw spelling.
+            // Reach the first Latin group, select a single letter and commit the raw spelling.
             for(unsigned key:{0u,0x10u,0x20u,0x20u,0x20u,0x2000u}) tap(key);
             Check(keyboard.picking(),"Missing directed question letter group");
-            if(alternate) tap(0x20);
+            for(char c='A';c<letter;++c) tap(0x20);
             tap(0x2000);
             tap(0x8000); tap(0x8000); tap(0x8000);
             Check(keyboard.phase()==RoomWordEntry::Phase::closed_word &&
-                  keyboard.written()==(alternate?"B":"A") && !keyboard.reading().empty(),
+                  keyboard.written()==std::string(1,letter) && !keyboard.reading().empty(),
                   "Directed question lost a keyboard subject");
             visit.Edit(keyboard.written(),keyboard.reading());
             ++editors;
@@ -170,12 +170,13 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
             choose(6,5);
             visit.WaitForAsk();
             check_rows(words,0,true);
-            choose(3,2); enter(false);
+            choose(3,2); enter('A');
             choose(3,3);
             visit.WaitForAsk();
             Check(talk.answer_options().at(0).find(ending)!=std::string::npos,"Wrong template preset");
-            ending=selected(talk.answer_options().at(preset));
+            ending=preset==4?"B":selected(talk.answer_options().at(preset));
             choose(7,preset+1);
+            if(preset==4) enter('B');
             choose(4,2);
             choose(3,1);
             visit.WaitForAsk();
@@ -188,13 +189,14 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
             choose(6,6);
             visit.WaitForAsk();
             check_rows(words,1,true);
-            choose(4,2); enter(false);
-            choose(4,3); enter(true);
+            choose(4,2); enter('A');
+            choose(4,3); enter('B');
             choose(4,4);
             visit.WaitForAsk();
             Check(talk.answer_options().at(0).find(comparison)!=std::string::npos,"Wrong comparison preset");
-            comparison=selected(talk.answer_options().at(pair));
+            comparison=pair==3?"C":selected(talk.answer_options().at(pair));
             choose(6,pair+1);
+            if(pair==3) enter('C');
             choose(5,2);
             choose(3,1);
             visit.WaitForAsk();
@@ -222,11 +224,11 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
                   EncodeKscSaveGraph(questions.children.at(0)),
                      "Cancelling the restored menu changed an outgoing question");
     }
-    Check(picks==2 && editors==3 && asks==21,"Incomplete directed question input sequence");
+    Check(picks==2 && editors==3+unsigned(preset==4)+unsigned(pair==3) && asks==21,"Incomplete directed question input sequence");
     const auto digest=[](const std::string& label) {
         return core::sha256_hex(reinterpret_cast<const std::uint8_t*>(label.data()),label.size());
     };
-    std::cout<<"Directed presets "<<actor<<" "<<preset<<" "<<pair<<" "<<digest(ending)<<" "
+    std::cout<<(preset==4 || pair==3?"Directed entries ":"Directed presets ")<<actor<<" "<<preset<<" "<<pair<<" "<<digest(ending)<<" "
              <<digest(comparison)<<" "<<picks<<" "<<editors<<" "<<asks<<std::endl;
     if(original) std::cout<<"Actor "<<actor<<" directed questions row 601 picks "<<picks<<" asks "<<asks
              <<" editors "<<editors<<" template 1 comparison 1 cancellations 2 restored 2"<<std::endl;
@@ -234,8 +236,8 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
 
 void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::PackageView& font,unsigned actor) {
     ObservedProgram program;
-    for(unsigned preset=0;preset<4;++preset)
-        for(unsigned pair=0;pair<3;++pair)
+    for(unsigned preset=0;preset<=4;++preset)
+        for(unsigned pair=0;pair<=3;++pair)
             RunDirectedQuestions(media,font,actor,preset,pair,program);
     roster_sweep::WriteCommands(program,actor,roster_sweep::Profile::directed);
 }

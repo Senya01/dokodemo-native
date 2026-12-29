@@ -3781,3 +3781,7 @@ The four ordinary endings and the three comparison choices have separate owners.
 ## What the question editors execute
 
 The question editor runs now report their actual command positions and edges, grouped by the script that owns them. Each actor has a distinct trace alongside the nine existing room roles. The union removes overlaps between the two editors, their restored visits and earlier routes. These local editor runs do not count as a second machine or as a received answer.
+
+## Type either ending in a directed question
+
+The keyboard now covers an entered ending in either or both forms in addition to the preset pairs. That adds 40 cases to the 60 existing combinations. A, B and C have distinct roles so the test can detect a subject, alternative or comparison ending being written into the wrong field. Each second visit checks the two stored questions under the same contact.
