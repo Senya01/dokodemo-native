@@ -3625,3 +3625,7 @@ The in-memory Windows channel tests send the public player name and an optional 
 ## The gift receipt dialogue
 
 The package builder follows the receipt in each companion script to find the announcement, both replies, the closing motions, and the sender and visit lookups. It checks all eight procedure entries per script. Regenerate the local media with the updated tools. Among 634 generated files, only the five companion dialogue files changed. The README and source export contain no generated game data.
+
+## The question after closing a received gift
+
+Closing the received item resumes the original exchange frame. Each companion names the giver and the item, asks for a reaction and responds before returning control. A recognized card receives one visit and both time fields. The room now sends the public player name and an existing card ID when present. Exchanging a gift never issues an ID or sends a phone number, a notebook or a private anecdote. Both players need the updated program and local media. Older item-only peers cannot approve this extended exchange. The separate anecdote transfer is still outside this path. The local two-process checks cover a new pair, cancellation, a pair with prior cards and a cold load of both saved slots.

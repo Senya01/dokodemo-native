@@ -27,6 +27,7 @@ namespace dokodemo::gameplay {
 class RoomInventory;
 class RoomCardSeats;
 struct RoomGiftEvent;
+struct GiftSender;
 
 struct RoomOutingDescriptor {
     unsigned destination, kind, word;
@@ -189,7 +190,8 @@ public:
     bool AdvanceGiftRoulette(std::vector<RoomSound>& sounds);
     const RoomGiftRoulette* gift_roulette() const { return gift_roulette_?&*gift_roulette_:nullptr; }
     bool gift_roulette_returned() const { return gift_roulette_ && phase_==Phase::meeting && gift_roulette_->complete(); }
-    void ReceiveGift(const RoomInventory& approved,unsigned destination,std::uint32_t date);
+    void ReceiveGift(const RoomInventory& approved,unsigned destination,std::uint32_t date,
+                     const GiftSender& sender,std::optional<std::uint32_t> local_id);
     bool gift_view_returned() const;
     void FinishPeerMeeting(bool completed,std::optional<unsigned> received_card=std::nullopt,
                            bool share_phone=false);
@@ -372,6 +374,13 @@ private:
     std::optional<MeetingPlace> meeting_request_;
     std::optional<int> gift_view_;
     std::optional<RoomGiftRoulette> gift_roulette_;
+    struct GiftReportState {
+        unsigned slot;
+        Value local,remote;
+        std::shared_ptr<std::vector<Value>> filter;
+        int matched=-1;
+    };
+    std::optional<GiftReportState> gift_report_;
     void OpenGiftView(int slot);
     void ReturnGiftSwap();
     void OpenGiftLabels();

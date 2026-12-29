@@ -29,6 +29,11 @@ struct FriendsRoute {
     constexpr unsigned GiftParticipants() const { return close_link+0x19; }
     constexpr unsigned GiftOffer() const { return meeting-0x82f; }
     constexpr unsigned GiftReceipt() const { return meeting-0x5af; }
+    constexpr unsigned GiftReport() const { return meeting-0x13a9; }
+    constexpr unsigned GiftFind() const { return cards+0x12f; }
+    constexpr unsigned GiftVisits() const { return GiftFind()+0x47; }
+    constexpr int GiftRoster() const { return state+3; }
+    constexpr int GiftKey() const { return eligible+4; }
     constexpr unsigned GiftWait() const { return meeting-0x875; }
     constexpr unsigned GiftShow() const { return meeting-0x65f; }
 };

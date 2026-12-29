@@ -2101,6 +2101,8 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
         }
     }
     else if((scheduled_room_event_ || outing_inventory_ || travel_caller_ || card_phase_==CardPhase::closed ||
+             (gift_report_ && !callers_.empty() &&
+              (callers_.back().resume==friends.close_link+0xa || callers_.back().resume==friends.close_link+0x15)) ||
              (card_phase_==CardPhase::placing && !callers_.empty() &&
               callers_.back().resume==friends.meeting+0xa4) ||
              (card_phase_==CardPhase::approved && !callers_.empty() &&
@@ -2154,6 +2156,12 @@ void RoomTalkState::Assign(const Value& ref,Value value) {
              (ref.data==friends.Pending() && value.kind==Kind::truth && value.data==1 &&
               (pc_==friends.meeting+0x19c || (card_phase_==CardPhase::showing && pc_==friends.CardTransfer()+0x138)))))
         friends_cells_[ref.data]=std::move(value);
+    else if(gift_report_ && ref.kind==Kind::constant_ref &&
+            ref.data==introductions[actor_number_].mode+13 && pc_==friends.GiftReport()+0x58) {
+        Require(value.kind==Kind::integer && value.data>600 && value.data==gift_report_->matched,
+                "Invalid gift sender selection");
+        friends_cells_[ref.data]=std::move(value);
+    }
     else if(card_interview_row_ && ref.kind==Kind::constant_ref &&
             ref.data==introductions[actor_number_].mode+13 && pc_==CardInterviewPc(friends)+0x21) {
         Require(value.kind==Kind::integer && value.data==int(*card_interview_row_),"Invalid meeting friend selection");
@@ -2521,7 +2529,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
     }
     if(exchange_inventory_ && target==friends.resume && pc_==friends.dispatcher+0x274) {
         Require(argc==1 && args[0].kind==Kind::truth && !args[0].data && callers_.empty() &&
-                !meeting_event_depth_ && blocks_.empty(),"Unbalanced exchange cleanup");
+                !gift_report_ && !meeting_event_depth_ && blocks_.empty(),"Unbalanced exchange cleanup");
         exchange_inventory_=nullptr; ordinary_=false; ordinary_return_=true;
         phase_=Phase::done; indirect_topic_=0;
         return;
@@ -3566,6 +3574,25 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             phase_=Phase::meeting;
             return;
         }
+        if(gift_report_ && !executing_child_ && pc_==friends.GiftReceipt()-0x12) {
+            // The Windows gift message carries the giver, without a private
+            // anecdote for 2761. Continue with the participant visit loop.
+            Require(locals_.size()==9 && locals_[7].kind==Kind::integer &&
+                    locals_[7].data==1-locals_[0].data && locals_[3].kind==Kind::string &&
+                    !locals_[3].text.empty() && locals_[4].kind==gift_report_->remote.kind &&
+                    locals_[4].data==gift_report_->remote.data,"Mismatched gift sender");
+            pc_=friends.GiftReceipt()-4;
+            continue;
+        }
+        if(gift_report_ && !executing_child_ && pc_==friends.meeting+0x1c8) {
+            Require(exchange_inventory_ && !meeting_request_ && !meeting_event_depth_ &&
+                    !blocks_.empty() && blocks_.back().close==friends.meeting+0x176 &&
+                    blocks_.back().depth==callers_.size() && blocks_.back().base==stack_.size() &&
+                    gift_report_->filter->at(2).kind==Kind::nil,"Unbalanced gift report");
+            global_arrays_.erase(friends.GiftRoster());
+            global_arrays_.erase(friends.GiftResult());
+            gift_report_.reset();
+        }
         if(!executing_child_ && exchange_inventory_ && meeting_request_ &&
            meeting_request_->mode==MeetingMode::gifts && pc_==friends.GiftReceipt()+14) {
             // 8CA81 sets state 3 after the second GAME67 returns.
@@ -3869,6 +3896,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     id==friends.GiftSelection() && (site==friends.GiftViewer()+0x15 ||
                     site==friends.GiftViewer()+0x3a || site==friends.GiftViewer()+0x46))
                 stack_.push_back(friends_cells_.at(id));
+            else if(op==0x94 && gift_report_ && id==friends.state+2 && site==friends.GiftVisits()+0xa)
+                stack_.push_back({Kind::integer,2});
+            else if(op==0x94 && gift_report_ && id==friends.state+1 && site==friends.GiftVisits()+0x1c)
+                stack_.push_back(gift_report_->local);
             else if(op==0x94 && gift_view_==-1 && id==friends.state+2 && site==friends.GiftParticipants()+10)
                 // No peer exists until a local offer is confirmed. 8BFB4
                 // scans the empty participant set and returns -1 itself.
@@ -4069,6 +4100,16 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back(outing_tables_.at(array.data).at(index.data));
             else if(array.kind==Kind::global_ref && array.data==9 && index.kind==Kind::integer)
                 stack_.push_back(ProfileField(index.data));
+            else if(gift_report_ && array.kind==Kind::global_ref && array.data==friends.inventory &&
+                    site==friends.GiftReport()+0xb) {
+                Require(exchange_inventory_ && index.kind==Kind::integer && unsigned(index.data)==gift_report_->slot,
+                        "Wrong slot in gift report");
+                const auto* item=exchange_inventory_->slot_item(index.data);
+                Require(item && !item->name.empty(),"Missing item in gift report");
+                auto gift=std::make_shared<std::vector<Value>>(10);
+                gift->at(1)={Kind::string,0,item->name};
+                stack_.push_back({Kind::array,0,{},0,std::move(gift)});
+            }
             else if(outing_inventory_ && array.kind==Kind::global_ref && array.data==delivery.global(0x4fad) &&
                       (site==delivery.vacancy+0x73 || site==delivery.vacancy+0x7f)) {
                 Require(index.kind==Kind::integer && index.data>=0 && index.data<RoomInventory::slot_count &&
@@ -4163,6 +4204,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back({Kind::global_element,array.data,{},unsigned(index.data)});
             }
             else if(array.kind==Kind::array) stack_.push_back({Kind::element,index.data,{},0,array.cells});
+            else if(gift_report_ && array.kind==Kind::constant_ref && array.data==friends.GiftKey() &&
+                    index.data==2 && (site==friends.GiftFind()+7 || site==friends.GiftFind()+0x3f))
+                stack_.push_back({Kind::element,index.data,{},0,gift_report_->filter});
             else if((friends_introduction_ || guest_follow_up_) && array.kind==Kind::constant_ref &&
                     array.data==intro.active_filter && index.data==2)
                 stack_.push_back({Kind::element,index.data,{},0,friends_cells_.at(array.data).cells});
@@ -4829,8 +4873,9 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                         outing_scene_request_.has_value(),"Invalid outing completion callback");
                 Require(!queued_outing_callback_ && !script_callback_,"Outing callback already active");
                 queued_outing_callback_=unsigned(callback.data);
-            } else if(id==0x04 && argc==1 && friends_introduction_ &&
-                      (site==intro.entry+0x1bc || site==intro.entry+0x1cf)) {
+            } else if(id==0x04 && argc==1 &&
+                      ((friends_introduction_ && (site==intro.entry+0x1bc || site==intro.entry+0x1cf)) ||
+                       (gift_report_ && (site==friends.GiftVisits()+0x68 || site==friends.GiftVisits()+0x7b)))) {
                 const auto minute=Pop();
                 Require(minute.kind==Kind::calendar_time,"Missing visitor timestamp");
                 result_={Kind::integer,minute.data};
@@ -4999,6 +5044,29 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                     if((fields[5].data & predicates[2].data) && fields[6].data==predicates[5].data)
                         matches.cells->at(result_.data++)={Kind::integer,int(i)};
                 }
+            } else if(id==0x60 && argc==3 && gift_report_ && site==friends.GiftFind()+0x1a) {
+                const auto filter=Pop(),dest=Dereference(Pop()),source=Pop();
+                Require(source.kind==Kind::global_ref && source.data==friends.book &&
+                        filter.kind==Kind::constant_ref && filter.data==friends.GiftKey() &&
+                        dest.kind==Kind::array && dest.cells && dest.cells->size()==1,
+                        "Invalid gift sender predicate");
+                const auto& who=gift_report_->filter->at(2);
+                Require(who.kind==gift_report_->remote.kind && who.data==gift_report_->remote.data,
+                        "Wrong gift sender ID");
+                // BI60 writes one relative card index. Missing IDs never
+                // select empty rows, even when both seats are anonymous.
+                int matched=-1;
+                if(who.kind==Kind::integer) {
+                    for(unsigned r=601;r<700;++r) {
+                        if(vocabulary_.HasField(r,19) && vocabulary_.FieldInt(r,19)==who.data) {
+                            matched=int(r);
+                            dest.cells->front()={Kind::integer,matched-600};
+                            break;
+                        }
+                    }
+                }
+                gift_report_->matched=matched;
+                result_={Kind::integer,int(matched!=-1)};
             } else if(id==0x60 && argc==3 && exchange_inventory_ && site==0x1798) {
                 const auto filter=Pop(),dest=Pop(),source=Pop();
                 Require(source.kind==Kind::global_ref && source.data==friends.dictionary &&

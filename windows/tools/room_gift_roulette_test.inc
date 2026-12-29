@@ -432,9 +432,9 @@ void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRen
     Reject([&]{talk.FinishPeerMeeting(false);},"Approved gift cancelled after the ceremony");
     // Match the room's second date read at 8C9F4, including a midnight change.
     Reject([&]{talk.FinishPeerMeeting(true);},"Skipped the received gift view");
-    Reject([&]{talk.ReceiveGift(*side.accepted,*row+1,0x261120);},"Wrong incoming slot accepted");
-    talk.ReceiveGift(*side.accepted,*row,0x261120);
-    Reject([&]{talk.ReceiveGift(*side.accepted,*row,0x261120);},"Duplicate incoming gift");
+    Reject([&]{talk.ReceiveGift(*side.accepted,*row+1,0x261120,*side.sender,owner.id);},"Wrong incoming slot accepted");
+    talk.ReceiveGift(*side.accepted,*row,0x261120,*side.sender,owner.id);
+    Reject([&]{talk.ReceiveGift(*side.accepted,*row,0x261120,*side.sender,owner.id);},"Duplicate incoming gift");
     OpenView(owner,int(*row));
     auto& bag=owner.bag;
     Check(bag.viewing_gift() && bag.filter()==1 && bag.count()==1+side.destination &&
@@ -456,6 +456,22 @@ void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRen
     ReturnView(owner,-1);
     Reject([&]{talk.FinishPeerMeeting(false);},"Receipt dismissal reversed the exchange");
     talk.FinishPeerMeeting(true);
+    Reject([&]{talk.FinishPeerMeeting(true);},"Repeated gift report");
+    const auto& words=talk.vocabulary();
+    Check(words.HasField(601,19)==bool(side.destination),"Gift report invented a card");
+    if(side.destination) {
+        Check(words.FieldInt(601,20)==2 && words.FieldInt(601,6)==14140080 && words.FieldInt(601,5)==14140080,
+              "Gift visit was not counted exactly once");
+    }
+    Check(owner.asks==1,"Expected only the venue before the gift report");
+    const auto label=owner.Ask(2,seat+1);
+    constexpr unsigned from[]{0x8a36a,0x6826d,0x641ab,0x683af,0x68194};
+    const auto pc=from[owner.actor];
+    const auto display=side.destination ? words.DisplayName(601) : "\x16"+side.sender->name+"\x16\x82\xb3\x82\xf1";
+    Check(!label.empty() && owner.messages.at(pc).rfind("\x16"+display+"\x16",0)==0,
+          "Gift report did not display the sender");
+    Check(owner.messages.at(pc+14).rfind("\x16"+peer.original.name+"\x16",0)==0,
+          "Gift report did not display the incoming item");
     for(unsigned i=0;i<8000 && !talk.finished();++i) owner.Tick();
     const auto* item=owner.bag.slot_item(int(*row));
     Check(talk.finished() && talk.ordinary_source_return() && talk.counted_contact() &&
@@ -466,6 +482,11 @@ void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRen
           !item->fields[6] && !item->fields[7] && owner.bag.ExchangeableGifts()==std::vector<unsigned>{*row} &&
           (*row==side.offered || !bag.slot_item(int(side.offered))),
           "Gift owner or meeting cleanup mismatch");
+    Check(owner.asks==2 && (!side.destination || words.FieldInt(601,20)==2),"Duplicate gift question or visit");
+    constexpr unsigned yes[]{0x8a39c,0x6829b,0x641dd,0x683e1,0x681c1};
+    constexpr unsigned no[]{0x8a3bd,0x682cf,0x64202,0x68401,0x681eb};
+    Check(said(yes[owner.actor])==!seat && said(no[owner.actor])==bool(seat),
+          "Wrong reaction after gift exchange");
     std::cout<<"GAME67 actor="<<owner.actor<<" seat="<<seat<<" offer="<<side.offered
              <<" received="<<*row<<" event35="<<side.offered<<",-1 returned=1\n";
     if(side.destination) return;
@@ -497,6 +518,17 @@ void CheckGiftRoulette(const std::filesystem::path& media,const recovered::Packa
         Link link;
         auto a=std::make_unique<Participant>(media,font,actor,link,0,occupied);
         auto b=std::make_unique<Participant>(media,font,(actor+1)%5,link,1,occupied);
+        if(occupied) {
+            for(const auto& pair: {std::pair{a.get(),b.get()},std::pair{b.get(),a.get()}}) {
+                auto& local=pair.first->owner;
+                const auto& remote=pair.second->owner;
+                auto& words=local.talk.vocabulary();
+                local.talk.SetCalendarMinute(14140030);
+                Check(words.ReceiveFriendCard(remote.talk.vocabulary().OfferFriendCard(false,remote.id))==601 &&
+                      words.FieldInt(601,20)==1 && words.FieldInt(601,6)==14140030,"Could not welcome the gift sender");
+                local.talk.SetCalendarMinute(14140080);
+            }
+        }
         Check(a->original.id!=b->original.id && a->original.name!=b->original.name,
               "Gift comparison requires distinct gifts");
         for(unsigned i=0;i<12 && (!a->receipts || !b->receipts);++i) {

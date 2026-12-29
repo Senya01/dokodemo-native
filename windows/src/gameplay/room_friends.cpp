@@ -458,24 +458,43 @@ void RoomTalkState::EndGiftRoulette() {
        callers_.back().resume!=route.meeting+0x90 || locals_.size()!=9)
         throw std::logic_error("Unbalanced gift presentation");
     global_arrays_.erase(route.GiftLabels());
-    global_arrays_.erase(route.GiftResult());
+
     friends_cells_.erase(route.GiftSignal());
     phase_=Phase::meeting;
 }
 
-void RoomTalkState::ReceiveGift(const RoomInventory& approved,unsigned destination,std::uint32_t date) {
+void RoomTalkState::ReceiveGift(const RoomInventory& approved,unsigned destination,std::uint32_t date,
+                                const GiftSender& sender,std::optional<std::uint32_t> local_id) {
     const auto& route=friends_routes[actor_number_];
     if(!gift_roulette_returned() || pc_!=route.GiftShow()+0x2b || !exchange_inventory_ ||
+       gift_report_ || global_arrays_.count(route.GiftRoster()) || locals_.at(0).kind!=Kind::integer ||
+       unsigned(locals_[0].data)>1 || (local_id && (*local_id>0x0fffffffu || local_id==sender.id)) ||
        locals_.at(1).kind!=Kind::integer || exchange_inventory_->GiftDestination(unsigned(locals_[1].data))!=destination)
         throw std::logic_error("Invalid gift delivery");
+    sender.Record(); // Revalidate the exact record before replacing the local item.
+    const auto tag=[](std::optional<std::uint32_t> id) {
+        return id ? Value{Kind::integer,int(*id^0x08000000u)-0x08000000} : Value{};
+    };
+    const unsigned seat=unsigned(locals_[0].data);
+    auto& roster=global_arrays_[route.GiftRoster()];
+    roster.resize(2);
+    for(unsigned i=0;i<2;++i) {
+        auto row=std::make_shared<std::vector<Value>>(5);
+        row->at(0)={Kind::string,0,i==seat ? player_ : sender.name};
+        row->at(3)=tag(i==seat ? local_id : sender.id);
+        roster[i]={Kind::array,0,{},0,std::move(row)};
+    }
+    auto filter=std::make_shared<std::vector<Value>>(3);
+    filter->at(0)={Kind::integer,19};
+    filter->at(1)={Kind::integer,0};
+    gift_report_.emplace(GiftReportState{destination,tag(local_id),tag(sender.id),std::move(filter)});
     // 8C9F4 releases the offered slot. 304E returns the first vacancy,
-    // which can be earlier. The channel omits the remote card and diary
-    // fields used between 8CA39 and 8CA79. Resume at the actual L8 load.
+    // which can be earlier. The two seats remain live for the sender lookup.
     *exchange_inventory_=exchange_inventory_->WithGiftSwap(
         unsigned(locals_[1].data),approved.OfferGift(destination),date);
     locals_[8]={Kind::integer,int(destination)};
     gift_roulette_.reset();
-    pc_=route.GiftReceipt();
+    pc_=route.GiftReceipt()-0x40;
     phase_=Phase::running;
 }
 
@@ -511,6 +530,20 @@ void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> rec
     if(meeting_request_->mode==MeetingMode::gifts) {
         if(completed ? !gift_view_returned() : pc_!=entry+0x90 && !gift_offer())
             throw std::logic_error("Gift exchange has not reached its return");
+        if(completed) {
+            if(!gift_report_ || gift_view_ || gift_roulette_ || meeting_event_depth_ ||
+               blocks_.back().depth+1!=callers_.size() || blocks_.back().base!=stack_.size() ||
+               callers_.back().resume!=entry+0x90 || locals_.size()!=9 || locals_[8].kind!=Kind::integer ||
+               unsigned(locals_[8].data)!=gift_report_->slot)
+                throw std::logic_error("Unbalanced gift receipt");
+            // GAME67 has released input. Keep the actual swap frame alive
+            // through the closing motion, the question and its response.
+            callers_.back().resume=entry+0x1c8;
+            friends_cells_.erase(friends_routes[actor_number_].GiftSelection());
+            meeting_request_.reset();
+            phase_=Phase::running;
+            return;
+        }
         if(pc_!=entry+0x90) ReturnGiftSwap();
     }
     if(pc_!=entry+(cards?0xa7:0x90)) throw std::logic_error("Invalid meeting continuation");

@@ -377,6 +377,8 @@ struct PostProfile::Data {
     bool shiritori_incompatible=false;
     ShiritoriState shiritori_result=ShiritoriState::waiting;
     std::optional<RoomInventory> prepared_gift;
+    std::optional<GiftSender> gift_sender;
+    std::optional<std::uint32_t> gift_local_id;
     std::optional<RoomCardView> card_view;
     RoomTalkState::CardPhase last_card_phase=RoomTalkState::CardPhase::inactive;
     bool UpdateCardView();
@@ -990,7 +992,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         if (talk.gift_roulette_returned()) {
             const auto destination=record_exchange->received_row().value();
             const auto date=recovered::CalendarBcdDate68FE0(SignedTimeOperand(minute));
-            talk.ReceiveGift(*prepared_gift,destination,date);
+            talk.ReceiveGift(*prepared_gift,destination,date,*gift_sender,gift_local_id);
             EndMeetingStage();
             const auto* item=inventory.slot_item(int(destination));
             DepartureEvent("meeting-gift-received",{{"slot",int(destination)},{"id",item->id}});
@@ -1015,6 +1017,15 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
             // before a channel is opened or an offer can be serialized.
             const auto slot=talk.gift_offer().value();
             const auto date=recovered::CalendarBcdDate68FE0(SignedTimeOperand(minute));
+            const auto local=MeetingPlayer::FromCard(talk.vocabulary().OwnFriendCard());
+            if(!local || local->actor!=profile->actor) { FinishMeeting(false); return; }
+            try {
+                gift_local_id=ExistingCardId(game_directory/"savedata");
+            } catch (const std::runtime_error&) {
+                DepartureEvent("meeting-identity-unavailable",{});
+                FinishMeeting(false);
+                return;
+            }
             record_exchange.emplace(open_meeting(request),inventory.OfferGift(slot),
                 [this,slot,date](const KscSaveValue& gift) {
                     prepared_gift=inventory.WithGiftSwap(slot,gift,date);
@@ -1022,7 +1033,8 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
                 },
                 // Commit the destination. The presentation still needs both
                 // the offered and accepted rows in their original order.
-                [destination=inventory.GiftDestination(slot)](const KscSaveValue&) { return destination; });
+                [destination=inventory.GiftDestination(slot)](const KscSaveValue&) { return destination; },
+                GiftNameExchange({local->player,gift_local_id},gift_sender));
         } else {
             // The card decision belongs to this meeting (ROBO 6A4AB).
             // A held confirmation from the venue must not send a card.
@@ -1087,7 +1099,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
     if(state==RecordExchangeState::complete && request.mode==MeetingMode::gifts) {
         const auto row=record_exchange->received_row();
         const auto first=record_exchange->first_participant();
-        if(!row || !first || !prepared_gift)
+        if(!row || !first || !prepared_gift || !gift_sender)
             throw std::logic_error("Missing completed gift exchange input");
         const auto offered=talk.gift_offer().value();
         talk.BeginGiftRoulette(offered,*prepared_gift,*first);
@@ -1194,6 +1206,8 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
     active_meeting.reset();
     card_seats.reset();
     prepared_gift.reset();
+    gift_sender.reset();
+    gift_local_id.reset();
     prepared_card.reset();
     prepared_row.reset();
     if(card_view) {

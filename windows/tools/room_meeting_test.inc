@@ -458,7 +458,7 @@ void CheckMeetingDiary(const dokodemo::gameplay::RoomSaveOwners& state) {
 
 void CheckMeetingCarry(const dokodemo::gameplay::RoomSaveOwners& before,
                        const dokodemo::gameplay::RoomSaveOwners& after,
-                       dokodemo::gameplay::MeetingMode mode) {
+                       dokodemo::gameplay::MeetingMode mode,bool delivered=false) {
     using namespace dokodemo::gameplay;
     const auto array_equals=[](const KscSaveValue& lhs,const KscSaveValue& rhs) {
         return EncodeKscSaveGraph(lhs.children.at(0))==EncodeKscSaveGraph(rhs.children.at(0));
@@ -471,7 +471,17 @@ void CheckMeetingCarry(const dokodemo::gameplay::RoomSaveOwners& before,
                 "A linked visit changed a previous word or card");
     };
     check_row(600);
-    if (mode!=MeetingMode::cards) check_row(601);
+    if(delivered) {
+        auto expected=before.dictionary.children.at(0).children.at(601);
+        const auto& recorded=after.dictionary.children.at(0).children.at(601);
+        auto& fields=expected.children.at(0).children;
+        const auto& saved=recorded.children.at(0).children;
+        Require(mode==MeetingMode::gifts && fields.at(19).word && saved.at(5).word==saved.at(6).word &&
+                (saved.at(5).word>>28)==2,"Invalid gift partner timestamp");
+        ++fields.at(20).word;
+        fields.at(5)=fields.at(6)=saved.at(5);
+        Require(array_equals(expected,recorded),"Linked gift did not update only the partner visit");
+    } else if(mode!=MeetingMode::cards) check_row(601);
     if (mode!=MeetingMode::shiritori)
         for (unsigned row=163;row<166;++row) check_row(row);
 }
@@ -761,6 +771,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     const bool willing=side==((retry || forgotten || mail_stage) ? 2u : 1u);
     unsigned phone_frame=0,questions=0,interviews=0;
     unsigned waiting_frames=0;
+    bool gift_answered=false;
     std::vector<std::string> played;
     unsigned own_rows=0;
     const auto expected_interviews=exchanges && mode==MeetingMode::cards ? 1u : 0u;
@@ -822,6 +833,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
             throw std::runtime_error("Meeting stopped at "+std::to_string(conversation.boundary_pc));
         const bool interview=closed && received && mode==MeetingMode::cards;
         const bool reply=interview && conversation.option_count && i%5==1;
+        const bool gift_reply=gifts && closed && received && conversation.option_count && !gift_answered && i%5==1;
+        if(gift_reply) Require(conversation.option_count==2,"Unexpected gift question");
         if(mail_stage && interview) mail.Observe(conversation,questions,reply);
         if (reply) {
             std::cout<<"Friend interview option count "<<conversation.option_count<<std::endl;
@@ -835,7 +848,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         const bool interrupt_card=(card_view.approved && i==card_view.approved) ||
                                   (card_view.closing && i==card_view.closing);
         run.Step(gift_key ? gift_key : right ? 0x20 : accept && abort_choice ? 0x6000 :
-                 accept || select || reply ? 0x2000 : cancel || interrupt_card ? 0x4000 : 0);
+                 accept || select || reply || gift_reply ? 0x2000 : cancel || interrupt_card ? 0x4000 : 0);
+        if(gift_reply) gift_answered=run.room.conversation_snapshot().chosen_option==1;
         if(mail_stage && reply)
             Require(run.room.conversation_snapshot().chosen_option==1,"Lost the first mail interview choice");
         card_view.Observe(run,install,i+1,mode==MeetingMode::cards,exchanges,meeting && !closed);
@@ -981,7 +995,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         }
     }
     Require(bool(card_view.preview)==(mode==MeetingMode::cards) &&
-            bool(card_view.returned)==(mode==MeetingMode::cards && exchanges),
+            gift_answered==(gifts && exchanges) && bool(card_view.returned)==(mode==MeetingMode::cards && exchanges),
             "Card presentation did not match the meeting outcome");
     if(interviews!=expected_interviews || questions!=prompts*expected_interviews) {
         const auto status=run.room.conversation_snapshot();
@@ -1044,7 +1058,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                     "Gift exchange changed an unrelated slot");
         Require(ReadRetailSlot(source)==input,"The source slot changed while exchanging gifts");
         ReportMeetingInventory("saved_gift",after.inventory);
-        if (linked) CheckMeetingCarry(owners,after,mode);
+        if (linked) CheckMeetingCarry(owners,after,mode,exchanges);
         return 0;
     }
     run.OpenSection(0,9);
@@ -1133,7 +1147,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
 }
 
 int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool retry=false,bool forgotten=false,
-                         unsigned mail_stage=0) {
+                         unsigned mail_stage=0,bool received_gift=false) {
     using namespace dokodemo::gameplay;
     Require(side==1 || side==2,"Invalid cold meeting participant");
     const auto slot=install/"savedata"/"UCJS10002000";
@@ -1141,7 +1155,7 @@ int CheckColdMeetingCard(const std::filesystem::path& install,unsigned side,bool
     const auto saved=DecodeRetailUtilityRequest(before,RetailSaveProfile{});
     const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
     const auto profile=saved.profile.ReadProfile();
-    const auto visits=mail_stage?mail_stage:retry?2u:1u;
+    const auto visits=mail_stage?mail_stage:(retry || received_gift)?2u:1u;
     const bool reverse=retry || forgotten || mail_stage>=2;
     const std::string_view own=side==1 ? "HANA" : "SORA", peer=side==1 ? "SORA" : "HANA";
     const std::string_view phone=side==1 ? "111" : "222", peer_phone=side==1 ? "222" : "111";
@@ -1222,7 +1236,7 @@ int CheckColdMeetingGift(const std::filesystem::path& install) {
 
 int CheckColdMeetingLinks(const std::filesystem::path& install,unsigned side) {
     using namespace dokodemo::gameplay;
-    CheckColdMeetingCard(install,side);
+    CheckColdMeetingCard(install,side,false,false,0,true);
     CheckColdMeetingGift(install);
     const auto slot=install/"savedata"/"UCJS10002000";
     const auto request=ReadRetailSlot(slot);
