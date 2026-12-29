@@ -1,3 +1,4 @@
+#include "core_hash.h"
 #include "gameplay/room_friends.h"
 #include "room_talk_sweep.h"
 #include "gameplay/room_inventory.h"

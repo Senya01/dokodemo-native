@@ -3769,3 +3769,7 @@ The Outing words map separates 45 script branches from 210 direct replies. Each 
 ## Vocabulary menu coverage in the README
 
 Each companion has nine script tiles in switch order and 42 direct answer tiles. A gray tile remains where a script call or its switch arm was missing. The direct answer row distinguishes submenu choices and cancellations. These views expand existing code coverage and do not add another system to the headline total.
+
+## The two forms of a directed question
+
+The introduction starts with two distinct local cards. Select a contact through the notebook and complete both an ordinary question and a comparison using the keyboard. Four endings and three comparison prompts give 12 pairings for each of five companions. Each run checks the two pending rows and the unmodified recipient cards after reopening the saved tables. This is a local round trip and does not send anything to a partner.

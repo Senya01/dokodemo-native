@@ -1,6 +1,7 @@
 // Include after room_friends_custom_question_test.inc. The same introduction
 // owns the picker, both question editors and the final return to the room.
-void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::PackageView& font,unsigned actor) {
+void RunDirectedQuestions(const std::filesystem::path& media,const recovered::PackageView& font,
+                          unsigned actor,unsigned preset,unsigned pair) {
     using namespace gameplay;
     Check(actor<5,"Unknown directed question actor");
     const auto profile=[](unsigned species,const char* player) {
@@ -14,8 +15,19 @@ void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::
     constexpr unsigned previews[]{0xb19d,0xbc85,0xb0d2,0xbdd2,0xbaa9};
     constexpr unsigned comparisons[]{0xb6dd,0xc1dc,0xb614,0xc34d,0xc003};
     constexpr unsigned replies[]{0xc9f3,0xd520,0xc8fd,0xd78d,0xd388};
-    const std::string ending="\x92\x6d\x82\xc1\x82\xc4\x82\xe9"; // First template preset.
-    const std::string comparison="\x8d\x44\x82\xab"; // First comparison preset.
+    Check(preset<4 && pair<3,"Unexpected question presets");
+    const bool original=!preset && !pair;
+    std::string ending="\x92\x6d\x82\xc1\x82\xc4\x82\xe9"; // First template preset.
+    std::string comparison="\x8d\x44\x82\xab"; // First comparison preset.
+
+    const auto selected=[](const std::string& raw) {
+        const auto start=raw.find('\x16');
+        Check(start!=std::string::npos,"Missing question text control");
+        const auto end=raw.find('\x16',start+1);
+        Check(end!=std::string::npos && end>start+1 && raw.find('\x16',end+1)==std::string::npos,
+              "Ambiguous question ending");
+        return raw.substr(start+1,end-start-1);
+    };
 
     // A59E sets the temporary bit and BI9 before opening the form. Only the
     // commit writes the absolute partner and clears the bit through A58F.
@@ -162,7 +174,8 @@ void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::
             choose(3,3);
             visit.WaitForAsk();
             Check(talk.answer_options().at(0).find(ending)!=std::string::npos,"Wrong template preset");
-            choose(7,1);
+            ending=selected(talk.answer_options().at(preset));
+            choose(7,preset+1);
             choose(4,2);
             choose(3,1);
             visit.WaitForAsk();
@@ -180,7 +193,8 @@ void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::
             choose(4,4);
             visit.WaitForAsk();
             Check(talk.answer_options().at(0).find(comparison)!=std::string::npos,"Wrong comparison preset");
-            choose(6,1);
+            comparison=selected(talk.answer_options().at(pair));
+            choose(6,pair+1);
             choose(5,2);
             choose(3,1);
             visit.WaitForAsk();
@@ -198,7 +212,7 @@ void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::
               EncodeKscSaveGraph(words.FriendCard(601))==first && EncodeKscSaveGraph(words.FriendCard(602))==second,
               "Directed question changed a contact or retained the introduction");
         check_rows(words,2);
-        std::cout<<"Question dispatch actor "<<actor<<" restored "<<int(restored)
+        if(original) std::cout<<"Question dispatch actor "<<actor<<" restored "<<int(restored)
                  <<" services "<<talk_sweep::DispatchIds(visits->services)<<std::endl;
         if(!restored) {
             dictionary=words.DictionarySaveTable();
@@ -208,6 +222,17 @@ void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::
                      "Cancelling the restored menu changed an outgoing question");
     }
     Check(picks==2 && editors==3 && asks==21,"Incomplete directed question input sequence");
-    std::cout<<"Actor "<<actor<<" directed questions row 601 picks "<<picks<<" asks "<<asks
+    const auto digest=[](const std::string& label) {
+        return core::sha256_hex(reinterpret_cast<const std::uint8_t*>(label.data()),label.size());
+    };
+    std::cout<<"Directed presets "<<actor<<" "<<preset<<" "<<pair<<" "<<digest(ending)<<" "
+             <<digest(comparison)<<" "<<picks<<" "<<editors<<" "<<asks<<std::endl;
+    if(original) std::cout<<"Actor "<<actor<<" directed questions row 601 picks "<<picks<<" asks "<<asks
              <<" editors "<<editors<<" template 1 comparison 1 cancellations 2 restored 2"<<std::endl;
+}
+
+void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::PackageView& font,unsigned actor) {
+    for(unsigned preset=0;preset<4;++preset)
+        for(unsigned pair=0;pair<3;++pair)
+            RunDirectedQuestions(media,font,actor,preset,pair);
 }
