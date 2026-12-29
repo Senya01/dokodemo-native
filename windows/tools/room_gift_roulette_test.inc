@@ -257,20 +257,31 @@ void GiftNames() {
     Reject([&]{GiftNameExchange(local,peer);},"Reused preceding gift sender");
 }
 
+enum class History { unknown, plain, alias, renamed, other_id, anonymous, mixed };
+constexpr const char* history_names[]{"new","known","alias","renamed","different","absent","single"};
+
+std::optional<std::uint32_t> Identity(History history,unsigned seat,std::uint32_t issued) {
+    if(history==History::anonymous || (history==History::mixed && seat)) return {};
+    if(history==History::mixed || history==History::alias) return seat?0x0fffffffu:0u;
+    return issued;
+}
+
 struct Participant {
     mail_forms::Side owner;
     std::optional<RoomInventory> accepted;
     std::optional<RoomRecordExchange> records;
     const unsigned seat,offered,destination;
     std::optional<GiftSender> sender;
+    std::optional<std::uint32_t> identity;
     unsigned receipts=0;
     RoomInventoryItem original;
     std::shared_ptr<const RoomScriptVisits> trace;
 
     Participant(const std::filesystem::path& media,const recovered::PackageView& font,
-                unsigned actor,Link& link,unsigned index,bool occupied=false)
+                unsigned actor,Link& link,unsigned index,History history,bool occupied)
         : owner(media,font,actor,index!=0),seat(index),offered(index?3:unsigned(occupied)),
           destination(unsigned(occupied)) {
+        identity=Identity(history,seat,owner.id);
         auto& bag=owner.bag;
         auto& talk=owner.talk;
         if(!offered) {
@@ -289,7 +300,7 @@ struct Participant {
         }
         if(seat) MarkOffer(bag,offered);
         original=*bag.slot_item(int(offered));
-        if(!occupied) trace=talk_sweep::Track(talk,true);
+        trace=talk_sweep::Track(talk,true);
         Check(talk.BeginFriendsExchange(9,bag),"Present exchange unavailable");
         owner.Ask(5,1);
         for(unsigned i=0;i<8000 && !talk.meeting_request();++i) {
@@ -309,7 +320,7 @@ struct Participant {
                 return true;
             },
             [this](const KscSaveValue&) { ++receipts; return owner.bag.GiftDestination(offered); },
-            GiftNameExchange({seat?"MINA":"NANA",owner.id},sender));
+            GiftNameExchange({seat?"MINA":"NANA",identity},sender));
     }
 
     void Poll() {
@@ -335,7 +346,79 @@ constexpr Announcements messages[]{
 
 // Attach the two speech procedures to the participant that saw them.
 // Local link setup and host-side inventory work do not add script commands.
-void CheckPresentation(const Participant& side) {
+struct PriorCard {
+    unsigned row=0;
+    bool same_name=false;
+    std::string display;
+    std::array<KscSaveValue,3> rows;
+};
+
+PriorCard Remember(Participant& side,const Participant& peer,History history) {
+    auto& local=side.owner.talk;
+    auto& words=local.vocabulary();
+    const auto& remote=peer.owner.talk.vocabulary();
+    Check(side.sender && side.sender->id==peer.identity,"Gift speaker mismatch");
+    PriorCard result;
+    result.display="\x16"+side.sender->name+"\x16\x82\xb3\x82\xf1";
+    local.SetCalendarMinute(14140030);
+    const bool second=history==History::alias || history==History::renamed;
+    if(second || history==History::other_id || history==History::anonymous ||
+       (history==History::mixed && !peer.identity)) {
+        // Put a card with the right spelling but a different identity first.
+        const auto id=peer.identity ? 1234u : 0u;
+        Check(words.ReceiveFriendCard(remote.OfferFriendCard(false,id))==601,"Could not record namesake");
+        words.WriteText(601,13,"OTHER");
+    }
+    if(history==History::plain || second || (history==History::mixed && peer.identity)) {
+        result.row=second?602:601;
+        Check(words.ReceiveFriendCard(remote.OfferFriendCard(false,peer.identity.value()))==result.row &&
+              words.FieldInt(result.row,20)==1 && words.FieldInt(result.row,6)==14140030,
+              "Could not welcome the gift sender");
+        if(second) words.WriteText(result.row,13,"BUDDY");
+        if(history==History::renamed) words.WriteText(result.row,1,"BEFORE");
+        else {
+            result.same_name=true;
+            result.display=second ? std::string("BUDDY") : side.sender->name+"\x82\xb3\x82\xf1";
+        }
+    }
+    local.SetCalendarMinute(14140080);
+    for(unsigned n=0;n<3;++n) {
+        auto record=words.FriendCard(600+n);
+        if(600+n==result.row) {
+            auto& fields=record.children;
+            ++fields.at(20).word;
+            fields.at(5).word=fields.at(6).word=0x20000000u|14140080u;
+        }
+        result.rows[n]=std::move(record);
+    }
+    return result;
+}
+
+void CheckCards(const RoomVocabulary& words,const PriorCard& prior,bool farewell) {
+    for(unsigned n=0;n<3;++n) {
+        auto expected=prior.rows[n];
+        // The shared farewell calls 0FD1 before selecting a word, including
+        // a tagged zero in a vacant row. The viewer itself does not.
+        if(farewell) {
+            auto& flag=expected.children.at(11).word;
+            flag=0x20000000u|(flag&0x0ffffffdu);
+            // A successful word draw clears the temporary match marks in all rows.
+            expected.children.at(17).word=0x20000000u;
+        }
+        const auto actual=words.FriendCard(600+n);
+        if(EncodeKscSaveGraph(expected)==EncodeKscSaveGraph(actual)) continue;
+        for(unsigned j=0;j<30;++j) {
+            const auto& a=expected.children.at(j);
+            const auto& b=actual.children.at(j);
+            if(a.word!=b.word || a.text!=b.text)
+                throw std::runtime_error(std::string(farewell?"Farewell":"Gift")+" card "+
+                   std::to_string(600+n)+" field "+std::to_string(j)+" differs");
+        }
+        Check(false,"Gift changed the notebook row shape");
+    }
+}
+
+void CheckPresentation(const Participant& side,const PriorCard& card,unsigned answer,ObservedProgram& seen) {
     const auto actor=side.owner.actor;
     const auto& frames=side.trace->program;
     const auto& speech=messages[actor];
@@ -345,7 +428,8 @@ void CheckPresentation(const Participant& side) {
     auto cursor=frames.begin();
     const auto next=[&](unsigned site,unsigned op) {
         while(cursor!=frames.end() && cursor->site!=site) ++cursor;
-        Check(cursor!=frames.end() && cursor->opcode==op,"Missing gift presentation command");
+        if(cursor==frames.end() || cursor->opcode!=op)
+            throw std::runtime_error("Missing gift instruction "+std::to_string(site));
         return cursor++;
     };
     const auto announcement=[&](unsigned call,unsigned entry,unsigned first,unsigned last) {
@@ -364,13 +448,47 @@ void CheckPresentation(const Participant& side) {
     next(show+35,0x44);
     announcement(show+36,results[actor],speech.after,speech.last);
     next(show+42,0x44);
-    ObservedProgram seen;
+    const auto& route=friends_routes[actor];
+    const unsigned receipt=route.GiftReceipt(),report=route.GiftReport();
+    next(receipt-0x40,0x91);
+    next(receipt-0x19,0x20);
+    next(route.GiftFind()+0xd0+(card.same_name?0x2e:0x36),card.same_name?0x20:0x8e);
+    next(receipt-4,0x21);
+    next(route.GiftVisits()+0xa,0x94);
+    if(card.row) {
+        next(route.GiftVisits()+0x59,0x51);
+        next(route.GiftVisits()+0x6c,0x51);
+        next(route.GiftVisits()+0x7f,0x51);
+    }
+    next(receipt+3,0x20);
+    next(receipt+8,0x95);
+    next(receipt+14,0x21);
+    next(route.close_link+5,0x20);
+    next(route.close_link+0xa,0x8b);
+    next(route.close_link+0x10,0x20);
+    next(route.close_link+0x17,0x44);
+    next(route.close_link+0x18,0x31);
+    next(receipt+0x1b,0x20);
+    next(report,0x30);
+    next(report+0xb,0xf4);
+    next(report+0x16,0x20);
+    next(report+0x23,0x8b);
+    next(report+(answer==1?0x2e:0x36),0x21);
+    next(report+0x40,0x20);
+    const auto matched=next(report+0x4d,0x11);
+    Check(matched->outcome==(card.row?Outcome::fallthrough:Outcome::jump),"Wrong partner handoff");
+    if(card.row) next(report+0x57,0x51);
+    next(report+0x58,0x31);
+    next(receipt+0x20,0x31);
+    next(route.meeting+0x1c8,0x1a);
     RecordProgram(seen,*side.trace);
-    using roster_sweep::Profile;
-    roster_sweep::WriteCommands(seen,actor,side.seat?Profile::gift_second:Profile::gift_first);
 }
 
-void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRenderer& renderer) {
+void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRenderer& renderer,
+             History history,unsigned answer,ObservedProgram& seen) {
+    const auto prior=Remember(side,peer,history);
+    const auto sample=answer==side.seat+1 && (history==History::unknown ||
+                      (history==History::plain && (side.seat ? peer.owner.actor : side.owner.actor)==0));
     auto& owner=side.owner;
     auto& talk=owner.talk;
     const auto& expected=messages[owner.actor];
@@ -432,9 +550,9 @@ void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRen
     Reject([&]{talk.FinishPeerMeeting(false);},"Approved gift cancelled after the ceremony");
     // Match the room's second date read at 8C9F4, including a midnight change.
     Reject([&]{talk.FinishPeerMeeting(true);},"Skipped the received gift view");
-    Reject([&]{talk.ReceiveGift(*side.accepted,*row+1,0x261120,*side.sender,owner.id);},"Wrong incoming slot accepted");
-    talk.ReceiveGift(*side.accepted,*row,0x261120,*side.sender,owner.id);
-    Reject([&]{talk.ReceiveGift(*side.accepted,*row,0x261120,*side.sender,owner.id);},"Duplicate incoming gift");
+    Reject([&]{talk.ReceiveGift(*side.accepted,*row+1,0x261120,*side.sender,side.identity);},"Wrong incoming slot accepted");
+    talk.ReceiveGift(*side.accepted,*row,0x261120,*side.sender,side.identity);
+    Reject([&]{talk.ReceiveGift(*side.accepted,*row,0x261120,*side.sender,side.identity);},"Duplicate incoming gift");
     OpenView(owner,int(*row));
     auto& bag=owner.bag;
     Check(bag.viewing_gift() && bag.filter()==1 && bag.count()==1+side.destination &&
@@ -458,16 +576,16 @@ void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRen
     talk.FinishPeerMeeting(true);
     Reject([&]{talk.FinishPeerMeeting(true);},"Repeated gift report");
     const auto& words=talk.vocabulary();
-    Check(words.HasField(601,19)==bool(side.destination),"Gift report invented a card");
-    if(side.destination) {
-        Check(words.FieldInt(601,20)==2 && words.FieldInt(601,6)==14140080 && words.FieldInt(601,5)==14140080,
-              "Gift visit was not counted exactly once");
+    if(prior.row) {
+        Check(words.FieldInt(prior.row,20)==2 && words.FieldInt(prior.row,6)==14140080 &&
+              words.FieldInt(prior.row,5)==14140080,"Gift visit was not counted exactly once");
     }
+    CheckCards(words,prior,false);
     Check(owner.asks==1,"Expected only the venue before the gift report");
-    const auto label=owner.Ask(2,seat+1);
+    const auto label=owner.Ask(2,answer);
     constexpr unsigned from[]{0x8a36a,0x6826d,0x641ab,0x683af,0x68194};
     const auto pc=from[owner.actor];
-    const auto display=side.destination ? words.DisplayName(601) : "\x16"+side.sender->name+"\x16\x82\xb3\x82\xf1";
+    const auto& display=prior.display;
     Check(!label.empty() && owner.messages.at(pc).rfind("\x16"+display+"\x16",0)==0,
           "Gift report did not display the sender");
     Check(owner.messages.at(pc+14).rfind("\x16"+peer.original.name+"\x16",0)==0,
@@ -482,15 +600,23 @@ void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRen
           !item->fields[6] && !item->fields[7] && owner.bag.ExchangeableGifts()==std::vector<unsigned>{*row} &&
           (*row==side.offered || !bag.slot_item(int(side.offered))),
           "Gift owner or meeting cleanup mismatch");
-    Check(owner.asks==2 && (!side.destination || words.FieldInt(601,20)==2),"Duplicate gift question or visit");
+    Check(owner.asks==2,"Duplicate gift question");
+    CheckCards(words,prior,true);
     constexpr unsigned yes[]{0x8a39c,0x6829b,0x641dd,0x683e1,0x681c1};
     constexpr unsigned no[]{0x8a3bd,0x682cf,0x64202,0x68401,0x681eb};
-    Check(said(yes[owner.actor])==!seat && said(no[owner.actor])==bool(seat),
+    Check(said(yes[owner.actor])==(answer==1) && said(no[owner.actor])==(answer==2),
           "Wrong reaction after gift exchange");
+    CheckPresentation(side,prior,answer,seen);
+    std::cout<<"Gift reply actor="<<owner.actor<<" seat="<<seat<<" history="<<history_names[unsigned(history)]
+             <<" answer="<<answer<<" match="<<prior.row<<" field="<<(prior.same_name ?
+                  (words.HasField(prior.row,13)?13:1) : 0)
+             <<" visits="<<(prior.row?words.FieldInt(prior.row,20):0)
+             <<" item="<<item->id<<" reaction="<<(said(yes[owner.actor])?1:2)<<" returned=1\n";
+    if(!sample) return;
     std::cout<<"GAME67 actor="<<owner.actor<<" seat="<<seat<<" offer="<<side.offered
              <<" received="<<*row<<" event35="<<side.offered<<",-1 returned=1\n";
     if(side.destination) return;
-    CheckPresentation(side);
+
     std::cout<<"Gift roulette actor="<<owner.actor<<" seat="<<seat<<" target="<<(1-seat)
              <<" ticks="<<(seat?239:232)<<" event36="<<events<<" offered="<<side.offered
              <<" slot="<<*row<<" received="<<item->id
@@ -514,21 +640,12 @@ void CheckGiftRoulette(const std::filesystem::path& media,const recovered::Packa
     Reject([]{RoomGiftRoulette({"ONE","TWO","EXTRA"},0,0,"","");},"Unexpected third gift accepted");
     Motion(0,renderer,font);
     Motion(1,renderer,font);
-    const auto exchange=[&](unsigned actor,bool occupied) {
+    std::array<std::array<ObservedProgram,2>,5> programs;
+    const auto exchange=[&](unsigned actor,History history,unsigned answer) {
+        const bool occupied=history==History::plain;
         Link link;
-        auto a=std::make_unique<Participant>(media,font,actor,link,0,occupied);
-        auto b=std::make_unique<Participant>(media,font,(actor+1)%5,link,1,occupied);
-        if(occupied) {
-            for(const auto& pair: {std::pair{a.get(),b.get()},std::pair{b.get(),a.get()}}) {
-                auto& local=pair.first->owner;
-                const auto& remote=pair.second->owner;
-                auto& words=local.talk.vocabulary();
-                local.talk.SetCalendarMinute(14140030);
-                Check(words.ReceiveFriendCard(remote.talk.vocabulary().OfferFriendCard(false,remote.id))==601 &&
-                      words.FieldInt(601,20)==1 && words.FieldInt(601,6)==14140030,"Could not welcome the gift sender");
-                local.talk.SetCalendarMinute(14140080);
-            }
-        }
+        auto a=std::make_unique<Participant>(media,font,actor,link,0,history,occupied);
+        auto b=std::make_unique<Participant>(media,font,(actor+1)%5,link,1,history,occupied);
         Check(a->original.id!=b->original.id && a->original.name!=b->original.name,
               "Gift comparison requires distinct gifts");
         for(unsigned i=0;i<12 && (!a->receipts || !b->receipts);++i) {
@@ -537,13 +654,17 @@ void CheckGiftRoulette(const std::filesystem::path& media,const recovered::Packa
         }
         Check(a->receipts==1 && b->receipts==1 && link.inbox[0].empty() && link.inbox[1].empty(),
               "Incomplete two-party approval");
-        Check(a->sender && a->sender->id==b->owner.id && a->sender->name=="MINA" &&
-              b->sender && b->sender->id==a->owner.id && b->sender->name=="NANA","Reversed gift senders");
-        Present(*a,*b,renderer);
-        Present(*b,*a,renderer);
+        Check(a->sender && a->sender->id==b->identity && a->sender->name=="MINA" &&
+              b->sender && b->sender->id==a->identity && b->sender->name=="NANA","Reversed gift senders");
+        Present(*a,*b,renderer,history,answer,programs[actor][0]);
+        Present(*b,*a,renderer,history,answer,programs[(actor+1)%5][1]);
     };
-    for(unsigned actor=0;actor<5;++actor) exchange(actor,false);
-    // Keep an unrelated placed item at slot 0. Both receipts must instead
-    // open at 1, including the side that offered a marked item from slot 3.
-    exchange(0,true);
+    using roster_sweep::Profile;
+    for(unsigned actor=0;actor<5;++actor) {
+        for(auto history:{History::unknown,History::plain,History::alias,History::renamed,
+                          History::other_id,History::anonymous,History::mixed})
+            for(unsigned answer:{1u,2u}) exchange(actor,history,answer);
+        roster_sweep::WriteCommands(programs[actor][0],actor,Profile::gift_first);
+        roster_sweep::WriteCommands(programs[(actor+1)%5][1],(actor+1)%5,Profile::gift_second);
+    }
 }

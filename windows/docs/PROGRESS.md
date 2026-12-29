@@ -3629,3 +3629,7 @@ The package builder follows the receipt in each companion script to find the ann
 ## The question after closing a received gift
 
 Closing the received item resumes the original exchange frame. Each companion names the giver and the item, asks for a reaction and responds before returning control. A recognized card receives one visit and both time fields. The room now sends the public player name and an existing card ID when present. Exchanging a gift never issues an ID or sends a phone number, a notebook or a private anecdote. Both players need the updated program and local media. Older item-only peers cannot approve this extended exchange. The separate anecdote transfer is still outside this path. The local two-process checks cover a new pair, cancellation, a pair with prior cards and a cold load of both saved slots.
+
+## The giver and the notebook
+
+For each of five companions, two seats, seven histories and two replies, the room test follows the incoming gift through the viewer, speaker motions and reaction. The script recognizes the sender by ID. It uses a local alias only when the stored spelling also matches. A missing ID cannot claim the card numbered zero. The test compares three full cards before the farewell and again after the conversation and word lookup reset fields 11 and 17. All 140 replies use controlled local participants. The earlier twelve inventory receipts remain a separate subset.
