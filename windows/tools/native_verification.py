@@ -1252,6 +1252,58 @@ def calendar_inputs(tests, *, current=True):
     return results
 
 
+# Rows, queries, empty results, eight-slot overflows, retired rows, and
+# the fingerprint of child counts in original row order per test birthday.
+CALENDAR_SELECTORS = (
+    (118, 1277, 394, 15, 115, "f8e01e11b95a7cd97c254ae1733b533922a900ed8d2f3d73e98ef1a7d7c5eca3"),
+    (72, 4034, 383, 16, 64, "eccd69b25232e101bc78f9d7e6dc3b6abea70f02f65013a2927b97ac22db3e5a"),
+    (102, 1261, 394, 20, 99, "16241df722cc06446c3cb95af35ed42e8b687a16b262ddaf5c3ddafd793a7e6b"),
+    (113, 1274, 394, 28, 110, "57bc1266b6fd31662861f36d3c2d09f2b7f25fd9bcd6743aa2cb8a8b89eee1a0"),
+    (90, 1254, 394, 20, 87, "c1f5c5baa7218913bd7aa4670f7df12800e11f695385a505f9ae08364eb2ad0b"),
+)
+
+
+def selector_counters(actor, rows):
+    """Use one small integer per entry for its row, child index, row width and pick count."""
+    count, queries, empty, _, retired, fingerprint = CALENDAR_SELECTORS[actor]
+    require(len(rows) == count and sum(len(r) == 1 for r in rows) == retired
+            and all(1 <= len(r) <= 15 for r in rows), "Invalid calendar selector layout")
+    result = {}
+    for i, row in enumerate(rows):
+        for j, picks in enumerate(row):
+            require(type(picks) is int and 0 < picks < 256 and (len(row) > 1 or picks == 1),
+                    "Missing calendar selection or repeated direct row")
+            result[f"calendar_pick_{len(result)}"] = (i << 16) | (j << 12) | (len(row) << 8) | picks
+    raw = " ".join(",".join(map(str, row)) for row in rows)
+    require(sum(map(sum, rows)) == queries - empty
+            and hashlib.sha256(raw.encode("ascii")).hexdigest() == fingerprint, "Calendar selection counts changed")
+    return result
+
+
+def calendar_selections(tests, *, current=True):
+    """Rebuild the callback order recorded for each of the two birthday overrides."""
+    from native_code_inventory import ACTORS
+
+    fields = {a: {k: v for k, v in tests.get(f"game-{a.lower()}-catalog", {}).get("observations", {}).items()
+                  if k.startswith("calendar_pick_")} for a in ACTORS}
+    if not current and not any(fields.values()):
+        return {}
+    result = {}
+    for i, actor in enumerate(ACTORS):
+        if tests.get(f"game-{actor.lower()}-catalog", {}).get("state") != "passed":
+            continue
+        row_count, calls, empty, capped, retired, _ = CALENDAR_SELECTORS[i]
+        rows = [[] for _ in range(row_count)]
+        for position in range(CALENDAR_SERIES[actor][0]):
+            value = fields[actor].get(f"calendar_pick_{position}")
+            require(type(value) is int and 0 <= value < row_count << 16,
+                    f"Invalid calendar selection at {actor}/{position}")
+            rows[value >> 16].append(value & 255)
+        require(fields[actor] == selector_counters(i, rows), f"Invalid calendar order for {actor}")
+        result[actor] = dict(rows=rows, calls=calls, empty=empty, capped=capped, retired=retired)
+    return result
+
+
 def outing_lessons(tests, *, current=True):
     """Reconstruct only category screens with all replies and the independent source check."""
     from native_code_inventory import ACTORS
@@ -1646,6 +1698,7 @@ def validate_record(run):
     calendar_decisions(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False, initial=True)
     calendar_inputs(run["tests"], current=False)
+    calendar_selections(run["tests"], current=False)
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     return_letters(run["tests"], current=False)
@@ -1690,6 +1743,7 @@ def verification(root, features, plan, run=None, local=None):
         calendar_decisions(results)
         calendar_decisions(results, initial=True)
         calendar_inputs(results)
+        calendar_selections(results)
         card_reports(results)
         opening_presents(results)
         return_letters(results)

@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
-    TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, calendar_words, trait_expiry,
+    TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, CALENDAR_SELECTORS, calendar_words, selector_counters, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
@@ -2823,6 +2823,23 @@ def read_calendar_inputs(actor, lines):
     return result
 
 
+def read_calendar_selections(actor, lines):
+    """The probes start with the same seed. The birthday changes its date, not the final counts."""
+    _, calls, empty, capped, removed, _ = CALENDAR_SELECTORS[actor]
+    result = None
+    for birthday in (0x19900101, 0x19800229):
+        prefix = (f"Calendar selector {actor} birthday {birthday} calls {calls} empty {empty} "
+                  f"capped {capped} removed {removed} choices ")
+        line = next(lines, "")
+        require(line.startswith(prefix), "Missing independent calendar selection check")
+        counts = line[len(prefix):]
+        require(re.fullmatch(r"[1-9][0-9]*(?:[ ,][1-9][0-9]*)*", counts), "Malformed calendar choices")
+        words = selector_counters(actor, [[int(n) for n in group.split(",")] for group in counts.split(" ")])
+        require(result is None or words == result, "The two calendar probes diverged")
+        result = words
+    return result
+
+
 def resident_calendar(actor, lines):
     """Match the real interview, three lessons and all later callback replies."""
     read_calendar_interview(actor, lines)
@@ -3157,6 +3174,7 @@ def dialogue_measurements(name, output):
             if trailing:
                 lines = iter(trailing)
                 extra.update(resident_calendar(actor, lines))
+                extra.update(read_calendar_selections(actor, lines))
     require(next(lines, None) is None, f"Unexpected or repeated dialogue result for {name}")
     keys = ("paths", "direct", "retries", "declined", "answers", "non_first")
     return {**dict(zip(keys, map(sum, zip(*rows)))), **extra}

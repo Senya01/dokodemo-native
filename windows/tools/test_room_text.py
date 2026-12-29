@@ -77,13 +77,84 @@ def check_calendar_decisions(actor, entries, output):
                 raise ValueError(f"Wrong {kind} calendar callback for actor {actor}, index {index}")
 
 
+def calendar_keys():
+    """A leap year, the stay groups, both departures, eight periods and twelve month bits."""
+    def bcd(n):
+        return n // 10 * 16 + n % 10
+
+    for month, end in enumerate((31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31), 1):
+        for day in range(1, end + 1):
+            yield bcd(month) * 256 + bcd(day), False
+    for key in (*range(1, 10), 200, 201, *range(100, 108)):
+        yield key, False
+    for bit in range(16, 28):
+        yield 1 << bit, True
+
+
+def schedule_results(actor, original, capacity, output):
+    """Check selected rows, their child ordinals and every save word in source order."""
+    if capacity != 8 or original[0][0] != 0:
+        raise ValueError("Unexpected calendar selector or birthday slot")
+    records = iter(line for line in output.splitlines() if line.startswith(b"room_schedule "))
+    for birthday in (0x19900101, 0x19800229):
+        entries = [(birthday & 65535, original[0][1]), *original[1:]]
+        removed = set()
+        history = [0] * 5
+        choices = [[0] * len(targets) for _, targets in entries]
+        calls = misses = full = 0
+        for key, masked in calendar_keys():
+            repeats = 0
+            while repeats < 256:
+                candidates = [i for i, (k, _) in enumerate(entries)
+                              if i not in removed and ((k & key) == key if masked else k == key)]
+                full += len(candidates) > capacity
+                eligible = candidates[:capacity]
+                line = next(records, b"")
+                prefix = f"room_schedule {actor} {birthday} {key} {int(masked)} ".encode()
+                if not line.startswith(prefix):
+                    raise ValueError(f"Missing calendar selection {actor}/{key}")
+                fields = [int(x) for x in line[len(prefix):].split(b" ")]
+                picked, pc, draw, second = fields[:4]
+                if (fields[9:] != eligible or max(draw, second) >= 1 << 32 or min(draw, second) < 0):
+                    raise ValueError(f"Wrong calendar candidates {actor}/{key}")
+                calls += 1
+                if not eligible:
+                    if (picked, pc, draw, second) != (999, 0, 0, 0) or fields[4:9] != history:
+                        raise ValueError("Empty selection changed the calendar")
+                    misses += 1
+                    break
+                index = eligible[draw % len(eligible)]
+                targets = entries[index][1]
+                pos = second % len(targets)
+                if picked != index or pc != targets[pos]:
+                    raise ValueError(f"Calendar callback mismatch at {actor}/{index}")
+                choices[index][pos] += 1
+                if len(targets) == 1:
+                    if second:
+                        raise ValueError("Direct selection had a second draw")
+                    removed.add(index)
+                    history[index // 28] |= 0x20000000 | (1 << (index % 28))
+                    repeats = 0
+                else:
+                    repeats += 1
+                if fields[4:9] != history:
+                    raise ValueError(f"Calendar history mismatch at {actor}/{index}")
+        for i, counts in enumerate(choices):
+            if not all(counts) or (len(counts) == 1 and counts != [1]):
+                raise ValueError(f"Missing calendar choices for actor {actor}, row {i}: {counts}")
+        yield birthday, calls, misses, full, len(removed), choices
+    if next(records, None) is not None:
+        raise ValueError("Repeated calendar results")
+
+
 def measured_catalog(data, actor, traces, returns, output):
     from ksc_format import parse_code
     from package_room_activity_event import ACTORS, event_rows
 
     name, script = original_script(data, actor)
     spec = next(spec for spec in ACTORS if spec[0] == name)
-    entries = [pc for _, choices in event_rows(script, name, *spec[2:]) for pc in choices]
+    catalog = event_rows(script, name, *spec[2:])
+    entries = [pc for _, choices in catalog for pc in choices]
     code = parse_code(script)
     procedures = [row["code_offset"] for row in code if row["opcode"] == 0x30]
     check_calendar_decisions(actor, entries, output)
@@ -99,6 +170,10 @@ def measured_catalog(data, actor, traces, returns, output):
     cells = catalog_outcomes(actor, entries, procedures, returns)
     print(trace_masks(actor, code, traces, catalog=True))
     print(f"callback_outcomes actor={actor} rows={len(entries)} cells={cells}")
+    for birthday, calls, misses, full, retired, choices in schedule_results(actor, catalog, script[28 + spec[2] + 5], output):
+        report = " ".join(",".join(map(str, row)) for row in choices)
+        print(f"Calendar selector {actor} birthday {birthday} calls {calls} empty {misses} capped {full} "
+              f"removed {retired} choices {report}")
 
 
 def partner_prompts(name, script, code):
@@ -821,6 +896,9 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
                 prompts.append(line.rstrip(b"\r\n"))
             elif line.startswith(b"guard_path "):
                 guard.append(line.rstrip(b"\r\n"))
+            elif line.startswith(b"room_schedule "):
+                if catalog is None:
+                    raise ValueError("Calendar trace outside a catalog test")
             elif line.startswith(b"room_callbacks "):
                 returns.append(line.rstrip(b"\r\n"))
             elif line.startswith(b"room_trace "):

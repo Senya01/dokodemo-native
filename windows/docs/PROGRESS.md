@@ -3287,3 +3287,7 @@ In Calendar conversations, choose An initial refusal. Select any of the seven af
 ## The seven calendar comparisons in the README
 
 The first eight squares of each strip cover the subsets of three lessons without an interview. The next eight repeat the same inputs after a first card interview. The label uses the same one-based calendar position as the interactive map.
+
+## The calendar selector after restoring its history
+
+The five catalog tests compare each selection with the same draw after restoring the five history words in memory. January 1 overlaps a holiday. February 29 exercises leap day. For each birthday all 475 single entries retire after one pick and all 151 choices in 20 repeatable groups occur. Of 18,200 queries, 3,918 find no candidate and 198 have more eligible rows than the eight slots can hold. The reader rebuilds each shortlist from the supplied scripts. This checks calendar selection and history in isolation. It does not simulate years of play or a restart from disk.

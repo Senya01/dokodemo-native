@@ -2443,6 +2443,32 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             add_room_visits({}, [*records[:-1], records[-1][:-1]+"1"], "Toro", 0, 5, 4, groups, edges)
 
+    def test_calendar_selection_replays_the_birthday_and_each_saved_bit(self):
+        from test_room_text import calendar_keys, schedule_results
+        keys = list(calendar_keys())
+        self.assertEqual(len(keys), 397)
+        examples = []
+        for birthday in (0x19900101, 0x19800229):
+            history = "0 0 0 0 0"
+            for key, mask in keys:
+                prefix = f"room_schedule 0 {birthday} {key} {int(mask)}"
+                if key == birthday & 65535:
+                    history = "536870913 0 0 0 0"
+                    examples.append(f"{prefix} 0 22 17 0 {history} 0")
+                examples.append(f"{prefix} 999 0 0 0 {history}")
+
+        def parse(lines):
+            return list(schedule_results(0, [(0, (22,))], 8, "\n".join(lines).encode()))
+
+        self.assertEqual([r[1:] for r in parse(examples)], [(398, 397, 0, 1, [[1]])] * 2)
+        for bad in (examples[1:], examples[:-1], examples + examples[:1], examples[::-1]):
+            with self.assertRaises(ValueError):
+                parse(bad)
+        for before, after in ((" 22 ", " 23 "), (" 17 0 ", " 17 1 "), ("536870913", "536870912"),
+                              (" 0 22 ", " 1 22 "), (" 999 0 0 0 ", " 999 0 0 1 ")):
+            with self.assertRaises(ValueError):
+                parse([text.replace(before, after) for text in examples])
+
     def test_calendar_programs_match_the_same_source_entries(self):
         from test_room_text import catalog_outcomes
         from record_native_run import join_procedures, resident_calendar

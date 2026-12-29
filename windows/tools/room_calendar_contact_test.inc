@@ -1,6 +1,83 @@
 // The menu dates in these tests belong to separate room fixtures. The
 // twelve month numbers map to the game's four season table entries.
 namespace calendar_contact {
+// Compare an uninterrupted selector with a fresh actor loaded from its last
+// G59D4. The Python reader independently reconstructs eligible rows from the
+// user's script, including rows hidden beyond the eight candidate slots.
+std::array<std::uint32_t,5> Consumed(const gameplay::KscSaveValue& saved) {
+    Check(saved.word==0xb0000000u && saved.children.size()==1 &&
+          saved.children[0].word==0x90000005u && saved.children[0].children.size()==5,
+          "Calendar removal history lost its five words");
+    std::array<std::uint32_t,5> bits{};
+    for(unsigned i=0;i<bits.size();++i) bits[i]=saved.children[0].children[i].word;
+    return bits;
+}
+
+void SelectionHistory(const std::filesystem::path& dir,unsigned species) {
+    using namespace gameplay;
+    // January 1 shares a key with a fixed holiday. Leap day exercises the
+    // birthday override separately from the table's other dates.
+    for(const auto birthday:{0x19900101u,0x19800229u}) {
+        RoomActivityEvent clean;
+        std::string error;
+        if(!clean.Load(dir,birthday,error,RoomTopicTable::Actor(species))) throw std::runtime_error(error);
+        auto live=clean;
+        auto saved=live.TopicHistorySaveTable();
+        Check(Consumed(saved)==std::array<std::uint32_t,5>{},"New calendar has consumed topics");
+        recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(20261221+species,1,"Calendar selection history");
+        const auto select=[&](unsigned key,bool mask=false) {
+            // A direct selection retires its row. Indirect rows can repeat
+            // forever. Require complete child coverage independently below.
+            for(unsigned repeats=0;repeats<256;) {
+                auto restored=clean;
+                restored.RestoreTopicHistory(saved);
+                auto after_load=rng,reference=rng;
+                const auto before=Consumed(saved);
+                const auto a=live.SelectCatalogTopic(key,mask,rng);
+                const auto b=restored.SelectCatalogTopic(key,mask,after_load);
+                Check(a.eligible_rows==b.eligible_rows && a.selected_row==b.selected_row &&
+                      a.topic_pc==b.topic_pc && rng.Snapshot().seed==after_load.Snapshot().seed,
+                      "Cold calendar selected a different row or advanced the generator differently");
+                Check(Consumed(live.TopicHistorySaveTable())==before &&
+                      Consumed(restored.TopicHistorySaveTable())==before,
+                      "A selection overwrote the recorded history before save");
+                live.PrepareTopicHistoryForSave();
+                restored.PrepareTopicHistoryForSave();
+                saved=live.TopicHistorySaveTable();
+                const auto bits=Consumed(saved);
+                Check(bits==Consumed(restored.TopicHistorySaveTable()),
+                      "Calendar removal history changed on restoration");
+                unsigned draw=0,child=0;
+                if(a.selected_row) {
+                    draw=reference.NextC3234();
+                    if(before==bits) {
+                        child=reference.NextC3234();
+                        ++repeats;
+                    } else repeats=0;
+                }
+                Check(reference.Snapshot().seed==rng.Snapshot().seed,"Calendar draw count changed");
+                std::cout<<"room_schedule "<<species<<' '<<birthday<<' '<<key<<' '<<mask<<' '
+                         <<a.selected_row.value_or(999)<<' '<<a.topic_pc.value_or(0)<<' '<<draw<<' '<<child;
+                for(auto word:bits) std::cout<<' '<<word;
+                for(auto index:a.eligible_rows) std::cout<<' '<<index;
+                std::cout<<'\n';
+                if(!a.selected_row) break;
+            }
+        };
+        const auto bcd=[](unsigned n){return (n/10)*16+n%10;};
+        constexpr unsigned month_days[]{31,29,31,30,31,30,31,31,30,31,30,31};
+        for(unsigned month=1;month<=12;++month)
+            for(unsigned day=1;day<=month_days[month-1];++day) select(bcd(month)*256+bcd(day));
+        for(unsigned group=1;group<=9;++group) select(group);
+        select(200);
+        select(201);
+        for(unsigned period=100;period<108;++period) select(period);
+        for(unsigned month=0;month<12;++month) select(1u<<(16+month),true);
+    }
+}
+
+
 // NEKO uses different month ranges in the two topics. In September
 // the nights can still be hot even as Toro asks for autumn clothes.
 void LessonMonths(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

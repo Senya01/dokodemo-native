@@ -1820,6 +1820,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         }
         if(!species) CheckElapsedQuestions(base,base_actor,roster,font);
         CheckStayDays(dir,font,base,base_actor,topics,species);
+        calendar_contact::SelectionHistory(dir,species);
         entries=topics.Callbacks();
         constexpr unsigned totals[]{141,113,124,135,113},distinct[]{137,113,116,133,113};
         Check(entries.size()==totals[species] &&
