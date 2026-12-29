@@ -3693,3 +3693,7 @@ The recorder requires all 23 component cases for each resident in order, from th
 ## The player's return on the guest map
 
 Select a tile to see the guests, words, guest row and outcome for that case. The four component tables separate single guests, new gifts, previously earned gifts and visits by two guests. The final row links to the five room tests that restore the lesson in a second process. Arrow keys move within each table.
+
+## The player's return in the README
+
+Each companion has 23 tiles for the independent conversation tests and one for the room and notebook route. The last tile needs a successful read in a fresh process. Both maps use the same order. No new feature or Windows acceptance credit is inferred from the number of cases.

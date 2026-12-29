@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -701,6 +701,29 @@ def map_svg(data: dict) -> str:
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, guest_grid, palette, 8, "guest")
             caption = ("Each row follows four replies, two full-book choices, three refills, "
                        "five birthday checks and four answers to a secret.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+        from native_verification import invitation_results
+        reports = invitation_results(verification["run"]["tests"], current=False)
+        if len(reports) == 5 and all(len(pair) == 2 for pair in reports.values()):
+            palette = {"R": ("#39b873", "Return to room"), "G": ("#7abfff", "New gift"),
+                       "P": ("#efbe60", "Already claimed"), "S": ("#ce99ec", "Saved word after restart")}
+            labels = {}
+            # Use the same order as the four tables under Local guest visits.
+            for actor, pair in reports.items():
+                fields = pair["topics"]
+                cells = []
+                for i in (0, 1, 2, 15, 16, 17, 18, *range(3, 15), *range(19, 23)):
+                    cells.append("P" if fields[f"recap_{i}_previous"] else
+                                 "G" if fields[f"recap_{i}_marker"] else "R")
+                labels[actor] = "".join(cells) + "S"
+            restarts = len(labels)
+            gifts = sum(row.count("G") for row in labels.values())
+            choices = sum(map(len, labels.values())) - restarts
+            top = section(bottom+18, f"Back to the player    {choices} cases · {gifts} gifts · {restarts} restarts", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, labels, palette, 6, "recap")
+            caption = ("Each row covers single guests, gift thresholds, prior rewards and pairs of visitors. "
+                       "The last cell follows a word through a restart.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         from native_verification import card_reports, guest_responses, partner_replies
