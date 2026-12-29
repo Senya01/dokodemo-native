@@ -2410,6 +2410,8 @@ int main(int argc, char **argv) try {
         return visitor.Finish(CheckVisitorNotebook(visitor,argv[1],argv[3],GuestNotebookMode::keep));
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-lesson-replace")
         return visitor.Finish(CheckVisitorNotebook(visitor,argv[1],argv[3],GuestNotebookMode::replace));
+    if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-report")
+        return CheckGuestLessonMemo(argv[1],argv[3],false,1);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-memo-keep")
         return CheckGuestLessonMemo(argv[1],argv[3],false);
     if(argc==4 && std::string_view(argv[2])=="--session-visitor-retell")

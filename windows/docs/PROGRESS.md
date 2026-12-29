@@ -3681,3 +3681,7 @@ The room now keeps the inventory available when the player takes over from a vis
 ## The lesson count on the answer panel
 
 The second answer list in a guest report embeds an index with inline control 1B. Passing those bytes through to the font stopped the room at the lesson count for every resident. The reader now uses the current invitation counter at that position. The packer checks both the local slot in the first list and the counter index in the second. The tests read the labels with one or two new guests and one or two lessons.
+
+## A guest and the player in one invitation
+
+One more independent branch starts from the same first-day slot. A guest enters a name, teaches a word and leaves. The player takes over while the banner is open and answers seven prompts, including both totals. The room starts a new activity and saves two contacts. A second process receives the six slot files, checks the guest and the new word on tab 5, closes the notebook and starts another activity. Route 45 now requires seven script traces per resident. The three reads on the earlier branch keep their own count.

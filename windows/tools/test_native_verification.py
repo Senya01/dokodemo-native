@@ -258,6 +258,10 @@ class JournalTests(unittest.TestCase):
             name = f"game-{key}-guest-lessons"
             row, mask = (164, 7) if actor else (163, 3)
             flag, category = (8, 16384) if not actor else (32, 32768) if actor == 4 else (16, 8192)
+            handoff = [
+                f"Visitor handoff actor {actor} row 601 guest 1 word 1 answers 7 contacts 2 ASC 340",
+                f"Visitor readback actor {actor} row 601 saying {row} restored 1 tab 5 mask {3 if actor else 1} "
+                "visits 1 ASC 368", f"Verified actor {actor} returning player via six files"]
             events = [f"Guest question actor {actor} row 601 mask {flag} category {category} prepared 0 recorded 1",
                       f"First visitor actor {actor} reply lesson choices 12 lines 30 mentions 6 "
                       "updates 1 resumed 3635 contacts 1 ASC 348",
@@ -282,8 +286,18 @@ class JournalTests(unittest.TestCase):
                         f"Verified actor {actor} guest lesson after four visits via six files",
                         f"Visitor repeat actor {actor} row {row} from 601 mentions 2 words 2 visits 4 "
                         "opinion 4/66 contacts 1 ASC 346"))
-            log = "\n".join(events)
+            log = "\n".join(handoff + events)
             result = measurements(name, log)
+            self.assertEqual((result["recap_guest"], result["recap_word"], result["recap_mask"],
+                              result["recap_after"], result["recap_readback"], result["recap_contacts"],
+                              result["recap_choices"]), (601, row, 3 if actor else 1, 340, 368, 2, 7))
+            for line in handoff:
+                for wrong in ("", line + "\n" + line, line.replace(f"actor {actor}", "actor 5")):
+                    with self.assertRaises(ValueError):
+                        measurements(name, log.replace(line, wrong))
+            for wrong in ("contacts 2", "answers 7", "restored 1", "ASC 340", "ASC 368", "visits 1"):
+                with self.assertRaises(ValueError):
+                    measurements(name, log.replace(wrong, wrong.split()[0] + " 0", 1))
             self.assertEqual((result["first_word"], result["second_word"], result["memo_mask"],
                               result["cold_reads"], result["invitation_updates"]), (row, row+1, mask, 3, 10923))
             self.assertEqual((result["followup_visits"], result["followup_answers"],
@@ -2400,7 +2414,7 @@ class JournalTests(unittest.TestCase):
             # One shared instruction, plus different replies on two visits.
             tail = {25: "00000631", 27: "00000730", 31: "00000c31"}.get(profile, "")
             row = f"room_trace 0 {profile} 00000030{tail}".encode()
-            batch = [row] * {44: 19, 45: 6, 61: 20, 64: 2, 65: 3}.get(profile, 1)
+            batch = [row] * {44: 19, 45: 7, 61: 20, 64: 2, 65: 3}.get(profile, 1)
             line = trace_masks(0, code, batch, route=profile)
             if profile in (44, 45, 61, 64, 65):
                 self.assertEqual(programs, ["post-profile-tests.exe", "room-contact-tests.exe"])

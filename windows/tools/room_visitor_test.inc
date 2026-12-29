@@ -173,9 +173,90 @@ struct VisitorProgram {
     }
 };
 
+void CheckReportedGuest(const dokodemo::gameplay::RoomSaveOwners& state) {
+    const auto& rows=state.dictionary.children.at(0).children;
+    const auto& guest=rows.at(601).children.at(0).children;
+    Require(guest.at(0).word==0x20000124 && guest.at(13).text=="A\x82\xb3\x82\xf1" &&
+            !rows.at(602).children.at(0).children.at(0).word,
+            "The player lost the guest's name or left an unreported visitor");
+}
+
+// Press Circle again while the banner is still up. The same conversation
+// now belongs to the player. The first guest taught a word but left no
+// new question for the player, so both totals should be announced.
+int TakeBackIntroduction(ResumeDayRoom& run,const std::filesystem::path& game,
+                         const dokodemo::gameplay::RoomSaveOwners& before,
+                         unsigned actor,unsigned old,unsigned serial) {
+    using namespace dokodemo::gameplay;
+    constexpr unsigned people[]{0xbea5,0xc9bf,0xbd99,0xcb10,0xc7e6};
+    constexpr unsigned words[]{0xbf15,0xca2b,0xbe07,0xcb76,0xc84e};
+    unsigned answers=0,last=0;
+    bool counted=false,learned=false;
+    run.Key(0x2000);
+    for(unsigned tick=1;tick<=9000;++tick) {
+        const auto view=run.room.conversation_snapshot();
+        if(view.boundary_pc) throw std::runtime_error("Player stopped at "+std::to_string(view.boundary_pc));
+        Require(view.serial==serial && view.argument==2 && !view.word_entry_interactive,
+                "The introduction lost its player");
+        for(const auto& event:run.room.departure_events())
+            Require(std::string_view(event.name)!="visitor-contact","The player was recorded as a guest");
+        if(view.message_revealed && view.message_pc!=last && !view.displayed_lines.empty()) {
+            last=view.message_pc;
+            if(last==people[actor] || last==words[actor]) {
+                Require(view.message.find("1")!=std::string::npos && SpeechPanelDrawn(run),
+                        "Missing visitor totals in the room");
+                if(last==people[actor]) {
+                    Require(!counted && !learned,"Repeated guest total");
+                    counted=true;
+                } else {
+                    Require(counted && !learned,"Wrong lesson total order");
+                    learned=true;
+                }
+            }
+        }
+        if(view.option_count) {
+            constexpr unsigned sizes[]{3,2,5,7,2,2,2};
+            Require(answers<std::size(sizes) && view.option_count==sizes[answers],
+                    "Wrong player interview question");
+            if(answers==5 || answers==6) {
+                Require(last==(answers==5?people[actor]:words[actor]) &&
+                        view.displayed_options.at(1).find(answers==5?"1\x90\x6c":"1\x8c\xc2")==0,
+                        "The reply label did not match the visible count");
+            }
+            const auto cursor=answers==0?2u:answers==3?1u:0u;
+            Require(view.option_count>cursor && !view.displayed_options.at(cursor).empty(),"Missing player choice");
+            for(unsigned n=0;n<cursor;++n) run.Key(0x40);
+            run.Key(0x2000);
+            Require(run.room.conversation_snapshot().chosen_option==int(cursor+1),"Player choice not accepted");
+            ++answers;
+            continue;
+        }
+        if(view.completed) break;
+        run.Step();
+    }
+    const auto done=run.room.conversation_snapshot();
+    Require(done.completed && answers==7 && counted && learned && !done.introduction_title && !done.introduction_navigation,
+            "The player did not close the invitation after the two reports");
+    run.Until([&]{
+        const auto current=run.room.activity_snapshot();
+        return current.serial>old && current.started_command.has_value() && current.inputs.scene==0;
+    },"Home did not resume after the player took over");
+    const auto command=*run.room.activity_snapshot().started_command;
+    run.Save();
+    const auto fresh=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
+    const auto after=RoomSaveOwners::FromActorGraph(fresh->actor);
+    CheckVisitorWords(after,actor,1,false);
+    CheckReportedGuest(after);
+    Require(after.contact_count.children.at(0).word==before.contact_count.children.at(0).word+2,
+            "Guest and player must count once each");
+    std::cout<<"Visitor handoff actor "<<actor<<" row 601 guest 1 word 1 answers "<<answers
+             <<" contacts 2 ASC "<<command<<std::endl;
+    return 0;
+}
+
 int CheckNewVisitor(VisitorProgram& script,const std::filesystem::path& game,const std::filesystem::path& input,std::string_view mode) {
     using namespace dokodemo::gameplay;
-    const bool teach=mode=="lesson";
+    const bool report=mode=="report",teach=report || mode=="lesson";
     const auto reply=VisitorReply(teach?"automatic":mode);
     const bool automatic=reply==VisitorAnswer::no_request,phone=IsPhoneQuestion(reply);
     const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(input),RetailSaveProfile{});
@@ -305,6 +386,11 @@ int CheckNewVisitor(VisitorProgram& script,const std::filesystem::path& game,con
         }
         if(view.introduction_navigation && !view.message_pc) {
             if(updates) ++resumed;
+            if(report && resumed==12) {
+                Require(asked==menu.size() && updates==1 && entered && mentions && confirms==1 && visible,
+                        "First guest did not finish before returning control to the player");
+                return TakeBackIntroduction(run,game,owners,actor,activity,next);
+            }
             if(++waiting==12) {
                 press=tick;
                 run.Step(0x2000);
@@ -980,11 +1066,13 @@ int RepeatSavedGuestWord(VisitorProgram& script,const std::filesystem::path& gam
 }
 
 int CheckGuestLessonMemo(const std::filesystem::path& game,const std::filesystem::path& input,bool replace,unsigned visits=2) {
+    const unsigned words=visits==1?1u:2u;
     using namespace dokodemo::gameplay;
     const auto saved=DecodeTestSlot(ReadRetailSlot(input));
     const auto actor=saved->profile.ReadProfile().actor;
     const auto owners=RoomSaveOwners::FromActorGraph(saved->actor);
-    CheckVisitorWords(owners,actor,2,replace,visits);
+    CheckVisitorWords(owners,actor,words,replace,visits);
+    if(words==1) CheckReportedGuest(owners);
     const auto day=owners.day_words.at(0).children.at(0).word&0x0fffffffu;
     ResumeDayRoom run(game,*saved,saved->profile.SavedAt());
     run.Start(day,day);
@@ -992,7 +1080,7 @@ int CheckGuestLessonMemo(const std::filesystem::path& game,const std::filesystem
     run.OpenSection(1,8);
     for(unsigned n=0;n<4;++n) run.Key(0x20);
     unsigned seen=0;
-    const int count=actor?3:2;
+    const int count=int(words)+int(actor!=0);
     for(int i=0;i<count;++i) {
         if(i) run.Key(0x40);
         const auto memo=run.room.notebook_snapshot();
@@ -1014,11 +1102,13 @@ int CheckGuestLessonMemo(const std::filesystem::path& game,const std::filesystem
     run.Save();
     const auto fresh=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
     const auto after=RoomSaveOwners::FromActorGraph(fresh->actor);
-    CheckVisitorWords(after,actor,2,replace,visits);
+    CheckVisitorWords(after,actor,words,replace,visits);
+    if(words==1) CheckReportedGuest(after);
     Require(after.contact_count.children.at(0).word==owners.contact_count.children.at(0).word,
             "Reading the guest memo counted as another visit");
-    std::cout<<"Visitor memo actor "<<actor<<" row 601 saying "<<(actor?164:163)+unsigned(replace)
-             <<" restored 2 tab 5 mask "<<seen<<" visits "<<visits<<" ASC "<<command<<std::endl;
+    std::cout<<(words==1?"Visitor readback actor ":"Visitor memo actor ")<<actor
+             <<" row 601 saying "<<(actor?164:163)+unsigned(replace)
+             <<" restored "<<words<<" tab 5 mask "<<seen<<" visits "<<visits<<" ASC "<<command<<std::endl;
     return 0;
 }
 

@@ -77,6 +77,13 @@ def visitors(room, package, root, previous, actor, lessons=False):
 def visit_paths(launch, previous, actor, lessons):
 
     if lessons:
+        recap, visit = launch("visitor-report", previous, "first-visitor", "report")
+        require(sum(line.startswith(f"Visitor handoff actor {actor} row 601 ".encode())
+                    for line in visit) == 1, "Missing handoff from the guest to the player")
+        _, cold = launch("read-report", recap, "visitor-memo-report", leaf=True)
+        require(sum(line.startswith(f"Visitor readback actor {actor} row 601 ".encode())
+                    for line in cold) == 1, "Missing the restored guest word after the handoff")
+        print(f"Verified actor {actor} returning player via six files", flush=True)
         learned, lines = launch("new-word", previous, "first-visitor", "lesson")
         require(sum(line.startswith(f"First visitor actor {actor} reply lesson choices 12 ".encode())
                     for line in lines) == 1, "Missing first lesson")
