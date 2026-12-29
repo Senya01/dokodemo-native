@@ -4,6 +4,7 @@
 #include "ksc_save_graph.h"
 #include <array>
 #include <filesystem>
+#include <string_view>
 
 namespace dokodemo::gameplay {
 
@@ -15,6 +16,17 @@ struct GiftSender {
     KscSaveValue Record() const;
     static GiftSender Read(const KscSaveValue& record);
 };
+
+// The first seven fields always belong to the addressed question.
+// A player may explicitly include one reviewed story as an eighth field.
+struct VisitingCardNote {
+    KscSaveValue question;
+    std::string story;
+    KscSaveValue Record() const;
+    static VisitingCardNote Read(const KscSaveValue& record);
+};
+
+bool ValidCardStory(std::string_view text);
 
 std::optional<std::uint32_t> ExistingCardId(const std::filesystem::path& directory);
 std::uint32_t LocalCardId(const std::filesystem::path& directory);

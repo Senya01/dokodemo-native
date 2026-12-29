@@ -1,4 +1,6 @@
 #include "gameplay/room_talk_state.h"
+#include "gameplay/room_record_exchange.h"
+#include "recovered/rng_native.h"
 #include <algorithm>
 #include <fstream>
 #include <iterator>

@@ -2,6 +2,8 @@
 #include "room_inventory.h"
 #include "room_record_exchange.h"
 #include "room_talk_state.h"
+#include "recovered/rng_native.h"
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -568,6 +570,37 @@ void RoomTalkState::ReturnGiftSwap() {
     indirect_topic_=parent.indirect_topic;
     friends_cells_.erase(route.GiftSelection());
     result_={};
+}
+
+bool RoomTalkState::HasCardStory() const {
+    const auto& notes=global_arrays_.at(ContactGlobal(0));
+    return std::any_of(notes.begin(),notes.end(),[](const auto& cell){
+        return cell.kind==Kind::string && ValidCardStory(cell.text);
+    });
+}
+
+std::optional<RoomTalkState::CardStory> RoomTalkState::PreviewCardStory(recovered::RngNativeOwner& rng) const {
+    const auto& notes=global_arrays_.at(ContactGlobal(0));
+    // 26F4 counts occupied slots but indexes G59A8 with the draw itself.
+    // A hole consumes a draw and yields no story. Do not retry or compact.
+    const auto count=std::count_if(notes.begin(),notes.end(),[](const auto& cell){return cell.kind!=Kind::nil;});
+    if(!count) return {};
+    const auto slot=static_cast<unsigned>(rng.NextC3234()%count);
+    const auto& selected=notes.at(slot);
+    if(selected.kind!=Kind::string || !ValidCardStory(selected.text)) return {};
+    return CardStory{slot,selected.text};
+}
+
+bool RoomTalkState::MatchesCardStory(const CardStory& proposed) const {
+    const auto& notes=global_arrays_.at(ContactGlobal(0));
+    return proposed.slot<notes.size() && notes[proposed.slot].kind==Kind::string &&
+           notes[proposed.slot].text==proposed.text && ValidCardStory(proposed.text);
+}
+
+void RoomTalkState::CommitCardStory(const CardStory& proposed) {
+    // Defer the NIL store until the approved exchange commits, as with questions.
+    if(!MatchesCardStory(proposed)) throw std::logic_error("Visiting card story changed after preview");
+    global_arrays_.at(ContactGlobal(0)).at(proposed.slot)=Value{};
 }
 
 void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> received_card,

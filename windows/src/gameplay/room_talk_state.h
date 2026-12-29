@@ -193,7 +193,11 @@ public:
     void ReceiveGift(const RoomInventory& approved,unsigned destination,std::uint32_t date,
                      const GiftSender& sender,std::optional<std::uint32_t> local_id);
     bool gift_view_returned() const;
-    static bool ValidCardStory(std::string_view text);
+    struct CardStory { unsigned slot; std::string text; };
+    bool HasCardStory() const;
+    std::optional<CardStory> PreviewCardStory(recovered::RngNativeOwner& rng) const;
+    bool MatchesCardStory(const CardStory& proposed) const;
+    void CommitCardStory(const CardStory& proposed);
     void FinishPeerMeeting(bool completed,std::optional<unsigned> received_card=std::nullopt,
                            bool share_phone=false,std::string story={});
     std::optional<unsigned> TakeCardInterviewReturn();

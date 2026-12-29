@@ -12,12 +12,14 @@
 
 namespace dokodemo::gameplay {
 namespace {
-bool ValidName(std::string_view name) {
-    if (name.empty() || name.size()>=ProfileText{}.bytes.size()) return false;
+bool ValidMeetingText(std::string_view name,std::size_t limit) {
+    if (name.empty()) return false;
     // The title editor admits printable ASCII and complete two-byte
     // CP932 glyphs. read_glyph alone substitutes several malformed pairs.
     bool visible=false;
     for (std::size_t p=0;p<name.size();) {
+        if(!limit) return false;
+        --limit;
         const auto* bytes=reinterpret_cast<const std::uint8_t*>(name.data()+p);
         const auto lead=bytes[0];
         if (lead<0x80) {
@@ -37,6 +39,10 @@ bool ValidName(std::string_view name) {
     return visible;
 }
 
+bool ValidName(std::string_view name) {
+    return name.size()<ProfileText{}.bytes.size() && ValidMeetingText(name,name.size());
+}
+
 constexpr std::uint8_t offer=1, receipt=2, ready=3, extended_offer=4, supplement_record=5;
 
 std::vector<std::uint8_t> Packet(std::uint8_t type,const KscSaveValue& record) {
@@ -54,6 +60,38 @@ KscSaveValue ReadPacket(const std::vector<std::uint8_t>& packet,std::uint8_t typ
     if (used!=packet.size()-1) throw std::invalid_argument("Trailing record exchange data");
     return record;
 }
+}
+
+bool ValidCardStory(std::string_view text) {
+    return text.size()<=128 && ValidMeetingText(text,64);
+}
+
+KscSaveValue VisitingCardNote::Record() const {
+    if(question.word!=0x90000007u || !question.text.empty() || question.children.size()!=7)
+        throw std::invalid_argument("Invalid card question layout");
+    // Preserve the question-only format exactly when sharing is off.
+    if(story.empty()) return question;
+    if(!ValidCardStory(story)) throw std::invalid_argument("Invalid story on visiting card");
+    auto record=question;
+    record.children.push_back({0x60000000u,story,{}});
+    record.word=0x90000008u;
+    return record;
+}
+
+VisitingCardNote VisitingCardNote::Read(const KscSaveValue& record) {
+    const bool extended=record.word==0x90000008u;
+    if(!record.text.empty() || (!extended && record.word!=0x90000007u) ||
+       record.children.size()!=(extended?8u:7u))
+        throw std::invalid_argument("Invalid visiting card note");
+    if(!extended) return {record,{}};
+    const auto& last=record.children.back();
+    if(last.word!=0x60000000u || !last.children.empty() || !ValidCardStory(last.text))
+        throw std::invalid_argument("Invalid incoming card story");
+    // ReceiveCardQuestion still checks all seven fields against the receiving owner.
+    VisitingCardNote result{record,last.text};
+    result.question.word=0x90000007u;
+    result.question.children.pop_back();
+    return result;
 }
 
 bool MeetingPlayer::valid() const {

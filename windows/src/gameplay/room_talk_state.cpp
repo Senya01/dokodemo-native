@@ -1866,21 +1866,6 @@ bool RoomTalkState::TakeFirstDayDiaryRequest() {
     return std::exchange(first_day_diary_request_, false);
 }
 
-bool RoomTalkState::ValidCardStory(std::string_view text) {
-    // 26A5 accepts at most 64 script characters. A peer can supply
-    // printable text only, never layout controls or an incomplete glyph.
-    if(text.empty() || text.size()>128) return false;
-    unsigned chars=0;
-    for(std::size_t cursor=0;cursor<text.size();) {
-        recovered::Glyph glyph{};
-        if(!recovered::read_glyph(reinterpret_cast<const unsigned char*>(text.data()+cursor),
-                text.size()-cursor,glyph) || !glyph.consumed || glyph.index<32 ||
-                glyph.index>=8224 || ++chars>64) return false;
-        cursor+=glyph.consumed;
-    }
-    return true;
-}
-
 void RoomTalkState::BeginCardInterview(unsigned row,bool share_phone,std::string story) {
     const auto& route=friends_routes[actor_number_];
     Require(phase_==Phase::running && ordinary_ && exchange_inventory_ && !executing_child_ &&
