@@ -5,6 +5,59 @@
 
 namespace dokodemo::gameplay {
 
+namespace {
+std::uint32_t KeyButton(std::uintptr_t key) {
+    switch (key) {
+    case VK_UP: return 0x10;
+    case VK_RIGHT: return 0x20;
+    case VK_DOWN: return 0x40;
+    case VK_LEFT: return 0x80;
+    case VK_RETURN: return 0x2000; // PSP Circle
+    case VK_ESCAPE: return 0x4000; // PSP Cross
+    case VK_SPACE: return 0x0008; // PSP Start
+    case VK_TAB: return 0x8000; // PSP Square
+    case 'T': return 0x1000; // PSP Triangle
+    case 'R': return 0x0200; // PSP right shoulder
+    default: return 0;
+    }
+}
+
+unsigned Variant(std::intptr_t flags) {
+    return (flags & (1 << 24)) != 0;
+}
+} // namespace
+
+bool WindowsKeyboard::CanPress(std::uintptr_t key, std::intptr_t flags) const {
+    // When focus returns, a held key can send repeats without a fresh press.
+    return key < 256 && (!(flags & (1 << 30)) || down_[Variant(flags)][key]);
+}
+
+bool WindowsKeyboard::Press(std::uintptr_t key, std::intptr_t flags) {
+    const auto button = KeyButton(key);
+    if (CanPress(key, flags)) {
+        down_[Variant(flags)].set(key);
+        taps_ |= button & ~held_;
+        held_ |= button;
+    }
+    return button != 0;
+}
+
+bool WindowsKeyboard::Release(std::uintptr_t key, std::intptr_t flags) {
+    if (key >= 256) return false;
+    const auto variant = Variant(flags);
+    const auto button = KeyButton(key);
+    down_[variant].reset(key);
+    if (!down_[variant ^ 1][key]) held_ &= ~button;
+    return button != 0;
+}
+
+std::uint32_t WindowsKeyboard::Read() {
+    // A quick tap can start and end between game updates.
+    const auto sample = held_ | taps_;
+    taps_ = 0;
+    return sample;
+}
+
 ControllerSample MapXInputGamepad(std::uint16_t host_buttons,std::int16_t left_x,std::int16_t left_y) {
     // Match physical button positions. This is a Windows device mapping.
     static constexpr struct { WORD host; std::uint32_t psp; } mapping[] = {

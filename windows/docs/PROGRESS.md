@@ -3463,3 +3463,7 @@ Each Arrow timing column adds one held update before entering a menu, bag, list 
 ## Arrow timing in the README
 
 Two blocks group the 16 menu layouts and the 16 other ways to enter a screen. Each of the 1,184 squares represents one transition from the native tests. Of those, 568 moved on the first update after control returned, 600 on the second and 16 after three to ten updates. The last group covers short holds on leaving the reading editor.
+
+## Keypad and focus changes
+
+The Windows game tracks the extended and keypad variants separately. Releasing a key with Alt held now ends its press. After focus loss or sleep, a repeat cannot type into a nickname or send a game button until that key is pressed again. The windowless regression exercises 20 press and release orders, ten short taps and both variants of every virtual key. The startup power check also clears held keys and pending taps without advancing the game clock.

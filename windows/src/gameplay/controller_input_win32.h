@@ -2,9 +2,25 @@
 
 #include "controller_input.h"
 
+#include <bitset>
+
 namespace dokodemo::gameplay {
 
 ControllerSample MapXInputGamepad(std::uint16_t buttons,std::int16_t left_x,std::int16_t left_y);
+
+// The navigation keys and Return have independent keypad and extended
+// variants. Windows identifies the variant in bit 24 and repeats in bit 30.
+class WindowsKeyboard {
+public:
+    bool CanPress(std::uintptr_t key, std::intptr_t flags) const;
+    bool Press(std::uintptr_t key, std::intptr_t flags);
+    bool Release(std::uintptr_t key, std::intptr_t flags);
+    void Reset() { *this = {}; }
+    std::uint32_t Read();
+private:
+    std::array<std::bitset<256>,2> down_{};
+    std::uint32_t held_ = 0, taps_ = 0;
+};
 
 // Samples one explicitly selected XInput user (0..3). Scheduling remains
 // with the caller. A disconnected device supplies no observation.

@@ -170,6 +170,56 @@ void CheckWindowsPad() {
     std::printf("Windows XInput API sampled once per index, attached devices %u/4. No device input was injected.\n",attached);
 }
 
+void CheckKeyPairs() {
+    constexpr auto extended = 1 << 24, repeat = 1 << 30;
+    struct Key { std::uintptr_t key; std::uint32_t button; };
+    constexpr Key pairs[] {
+        {VK_UP,0x10}, {VK_RIGHT,0x20}, {VK_DOWN,0x40}, {VK_LEFT,0x80}, {VK_RETURN,0x2000}
+    };
+    unsigned orders = 0, taps = 0, resets = 0;
+    for (const auto& pair : pairs) {
+        for (const auto first : {0,extended}) {
+            for (const auto lifted : {0,extended}) {
+                WindowsKeyboard keys;
+                Require(keys.Press(pair.key, first) && keys.Read()==pair.button, "Initial press");
+                Require(keys.Press(pair.key, first ^ extended) && keys.Read()==pair.button, "Second key");
+                Require(keys.Release(pair.key, lifted) && keys.Read()==pair.button, "Lost other key");
+                Require(!keys.CanPress(pair.key, lifted | repeat) &&
+                    keys.CanPress(pair.key, (lifted ^ extended) | repeat), "Wrong repeat owner");
+                Require(keys.Release(pair.key, lifted ^ extended) && !keys.Read(), "Stuck physical key");
+                ++orders;
+            }
+            WindowsKeyboard keys;
+            keys.Press(pair.key, first);
+            keys.Release(pair.key, first);
+            Require(keys.Read()==pair.button && !keys.Read(), "Tap must last one frame");
+            ++taps;
+        }
+    }
+    for (std::uintptr_t key = 0; key < 256; ++key) {
+        for (const auto first : {0,extended}) {
+            WindowsKeyboard keys;
+            Require(keys.CanPress(key, first), "Fresh key blocked");
+            keys.Press(key, first);
+            Require(keys.CanPress(key, first | repeat) &&
+                !keys.CanPress(key, (first ^ extended) | repeat), "Wrong translation after press");
+            keys.Reset();
+            Require(!keys.CanPress(key, first | repeat), "Stale repeat can still generate text");
+            keys.Press(key, first | repeat);
+            Require(!keys.Read() && !keys.CanPress(key, first | repeat), "Stale press after focus loss");
+            keys.Press(key, first);
+            Require(keys.CanPress(key, first | repeat), "Fresh press did not restore translation");
+            keys.Release(key, first);
+            Require(!keys.CanPress(key, first | repeat), "Release did not clear repeat");
+            ++resets;
+        }
+    }
+    WindowsKeyboard keys;
+    Require(!keys.CanPress(256,0) && !keys.Press(256,0) && !keys.Release(256,0) &&
+        !keys.CanPress(UINTPTR_MAX,repeat) && !keys.Read(), "Key outside the Windows table");
+    std::printf("Keyboard orders %u taps %u reset variants %u\n",orders,taps,resets);
+}
+
 void Run() {
     SampleSource source;
     std::optional<ControllerSample> retained;
@@ -213,6 +263,7 @@ int main() {
     try {
         Run();
         CheckWindowsPad();
+        CheckKeyPairs();
         std::puts("Controller poll passed: 65536 Windows and 65536 source button combinations, retention and reconnect.");
         return 0;
     } catch (const std::exception& error) {

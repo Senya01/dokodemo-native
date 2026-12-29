@@ -127,7 +127,7 @@ struct WindowState {
     gameplay::TitleEffects effects;
     gameplay::XInputController pad{0};
     platform::WindowsClockCache clock;
-    uint32_t keys = 0, pressed = 0;
+    gameplay::WindowsKeyboard keyboard;
     std::shared_ptr<BootToDisplay> boot;
     using Clock = std::chrono::steady_clock;
     using FrameTicks = std::chrono::duration<std::int64_t, std::ratio<1001,30000>>;
@@ -140,7 +140,7 @@ struct WindowState {
         case PBT_APMSUSPEND:
             if (suspended) return true;
             suspended=true;
-            keys=pressed=0;
+            keyboard.Reset();
             pad_latch.Reset();
             break;
         case PBT_APMRESUMEAUTOMATIC:
@@ -167,9 +167,7 @@ struct WindowState {
     }
 
     std::uint32_t FrameButtons(std::optional<std::uint32_t> pad_buttons) {
-        const auto buttons=keys | pressed | pad_latch.Read(pad_buttons);
-        pressed=0;
-        return buttons;
+        return keyboard.Read() | pad_latch.Read(pad_buttons);
     }
     int result = Success;
     DWORD output_type = GetFileType(GetStdHandle(STD_OUTPUT_HANDLE));
@@ -198,12 +196,17 @@ bool VerifyPowerCycle(StartupCoordinator& session, const fs::path& audio_directo
     if (frame!=2 || !state.music.Prepare(0) || !state.music.Start(0) || !state.effects.Play(4)) return false;
     std::vector<std::uint32_t> before, during;
     if (!boot->Screen().CopyPixels(before)) return false;
-    state.keys=state.pressed=0x2000;
+    if (!state.keyboard.Press(VK_RETURN, 0) || !state.keyboard.Press(VK_RETURN, 1 << 24) ||
+        !state.keyboard.Release(VK_RETURN, 0) || state.FrameButtons(0) != 0x2000 ||
+        state.FrameButtons(0) != 0x2000 || !state.keyboard.Press(VK_DOWN, 0) ||
+        !state.keyboard.Release(VK_DOWN, 0)) return false;
+    state.keyboard.Press('A', 0);
     const auto stopped=start+std::chrono::duration_cast<Clock::duration>(Tick(1));
     const auto resumed=stopped+std::chrono::hours(1);
     if (!state.HandlePower(PBT_APMSUSPEND,stopped) ||
         !state.HandlePower(PBT_APMSUSPEND,stopped) || state.TargetFrame(resumed) ||
-        state.keys || state.pressed || boot->TitleFrame()!=frame ||
+        state.FrameButtons(std::nullopt) || state.keyboard.CanPress('A', 1 << 30) ||
+        state.keyboard.CanPress(VK_RETURN, (1 << 30) | (1 << 24)) || boot->TitleFrame()!=frame ||
         !boot->Screen().CopyPixels(during) || during!=before) return false;
 
     if (!state.HandlePower(PBT_APMRESUMEAUTOMATIC,resumed) || state.TargetFrame(resumed)!=frame ||
@@ -412,22 +415,6 @@ void ReportRoomActivity(WindowState& window) {
     if (wrote) std::fflush(stdout);
 }
 
-uint32_t KeyButton(WPARAM key) {
-    switch (key) {
-    case VK_UP: return 0x10;
-    case VK_RIGHT: return 0x20;
-    case VK_DOWN: return 0x40;
-    case VK_LEFT: return 0x80;
-    case VK_RETURN: return 0x2000; // PSP Circle
-    case VK_ESCAPE: return 0x4000; // PSP Cross
-    case VK_SPACE: return 0x0008; // PSP Start
-    case VK_TAB: return 0x8000; // PSP Square
-    case 'T': return 0x1000; // PSP Triangle
-    case 'R': return 0x0200; // PSP right shoulder
-    default: return 0;
-    }
-}
-
 LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     // DefWindowProc can ring the system bell for an unhandled menu mnemonic.
     if (message == WM_SYSCHAR && audio::Win32Player::UsesNullOutput()) return 0;
@@ -440,20 +427,14 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         state->HandlePower(wparam, WindowState::Clock::now())) return TRUE;
     if (state && state->suspended &&
         (message == WM_TIMER || message == WM_KEYDOWN || message == WM_KEYUP || message == WM_CHAR)) return 0;
-    if (state && (message == WM_KEYDOWN || message == WM_KEYUP)) {
-        const auto bit = KeyButton(wparam);
-        if (bit) {
-            if (message == WM_KEYDOWN) {
-                // A repeating key from before sleep or focus loss cannot start a new press.
-                if ((lparam & (1L << 30)) && !(state->keys & bit)) return 0;
-                state->pressed |= bit & ~state->keys;
-                state->keys |= bit;
-            } else state->keys &= ~bit;
-            return 0;
-        }
+    if (state && (message == WM_KEYDOWN || message == WM_CHAR) && GetFocus() != window) return 0;
+    if (state && message == WM_KEYDOWN && state->keyboard.Press(wparam, lparam)) return 0;
+    if (state && (message == WM_KEYUP || message == WM_SYSKEYUP)) {
+        // Releasing while Alt is down still ends the original game press.
+        if (state->keyboard.Release(wparam, lparam) && message == WM_KEYUP) return 0;
     }
     if (state && message == WM_KILLFOCUS) {
-        state->keys=state->pressed=0;
+        state->keyboard.Reset();
         state->pad_latch.Reset();
     }
     if (state && state->boot && message == WM_CHAR) {
@@ -559,7 +540,11 @@ int RunWindow(HINSTANCE instance, int show, StartupCoordinator& session) {
     MSG msg{};
     BOOL received;
     while ((received = GetMessageW(&msg, nullptr, 0, 0)) > 0) {
-        TranslateMessage(&msg);
+        // Only translate accepted presses. Otherwise stale repeats can emit
+        // text or Backspace even when the game button was already cleared.
+        if (msg.hwnd != window || msg.message != WM_KEYDOWN ||
+            (!state.suspended && GetFocus() == window && state.keyboard.CanPress(msg.wParam, msg.lParam)))
+            TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
     if (IsWindow(window)) DestroyWindow(window);
