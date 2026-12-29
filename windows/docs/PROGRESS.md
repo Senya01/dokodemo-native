@@ -3275,3 +3275,7 @@ Switching the household keeps the current calendar position when it matches the 
 ## Before the first word
 
 The README groups early and later results in the same actor and source order. The first-visit row shows 619 entries that returned and seven expected refusals. The interactive page uses the same path ranges and marks the matching squares in amber. The two rows represent different households for the same set of entries.
+
+## What opens the seven conversations
+
+The five catalog tests include every subset of two lessons about people, one activity and the first card interview. In the 112 comparisons, 75 combinations opened the conversation and 37 declined. Two Toro entries needed two people. A card counted as a person. Usagi’s entry required the interview in every tested combination. The checks exercise these four inputs with the original callbacks. Other words and relationships can have different effects.

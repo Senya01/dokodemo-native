@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
-    TORO_TRAIT_QUESTIONS, calendar_words, trait_expiry,
+    TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, calendar_words, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
@@ -2784,14 +2784,48 @@ def read_calendar_decisions(actor, lines, count, *, initial=False):
     return result
 
 
-def resident_calendar(actor, lines):
-    """Match the real interview, three lessons and all later callback replies."""
+def read_calendar_interview(actor, lines):
     answer, relation, address, keyboard, asks = (
         (1, 132, 1, "none", 4), (2, 66, 3, "none", 4), (1, 132, 5, "none", 4),
         (4, 264, 7, "manual", 5), (5, 528, 7, "cancel", 4))[actor]
     require(next(lines, "") == (f"Actor {actor} first card interview row 601 answer {answer} "
                                 f"relation {relation} address {address} keyboard {keyboard} asks {asks} returns 1"),
             "Missing registered friend in the calendar check")
+
+
+def read_calendar_inputs(actor, lines):
+    """Read each actor's independent combinations of three lessons and one interview."""
+    if actor not in CALENDAR_INPUTS:
+        return {}
+    result = {}
+    for mask in range(16):
+        lessons = (mask & 7).bit_count()
+        friends = mask >> 3
+        answers = (0, 8, 14, 20)[lessons]
+        if friends:
+            read_calendar_interview(actor, lines)
+        require(next(lines, "") == (f"Calendar inputs {actor} mask {mask} lessons {lessons} "
+                                    f"answers {answers} friends {friends}"),
+                f"Wrong calendar household {actor}/{mask}")
+        for index, (entry, _) in CALENDAR_INPUTS[actor].items():
+            match = re.fullmatch(
+                rf"Calendar requirement {actor} index {index} entry {entry} mask {mask} "
+                r"paths ([0-9]+) direct ([0-9]+) declines ([01]) sites ([0-9]+) "
+                r"choices ([0-9]+) labels ([0-9]+) expired ([0-9]+)", next(lines, ""))
+            require(match and all(s == str(int(s)) for s in match.groups()),
+                    f"Missing calendar path at {actor}/{index}/{mask}")
+            paths, direct, refused, sites, choices, labels, expired = map(int, match.groups())
+            require(0 < paths == direct + refused == 1 + choices - sites and labels == 2 * expired
+                    and labels + expired <= choices and max(sites, labels, direct) < 1024
+                    and ((refused and not direct and not labels) or (not refused and labels)),
+                    f"Invalid calendar branch at {actor}/{index}/{mask}")
+            result[f"calendar_input_{index}_{mask}"] = direct | (sites << 10) | (labels << 20)
+    return result
+
+
+def resident_calendar(actor, lines):
+    """Match the real interview, three lessons and all later callback replies."""
+    read_calendar_interview(actor, lines)
     count = CALENDAR_ROSTER[actor][0]
     paths, submitted, alternate = ((668, 1651, 1076), (404, 803, 441), (503, 1132, 621),
                                    (364, 576, 320), (327, 596, 323))[actor]
@@ -2801,8 +2835,10 @@ def resident_calendar(actor, lines):
     night = robo_night_calendar(lines) if actor == 1 else {}
     visits = read_calendar_decisions(actor, lines, count)
     visits.update(read_calendar_decisions(actor, lines, count, initial=True))
+    visits.update(read_calendar_inputs(actor, lines))
+    reports = 5 if actor in CALENDAR_INPUTS else 4
     mask, cells = next(lines, ""), next(lines, "")
-    require(mask.startswith(f"direct_commands actor={actor} reports=4 ") and
+    require(mask.startswith(f"direct_commands actor={actor} reports={reports} ") and
             cells.startswith(f"callback_outcomes actor={actor} rows={count} cells="),
             "Missing direct calendar command trace")
     return dict(resident_lessons=3, resident_answers=submitted, resident_direct=paths,
@@ -4915,7 +4951,8 @@ def program_map(results, lines):
             traces[n] = trace_members([line], actor, i, key if n else 1, size, retry=bool(n), decisions=decisions)
         extra, choices, counts = selection_masks(actor, layout, traces)
         catalog = calendars[i]
-        calendar = trace_members(lines[catalog], actor, i, 4, size, decisions=decisions)
+        reports = 5 if i in CALENDAR_INPUTS else 4
+        calendar = trace_members(lines[catalog], actor, i, reports, size, decisions=decisions)
         events = [s for s in lines[catalog] if s.startswith("callback_outcomes")]
         require(len(events) == 1, f"Missing callback list for {actor}")
         measured = results[catalog]["observations"]

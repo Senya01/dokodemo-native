@@ -42,6 +42,19 @@ def example_visits(actor, count, kind="decisions"):
             for i in range(count)]
 
 
+def example_usagi_inputs():
+    lines = []
+    for mask in range(16):
+        n = (mask & 7).bit_count()
+        if mask & 8:
+            lines.append("Actor 2 first card interview row 601 answer 1 relation 132 address 5 keyboard none asks 4 returns 1")
+        lines.append(f"Calendar inputs 2 mask {mask} lessons {n} answers {(0, 8, 14, 20)[n]} friends {mask >> 3}")
+        outcome = ("paths 13 direct 13 declines 0 sites 7 choices 19 labels 6 expired 3" if mask & 8 else
+                   "paths 1 direct 0 declines 1 sites 0 choices 0 labels 0 expired 0")
+        lines.append(f"Calendar requirement 2 index 15 entry 329403 mask {mask} {outcome}")
+    return lines
+
+
 class JournalTests(unittest.TestCase):
     def test_guest_questions_retain_only_the_current_pair(self):
         import test_room_friends_menu as guests
@@ -2455,12 +2468,30 @@ class JournalTests(unittest.TestCase):
         record = ["Actor 2 first card interview row 601 answer 1 relation 132 address 5 keyboard none asks 4 returns 1",
                   "calendar_resident actor=2 lessons=3 lesson_answers=20 entries=124 paths=503 direct=503 "
                   "refused=0 answers=1132 alternate=621", *example_visits(2, 124),
-                  *example_visits(2, 124, "initial"), "direct_commands actor=2 reports=4 total=2 seen=1 mask=01", "callback_outcomes actor=2 rows=124 cells=1"]
+                  *example_visits(2, 124, "initial"), *example_usagi_inputs(),
+                  "direct_commands actor=2 reports=5 total=2 seen=1 mask=01", "callback_outcomes actor=2 rows=124 cells=1"]
         self.assertEqual(resident_calendar(2, iter(record))["resident_callbacks"], 124)
         for before, after in (("actor=2", "actor=1"), ("row 601", "row 600"), ("lessons=3", "lessons=0"),
-                              ("direct=503", "direct=502"), ("relation 132", "relation 33"), ("reports=4", "reports=1")):
+                              ("direct=503", "direct=502"), ("relation 132", "relation 33"), ("reports=5", "reports=1")):
             with self.assertRaises(ValueError):
                 resident_calendar(2, iter(line.replace(before, after) for line in record))
+
+    def test_calendar_household_requires_a_live_card_interview_in_the_right_order(self):
+        from native_verification import calendar_inputs
+        from record_native_run import read_calendar_inputs
+
+        lines = example_usagi_inputs()
+        counts = read_calendar_inputs(2, iter(lines))
+        record = {"game-usagi-catalog": dict(state="passed", observations=counts)}
+        self.assertEqual(calendar_inputs(record)["Usagi"][15]["direct"], [0] * 8 + [13] * 8)
+        for word, change in (("mask 7 ", "mask 8 "), ("lessons 1", "lessons 2"), ("601", "602"),
+                             ("329403", "329405"), ("choices 19", "choices 18"), ("expired 3", "expired 2")):
+            with self.assertRaises(ValueError):
+                read_calendar_inputs(2, iter(line.replace(word, change) for line in lines))
+        for value in (True, 1 << 30, counts["calendar_input_15_9"] + 1):
+            counts["calendar_input_15_8"] = value
+            with self.assertRaises(ValueError):
+                calendar_inputs(record, current=False)
 
     def test_initial_calendar_preserves_unavailable_topics_before_any_choices(self):
         from record_native_run import read_calendar_decisions

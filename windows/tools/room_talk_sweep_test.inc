@@ -833,6 +833,23 @@ void CalendarReplay(const Talk& original,const Actor& actor,const recovered::Pac
     } else ++stats.refused;
 }
 
+void CalendarBranches(const Talk& original,const Actor& actor,const recovered::PackageView& font,
+                      unsigned species,unsigned index,Plan& plan,Counts& stats,ObservedProgram& seen) {
+    Path prefix;
+    try {
+        do {
+            CalendarReplay(original,actor,font,species,index,plan,prefix,stats,seen);
+        } while(plan.Next(prefix));
+        plan.Count(stats);
+        Check(stats.trials && stats.trials==stats.direct+stats.refused &&
+              !stats.unstarted && !stats.unreached && !stats.sampled_out,
+              "Incomplete calendar decisions");
+    } catch(const std::exception& e) {
+        throw std::runtime_error("Calendar actor "+std::to_string(species)+" index "+
+            std::to_string(index)+" after "+std::to_string(stats.trials)+" trials: "+e.what());
+    }
+}
+
 void CalendarDecisions(const Talk& original,const Actor& actor,const recovered::PackageView& font,
                        unsigned species,const std::vector<unsigned>& entries,ObservedProgram& seen,
                        std::vector<unsigned char>& results,bool trained) {
@@ -840,20 +857,7 @@ void CalendarDecisions(const Talk& original,const Actor& actor,const recovered::
     for(unsigned index=0;index<entries.size();++index) {
         Plan plan{entries[index]};
         Counts stats;
-        Path prefix;
-        try {
-            do {
-                CalendarReplay(original,actor,font,species,index,plan,prefix,stats,seen);
-            } while(plan.Next(prefix));
-            plan.Count(stats);
-            Check(stats.trials && stats.trials==stats.direct+stats.refused &&
-                  (!trained || stats.trials==stats.direct) &&
-                  !stats.unstarted && !stats.unreached && !stats.sampled_out,
-                  "Incomplete calendar decisions");
-        } catch(const std::exception& e) {
-            throw std::runtime_error("Calendar actor "+std::to_string(species)+" index "+
-                std::to_string(index)+" after "+std::to_string(stats.trials)+" trials: "+e.what());
-        }
+        CalendarBranches(original,actor,font,species,index,plan,stats,seen);
         const auto flags=static_cast<unsigned char>((stats.direct ? 1 : 0)|(stats.refused ? 2 : 0));
         if(trained) Check(results[index]==flags,"Inconsistent resident outcome");
         else results[index]=flags;

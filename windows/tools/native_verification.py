@@ -1198,6 +1198,60 @@ def calendar_decisions(tests, *, current=True, initial=False):
     return result
 
 
+# Low bits in the mask select two people and an activity. The high bit
+# selects the first card interview. Entries use zero-based script positions.
+CALENDAR_INPUTS = {
+    0: {
+        117: (0x86AAD, "4acc3d0f2dcb1f7aa3e3e012267b4d848e9a446f1c8ffac0b1fb6a218a8a3267"),
+        118: (0x86CD6, "235d68faff6f8bd85d4f9561f8225bf4a7f8d54edca6021cc38cae6244d44ccb"),
+        123: (0x8771A, "79b5af0b3be9dbf92d0aad04a02c93f197b53df3de06aab2ff8364d502e8bc2a"),
+        127: (0x87E61, "e7eb72ff43351ea6088da92ed913127538333344b7ca4d344a0b60039b157adb"),
+        128: (0x880E8, "9f34d79ab5465e3e8e47dc7911cb4068aeaaacb695359ff29237b0d2d7b6f7d1"),
+        131: (0x8889E, "6ab15777ea28a4b4c113451d60c0160b2298f5ebe3e667dbed293ed167d9e9d2"),
+    },
+    2: {
+        15: (0x506BB, "6129b14436fb445fd1fa34470c1d1c86a5e602b8425e900b7c7267213949375b"),
+    },
+}
+
+
+def calendar_inputs(tests, *, current=True):
+    """Match the household choices, including the path counts on a refusal."""
+    from native_code_inventory import ACTORS
+
+    counters = {actor: {k: v for k, v in tests.get(f"game-{actor.lower()}-catalog", {})
+                       .get("observations", {}).items() if k.startswith("calendar_input_")} for actor in ACTORS}
+    if not current and not any(counters.values()):
+        return {}
+    results = {}
+    for number, name in enumerate(ACTORS):
+        test = tests.get(f"game-{name.lower()}-catalog", {})
+        if test.get("state") != "passed":
+            continue
+        required = CALENDAR_INPUTS.get(number, {})
+        source = counters[name]
+        require(len(source) == 16 * len(required), f"Invalid {name} household coverage")
+        if not required:
+            continue
+        results[name] = {}
+        for index, (entry, expected) in required.items():
+            ordered = []
+            outcomes = []
+            for mask in range(16):
+                value = source.get(f"calendar_input_{index}_{mask}")
+                require(type(value) is int and 0 <= value < 1 << 30,
+                        f"Invalid {name} calendar counters at {index}/{mask}")
+                labels, rest = divmod(value, 1024 * 1024)
+                sites, direct = divmod(rest, 1024)
+                paths = direct or 1
+                ordered.append([mask, paths, direct, int(not direct), sites,
+                                sites + paths - 1, labels, labels // 2])
+                outcomes.append(direct)
+            require(digest(ordered) == expected, f"Changed {name} calendar response at {index}")
+            results[name][index] = dict(entry=entry, direct=outcomes)
+    return results
+
+
 def outing_lessons(tests, *, current=True):
     """Reconstruct only category screens with all replies and the independent source check."""
     from native_code_inventory import ACTORS
@@ -1591,6 +1645,7 @@ def validate_record(run):
     outing_lessons(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False, initial=True)
+    calendar_inputs(run["tests"], current=False)
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     return_letters(run["tests"], current=False)
@@ -1634,6 +1689,7 @@ def verification(root, features, plan, run=None, local=None):
         outing_lessons(results)
         calendar_decisions(results)
         calendar_decisions(results, initial=True)
+        calendar_inputs(results)
         card_reports(results)
         opening_presents(results)
         return_letters(results)

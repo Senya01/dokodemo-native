@@ -87,6 +87,15 @@ def measured_catalog(data, actor, traces, returns, output):
     code = parse_code(script)
     procedures = [row["code_offset"] for row in code if row["opcode"] == 0x30]
     check_calendar_decisions(actor, entries, output)
+    # Derive the addresses for the household comparisons from the early
+    # refusals, so an input matrix cannot be credited to a different script.
+    initial = [s for s in output.splitlines() if s.startswith(b"Calendar initial ")]
+    refused = [(i, entries[i]) for i, s in enumerate(initial) if b" declines 1 " in s]
+    pairs = [s for s in output.splitlines() if s.startswith(b"Calendar requirement ")]
+    expected = [f"Calendar requirement {actor} index {i} entry {entry} mask {mask} paths ".encode("ascii")
+                for mask in range(16) for i, entry in refused]
+    if any(not got.startswith(prefix) for got, prefix in zip(pairs, expected, strict=True)):
+        raise ValueError(f"Wrong calendar prerequisites for actor {actor}")
     cells = catalog_outcomes(actor, entries, procedures, returns)
     print(trace_masks(actor, code, traces, catalog=True))
     print(f"callback_outcomes actor={actor} rows={len(entries)} cells={cells}")
@@ -520,7 +529,7 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
             raise ValueError("Invalid replacement conversation")
         expected = (retry,)
     if catalog:
-        expected = (22, 23, 24, 62)
+        expected = (22, 23, 24, 62) + ((63,) if actor in (0, 2) else ())
     if route is not None:
         if revisit or catalog or conditions or not (25 <= route <= 45 or 56 <= route <= 61):
             raise ValueError("Invalid route program trace")

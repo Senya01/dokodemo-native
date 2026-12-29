@@ -3,6 +3,7 @@
 #include "room_talk_sweep.h"
 #include "gameplay/room_pending_topics.h"
 #include "gameplay/room_inventory.h"
+#include "gameplay/room_friends.h"
 #include "gameplay/room_conversation_flow.h"
 #include "gameplay/room_solar_time.h"
 #include "room_solar_limits.h"
@@ -1074,6 +1075,72 @@ void RoboLatePhrases(const gameplay::RoomTalkState& original,const gameplay::Col
     std::cout<<"Robo midnight phrases 9 endings 3 advice 9 returned "<<totals.direct-returned<<'\n';
 }
 
+// Expected eligibility for this fixture only. A card supplies one person.
+// Each of the two lessons about people supplies a different name.
+bool ExpectedInvitation(unsigned species,unsigned index,unsigned mask) {
+    if(species==2 && index==15) return (mask&8)!=0;
+    Check(species==0,"Unexpected resident in the calendar prerequisites");
+    const unsigned people=(mask&1)+((mask>>1)&1)+(mask>>3);
+    const unsigned words=people+((mask>>2)&1);
+    switch(index) {
+    case 117: case 127: return people>=2;
+    case 118: return words>=1;
+    case 123: case 131: return words>=2;
+    case 128: return people>=1;
+    default: throw std::runtime_error("Unexpected calendar prerequisite");
+    }
+}
+
+// Test each missing invitation with every subset of the three lessons and
+// the real friend interview. Each household starts from the same pre-lesson state.
+void CalendarRequirements(const std::filesystem::path& dir,const recovered::PackageView& font,
+                          unsigned species,const gameplay::RoomTalkState& original,
+                          const gameplay::ColdRoomActor& actor,const std::vector<unsigned>& entries,
+                          const std::array<Answers,3>& routes,const std::vector<unsigned char>& initial) {
+    std::vector<unsigned> refused;
+    for(unsigned i=0;i<entries.size();++i)
+        if(initial[i]==2) refused.push_back(i);
+    Check(refused.size()==(species==0 ? 6u : species==2 ? 1u : 0u),"Initial calendar refusals changed");
+    if(refused.empty()) return;
+    ObservedProgram seen;
+    for(unsigned mask=0;mask<16;++mask) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+        auto& talk=state->talk;
+        auto& body=state->body;
+        unsigned next=163,answers=0;
+        for(unsigned i=0;i<routes.size();++i) if(mask&(1u<<i)) {
+            answers+=capacity_test::Lesson(talk,body,font,i,next,false,routes[i][0]+1,&routes[i]);
+            const auto& words=talk.vocabulary();
+            Check((words.FieldInt(next,0)&0x24)==0x24 && words.FieldInt(next,7)==(i==2 ? 16 : 4) &&
+                  words.FieldInt(next,8)==(i==0 ? 18 : 34) && words.FieldInt(next,12)==132,
+                  "Calendar prerequisite changed its recorded word");
+            ++next;
+        }
+        gameplay::RoomInventory inventory;
+        if(mask&8) PrepareDisclosedCard(dir,font,species,talk,body,inventory,species==2);
+        auto& words=talk.vocabulary();
+        if(mask) words.BeginConversation();
+        Check(!words.HasField(next,1) && gameplay::CountIntroductionFriends(words)==((mask&8) ? 1 : 0),
+              "Calendar prerequisites leaked between households");
+        std::cout<<"Calendar inputs "<<species<<" mask "<<mask<<" lessons "<<next-163
+                 <<" answers "<<answers<<" friends "<<gameplay::CountIntroductionFriends(words)<<'\n';
+        for(const auto index:refused) {
+            roster_sweep::Plan plan{entries[index]};
+            roster_sweep::Counts stats;
+            roster_sweep::CalendarBranches(talk,body,font,species,index,plan,stats,seen);
+            const bool eligible=ExpectedInvitation(species,index,mask);
+            Check(eligible ? stats.trials==stats.direct && stats.labels>0 :
+                  stats.refused==1 && !stats.direct && !stats.labels,
+                  "Calendar eligibility disagrees with the completed lessons and interview");
+            std::cout<<"Calendar requirement "<<species<<" index "<<index<<" entry "<<plan.root
+                     <<" mask "<<mask<<" paths "<<stats.trials<<" direct "<<stats.direct<<" declines "<<stats.refused
+                     <<" sites "<<plan.sites.size()<<" choices "<<stats.planned<<" labels "<<stats.labels
+                     <<" expired "<<stats.timeouts<<'\n';
+        }
+    }
+    roster_sweep::WriteCommands(seen,species,roster_sweep::Profile::catalog_inputs);
+}
+
 void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::PackageView& font,
                           unsigned species,const gameplay::RoomTalkState& original,
                           const gameplay::ColdRoomActor& actor,const std::vector<unsigned>& entries) {
@@ -1130,6 +1197,7 @@ void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::Pack
     roster_sweep::CalendarDecisions(original,actor,font,species,entries,fresh.commands_seen,
                                     fresh.catalog_outcomes,false);
     WriteCalendar(fresh,entries,species,roster_sweep::Profile::catalog_untrained);
+    CalendarRequirements(dir,font,species,original,actor,entries,routes,fresh.catalog_outcomes);
     Check(totals.direct==totals.runs && totals.alternate,"Unresolved resident calendar");
 }
 
