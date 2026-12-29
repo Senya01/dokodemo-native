@@ -944,9 +944,7 @@ def program_summary(tests, maps, *, archived=False):
             exits = check_exit_counts(actor, packed, digits, maps[actor]["returns"], index)
             summary[actor].update({"exit_"+k: n for k, n in exits.items()})
         if reviewed:
-            checks = checked_condition_order(actor, maps[actor], TOPIC_CONDITION_LAYOUTS[actor])
-            require(all(type(index.get(name+"_choice_"+k)) is int and index[name+"_choice_"+k] == n
-                        for k, n in checks.items()), f"Topic order or decisions disagree for {actor}")
+            verify_condition_order(actor, maps[actor], index)
     return summary
 
 
@@ -2682,6 +2680,38 @@ def lookup_controls(tests, *, current=True):
     if current and tests.get(driver, {}).get("state") == "passed":
         require(found, "No checks of lookup reuse and imported marks")
     return found
+
+
+def verify_condition_order(actor, record, index):
+    checks = checked_condition_order(actor, record, TOPIC_CONDITION_LAYOUTS[actor])
+    prefix = actor.lower()+"_choice_"
+    require(all(type(index.get(prefix+k)) is int and index[prefix+k] == n for k, n in checks.items()),
+            f"Topic order or decisions disagree for {actor}")
+
+
+def topic_condition_groups(tests, maps, *, current=True):
+    """Use one tile per test. A source comment never counts as a second outcome."""
+    index = tests.get("game-actor-script-index", {}).get("observations", {})
+    if not maps or not any("_choice_" in k for k in index):
+        return {}
+    history = imported_contact_results(tests, current=current)
+    stock = lookup_controls(tests, current=current)
+    result = {}
+    for actor, record in maps.items():
+        verify_condition_order(actor, record, index)
+        details = {(rank, n): kind for rank, n, _, kind in TOPIC_CONDITIONS[actor]}
+        marks = []
+        for rank, row in enumerate(record["returns"]):
+            observed = record["decisions"][int(row[:3], 16)]
+            require(set(observed) <= set("0123"), "Invalid observed direction")
+            for n, bit in enumerate(observed):
+                kind = details.get((rank, n))
+                if bit != "3" and ((kind == "H" and history) or (kind == "W" and stock)):
+                    marks.append(kind)
+                else:
+                    marks.append(bit)
+        result[actor] = {"marks": "".join(marks), "review": TOPIC_CONDITIONS[actor]}
+    return result
 
 
 def topic_exit_groups(tests, maps, *, current=True):

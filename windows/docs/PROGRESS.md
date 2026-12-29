@@ -4017,3 +4017,7 @@ The existing 100 reply tiles include the camera result after a tested save and r
 ## What the ordinary questions test
 
 The script index binds the rank, procedure, command, original location and two successors of each conditional instruction in all five rosters. It inspects 30 sites in more detail, including how accepted answers reach a range check, how the four seasons are selected and which helper returned the answer text. These are structural checks on the player's copy. They add no execution marks.
+
+## Separate checks on topic decisions
+
+Each topic uses the direction bits of its own procedure in roster order. The letter H identifies a pair completed separately by importing flags. W identifies a pair checked with previously drawn words. A source constraint on a reply, flag, season, age or assigned word never counts as having taken a branch.

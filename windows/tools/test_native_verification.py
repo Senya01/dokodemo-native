@@ -2692,6 +2692,42 @@ class JournalTests(unittest.TestCase):
                     fields[f"lookup_third_{lesson}_{rank}_{mode}"] = int(mode == 1)
         return rows, fields
 
+    def test_decision_controls_are_separate_from_combined_traces(self):
+        from unittest.mock import patch
+        from native_verification import (TOPIC_CONDITION_LAYOUTS, checked_condition_order,
+                                         topic_condition_groups)
+        # Three topics in a different order from their procedure numbers.
+        actor, key = "Toro", "game-actor-script-index"
+        record = {"decisions": ["203", "3", "12"], "returns": ["002", "000", "001"]}
+        reviews = {"Toro": ((0, 0, 50, "H"), (1, 0, 4, "W"), (1, 1, 9, "skipped"), (2, 0, 40, "H"))}
+        with patch("native_verification.TOPIC_CONDITIONS", reviews), \
+                patch("native_verification.imported_contact_results", return_value=True) as history, \
+                patch("native_verification.lookup_controls", return_value=True) as stock:
+            with self.assertRaises(ValueError):
+                checked_condition_order(actor, record, "0"*64)
+            fields = checked_condition_order(actor, record, TOPIC_CONDITION_LAYOUTS[actor])
+            obs = {"toro_choice_"+name: value for name, value in fields.items()}
+            tests, maps = {key: {"observations": obs}}, {actor: record}
+            self.assertEqual(topic_condition_groups({}, maps, current=False), {})
+            self.assertEqual(topic_condition_groups(tests, maps)[actor]["marks"], "H2W033")
+            history.return_value = {}
+            self.assertEqual(topic_condition_groups(tests, maps)[actor]["marks"], "12W033")
+            stock.return_value = {}
+            self.assertEqual(topic_condition_groups(tests, maps)[actor]["marks"], "122033")
+            for field in obs:
+                value = obs[field]
+                for bad in (None, True, value+1):
+                    obs[field] = bad
+                    with self.assertRaises(ValueError):
+                        topic_condition_groups(tests, maps)
+                obs[field] = value
+            record["decisions"][0] = "023"
+            with self.assertRaises(ValueError):
+                topic_condition_groups(tests, maps)
+            record["decisions"][0] = "3"
+            with self.assertRaises(ValueError):
+                topic_condition_groups(tests, maps)
+
     def test_return_groups_keep_the_second_decline_with_its_own_control(self):
         from unittest.mock import patch
         from native_verification import topic_exit_groups
