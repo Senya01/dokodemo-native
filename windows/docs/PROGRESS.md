@@ -3845,3 +3845,7 @@ The category report checks the original row 1 spelling by digest for all five di
 ## Species on the lesson map
 
 The Name prompts section now shows one tile per writer for the same 67 lessons with the species as input. Choose a tile to see the response, the editor count, and the next free dictionary row. The line that reuses the known word is shown only when the test recorded one. The panel requires the five dictionary checks, including Kaeru with no writers.
+
+## Species on the README map
+
+The README uses the same topic order and colors as the interactive map for all 67 species inputs. The 59 nickname responses, seven uses of the existing word and one correction share the previous set of questions. These checks add no new Windows acceptance items.
