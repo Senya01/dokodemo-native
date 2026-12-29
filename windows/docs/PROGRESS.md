@@ -3645,3 +3645,7 @@ The interactive Gift exchanges section shows who an incoming gift was attributed
 ## Both seats in the README
 
 Each companion has two rows of seven pairs in Gift replies. Each pair covers both reactions to a gift, and its color shows how the companion identified the giver. The rows use the same seven notebook histories as the interactive map. The tests use two local participants. The figure leaves the separate two-machine acceptance check open.
+
+## Finish walking before sitting down
+
+The room posture helper used to issue ASC144 while GAME23 was still zero. In all five scripts that arm waits for a new sample. The actor now finishes the walk under its original movement owner before changing posture. The timed room test exercises both targets for all five companions. It checks the destination, the live transition to standing, and each actual start and completion. The previous binary failed on its first moving frame.

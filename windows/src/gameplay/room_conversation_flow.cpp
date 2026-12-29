@@ -57,7 +57,13 @@ bool RoomPosture::Advance(const RoomConversationFrame& f) {
         return f.mood==5 ? Request(150,0x21d) : Request(146,0x229);
     }
     if (!target_) return true;
-    if (saved_<=1) {
+    if (saved_==0) {
+        // GAME17 owns the walk. Case 0 jumps to 8D75D without issuing
+        // ASC144. Only case 1 may sit after the next GAME23 sample.
+        state_=State::read;
+        return *target_==0 || *target_==1;
+    }
+    if (saved_==1) {
         if (*target_==1) return true;
         return Request(144,0x12b);
     }

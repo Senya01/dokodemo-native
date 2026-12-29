@@ -381,6 +381,53 @@ void TimedBackground(const dokodemo::gameplay::RoomMesh& background) {
 // Hold the opening sequence past both home deadlines. After room cleanup
 // re-arms the contact timer, both action timers are still due. Use the actual
 // control programs and wait for each matching start and completion.
+// GAME17 keeps actor+50 at zero while it owns a route. GAME23 case 0
+// waits on a sitting or sleeping request, even if the old ASC is ready.
+void CheckPostureDuringTravel(const dokodemo::gameplay::ColdRoomActor& settled,
+                              const dokodemo::gameplay::RoomMesh& background,unsigned species,
+                              std::uint32_t now) {
+    using namespace dokodemo::gameplay;
+    const auto origin=settled.position();
+    const std::array<float,2> goal{origin[0]==0 ? -400.f : 0.f,0.f};
+    for (unsigned target:{3u,7u}) {
+        auto body=settled;
+        Require(background.ContainsActor(goal) && body.BeginConversationApproach(background,{false,goal}) &&
+                body.source_field50()==0 && !body.ConversationApproachDone(),
+                "Cannot begin the room walk before a posture request");
+        RoomPosture request;
+        request.Begin(target);
+        std::vector<unsigned> issued,started;
+        unsigned moving=0;
+        bool done=false;
+        for (unsigned tick=0;tick<1500 && !done;++tick) {
+            const bool walking=!body.ConversationApproachDone();
+            const auto pose=body.source_field50();
+            if (const auto asc=body.started_activity()) started.push_back(*asc);
+            done=request.Advance({body.light_on(),body.source_flag25a(),pose,body.source_field5c(),
+                                  2,0,body.started_activity(),body.command_ready()});
+            if (walking && issued.empty()) {
+                Require(pose==0 && !done && !request.command() && !request.interrupt(),
+                        "Posture command displaced an unfinished walk");
+                ++moving;
+            }
+            if (const auto command=request.command()) {
+                if (issued.empty())
+                    Require(body.ConversationApproachDone() && pose==1 && body.position()==goal,
+                            "Actor missed the destination before sitting");
+                Require(body.RequestRoomControl(*command),"Actor refused the posture after reaching the destination");
+                issued.push_back(*command);
+            }
+            if (!done && !body.Advance(now)) throw std::runtime_error(body.error());
+        }
+        const std::vector<unsigned> expected=target==3 ? std::vector<unsigned>{144} : std::vector<unsigned>{144,145};
+        Require(moving>0 && done && started==expected && issued==expected && body.source_field50()==target &&
+                body.command_ready(),"Posture did not settle after the walk");
+        std::cout<<"Walk posture actor="<<species<<" target="<<target<<" moving="<<moving
+                 <<" first="<<started[0]<<" last="<<started.back()<<" count="<<started.size()
+                 <<" ready="<<body.source_field50()<<std::endl;
+    }
+}
+
 void NaturalTimedControls(const std::filesystem::path& game) {
     using namespace dokodemo::gameplay;
     using State=RoomActivityPhase::State;
@@ -399,6 +446,7 @@ void NaturalTimedControls(const std::filesystem::path& game) {
             for (unsigned i=0;i<1000 && !actor.entrance_finished();++i)
                 Require(actor.Advance(now),"Missing timed room actor entrance");
             Require(actor.entrance_finished(),"Room actor failed to settle before the timer test");
+            if (seed==168) CheckPostureDuringTravel(actor,background,species,now);
             RoomActivityPhase phase;
             dokodemo::recovered::RngNativeOwner rng;
             rng.ApplyInitializerTimeT32(seed,1,"Home action clock fixture");
