@@ -3271,3 +3271,7 @@ The calendar now also runs from the original household before lessons or a card 
 ## The same entry before and after lessons
 
 Switching the household keeps the current calendar position when it matches the filter. Select An initial refusal to find six Toro entries and one Usagi entry that require more vocabulary or a friendship. Amber marks the refusal. On the same row after lessons, the inspector shows the returning paths instead.
+
+## Before the first word
+
+The README groups early and later results in the same actor and source order. The first-visit row shows 619 entries that returned and seven expected refusals. The interactive page uses the same path ranges and marks the matching squares in amber. The two rows represent different households for the same set of entries.

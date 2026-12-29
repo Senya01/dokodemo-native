@@ -98,6 +98,10 @@ def map_badge_svg(progress: dict) -> str:
             + "\n".join(elements) + "\n</g>\n</svg>\n")
 
 
+def calendar_shade(row):
+    return "ABCD"[sum(row["paths"] >= limit for limit in (10, 50, 100))]
+
+
 def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     """Fit source tables across one row without resizing individual cells."""
     padding = 6
@@ -113,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -536,14 +540,28 @@ def map_svg(data: dict) -> str:
         if visits:
             palette = {"A": ("#237063", "1–9 paths"), "B": ("#299c63", "10–49"),
                        "C": ("#49cc69", "50–99"), "D": ("#abed77", "100+")}
-            grid = {actor: "".join("ABCD"[sum(row["paths"] >= limit for limit in (10, 50, 100))]
-                                   for row in rows) for actor, rows in visits.items()}
+            grid = {actor: "".join(calendar_shade(row) for row in rows) for actor, rows in visits.items()}
             entries = sum(map(len, grid.values()))
             paths = sum(row["paths"] for rows in visits.values() for row in rows)
             label = f"Calendar    {entries:,} entries · {paths:,} paths"
             top = section(bottom+18, label, palette.values())
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 9, "calendar")
             caption = "Each square represents one conversation after three lessons and a friend interview. Brighter squares cover more paths."
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+        initial = calendar_decisions(card_tests, current=False, initial=True)
+        if initial:
+            palette = {"A": ("#237063", "1–9 paths"), "B": ("#299c63", "10–49"),
+                       "C": ("#49cc69", "50–99"), "D": ("#abed77", "100+"),
+                       "R": ("#efbe60", "Refused")}
+            grid = {actor: "".join("R" if row["declined"] else calendar_shade(row)
+                                   for row in rows) for actor, rows in initial.items()}
+            paths = sum(row["paths"] for rows in initial.values() for row in rows)
+            refused = sum(cells.count("R") for cells in grid.values())
+            label = f"Before lessons    {paths:,} paths · {refused} refusals"
+            top = section(bottom+18, label, palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 9, "first-calendar")
+            caption = "The same entries in the same order. Counts show entries with a direct return. Amber marks a refusal before the first choice."
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         interviews = partner_replies(card_tests, current=False)
