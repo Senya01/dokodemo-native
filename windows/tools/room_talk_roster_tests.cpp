@@ -1951,6 +1951,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     }
     if(mode=="branches" && species==3) restored_contact::Inu(base,base_actor,font);
     if(mode=="branches" && species==1) restored_contact::Robo(dir,base,base_actor,font);
+    if(mode=="branches" && species==0) restored_contact::Toro(dir,base,base_actor,font);
     if(mode=="branches") return vm_branches::Verify(dir,font,species,base,base_actor,roster);
     if(mode=="situations") return vm_situations::Verify(dir,font,species,base,base_actor,roster,initialize);
     const bool catalog=mode=="catalog";

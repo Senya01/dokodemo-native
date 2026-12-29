@@ -3905,3 +3905,7 @@ Each test round-trips the three contact tables in memory before drawing the ordi
 ## Robo reads two separate history marks
 
 Run the actual first-day callbacks before exporting the history. Flag 15 must already be set. Importing flag 71 alongside it makes topic 252 return early and draw a replacement. A clear flag or the same bit in the second bank leaves the question available. Both variants of the earlier profile answers follow all three controls. These six cases isolate consumption of a save field. Its natural producer remains unverified.
+
+## Toro recalls an answer separately from seeing the question
+
+Three saved history inputs and both answers use the original topic. Its own entry sets the seen flag before the earlier question, so that question stays skipped. Only a mark in the answer bank reverses the two terms. Each test checks their order in the next question, both subsequent lines and the actual return. The imported bit is a component input. It has no demonstrated writer on that route.

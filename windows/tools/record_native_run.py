@@ -211,6 +211,12 @@ def restored_contact_measurements(actor, output):
                 expected.append(f"Restored contact actor 1 bit 71 profile {profile} mode {mode} "
                                 f"rank 252 site 37b90 early {early} direct {1-early} retry {early}")
         counts.update(restored_guards=1, restored_cases=6, restored_direct=4, restored_retry=2)
+    elif actor == 0:
+        for mode in range(3):
+            for reply in range(2):
+                expected.append(f"Restored contact actor 0 bit 83 mode {mode} reply {reply} "
+                                f"rank 973 site 1e6c8 reversed {int(mode == 1)} direct 1 prior 0")
+        counts.update(restored_guards=1, restored_cases=6, restored_direct=6, restored_reversed=2)
     require(rows == expected, "Incomplete imported contact records")
     return counts
 

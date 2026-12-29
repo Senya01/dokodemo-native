@@ -129,6 +129,39 @@ void Robo(const std::filesystem::path& dir,const gameplay::RoomTalkState& base,
         }
     }
 }
+
+void Toro(const std::filesystem::path& dir,const gameplay::RoomTalkState& base,
+          const gameplay::ColdRoomActor& actor,const recovered::PackageView& font) {
+    const vm_branches::Source source(dir,0);
+    for(unsigned mode=0;mode<3;++mode) for(unsigned reply=0;reply<2;++reply) {
+        auto talk=base;
+        const bool reversed=mode==1;
+        Import(talk,mode==2?1:2,83,mode!=0);
+        const auto trace=talk_sweep::Track(talk,true);
+        const auto count=talk.fallback_list().CandidateCount();
+        Paths paths{Draws::zero,false,false};
+        Counts totals;
+        TopicProbe visit;
+        RunPath(std::move(talk),actor,font,0,count,973,0x1e581,paths,{reply},totals,nullptr,nullptr,&visit);
+        // 138AA already sets the seen flag. The other bank controls word order.
+        Edge(*trace,0x1e6c8,reversed?Outcome::fallthrough:Outcome::jump);
+        Check(Hits(*trace,0x1e59d)==1 && !Hits(*trace,0x1e5e7) &&
+              !visit.messages.count(0x1e5af) && visit.options.size()==1 &&
+              visit.options.front().size()==2 && totals.direct==1 && totals.accepted==1,
+              "Toro repeated the unavailable first question");
+        const auto& first=source.pool.at(reversed?0x97b1:0x97b4);
+        const auto& second=source.pool.at(reversed?0x97b4:0x97b1);
+        const auto& prompt=visit.messages.at(0x1e728);
+        Check(!first.empty() && !second.empty() && first!=second &&
+              prompt.find(second)<prompt.find(first) && prompt.find(first)!=std::string::npos,
+              "Wrong order for restored Toro question");
+        visit.Expect(0x1e76b,first);
+        visit.Expect(0x1e7a4,first);
+        std::cout<<"Restored contact actor 0 bit 83 mode "<<mode<<" reply "<<reply
+                 <<" rank 973 site 1e6c8 reversed "<<unsigned(reversed)
+                 <<" direct 1 prior 0"<<std::endl;
+    }
+}
 } // namespace restored_contact
 
 // Follow group-one callbacks into the same resident's ordinary list.

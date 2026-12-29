@@ -4151,6 +4151,20 @@ Invitation held controls 6 music 9 menu 0 preload 0"""
             with self.assertRaises(ValueError):
                 restored_contact_measurements(1, bad)
 
+    def test_imported_toro_answer_distinguishes_the_seen_bank(self):
+        from record_native_run import restored_contact_measurements
+
+        cases = [f"Restored contact actor 0 bit 83 mode {mode} reply {reply} rank 973 site 1e6c8 "
+                 f"reversed {int(mode == 1)} direct 1 prior 0"
+                 for mode in (0, 1, 2) for reply in (0, 1)]
+        log = "\n".join(cases)
+        self.assertEqual(restored_contact_measurements(0, log), {
+            "restored_guards": 1, "restored_cases": 6, "restored_direct": 6, "restored_reversed": 2})
+        for bad in (log.replace("bit 83", "bit 82"), log.replace("reversed 1", "reversed 0"),
+                    log.replace(cases[3], cases[4]), log.replace("prior 0", "prior 1")):
+            with self.assertRaises(ValueError):
+                restored_contact_measurements(0, bad)
+
     def test_selected_script_switches_require_all_direct_returns(self):
         name = "game-usagi-vm-branches"
         rows = [f"VM branch actor 2 rank 108 topic 428d0 site 4296a draw {index}/3 second 0/0 "
