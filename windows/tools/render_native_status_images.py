@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -517,7 +517,7 @@ def map_svg(data: dict) -> str:
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         card_tests = verification["run"]["tests"]
-        from native_verification import calendar_decisions, calendar_inputs, outing_lessons
+        from native_verification import calendar_decisions, calendar_inputs, calendar_selections, outing_lessons
         excursions = outing_lessons(card_tests, current=False)
         if excursions:
             replaced = all("retries" in menu for group in excursions.values() for menu in group.values())
@@ -576,6 +576,20 @@ def map_svg(data: dict) -> str:
             caption = "Each strip compares two name lessons and an activity, first without a card interview and then with one."
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
+        selections = calendar_selections(card_tests, current=False)
+        if selections:
+            palette = {"S": ("#39b873", "One-time selection"), "P": ("#78d2e7", "Repeatable group")}
+            grid = {actor: "".join("S" if len(picks) == 1 else "P" for picks in item["rows"])
+                    for actor, item in selections.items()}
+            rows = sum(map(len, grid.values()))
+            choices = sum(len(picks) for item in selections.values() for picks in item["rows"])
+            label = f"Calendar history    {rows} rows · {choices} choices"
+            top = section(bottom+18, label, palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 10, "history")
+            caption = "One square per source row. Each selection matched after restoring the history in memory for two birthdays."
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+
         interviews = partner_replies(card_tests, current=False)
         if interviews:
             palette = {"S": ("#84bdc8", "Statement"), "Q": ("#39b873", "One question"),

@@ -3299,3 +3299,7 @@ Use One-time selections or Repeatable choices in the calendar to see the source 
 ## Reopen a test from the same link
 
 On narrow screens the test inspector now opens again when the same link is activated after closing the dialog. A second visit to the same fragment does not fire a browser hash change. The map handles that click locally and preserves modified links.
+
+## One square per calendar row in the README
+
+Each square in Calendar history represents one source row. Green marks single selections removed from later draws. Blue marks repeatable groups. The calendar detail view expands each group into its child choices. These rows explain the selection rules within the script tests and do not increase the number of implementation milestones.
