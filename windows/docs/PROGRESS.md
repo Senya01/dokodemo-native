@@ -3223,3 +3223,7 @@ In Words for a repeat outing, select Custom addresses to compare the four ending
 ## Robo's constellation question
 
 The calendar test visits the original callback with a separately initialized date for every month. It checks which season appears in the second answer and which month Robo repeats. For each of the eight compass directions, the last line must contain the selected direction and one of the nine description phrases. Both answer keys must be consumed and return normally. These component cases share the resident calendar trace and leave the computer clock alone.
+
+## The new date in Robo's late-night conversation
+
+Two answers in each month check the highlighted month in the menu and the season in Robo's reply. On leap day, March 1, New Year's Eve and January 1, the callback also combines four openings and four endings. Every combination checks both choices in the follow-up question and the repetition of the current date where appropriate. Each execution starts from a separate room state.

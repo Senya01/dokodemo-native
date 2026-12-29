@@ -922,6 +922,78 @@ void RoboNightSky(const gameplay::RoomTalkState& original,const gameplay::ColdRo
     }
 }
 
+// Check the night-time conversation that reads the date even when
+// Robo still feels it is yesterday. No system time changes are needed.
+void RoboLateDate(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                  const recovered::PackageView& font,const std::vector<unsigned>& entries,Counts& totals) {
+    Check(entries.at(68)==0x6021b && entries.at(69)==0x60086,"Robo midnight callbacks moved");
+    auto talk=std::make_unique<gameplay::RoomTalkState>(original);
+    const auto speech=talk_sweep::ReadSpeech(*talk);
+    const auto before=totals.direct,keys=totals.accepted,alternate=totals.alternate;
+    constexpr unsigned weather[]{0x60254,0x6029b,0x602e5,0x6031c};
+    for(int month=1;month<=12;++month) {
+        talk->SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+            {2026,month,1,0,1})));
+        const auto season=(month%12)/3;
+        const auto when=std::to_string(month)+"\x8c\x8e";
+        for(unsigned answer:{0u,1u}) {
+            Paths paths{Draws::zero,false,true};
+            TopicProbe visit;
+            RunPath(*talk,actor,font,1,unsigned(entries.size()),68,entries[68],paths,{answer},totals,
+                    nullptr,nullptr,&visit);
+            for(unsigned i=0;i<4;++i)
+                Check(visit.messages.count(weather[i])==(i==unsigned(season)),"Wrong late-night weather report");
+            Check(visit.options.size()==1 && visit.options[0].size()==2 &&
+                  visit.options[0][0]==speech.pool.at(0x9813) &&
+                  visit.options[0][1]=="\x16"+std::to_string(month)+"\x16\x8c\x8e\x82\xbe\x82\xb5\x82\xc8",
+                  "Wrong month in the prompt");
+            visit.Expect(0x60359,when+"\x81\x41"+speech.pool.at(0x9336+3*season));
+        }
+    }
+    Check(totals.direct-before==24 && totals.accepted-keys==24 &&
+          totals.alternate-alternate==12,"Missing late-night weather reply");
+    std::cout<<"Robo midnight weather months 12 returned "<<totals.direct-before
+             <<" second "<<totals.alternate-alternate<<'\n';
+
+    constexpr unsigned starts[]{0x600bb,0x600d0,0x600e5,0x600fe};
+    constexpr unsigned ends[]{0x60149,0x60180,0x601aa,0x601eb};
+    constexpr int dates[][3]{{2024,2,29},{2024,3,1},{2026,12,31},{2027,1,1}};
+    for(const auto& [year,month,day]:dates) {
+        talk->SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+            {year,month,day,0,1})));
+        const auto date=std::to_string(month)+"\x8c\x8e"+std::to_string(day)+"\x93\xfa";
+        const auto returned=totals.direct,asked=totals.accepted,second=totals.alternate;
+        for(unsigned pair=0;pair<16;++pair) for(unsigned answer:{0u,1u}) {
+            const unsigned start=pair/4,end=pair%4;
+            Paths paths{Draws::zero,false,true};
+            TopicProbe visit;
+            visit.draws[0x600b2]={4,start};
+            visit.draws[0x6013a]={4,end};
+            // The common reaction helper asks for the player's opinion.
+            // Vary its two labels independently of the two lines it follows.
+            visit.draws[0x9748]={4,end,0,talk_sweep::Kind::phrase};
+            visit.draws[0x974d]={4,start,0,talk_sweep::Kind::phrase};
+            RunPath(*talk,actor,font,1,unsigned(entries.size()),69,entries[69],paths,{answer},totals,
+                    nullptr,nullptr,&visit);
+            Check(visit.draws.at(0x600b2).used==1 && visit.draws.at(0x6013a).used==1 &&
+                  visit.draws.at(0x9748).used==1 && visit.draws.at(0x974d).used==1 &&
+                  visit.options.size()==1 && visit.options[0].size()==2 &&
+                  visit.options[0][0]==speech.pool.at(speech.phrases.at(0x2a7f).at(end)) &&
+                  visit.options[0][1]==speech.pool.at(speech.phrases.at(0x2a84).at(start)) &&
+                  visit.messages.count(answer?0x9888:0x97bd),"Wrong reply in the midnight date topic");
+            for(unsigned i=0;i<4;++i)
+                Check(visit.messages.count(starts[i])==(start==i) && visit.messages.count(ends[i])==(end==i),
+                      "The opening and ending did not follow their respective draws");
+            visit.Expect(0x60114,date);
+            if(end==2) visit.Expect(0x601aa,date);
+        }
+        Check(totals.direct-returned==32 && totals.accepted-asked==32 &&
+              totals.alternate-second==16,"Missing midnight calendar return");
+        std::cout<<"Robo midnight date "<<year<<'-'<<month<<'-'<<day
+                 <<" openings 4 endings 4 returned "<<totals.direct-returned<<" second "<<totals.alternate-second<<'\n';
+    }
+}
+
 void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::PackageView& font,
                           unsigned species,const gameplay::RoomTalkState& original,
                           const gameplay::ColdRoomActor& actor,const std::vector<unsigned>& entries) {
@@ -964,7 +1036,10 @@ void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::Pack
     std::cout<<"calendar_resident actor="<<species<<" lessons=3 lesson_answers="<<answers<<" entries="<<entries.size()
              <<" paths="<<totals.runs<<" direct="<<totals.direct<<" refused="<<totals.refused
              <<" answers="<<totals.accepted<<" alternate="<<totals.alternate<<std::endl;
-    if(species==1) RoboNightSky(talk,body,font,entries,totals);
+    if(species==1) {
+        RoboNightSky(talk,body,font,entries,totals);
+        RoboLateDate(talk,body,font,entries,totals);
+    }
     WriteCalendar(totals,entries,species,roster_sweep::Profile::catalog_resident);
     Check(totals.direct==totals.runs && totals.alternate,"Unresolved resident calendar");
 }
