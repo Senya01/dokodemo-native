@@ -3585,3 +3585,7 @@ The results store the item ID and stop time for each of ten returns. The wheel t
 ## Gift receipts on the interactive map
 
 Select a cell in Gift exchanges to see both item IDs, the other companion and the number of wheel updates before the stop. Arrow keys move between seats and companions. The source and test links go to the local exchange check.
+
+## The gift wheel in the README
+
+The two squares for each companion show the first and second seats. Each square requires a stop on the other seat, a matching receipt and a return to the room script. The row disappears when the results are stale.
