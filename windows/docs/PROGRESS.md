@@ -3881,3 +3881,7 @@ At the card prompt, Up opens one local draft. Left or Right selects whether to i
 ## What the local card transfer verifies
 
 The reader checks the original phone permissions and postscript separately from the reviewed visits. It accepts either order of the two seats. A successful sender must release the entry, the partner must keep a declined entry and receive two more questions, and the isolated room must retain its note after cancellation. Only numeric observations are recorded.
+
+## What the other card carried
+
+The last group in Cards shows sending, declining and cancelling a story. All three tiles link directly to the peer test. If its numbers are missing, the 50 interview tiles remain useful on their own.

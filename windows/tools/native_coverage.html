@@ -610,6 +610,9 @@ dialog #close {display:block}
 .case-panel {margin-top:24px}
 #stories-rows {grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr))}
 #stories-rows .questions-field {grid-template-columns:repeat(5,minmax(0,1fr))}
+#stories [data-case=sent] {--shade:#70d9bf}
+#stories [data-case=declined] {--shade:#7abfff}
+#stories [data-case=cancelled] {--shade:#f6ae86}
 #species-rows {grid-template-columns:11fr 6fr 8fr minmax(112px,4fr)}
 #species-rows .questions-field {grid-template-columns:repeat(11,minmax(0,1fr))}
 #species-rows .questions-group:nth-child(2) .questions-field {grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -3456,7 +3459,27 @@ dialog #close {display:block}
       }
       groups.push({label,note:"First visit / Return visit",paths});
     }
-    casePanel("stories",groups,"40 immediate · 10 deferred",groups[0].paths[0].test,"room_card_repeat_visit_test.inc");
+    const test="game-peer-card",r=run.tests[test],o=r?.observations;
+    let total="40 immediate · 10 deferred";
+    if(r?.state==="passed" && r.programs?.join()==="post-profile-tests.exe" &&
+       r.scripts?.join()==="test_room_meetings.py" && o?.story_reviews===3 &&
+       o.story_transfers===1 && o.story_receipts===1 && o.story_retained===2 && o.story_aborted===1 &&
+       o.story_sender_prompts===3 && o.story_recipient_prompts===5) {
+      const file="room_meeting_test.inc";
+      groups.push({label:"Loopback",note:"Send / Decline / Cancel",paths:[
+        {mark:"S",kind:"sent",test,file,title:"Send after review",
+         detail:"The sender reviewed the draft and opted in. The completed exchange cleared that entry.",
+         note:"3 prompts · The friend’s card remained in the notebook after restart."},
+        {mark:"D",kind:"declined",test,file,title:"Decline sharing",
+         detail:"The recipient kept a 64-character draft private and heard the other player’s story.",
+         note:"5 prompts · The received story added two questions to the introduction."},
+        {mark:"C",kind:"cancelled",test,file,title:"Cancel while waiting",
+         detail:"The player opted in but cancelled before finding a partner. The note stayed in the room.",
+         note:"0 prompts · No new friend, no transfer. All three rooms ran on one PC."}
+      ]});
+      total+=" · "+o.story_reviews+" local reviews";
+    }
+    casePanel("stories",groups,total,groups[0].paths[0].test,"room_card_repeat_visit_test.inc");
   }
   cardStories();
   function partnerPaths() {
