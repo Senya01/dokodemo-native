@@ -1981,10 +1981,30 @@ def guest_responses(tests, *, current=True):
 def gift_trial_counts(name, obs, *, current=True):
     """Return contact scripts, inventory transfers and word events in the gift test."""
     fields = {k: v for k, v in obs.items() if k.startswith("roof_lesson_")}
+    trip = {k: v for k, v in obs.items() if k.startswith("trip_lesson_")}
+    if current or trip:
+        # (item, dictionary row) after accepting only the first editor or both.
+        one, both = {
+            "toro":  (((112, 163), (115, 164)), ((112, 163), (115, 164))),
+            "robo":  (((155, 163), (156, 164)), ((155, 163), (156, 164))),
+            "usagi": (((50, 163), (49, 163)), ((50, 163), (48, 164))),
+            "inu":   (((133, 163), (130, 164)), ((133, 163), (130, 164))),
+            "kaeru": (((107, 163), (110, 163)), ((107, 163), (108, 164))),
+        }[name]
+        expected = {"trip_lesson_declined": 1}
+        for first, choices in enumerate((one, both), 1):
+            for answer, (item, row) in enumerate(choices, 1):
+                key = f"trip_lesson_{first}_{answer}_"
+                expected.update({key+"item": item, key+"row": row,
+                                 key+"visits": 2 if first == 1 and one == both else 1})
+        require(trip == expected and all(type(n) is int for n in trip.values()),
+                f"Invalid first word or follow-up gift for {name}")
     if name != "toro":
         require(not fields, f"Unexpected roof lessons for {name}")
-        return 9, 8, 0
-    if not fields and not current:
+        if not trip:
+            return 9, 8, 0
+        return (18, 12, 4) if name in ("usagi", "kaeru") else (20, 12, 6)
+    if not fields and not current and not trip:
         return 13, 11, 1
     require(fields == {"roof_lesson_rounds": 6, "roof_lesson_prompts": 10, "roof_lesson_resumes": 2,
                        "roof_lesson_bridges": 4, "roof_lesson_112": 2, "roof_lesson_115": 2}
@@ -2019,6 +2039,8 @@ def gift_capacity(tests, *, current=True):
             expected[f"gift_game_{service}"] = visits
         if actor == "Toro":
             expected.update(gift_game_12=visits, gift_game_21=words, repeated_place=1)
+        elif words:
+            expected["gift_game_21"] = words
         actual = {k: v for k, v in obs.items()
                   if k.startswith("gift_game_") or k in ("script_cases", "repeated_place")}
         require(actual == expected and all(type(n) is int for n in actual.values()),

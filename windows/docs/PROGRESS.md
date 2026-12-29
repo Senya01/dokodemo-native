@@ -3605,3 +3605,7 @@ Each row covers 15 combinations. A direct turn needs no balloon, a turn after a 
 ## The first souvenir lesson for every companion
 
 Start with no matching words and cancel the first editor. In separate trials accept one or both lessons and select either item on a later visit. After cancelling the second editor, Toro, Robo and Inu ask for the remaining word on another visit. Usagi and Kaeru can give a different item using the first word. Check the word actually used, the occupied bag slot and the return to play. These are controlled script decisions.
+
+## Counting lessons separately from deliveries
+
+The run reader matches the order of the editors, question counts, scene, service calls, inventory result and the exact word for each answer. It checks all four deliveries per companion and a declined first editor. Earlier reports retain their original scope. The first editor, a resumed editor and the eventual delivery can be three different visits.

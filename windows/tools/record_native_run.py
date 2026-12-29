@@ -887,31 +887,47 @@ def gift_measurements(name, output):
     take("Discard gift draw 70 answer 2 editors 0 choices 2 linked 0 returns 1 "
          f"item -1 services {expected}")
     record_services(expected)
-    lesson_cases = 0
-    if not actor:
-        prompts = resumes = bridges = rounds = 0
-        for first in (1, 2):
-            for answer, item in ((1, 112), (2, 115)):
-                for previous in range(0, 2, first):
-                    total = first + previous
-                    choices = 5 if previous else (4 if first == 1 else 8)
-                    take(f"Souvenir lesson first {first} previous {previous} editors {2-previous} "
-                         f"prompts {2-previous} bridge {1-previous} choices {choices} words {total} "
-                         "restored 1 scene 12 services 21,22,36")
-                    record_services("21,22,36")
-                    prompts += 2 - previous
-                    resumes += previous
-                    bridges += 1 - previous
-                    rounds += 1
-                take(f"Souvenir follow-up first {first} answer {answer} item {item} "
-                     f"word {162+answer} editors 0 returns 1 services {expected}")
-                record_services(expected)
+    lesson_cases = prompts = resumes = bridges = rounds = 0
+    if actor:
+        # Toro already tries the first cancellation in the older draw sequence.
+        take(f"Actor {actor} scene {scene} draw 0 answer 1")
+        take("Gift draw 0 answer 1 editors 1 choices 1 linked 0 returns 1 item -1 services 22,36")
+        record_services("22,36")
+        lesson_cases += 1
+    dispatch["trip_lesson_declined"] = 1
+    for first in (1, 2):
+        for answer in (1, 2):
+            if actor:
+                take(f"Actor {actor} scene {scene} draw 70 answer {answer}")
+            # A second item can match the first word for Usagi and Kaeru.
+            one_word = first == 1 and actor in (2, 4)
+            visits = 2 if first == 1 and not one_word else 1
+            for previous in range(visits):
+                choices = ((4, 5, 8), (7, 3, 9), (5, 0, 7), (7, 6, 12), (5, 0, 7))[actor]
+                take(f"Souvenir lesson first {first} previous {previous} editors {2-previous} "
+                     f"prompts {2-previous} bridge {1-previous} choices {choices[2 if first == 2 else previous]} "
+                     f"words {first+previous} restored 1 scene {scene} services 21,22,36")
+                record_services("21,22,36")
+                prompts += 2 - previous
+                resumes += previous
+                bridges += 1 - previous
+                rounds += 1
+            item = ((112, 115), (155, 156), (50, 49 if one_word else 48), (133, 130),
+                    (107, 110 if one_word else 108))[actor][answer-1]
+            word = 163 if one_word else 162 + answer
+            take(f"Souvenir follow-up first {first} answer {answer} item {item} "
+                 f"word {word} editors 0 returns 1 services {expected}")
+            record_services(expected)
+            key = f"trip_lesson_{first}_{answer}_"
+            dispatch.update({key+"item": item, key+"row": word, key+"visits": visits})
+            if not actor:
                 key = f"roof_lesson_{item}"
                 dispatch[key] = dispatch.get(key, 0) + 1
-                lesson_cases += 1
+            lesson_cases += 1
+    if not actor:
         dispatch.update(roof_lesson_rounds=rounds, roof_lesson_prompts=prompts,
                         roof_lesson_resumes=resumes, roof_lesson_bridges=bridges)
-        lesson_cases += rounds
+    lesson_cases += rounds
     dispatch.update(bag_limit_refused=170, bag_limit_retained=169, bag_limit_slot=169,
                     bag_limit_warnings=1, bag_limit_declines=1, bag_limit_discard=unit[1])
     # The script test requests the first eligible item. In the actual room,

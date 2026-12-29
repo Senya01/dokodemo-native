@@ -4750,6 +4750,16 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                     "Discard gift draw 70 answer 2 editors 0 choices 2 linked 0 returns 1 item -1 "
                     "services 6,22,23,27,36,37,41,44,45,73")
         lines.extend(capacity)
+        lesson = ["Actor 2 scene 3 draw 0 answer 1",
+                  "Gift draw 0 answer 1 editors 1 choices 1 linked 0 returns 1 item -1 services 22,36"]
+        for first, answer, choices, item, row in ((1, 1, 5, 50, 163), (1, 2, 5, 49, 163),
+                                                   (2, 1, 7, 50, 163), (2, 2, 7, 48, 164)):
+            lesson += [f"Actor 2 scene 3 draw 70 answer {answer}",
+                       f"Souvenir lesson first {first} previous 0 editors 2 prompts 2 bridge 1 "
+                       f"choices {choices} words {first} restored 1 scene 3 services 21,22,36",
+                       f"Souvenir follow-up first {first} answer {answer} item {item} word {row} "
+                       "editors 0 returns 1 services 6,22,23,27,36,37,41,44,45,73"]
+        lines.extend(lesson)
         start = "Input outing count 19 clock 420 interval 5 places 8"
         lines.extend([start, "Away scene 3",
                       "Contact 3 topic 13281 last 96c4 messages 4 answers 1 editors 1 completed 1 frame 2997",
@@ -4775,7 +4785,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         log = "\n".join(lines)
         name = "game-usagi-outing-gifts"
         result = measurements(name, log)
-        self.assertEqual((result["script_cases"], result["linked_paths"], result["cold_visits"]), (9, 0, 2))
+        self.assertEqual((result["script_cases"], result["linked_paths"], result["cold_visits"]), (18, 0, 2))
         from native_verification import gift_capacity
         record = {name: {"state": "passed", "observations": result}}
         self.assertEqual(gift_capacity(record)["Usagi"]["bag_limit_slot"], 169)
@@ -4798,7 +4808,30 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             with self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after))
         self.assertEqual((result["live_changes"], result["paired_side_views"]), (2, 2))
-        self.assertEqual(result["gift_game_37"], 8)
+        self.assertEqual((result["gift_game_37"], result["gift_game_21"]), (12, 4))
+        for key in [k for k in result if k.startswith("trip_lesson_")] + ["gift_game_21"]:
+            for value in (None, True, result[key] + 1):
+                modified = {**result, key: value}
+                if value is None:
+                    del modified[key]
+                with self.assertRaises(ValueError):
+                    gift_capacity({name: {"state": "passed", "observations": modified}})
+        block = "\n".join(lesson)
+        for i, row in enumerate(lesson):
+            for replacement in ("", row + "\n" + row):
+                with self.assertRaises(ValueError):
+                    measurements(name, log.replace(block, "\n".join(lesson[:i] + [replacement] + lesson[i+1:])))
+        for wrong in ("item 49 word 164", "item 48 word 163", "item 48 word 164"):
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace("item 49 word 163", wrong))
+        old = {k: v for k, v in result.items() if not k.startswith("trip_lesson_") and k != "gift_game_21"}
+        old.update(script_cases=9, gift_game_22=9, gift_game_36=8)
+        for service in (6, 23, 27, 37, 41, 44, 45, 73):
+            old[f"gift_game_{service}"] = 8
+        legacy = {name: {"state": "passed", "observations": old}}
+        self.assertIn("Usagi", gift_capacity(legacy, current=False))
+        with self.assertRaises(ValueError):
+            gift_capacity(legacy)
         self.assertNotIn("gift_game_12", result)
         with self.assertRaises(ValueError):
             measurements(name, log.replace("services 6,22,", "services 6,12,22,", 1))
