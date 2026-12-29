@@ -3809,3 +3809,7 @@ The Release log now records 28 outcomes per recipient. Twenty bits identify pair
 ## Inspect addressed questions in the code map
 
 The local guest section separates contact 601 from 602 for each companion. Each grid has five rows of ending pairs, six cancellation tiles and two recovery tiles. Select any tile to inspect the controls, the stored result, its mask position and direct links to the executable test and source. Missing contact records leave the panel hidden. The offscreen check opened all 280 tiles and checked navigation and layout at 20 widths.
+
+## Contact question tiles in the README
+
+Each companion has two rows for the first contact and two for the second. Green squares cover two presets, blue squares include a typed ending, amber marks draft cancellation and violet marks menu recovery. The README uses the same recorded mask as the interactive map. The 280 squares do not increase the number of registered features or Windows requirements.

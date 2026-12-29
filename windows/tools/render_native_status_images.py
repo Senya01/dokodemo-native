@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -724,6 +724,35 @@ def map_svg(data: dict) -> str:
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, labels, palette, 6, "recap")
             caption = ("Each row covers single guests, gift thresholds, prior rewards and pairs of visitors. "
                        "The last cell follows a word through a restart.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+        from native_verification import directed_questions
+        addressed = directed_questions(verification["run"]["tests"], current=False)
+        if addressed:
+            from native_code_inventory import ACTORS
+            palette = {"Q": ("#39b873", "Two presets"), "T": ("#84bdc8", "Typed ending"),
+                       "D": ("#efbe60", "Discard draft"), "R": ("#ce99ec", "Recover menu")}
+            labels = {}
+            for actor, name in enumerate(ACTORS):
+                cells = []
+                for card in (601, 602):
+                    bits = addressed[f"directed_questions_{actor}_{card}"]
+                    for slot in range(28):
+                        if not bits & (1 << slot):
+                            raise ValueError(f"Missing editor check {name}/{card}/{slot}")
+                        if slot < 20:
+                            preset, pair = divmod(slot, 4)
+                            cells.append("T" if preset == 4 or pair == 3 else "Q")
+                        else:
+                            cells.append("D" if slot < 26 else "R")
+                labels[name] = "".join(cells)
+            total = sum(map(len, labels.values()))
+            top = section(bottom+18, f"Questions for a saved contact    {total} local checks", palette.values())
+            # Two rows of 14 squares per contact, with identical wrapping for each companion.
+            step = 11
+            span = len(labels)*(14*step + 12) + (len(labels)-1)*gap
+            bottom = dense_panels(svg, (width-span)//2, top, span, gap, labels, palette, step, "addressed")
+            caption = "The first two rows use contact 601 and the last two use 602. Each tests 20 pairs, six exits and two recoveries."
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         from native_verification import card_reports, guest_responses, partner_replies
