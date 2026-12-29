@@ -456,6 +456,36 @@ def map_svg(data: dict) -> str:
                    f"{counts['axis_pairs']:,} pairs. Physical controller testing is separate.")
         svg.append(text(margin, bottom+16, caption, 12, "#aec6db"))
         bottom += 27
+    if verification.get("holds") and not progress["stale"]:
+        rows = verification["holds"]
+        palette = (("#39b873", "First update"), ("#84bdc8", "Second update"), ("#ce99ec", "Updates 3 to 10"))
+        total = sum(len(row["ticks"]) for row in rows)
+        top = section(bottom+18, f"Held arrows    {len(rows)} setups · {total:,} transitions", palette)
+        panel = (width-2*margin-gap)//2
+        for offset, title in ((0, "Room menu layouts"), (1, "Lists, settings and pages")):
+            left = margin+offset*(panel+gap)
+            group = [r for r in rows if (r["screen"] == "menu") == (offset == 0)]
+            height = 37+len(group)*16
+            svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+7, top+18, title, 11)))
+            grid_x = left+142
+            for n in (1, 6, 11, 16, 21, 26, 31, 37):
+                svg.append(text(grid_x+8*(n-1)+3, top+18, str(n), 11, "#aec6db", center=True))
+            strokes = [[], [], []]
+            for i, row in enumerate(group):
+                y = top+35+i*16
+                svg.append(text(left+7, y+4, row["label"], 11))
+                svg.append(text(left+125, y+4, row["direction"], 10, "#aec6db", end=True))
+                for j, tick in enumerate(row["ticks"]):
+                    strokes[min(tick, 3)-1].append(f"M{grid_x+j*8} {y}.5h7")
+            for paths, (ink, label) in zip(strokes, palette):
+                if paths:
+                    svg.append(f'<path data-series="holds" data-count="{len(paths)}" stroke="{ink}" '
+                               f'stroke-width="7" fill="none" shape-rendering="crispEdges" d="{"".join(paths)}">'
+                               f'<title>{title} · {len(paths)} · {label}</title></path>')
+        bottom = top+height+17
+        svg.append(text(margin, bottom, "Columns show how long the arrow was held before entry. "
+                        "Colors show when the cursor or page first moved after control returned.", 12, "#aec6db"))
+        bottom += 11
     if verification.get("menu_dispatch") and not progress["stale"]:
         slots = verification["menu_dispatch"]
         sent = sum(not r["skip"] for r in slots)

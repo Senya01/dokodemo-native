@@ -3459,3 +3459,7 @@ The diary page test uses two independent profile buffers. It still compares the 
 ## Arrow timing on the native map
 
 Each Arrow timing column adds one held update before entering a menu, bag, list or settings screen. The selected square shows the incoming arrow, the duration, the opening delay and the first visible response. A release to the reading list can take up to ten updates because that transition has no opening clip. The two Options controls also run in the archive test and still have just one row each.
+
+## Arrow timing in the README
+
+Two blocks group the 16 menu layouts and the 16 other ways to enter a screen. Each of the 1,184 squares represents one transition from the native tests. Of those, 568 moved on the first update after control returned, 600 on the second and 16 after three to ten updates. The last group covers short holds on leaving the reading editor.
