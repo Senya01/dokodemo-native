@@ -4093,3 +4093,7 @@ Each of the ten gift receipts includes the first camera position, the shared cen
 ## Camera tiles on the outing map
 
 The two roof tiles show the answer count, the editor, the length of the zoom and the activities that followed. The other ten tiles show both replies for each companion, the gift identifier and the measured camera positions. Each tile links to its own test result and the source of the check.
+
+## Camera movement on the README map
+
+Two squares cover conversations on opposite ends of the roof. Each companion has a pair of squares for the two gift replies. The camera requirement now includes the five delivery tests and the independent roof conversations. These tests run without a window or an audio device. They do not measure display latency or physical audio output.

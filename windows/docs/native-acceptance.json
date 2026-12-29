@@ -164,10 +164,16 @@
           "tiles": [
             "gfx-camera"
           ],
-          "expect": "Selected camera transitions and approach branches execute in the room renderer.",
+          "expect": "Verify the approach, conversation and retreat on both sides of the roof. Track the shared centre through 20 zoom updates and six held updates for both gift answers with each companion.",
           "tests": [
             "game-post-profile",
-            "game-room-timed-actions"
+            "game-room-timed-actions",
+            "game-out-and-back",
+            "game-toro-outing-gifts",
+            "game-robo-outing-gifts",
+            "game-usagi-outing-gifts",
+            "game-inu-outing-gifts",
+            "game-kaeru-outing-gifts"
           ]
         },
         {
