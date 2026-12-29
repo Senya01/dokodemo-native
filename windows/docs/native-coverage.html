@@ -254,9 +254,9 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#pose-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#pose-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#pose-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
 #attention {container-type:inline-size}
 #attention-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:12px 0}
 #attention-grid table {width:100%;table-layout:fixed;border-spacing:2px;border-collapse:separate}
@@ -286,6 +286,27 @@ dialog #close {display:block}
   #attention-grid tbody td:nth-last-child(even) {padding-left:1px}
 }
 @media (forced-colors:active) {#attention-grid button {border:1px solid ButtonText}}
+#postures {margin-top:22px}
+#postures h3 {margin:0;font:600 16px/1.3 system-ui}
+#postures .description {margin:8px 0}
+#postures [data-pose=wait] {--shade:var(--amber)}
+#postures [data-pose=done] {--shade:var(--blue)}
+#postures [data-pose=move] {--shade:var(--green)}
+#postures button {background:var(--shade);font-size:13px;font-variant-numeric:tabular-nums}
+#pose-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0}
+#postures table caption {font-weight:600;text-align:left;color:var(--ink);margin-bottom:4px}
+#postures .visit-table th {font-size:12px}
+#pose-grid .visit-table th:first-child {width:86px}
+#pose-travel {margin-bottom:14px}
+@container (max-width:640px) {
+  #pose-grid {grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:360px) {
+  #postures .visit-table th {font-size:11px}
+  #postures .visit-table th:first-child {width:52px;white-space:normal}
+  #postures .visit-table {border-spacing:2px}
+  #postures button {font-size:12px}
+}
 #phone-info,#wheel-info,#souvenir-info {grid-column:auto}
 #souvenirs [data-trip=skip] {--shade:var(--amber)}
 #souvenirs [data-trip=resume] {--shade:var(--blue)}
@@ -820,6 +841,17 @@ dialog #close {display:block}
   <div id="attention-info">
     <div role="status"><strong id="attention-title"></strong><p id="attention-result"></p><p id="attention-note"></p></div>
     <div class="question-actions"><a id="attention-test">Test details</a><a id="attention-code" target="_blank" rel="noreferrer">Test source</a></div>
+  </div>
+  <div id="postures" hidden>
+    <div class="header-line"><h3>Changing pose</h3><span class="muted" id="pose-total"></span></div>
+    <p class="description" id="pose-help">Read across from the current pose to the requested one. A number is the first animation command. “Any” leaves the target open. Select a cell to inspect the interrupt check.</p>
+    <div class="legend"><span data-pose="wait"><i class="swatch" aria-hidden="true"></i>Wait for a new pose</span><span data-pose="done"><i class="swatch" aria-hidden="true"></i>Return now</span><span data-pose="move"><i class="swatch" aria-hidden="true"></i>Start animation</span></div>
+    <div id="pose-grid"></div>
+    <div id="pose-travel"></div>
+    <div id="pose-info">
+      <div role="status"><strong id="pose-title"></strong><p id="pose-detail"></p><p id="pose-interrupt"></p></div>
+      <div class="question-actions"><a id="pose-test">Test details</a><a id="pose-code" target="_blank" rel="noreferrer">Posture code</a></div>
+    </div>
   </div>
 </section>
 <section id="jobs" aria-labelledby="jobs-heading" hidden>
@@ -2834,6 +2866,105 @@ dialog #close {display:block}
     $("#attention-grid").append(...panels);
   }
   roomCalls();
+
+  function roomPostures() {
+    const key="game-room-timed-actions",test=run?.tests?.[key],values=test?.observations;
+    if(!fresh || test?.state!=="passed" || !values) return;
+    const actors=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const poses=["Walking","Standing","Other 2","Sitting","Pose 4","Pose 5","Other 6","Lying"];
+    const aims=["Any","Stand","Sit","Lie"];
+    const targets=[0,1,3,7];
+    const makeTable=(caption,headers)=>{
+      const table=el("table"),buttons=[];
+      table.className="visit-table";
+      table.createCaption().textContent=caption;
+      table.setAttribute("aria-describedby","pose-help");
+      const header=(row,text,scope)=>{
+        const h=el("th",text);
+        h.scope=scope;
+        row.append(h);
+      };
+      const head=table.createTHead().insertRow();
+      headers.forEach(name=>header(head,name,"col"));
+      const body=table.createTBody();
+      let previous;
+      const addRow=label=>{
+        const row=body.insertRow();
+        header(row,label,"row");
+        return (text,kind,title,detail,note)=>{
+          const id=buttons.length,b=el("button",text);
+          b.type="button";
+          b.title=title;
+          b.setAttribute("aria-label",title);
+          b.setAttribute("aria-pressed","false");
+          b.dataset.pose=kind;
+          b.tabIndex=id?-1:0;
+          const choose=()=>{
+            if(active) active.setAttribute("aria-pressed","false");
+            if(previous) previous.tabIndex=-1;
+            active=previous=b;
+            b.tabIndex=0;
+            b.setAttribute("aria-pressed","true");
+            $("#pose-title").textContent=title;
+            $("#pose-detail").textContent=detail;
+            $("#pose-interrupt").textContent=note;
+          };
+          b.addEventListener("click",choose);
+          b.addEventListener("focus",choose);
+          b.addEventListener("keydown",event=>visitCursor(event,buttons,id,headers.length-1));
+          buttons.push(b);
+          if(!id) previous=b;
+          row.insertCell().append(b);
+        };
+      };
+      return {table,addRow,buttons};
+    };
+    let active;
+    const panels=[];
+    for(const mood of [0,5]) {
+      const t=makeTable("Mood "+mood,["Current",...aims]);
+      for(const [pose,label] of poses.entries()) {
+        const interrupted=values["pose_"+pose+"_interrupt"];
+        if(interrupted!==(pose===2 || pose===6?0:255)) return;
+        const add=t.addRow(label);
+        for(const [j,target] of targets.entries()) {
+          const value=values["pose_"+pose+"_"+target+"_"+mood];
+          if(![0,1,144,145,146,147,150,151,152].includes(value)) return;
+          const action=value===0?"Wait":value===1?"Done":String(value);
+          const kind=value===0?"wait":value===1?"done":"move";
+          const title=[label+" → "+aims[j],"Mood "+mood,action].join(" · ");
+          const detail=value===0?"Wait one update and read the pose again.":
+            value===1?"Return without starting a new animation.":
+            "Request ASC "+value+" and wait for it to start and become ready.";
+          const note=interrupted?"With a pending interrupt, the companion handles it first.":
+            "The default case skips the interrupt check and reads the pose again.";
+          add(action,kind,title,detail,note);
+        }
+      }
+      panels.push(t);
+    }
+    const trail=makeTable("Walk to the destination · moving updates",["Then",...actors]);
+    for(const [goal,label] of [[3,"Sit"],[7,"Lie"]]) {
+      const add=trail.addRow(label);
+      for(const name of actors) {
+        const ticks=values[name.toLowerCase()+"_walk_to_"+goal];
+        if(!Number.isSafeInteger(ticks) || ticks<=0) return;
+        const title=name+" · Walk → "+label;
+        const detail=name+" reached the target after "+ticks+" moving updates.";
+        const note=goal===3?"ASC 144 started after arrival and ended sitting.":
+          "After arrival, ASC 144 sat the companion down and ASC 145 finished the move to lying down.";
+        add(String(ticks),"move",title,detail,note);
+      }
+    }
+    $("#pose-grid").append(...panels.map(t=>t.table));
+    $("#pose-travel").append(trail.table);
+    $("#pose-total").textContent=panels.reduce((n,t)=>n+t.buttons.length,0)+" choices · "+trail.buttons.length+" walks";
+    $("#pose-code").href=source+"src/gameplay/room_conversation_flow.cpp";
+    $("#pose-test").href="#"+testId(key);
+    $("#postures").hidden=false;
+    panels[0].buttons[2].click();
+  }
+  roomPostures();
 
   function visitCursor(event,buttons,id,width) {
     const j=id%width;

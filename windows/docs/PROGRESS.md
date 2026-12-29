@@ -3661,3 +3661,7 @@ For a pose without an explicit case, the room now compares the saved pose immedi
 ## Checking a posture record
 
 The timed room test emits 64 outcomes, eight interrupt masks and ten walk lengths. The verifier checks the first response separately from the actor reaching a destination. It rejects a missing pose, an altered command, a different interruption policy and a walk that reports a different number of moving updates. The entry and destination are fixed for this test.
+
+## Reading a posture change
+
+Under Calling a companion, choose the current pose and target in either mood table. The details distinguish immediate returns, waits and commands. The walk table shows the measured duration before the actor starts sitting or lying down. Its ten cells cover the five companions on a controlled route through the room.
