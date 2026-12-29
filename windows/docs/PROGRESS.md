@@ -3753,3 +3753,7 @@ The source map adds 13 calendar word paths and 129 card variants on separate row
 ## The nine prompted vocabulary menus
 
 All five companions enter their original category selector from a test caller with a new dictionary reservation. Each of the 45 entries checks its switch arm and returns through the caller. The test visits all 190 top-level choices and all three food and drink choices at each of the ten nested menus, including Back. The direct calls are separate from the ordinary lesson traces and do not establish that a normal invitation offers each mask.
+
+## Source checks for the nested word categories
+
+The installation supplies the real switch keys, question sites, menu sizes and label bytes. The verifier compares all 240 displayed menus, 210 returns and 45 switch totals in execution order. Accepting a choice must set its class and detail in the reserved slot. Each of the 55 Back paths must return the cancellation result without setting either field.

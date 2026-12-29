@@ -295,7 +295,52 @@ def outing_prompts(name, script, code):
     if intro["opcode"] != 0x48 or len(labels) != 19 or not all(len(s) > 1 for s in labels):
         raise ValueError(f"Incomplete free lesson menu for {name}")
     menus[0] = (intro["code_offset"], 19, hashlib.sha256(b"".join(labels)).hexdigest())
-    return menus
+    return roots[0][0]["code_offset"], menus
+
+
+# Rows of the first menu in switch order. A tuple is (class, detail),
+# None is Back. The first row of two menus asks about food or drinks.
+_SUBTYPE_RESULTS = {
+    15: ((4, 0), (1, 0), (2, 0), (8, 4), (8, 0), None),
+    48: ((32, 0), (16, 0), None),
+    384: ((128, 0), (256, 0), None),
+    5: ((1, 0), (4, 0), None),
+    0x3180: ("food", (8192, 0), (8192, 8), (4096, 8), None),
+    0x7382: ("food", (8192, 2), (8192, 8), (4096, 0), (16384, 0), (2, 0), (512, 0), None),
+    0x4002: ((16384, 0), (2, 0), None),
+    0x40040: ((64, 32), (64, 1024), None),
+    0x6000: ((8192, 2), (8192, 8), (16384, 0), None),
+}
+
+
+def subtype_expectations(actor, selector, menus):
+    """Program order, raw labels and results for a direct selector test.
+
+    The caller in this test supplies a reserved dictionary row and a mask.
+    These lines deliberately do not enter the ordinary program traces.
+    """
+    if tuple(menus) != (*_SUBTYPE_RESULTS, 0):
+        raise ValueError(f"Unknown lesson dispatch order for actor {actor}")
+    for arm, (key, rows) in enumerate(_SUBTYPE_RESULTS.items(), 1):
+        completed = back = 0
+        for first, target in enumerate(rows):
+            food = target == "food"
+            answers = _SUBTYPE_RESULTS[384] if food else (target,)
+            for second, value in enumerate(answers):
+                fields = f"{actor} {key} {first} {second}"
+                for menu in ((key, 384) if food else (key,)):
+                    pc, count, signature = menus[menu]
+                    if count != len(_SUBTYPE_RESULTS[menu]):
+                        raise ValueError(f"Unknown lesson subtype menu {menu} for actor {actor}")
+                    yield f"Subtype prompt {fields} {pc} {count} {signature}".encode()
+                if value is None:
+                    result = "-2 0 0"
+                    back += 1
+                else:
+                    result = f"163 {value[0]} {value[1]}"
+                yield f"Subtype return {fields} {result}".encode()
+                completed += 1
+        yield f"Lesson dispatch {actor} {selector} {arm} {key} {len(rows)} {completed} {back}".encode()
 
 
 def check_address_editor(script, code, pool, menu):
@@ -412,7 +457,7 @@ def check_outing_lessons(data, actor, code, output):
 
     name, script = original_script(data, actor)
     header = parse_header(script)
-    menus = outing_prompts(name, script, code)
+    _, menus = outing_prompts(name, script, code)
     fixed = fixed_prompts(actor, script, code)
     roster = next(spec[6] for spec in OUTING_ACTORS if spec[0] == name)
     rows = list(outing_rows(script, header, roster))
@@ -931,12 +976,19 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             partner_log = [s for s in result.stdout.splitlines()
                            if s.startswith((b"Partner path ", b"Partner replies "))]
             required_paths = []
+            required_subtypes = []
             for actor in range(5):
                 _, code = original_questions(data, actor)
                 name, script = original_script(data, actor)
                 required_paths.extend(partner_paths(actor, partner_prompts(name, script, code)))
+                selector, menus = outing_prompts(name, script, code)
+                required_subtypes.extend(subtype_expectations(actor, selector, menus))
                 for role in (37, 56, 57, 58, 59, 60, 66, 67, 68):
                     print(trace_masks(actor, code, [by_role[actor, role]], route=role))
+            subtype_log = [s for s in result.stdout.splitlines()
+                           if s.startswith((b"Subtype ", b"Lesson dispatch "))]
+            if subtype_log != required_subtypes:
+                raise ValueError("Lesson selector, labels, dictionary fields or return differ from the script")
             if partner_log != required_paths:
                 raise ValueError("Partner topic rank, question position or answer order differs from the script")
         if conditions:
