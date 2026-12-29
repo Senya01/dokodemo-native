@@ -1,7 +1,9 @@
 """Prepare original ATRAC3 banks for every entry in the BOOT music table."""
 from pathlib import Path
+from struct import unpack_from
 
-from audio_prepare import inspect_sgd
+from audio_prepare import inspect_sgd, music_timing, riff_chunks, u32
+from extract_bpar import BparArchive
 from iso_reader import require
 
 
@@ -36,16 +38,58 @@ TRACKS = {
 }
 
 
-def room_music(iso):
+def music_banks(iso):
     boot = iso.read_file("PSP_GAME/SYSDIR/BOOT.BIN")
     for index, name in enumerate(TRACKS):
         offset = int.from_bytes(boot.read(0x80 + 0xEA388 + index * 4, 4), "little")
         require(boot.read(0x80 + offset, len(name) + 1) == name.encode("ascii") + b"\0",
                 f"Unexpected music name at index {index}")
-    files = {}
     for name, digest in TRACKS.items():
         bank = iso.read_file(f"PSP_GAME/USRDIR/data/sound/bgm/{name}.sgd")
         wave, = inspect_sgd(bank.read(0, bank.size))["waves"]
         require(wave["name"] == name and wave["data_sha256"] == digest, f"Unexpected room music {name}")
-        files[Path(f"assets/audio/{name}.at3")] = bank.subregion(wave["data_offset"], wave["data_size"]), digest
-    return files
+        yield name, wave, bank.subregion(wave["data_offset"], wave["data_size"])
+
+
+def room_music(iso):
+    return {Path(f"assets/audio/{name}.at3"): (audio, TRACKS[name])
+            for name, _, audio in music_banks(iso)}
+
+
+def clip_fields(name, chunks):
+    fmt, fact = chunks.get("fmt ", b""), chunks.get("fact", b"")
+    require(len(fmt) >= 16 and len(fact) >= 8, f"Missing audio format or timing for {name}")
+    codec, channels, rate = unpack_from("<HHI", fmt)
+    frames = u32(fact, 0)
+    expected = 0xfffe if name == "SND0" else 0x270
+    require(codec == expected and channels == 2 and rate == 44100 and frames > 0,
+            f"Unexpected disc audio format for {name}")
+    return dict(id=name, path=f"assets/native/audio/pcm/{name}.wav", frames=frames,
+                channels=channels, sample_rate=rate, loop_start=-1, loop_end=-1)
+
+
+def disc_catalog(iso):
+    """Build the same catalog as audio_prepare without materializing any audio files."""
+    # The converter visits this directory in ISO record order, not BOOT playback order.
+    order = [Path(entry.path).stem for entry in sorted(iso.files, key=lambda e: e.record_offset)
+             if entry.path.startswith("PSP_GAME/USRDIR/data/sound/bgm/") and entry.path.endswith(".sgd")]
+    require(len(order) == len(TRACKS) and set(order) == TRACKS.keys(), "Incomplete music directory")
+    tracks = {}
+    for name, wave, stream in music_banks(iso):
+        chunks = riff_chunks(stream.read(0, stream.size))
+        clip = clip_fields(name, chunks)
+        require(wave["codec"] == 4 and wave["sample_rate"] == clip["sample_rate"]
+                and wave["channels"] == clip["channels"], f"SGXD stream format mismatch for {name}")
+        music_timing(wave, chunks, name)
+        clip.update(loop_start=wave["loop_start"], loop_end=wave["loop_end"])
+        tracks[name] = clip
+
+    # The second icon entry aliases the same PCM. Check the actual two sources.
+    opening = iso.read_file("PSP_GAME/SND0.AT3")
+    data = BparArchive(iso.read_file("PSP_GAME/USRDIR/data/DATA.BP"))
+    common = BparArchive(data.payload(data.by_name("DATA.BPM")))
+    saved = common.payload(common.by_name("ICON/SND0.AT3"))
+    require(saved.size == opening.size and saved.sha256() == opening.sha256(),
+            "Savedata icon sound differs from the opening")
+    icon = clip_fields("SND0", riff_chunks(opening.read(0, opening.size)))
+    return [tracks[name] for name in order] + [icon, dict(icon, id="savedata_SND0")]

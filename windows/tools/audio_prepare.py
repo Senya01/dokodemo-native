@@ -260,6 +260,21 @@ def pcm_info(path):
             "peak_absolute": peak}
 
 
+def music_timing(wav, chunks, stem):
+    # ATRAC3 fact[1] = encoder delay. FFmpeg's WAV demuxer does not
+    # expose this delay as initial_padding for these files.
+    fact = chunks.get("fact", b"")
+    delay = u32(fact, 4) if len(fact) >= 8 else 0
+    frames = wav["sample_count"]
+    if len(fact) < 8 or u32(fact, 0) != frames:
+        raise ValueError(f"RIFF fact/SGXD frame count mismatch: {stem}")
+    smpl = chunks.get("smpl", b"")
+    if wav["loop_start"] >= 0 and wav["loop_end"] >= 0:
+        if len(smpl) < 60 or u32(smpl, 28) != 1 or u32(smpl, 44) != wav["loop_start"] + delay or u32(smpl, 48) + 1 != wav["loop_end"] + delay:
+            raise ValueError(f"RIFF smpl/SGXD loop mismatch: {stem}")
+    return frames, delay
+
+
 def decode_assets(assets, ffmpeg, ffprobe, convert_video, decode_samples):
     clips, videos, samples = [], [], []
     for asset in assets:
@@ -306,17 +321,7 @@ def decode_assets(assets, ffmpeg, ffprobe, convert_video, decode_samples):
                 source.write_bytes(payload)
                 output = OUT / "pcm" / (stem + ".wav")
                 output.parent.mkdir(parents=True, exist_ok=True)
-                # ATRAC3 fact[1] = encoder delay. FFmpeg's WAV demuxer does not
-                # expose this delay as initial_padding for these files.
-                fact = riff_chunks(payload).get("fact", b"")
-                delay = u32(fact, 4) if len(fact) >= 8 else 0
-                frames = wav["sample_count"]
-                if len(fact) < 8 or u32(fact, 0) != frames:
-                    raise ValueError(f"RIFF fact/SGXD frame count mismatch: {stem}")
-                smpl = riff_chunks(payload).get("smpl", b"")
-                if wav["loop_start"] >= 0 and wav["loop_end"] >= 0:
-                    if len(smpl) < 60 or u32(smpl, 28) != 1 or u32(smpl, 44) != wav["loop_start"] + delay or u32(smpl, 48) + 1 != wav["loop_end"] + delay:
-                        raise ValueError(f"RIFF smpl/SGXD loop mismatch: {stem}")
+                frames, delay = music_timing(wav, riff_chunks(payload), stem)
                 command = [ffmpeg, "-nostdin", "-y", "-v", "error", "-i", source,
                     "-map", "0:a:0", "-af", f"atrim=start_sample={delay}:end_sample={delay + frames},asetpts=PTS-STARTPTS",
                     "-c:a", "pcm_s16le", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", output]

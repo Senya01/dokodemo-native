@@ -4097,3 +4097,7 @@ The two roof tiles show the answer count, the editor, the length of the zoom and
 ## Camera movement on the README map
 
 Two squares cover conversations on opposite ends of the roof. Each companion has a pair of squares for the two gift replies. The camera requirement now includes the five delivery tests and the independent roof conversations. These tests run without a window or an audio device. They do not measure display latency or physical audio output.
+
+## Music tables without a PCM export
+
+The Windows header needs the frame counts and loop bounds of 25 songs, plus the opening sound and its savedata alias. The packer now reads the RIFF and SGXD fields in disc directory order and checks both copies of the icon sound. The resulting 27 entries match the previous 3,240-byte catalog on Windows. The 25 ATRAC3 streams also match the installed package. This avoids writing 208,702,580 bytes of intermediate PCM. It does not test speaker playback.
