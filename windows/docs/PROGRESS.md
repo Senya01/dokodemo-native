@@ -3597,3 +3597,7 @@ The room test supplies 15 combinations of region and activity state for each com
 ## The second position check on the interactive map
 
 The tables show how the command changes when a companion crosses the edge of the conversation area during the call. Select a cell to compare each starting state with the position at the second check. Home and Roof have independent keyboard focus.
+
+## The call and movement request in the README
+
+Each row covers 15 combinations. A direct turn needs no balloon, a turn after a call ends inside the area, and a walk ends outside it at the time of the request. The map uses the recorded command in each case. The separate conversation approach tests cover the movement itself.

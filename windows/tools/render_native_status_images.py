@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "attention": "TWD", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -594,6 +594,24 @@ def map_svg(data: dict) -> str:
         svg.append(text(margin, bottom+10, "Same order as the activity tables. Purple marks a change from turning in place to walking "
                         "after a previous command.", 12, "#aec6db"))
         bottom += 19
+    if verification.get("run") and not progress["stale"]:
+        from native_verification import attention_contacts
+        contacts = attention_contacts(verification["run"]["tests"], current=False)
+        if contacts:
+            palette = {"T": ("#39b873", "Turn"), "W": ("#7abfff", "Walk over"), "D": ("#ce99ec", "Direct turn")}
+            actions = {}
+            for actor, routes in contacts.items():
+                actions[actor] = "".join(
+                    "W" if walk >> i & 1 else "T" if shown >> i & 1 else "D"
+                    for shown, walk, _ in routes.values() for i in range(15))
+            count = sum(map(len, actions.values()))
+            top = section(bottom+18, f"Calling a companion    {count} movement requests", palette.values())
+            # Fit one row per route, with the same 15 states in each.
+            spacing = (width-2*margin-5*(15*10+12))//4
+            bottom = dense_panels(svg, margin, top, width-2*margin, spacing, actions, palette, 10, "attention")
+            caption = "Rows show talks and lessons at home, then on the roof. Each cell checks the movement requested after a region check."
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
     if verification.get("motion_sounds") and not progress["stale"]:
         from native_verification import cue_cells, cue_key_counts, cue_roles
         tests = verification["run"]["tests"]
