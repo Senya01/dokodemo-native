@@ -2128,9 +2128,78 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements("room_input_gate", log.replace(field, ""))
 
+    def test_paired_draws_require_one_unmodified_local_and_no_external_entry(self):
+        import struct
+        from ksc_format import VERSION, validate
+        from test_room_script_index import draw_defaults
+
+        def example(n, fault=None):
+            code = bytearray()
+
+            def emit(*values):
+                code.extend(values)
+
+            def address(target):
+                code.extend(target.to_bytes(3, "little"))
+
+            def dispatch(first):
+                emit(0x13)
+                jumps = []
+                for i in range(n):
+                    value = n if not first and fault == "tag" and i == n-1 else i
+                    emit(value, 0, 0, 0x20)
+                    link = len(code)
+                    address(0)
+                    if first and n == 6:
+                        emit(0x91, 0 if fault == "label" else 1, 0, 0x8E, 65, 0, 0x51)
+                    else:
+                        emit(0x48, 65, 0)
+                    emit(0x10)
+                    jumps.append(len(code))
+                    address(0)
+                    code[link:link+3] = len(code).to_bytes(3, "little")
+                emit(0, 0, 0, 0)
+                for j in jumps:
+                    dest = 0 if first and fault == "join" else len(code)
+                    code[j:j+3] = dest.to_bytes(3, "little")
+
+            emit(0x30, 3, 0x91, 0, 0, 0x80, n+int(fault == "bound"), 0x8B, 17, 1, 0x89, 0x51,
+                 0x90, int(fault == "first"), 0)
+            dispatch(True)
+            emit(0x48, 65, 0)
+            if n == 6:
+                emit(0x80, 1, 0x44)
+            emit(0x80, 1, 0x84, 0x8B, 0x22, 2, 0x48, 65, 0, 0x88, 0, 0, 0, 0x88, 0, 0, 0,
+                 0x8B, 0x21 if fault != "builtin" else 0x11, 2, 0x80, 2, 0x84, 0x8B, 0x22, 2)
+            if n == 2:
+                emit(0x91, 0 if fault == "alias" else 2, 0, 0x94, 21, 0, 0xF0, 0x51)
+            emit(0x48, 65, 0)
+            if n == 6:
+                emit(0x80, 1, 0x44)
+            second = len(code)
+            emit(0x90, int(fault == "second"), 0)
+            dispatch(False)
+            emit(0x31)
+            if fault == "jump":
+                emit(0x10)
+                address(second)
+            header = struct.pack("<5I4H", 0x0043534B, VERSION, second if fault == "entry" else 0,
+                                 len(code), 1, 0, int(fault == "table"), 0, 0)
+            table = struct.pack("<I", 0x70000000+second) if fault == "table" else b""
+            data = header+code+b"\0"+table
+            _, rows, _ = validate(data)
+            return draw_defaults(data, rows)
+
+        for n in (2, 6):
+            self.assertEqual(example(n), "11")
+            for fault in ("tag", "join", "bound", "first", "second", "builtin", "jump", "entry", "table",
+                          "alias" if n == 2 else "label"):
+                with self.subTest(n=n, fault=fault):
+                    self.assertEqual(example(n, fault), "00")
+
     def test_only_exhaustive_immediate_draws_mark_a_default(self):
         import struct
-        from ksc_format import HEADER_SIZE
+        from ksc_format import HEADER_SIZE, VERSION
         from test_room_script_index import draw_defaults
         from native_verification import checked_draw_defaults
 
@@ -2153,6 +2222,7 @@ class JournalTests(unittest.TestCase):
             data.extend(bytes(4))
             if target is not None:
                 rows[0]["references"] = [dict(kind="code", target=rows[target]["code_offset"])]
+            struct.pack_into("<5I4H", data, 0, 0x0043534B, VERSION, 0, len(data)-HEADER_SIZE, 0, 0, 0, 0, 0)
             return draw_defaults(data, rows)
 
         self.assertEqual(example(), "1")

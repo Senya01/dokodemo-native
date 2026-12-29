@@ -208,39 +208,99 @@ def call_layout(rows, groups):
     return "".join(calls)
 
 
-def draw_defaults(data, rows):
-    """Mark defaults excluded by the immediately preceding bounded draw.
+def covers_draw(data, row, bound):
+    """The linked case list must end just after all integers in [0, bound)."""
+    if not bound or row["switch_arms"] != bound+1:
+        return False
+    at = row["offset"]+1
+    tags = set()
+    for _ in range(bound):
+        tags.add(struct.unpack_from("<I", data, at)[0])
+        at = HEADER_SIZE+int.from_bytes(data[at+4:at+7], "little")
+    return not struct.unpack_from("<I", data, at)[0] and tags == set(range(0x20000000, 0x20000000+bound))
 
-    Match push N, builtin 17 with one argument, load its result, switch.
-    Reject a jump into the middle or a case list that misses any in-range
-    integer. The mark describes this sequence only. It adds no coverage.
+
+def stored_draw_pair(data, rows, pos, incoming):
+    """Recognize the two straight-line question shapes with a shared local.
+
+    The first dispatch either sets a different local or displays a message.
+    All named arms jump to the same question. The answer can change the
+    result register, but the next dispatch reads the original local again.
+    Reject a different write, call, join or alternate entry into this span.
     """
-    import struct
+    if pos < 6 or rows[pos-1]["opcode"] != 0x90:
+        return None
 
-    destinations = {ref["target"] for row in rows for ref in row["references"] if ref["kind"] == "code"}
-    flags = []
+    def raw(i):
+        return data[rows[i]["offset"]:rows[i]["end"]]
+
+    def ops(i, j):
+        return tuple(r["opcode"] for r in rows[i:j])
+
+    if ops(pos-6, pos) != (0x91, 0x80, 0x8B, 0x89, 0x51, 0x90) or raw(pos-4) != b"\x8b\x11\x01":
+        return None
+    local = raw(pos-6)[1:]
+    bound = raw(pos-5)[1]
+    if bound not in (2, 6) or raw(pos-1)[1:] != local or not covers_draw(data, rows[pos], bound):
+        return None
+
+    # A linked tag follows each jump. Validate both the physical layout and
+    # every link before trusting any incoming edge at an internal boundary.
+    arm = (0x91, 0x8E, 0x51, 0x10, -1) if bound == 6 else (0x48, 0x10, -1)
+    join = pos+1+bound*len(arm)
+    panel = (0x80, 0x84, 0x8B, 0x48, 0x88, 0x88, 0x8B, 0x80, 0x84, 0x8B)
+    bridge = ((0x48, 0x80, 0x44) + panel + (0x48, 0x80, 0x44) if bound == 6 else
+              (0x48,) + panel + (0x91, 0x94, 0xF0, 0x51, 0x48))
+    second = join+len(bridge)+1
+    if (second >= len(rows) or ops(join, second+1) != bridge + (0x90, 0x13)
+            or raw(second-1)[1:] != local or not covers_draw(data, rows[second], bound)):
+        return None
+    builtins = [raw(i) for i in range(join, second) if rows[i]["opcode"] == 0x8B]
+    if builtins != [b"\x8b\x22\x02", b"\x8b\x21\x02", b"\x8b\x22\x02"]:
+        return None
+    expected = {join: bound}
+    for i in range(pos+1, join, len(arm)):
+        tag = i+len(arm)-1
+        if (ops(i, tag+1) != arm or raw(i-1)[-3:] != rows[tag]["code_offset"].to_bytes(3, "little")
+                or raw(tag-1)[1:] != rows[join]["code_offset"].to_bytes(3, "little")):
+            return None
+        expected[tag] = 1
+    for i in range(pos-5, second+1):
+        if (incoming[rows[i]["code_offset"]] != expected.get(i, 0)
+                or (rows[i]["opcode"] == 0x91 and raw(i)[1:] == local)):
+            return None
+    return second
+
+
+def draw_defaults(data, rows):
+    """Exclude defaults by a bounded draw without adding executed arms."""
+    from collections import Counter
+    from ksc_format import parse_header, references
+
+    incoming = Counter(ref["target"] for ref in references(data, rows) if ref["kind"].startswith("code"))
+    incoming[parse_header(data).entrypoint] += 1
+    excluded = set()
+    switches = []
     for pos, row in enumerate(rows):
         if row["opcode"] != 0x13:
             continue
-        flags.append("0")
+        switches.append(pos)
         if pos < 3 or row["switch_arms"] < 2:
+            continue
+        if rows[pos-1]["opcode"] == 0x90:
+            second = stored_draw_pair(data, rows, pos, incoming)
+            if second is not None:
+                excluded.update((pos, second))
             continue
         bound, draw, result = rows[pos-3:pos]
         if (bound["opcode"] not in (0x80, 0x81) or draw["opcode"] != 0x8B or result["opcode"] != 0x89
-                or any(step["code_offset"] in destinations for step in (draw, result, row))
+                or any(step["code_offset"] in incoming for step in (draw, result, row))
                 or data[draw["offset"]:result["offset"]] != bytes((0x8B, 0x11, 1))):
             continue
         n = int.from_bytes(data[bound["offset"]+1:draw["offset"]], "little")
-        if n != row["switch_arms"]-1:
-            continue
-        at = row["offset"]+1
-        tags = set()
-        for _ in range(n):
-            tags.add(struct.unpack_from("<I", data, at)[0])
-            at = HEADER_SIZE+int.from_bytes(data[at+4:at+7], "little")
-        if not struct.unpack_from("<I", data, at)[0] and tags == set(range(0x20000000, 0x20000000+n)):
-            flags[-1] = "1"
-    return "".join(flags)
+        if covers_draw(data, row, n):
+            excluded.add(pos)
+    return "".join("1" if pos in excluded else "0" for pos in switches)
 
 
 def check_program(game, executable, key, number, data, header, rows):

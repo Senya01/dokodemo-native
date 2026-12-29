@@ -3893,3 +3893,7 @@ Cards has a sixth group when the run also contains local transfer results. The t
 ## Follow both halves of a stored choice
 
 Usagi reuses one local choice in two conversations. The language question checks all six country names and the corresponding replies. The other question pairs both traits with both responses at each of five earlier draws. All 32 visits check both switches, the text, one player answer and a return. Supplying the upper bound 52 times must leave the request pending. No default was selected.
+
+## Distinguish a stored draw from an unseen choice
+
+The source index now checks the assignment, case links, writes, jump targets, question and second read before excluding either default of a pair. It rejects another way into that sequence, including an entry from a table. Only four of 1,618 switch records changed. Ordinary conversations have 2,449 observed arms and 208 defaults excluded by the draw bounds across 2,657 arms. The excluded arms have no execution credit.
