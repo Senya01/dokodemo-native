@@ -370,6 +370,55 @@ void GenderReplies(const std::filesystem::path& media,const recovered::PackageVi
     }
 }
 
+void GuestSwitch(const RoomScriptVisits& trace,unsigned pc,unsigned arm) {
+    unsigned hits=0;
+    for(const auto& item:trace.program) if(item.site==pc) {
+        Check(item.opcode==0x13 && item.arm==arm,"Guest switch chose the wrong arm");
+        ++hits;
+    }
+    Check(hits==1,"Missing or repeated guest switch");
+}
+
+void GuestDescriptions(const std::filesystem::path& media,const recovered::PackageView& font,
+                       const RoomActivityEvent& start,ObservedProgram& seen,unsigned actor) {
+    if(actor) return;
+    // The guest filter and the three descriptor filters are separate
+    // calls to 128C. The second question selects the closing reaction.
+    constexpr unsigned calls[]{0x78350,0x78397,0x783dc};
+    constexpr unsigned messages[]{0x78357,0x7839e,0x783e3};
+    constexpr unsigned words[]{64,152,91};
+    for(int gender:{1,2}) for(unsigned draw=0;draw<3;++draw) {
+        PlayCardReplies(media,font,start,seen,actor,{gender,1,1,1},43,0x7827a,4,
+            "description",3*(gender-1)+draw,
+            [&](const CardReply& reply,const PartnerAnswers& answers,const RoomScriptVisits& trace) {
+                Check(answers.path.size()==2 && answers.path[0].resume==0x78313 &&
+                      answers.path[1].resume==0x78437 && answers.path[0].count==2 && answers.path[1].count==2 &&
+                      reply.Has(0x782d9) && reply.Has(0x78319) && reply.Has(0x78420),
+                      "Missing guest description question");
+                GuestSwitch(trace,0x78338,draw+1);
+                const auto called=[&](unsigned pc) {
+                    unsigned count=0;
+                    for(const auto& item:trace.program) if(item.site==pc) {
+                        Check(item.opcode==0x20 && item.outcome==RoomScriptVisits::Outcome::target_frame,
+                              "Guest descriptor lookup was not entered");
+                        ++count;
+                    }
+                    return count;
+                };
+                Check(called(0x782b3)==unsigned(gender==2) && called(0x782cc)==unsigned(gender==1),
+                      "Guest description ignored the card");
+                for(unsigned n=0;n<3;++n)
+                    Check(called(calls[n])==unsigned(n==draw) && reply.Has(messages[n])==(n==draw),
+                          "Mismatched guest description");
+                const unsigned spelling=reply.Spelling(messages[draw]);
+                const bool knew=answers.path.back().pick==0;
+                Check(spelling==words[draw] && reply.Has(0x78449)==knew && reply.Has(0x78460)!=knew,
+                      "Wrong word or closing line in guest description");
+                return spelling;
+            },{0x78337,3,draw});
+    }
+}
+
 // Branch from the real phone prompt before the separate refusal run.
 // The keypad owner returns an empty string on cancellation. No number
 // may be substituted from either profile.
@@ -613,6 +662,7 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
     BirthdayReplies(media,font,start,seen,actor);
     ScoreReplies(media,font,start,seen,actor);
     GenderReplies(media,font,start,seen,actor);
+    GuestDescriptions(media,font,start,seen,actor);
     roster_sweep::WriteCommands(seen,actor,roster_sweep::Profile::partner);
     roster_sweep::WriteCommands(requests,peer->actor,roster_sweep::Profile::deferred_sender);
     roster_sweep::WriteCommands(replies,host->actor,roster_sweep::Profile::deferred_recipient);

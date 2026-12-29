@@ -3725,3 +3725,7 @@ After two local card owners return from the exchange, Inu computes 20 plus the r
 ## The guest profile in conversation
 
 The same recipient accepts two guest profiles in independent local exchanges. Two Robo topics test the relative gender bit on both answers, Inu tests the low bit, and Kaeru uses five different messages containing the guest label. The check looks inside the actual label span including the form next to another substitution. All 20 replies must return and release the pending contact.
+
+## What Toro knows about a guest
+
+The guest profile determines the first dictionary filter. A separate three-way draw selects a body part, a wearable or an activity. The test checks the actual calls to 128C, the printed spelling and the response to the second question. Two exchanged profiles, three draws and four answer paths give 24 returns. The test controls the requested draw after the first question, leaving all other draws with the partner fixture.
