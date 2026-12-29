@@ -28,7 +28,10 @@ void Turn(RoomNotebookDiary& diary,unsigned key,unsigned expected) {
 void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned actor,
            RoomMemoriesRenderer& renderer,const dokodemo::recovered::PackageView& font) {
     constexpr unsigned left=0x80,right=0x20;
-    auto profile=clean;
+    // Profiles, including their archive banks, are 68,432 bytes apiece.
+    // Reuse two independent buffers throughout the five diary cases.
+    const auto working=std::make_unique<RetailSaveProfile>(clean);
+    auto& profile=*working;
     const auto owner=profile.ReadProfile();
     dokodemo::recovered::RngNativeOwner rng;
     rng.ApplyInitializerTimeT32(54,1,"Diary page regression");
@@ -66,18 +69,18 @@ void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned act
     Turn(diary,right,2);
     Close(diary);
     Require(profile.StoreDiary(diary),"Could not save page visibility");
-    auto restricted=profile;
-    diary.Restore(restricted);
+    const auto comparison=std::make_unique<RetailSaveProfile>(profile);
+    diary.Restore(*comparison);
     diary.Open(0,2026,11,20,8,true);
     diary.Step(0);
-    Require(diary.page_has_content() && restricted.StoreDiary(diary),"The departed diary stayed blank");
+    Require(diary.page_has_content() && comparison->StoreDiary(diary),"The departed diary stayed blank");
     Close(diary);
     diary.Restore(profile);
     diary.Open(0,2026,11,20,19);
     diary.Step(0);
     Require(diary.page_has_content() && diary.current()==2 && diary.page().photo==9 &&
             renderer.DrawDiary(diary,font,visible,0) && visible!=hidden &&
-            profile.StoreDiary(diary) && profile.bytes()==restricted.bytes(),
+            profile.StoreDiary(diary) && profile.bytes()==comparison->bytes(),
             "The evening and post-departure reveals differ");
     Close(diary);
     diary.Restore(profile);
@@ -91,33 +94,34 @@ void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned act
     // Empty rows do not terminate a bank copy. The first empty row is selectable
     // and later revealed rows retain their physical positions and unused bytes.
     profile.StampForSave({0,0,0,19,20,11,2026});
-    auto data=profile.bytes();
+    const auto& bytes=profile.bytes();
+    std::vector<std::uint8_t> data(bytes.begin(),bytes.end());
     constexpr unsigned base=0x114, size=0xdc;
     std::copy_n(data.data()+base+2*size,size,data.data()+base+3*size);
     std::copy_n(clean.bytes().data()+base+2*size,size,data.data()+base+2*size);
     data[base+size+2]=0x57;
     data[base+3*size+83]=0x7d;
-    auto with_gap=clean;
-    Require(with_gap.RestoreFromUtility(data.data(),data.size()),"Cannot load a sparse diary");
-    diary.Restore(with_gap);
+    *comparison=clean;
+    Require(comparison->RestoreFromUtility(data.data(),data.size()),"Cannot load a sparse diary");
+    diary.Restore(*comparison);
     diary.Open(0,2026,11,21,19);
     diary.Step(0);
     Require(diary.current()==2 && diary.page_count()==4 && diary.row_index()==2 && !diary.page_has_content(),
             "Empty page hid a later entry");
     Turn(diary,right,3);
     Require(diary.row_index()==3 && diary.page().photo==9 && diary.page().text=="third" &&
-            with_gap.StoreDiary(diary) &&
-            std::equal(data.begin()+base,data.end(),with_gap.bytes().begin()+base),
+            comparison->StoreDiary(diary) &&
+            std::equal(data.begin()+base,data.end(),comparison->bytes().begin()+base),
             "Restoring pages changed padding, owner or archive bytes");
     Close(diary);
 
-    auto full=clean;
-    diary.Restore(full);
+    profile=clean;
+    diary.Restore(profile);
     for(unsigned day=1;day<=28;++day)
         Require(diary.RecordToday(day,"row",2026,12,day),"Diary filled before row 28");
-    Require(!diary.RecordToday(29,"overflow",2026,12,29) && full.StoreDiary(diary),
+    Require(!diary.RecordToday(29,"overflow",2026,12,29) && profile.StoreDiary(diary),
             "Full diary accepted an extra row");
-    diary.Restore(full);
+    diary.Restore(profile);
     diary.Open(0,2026,12,29,0);
     diary.Step(0);
     Require(diary.page_count()==28 && diary.current()==27 && diary.page_has_content(),
@@ -132,7 +136,7 @@ void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned act
     for(unsigned duration=1;duration<=37;++duration) {
         DirectionRepeats room;
         for(unsigned n=0;n<duration;++n) room.Tick(left);
-        diary.Restore(full);
+        diary.Restore(profile);
         diary.Open(left,2026,12,29,0,false,room.samples());
         for(unsigned n=0;n<10;++n) diary.Step(left,n==9);
         Require(diary.ready() && diary.selection()==27,"Left leaked through the diary cover");
@@ -155,7 +159,7 @@ void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned act
     }
     std::cout<<"First move diary "<<actor<<' '<<first_turn<<'\n';
     std::cout<<"Input diary actor "<<actor<<" holds 37 turns 74\n";
-    diary.Restore(full);
+    diary.Restore(profile);
     diary.Open(0,2026,12,29,0);
     diary.Step(0);
     // A held arrow becomes eligible on tick 11, then once every two ticks.
@@ -181,15 +185,15 @@ void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned act
         auto at=malformed.begin()+base+3*size;
         if(field==8) std::fill_n(at+8,200,std::uint8_t{'x'});
         else at[field]=0xfe;
-        auto bad=clean;
-        Require(bad.RestoreFromUtility(malformed.data(),malformed.size()),"Cannot set up malformed diary");
+        *comparison=clean;
+        Require(comparison->RestoreFromUtility(malformed.data(),malformed.size()),"Cannot set up malformed diary");
         bool rejected=false;
-        try { diary.Restore(bad); } catch(const std::invalid_argument&) { rejected=true; }
+        try { diary.Restore(*comparison); } catch(const std::invalid_argument&) { rejected=true; }
         Require(rejected && diary.entry_date()==std::array<unsigned,3>{2026,12,1} &&
                 diary.entry_text()=="row","Invalid diary partially replaced an existing bank");
     }
-    Require(full.StoreDiary(diary) && std::equal(full.bytes().begin()+base+28*size,
-            full.bytes().end(),clean.bytes().begin()+base+28*size),"Diary overran the current rows");
+    Require(profile.StoreDiary(diary) && std::equal(profile.bytes().begin()+base+28*size,
+            profile.bytes().end(),clean.bytes().begin()+base+28*size),"Diary overran the current rows");
 }
 
 int Test(const std::filesystem::path& game) {

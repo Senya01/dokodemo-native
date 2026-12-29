@@ -3451,3 +3451,7 @@ The journal pairs 32 screen setups with 37 incoming hold lengths. It checks whic
 ## Windows meeting test profiles
 
 The local exchange test keeps the initial slot and the independent reads after a match, gift or card exchange in owned buffers. Each slot stays alive until its last check, including the cold return from the saved copy. Both Windows peers use isolated installations and loopback. A physical network or a second PC is outside this test.
+
+## Diary pages in two independent buffers
+
+The diary page test uses two independent profile buffers. It still compares the normal and early reveal, checks a sparse archive, fills all 28 pages and rejects four malformed rows without replacing the open bank. The saved byte snapshots live outside the thread stack. The Release check keeps the same stack reserve.
