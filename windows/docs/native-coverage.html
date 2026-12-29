@@ -1463,7 +1463,7 @@ dialog #close {display:block}
 
 <section id="letters" aria-labelledby="letter-heading" hidden>
   <div class="header-line"><h2 id="letter-heading">Day-four letters</h2><span id="letter-total" class="muted"></span></div>
-  <p class="description" id="letter-help">The row names the reader. Each column names a previous companion who left a letter. Select either reply to follow the visit through a save and restart.</p>
+  <p class="description" id="letter-help">The row names the reader. Each column names a previous companion who left a letter. Select either reply to follow the visit through a save and restart.<span id="letter-trips" hidden> The five replies marked + also include an outing and a return home.</span></p>
   <div id="letter-body">
     <table class="visit-table" id="letter-cold" aria-describedby="letter-help">
       <caption>Load on day four</caption>
@@ -4293,7 +4293,7 @@ dialog #close {display:block}
   function dayFourLetters() {
     if(!fresh) return;
     const actors=["Toro","Robo","Usagi","Inu","Kaeru"];
-    const visits=actors.map(actor=>{
+    const visits=actors.map((actor,reader)=>{
       const key="game-"+actor.toLowerCase()+"-room-letters";
       const test=run?.tests?.[key], obs=test?.observations;
       if(test?.state!=="passed" || obs?.route_profile!==61 || obs.letter_paths!==0xfffff ||
@@ -4303,25 +4303,36 @@ dialog #close {display:block}
          extra<0 || extra>hits) return;
       const camera=obs.letter_camera_paths===0xfffff &&
         obs.letter_camera_changes===40 && obs.letter_camera_writes===0;
-      return {actor,key,hits,extra,camera};
+      const trip=camera && obs.letter_trip_sender===(reader+1)%5 &&
+        obs.letter_trip_scene===[12,19,3,16,11][reader] &&
+        [obs.letter_trip_away,obs.letter_trip_home].every(n=>Number.isInteger(n) && n>=1 && n<=1294)
+          ? {sender:obs.letter_trip_sender, scene:obs.letter_trip_scene,
+             away:obs.letter_trip_away, home:obs.letter_trip_home} : null;
+      return {actor,key,hits,extra,camera,trip};
     });
     if(!visits.every(Boolean)) return;
     const cameraReady=visits.every(v=>v.camera);
+    const tripsReady=visits.every(v=>v.trip);
+    $("#letter-trips").hidden=!tripsReady;
     $("#letters").hidden=$("#letters-link").hidden=false;
     $("#letter-total").textContent="25 sender and reader pairs · 100 visits";
     $("#letter-code").href=source+"tools/room_final_day_test.inc";
     visitPairs([$("#letter-cold"),$("#letter-live")],visits,["First","Second"],
-      ({actor},live,answer,i)=>({
-        text:String(answer+1), kind:answer?"second":"first",
-        label:actors[i]+" → "+actor+" · "+(live?"Midnight":"Load")+" · Reply "+(answer+1)
-      }),
-      ({actor,key,hits,extra},item,live,answer,i)=>{
+      ({actor,trip},live,answer,i)=>{
+        const outing=tripsReady && !live && !answer && trip.sender===i;
+        return {text:outing?"1+":String(answer+1), kind:answer?"second":"first", outing,
+          label:actors[i]+" → "+actor+" · "+(live?"Midnight":"Load")+" · Reply "+(answer+1)+
+            (outing?" · Outing":"")};
+      },
+      ({actor,key,hits,extra,trip},item,live,answer,i)=>{
         $("#letter-title").textContent=item.label;
         $("#letter-test").href="#"+testId(key);
         $("#letter-result").textContent=actor+" received a letter from "+actors[i]+
           (live?" at the start of day four.":" after loading day four.")+
           " The room resumed. A manual save preserved the diary entry, and the letter did not replay after loading."+
-          (cameraReady?" R switched to follow view. Holding R through the menu kept that view. A new press restored the wide view without writing a save.":"");
+          (cameraReady?" R switched to follow view. Holding R through the menu kept that view. A new press restored the wide view without writing a save.":"")+
+          (item.outing?" The first outing reached scene "+trip.scene+". Activity "+trip.away+
+            " started there and activity "+trip.home+" started at home. Both camera views worked in each place.":"");
         $("#letter-note").textContent="All 20 visits for "+actor+" reached "+hits+
           " script commands. "+extra+" were new to the combined coverage.";
       });

@@ -4033,3 +4033,7 @@ The README separates ordinary topics from the larger command inventory. Both vie
 ## The first outing after a letter
 
 For each reader, one cold visit uses the next sender in roster order and the first reply. After restarting, take the first available destination through the room menu. Switch between tracking and wide views, return home with tracking on, then verify both views again. The record binds the two activity numbers and destination to this particular reply. Both copies of the save remain unchanged.
+
+## Outings in the day-four letter grid
+
+A plus sign on the first reply marks a visit that continued outside the room. Open the tile for its scene number and the first activity in each place. The other 95 replies retain their original scope. Older reports without the five results omit the markers.
