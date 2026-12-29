@@ -3885,3 +3885,7 @@ The reader checks the original phone permissions and postscript separately from 
 ## What the other card carried
 
 The last group in Cards shows sending, declining and cancelling a story. All three tiles link directly to the peer test. If its numbers are missing, the 50 interview tiles remain useful on their own.
+
+## The local exchange on the README map
+
+Cards has a sixth group when the run also contains local transfer results. The three squares follow a confirmed sender, a recipient who keeps their own draft private and an isolated sender who cancels. The map still distinguishes each scripted interview from this test of the actual transport on one computer.
