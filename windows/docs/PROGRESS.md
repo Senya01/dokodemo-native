@@ -3641,3 +3641,7 @@ The run reader checks 140 replies in order. It ties each answer to its participa
 ## What the companion calls the giver
 
 The interactive Gift exchanges section shows who an incoming gift was attributed to, how the companion addressed them and whether a previous visit count changed. Each seat has a table of five companions and seven notebook states. Choose a plus or minus to inspect one of the two answers. Use the arrow keys to move in the direction shown, even when the answers stack on a narrow screen. Missing or stale evidence hides the tables.
+
+## Both seats in the README
+
+Each companion has two rows of seven pairs in Gift replies. Each pair covers both reactions to a gift, and its color shows how the companion identified the giver. The rows use the same seven notebook histories as the interactive map. The tests use two local participants. The figure leaves the separate two-machine acceptance check open.

@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "souvenir": "SRD", "attention": "TWD", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -861,7 +861,7 @@ def map_svg(data: dict) -> str:
                        "The last eight tiles track new answers.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
-        from native_verification import gift_capacity, gift_exchanges, opening_presents
+        from native_verification import gift_capacity, gift_exchanges, gift_replies, opening_presents
         actors = gift_capacity(card_tests, current=False)
         grid = {}
         for actor in actors:
@@ -887,6 +887,23 @@ def map_svg(data: dict) -> str:
             top = section(bottom+18, f"Gift exchanges    {receipts} receipts", colors.values())
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, colors, 32, "wheel")
             caption = "Each pair checks both seats on the same PC, from the first announcement through the item reaching the bag."
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+        replies = gift_replies(card_tests, current=False)
+        if len(replies) == 5:
+            colors = {"P": ("#39b873", "Player name"), "C": ("#7abfff", "Card name"),
+                      "A": ("#ce99ec", "Local alias"), "R": ("#efbe60", "Changed name")}
+            grid = {}
+            for actor, pair in replies.items():
+                grid[actor] = "".join(
+                    "A" if field == 13 else "C" if field == 1 else "R" if row else "P"
+                    for seat in pair for row, field, _, mask, _ in seat.values()
+                    for bit in (1, 2) if mask & bit)
+            trials = sum(map(len, grid.values()))
+            top = section(bottom+18, f"Gift replies    {trials} outcomes", colors.values())
+            # Two rows of 14 cells per companion, one row per seat.
+            bottom = dense_panels(svg, margin, top, width-2*margin, 2*gap, grid, colors, 11, "replies")
+            caption = "Each row covers one seat. The seven pairs show both answers for each notebook state and how the companion named the giver."
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         presents = opening_presents(card_tests, current=False)
