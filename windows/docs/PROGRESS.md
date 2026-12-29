@@ -3473,3 +3473,7 @@ The Windows game tracks the extended and keypad variants separately. Releasing a
 The keyboard now covers all twelve game buttons. L supplies the left shoulder and F2 supplies Select. The controls table in the Windows README pairs each key with its controller equivalent. The test scans all 256 virtual keys and checks the raw button word and delivered bits for every combination, including holding keys and releasing one key at a time. Individual screens decide how to use these buttons.
 
 The controller report now checks 54 additional keyboard measurements. Each virtual key must reach the same raw and game bits as its controller counterpart. The loader can still read older reports with the controller block alone. A current run requires both blocks.
+
+## Keyboard combinations on the interactive map
+
+The Windows controller input panel shows the key for each of the twelve buttons. Pick a square to see the keys for that combination or select buttons to build one. Toggling any of the four ignored XInput bits changes the Windows controller value without changing the displayed keys, raw value or delivered game bits. The key combinations come from software tests. Actual keyboards can limit simultaneous presses.

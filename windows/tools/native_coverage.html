@@ -328,7 +328,7 @@ dialog #close {display:block}
 #pad-grid h3 {margin-bottom:8px}
 #pad-grid .questions-field {--shade:var(--green);grid-template-columns:repeat(16,minmax(0,1fr));grid-auto-rows:10px}
 #pad-grid .questions-field span:hover {outline:1px solid white;z-index:2}
-#pad-grid #pad-chords {grid-template-columns:repeat(64,minmax(0,1fr));grid-auto-rows:clamp(4px,.78cqw,7px)}
+#pad-grid #pad-chords {grid-template-columns:repeat(64,minmax(0,1fr));grid-auto-rows:clamp(4px,.9cqw,8px)}
 #pad-chords span.pad-alt {--shade:#279b62}
 #pad-chords span:nth-child(8n) {margin-inline-end:2px}
 #pad-chords span.pad-break {margin-block-end:2px}
@@ -338,6 +338,11 @@ dialog #close {display:block}
 #pad-grid button[aria-pressed=true] {background:var(--green);color:var(--bg);font-weight:600}
 #pad-grid button:hover {box-shadow:inset 0 0 0 1px var(--ink)}
 #pad-ignored button {font-family:var(--mono)}
+#pad-buttons kbd {display:block;width:fit-content;margin:3px auto 0;border-radius:4px;padding:1px 5px;
+  background:var(--bg);color:var(--ink);font:600 11px/1.35 var(--mono);border:1px solid #61768c}
+#pad-grid #pad-keyboard {margin-top:0;font:13px/1.5 var(--mono);overflow-wrap:anywhere}
+#pad-grid #pad-keyboard b {color:#b4d7f0}
+#pad-buttons button[aria-pressed=true] kbd {background:#123527;color:#dcffec;border-color:transparent}
 #pad-grid .pad-axes {display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #pad-grid .pad-axes .questions-field {--shade:#84bdc8}
 #pad-grid .pad-axes p {margin:8px 0 0;color:var(--muted);font:12px/1.5 var(--mono)}
@@ -603,7 +608,7 @@ dialog #close {display:block}
 </section>
 <section id="controller" aria-labelledby="pad-heading" hidden>
   <div class="header-line"><h2 id="pad-heading">Windows controller input</h2><span id="pad-total" class="muted"></span></div>
-  <p class="description" id="pad-help">Every green square is a tested combination of game buttons. Pick a square, use the arrows or toggle individual buttons to follow a Windows value into the game. The two stick grids show the tested range for each output byte.</p>
+  <p class="description" id="pad-help">Each square is a game button combination checked with both the Windows keyboard mapping and XInput. Choose a square or toggle buttons to see the keys and values sent to the game. The stick grids show the input range for each output byte.</p>
   <div id="pad-grid">
     <div class="questions-group">
       <h3>Game button combinations <span class="count" id="pad-count"></span></h3>
@@ -611,12 +616,13 @@ dialog #close {display:block}
       <p>Left to right, then down · 64 per row · 0x000 to 0xFFF</p>
     </div>
     <div class="questions-group">
-      <h3>Mapped buttons <span class="count" id="pad-bits-count"></span></h3>
+      <h3>Buttons and keys <span class="count" id="pad-bits-count"></span></h3>
       <div id="pad-buttons" class="pad-bits" role="group" aria-label="Game buttons"></div>
+      <p id="pad-keyboard" aria-live="polite" aria-atomic="true">Keyboard · <b></b></p>
       <p id="pad-aliases"></p>
       <div id="pad-ignored" class="pad-bits" role="group" aria-label="Ignored Windows bits"></div>
       <div id="pad-words" aria-live="polite" aria-atomic="true">
-        <div>Windows<b id="pad-host"></b></div><div>Raw<b id="pad-raw"></b></div><div>Game<b id="pad-game"></b></div>
+        <div>XInput<b id="pad-host"></b></div><div>Raw<b id="pad-raw"></b></div><div>Game<b id="pad-game"></b></div>
       </div>
       <div class="pad-axes">
         <div><h3>Stick X <span class="count" id="pad-x-count"></span></h3>
@@ -1306,12 +1312,13 @@ dialog #close {display:block}
     $("#pad-code").href=source+"tools/presentation_input_tests.cpp";
     $("#pad-total").textContent=fmt(m.windows_masks)+" Windows values · "+fmt(m.chords)+" game combinations";
     $("#pad-count").textContent=fmt(m.chords)+" checked";
-    $("#pad-aliases").textContent="Ignored bits · "+m.aliases+" Windows values per combination";
+    $("#pad-aliases").textContent="Ignored bits · "+m.aliases+" XInput values per combination";
     $("#pad-reconnect").textContent="Held until release · "+fmt(m.reset_held)+" after reset · "+
       fmt(m.missing_held)+" after a missing sample";
     $("#pad-range").textContent="Both checks rearmed all "+fmt(m.reset_rearmed)+" combinations after neutral input. "+
       "The stick test covered every value on each axis in "+fmt(m.axis_pairs)+" pairs. "+
-      "These are software checks. Hardware has a separate requirement.";
+      "The keyboard check covered "+fmt(m.virtual_keys)+" virtual keys, "+m.key_orders+" release orders and "+
+      m.key_taps+" short taps. These are software checks. Hardware has a separate requirement.";
 
     function grid(selector,size,describe,changed) {
       const field=$(selector), cells=[];
@@ -1346,7 +1353,9 @@ dialog #close {display:block}
       return choose;
     }
 
-    const bits=data.buttons.map((name,i)=>({name,host:m["host_"+i],raw:m["raw_"+i],game:m["delivered_"+i]}));
+    const bits=data.buttons.map((name,i)=>({
+      name,key:data.keys[i],vk:m["key_"+i],host:m["host_"+i],raw:m["raw_"+i],game:m["delivered_"+i]
+    }));
     const ignored=Array.from({length:16},(_,i)=>1<<i).filter(h=>!bits.some(b=>b.host===h));
     const describe=i=>hex(i,3)+" · "+(bits.filter(b=>i&b.game).map(b=>b.name).join(" + ")||"All released");
     let game=0,extra=0;
@@ -1369,13 +1378,16 @@ dialog #close {display:block}
       }
       extras.forEach((node,j)=>node.setAttribute("aria-pressed",!!(extra&ignored[j])));
       $("#pad-bits-count").textContent=down+" of "+bits.length+" down";
+      $("#pad-keyboard b").textContent=bits.filter(b=>game&b.game).map(b=>b.key).join(" + ")||"All released";
       $("#pad-host").textContent=hex(host);
       $("#pad-raw").textContent=hex(raw);
       $("#pad-game").textContent=hex(game,3);
     });
     for(const b of bits) {
-      const title=b.name+" · Windows "+hex(b.host)+" · Raw "+hex(b.raw)+" · Game "+hex(b.game,3);
+      const title=b.name+" · "+b.key+" (VK "+hex(b.vk,2)+") · XInput "+hex(b.host)+
+        " · Raw "+hex(b.raw)+" · Game "+hex(b.game,3);
       b.node=button("#pad-buttons",b.name,title,()=>choose(game^b.game));
+      b.node.append(el("kbd",b.key));
     }
     const extras=ignored.map(h=>button("#pad-ignored",hex(h),"Ignore Windows bit "+hex(h),
       ()=>{extra^=h;choose(game);}));
@@ -3521,7 +3533,7 @@ dialog #close {display:block}
     detail.append(el("code",item.name));
     if (record) {
       const evidence = Object.entries(record.observations).filter(([key])=>
-        !(item.name==="controller-input" && /^(?:host|raw|delivered|aliases)_/.test(key)) &&
+        !(item.name==="controller-input" && /^(?:host|raw|delivered|aliases|key(?:_raw|_game|_chords)?)_\d+$/.test(key)) &&
         !key.startsWith("first_move_") &&
         !(item.name==="game-room-menu-matrix" && /^(?:pick|repeats)_/.test(key)) &&
         !(item.name.endsWith("-scene-jobs") && /^filter_scene_\d+_/.test(key)) &&

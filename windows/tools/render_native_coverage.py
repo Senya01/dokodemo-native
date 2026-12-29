@@ -8,7 +8,7 @@ import re
 
 from native_code_inventory import ACTORS, CPP_TEXT, collect_code
 from native_verification import (ROOT, activity_tables, actor_command_summary, calendar_decisions, calendar_inputs, calendar_selections,
-                                 CONTROLLER_BUTTONS, controller_input, cue_summary, first_moves, load_json, menu_dispatch, new_year_contacts,
+                                 CONTROLLER_BUTTONS, KEYBOARD_KEYS, controller_input, cue_summary, first_moves, load_json, menu_dispatch, new_year_contacts,
                                  outing_lessons, program_summary, verification)
 from render_native_status_images import (
     acceptance_counts, badge_svg, code_badge_svg, format_progress_percent, map_badge_svg, map_svg,
@@ -312,7 +312,10 @@ def build(boot=None, record=RUN, local=None):
     status["new_year_contacts"] = new_year_contacts(run["tests"]) if status["calendar_decisions"] else {}
     status["menu_dispatch"] = menu_dispatch(run["tests"]) if run and not status["stale"] and status["verified_targets"] else []
     checked_pad = run and not status["stale"] and status["verified_targets"] and controller_input(run["tests"])
-    status["controller"] = {"buttons": [label for label, _, _ in CONTROLLER_BUTTONS]} if checked_pad else {}
+    status["controller"] = {
+        "buttons": [label for label, _, _ in CONTROLLER_BUTTONS],
+        "keys": [label for label, _ in KEYBOARD_KEYS],
+    } if checked_pad else {}
     status["holds"] = (first_move_layout(run["tests"]) if run and not status["stale"]
                        and status["verified_targets"] else [])
     status["activities"] = activity_tables(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
