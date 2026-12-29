@@ -3541,3 +3541,7 @@ Fallback rank 302 selects 3119C. Its word editor sends rows 0 and 600 through th
 ## Flattery and a snack in A64C
 
 First-day catalog entry 78 selects 62494. Its word editor sends rows 0 and 600 through the indirect call to A64C. Check the snack lookup before the reaction. Both visits return to the same free word slot. The test checks the return to the story, the farewell and the next free dictionary row.
+
+## A question about strength in A6D9
+
+First-day catalog entry 79 selects 6260D. Its word editor sends rows 0 and 600 through the indirect call to A6D9. Verify the two speech commands and the nickname in the opening line. The test checks the return to the story, the farewell and the next free dictionary row.
