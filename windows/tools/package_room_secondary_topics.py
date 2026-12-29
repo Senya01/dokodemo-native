@@ -16,8 +16,20 @@ RUMOR_OWNERS = {
 }
 
 
+# Producer, sender draw and receiver storage, immediately before the selector.
+STORY_ROUTINES = {
+    "NEKO":  "d589ffa41c786e2a20dad2f2f5efa4fdb64cae676d977110d35faf8ab2c6081d",
+    "ROBO":  "86d04eafe17b0c55d2bb85ed4990411792679ed5431161cef1ee58407cb51214",
+    "USAGI": "5710422eed8bb425f4a043e4ed54945769ab12063c1ced43b9e4a26cd313be91",
+    "INU":   "867d75d23d41a5e6daa9ee128b0db5a8efe6143d23c4d7026f795902cd7577e5",
+    "KAERU": "520dbea656e442c67157fe77838a9469a4bf5baf1bc312c4f02a6f62715d8ae8",
+}
+
+
 def check_rumor_owner(data, header, species):
     base, take, digest = RUMOR_OWNERS[species]
+    require(sha256(data[28+take-0x149:28+take]).hexdigest() == STORY_ROUTINES[species],
+            f"{species} room story producer, selection or storage changed")
 
     def global_word(index):
         return struct.unpack_from("<I", data, header.global_start + index * 4)[0]

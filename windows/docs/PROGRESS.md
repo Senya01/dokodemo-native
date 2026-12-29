@@ -3849,3 +3849,7 @@ The Name prompts section now shows one tile per writer for the same 67 lessons w
 ## Species on the README map
 
 The README uses the same topic order and colors as the interactive map for all 67 species inputs. The 59 nickname responses, seven uses of the existing word and one correction share the previous set of questions. These checks add no new Windows acceptance items.
+
+## Stories during returning card visits
+
+The returning card interview accepts the peer’s optional story after its own card view has returned. It uses the two script arguments for the subject and statement. The save call is 2761 for Toro, 2762 for Robo and 2777 for the others. All five scripts check the separate story field, the two immediate calls and the two delayed calls. In each repeat interview the four pairs of answers return to the meeting. A pending phone acknowledgment instead leaves the peer alias and story in the three-slot table, which the component restores and reads. Inu can say the name after the first answer. These tests supply a local story at the card handoff. They do not send a story between machines.

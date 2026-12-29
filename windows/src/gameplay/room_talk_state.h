@@ -193,8 +193,9 @@ public:
     void ReceiveGift(const RoomInventory& approved,unsigned destination,std::uint32_t date,
                      const GiftSender& sender,std::optional<std::uint32_t> local_id);
     bool gift_view_returned() const;
+    static bool ValidCardStory(std::string_view text);
     void FinishPeerMeeting(bool completed,std::optional<unsigned> received_card=std::nullopt,
-                           bool share_phone=false);
+                           bool share_phone=false,std::string story={});
     std::optional<unsigned> TakeCardInterviewReturn();
     bool ForgetFriend(unsigned slot);
     bool friends_reset_contact_timer() const { return friend_timer_requested_; }
@@ -398,7 +399,7 @@ private:
     std::optional<unsigned> approved_card_;
     void EndCardView(bool completed,std::optional<unsigned> received_card);
     std::optional<unsigned> card_interview_row_,card_interview_return_;
-    void BeginCardInterview(unsigned row,bool share_phone);
+    void BeginCardInterview(unsigned row,bool share_phone,std::string story);
     void EndCardInterview();
     std::optional<bool> friends_banner_;
     std::map<unsigned,Value> friends_cells_;

@@ -245,6 +245,88 @@ void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::Pack
                   "Repeat card failed to return cleanly to the meeting");
         }
     }
+    // A repeat visit with a story and no pending question calls the
+    // resident's own rumor dialogue directly. No save-table entry is due.
+    for(unsigned reply=0;reply<5;++reply) {
+        const bool deferred=reply==4;
+        const auto restored=EncodeKscSaveGraph(snapshot(history));
+        std::size_t used=0;
+        const auto src=DecodeKscSaveGraph(restored.data(),restored.size(),used);
+        words.RestoreSaveTables(src.children.at(0),src.children.at(1));
+        bag.RestoreSaveTable(src.children.at(2));
+        talk.SetCalendarMinute(930+reply);
+        Check(used==restored.size() && !talk.rumors().candidates() && talk.BeginFriendsExchange(7,bag),
+              "Card story could not start");
+        bool pressed=false,received=false,spoke=false,named=false,returned=false;
+        unsigned asks=0;
+        for(unsigned tick=0;tick<12000 && !talk.finished();++tick) {
+            if(!body.Advance()) throw std::runtime_error(body.error());
+            if(auto bound=talk.random_requested()) {
+                Check(*bound>0,"Empty card story draw");
+                talk.SupplyRandom(rng.NextC3234()%*bound);
+            }
+            if(auto ticket=talk.meeting_request()) {
+                Check(!received && asks==1 && ticket->mode==MeetingMode::cards && !ticket->venue,
+                      "Mismatched story meeting");
+                CheckRepeatHandoff(talk,body,font,rng,actor,reply%2,offer,row);
+                if(deferred) {
+                    // A phone acknowledgment has priority over the story.
+                    KscSaveValue question{0x90000007u,{},std::vector<KscSaveValue>(7)};
+                    question.children[0].word=0x20600013u;
+                    question.children[1].word=0x20000259u;
+                    question.children[2].word=0x300003a6u;
+                    words.ReceiveCardQuestion(row,question);
+                }
+                for(const std::string& bad:{std::string(65,'X'),std::string("A\0B",3),std::string("\x81")}) {
+                    bool refused=false;
+                    try { talk.FinishPeerMeeting(true,row,false,bad); }
+                    catch(const std::logic_error&) { refused=true; }
+                    Check(refused && talk.card_phase()==RoomTalkState::CardPhase::returned,
+                          "Invalid story consumed a card handoff");
+                }
+                talk.FinishPeerMeeting(true,row,false,"RAIN");
+                received=true;
+            }
+            unsigned keys=0;
+            const unsigned selection=asks>=2 ? (reply>>(asks-2))&1u : 0u;
+            if(talk.answer_interactive()) {
+                Check(asks<(deferred?2u:4u) && (asks==0 ? talk.answer_options()==places : received && talk.answer_options().size()==2)
+                      && (asks!=3 || (named && spoke)),"Unexpected question in repeat story");
+                if(!pressed) keys=talk.answer_cursor()==selection?0x2000:0x40;
+            }
+            talk.Step(keys,true,body.command_ready(),&font,false,{},&rng);
+            pressed=keys!=0;
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            if(auto at=talk.ordinary_frontier()) throw std::runtime_error("Card story stopped at "+std::to_string(*at));
+            if(auto command=talk.actor_command()) Check(body.Request(*command),"Missing card story motion");
+            body.SetMood(talk.mood());
+            if(keys==0x2000) {
+                Check(talk.answer_closing() && talk.last_answer()==int(selection+1),"Lost story choice");
+                ++asks;
+            }
+            if(talk.visible() && talk.message_revealed() && asks>=2 && !returned && talk.text().find(alias)!=std::string::npos)
+                named=true;
+            if(talk.visible() && talk.message_revealed() && talk.text().find("RAIN")!=std::string::npos) {
+                Check(!deferred && !returned && received && asks==3,"Misplaced story");
+                spoke=true;
+            }
+            if(auto result=talk.TakeCardInterviewReturn()) {
+                Check(!returned && *result==row &&
+                      (deferred ? !spoke && asks==2 : named && spoke && asks==4),"Story escaped its interview");
+                returned=true;
+            }
+        }
+        if(deferred) {
+            RoomRumors restored;
+            restored.RestoreSaveTable(talk.rumors().SaveTable());
+            Check(restored.candidates()==1 && restored.Take(0)==RoomRumors::Pair{alias,"RAIN"} &&
+                  !restored.candidates(),"Missing deferred story after card question");
+        }
+        Check(returned && talk.finished() && talk.ordinary_source_return() && talk.counted_contact() &&
+              talk.friends_reset_contact_timer() && talk.rumors().candidates()==unsigned(deferred) && !talk.TakeCardInterviewReturn(),
+              "Story did not return to the meeting");
+        std::cout<<"Story interview actor "<<actor<<" row "<<row<<" reply "<<(deferred?0:reply+1)<<" stored "<<deferred<<" return 1"<<std::endl;
+    }
     Check(numbered==6 && short_form==2 && choices[0]==4 && choices[1]==4 && returns==8,
           "Incomplete repeat card branches");
     RecordProgram(meetings,*script);

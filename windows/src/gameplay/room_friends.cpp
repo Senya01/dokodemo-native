@@ -570,7 +570,11 @@ void RoomTalkState::ReturnGiftSwap() {
     result_={};
 }
 
-void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> received_card,bool share_phone) {
+void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> received_card,
+                                      bool share_phone,std::string story) {
+    if(!story.empty() && (!completed || !received_card || card_phase_!=CardPhase::returned ||
+                          !ValidCardStory(story)))
+        throw std::logic_error("A story requires a completed card handoff");
     const bool cards=card_phase_!=CardPhase::inactive;
     if(cards) EndCardView(completed,received_card);
     const auto entry=friends_routes[actor_number_].meeting;
@@ -604,7 +608,7 @@ void RoomTalkState::FinishPeerMeeting(bool completed,std::optional<unsigned> rec
     if (completed) {
         // Both card greetings return to this protected-block close.
         pc_=entry+0x1c8;
-        if (received_card) BeginCardInterview(*received_card,share_phone);
+        if (received_card) BeginCardInterview(*received_card,share_phone,std::move(story));
     } else {
         Call(entry-3,{},false); // Retain the original cancellation unwind and farewell.
     }

@@ -1875,6 +1875,24 @@ def introduction_wait(data, h, root):
     builtin(card+0x16e, 0x21, 2)
     builtin(card+0x190, 0x21, 2)
 
+    # The optional third field is independent of the fourth (question).
+    # All five actors can tell the story or save it for a later conversation.
+    take = check_rumor_owner(data, h, species)
+    remember, draw = take - 0x8d, take - 0xfa
+    tell = 0x7d880 if species == "NEKO" else _RUMORS[species][1]
+    require(call(send+0x1d) == draw and code[send+0x21:send+0x23] == b"\x89\x51"
+            and code[transfer+0x158:transfer+0x15b] == b"\x80\x02\xf4"
+            and call(card+0x101, 2) == call(card+0x1cf, 2) == tell
+            and call(card+0x118, 2) == call(card+0x1b5, 2) == remember
+            and jumps_to(card+0xec, card+0x10a, 0x12)
+            and jumps_to(card+0xf4, card+0x106) and jumps_to(card+0x10e, card+0x11d)
+            and jumps_to(card+0x1ab, card+0x1ba) and jumps_to(card+0x1c2, card+0x1d8)
+            and all(variable(card+at, 0x90) == 2 and code[card+at+3] == 0xb2
+                    for at in (0xf0, 0x10a, 0x1a7, 0x1be))
+            and all(variable(card+at-6, 0x90) == 5 and variable(card+at-3, 0x90) == 2
+                    for at in (0x101, 0x118, 0x1b5, 0x1cf)),
+            f"{species} unexpected card story field or interview path")
+
     # ROBO 69882 delegates to the existing guest selector EA29. It tries
     # the three masks in order, falling through only on a -1 result.
     card_reply = call(card+0x19d, 2)

@@ -1866,7 +1866,22 @@ bool RoomTalkState::TakeFirstDayDiaryRequest() {
     return std::exchange(first_day_diary_request_, false);
 }
 
-void RoomTalkState::BeginCardInterview(unsigned row,bool share_phone) {
+bool RoomTalkState::ValidCardStory(std::string_view text) {
+    // 26A5 accepts at most 64 script characters. A peer can supply
+    // printable text only, never layout controls or an incomplete glyph.
+    if(text.empty() || text.size()>128) return false;
+    unsigned chars=0;
+    for(std::size_t cursor=0;cursor<text.size();) {
+        recovered::Glyph glyph{};
+        if(!recovered::read_glyph(reinterpret_cast<const unsigned char*>(text.data()+cursor),
+                text.size()-cursor,glyph) || !glyph.consumed || glyph.index<32 ||
+                glyph.index>=8224 || ++chars>64) return false;
+        cursor+=glyph.consumed;
+    }
+    return true;
+}
+
+void RoomTalkState::BeginCardInterview(unsigned row,bool share_phone,std::string story) {
     const auto& route=friends_routes[actor_number_];
     Require(phase_==Phase::running && ordinary_ && exchange_inventory_ && !executing_child_ &&
             !meeting_request_ && !meeting_event_depth_ && !card_interview_row_ && !card_interview_return_ &&
@@ -1882,11 +1897,13 @@ void RoomTalkState::BeginCardInterview(unsigned row,bool share_phone) {
 
     // ReceiveFriendCard has already resolved the incoming ID. Resume ROBO
     // 6997E at the CT292A assignment with the same local row as 690AD.
-    // L1 is our disclosure decision for 69882. L2 (rumor) stays NIL.
+    // L1 is our phone decision for 69882. L2 is the peer's optional
+    // story. The script decides whether to tell it now or save it.
     PrepareQuestionFilters();
     std::vector<Value> frame(8);
     frame[0]={Kind::integer,ScriptInteger(card.children.at(19).word)};
     frame[1]={Kind::truth,int(share_phone)};
+    if(!story.empty()) frame[2]={Kind::string,0,std::move(story)};
     frame[3]={Kind::integer,int(row)};
     EnterProcedure(CardInterviewPc(route)+0x1a,std::move(frame),false,false);
     card_interview_row_=row;
@@ -1899,7 +1916,8 @@ void RoomTalkState::EndCardInterview() {
     Require(exchange_inventory_ && !meeting_event_depth_ && !blocks_.empty() &&
             blocks_.back().close==route.meeting+0x176 && blocks_.back().depth+1==callers_.size() &&
             blocks_.back().base==stack_.size() && callers_.back().resume==route.meeting+0x1c8 &&
-            locals_.size()==8 && locals_[1].kind==Kind::truth && locals_[2].kind==Kind::nil &&
+            locals_.size()==8 && locals_[1].kind==Kind::truth &&
+            (locals_[2].kind==Kind::nil || locals_[2].kind==Kind::string) &&
             locals_[3].kind==Kind::integer && locals_[3].data==int(row) &&
             selected.kind==Kind::integer && selected.data==int(row) && locals_[5].kind==Kind::string &&
             // Repeat visits use 497C's normal name fallback if no alias is stored.
@@ -2809,7 +2827,9 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         random_use_=RandomUse::rumor_pick; phase_=Phase::random;
         return;
     }
-    if(target==0x2761) {
+    // 2761 (Toro), 2762 (Robo) and 2777 (others) precede the
+    // corresponding two-output selector by one 141-byte procedure.
+    if(target==rumor_scripts[actor_number_].take_pair-0x8d) {
         Require(argc==2,"Expected two meeting rumor fields");
         if (rumors_.Remember(RumorPair(args[0],args[1]))) return;
         stack_.push_back(std::move(args[0])); stack_.push_back(std::move(args[1]));
