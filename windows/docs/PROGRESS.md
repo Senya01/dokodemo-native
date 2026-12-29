@@ -3335,3 +3335,7 @@ For each of five companions and nineteen away scenes, command 306 seats the acto
 ## The previous activity after a walk
 
 The actor runs the original walk, reaches the point and updates its previous activity. A separate probe feeds the resulting actor state into the normal selector. Across the five companions it selected 79 rows using commands 842, 871, 872, 900 and 901 as setup. The reader matches the producer to its source ASC and the final coordinates to SEQUENCE_COORD.BIN. All 79 follow-up commands ran to readiness. The walking controls are requested directly. The ordinary autonomous walk remains a separate test.
+
+## Four scene 7 choices per companion without a previous action
+
+The scene 7 rows for 327, 360, 361 and 336 require previous activity 62. A scan of all 6,470 ASC controls, including words after stop commands, found no assignment of that value in the five resident banks. The native selector excludes these rows for the idle actor both before and after the first choice. The test still checks matching inputs and runs each motion independently. The source check makes no claim about other producers outside those banks.

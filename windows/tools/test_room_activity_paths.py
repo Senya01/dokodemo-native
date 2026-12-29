@@ -104,6 +104,14 @@ def classify(rows, assignments):
     return "".join(labels)
 
 
+def check_absent_producer(blocks, value):
+    """Check all control words, including padding and words after a stop."""
+    for words in blocks.values():
+        for i, word in enumerate(words):
+            require(word != 0x8030 or tuple(words[i+1:i+3]) != (5, value),
+                    "A command writes the missing previous activity")
+
+
 def original(game, actor):
     species = ACTORS[actor]
     name = "toro" if actor == 0 else species.lower()
@@ -130,14 +138,18 @@ def original(game, actor):
             "An ASC transfer leaves the command bank")
     labels = classify(rows, assignments)
     require(306 in packed and (0, 3) in assignments[306], "Missing seated setup")
-    setups = []
+    check_absent_producer(blocks, 62)
+    separate, setups = [], []
     # Walk in scene order, preserving the original row indices within a scene.
     for i, row in sorted(enumerate(rows), key=lambda x: x[1][0]):
         scene, command, need, mask = row[:4]
         if labels[i] == "P":
             require(scene != 0 and command == 309 and not need and mask == 8, "Unexpected seated row")
             setups.append(f"Activity setup {i} {scene} 306 0 3 {command}".encode())
-        elif labels[i] == "V" and need != 62:
+        elif need == 62:
+            require(scene == 7 and labels[i] == "V", "Unexpected row without a producer")
+            separate.append(f"Activity separate {i} {scene} {need} {command}".encode())
+        elif labels[i] == "V":
             producers = [code for code, changes in assignments.items() if (5, need) in changes]
             require(len(producers) == 1 and producers[0] in packed, "Missing or ambiguous predecessor")
             code = producers[0]
@@ -148,7 +160,8 @@ def original(game, actor):
             require(tuple(words[:14]) == expected and mask == 2, "Unexpected walk to previous activity")
             x, y = struct.unpack_from("<ii", coordinates, point * 8)
             setups.append(f"Activity setup {i} {scene} {code} {need} 1 {command} {x} {y}".encode())
-    return labels, len(blocks), len(packed), setups
+    require(len(separate) == 4, "Changed activity rows without a producer")
+    return labels, len(blocks), len(packed), setups, separate
 
 
 def main():
@@ -159,7 +172,7 @@ def main():
     args = parser.parse_args()
     require(os.name == "nt" and os.environ.get("DOKODEMO_TEST_AUDIO") == "null",
             "Windows and the null sound sink are required")
-    labels, commands, packed, setups = original(args.game, args.actor)
+    labels, commands, packed, setups, separate = original(args.game, args.actor)
     run = subprocess.run([args.executable.resolve(), args.game, "--scene-jobs", str(args.actor)],
                          creationflags=subprocess.CREATE_NO_WINDOW, timeout=600,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -171,6 +184,8 @@ def main():
     require(run.returncode == 0, "Actor walk failed")
     require([line for line in run.stdout.splitlines() if line.startswith(b"Activity setup ")] == setups,
             "Missing activity selection from a prepared actor")
+    require([line for line in run.stdout.splitlines() if line.startswith(b"Activity separate ")] == separate,
+            "Missing isolated activity or predecessor check")
     actual = [line for line in run.stdout.splitlines() if line.startswith(b"Activity classes ")]
     require(actual == [f"Activity classes {args.actor} {labels}".encode()],
             "Observed activity paths differ from the source bound")

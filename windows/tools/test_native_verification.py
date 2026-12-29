@@ -961,6 +961,14 @@ class JournalTests(unittest.TestCase):
             with self.subTest(script=broken), self.assertRaises(ValueError):
                 effects({1: broken})
 
+    def test_missing_previous_activity_checks_every_command(self):
+        from test_room_activity_paths import check_absent_producer
+
+        check_absent_producer({1: [0x8030, 5, 61], 2: [0x8030, 7, 62]}, 62)
+        for prefix in ([], [0x8000], [0x8001, 2]):
+            with self.assertRaises(ValueError):
+                check_absent_producer({1: [0x8000], 2: [*prefix, 0x8030, 5, 62]}, 62)
+
     def test_activity_rows_keep_controlled_states_separate(self):
         events = []
         rows = (92, 74, 80, 67, 68, 78, 69, 64, 84, 85, 66, 93, 69, 81, 89, 67, 81, 76, 73, 67)

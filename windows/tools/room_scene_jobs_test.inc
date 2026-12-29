@@ -273,8 +273,24 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
             else if(scene==14 && r[2]==117) setup=872;
             else if(scene==15 && r[2]==121) setup=900;
             else if(scene==15 && r[2]==122) setup=901;
-            else Check(scene==7 && r[2]==62,"New activity predecessor gap");
             if(setup) FollowSetup(start,setup,rows,i,selector,rng);
+            else {
+                // SelectRows and the idle playback below are independent for
+                // these rows. There is no assignment of 62 in the actor bank.
+                Check(scene==7 && r[2]==62,"New activity predecessor gap");
+                const auto [prev,posture,flag]=v.key();
+                Check(prev==0 && Eligible(r,scene,r[2],posture,FirstBit(r[4]),FirstBit(r[5]),flag),
+                      "Another condition obscures the missing predecessor");
+                Engine scratch=rng;
+                for(bool first:{true,false}) {
+                    const auto choice=selector.Select({first,int(scene),int(prev),int(posture),
+                                                       FirstBit(r[4]),FirstBit(r[5]),flag},scratch);
+                    Check(choice.effective_field58==0 &&
+                          std::find(choice.rows.begin(),choice.rows.end(),i)==choice.rows.end(),
+                          "Row with an absent predecessor passed the idle filter");
+                }
+                std::cout<<"Activity separate "<<i<<' '<<scene<<' '<<r[2]<<' '<<r[1]<<'\n';
+            }
             Check((r[3]&(1u<<v.actor.source_field50()))!=0,"Wrong initial pose for isolated activity");
             totals.classes.at(i)='V';
             ++isolated;
