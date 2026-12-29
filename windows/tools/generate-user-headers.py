@@ -1,13 +1,9 @@
-"""Bounded header generation from two already-prepared user files.
+"""Generate the Windows build headers from the user's local Japanese v1.01 disc.
 
-No image extraction/conversion, raw analysis dump, download, Git or asset copy.
-The audio metadata's link to the user's original conversion is an explicit
-user-input premise; validating its schema does not prove that provenance.
-Default legacy output is src/. --output-dir private/generated-tables instead
-publishes a complete pair into a fresh, absent directory inside this checkout.
-Pass that directory to build-functional.ps1 -UserTablesDirectory. Existing
-destinations (including empty directories) are refused. This is not ISO import.
-Full first-time ISO import/preparation remains FUTURE and unverified.
+--from-iso reads source-iso.json and writes two small files to a fresh directory.
+The prepared-input mode accepts an extracted BOOT and a local audio manifest.
+In that mode the user supplies the audio provenance. Omitting --output-dir in
+prepared-input mode keeps the legacy src/ destination.
 """
 from __future__ import annotations
 import argparse
@@ -77,24 +73,20 @@ def user_file(name: str, maximum: int) -> Path:
         raise ValueError('Missing/out-of-bounds local user file')
     return target
 
-def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--boot',required=True)
-    p.add_argument('--audio-manifest',required=True)
-    p.add_argument('--output-dir',help='Fresh absent directory relative to checkout; default keeps legacy src/ output')
-    args = p.parse_args()
-    if args.output_dir is not None:
-        output_directory(args.output_dir)
-    boot = user_file(args.boot,1341110)
-    metadata = user_file(args.audio_manifest,2*1024*1024)
-    boot_bytes = boot.read_bytes()
-    if len(boot_bytes)!=1341110 or hashlib.sha256(boot_bytes).hexdigest()!=BOOT_SHA:
-        raise ValueError('Original BOOT identity mismatch')
-    metadata_bytes=metadata.read_bytes()
-    manifest = json.loads(metadata_bytes.decode('utf-8-sig'))
-    if manifest.get('schema_version')!=1 or manifest.get('iso_sha256')!='c78d0974f660cd92c1b10a1466ac278625d38e4dd93bfb48f66f090ff7a4c119':
-        raise ValueError('Expected existing audio_prepare manifest schema/original identity')
-    clips=manifest.get('clips')
+ISO_SHA = "c78d0974f660cd92c1b10a1466ac278625d38e4dd93bfb48f66f090ff7a4c119"
+
+
+def boot_dispatch(boot_bytes: bytes) -> str:
+    if len(boot_bytes) != 1341110 or hashlib.sha256(boot_bytes).hexdigest() != BOOT_SHA:
+        raise ValueError("Original BOOT identity mismatch")
+    elf = ELF(boot_bytes)
+    return dispatch_text([
+        ("ksc_handler_va", dispatch(elf, 0xE01B8, 254, 0x6B9A4, "ksc_opcode")),
+        ("ksc_builtin_handler_va", dispatch(elf, 0xDFD58, 241, 0x68574, "ksc_builtin_via_8B")),
+    ])
+
+
+def validate_clips(clips):
     if not isinstance(clips,list) or not 0 < len(clips) <= 1024:
         raise ValueError('Nonempty bounded original audio clip metadata required')
     ids=set()
@@ -111,15 +103,64 @@ def main() -> None:
             raise ValueError('Clip width/rate/channel outside supported domain')
         if not all(-1 <= c[n] <= c['frames'] for n in ('loop_start','loop_end')):
             raise ValueError('Loop bound outside clip')
-    elf=ELF(boot)
-    if elf.blob != boot_bytes:
-        raise ValueError('BOOT changed during load')
-    tables=[('ksc_handler_va',dispatch(elf,0xE01B8,254,0x6B9A4,'ksc_opcode')),
-            ('ksc_builtin_handler_va',dispatch(elf,0xDFD58,241,0x68574,'ksc_builtin_via_8B'))]
+
+
+def generate_from_iso(output: str) -> dict:
+    from extract_game import hash_file, reference_iso
+    from package_room_music import disc_catalog
+
+    output_directory(output)
+    meta = ROOT / "source-iso.json"
+    initial = hash_file(meta)
+    with reference_iso(None) as (image, iso, source):
+        if source["sha256"] != ISO_SHA or image.size != 422805504 or source["source_metadata_sha256"] != initial:
+            raise ValueError("Expected the Japanese v1.01 disc and an unchanged source-iso.json")
+        boot = iso.read_file("PSP_GAME/SYSDIR/BOOT.BIN")
+        handlers = boot_dispatch(boot.read(0, boot.size))
+        clips = disc_catalog(iso)
+        validate_clips(clips)
+
+        def validate_inputs():
+            if hash_file(meta) != initial or image.sha256() != ISO_SHA:
+                raise ValueError("Disc input changed before header generation")
+
+        target = publish_bundle(output, handlers, catalog_text(clips), validate_inputs)
+    return {"status": "generated_from_iso", "iso_sha256": ISO_SHA, "boot_sha256": BOOT_SHA,
+            "clips": len(clips), "output_dir": target.relative_to(ROOT).as_posix(),
+            "headers": [(target / part).relative_to(ROOT).as_posix() for part in
+                        ("recovered/ksc_dispatch_addresses.h", "audio_catalog.h")]}
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__)
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument("--from-iso", action="store_true", help="Read the disc configured in source-iso.json")
+    source.add_argument("--boot", help="Use a previously extracted BOOT.BIN with --audio-manifest")
+    p.add_argument("--audio-manifest", help="Local manifest generated by audio_prepare.py")
+    p.add_argument("--output-dir", help="New directory inside this checkout. Required for --from-iso")
+    args = p.parse_args()
+    if args.from_iso:
+        if not args.output_dir or args.audio_manifest is not None:
+            p.error("--from-iso requires --output-dir and does not accept --audio-manifest")
+        print(json.dumps(generate_from_iso(args.output_dir)))
+        return
+    if not args.audio_manifest:
+        p.error("--boot requires --audio-manifest")
+    if args.output_dir is not None:
+        output_directory(args.output_dir)
+    boot = user_file(args.boot,1341110)
+    metadata = user_file(args.audio_manifest,2*1024*1024)
+    boot_bytes = boot.read_bytes()
+    text = boot_dispatch(boot_bytes)
+    metadata_bytes=metadata.read_bytes()
+    manifest = json.loads(metadata_bytes.decode('utf-8-sig'))
+    if manifest.get('schema_version')!=1 or manifest.get('iso_sha256')!=ISO_SHA:
+        raise ValueError('Expected existing audio_prepare manifest schema/original identity')
+    clips=manifest.get('clips')
+    validate_clips(clips)
     def validate_inputs():
         if boot.read_bytes()!=boot_bytes or metadata.read_bytes()!=metadata_bytes:
             raise ValueError('User input changed before header generation')
-    text = dispatch_text(tables)
     validate_inputs()
     headers=['src/recovered/ksc_dispatch_addresses.h','src/audio_catalog.h']
     if args.output_dir is None:

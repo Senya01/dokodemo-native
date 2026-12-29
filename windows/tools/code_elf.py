@@ -63,9 +63,9 @@ def decode(word: int, pc: int) -> str:
 
 
 class ELF:
-    def __init__(self, path: Path):
-        self.path = path
-        self.blob = path.read_bytes()
+    def __init__(self, path: Path | bytes):
+        self.path = None if isinstance(path, bytes) else path
+        self.blob = path if isinstance(path, bytes) else path.read_bytes()
         if len(self.blob) < 52:
             raise ValueError("Truncated ELF")
         h = struct.unpack_from("<16sHHIIIIIHHHHHH", self.blob)

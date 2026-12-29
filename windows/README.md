@@ -35,13 +35,13 @@ has no effect in the first stay or while a menu is active.
 
 Install Visual Studio 2022 with Desktop development with C++, a Windows SDK, CMake 3.21 or newer, and Python 3.10 or newer. Run these commands from this directory.
 
-The C++ build needs two generated headers from your own game data. If you already have `audio_catalog.h` and `recovered/ksc_dispatch_addresses.h`, place them under `private/generated-tables`. To generate them from your locally prepared `BOOT.BIN` and audio manifest:
+Copy `source-iso.example.json` to `source-iso.json` and set `relative_path` to your own Japanese v1.01 ISO inside this directory. Generate the two build headers directly from that image. No audio decoding or disc extraction is needed for this step.
 
 ```powershell
-python -B tools/generate-user-headers.py --boot private/BOOT.BIN --audio-manifest private/audio-manifest.json --output-dir private/generated-tables
+python -B tools/generate-user-headers.py --from-iso --output-dir private/generated-tables
 ```
 
-The generator requires a fresh output directory. The headers can also live outside the checkout. Pass the containing directory to CMake.
+The output directory must be new. If you have the two headers already, point CMake at their containing directory instead. To reuse an existing BOOT and audio manifest, replace `--from-iso` with `--boot private/BOOT.BIN --audio-manifest private/audio-manifest.json`.
 
 ```powershell
 $tables = (Resolve-Path private/generated-tables).Path
@@ -54,7 +54,7 @@ The default CTest suite covers synthetic components, controller mapping and the 
 
 ## Local game data
 
-For local preparation, copy `source-iso.example.json` to `source-iso.json`. Set `relative_path` to the location of your own Japanese v1.01 ISO within this directory. The media packer verifies the image size and SHA-256 before use. For the header generator, `tools/extract_game.py extract --iso-only` can extract BOOT locally, and `tools/audio_prepare.py` can create `assets/native/audio/manifest.json` with a local FFmpeg installation.
+Run the following commands after the Release build. The media packer verifies the size and SHA-256 of the same ISO before preparing the local game directory. The decoder is a separate runtime dependency.
 
 ```powershell
 python -B tools/package_game_media.py --output build/game

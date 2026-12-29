@@ -4101,3 +4101,7 @@ Two squares cover conversations on opposite ends of the roof. Each companion has
 ## Music tables without a PCM export
 
 The Windows header needs the frame counts and loop bounds of 25 songs, plus the opening sound and its savedata alias. The packer now reads the RIFF and SGXD fields in disc directory order and checks both copies of the icon sound. The resulting 27 entries match the previous 3,240-byte catalog on Windows. The 25 ATRAC3 streams also match the installed package. This avoids writing 208,702,580 bytes of intermediate PCM. It does not test speaker playback.
+
+## Generate the two Windows build headers directly from a local ISO
+
+The --from-iso path in [generate-user-headers.py](../tools/generate-user-headers.py) reads the original BOOT and music records in memory. It verifies the local v1.01 disc and writes both headers to a new directory. Running the command with no extracted assets produced 10,340 bytes across two headers. Both files matched the prepared-input path and the headers from the existing build byte for byte. The game still needs its own media and runtime decoder. See [Build](../README.md#build).

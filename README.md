@@ -18,9 +18,20 @@ An **in-progress native Windows source port of Doko Demo Issyo Portable** (Japan
 
 The current Windows source lives in [windows/](windows/README.md). It includes the five Poképi, room conversations, language lessons, outings, notebooks, calendar changes, protected save and resume, end-of-stay events, and Windows peer meetings. The [coverage report](windows/docs/PROGRESS.md) distinguishes component and integration results from continuous playthrough coverage.
 
+For a first build, start in [windows](windows/README.md#build) with your own Japanese v1.01 disc image. Set `relative_path` in `windows/source-iso.json` using the [example](windows/source-iso.example.json). From the repository root, generate the two C++ headers in a new directory. You can skip the full extraction and offline audio conversion.
+
+```powershell
+Set-Location windows
+python -B tools/generate-user-headers.py --from-iso --output-dir private/generated-tables
+```
+
+Continue with the [Windows build](windows/README.md#build) and [local game data](windows/README.md#local-game-data) instructions to install the media and decoder.
+
 The root CMake project builds an earlier recovery application. [SOURCE_SNAPSHOT.json](SOURCE_SNAPSHOT.json) records the two checkpoints separately.
 
 ## Earlier recovery application
+
+The remaining build and data instructions apply to the earlier application in the repository root.
 
 This checkpoint uses an earlier Windows approximation of the handheld lighting and color modulation.
 
