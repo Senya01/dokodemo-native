@@ -304,6 +304,10 @@ dialog #close {display:block}
 #jobs [data-setup=sit] {--shade:#84bdc8}
 #jobs [data-setup=walk] {--shade:#ce99ec}
 #jobs [data-setup=split] {--shade:var(--amber)}
+#jobs [data-route=T] {--shade:#70d9bf}
+#jobs [data-route=W] {--shade:var(--green)}
+#jobs [data-route=D] {--shade:var(--blue)}
+#jobs [data-route=mixed] {--shade:var(--amber)}
 #jobs .legend {margin:9px 0}
 #jobs-count {font:12px var(--mono);color:var(--muted)}
 #jobs-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:12px 0}
@@ -584,6 +588,11 @@ dialog #close {display:block}
   <p class="description" id="jobs-help">Each square is a row in one companion’s activity table. The same command can occur in several rows. Pick a square or use the arrow keys to see how the actor got there and approached the player.</p>
   <div id="jobs-legend" class="legend" aria-label="State before the activity"></div>
   <div class="excursion-controls">
+    <label>Colour by <select id="jobs-mode">
+      <option value="state">Starting state</option>
+      <option value="route">Approach</option>
+      <option value="base">Approach without prior walk</option>
+    </select></label>
     <label>Companion <select id="jobs-actor"><option value="">All five</option></select></label>
     <label>Scene <select id="jobs-scene"><option value="">All scenes</option></select></label>
     <label>Show <select id="jobs-kind">
@@ -619,7 +628,7 @@ dialog #close {display:block}
       <a id="jobs-media" target="_blank" rel="noreferrer">Scene data check</a>
     </div>
   </div>
-  <p class="description">The tests explore choices from the idle actor and also request specific setup commands. In scene 7, the filter and motion for four rows per companion were tested separately. The input counts include artificial combinations of posture, time, mood, television state and previous activity.</p>
+  <p class="description">The tests explore choices from the idle actor and also request specific setup commands. In scene 7, the filter and motion for four rows per companion were tested separately. Approach colours count rows once across the tested backgrounds. Switch off the prior walk to compare the same row at its initial position. The input counts include artificial combinations of posture, time, mood, television state and previous activity.</p>
 </section>
 <section id="cues" aria-labelledby="cues-heading" hidden>
   <div class="header-line"><h2 id="cues-heading">Motion sounds</h2><span id="cues-total" class="muted"></span></div>
@@ -1348,6 +1357,7 @@ dialog #close {display:block}
   function activityMap() {
     if(!fresh || !showCommand || !v.activities || !Object.keys(v.activities).length) return;
     const byActor=$("#jobs-actor"), byScene=$("#jobs-scene"), byKind=$("#jobs-kind");
+    const mode=$("#jobs-mode"), key=$("#jobs-legend");
     const board=$("#jobs-grid"), reset=$("#jobs-clear"), info=$("#jobs-info");
     const actorNames=["Toro","Robo","Usagi","Inu","Kaeru"];
     const fmt=n=>n.toLocaleString("en-US");
@@ -1367,7 +1377,6 @@ dialog #close {display:block}
         const path=paths[index], after=path.slice(3);
         const title=actor+" · Row "+index+" · "+locationName(scene)+" · ASC "+command;
         const node=el("span");
-        node.title=title+" · "+legend[kind]+" · "+approaches[path.at(-1)];
         node.dataset.setup=kind;
         node.setAttribute("aria-hidden","true");
         all.push({actor,scene,command,setup,kind,title,node,path,after});
@@ -1376,11 +1385,30 @@ dialog #close {display:block}
     for(let i=0;i<20;i++) byScene.add(new Option(locationName(i),i));
     const separate=all.filter(c=>c.kind==="split").length;
     $("#jobs-total").textContent=fmt(all.length-separate)+" linked · "+fmt(all.length)+" rows";
-    for(const [kind,text] of Object.entries(legend)) {
-      const item=el("span"), dot=el("i",undefined,"swatch");
-      dot.dataset.setup=kind;
-      item.append(dot,text+" "+fmt(all.filter(c=>c.kind===kind).length));
-      $("#jobs-legend").append(item);
+    function trace(c) {
+      return mode.value==="base"?c.path.slice(0,3):c.after||c.path;
+    }
+    function colour(rows) {
+      const byRoute=mode.value!=="state";
+      key.replaceChildren();
+      key.setAttribute("aria-label",mode.selectedOptions[0].textContent+" for matching rows");
+      const counts={};
+      for(const c of rows) {
+        const path=trace(c);
+        const mark=path===path[0].repeat(path.length)?path[0]:"mixed";
+        const kind=byRoute?mark:c.kind;
+        if(byRoute) c.node.dataset.route=kind;
+        else delete c.node.dataset.route;
+        c.node.title=c.title+" · "+legend[c.kind]+" · "+(approaches[mark]||"varies by background");
+        counts[kind]=(counts[kind]||0)+1;
+      }
+      const types=counts.mixed?{...approaches,mixed:"varies by background"}:approaches;
+      for(const [kind,label] of Object.entries(byRoute?types:legend)) {
+        const item=el("span"), dot=el("i",undefined,"swatch");
+        dot.dataset[byRoute?"route":"setup"]=kind;
+        item.append(dot,label[0].toUpperCase()+label.slice(1)+" "+fmt(counts[kind]||0));
+        key.append(item);
+      }
     }
     function select(c) {
       current?.node.classList.remove("chosen");
@@ -1413,11 +1441,12 @@ dialog #close {display:block}
       if(byScene.value && Number(byScene.value)!==c.scene) return false;
       const k=byKind.value;
       if(k==="changed") return c.after && c.after!==c.path.slice(0,3);
-      if(approaches[k]) return (c.after||c.path).includes(k);
+      if(approaches[k]) return trace(c).includes(k);
       return !k || c.kind===k;
     }
     function draw() {
       const rows=all.filter(matches);
+      colour(rows);
       board.replaceChildren();
       reset.disabled=!byActor.value && !byScene.value && !byKind.value;
       info.hidden=!rows.length;
@@ -1446,7 +1475,7 @@ dialog #close {display:block}
       }
       select(rows.includes(current)?current:rows[0]);
     }
-    for(const control of [byActor,byScene,byKind]) control.onchange=draw;
+    for(const control of [byActor,byScene,byKind,mode]) control.onchange=draw;
     reset.onclick=()=>{ byActor.value=byScene.value=byKind.value=""; draw(); };
     $("#jobs-action").onclick=()=>showCommand(current.actor,current.command);
     $("#jobs-start").onclick=()=>showCommand(current.actor,current.setup);

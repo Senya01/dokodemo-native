@@ -3363,3 +3363,7 @@ The activity panel keeps all 7,318 source rows in order. Select a companion, sce
 ## The five activity tables in the README
 
 The README and interactive map use the same source order. The numerator counts rows linked to the actor through a selector choice, including the two kinds of controlled setup. Amber rows stay outside that numerator. All five tables depend on current test results.
+
+## The approach before and after a walk
+
+Colour the interactive activity map by starting state or by approach. Switch between the measured approach after each setup and the result without the previous walk. The selected row stays in view while the counts follow the active filter. The Changed after a walk filter isolates the 70 differences.
