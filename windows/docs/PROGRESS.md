@@ -3525,3 +3525,7 @@ Fallback rank 508 selects 14A00. Its word editor sends rows 0 and 600 through th
 ## A modest reply from Robo in A910
 
 Fallback rank 507 selects 14C51. Its word editor sends rows 0 and 600 through the indirect call to A910. Robo addresses the player before using the nickname in the modest reply. The test checks the return to the story, the farewell and the next free dictionary row.
+
+## An unexpected impression in A998
+
+Fallback rank 506 selects 14D8A. Its word editor sends rows 0 and 600 through the indirect call to A998. Check the nickname in the middle line and follow all three speech commands. The test checks the return to the story, the farewell and the next free dictionary row.
