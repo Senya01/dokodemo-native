@@ -4049,3 +4049,7 @@ Open the menu as the ten-minute timer selects a new bank. Pick the first destina
 ## The music test follows the same menu into the trip
 
 The outgoing track must match the track chosen at the timer menu. The trip and the return carry their own bank, activity and count of silent music updates. Each validated run includes both transfers and a separate invitation that postponed the music. Older reports retain the narrower timer result.
+
+## The music route in the interactive map
+
+Three tiles follow one visit from the menu to the selected destination and back. The two scene tiles include the count of silent music updates and the next activity. The grid above them still covers all 84 timer draws separately.

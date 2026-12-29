@@ -226,6 +226,11 @@ dialog #close {display:block}
 #rotation-detail {font-size:14px}
 #rotation-observed {margin:4px 0;color:var(--muted)}
 #rotation .description {margin:9px 0}
+#rotation-trip {padding:0;margin:12px 0;list-style:none}
+#rotation-trip:not(:empty) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:4px}
+#rotation-trip li {padding:7px 10px 8px;border-top:3px solid var(--blue);background:var(--bg);font-size:13px}
+#rotation-trip li:first-child {border-top-color:var(--green)}
+#rotation-trip span {display:block;color:var(--muted);margin-top:3px}
 @media (max-width:980px) {#rotation-grid {grid-template-columns:3fr 7fr}}
 @media (max-width:515px) {#rotation-grid {grid-template-columns:1fr}}
 @media (forced-colors:active) {#rotation-grid button {border:1px solid ButtonText}}
@@ -1037,6 +1042,7 @@ dialog #close {display:block}
   <div id="rotation-grid"></div>
   <div id="rotation-detail" role="status"><strong id="rotation-now"></strong><p id="rotation-observed"></p></div>
   <p id="rotation-voices" class="description"></p>
+  <ol id="rotation-trip" aria-label="Music from the timer menu through the first outing"></ol>
   <div class="question-actions">
     <a id="rotation-log">Timer and queue test</a>
     <a id="rotation-music">Music references</a>
@@ -2520,6 +2526,24 @@ dialog #close {display:block}
       " effects and "+obs.timed_character+" character sounds to completion before system mixing."+
       " An open menu delayed the change by "+obs.retry_seconds+
       " seconds. An invitation kept track "+obs.timed_invitation_bank+" playing.";
+    const song=obs.timed_trip_rotation, scene=obs.timed_trip_scene;
+    const steps=["away","home"];
+    if(!Number.isInteger(song) || song<9 || song>14 || song!==obs.rearmed_bank || !Number.isInteger(scene) || scene<1 || scene>19 ||
+       obs.timed_trip_fades!==3 || obs.timed_trip_starts!==3 || obs.timed_trip_preloads!==2 ||
+       obs.timed_trip_devices!==0) return;
+    const notes=[["Room menu",song,"The menu opened when the timer picked this track."]];
+    for(const step of steps) {
+      const field="timed_trip_"+step, bank=obs[field], activity=obs[field+"_activity"], quiet=obs[field+"_quiet"];
+      if(![bank,activity,quiet].every(Number.isInteger) || bank<9 || bank>13 ||
+         activity<1 || activity>1294 || quiet<1 || quiet>6400) return;
+      notes.push([step==="away"?"Scene "+scene:"Back home",bank,
+        quiet+" updates without music · Activity "+activity]);
+    }
+    for(const [place,bank,note] of notes) {
+      const line=el("li");
+      line.append(el("strong",place+" · Track "+bank),el("span",note));
+      $("#rotation-trip").append(line);
+    }
   }
   rotationMap();
 
