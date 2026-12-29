@@ -1140,42 +1140,58 @@ CALENDAR_SERIES = {
 }
 
 
-def calendar_words(index, **counts):
+# The first visit has one extra bit to distinguish a refusal before any
+# decision from a direct return. Both values fit in exact JSON numbers.
+INITIAL_COUNTS = (("path", (("declined", 1),) + CALENDAR_COUNTS[0][1]), CALENDAR_COUNTS[1])
+INITIAL_SERIES = {
+    "Toro": (141, "2b87d62bf2d4dd1b95c4f937bb57dac8132775acaff05690654b3df1995d7f70"),
+    "Robo": (113, "0da7dcbf8763474adee5fcdf1c33ebcaf7ba7f9671e06b2b8405b0357ae4d9da"),
+    "Usagi": (124, "b22b15bacb10ec8578661d8d9d07bfc600e9287ebc9499633926b871e0f3fe80"),
+    "Inu": (135, "580b88743dafcb68284d228116764bec339946f4861d309638b55994deb2c7b2"),
+    "Kaeru": (113, "e283808e1204f8c09d09571cf20b9f415c3b7f4a9981ec04e2bca6be1b56589a"),
+}
+
+
+def calendar_words(index, *, initial=False, **counts):
+    prefix = "first_visit" if initial else "visit"
     row = {}
-    for kind, fields in CALENDAR_COUNTS:
+    for kind, fields in (INITIAL_COUNTS if initial else CALENDAR_COUNTS):
         packed = 0
         for key, width in fields:
             value = counts[key]
             require(type(value) is int and 0 <= value < 1 << width, f"Bad calendar {key} at {index}")
             packed = (packed << width) | value
-        row[f"visit_{kind}_{index}"] = packed
+        row[f"{prefix}_{kind}_{index}"] = packed
     return row
 
 
-def calendar_decisions(tests, *, current=True):
+def calendar_decisions(tests, *, current=True, initial=False):
     """Retain positions even if two rows call the same procedure."""
+    prefix = "first_visit_" if initial else "visit_"
+    layout = INITIAL_COUNTS if initial else CALENDAR_COUNTS
+    series = INITIAL_SERIES if initial else CALENDAR_SERIES
     result = {}
-    visits = {name: {k: v for k, v in test.get("observations", {}).items() if k.startswith("visit_")}
+    visits = {name: {k: v for k, v in test.get("observations", {}).items() if k.startswith(prefix)}
               for name, test in tests.items() if name.endswith("-catalog")}
     if not current and not any(visits.values()):
         return result
-    for actor, (length, expected) in CALENDAR_SERIES.items():
+    for actor, (length, expected) in series.items():
         name = f"game-{actor.lower()}-catalog"
         if tests.get(name, {}).get("state") != "passed":
             continue
         records = visits[name]
-        require(len(records) == len(CALENDAR_COUNTS) * length, f"Incomplete {actor} calendar")
+        require(len(records) == len(layout) * length, f"Incomplete {actor} calendar")
         rows = []
         for i in range(length):
             row = {}
-            for kind, fields in CALENDAR_COUNTS:
-                value = records.get(f"visit_{kind}_{i}")
+            for kind, fields in layout:
+                value = records.get(f"{prefix}{kind}_{i}")
                 require(type(value) is int and value >= 0, f"Invalid {actor} calendar at {i}")
                 for key, width in reversed(fields):
                     value, row[key] = divmod(value, 1 << width)
                 require(not value, f"Extra bits in {actor} calendar at {i}")
             rows.append(row)
-        keys = [field for _, fields in CALENDAR_COUNTS for field, _ in fields]
+        keys = [field for _, fields in layout for field, _ in fields]
         require(digest([[r[k] for k in keys] for r in rows]) == expected,
                 f"Unexpected {actor} calendar outcomes")
         result[actor] = rows
@@ -1574,6 +1590,7 @@ def validate_record(run):
     partner_replies(run["tests"], current=False)
     outing_lessons(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False)
+    calendar_decisions(run["tests"], current=False, initial=True)
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     return_letters(run["tests"], current=False)
@@ -1616,6 +1633,7 @@ def verification(root, features, plan, run=None, local=None):
         partner_replies(results)
         outing_lessons(results)
         calendar_decisions(results)
+        calendar_decisions(results, initial=True)
         card_reports(results)
         opening_presents(results)
         return_letters(results)

@@ -734,10 +734,8 @@ void Compare(Counts& prior,const Counts& taught,unsigned actor,Profile profile) 
     }
     std::cout<<std::endl;
 }
-// Start each replay from the same resident, after the three lessons and
-// card interview. The first path records a prefix for every new request.
-// Revisit that prefix for each alternative. This is coverage of observed
-// decisions, not a Cartesian product of unrelated menus and word draws.
+// Keep the initial vocabulary separate from the resident after lessons.
+// Replay each new decision from its first observed prefix.
 void CalendarReplay(const Talk& original,const Actor& actor,const recovered::PackageView& font,
                     unsigned species,unsigned index,Plan& plan,const Path& prefix,
                     Counts& stats,ObservedProgram& seen) {
@@ -836,7 +834,9 @@ void CalendarReplay(const Talk& original,const Actor& actor,const recovered::Pac
 }
 
 void CalendarDecisions(const Talk& original,const Actor& actor,const recovered::PackageView& font,
-                       unsigned species,const std::vector<unsigned>& entries,ObservedProgram& seen) {
+                       unsigned species,const std::vector<unsigned>& entries,ObservedProgram& seen,
+                       std::vector<unsigned char>& results,bool trained) {
+    Check(results.size()==entries.size(),"Missing calendar return slots");
     for(unsigned index=0;index<entries.size();++index) {
         Plan plan{entries[index]};
         Counts stats;
@@ -846,14 +846,18 @@ void CalendarDecisions(const Talk& original,const Actor& actor,const recovered::
                 CalendarReplay(original,actor,font,species,index,plan,prefix,stats,seen);
             } while(plan.Next(prefix));
             plan.Count(stats);
-            Check(stats.trials==stats.direct+stats.refused && stats.direct &&
+            Check(stats.trials && stats.trials==stats.direct+stats.refused &&
+                  (!trained || stats.trials==stats.direct) &&
                   !stats.unstarted && !stats.unreached && !stats.sampled_out,
                   "Incomplete calendar decisions");
         } catch(const std::exception& e) {
             throw std::runtime_error("Calendar actor "+std::to_string(species)+" index "+
                 std::to_string(index)+" after "+std::to_string(stats.trials)+" trials: "+e.what());
         }
-        std::cout<<"Calendar decisions "<<species<<" index "<<index<<" entry "<<plan.root
+        const auto flags=static_cast<unsigned char>((stats.direct ? 1 : 0)|(stats.refused ? 2 : 0));
+        if(trained) Check(results[index]==flags,"Inconsistent resident outcome");
+        else results[index]=flags;
+        std::cout<<(trained ? "Calendar decisions " : "Calendar initial ")<<species<<" index "<<index<<" entry "<<plan.root
                  <<" paths "<<stats.trials<<" direct "<<stats.direct<<" declines "<<stats.refused
                  <<" sites "<<plan.sites.size()<<" choices "<<stats.planned<<" labels "<<stats.labels
                  <<" expired "<<stats.timeouts<<" draws "<<stats.draws<<" lookups "<<stats.lookups

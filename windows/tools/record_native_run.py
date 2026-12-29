@@ -2759,24 +2759,27 @@ def robo_night_calendar(lines):
                 night_awake=4*7*3*2, night_remarks=9*3, night_advice=9)
 
 
-def read_calendar_decisions(actor, lines, count):
-    """Require one expanded resident transcript per original table position."""
+def read_calendar_decisions(actor, lines, count, *, initial=False):
+    """Require one expanded transcript per original table position."""
+    kind = "initial" if initial else "decisions"
     result = {}
     for i in range(count):
         match = re.fullmatch(
-            rf"Calendar decisions {actor} index {i} entry ([1-9][0-9]*) paths ([1-9][0-9]*) "
-            r"direct ([1-9][0-9]*) declines 0 sites ([0-9]+) choices ([0-9]+) labels ([0-9]+) "
+            rf"Calendar {kind} {actor} index {i} entry ([1-9][0-9]*) paths ([1-9][0-9]*) "
+            r"direct ([0-9]+) declines ([01]) sites ([0-9]+) choices ([0-9]+) labels ([0-9]+) "
             r"expired ([0-9]+) draws ([0-9]+) lookups ([0-9]+) submitted ([0-9]+) "
             r"cancelled ([0-9]+) arrived ([0-9]+)", next(lines, ""))
         require(match and all(s == str(int(s)) for s in match.groups()),
                 f"Missing calendar decisions for actor {actor}, index {i}")
-        entry, paths, direct, sites, choices, labels, expired, draws, lookups, edits, cancelled, arrived = (
+        entry, paths, direct, declined, sites, choices, labels, expired, draws, lookups, edits, cancelled, arrived = (
             map(int, match.groups()))
-        require(paths == direct == 1 + choices - sites and edits == cancelled
+        require(not declined or (initial and paths == 1 and not sites and not choices and not arrived),
+                f"Unexpected calendar refusal for actor {actor}, index {i}")
+        require(paths == direct + declined == 1 + choices - sites and edits == cancelled
                 and labels >= expired and arrived <= paths
                 and choices == labels + expired + draws + lookups + edits + cancelled,
                 f"Inconsistent calendar decisions for actor {actor}, index {i}")
-        result.update(calendar_words(i, entry=entry, paths=paths, sites=sites, arrived=arrived,
+        result.update(calendar_words(i, initial=initial, declined=declined, entry=entry, paths=paths, sites=sites, arrived=arrived,
                                      labels=labels, expired=expired, draws=draws, lookups=lookups, edits=edits))
     return result
 
@@ -2797,8 +2800,9 @@ def resident_calendar(actor, lines):
             "Unexpected calendar outcome after teaching")
     night = robo_night_calendar(lines) if actor == 1 else {}
     visits = read_calendar_decisions(actor, lines, count)
+    visits.update(read_calendar_decisions(actor, lines, count, initial=True))
     mask, cells = next(lines, ""), next(lines, "")
-    require(mask.startswith(f"direct_commands actor={actor} reports=3 ") and
+    require(mask.startswith(f"direct_commands actor={actor} reports=4 ") and
             cells.startswith(f"callback_outcomes actor={actor} rows={count} cells="),
             "Missing direct calendar command trace")
     return dict(resident_lessons=3, resident_answers=submitted, resident_direct=paths,
@@ -4911,7 +4915,7 @@ def program_map(results, lines):
             traces[n] = trace_members([line], actor, i, key if n else 1, size, retry=bool(n), decisions=decisions)
         extra, choices, counts = selection_masks(actor, layout, traces)
         catalog = calendars[i]
-        calendar = trace_members(lines[catalog], actor, i, 3, size, decisions=decisions)
+        calendar = trace_members(lines[catalog], actor, i, 4, size, decisions=decisions)
         events = [s for s in lines[catalog] if s.startswith("callback_outcomes")]
         require(len(events) == 1, f"Missing callback list for {actor}")
         measured = results[catalog]["observations"]

@@ -43,11 +43,11 @@ def original_script(data: Path, actor: int):
 
 def catalog_outcomes(actor, entries, procedures, returns):
     """Mark cold returns, refusals or both. Every trained callback must return."""
-    if (len(returns) != 3 or not entries or not set(entries) <= set(procedures)
+    if (len(returns) != 4 or not entries or not set(entries) <= set(procedures)
             or len(procedures) != len(set(procedures))):
         raise ValueError("Invalid calendar procedure list")
     result = {}
-    for profile, row in zip((22, 23, 24), returns, strict=True):
+    for profile, row in zip((22, 23, 24, 62), returns, strict=True):
         prefix = f"room_callbacks {actor} {profile} ".encode()
         if not row.startswith(prefix):
             raise ValueError("Wrong callback manifest")
@@ -65,14 +65,16 @@ def catalog_outcomes(actor, entries, procedures, returns):
 
 
 def check_calendar_decisions(actor, entries, output):
-    """Match each expanded replay to its original position, including repeated callbacks."""
-    records = [line for line in output.splitlines() if line.startswith(b"Calendar decisions ")]
-    if not entries or len(entries) != len(records):
-        raise ValueError(f"Wrong resident calendar length for actor {actor}")
-    for index, (entry, line) in enumerate(zip(entries, records)):
-        prefix = f"Calendar decisions {actor} index {index} entry {entry} paths ".encode("ascii")
-        if not line.startswith(prefix):
-            raise ValueError(f"Wrong resident calendar callback for actor {actor}, index {index}")
+    """Match both replays to their original positions, including repeated callbacks."""
+    for kind in ("decisions", "initial"):
+        label = f"Calendar {kind} ".encode("ascii")
+        records = [line for line in output.splitlines() if line.startswith(label)]
+        if not entries or len(entries) != len(records):
+            raise ValueError(f"Wrong {kind} calendar length for actor {actor}")
+        for index, (entry, line) in enumerate(zip(entries, records)):
+            prefix = label + f"{actor} index {index} entry {entry} paths ".encode("ascii")
+            if not line.startswith(prefix):
+                raise ValueError(f"Wrong {kind} calendar callback for actor {actor}, index {index}")
 
 
 def measured_catalog(data, actor, traces, returns, output):
@@ -518,7 +520,7 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
             raise ValueError("Invalid replacement conversation")
         expected = (retry,)
     if catalog:
-        expected = (22, 23, 24)
+        expected = (22, 23, 24, 62)
     if route is not None:
         if revisit or catalog or conditions or not (25 <= route <= 45 or 56 <= route <= 61):
             raise ValueError("Invalid route program trace")
