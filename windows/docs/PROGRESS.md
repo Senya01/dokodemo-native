@@ -3637,3 +3637,7 @@ For each of five companions, two seats, seven histories and two replies, the roo
 ## Verifying gift replies
 
 The run reader checks 140 replies in order. It ties each answer to its participant, notebook history, delivered item, reaction and return. The public record keeps the row number, name field, visit count and answer mask for each of the 70 pairs. It stores no player names. An older record can omit the entire series. A partial set or a mismatch between the answers invalidates the series.
+
+## What the companion calls the giver
+
+The interactive Gift exchanges section shows who an incoming gift was attributed to, how the companion addressed them and whether a previous visit count changed. Each seat has a table of five companions and seven notebook states. Choose a plus or minus to inspect one of the two answers. Use the arrow keys to move in the direction shown, even when the answers stack on a narrow screen. Missing or stale evidence hides the tables.

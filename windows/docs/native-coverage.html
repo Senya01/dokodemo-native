@@ -254,9 +254,9 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#souvenir-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#souvenir-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#souvenir-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
 #attention {container-type:inline-size}
 #attention-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:12px 0}
 #attention-grid table {width:100%;table-layout:fixed;border-spacing:2px;border-collapse:separate}
@@ -293,6 +293,29 @@ dialog #close {display:block}
 #souvenir-grid button {background:var(--shade)}
 #souvenirs .legend {margin-top:8px}
 #wheel-grid button[data-kind=second] {background:var(--blue)}
+#gift-replies {margin-top:20px}
+#reply-heading {margin:0;font:600 16px/1.3 var(--sans,system-ui)}
+#gift-replies [data-address=public] {--shade:var(--green)}
+#gift-replies [data-address=card] {--shade:var(--blue)}
+#gift-replies [data-address=alias] {--shade:#ce99ec}
+#gift-replies [data-address=changed] {--shade:var(--amber)}
+#reply-grids {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0}
+#reply-grids table {border-spacing:3px}
+#reply-grids caption {color:var(--ink);font-weight:600;text-align:left;margin-bottom:3px}
+#reply-grids th:first-child {width:82px}
+#reply-grids th {font-size:12px}
+#reply-grids .pair {display:grid;gap:2px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#reply-grids button {min-height:25px;background:var(--shade);font-size:15px}
+@container visits (max-width:780px) {
+  #reply-grids {grid-template-columns:minmax(0,1fr)}
+}
+@container visits (max-width:365px) {
+  #reply-grids .pair {grid-template-columns:minmax(0,1fr)}
+  #reply-grids th {font-size:11px}
+  #reply-grids th:first-child {width:66px;white-space:normal}
+  #reply-grids table {border-spacing:2px 6px}
+}
+@media (forced-colors:active) {#reply-grids button {border:1px solid ButtonText}}
 @container visits (max-width:544px) {
   #phone-grid thead tr+tr th:not(:first-child) {height:63px}
 }
@@ -1125,6 +1148,16 @@ dialog #close {display:block}
     <div id="wheel-info">
       <div role="status"><strong id="wheel-title"></strong><p id="wheel-result"></p><p id="wheel-note"></p></div>
       <div class="question-actions"><a id="wheel-test">Test details</a><a id="wheel-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+  <div id="gift-replies" hidden>
+    <div class="header-line"><h3 id="reply-heading">After opening the gift</h3><span class="muted" id="reply-total"></span></div>
+    <p class="description" id="reply-hint">Choose + for delighted or − for disappointed. The color shows how the companion named the giver. Each test starts with the notebook shown on the left.</p>
+    <div id="reply-legend" class="legend"><span data-address="public"><i class="swatch" aria-hidden="true"></i>Player name</span><span data-address="card"><i class="swatch" aria-hidden="true"></i>Card name</span><span data-address="alias"><i class="swatch" aria-hidden="true"></i>Local alias</span><span data-address="changed"><i class="swatch" aria-hidden="true"></i>Changed name</span></div>
+    <div id="reply-grids"></div>
+    <div id="reply-info">
+      <div role="status"><strong id="reply-title"></strong><p id="reply-person"></p><p id="reply-result"></p></div>
+      <div class="question-actions"><a id="reply-test">Test details</a><a id="reply-code" target="_blank" rel="noreferrer">Test source</a></div>
     </div>
   </div>
 </section>
@@ -2513,6 +2546,7 @@ dialog #close {display:block}
     }));
     if(samples.some((row,j)=>row.some(x=>x.ticks!==(j?239:232) || !Number.isSafeInteger(x.item) ||
        x.item<1 || !Number.isSafeInteger(x.hits) || x.hits<1))) return;
+    giftReplies(samples,test,key);
     $("#wheels").hidden=$("#wheels-link").hidden=false;
     $("#wheel-total").textContent=people.length+" pairs · "+o.gift_returns+" receipts";
     $("#wheel-code").href=source+"tools/room_gift_roulette_test.inc";
@@ -2556,6 +2590,95 @@ dialog #close {display:block}
       });
       $("#wheel-grid tbody").append(row);
     });
+  }
+  function giftReplies(samples,test,key) {
+    const kinds=[
+      ["new","New giver","The notebook has no matching card."],
+      ["known","Known","The name and ID match the first card."],
+      ["alias","Local alias","The correct card follows a namesake. The companion uses its local alias."],
+      ["renamed","Renamed","The ID still matches. The new name replaces the old alias in this message."],
+      ["different","Namesake","The name matches a card, but the ID is different."],
+      ["absent","No IDs","Neither player has an ID. A stored zero is a different value."],
+      ["single","One ID","Only the first player has an ID. Its value is zero."]
+    ];
+    const panels=[];
+    let active,count=0;
+    for(const [seat,people] of samples.entries()) {
+      const table=el("table"),buttons=[];
+      let tabStop;
+      table.className="visit-table";
+      table.createCaption().textContent=people[0].seat+" seat";
+      table.setAttribute("aria-describedby","reply-hint");
+      const labels=table.createTHead().insertRow();
+      for(const name of ["Notebook",...people.map(x=>x.name)]) {
+        const th=el("th",name);
+        th.scope="col";
+        labels.append(th);
+      }
+      const body=table.createTBody();
+      for(const [kind,title,why] of kinds) {
+        const row=body.insertRow(),th=el("th",title);
+        th.scope="row";
+        row.append(th);
+        for(const x of people) {
+          const field=k=>test.observations[x.name.toLowerCase()+"_gift_reply_"+seat+"_"+kind+"_"+k];
+          const partner=field("row"),column=field("field"),visits=field("visits");
+          const first=kind==="known" || (kind==="single" && seat===1);
+          const second=kind==="alias" || kind==="renamed";
+          if(field("answers")!==3 || partner!==(first?601:second?602:0) ||
+             column!==(first?1:kind==="alias"?13:0) || visits!==(partner?2:0)) return;
+          const address=column===13?"alias":column===1?"card":partner?"changed":"public";
+          const line=column===13?"the local alias":column===1?"the name from the card":"the incoming player name";
+          const pair=el("div");
+          pair.className="pair";
+          row.insertCell().append(pair);
+          for(const [symbol,answer] of [["+","Delighted"],["−","Disappointed"]]) {
+            const id=buttons.length,button=el("button",symbol);
+            button.type="button";
+            button.dataset.address=address;
+            button.title=[x.name,x.seat+" seat",title,answer].join(" · ");
+            button.tabIndex=id?-1:0;
+            button.setAttribute("aria-pressed","false");
+            button.setAttribute("aria-label",button.title);
+            const choose=()=>{
+              if(active) active.setAttribute("aria-pressed","false");
+              active=button;
+              if(tabStop) tabStop.tabIndex=-1;
+              tabStop=button;
+              button.tabIndex=0;
+              button.setAttribute("aria-pressed","true");
+              $("#reply-title").textContent=button.title;
+              $("#reply-person").textContent=why+" "+x.name+" used "+line+" for item "+x.item+".";
+              $("#reply-result").textContent=(partner?"Card "+partner+" recorded visit "+visits+". ":
+                "No card was updated. ")+"The selected reply played and control returned.";
+            };
+            button.addEventListener("focus",choose);
+            button.addEventListener("click",choose);
+            button.addEventListener("keydown",event=>{
+              if(pair.lastChild.offsetTop===pair.firstChild.offsetTop)
+                return visitCursor(event,buttons,id,2*people.length);
+              // Stacked answer pairs use the visible row order.
+              const narrow=buttons.map((_,n)=>{
+                const r=Math.floor(n/people.length);
+                return buttons[2*people.length*Math.floor(r/2)+2*(n%people.length)+r%2];
+              });
+              visitCursor(event,narrow,narrow.indexOf(button),people.length);
+            });
+            buttons.push(button);
+            pair.append(button);
+            if(!id) tabStop=button;
+            ++count;
+          }
+        }
+      }
+      panels.push({table,first:buttons[0]});
+    }
+    $("#reply-total").textContent=count+" responses · "+kinds.length+" notebook states";
+    $("#reply-test").href="#"+testId(key);
+    $("#reply-code").href=source+"tools/room_gift_roulette_test.inc";
+    $("#reply-grids").append(...panels.map(p=>p.table));
+    $("#gift-replies").hidden=false;
+    panels[0].first.click();
   }
   giftWheel();
 
