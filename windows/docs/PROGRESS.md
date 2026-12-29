@@ -3247,3 +3247,7 @@ The calendar suite starts from a resident with three lessons and a friend interv
 ## The source order of calendar visits
 
 The installed scripts supply the callback list. The reader pairs every resident decision record with its position and procedure before accepting a trace. If a conversation appears at more than one position, each entry needs its own record.
+
+## The resident calendar record
+
+Each row records its script entry, returned paths, decisions and transfers. The journal requires 30,092 direct returns at 6,137 decision sites across the five actors. Each site has a first visit and a replay for every additional option. Changing a count, exchanging two different rows or dropping a record invalidates the calendar evidence.

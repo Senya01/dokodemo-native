@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
-    TORO_TRAIT_QUESTIONS, trait_expiry,
+    TORO_TRAIT_QUESTIONS, calendar_words, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
@@ -2759,6 +2759,28 @@ def robo_night_calendar(lines):
                 night_awake=4*7*3*2, night_remarks=9*3, night_advice=9)
 
 
+def read_calendar_decisions(actor, lines, count):
+    """Require one expanded resident transcript per original table position."""
+    result = {}
+    for i in range(count):
+        match = re.fullmatch(
+            rf"Calendar decisions {actor} index {i} entry ([1-9][0-9]*) paths ([1-9][0-9]*) "
+            r"direct ([1-9][0-9]*) declines 0 sites ([0-9]+) choices ([0-9]+) labels ([0-9]+) "
+            r"expired ([0-9]+) draws ([0-9]+) lookups ([0-9]+) submitted ([0-9]+) "
+            r"cancelled ([0-9]+) arrived ([0-9]+)", next(lines, ""))
+        require(match and all(s == str(int(s)) for s in match.groups()),
+                f"Missing calendar decisions for actor {actor}, index {i}")
+        entry, paths, direct, sites, choices, labels, expired, draws, lookups, edits, cancelled, arrived = (
+            map(int, match.groups()))
+        require(paths == direct == 1 + choices - sites and edits == cancelled
+                and labels >= expired and arrived <= paths
+                and choices == labels + expired + draws + lookups + edits + cancelled,
+                f"Inconsistent calendar decisions for actor {actor}, index {i}")
+        result.update(calendar_words(i, entry=entry, paths=paths, sites=sites, arrived=arrived,
+                                     labels=labels, expired=expired, draws=draws, lookups=lookups, edits=edits))
+    return result
+
+
 def resident_calendar(actor, lines):
     """Match the real interview, three lessons and all later callback replies."""
     answer, relation, address, keyboard, asks = (
@@ -2774,12 +2796,13 @@ def resident_calendar(actor, lines):
                                 f"paths={paths} direct={paths} refused=0 answers={submitted} alternate={alternate}"),
             "Unexpected calendar outcome after teaching")
     night = robo_night_calendar(lines) if actor == 1 else {}
+    visits = read_calendar_decisions(actor, lines, count)
     mask, cells = next(lines, ""), next(lines, "")
     require(mask.startswith(f"direct_commands actor={actor} reports=3 ") and
             cells.startswith(f"callback_outcomes actor={actor} rows={count} cells="),
             "Missing direct calendar command trace")
     return dict(resident_lessons=3, resident_answers=submitted, resident_direct=paths,
-                resident_alternate=alternate, resident_callbacks=count, **night)
+                resident_alternate=alternate, resident_callbacks=count, **night, **visits)
 
 
 def dialogue_measurements(name, output):

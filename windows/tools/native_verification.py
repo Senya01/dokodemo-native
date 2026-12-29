@@ -1122,6 +1122,66 @@ def partner_replies(tests, *, current=True):
     return {actor: [int(width) for width in widths] for actor, widths in PARTNER_WIDTHS.items()}
 
 
+# Two exact JSON integers per calendar row. The path count includes
+# the first run. Each further run takes one untried edge at a witnessed site.
+CALENDAR_COUNTS = (
+    ("path", (("entry", 20), ("paths", 12), ("sites", 10), ("arrived", 10))),
+    ("edge", (("labels", 10), ("expired", 10), ("draws", 12), ("lookups", 12), ("edits", 8))),
+)
+
+# Actor, row count and digest of the ordered, unpacked counters. The runner
+# separately compares each callback with the corresponding script table.
+CALENDAR_SERIES = {
+    "Toro": (141, "9d0eec37ff675d7be9658bf9f625d67eaaa5fdddb8d7238edda4ddca3af5b6ef"),
+    "Robo": (113, "5f88f371b2894c4c0fc669b438fa2d532eba6b1efb3543262f418dbf2c676d90"),
+    "Usagi": (124, "3bfe6cc645bd31e758abe3dbd5ac43c1235aeedc10a477ff42e92f8c636e4baa"),
+    "Inu": (135, "a00e96b84d27276e39313ece0152088cc38ec3c3fa57e8970017c1c924562b0a"),
+    "Kaeru": (113, "db9a5ec4652b481d38223b01974c065c417b03b50fd7271bef36b9e104bc2b9d"),
+}
+
+
+def calendar_words(index, **counts):
+    row = {}
+    for kind, fields in CALENDAR_COUNTS:
+        packed = 0
+        for key, width in fields:
+            value = counts[key]
+            require(type(value) is int and 0 <= value < 1 << width, f"Bad calendar {key} at {index}")
+            packed = (packed << width) | value
+        row[f"visit_{kind}_{index}"] = packed
+    return row
+
+
+def calendar_decisions(tests, *, current=True):
+    """Retain positions even if two rows call the same procedure."""
+    result = {}
+    visits = {name: {k: v for k, v in test.get("observations", {}).items() if k.startswith("visit_")}
+              for name, test in tests.items() if name.endswith("-catalog")}
+    if not current and not any(visits.values()):
+        return result
+    for actor, (length, expected) in CALENDAR_SERIES.items():
+        name = f"game-{actor.lower()}-catalog"
+        if tests.get(name, {}).get("state") != "passed":
+            continue
+        records = visits[name]
+        require(len(records) == len(CALENDAR_COUNTS) * length, f"Incomplete {actor} calendar")
+        rows = []
+        for i in range(length):
+            row = {}
+            for kind, fields in CALENDAR_COUNTS:
+                value = records.get(f"visit_{kind}_{i}")
+                require(type(value) is int and value >= 0, f"Invalid {actor} calendar at {i}")
+                for key, width in reversed(fields):
+                    value, row[key] = divmod(value, 1 << width)
+                require(not value, f"Extra bits in {actor} calendar at {i}")
+            rows.append(row)
+        keys = [field for _, fields in CALENDAR_COUNTS for field, _ in fields]
+        require(digest([[r[k] for k in keys] for r in rows]) == expected,
+                f"Unexpected {actor} calendar outcomes")
+        result[actor] = rows
+    return result
+
+
 def outing_lessons(tests, *, current=True):
     """Reconstruct only category screens with all replies and the independent source check."""
     from native_code_inventory import ACTORS
@@ -1513,6 +1573,7 @@ def validate_record(run):
     guest_responses(run["tests"], current=False)
     partner_replies(run["tests"], current=False)
     outing_lessons(run["tests"], current=False)
+    calendar_decisions(run["tests"], current=False)
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     return_letters(run["tests"], current=False)
@@ -1554,6 +1615,7 @@ def verification(root, features, plan, run=None, local=None):
         guest_responses(results)
         partner_replies(results)
         outing_lessons(results)
+        calendar_decisions(results)
         card_reports(results)
         opening_presents(results)
         return_letters(results)

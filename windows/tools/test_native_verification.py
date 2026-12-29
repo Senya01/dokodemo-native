@@ -36,6 +36,12 @@ def altered_cue_hash(log):
     return digest, ("1" if digest[0] == "0" else "0") + digest[1:]
 
 
+def example_visits(actor, count):
+    return [f"Calendar decisions {actor} index {i} entry {500+i} paths 3 direct 3 declines 0 sites 1 "
+            "choices 3 labels 2 expired 1 draws 0 lookups 0 submitted 0 cancelled 0 arrived 0"
+            for i in range(count)]
+
+
 class JournalTests(unittest.TestCase):
     def test_guest_questions_retain_only_the_current_pair(self):
         import test_room_friends_menu as guests
@@ -2448,13 +2454,37 @@ class JournalTests(unittest.TestCase):
                 join_procedures(layout, 3, 0, 0, 0, hits, kinds)
         record = ["Actor 2 first card interview row 601 answer 1 relation 132 address 5 keyboard none asks 4 returns 1",
                   "calendar_resident actor=2 lessons=3 lesson_answers=20 entries=124 paths=503 direct=503 "
-                  "refused=0 answers=1132 alternate=621",
+                  "refused=0 answers=1132 alternate=621", *example_visits(2, 124),
                   "direct_commands actor=2 reports=3 total=2 seen=1 mask=01", "callback_outcomes actor=2 rows=124 cells=1"]
         self.assertEqual(resident_calendar(2, iter(record))["resident_callbacks"], 124)
         for before, after in (("actor=2", "actor=1"), ("row 601", "row 600"), ("lessons=3", "lessons=0"),
                               ("direct=503", "direct=502"), ("relation 132", "relation 33"), ("reports=3", "reports=1")):
             with self.assertRaises(ValueError):
                 resident_calendar(2, iter(line.replace(before, after) for line in record))
+
+    def test_calendar_replay_requires_separate_ordered_rows_and_complete_decisions(self):
+        from native_verification import calendar_decisions
+        from record_native_run import read_calendar_decisions
+        first, second = example_visits(2, 2)
+        words = read_calendar_decisions(2, iter([first, second]), 2)
+        self.assertEqual(len(words), 4)
+        self.assertNotEqual(words["visit_path_0"], words["visit_path_1"])
+        for bad in ([first], [second, first], [first, first]):
+            with self.assertRaises(ValueError):
+                read_calendar_decisions(2, iter(bad), 2)
+        for before, after in (("decisions 2", "decisions 3"), ("direct 3", "direct 2"),
+                              ("declines 0", "declines 1"), ("sites 1", "sites 0"),
+                              ("labels 2", "labels 1"), ("cancelled 0", "cancelled 1"),
+                              ("arrived 0", "arrived 4"), ("entry 500", "entry 1048576")):
+            with self.assertRaises(ValueError):
+                read_calendar_decisions(2, iter([first.replace(before, after)]), 1)
+        record = {"game-usagi-catalog": dict(state="passed", observations={})}
+        self.assertEqual(calendar_decisions(record, current=False), {})
+        with self.assertRaises(ValueError):
+            calendar_decisions(record)
+        record["game-usagi-catalog"]["observations"] = read_calendar_decisions(2, iter(example_visits(2, 124)), 124)
+        with self.assertRaises(ValueError):
+            calendar_decisions(record, current=False)
 
     def test_robo_night_topics_require_all_months_dates_and_replies(self):
         from record_native_run import resident_calendar
@@ -2470,7 +2500,8 @@ class JournalTests(unittest.TestCase):
                  for month, day in ((1, 5), (3, 2), (6, 1), (9, 7))]
         nights = [*sky, "Robo midnight weather months 12 returned 24 second 12", *dates, *awake,
                   "Robo midnight phrases 9 endings 3 advice 9 returned 36"]
-        end = ["direct_commands actor=1 reports=3 total=2 seen=1 mask=01", "callback_outcomes actor=1 rows=113 cells=1"]
+        end = [*example_visits(1, 113), "direct_commands actor=1 reports=3 total=2 seen=1 mask=01",
+               "callback_outcomes actor=1 rows=113 cells=1"]
         observed = resident_calendar(1, iter(start+nights+end))
         self.assertEqual(observed["resident_direct"], 404)
         self.assertEqual({k: n for k, n in observed.items() if k.startswith("night_")},
