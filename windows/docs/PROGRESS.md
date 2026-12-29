@@ -3729,3 +3729,7 @@ The same recipient accepts two guest profiles in independent local exchanges. Tw
 ## What Toro knows about a guest
 
 The guest profile determines the first dictionary filter. A separate three-way draw selects a body part, a wearable or an activity. The test checks the actual calls to 128C, the printed spelling and the response to the second question. Two exchanged profiles, three draws and four answer paths give 24 returns. The test controls the requested draw after the first question, leaving all other draws with the partner fixture.
+
+## The robot's invitation and appraisal
+
+Two conversations following a card exchange use different draws. The three descriptions each lead to a two-way question. The four plans for meeting again include the companion field on the card. The component matches the selected arm to a phrase in the expanded message, checks the guest operands and follows all ten paths through a return.

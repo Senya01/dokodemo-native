@@ -419,6 +419,37 @@ void GuestDescriptions(const std::filesystem::path& media,const recovered::Packa
     }
 }
 
+// An appraisal has a follow-up question. A plan for meeting again has
+// no question. Check the actual line after the chosen local is expanded.
+void RobotReplies(const std::filesystem::path& media,const recovered::PackageView& font,
+                  const RoomActivityEvent& start,ObservedProgram& seen,unsigned actor) {
+    if(actor!=1) return;
+    struct Topic { unsigned rank,body,pick,count,message; };
+    constexpr Topic topics[]{
+        {36,0x582e1,0x58342,3,0x583d7},{37,0x581f0,0x5823f,4,0x582bd}};
+    constexpr std::string_view phrases[][4]{
+        {"\x82\xa2\x82\xa2\x90\x6c","\x83\x5f\x83\x81","\x82\xc1\x82\xdb\x82\xa2",{}},
+        {"\x89\xef\x82\xa6","\x97\x56\x82\xd1","\x89\xef\x82\xa2","\x88\xea\x8f\x8f"}};
+    for(const auto& topic:topics) for(unsigned draw=0;draw<topic.count;++draw) {
+        const bool plan=topic.rank==37;
+        PlayCardReplies(media,font,start,seen,actor,{1,1,1,1},topic.rank,topic.body,plan?1:2,
+            "robot",draw,[&](const CardReply& reply,const PartnerAnswers& answers,const RoomScriptVisits& trace) {
+                GuestSwitch(trace,topic.pick+1,draw+1);
+                const auto& line=reply.lines.at(topic.message);
+                const auto& words=reply.words.at(topic.message);
+                Check(!words.empty() && words[0].row==601 && words[0].field==13,
+                      "Robot omitted the guest name");
+                Check(answers.path.size()==unsigned(!plan) &&
+                      (plan || (answers.path[0].resume==0x9750 && answers.path[0].count==2)),
+                      "Unexpected question after the robot's remark");
+                Check(!plan || (words.size()>=2 && words[1].row==601 && words[1].field==21),
+                      "Robot omitted the other companion");
+                Check(line.find(phrases[plan][draw])!=std::string::npos,"Wrong robot guest remark");
+                return topic.message;
+            },{topic.pick,topic.count,draw});
+    }
+}
+
 // Branch from the real phone prompt before the separate refusal run.
 // The keypad owner returns an empty string on cancellation. No number
 // may be substituted from either profile.
@@ -663,6 +694,7 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
     ScoreReplies(media,font,start,seen,actor);
     GenderReplies(media,font,start,seen,actor);
     GuestDescriptions(media,font,start,seen,actor);
+    RobotReplies(media,font,start,seen,actor);
     roster_sweep::WriteCommands(seen,actor,roster_sweep::Profile::partner);
     roster_sweep::WriteCommands(requests,peer->actor,roster_sweep::Profile::deferred_sender);
     roster_sweep::WriteCommands(replies,host->actor,roster_sweep::Profile::deferred_recipient);
