@@ -50,7 +50,7 @@ cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The default CTest suite covers synthetic components, controller mapping and the null audio queue. CTest sets `DOKODEMO_TEST_AUDIO=null` for each test.
+The default CTest suite covers synthetic components, controller mapping and the null audio queue. CTest sets `DOKODEMO_TEST_AUDIO=null` for each test. You can also run `python -B tools/test_build_headers.py` to check the header generator without a disc or decoder.
 
 ## Local game data
 

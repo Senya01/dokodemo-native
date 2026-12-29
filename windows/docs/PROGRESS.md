@@ -4105,3 +4105,7 @@ The Windows header needs the frame counts and loop bounds of 25 songs, plus the 
 ## Generate the two Windows build headers directly from a local ISO
 
 The --from-iso path in [generate-user-headers.py](../tools/generate-user-headers.py) reads the original BOOT and music records in memory. It verifies the local v1.01 disc and writes both headers to a new directory. Running the command with no extracted assets produced 10,340 bytes across two headers. Both files matched the prepared-input path and the headers from the existing build byte for byte. The game still needs its own media and runtime decoder. See [Build](../README.md#build).
+
+## Disc header checks without assets
+
+[Ten synthetic tests](../tools/test_build_headers.py) exercise the two audio formats, loop bounds, delay and sample counts. They also check command arguments, a wrong image, refused destinations, a failed input recheck, an occupied output and a complete successful pair. They run without the ISO, a decoder or a game process.
