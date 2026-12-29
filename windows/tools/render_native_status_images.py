@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -815,6 +815,41 @@ def map_svg(data: dict) -> str:
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 8, "excursion")
             caption = ("Green and purple pair a visit with its replacement word. Blue closes the editor without keeping a draft."
                        if replaced else "Each square shows an invitation choice. Blue ends each menu with Back and Cancel.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+        from native_verification import lesson_selectors
+        direct = lesson_selectors(card_tests, current=False)
+        if direct:
+            from native_code_inventory import ACTORS
+            from room_outing_cases import SUBTYPE_INDEX, SUBTYPE_RESULTS, subtype_cases
+
+            recorded = verification["run"]["script_coverage"]
+            order = {actor: "" for actor in ACTORS}
+            answers = order.copy()
+            for field, actor, pc, arm, key, cases in subtype_cases():
+                name = ACTORS[actor]
+                masks = recorded[name]
+                reached = all(masks[attr][SUBTYPE_INDEX][arm-1] == "1" for attr in ("switches", "calls"))
+                order[name] += "H" if reached else "-"
+                for idx, (first, _, result) in enumerate(cases):
+                    if direct[field] & (1 << idx):
+                        nested = SUBTYPE_RESULTS[key][first] == "food"
+                        answers[name] += "B" if result is None else "F" if nested else "A"
+            seen = sum(s.count("H") for s in order.values())
+            total = sum(map(len, order.values()))
+            palette = {"H": ("#39b873", "Branch and call"), "-": ("#7589a2", "No paired trace")}
+            top = section(bottom+18, f"Vocabulary menus in script traces    {seen}/{total} observed", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, order, palette, 16, "selector-trace")
+            caption = "The nine squares follow the category switch in each script. Direct tests below never fill this row."
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+
+            paths = sum(map(len, answers.values()))
+            palette = {"A": ("#39b873", "Category chosen"), "F": ("#84bdc8", "Food or drink submenu"),
+                       "B": ("#efbe60", "Back")}
+            top = section(bottom+18, f"Vocabulary answers from a test caller    {paths} returns", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, answers, palette, 11, "selector-answer")
+            caption = "Each square checks the chosen category or cancellation before the next question. The test supplies a reserved word."
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         visits = calendar_decisions(card_tests, current=False)

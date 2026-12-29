@@ -3765,3 +3765,7 @@ The recorder follows the full prompt and return sequence in the talk-state test.
 ## What triggered a category question
 
 The Outing words map separates 45 script branches from 210 direct replies. Each menu links to its actor, switch arm, mask and original selector. A missing branch or call stays gray even when its direct answers pass. The source verifier checks the procedure index against each original script. Select a reply to see the category and detail returned before the next question.
+
+## Vocabulary menu coverage in the README
+
+Each companion has nine script tiles in switch order and 42 direct answer tiles. A gray tile remains where a script call or its switch arm was missing. The direct answer row distinguishes submenu choices and cancellations. These views expand existing code coverage and do not add another system to the headline total.
