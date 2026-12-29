@@ -136,24 +136,65 @@ bool RoomCardSeats::matches(const KscSaveValue& record) const {
            guest.player.player==expected.player.player && guest.player.nickname==expected.player.nickname;
 }
 
+KscSaveValue GiftSender::Record() const {
+    if (!ValidName(name) || (id && *id>0x0fffffffu))
+        throw std::invalid_argument("Invalid gift sender");
+    return {0x90000002u,{},{{0x60000000u,name,{}},{id ? (0x20000000u|*id) : 0u,{},{}}}};
+}
+
+GiftSender GiftSender::Read(const KscSaveValue& record) {
+    if (record.word!=0x90000002u || !record.text.empty() || record.children.size()!=2)
+        throw std::invalid_argument("Wrong gift sender record");
+    const auto& player=record.children[0];
+    const auto& number=record.children[1];
+    if ((player.word>>28)!=6 || !player.children.empty() || !ValidName(player.text) ||
+        (number.word && (number.word>>28)!=2) || !number.text.empty() || !number.children.empty())
+        throw std::invalid_argument("Invalid gift sender name or ID");
+    GiftSender sender{player.text,{}};
+    if (number.word) sender.id=number.word&0x0fffffffu;
+    return sender;
+}
+
+RoomRecordExchange::Supplement GiftNameExchange(const GiftSender& local, std::optional<GiftSender>& peer) {
+    if (peer) throw std::logic_error("Previous gift sender still active");
+    return {
+        [offer=local.Record()](const KscSaveValue&,bool) { return offer; },
+        [id=local.id,&peer](const KscSaveValue&,const KscSaveValue& record) {
+            auto sender=GiftSender::Read(record);
+            if (peer || (id && id==sender.id)) return false;
+            peer=std::move(sender);
+            return true;
+        }
+    };
+}
+
+namespace {
+constexpr std::array<unsigned char,4> tag{'D','I','D',1};
+std::uint32_t ReadCardId(const std::filesystem::path& path) {
+    std::ifstream input(path,std::ios::binary);
+    std::array<unsigned char,8> record{};
+    if (!input.read(reinterpret_cast<char*>(record.data()),record.size()) ||
+        input.peek()!=std::char_traits<char>::eof() || input.bad() ||
+        !std::equal(tag.begin(),tag.end(),record.begin()) || record[4]>15)
+        throw std::runtime_error("Invalid local friend card identity");
+    return std::uint32_t(record[4])<<24 | std::uint32_t(record[5])<<16 |
+           std::uint32_t(record[6])<<8 | record[7];
+}
+}
+
+std::optional<std::uint32_t> ExistingCardId(const std::filesystem::path& directory) {
+    const auto path=directory/"dokodemo-card-id.bin";
+    if (!std::filesystem::exists(path)) return {};
+    return ReadCardId(path);
+}
+
 // The handheld derives its 28-bit DOKO-ID from the local network
 // address. A Windows installation owns a random replacement. It outlives
 // a connection and stays outside the six files in a transferable slot.
 std::uint32_t LocalCardId(const std::filesystem::path& directory) {
     std::filesystem::create_directories(directory);
     const auto path=directory/"dokodemo-card-id.bin";
-    constexpr std::array<unsigned char,4> tag{'D','I','D',1};
-    const auto read=[&] {
-        std::ifstream input(path,std::ios::binary);
-        std::array<unsigned char,8> record{};
-        if (!input.read(reinterpret_cast<char*>(record.data()),record.size()) ||
-            input.peek()!=std::char_traits<char>::eof() || input.bad() ||
-            !std::equal(tag.begin(),tag.end(),record.begin()) || record[4]>15)
-            throw std::runtime_error("Invalid local friend card identity");
-        return std::uint32_t(record[4])<<24 | std::uint32_t(record[5])<<16 |
-               std::uint32_t(record[6])<<8 | record[7];
-    };
-    if (std::filesystem::exists(path)) return read();
+    if (std::filesystem::exists(path)) return ReadCardId(path);
     std::random_device random;
     const auto id=std::uniform_int_distribution<std::uint32_t>(0,0x0fffffffu)(random);
     std::array<unsigned char,8> record{};
@@ -167,9 +208,9 @@ std::uint32_t LocalCardId(const std::filesystem::path& directory) {
 #else
     out=std::fopen(path.c_str(),"wbx");
 #endif
-    if (!out) return read();
+    if (!out) return ReadCardId(path);
     const auto written=std::fwrite(record.data(),1,record.size(),out);
-    if (std::fclose(out)!=0 || written!=record.size() || read()!=id)
+    if (std::fclose(out)!=0 || written!=record.size() || ReadCardId(path)!=id)
         throw std::runtime_error("Could not save local friend card identity");
     return id;
 }

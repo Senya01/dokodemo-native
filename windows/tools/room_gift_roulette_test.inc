@@ -223,11 +223,46 @@ void ChooseOffer(mail_forms::Side& owner,unsigned offered,bool marked) {
     Check(EncodeKscSaveGraph(bag.SaveTable().children.front())==initial,"Selection consumed a gift");
 }
 
+void GiftNames() {
+    // No ID, ID zero and the last 28-bit ID must all survive the wire.
+    for(const GiftSender who : {GiftSender{"MINA",{}},GiftSender{"NANA",0},
+                                GiftSender{"\x82\xc8",0x0fffffffu}}) {
+        const auto output=who.Record();
+        Check(output.children.size()==2 && output.children[0].text==who.name &&
+              output.children[1].word==(who.id?(0x20000000u|*who.id):0u),"Wrong gift disclosure");
+        const auto bytes=EncodeKscSaveGraph(output);
+        std::size_t used=0;
+        const auto value=GiftSender::Read(DecodeKscSaveGraph(bytes.data(),bytes.size(),used));
+        Check(used==bytes.size() && value.id==who.id && value.name==who.name,"Gift identity round trip");
+    }
+    const GiftSender local{"LOCAL",0};
+    Reject([]{GiftSender{"",0}.Record();},"Empty sender name");
+    Reject([]{GiftSender{"MINA",0x10000000u}.Record();},"ID exceeds 28 bits");
+    const auto altered=[&](auto change) {
+        auto body=local.Record();
+        change(body);
+        Reject([&]{GiftSender::Read(body);},"Malformed gift sender");
+    };
+    altered([](auto& r){r.children.push_back({});});
+    altered([](auto& r){r.children[0].text="\x82";});
+    altered([](auto& r){r.children[0].text="   ";});
+    altered([](auto& r){r.children[1].word=0x30000000u;});
+    altered([](auto& r){r.children[1].children.push_back({});});
+    std::optional<GiftSender> peer;
+    const auto form=GiftNameExchange(local,peer);
+    Check(!form.accept({},local.Record()) && !peer,"Own ID accepted as a gift partner");
+    const GiftSender other{"MINA",1};
+    Check(form.accept({},other.Record()) && peer && peer->name==other.name &&
+          !form.accept({},other.Record()),"Duplicate gift sender admitted");
+    Reject([&]{GiftNameExchange(local,peer);},"Reused preceding gift sender");
+}
+
 struct Participant {
     mail_forms::Side owner;
     std::optional<RoomInventory> accepted;
     std::optional<RoomRecordExchange> records;
     const unsigned seat,offered,destination;
+    std::optional<GiftSender> sender;
     unsigned receipts=0;
     RoomInventoryItem original;
     std::shared_ptr<const RoomScriptVisits> trace;
@@ -273,7 +308,8 @@ struct Participant {
                 accepted=owner.bag.WithGiftSwap(offered,offer,0x261119);
                 return true;
             },
-            [this](const KscSaveValue&) { ++receipts; return owner.bag.GiftDestination(offered); });
+            [this](const KscSaveValue&) { ++receipts; return owner.bag.GiftDestination(offered); },
+            GiftNameExchange({seat?"MINA":"NANA",owner.id},sender));
     }
 
     void Poll() {
@@ -445,6 +481,7 @@ void CheckGiftRoulette(const std::filesystem::path& media,const recovered::Packa
     using namespace gift_roulette_test;
     RoomGiftRouletteRenderer renderer;
     std::string error;
+    gift_roulette_test::GiftNames();
     if(!renderer.Load(media.parent_path()/"inventory",error)) throw std::runtime_error(error);
     Check(renderer.fov()==13 && renderer.speaker_pose()==std::array<float,3>{900,0,-6},
           "Wrong gift camera angle or ASC 272 position");
@@ -468,6 +505,8 @@ void CheckGiftRoulette(const std::filesystem::path& media,const recovered::Packa
         }
         Check(a->receipts==1 && b->receipts==1 && link.inbox[0].empty() && link.inbox[1].empty(),
               "Incomplete two-party approval");
+        Check(a->sender && a->sender->id==b->owner.id && a->sender->name=="MINA" &&
+              b->sender && b->sender->id==a->owner.id && b->sender->name=="NANA","Reversed gift senders");
         Present(*a,*b,renderer);
         Present(*b,*a,renderer);
     };

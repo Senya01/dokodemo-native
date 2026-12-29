@@ -3617,3 +3617,7 @@ Each companion has five cells. Skip the first lesson or start with one or two wo
 ## The five first gift paths in the README
 
 Each companion’s row starts with a declined editor. The next two tiles cover choices A and B after teaching one word. Blue tiles required a second visit to finish the lesson. The last two trials completed both editors immediately. Each delivery uses a real dictionary lookup.
+
+## The gift sender record
+
+The in-memory Windows channel tests send the public player name and an optional existing card ID in a separate record. All twelve receipts check the other seat. The reader distinguishes no ID, zero and the largest valid ID. It rejects a repeated sender, the local ID and malformed names before approval. The record carries no phone number, birthday or notebook. The room connection still uses the item alone in this revision.

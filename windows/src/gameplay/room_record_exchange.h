@@ -7,6 +7,16 @@
 
 namespace dokodemo::gameplay {
 
+// The gift reply uses only the public player name and, if already
+// issued, the card ID. An absent ID is distinct from tagged integer zero.
+struct GiftSender {
+    std::string name;
+    std::optional<std::uint32_t> id;
+    KscSaveValue Record() const;
+    static GiftSender Read(const KscSaveValue& record);
+};
+
+std::optional<std::uint32_t> ExistingCardId(const std::filesystem::path& directory);
 std::uint32_t LocalCardId(const std::filesystem::path& directory);
 
 // The matching service has eight destinations. Windows currently
@@ -72,5 +82,7 @@ private:
     std::optional<KscSaveValue> received_;
     std::optional<unsigned> row_;
 };
+
+RoomRecordExchange::Supplement GiftNameExchange(const GiftSender& local, std::optional<GiftSender>& peer);
 
 } // namespace dokodemo::gameplay
