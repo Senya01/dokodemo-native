@@ -3677,3 +3677,7 @@ When the player takes over while the introduction is still open, the script can 
 ## Returning to the player before the invitation closes
 
 The room now keeps the inventory available when the player takes over from a visitor. Each guest updates the contact count on leaving. The final player contact goes through the normal room handoff. The script can report separate guest and lesson totals, issue a milestone gift and return from the inventory. Across all five residents the component checks 115 cases, including two guests in the same invitation, a returning teacher, player name entry, four thresholds and already claimed gifts. The last threshold is 99 other people. The announcement includes the player in the hundred.
+
+## The lesson count on the answer panel
+
+The second answer list in a guest report embeds an index with inline control 1B. Passing those bytes through to the font stopped the room at the lesson count for every resident. The reader now uses the current invitation counter at that position. The packer checks both the local slot in the first list and the counter index in the second. The tests read the labels with one or two new guests and one or two lessons.

@@ -1824,10 +1824,15 @@ void CheckVisitorReport(const gameplay::RoomTalkState& original,const recovered:
                       "Wrong player reply menu");
                 if(questions>=first) {
                     const auto resume=talk_sweep::Observe(talk).resume;
-                    if(questions==first && people) Check(summary && resume==pc.prompt,"Missing guest prompt");
-                    else if(words && questions==first+bool(people))
-                        Check(learned && resume==pc.prompt+0x3c,"Missing lesson prompt");
-                    else Check(award && resume==pc.name-6,"Missing reward prompt");
+                    if(questions==first && people) {
+                        Check(summary && resume==pc.prompt &&
+                              menu[1].find(std::to_string(people)+"\x90\x6c")==0,
+                              "Wrong guest count in the reply label");
+                    } else if(words && questions==first+bool(people)) {
+                        Check(learned && resume==pc.prompt+0x3c &&
+                              menu[1].find(std::to_string(words)+"\x8c\xc2")==0,
+                              "Wrong lesson count in the reply label");
+                    } else Check(award && resume==pc.name-6,"Missing reward prompt");
                 }
                 button=talk.answer_cursor()==choice?0x2000:0x40;
             }

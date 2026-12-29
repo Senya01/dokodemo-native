@@ -2308,6 +2308,17 @@ RoomTalkState::Value RoomTalkState::ReadText() {
                 operand.control_pc=control_pc;
                 operand.local=local;
             }
+        } else if(c==0x1b) {
+            // In the player's second reply list, the count is a script
+            // cell. The first list reads a frame local.
+            const auto& route=introductions[actor_number_];
+            const auto control=pc_-1;
+            const auto index=int(Read(2));
+            Require(friends_introduction_ && control==route.entry-0x43 && index==route.Lessons(),
+                    "Unknown inline KSC cell");
+            const auto value=Dereference({Kind::constant_ref,index});
+            Require(value.kind==Kind::integer && value.data>0,"Invalid lesson count");
+            text.text+=ScriptText(value);
         } else if(c==0x17) {
             const auto index=Read(2);
             if(index==0x17) text.text+=suffix_;

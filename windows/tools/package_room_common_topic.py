@@ -1418,6 +1418,8 @@ def introduction_wait(data, h, root):
             == variable(entry+0xd, 0x99)
             and jumps_to(owner+0x70, owner+0x9d) and jumps_to(owner+0xa1, owner+0xd4)
             and code[owner+0x83] == code[owner+0xbf] == 0x8e
+            and variable(owner+0x84, 0x14) == 4
+            and variable(owner+0xc0, 0x1b) == variable(entry+0xd, 0x99)
             and code[people:people+5] == bytes((0x30, 1, 0x80, 40, 0x84))
             and code[lessons:lessons+6] == bytes((0x30, 2, 0x90, 1, 0, 0x11)),
             f"{species} unexpected visitor summary")
