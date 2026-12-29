@@ -1488,7 +1488,23 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
                    : category && extra_questions==expected_questions && farewell==(!converted || actor==2) && record.learned_serial==1 &&
                      record.learned_row==163 && record.learned_written==written && record.learned_reading==reading,
             "Wrong cancellation or learned word result from separate lesson");
-    tap(right); rest(22); tap(down); tap(down);
+    if(cancel) {
+        // Hold Down before opening with Right. The first repeat is
+        // due as soon as the ten-frame opening is complete.
+        step(0); step(down); step(down|right);
+        for(unsigned n=0;n<10;++n) step(down);
+        Require(room.teaching_snapshot().menu_open && !room.teaching_snapshot().menu_cursor,
+                "Menu moved inside the opening clip");
+        step(down);
+        const auto first=room.teaching_snapshot().menu_cursor;
+        step(down);
+        const auto second=room.teaching_snapshot().menu_cursor;
+        std::cout<<"After lesson menu "<<actor<<" rows "<<first<<' '<<second<<'\n';
+        Require(first==1 && second==1,"Menu restarted the room's button counter");
+        tap(down);
+    } else {
+        tap(right); rest(22); tap(down); tap(down);
+    }
     Require(room.teaching_snapshot().menu_cursor==3,"menu lesson did not return control to the room");
     tap(circle); rest(24); tap(down); tap(circle);
     for(unsigned i=0;i<180 && !room.notebook_snapshot().list_ready;++i) step(0);

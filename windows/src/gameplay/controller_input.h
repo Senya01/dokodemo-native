@@ -35,17 +35,23 @@ private:
     bool needs_release_=false;
 };
 
-// BOOT 212AC and 21AC4 use the same four button ages in this order.
-class SoftkeyDirections {
+// One sampled frame per call, ordered Down, Up, Right, Left.
+class DirectionRepeats {
 public:
     static constexpr std::array<std::uint32_t,4> masks{0x40,0x10,0x20,0x80};
     using Samples = std::array<unsigned,4>;
     void Open(std::uint32_t buttons, const Samples& current={});
     const Samples& samples() const { return held_; }
-    enum class Mode { keys, candidates };
-    std::array<bool,4> Read(std::uint32_t buttons, Mode mode=Mode::keys);
+    std::array<bool,4> Tick(std::uint32_t buttons);
 private:
     Samples held_{};
+};
+
+// BOOT 212AC and 21AC4 apply keyboard priority after all ages advance.
+class SoftkeyDirections : public DirectionRepeats {
+public:
+    enum class Mode { keys, candidates };
+    std::array<bool,4> Read(std::uint32_t buttons, Mode mode=Mode::keys);
 };
 
 struct ControllerFields {

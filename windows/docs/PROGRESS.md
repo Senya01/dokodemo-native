@@ -3387,3 +3387,7 @@ The title passes the number of samples already held to the nickname, player name
 ## Entering an editor from the room
 
 A direction held on the way to a lesson now keeps its timing on the first frame that accepts a movement. In four room sessions the player adds Right a frame after Down and releases Down at the keyboard. Three cursors used to move a frame early. All four lessons now cancel and return to the correct empty memo. The same handoff covers the visitor phone, the word notebook and reading corrections during a conversation. The editor test checks 37 hold lengths in each of the three word entry modes.
+
+## Opening the room menu while holding a direction
+
+Holding Down for one update before opening the menu with Right now selects the next row on the first input frame after the ten-frame opening. A before and after frame check in Robo's room found the last opening image unchanged and 5,798 changed pixels confined to the first two labels on the next image. The test also checks 37 hold lengths in all 16 menu contexts, including the hidden travel row. Held repeats still stop at the edge.

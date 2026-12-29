@@ -14,12 +14,13 @@ constexpr int restricted_outcomes[4][4]={{16,-1,-1,-1},{3,4,6,7},{5,-1,-1,-1},{1
 bool RoomMenu::Load(const std::filesystem::path& dir,std::string& error) {
     return scene_.Load(dir,media,error);
 }
-void RoomMenu::Open(std::uint32_t buttons,bool away,bool other_profiles,bool media_mounted,bool restricted) {
+void RoomMenu::Open(std::uint32_t buttons,bool away,bool other_profiles,bool media_mounted,bool restricted,
+                    const DirectionRepeats::Samples& samples) {
     if(active()) return;
     away_=away; others_=other_profiles; mounted_=media_mounted; row_=column_=sub_=0; result_=-1;
     restricted_=restricted;
     frame_=boundary_=0; clip_=restricted_?19:0; idle_=1800; previous_=buttons;
-    holds_={buttons&0x40 ? 1u:0u, buttons&0x10 ? 1u:0u};
+    directions_.Open(buttons,samples);
     highlights_.fill(1); highlights_[0]=9;
     phase_=Phase::opening; effects_={13};
 }
@@ -33,15 +34,9 @@ std::optional<int> RoomMenu::Step(std::uint32_t buttons) {
     if(!active()) return {};
     // BOOT 128D4 and 12C80 read the same input counters through 94F90.
     // The clips delay cursor movement, but the hold starts with the key press.
-    int direction=0;
-    bool first=false;
-    for(unsigned i=0;i<2;++i) {
-        const unsigned mask=i?0x10:0x40;
-        if(!(buttons&mask)) { holds_[i]=0; continue; }
-        const bool repeated=holds_[i]>=10 && !(holds_[i]%2);
-        holds_[i]=holds_[i]<12 ? holds_[i]+1 : 11;
-        if(!direction && ((edge&mask)||repeated)) { direction=i?-1:1; first=bool(edge&mask); }
-    }
+    const auto move=directions_.Tick(buttons);
+    const int direction=move[0]?1:move[1]?-1:0;
+    const bool first=bool(edge & (direction==1?0x40:0x10));
     const unsigned length=phase_==Phase::closing || !sub_ ? 10:21;
     if(frame_<length) ++frame_;
     if(phase_==Phase::opening) {

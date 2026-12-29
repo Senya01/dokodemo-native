@@ -13,7 +13,7 @@ std::uint32_t GameButtons(std::uint32_t raw) {
 
 } // namespace
 
-void SoftkeyDirections::Open(std::uint32_t buttons, const Samples& current) {
+void DirectionRepeats::Open(std::uint32_t buttons, const Samples& current) {
     // The opening frame has already been sampled by the calling screen.
     // Once repeats start, only parity matters for a two-frame cadence.
     for (unsigned i=0;i<held_.size();++i) {
@@ -24,7 +24,7 @@ void SoftkeyDirections::Open(std::uint32_t buttons, const Samples& current) {
     }
 }
 
-std::array<bool,4> SoftkeyDirections::Read(std::uint32_t buttons, Mode mode) {
+std::array<bool,4> DirectionRepeats::Tick(std::uint32_t buttons) {
     // All four ages advance through animations, even when another
     // direction owns the frame. The repeat cadence is 94F90(held,10,2).
     std::array<bool,4> move{};
@@ -34,18 +34,24 @@ std::array<bool,4> SoftkeyDirections::Read(std::uint32_t buttons, Mode mode) {
         move[i]=age==0 || (age>=10 && age%2==0);
         age=age<12?age+1:11;
     }
+    return move;
+}
+
+std::array<bool,4> SoftkeyDirections::Read(std::uint32_t buttons, Mode mode) {
+    auto move=Tick(buttons);
+    const auto& held=samples();
     if (mode==Mode::candidates) {
         // 21DF8 takes Left or Right before asking either vertical key.
         // 21E64 still checks Down when a held Up has no repeat due.
-        if (held_[3]) return {false,false,false,move[3]};
-        if (held_[2]) return {false,false,move[2],false};
+        if (held[3]) return {false,false,false,move[3]};
+        if (held[2]) return {false,false,move[2],false};
         if (move[1]) move[0]=false;
     } else {
         // A held arrow takes priority even between repeats.
         bool occupied=false;
-        for (unsigned i=0;i<held_.size();++i) {
+        for (unsigned i=0;i<held.size();++i) {
             if (occupied) move[i]=false;
-            if (held_[i]) occupied=true;
+            if (held[i]) occupied=true;
         }
     }
     return move;

@@ -399,7 +399,7 @@ struct PostProfile::Data {
     int last_menu_result = -1;
     bool friends_destination_pending = false;
     RoomWordEntry word_entry;
-    SoftkeyDirections keyboard_input;
+    DirectionRepeats directions;
     NicknameEditor phone_editor;
     bool word_open = false;
     bool introduction_done = false;
@@ -652,7 +652,7 @@ struct PostProfile::Data {
                 if (!word) return false;
                 const std::string_view initial = word->reading;
                 word_entry.OpenReading(initial == "(yomi=NULL)" ? std::string_view{} : initial,
-                                       buttons, false, keyboard_input.samples());
+                                       buttons, false, directions.samples());
             }
             ReceiveWordEntrySounds();
             using Phase = RoomWordEntry::Phase;
@@ -1232,7 +1232,7 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
     auto &room = *data_;
     // The same held button can cross a scene, conversation or notebook
     // transition. Count each sampled frame once, including the opening tick.
-    room.keyboard_input.Read(buttons);
+    room.directions.Tick(buttons);
     room.music = false;
     if (calendar)
         room.clock = *calendar;
@@ -1337,7 +1337,7 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
             // This owner opens the full MMENU (13B28, mode from 2508C).
             if (!room.actor_departed) room.save_profile.SetFullMenuMode();
             room.menu.Open(buttons,room.scene!=0,RoomMemories::HasArchive(room.save_profile),
-                           true,room.actor_departed);
+                           true,room.actor_departed,room.directions.samples());
             if (room.actor_departed) room.DepartureEvent("departed-menu",{});
             room.last_menu_result = -1;
         } else if (room.pending_input == RoomInputEvent::inventory) {
@@ -2444,7 +2444,7 @@ void PostProfile::Data::UpdateWordEntry(std::uint32_t buttons, const recovered::
     if (talk.visitor_phone_requested()) {
         if (word_open) phone_editor.Step(buttons);
         else {
-            phone_editor.OpenPhone({}, buttons, keyboard_input.samples());
+            phone_editor.OpenPhone({}, buttons, directions.samples());
             word_open = true;
         }
         ReceiveWordEntrySounds();
@@ -2458,9 +2458,9 @@ void PostProfile::Data::UpdateWordEntry(std::uint32_t buttons, const recovered::
         word_entry.Step(buttons, font);
     } else {
         if (auto& initial = talk.keyboard_initial_reading(); initial)
-            word_entry.OpenReading(*initial, buttons, true, keyboard_input.samples());
+            word_entry.OpenReading(*initial, buttons, true, directions.samples());
         else
-            word_entry.Open(buttons, keyboard_input.samples());
+            word_entry.Open(buttons, directions.samples());
         word_open = true;
     }
     ReceiveWordEntrySounds();
