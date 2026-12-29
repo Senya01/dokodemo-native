@@ -3749,3 +3749,7 @@ The map now shows additional runs next to the 301 partner answers. The tile deta
 ## The calendar and guest replies in the README
 
 The source map adds 13 calendar word paths and 129 card variants on separate rows. The generator uses the recorded fields and checks the corresponding completed conversations before drawing the tiles. The two rows reuse existing topics, so neither changes the count of native systems or the overall acceptance target.
+
+## The nine prompted vocabulary menus
+
+All five companions enter their original category selector from a test caller with a new dictionary reservation. Each of the 45 entries checks its switch arm and returns through the caller. The test visits all 190 top-level choices and all three food and drink choices at each of the ten nested menus, including Back. The direct calls are separate from the ordinary lesson traces and do not establish that a normal invitation offers each mask.

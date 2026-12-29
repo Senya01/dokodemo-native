@@ -1,3 +1,4 @@
+#include "core_hash.h"
 #include "room_delivery_checks.h"
 #include "room_talk_sweep.h"
 #include "gameplay/room_talk_state.h"
@@ -30,6 +31,116 @@ using namespace dokodemo;
 
 namespace dokodemo::gameplay {
 struct RoomTalkOpcodeTests {
+    static void IsolatedSubtype(const std::filesystem::path& media,const recovered::PackageView& font) {
+        constexpr unsigned selectors[]{0x7e75,0x7ec0,0x7ec0,0x7e5f,0x7de8};
+        constexpr unsigned masks[]{15,48,384,5,0x3180,0x7382,0x4002,0x40040,0x6000};
+        constexpr unsigned counts[]{6,3,3,3,5,8,3,3,4};
+        for(unsigned actor=0;actor<5;++actor) {
+            AcceptedProfile profile{};
+            profile.actor=actor;
+            profile.adopted_at={0,0,0,12,19,11,2026};
+            profile.nickname.Assign("Pokepi");
+            profile.player.Assign("Nana");
+            profile.gender=2;
+            auto root=std::make_unique<RoomTalkState>();
+            std::string error;
+            if(!root->Load(media,profile,error)) throw std::runtime_error(error);
+            recovered::RngNativeOwner init;
+            init.ApplyInitializerTimeT32(168,actor+1,"Masked lessons");
+            root->SetCalendarMinute(14140080);
+            root->vocabulary().StartActorScript(init.NextC3234(),&init);
+            root->EnterWithoutIntroduction();
+            root->SetRoomDay(1);
+            const auto row=root->vocabulary().ReserveWord();
+            root->vocabulary().InitializeReserved(row,"LUNA","LUNA");
+            // The test owns one CALL followed by result capture and DELAY.
+            // Its stack contains a real reservation and a controlled class
+            // mask. Never feed this isolated trace into RecordProgram.
+            constexpr unsigned caller=0xffff00;
+            const auto& last=*root->code_.rbegin();
+            if(last.first+last.second.size()>caller) throw std::runtime_error("Occupied lesson test area");
+            const auto pc=selectors[actor];
+            root->code_.emplace(caller,std::vector<unsigned char>{0x20,2,
+                static_cast<unsigned char>(pc),static_cast<unsigned char>(pc>>8),0,0x89,0x85,0x44});
+            for(unsigned k=0;k<9;++k) {
+                unsigned completed=0,back=0;
+                for(unsigned first=0;first<counts[k];++first) {
+                    const bool food=(k==4 || k==5) && first==0;
+                    for(unsigned second=0;second<(food?3u:1u);++second) {
+                        auto copy=std::make_unique<RoomTalkState>(*root);
+                        auto& talk=*copy;
+                        auto rng=init;
+                        talk.StartTopic(caller);
+                        talk.stack_.push_back({Kind::integer,row});
+                        talk.stack_.push_back({Kind::integer,int(masks[k])});
+                        const auto trace=Track(talk,true);
+                        bool held=false,scrolling=false;
+                        unsigned prompts=0,reply=0,accepted=0;
+                        for(unsigned frame=0;frame<10000 && !talk.finished() && talk.pc_!=caller+8;++frame) {
+                            if(auto bound=talk.random_requested()) {
+                                if(!*bound) throw std::runtime_error("Empty lesson random request");
+                                talk.SupplyRandom(rng.NextC3234()%*bound);
+                            }
+                            if(talk.word_entry_requested()) throw std::runtime_error("Unexpected keyboard in subtype");
+                            unsigned buttons=0;
+                            if(talk.answer_interactive()) {
+                                if(!scrolling) {
+                                    const auto& menu=talk.answer_options();
+                                    if(prompts>unsigned(food) || menu.size()!=(prompts?3u:counts[k]) ||
+                                       talk.answer_cursor()!=0) throw std::runtime_error("Unexpected lesson menu");
+                                    std::string labels;
+                                    for(const auto& label:menu) {
+                                        if(label.empty()) throw std::runtime_error("Empty lesson label");
+                                        labels+=label;
+                                        labels.push_back('\0');
+                                    }
+                                    const auto* data=reinterpret_cast<const std::uint8_t*>(labels.data());
+                                    std::cout<<"Subtype prompt "<<actor<<" "<<masks[k]<<" "<<first<<" "<<second
+                                             <<" "<<talk.message_pc()<<" "<<menu.size()<<" "
+                                             <<core::sha256_hex(data,labels.size())<<std::endl;
+                                    reply=prompts++ ? second:first;
+                                    scrolling=true;
+                                }
+                                if(!held) buttons=reply==talk.answer_cursor()?0x2000:0x40;
+                            }
+                            talk.Step(buttons,true,true,&font,false,{},&rng);
+                            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+                            if(talk.ordinary_frontier()) throw std::runtime_error("Missing subtype handler");
+                            held=buttons!=0;
+                            if(buttons==0x2000) {
+                                if(!talk.answer_closing() || talk.last_answer()!=int(reply+1))
+                                    throw std::runtime_error("Wrong lesson choice");
+                                scrolling=false;
+                                ++accepted;
+                            }
+                        }
+                        if(talk.pc_!=caller+8 || talk.stack_.size()!=1 || !talk.callers_.empty() ||
+                           talk.stack_[0].kind!=Kind::integer || accepted!=1+unsigned(food) || scrolling)
+                            throw std::runtime_error("Missing subtype return");
+                        unsigned hits=0;
+                        for(const auto& step:trace->program) if(step.site==pc+5 && step.opcode==0x13) {
+                            if(step.arm!=k+1) throw std::runtime_error("Subtype selected another branch");
+                            ++hits;
+                        }
+                        if(hits!=1) throw std::runtime_error("Expected one subtype selection");
+                        const auto& words=talk.vocabulary();
+                        const bool cancel=first+1==counts[k] || (food && second==2);
+                        const int category=words.FieldInt(row,7),detail=words.FieldInt(row,8);
+                        std::cout<<"Subtype return "<<actor<<" "<<masks[k]<<" "<<first<<" "<<second<<" "
+                                 <<talk.stack_[0].data<<" "<<category<<" "<<detail<<std::endl;
+                        if(talk.stack_[0].data!=(cancel?-2:row) || (cancel ? category!=0 || detail!=0 :
+                           !(unsigned(category)&masks[k])) || words.FieldText(row,1)!="LUNA")
+                            throw std::runtime_error("Wrong subtype result or reservation");
+                        ++completed;
+                        back+=unsigned(cancel);
+                    }
+                }
+                std::cout<<"Lesson dispatch "<<actor<<" "<<pc<<" "<<k+1<<" "<<masks[k]
+                         <<" "<<counts[k]<<" "<<completed<<" "<<back<<std::endl;
+            }
+        }
+    }
+
     static void CheckLoadedCode(const std::filesystem::path& dir, unsigned actor, unsigned length) {
         if (actor >= 5 || !length || length > (1u << 24))
             throw std::runtime_error("Invalid companion or script length");
@@ -5111,6 +5222,7 @@ int main(int argc,char** argv) {
         CheckFriendsExchange(argv[1],font);
         gameplay::RoomTalkOpcodeTests::CheckProfileQueries(argv[1]);
         gameplay::RoomTalkOpcodeTests::NamedOutingOrder(argv[1]);
+        gameplay::RoomTalkOpcodeTests::IsolatedSubtype(argv[1],font);
         gameplay::RoomTalkState idle;
         gameplay::AcceptedProfile fresh{};
         std::string error;
