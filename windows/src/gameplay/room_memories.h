@@ -1,6 +1,7 @@
 #pragma once
 
 #include "profile_fields.h"
+#include "controller_input.h"
 #include "retail_save_profile.h"
 
 #include <array>
@@ -37,7 +38,8 @@ struct RoomMemoriesSnapshot {
 class RoomMemories {
 public:
     static bool HasArchive(const RetailSaveProfile& profile) noexcept;
-    void Open(RetailSaveProfile& profile, bool archive, std::uint32_t held);
+    void Open(RetailSaveProfile& profile, bool archive, std::uint32_t held,
+              const DirectionRepeats::Samples& samples={});
     // A copy returns its one-based bank once. The room owns the save on exit.
     std::optional<unsigned> Step(RetailSaveProfile& profile, std::uint32_t buttons, bool fade_complete = true);
     void FinishPageTurn(std::uint32_t buttons);
@@ -59,7 +61,7 @@ private:
     enum class Turn { none, list, page };
     RoomMemoriesSnapshot state_;
     ProfileConfirmation prompt_;
-    std::array<unsigned,4> held_{};
+    DirectionRepeats directions_;
     std::uint32_t previous_ = 0;
     std::vector<unsigned> effects_;
     std::vector<RoomMemoryPage> pages_;

@@ -589,7 +589,7 @@ struct PostProfile::Data {
                     if (previous == View::memories) memories.FinishPageTurn(buttons);
                     else {
                         StageDiaryRows();
-                        memories.Open(save_profile,last_menu_result==16,buttons);
+                        memories.Open(save_profile,last_menu_result==16,buttons,directions.samples());
                         RecordMenuDestination("memories-open");
                     }
                     ReceiveSystemSounds(memories.TakeEffects());

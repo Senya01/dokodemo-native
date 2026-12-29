@@ -9,6 +9,35 @@ int CheckMemorySlot(const std::filesystem::path& install,bool writing) {
     const unsigned actor=state.profile.ReadProfile().actor;
     Require(actor==0 && state.profile.FirstDayDiary() && state.profile.MainDiaryCount()>0 &&
             RoomMemories::HasArchive(state.profile)!=writing,"Use the departed Toro save with a diary");
+    // The title room uses separate list modes for reading and archiving.
+    // Test the controller boundary on a copy of the slot this process loaded.
+    auto sample=std::make_unique<RetailSaveProfile>(state.profile);
+    for(unsigned duration=1;duration<=37;++duration) {
+        DirectionRepeats room;
+        for(unsigned n=0;n<duration;++n) room.Tick(down);
+        RoomMemories list;
+        list.Open(*sample,writing,down,room.samples());
+        const auto initial=sample->bytes();
+        const auto touch=[&](unsigned button,bool open=true) {
+            Require(!list.Step(*sample,button,open),"A direction copied the diary");
+        };
+        for(unsigned n=0;n<10;++n) touch(down,n==9);
+        Require(list.ready() && !list.selection() && list.archive_mode()==writing,"Wrong archive opening");
+        touch(down);
+        Require(list.selection()==unsigned(duration%2==0),"First archive repeat lost the room phase");
+        touch(down);
+        Require(list.selection()==1,"Missing archive repeat");
+        for(unsigned n=0;n<44;++n) touch(down);
+        Require(list.selection()==9,"Held Down wrapped the archive list");
+        touch(0);
+        touch(down);
+        Require(!list.selection(),"Fresh Down did not wrap");
+        touch(0);
+        touch(up);
+        Require(list.selection()==9 && !list.confirming() && !list.turning_page() && sample->bytes()==initial,
+                "Selecting a slot changed diary data");
+    }
+    std::cout<<"Input memories writing "<<writing<<" holds 37\n";
     auto now=state.profile.SavedAt();
     now[3]=15;
     now[2]=1;

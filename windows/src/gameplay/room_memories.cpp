@@ -74,14 +74,15 @@ bool RoomMemories::HasArchive(const RetailSaveProfile& profile) noexcept {
     return false;
 }
 
-void RoomMemories::Open(RetailSaveProfile& profile, bool archive, std::uint32_t held) {
+void RoomMemories::Open(RetailSaveProfile& profile, bool archive, std::uint32_t held,
+                        const DirectionRepeats::Samples& samples) {
     // 3C648 always starts on the first of ten positions, including empty ones.
     profile.BindDiaryOwner();
     state_ = {};
     state_.archive = archive;
     for (unsigned i = 0; i < banks; ++i) state_.banks[i] = Describe(Bank(profile, i));
     previous_ = held;
-    held_.fill(0);
+    directions_.Open(held,samples);
     prompt_ = {};
     pages_.clear();
     turn_ = Turn::none;
@@ -135,18 +136,9 @@ std::optional<unsigned> RoomMemories::Step(RetailSaveProfile& profile, std::uint
     const auto edge = buttons & ~previous_;
     previous_ = buttons;
     ++state_.frame;
-    // BOOT 94F90(held,10,2). Only an initial press wraps the list.
-    constexpr unsigned keys[]{0x40,0x10,0x20,0x80};
-    std::array<bool,4> move{};
-    for (unsigned i = 0; i < held_.size(); ++i) {
-        auto& ticks = held_[i];
-        if (!(buttons & keys[i])) {
-            ticks = 0;
-            continue;
-        }
-        move[i] = (edge & keys[i]) || (ticks >= 10 && !(ticks & 1));
-        ticks = ticks < 12 ? ticks + 1 : 11;
-    }
+    // BOOT 3C86C/3C940 checks 94F90(held,10,2). Only an initial press wraps the list.
+    constexpr auto keys=DirectionRepeats::masks;
+    const auto move=directions_.Tick(buttons);
     if (closing() || turning_page()) return {};
     if (confirming()) {
         prompt_.Step(buttons);

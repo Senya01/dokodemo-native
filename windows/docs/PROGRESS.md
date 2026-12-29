@@ -3419,3 +3419,7 @@ The list now receives the room button ages when it opens and again when the read
 ## Turning diary pages with a held arrow
 
 Left now retains its earlier samples when the diary opens. For each of five companions the test fills all 28 pages, opens on the last one and follows two turns for each of 37 hold lengths. The visible page changes only under the closed cover. Existing checks also exercise a sparse bank, hidden entries and the page boundary.
+
+## Selecting a diary archive slot
+
+The archive picker receives the room arrow samples before fading in. Both processes in the save and reload check run 37 durations on a separate copy of their own profile. A hold stops on the last slot. Fresh presses can wrap in both directions. The selected slot changes without a copy request, a confirmation prompt or any change to the profile bytes. The regular copy and readback checks still follow.
