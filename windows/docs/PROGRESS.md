@@ -3497,3 +3497,7 @@ Each third visit starts again from the state after the note was read. The check 
 ## Returning guest evidence in the release log
 
 The log reader now checks the procedure, draw, option, answer pair, row limits and name count for all 360 guest cases. The report stores per-option word counts and actual visit totals for each resident. Records produced before these cases were measured still load with no guest phrase credit. The latest run must cover all five residents.
+
+## The third visit in the interactive map
+
+After a shared secret groups each resident's nine guest topics by earlier answer pair and preference draw. A dark center marks the 16 cases where the extra filter gives fewer choices. Select a tile for its address, the number of eligible ranks, and links to the resident's release test and its source. Missing and stale results leave the grid hidden.

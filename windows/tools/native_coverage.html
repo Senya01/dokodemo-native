@@ -254,9 +254,35 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+:is(#visit-info,#phrase-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#phrase-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#phrase-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+#phrases {container-type:inline-size}
+#phrase-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:12px 0}
+#phrase-grid .phrases {display:grid;grid-template-columns:48px repeat(12,minmax(0,1fr));gap:2px;align-items:stretch}
+#phrase-grid :is(strong,small) {font-size:12px;line-height:1.15;justify-self:center;align-self:center}
+#phrase-grid strong {grid-column:span 4}
+#phrase-grid strong:first-child {grid-column:1;justify-self:start}
+#phrase-grid .name {font-size:13px;font-weight:600;grid-row:span 2;align-self:center}
+#phrase-grid small {font:11px/18px var(--mono);color:var(--muted)}
+#phrase-grid button {border:0;padding:0;min-width:0;height:15px;cursor:pointer;background:var(--green)}
+#phrase-grid button[data-roll="25"] {background:#84bdc8;margin-bottom:3px}
+#phrase-grid button[data-fewer]::after {content:"";display:block;width:6px;height:6px;background:var(--bg);margin:auto}
+#phrase-grid button:is(:hover,:focus-visible,[aria-pressed=true]) {outline:1px solid white;box-shadow:inset 0 0 0 2px var(--bg)}
+#phrase-key {display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted)}
+#phrase-key span::before {content:"";display:inline-block;width:10px;height:10px;margin-right:6px;background:var(--green)}
+#phrase-key span+span::before {background:#84bdc8}
+#phrase-key .fewer::before {box-shadow:inset 0 0 0 2px #84bdc8;background:var(--bg)}
+@container (max-width:824px) {
+  #phrase-grid {grid-template-columns:minmax(0,1fr);gap:10px}
+  #phrase-grid button {height:13px}
+}
+@container (max-width:342px) {
+  #phrase-grid .phrases {grid-template-columns:40px repeat(12,minmax(0,1fr))}
+  #phrase-grid .name {font-size:12px}
+  #phrase-grid :is(strong,small) {font-size:11px}
+}
+@media (forced-colors:active) {#phrase-grid button {border:1px solid ButtonText}}
 :is(#visits,#cards,#presents,#letters,#invites,#recall) .description {margin:9px 0}
 :is(#present-body,#letter-body,#invite-body) {grid-template-columns:repeat(2,minmax(0,1fr))}
 :is(#present-body,#letter-body,#invite-body) caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
@@ -569,6 +595,7 @@ dialog #close {display:block}
     <a id="cues-link" href="#cues" hidden>Sounds</a>
     <a id="rotation-link" href="#rotation" hidden>Music</a>
     <a id="visits-link" href="#visits" hidden>Guests</a>
+    <a id="phrases-link" href="#phrases" hidden>Guest phrases</a>
     <a id="invites-link" href="#invites" hidden>Invitations</a>
     <a id="recall-link" href="#recall" hidden>Reminders</a>
     <a id="cards-link" href="#cards" hidden>Cards</a>
@@ -803,6 +830,17 @@ dialog #close {display:block}
       <div role="status"><strong id="visit-title"></strong><p id="visit-result"></p><p id="visit-note"></p></div>
       <div class="question-actions"><a id="visit-test">Test details</a><a id="visit-code" target="_blank" rel="noreferrer">Test source</a></div>
     </div>
+  </div>
+</section>
+
+<section id="phrases" aria-labelledby="phrase-heading" hidden>
+  <div class="header-line"><h2 id="phrase-heading">After a shared secret</h2><span id="phrase-total" class="muted"></span></div>
+  <p class="description" id="phrase-help">On the third visit the guest picks a new line. Each topic has four answer pairs from the previous visit. Pick a tile to see how many words the script could insert. The test tried every eligible word after the first two visits.</p>
+  <div id="phrase-key"><span>Draw 24 · Skip preference</span><span>Draw 25 · Try preference first</span><span class="fewer">Fewer choices</span></div>
+  <div id="phrase-grid" aria-describedby="phrase-help"></div>
+  <div id="phrase-info">
+    <div role="status"><strong id="phrase-title"></strong><p id="phrase-result"></p><p id="phrase-note"></p></div>
+    <div class="question-actions"><a id="phrase-test">Test details</a><a id="phrase-code" target="_blank" rel="noreferrer">Test source</a></div>
   </div>
 </section>
 
@@ -2079,6 +2117,97 @@ dialog #close {display:block}
     populate($("#birthday-grid tbody"),[...dates,...pairs.map(pair=>"Secret · "+pair)],true);
   }
   localVisits();
+
+  function guestPhrases() {
+    if(!fresh || !run) return;
+    const people=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const tests=people.map(name=>"game-"+name.toLowerCase()+"-guest-topics");
+    const rows=tests.map(key=>run.tests[key]);
+    const titles=["Spending","Talent","Practice","Health","Worry","Interest","Thoughts","Routine","Favorite"];
+    const pairs=["11","12","21","22"];
+    const draws=[24,25];
+    const valid=n=>Number.isSafeInteger(n) && n>0;
+    if(!rows.every(row=>{
+      const {state,observations:o}=row||{};
+      if(state!=="passed" || o?.guest_phrase_cases!==72 || o.guest_note_repeats!==0) return false;
+      let visits=0;
+      for(let i=0;i<titles.length;i++) {
+        const key="guest_phrase_"+i+"_";
+        if(!valid(o[key+"entry"])) return false;
+        for(const draw of draws) {
+          if(!valid(o[key+draw])) return false;
+          visits+=pairs.length*o[key+draw];
+        }
+      }
+      return visits===o.guest_phrase_visits;
+    })) return;
+    $("#phrases").hidden=$("#phrases-link").hidden=false;
+    const count=k=>rows.reduce((n,r)=>n+r.observations["guest_phrase_"+k],0);
+    $("#phrase-total").textContent=count("cases")+" cases · "+count("visits").toLocaleString("en-US")+" word choices";
+    $("#phrase-code").href=source+"tools/room_guest_topic_test.inc";
+    let active;
+    for(let start=0;start<titles.length;start+=3) {
+      const field=document.createElement("div"),buttons=[];
+      const topics=titles.slice(start,start+3);
+      field.className="phrases";
+      field.setAttribute("role","group");
+      field.setAttribute("aria-label",topics.join(", "));
+      field.setAttribute("aria-describedby","phrase-help phrase-key");
+      const label=(tag,value)=>{
+        const el=document.createElement(tag);
+        el.textContent=value;
+        field.append(el);
+        return el;
+      };
+      for(const name of ["Topic",...topics]) label("strong",name);
+      for(const item of ["Pair",...topics.flatMap(()=>pairs)]) label("small",item);
+      let tab;
+      rows.forEach(({observations:o},i)=>{
+        label("span",people[i]).className="name";
+        for(const roll of draws) topics.forEach((topic,column)=>{
+          const key="guest_phrase_"+(start+column)+"_";
+          const entry=o[key+"entry"].toString(16).toUpperCase();
+          const words=o[key+roll],all=o[key+24];
+          for(const pair of pairs) {
+            const id=buttons.length;
+            const button=label("button","");
+            const title=people[i]+" · "+topic+" · Answers "+pair[0]+" / "+pair[1]+" · Draw "+roll;
+            const tested=words.toLocaleString("en-US")+(words===1?" word tested":" words tested");
+            button.type="button";
+            button.dataset.roll=roll;
+            if(words<all) button.dataset.fewer="";
+            button.title=title+" · "+tested+(words<all?" · Fewer choices":"");
+            button.setAttribute("aria-label",button.title);
+            button.setAttribute("aria-pressed","false");
+            button.tabIndex=id?-1:0;
+            const choose=()=>{
+              active?.setAttribute("aria-pressed","false");
+              if(tab) tab.tabIndex=-1;
+              tab=active=button;
+              tab.tabIndex=0;
+              tab.setAttribute("aria-pressed","true");
+              $("#phrase-title").textContent=title;
+              $("#phrase-result").textContent=tested+". "+(roll===24?"The guest skipped the extra filter.":
+                words===all?"The extra filter left the number of choices unchanged.":
+                "The extra filter narrowed the pool from "+all+" to "+words+".");
+              $("#phrase-note").textContent="Procedure 0x"+entry+" · Each visit finished with four lines. The previous note stayed cleared.";
+              $("#phrase-test").href="#"+testId(tests[i]);
+            };
+            button.addEventListener("focus",choose);
+            button.addEventListener("click",choose);
+            button.addEventListener("keydown",event=>visitCursor(event,buttons,id,12));
+            buttons.push(button);
+            if(!id) {
+              tab=button;
+              if(!start) choose();
+            }
+          }
+        });
+      });
+      $("#phrase-grid").append(field);
+    }
+  }
+  guestPhrases();
 
   function visitCursor(event,buttons,id,width) {
     const j=id%width;
@@ -3713,6 +3842,7 @@ dialog #close {display:block}
     $("#cues").hidden=$("#cues-link").hidden || only.checked || !!query;
     $("#rotation").hidden=$("#rotation-link").hidden || only.checked || !!query;
     $("#visits").hidden=$("#visits-link").hidden || only.checked || !!query;
+    $("#phrases").hidden=$("#phrases-link").hidden || only.checked || !!query;
     $("#cards").hidden=$("#cards-link").hidden || only.checked || !!query;
     $("#partners").hidden=$("#partners-link").hidden || only.checked || !!query;
     $("#calendar").hidden=$("#calendar-link").hidden || only.checked || !!query;
@@ -3727,7 +3857,7 @@ dialog #close {display:block}
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
