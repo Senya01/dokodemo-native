@@ -3513,3 +3513,7 @@ Start three conversations through the normal roster selector. One needs a previo
 ## A joke about Robo in A5C8
 
 Fallback rank 481 selects 185B0. Its word editor sends rows 0 and 600 through the indirect call to A5C8. The nickname prompts a three-line joke. The player name instead prompts a correction. The test checks the return to the story, the farewell and the next free dictionary row.
+
+## A compliment about Robo in A807
+
+Fallback rank 511 selects 1433E. Its word editor sends rows 0 and 600 through the indirect call to A807. The second of three reaction lines must include the nickname. The player name takes the short branch. The test checks the return to the story, the farewell and the next free dictionary row.
