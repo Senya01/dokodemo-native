@@ -3773,3 +3773,7 @@ Each companion has nine script tiles in switch order and 42 direct answer tiles.
 ## The two forms of a directed question
 
 The introduction starts with two distinct local cards. Select a contact through the notebook and complete both an ordinary question and a comparison using the keyboard. Four endings and three comparison prompts give 12 pairings for each of five companions. Each run checks the two pending rows and the unmodified recipient cards after reopening the saved tables. This is a local round trip and does not send anything to a partner.
+
+## The text on a saved question
+
+The four ordinary endings and the three comparison choices have separate owners. Read each script from the installation and check the wording selected on the answer panel, the stored question and the restored form. The test compares the ordered results including their actor, menu positions, two guest picks, three entries of text and 21 responses.

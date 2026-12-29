@@ -209,6 +209,32 @@ def partner_prompts(name, script, code):
     return [(v & 0x0fffffff, list(prompts(v & 0x0fffffff))) for v in entries]
 
 
+def directed_question_reports(actor, name, script):
+    """Check text saved after both forms against their separate tables."""
+    from hashlib import sha256
+    from ksc_format import parse_header
+    from package_room_common_topic import visitor_question_lists
+    from package_room_talk import exchange_entries
+
+    header = parse_header(script)
+    if name == "NEKO":
+        banks = visitor_question_lists(script, header, 0x2b0c)
+    else:
+        _, _, banks = exchange_entries(script, header, name)
+    questions, comparisons = (banks[i] for i in sorted(banks))
+
+    def digest(reference):
+        at = header.pool_start + (reference & 0x0fffffff)
+        return sha256(script[at:script.index(0, at)]).hexdigest()
+
+    if len(questions) != 14 or len(comparisons) != 3:
+        raise ValueError(f"Unknown preset counts for {name}")
+    for preset, first in enumerate(questions[:4]):
+        for pair, second in enumerate(comparisons):
+            yield (f"Directed presets {actor} {preset} {pair} {digest(first)} {digest(second)} "
+                   "2 3 21").encode()
+
+
 def partner_paths(actor, topics):
     """Generate the required card routes in script rank and menu order."""
     from itertools import product
@@ -966,16 +992,21 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
                            if s.startswith((b"Partner path ", b"Partner replies "))]
             required_paths = []
             required_subtypes = []
+            required_presets = []
             for actor in range(5):
                 _, code = original_questions(data, actor)
                 name, script = original_script(data, actor)
                 required_paths.extend(partner_paths(actor, partner_prompts(name, script, code)))
                 selector, menus = outing_prompts(name, script, code)
                 required_subtypes.extend(subtype_expectations(actor, selector, menus))
+                required_presets.extend(directed_question_reports(actor, name, script))
                 for role in (37, 56, 57, 58, 59, 60, 66, 67, 68):
                     print(trace_masks(actor, code, [by_role[actor, role]], route=role))
             subtype_log = [s for s in result.stdout.splitlines()
                            if s.startswith((b"Subtype ", b"Lesson dispatch "))]
+            preset_log = [s for s in result.stdout.splitlines() if s.startswith(b"Directed presets ")]
+            if preset_log != required_presets:
+                raise ValueError("Directed question preset or restored wording differs from the script")
             if subtype_log != required_subtypes:
                 raise ValueError("Lesson selector, labels, dictionary fields or return differ from the script")
             if partner_log != required_paths:
