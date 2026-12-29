@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -665,7 +665,24 @@ def map_svg(data: dict) -> str:
                        "five birthday checks and four answers to a secret.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
-        from native_verification import card_reports, guest_responses, partner_replies
+        from native_verification import card_reports, guest_responses, partner_replies, NAME_PROMPTS, profile_name_results
+        names = profile_name_results(verification["run"]["tests"], current=False)
+        if names.keys() == NAME_PROMPTS.keys():
+            palette = {"A": ("#39b873", "Nickname"), "B": ("#84bdc8", "Player name"),
+                       "C": ("#f2c66b", "Story continues")}
+            grid = {}
+            for actor, prompts in NAME_PROMPTS.items():
+                for rank, *_ in prompts:
+                    group = actor + (" · First day" if actor == "Robo" and rank < 100 else " · Regular")
+                    editors = names[actor][f"profile_name_{rank}_editors"]
+                    grid[group] = grid.get(group, "") + ("AC" if editors == 3 else "AB")
+            count = sum(map(len, grid.values()))
+            top = section(bottom+18, f"Familiar names in lessons    {count//2} questions    {count} inputs", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 24, "name")
+            caption = ("Each pair tests both names. Only the earthquake story uses the player’s name "
+                       "without asking for another word.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
         visits = guest_responses(verification["run"]["tests"], current=False)
         if len(visits) == 5 and all(v.get("guest_phrase_cases") == 72 for v in visits.values()):
             palette = {"A": ("#39b873", "Draw 24"), "B": ("#84bdc8", "Draw 25"),

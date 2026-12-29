@@ -3557,3 +3557,7 @@ Two inputs for each of 13 word prompts must reach the right callback, editor cou
 ## Name prompts on the interactive map
 
 Choose a name under Toro or Robo to see the response, story procedure, farewell and existing word row. One input continues the story directly. The other 25 reopen the editor. Each result links to its lesson test.
+
+## Name prompts in the README
+
+The README separates the regular questions from the three first-day prompts. Each pair of cells represents the two names tried in that question. Only the player name in the earthquake conversation continues without another edit.
