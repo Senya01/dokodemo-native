@@ -99,6 +99,36 @@ void Inu(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& acto
                  <<" direct "<<totals.direct<<" retry "<<totals.retried<<std::endl;
     }
 }
+
+void Robo(const std::filesystem::path& dir,const gameplay::RoomTalkState& base,
+          const gameplay::ColdRoomActor& actor,const recovered::PackageView& font) {
+    for(bool other:{false,true}) {
+        // The first-day selection itself sets flag 15.
+        auto day=FirstDayRobo(dir,font,base,actor,other,false);
+        const auto first=day->talk.ContactHistoryTables().at(1).children.at(0).children.at(0).word;
+        Check((first&0x8000)!=0,"Robo first day did not set contact 15");
+        for(unsigned mode=0;mode<3;++mode) {
+            auto talk=day->talk;
+            const bool blocked=mode==1;
+            Import(talk,mode==2?2:1,71,mode!=0);
+            const auto trace=talk_sweep::Track(talk,true);
+            const auto count=talk.fallback_list().CandidateCount();
+            Paths paths{Draws::zero,false,false};
+            Counts totals;
+            TopicProbe prompt;
+            RunPath(std::move(talk),day->body,font,1,count,252,0x37b63,paths,{},totals,nullptr,nullptr,&prompt);
+            Edge(*trace,0x37b90,blocked?Outcome::fallthrough:Outcome::jump);
+            Check(Hits(*trace,0x37b77)==1 && !Hits(*trace,0x37b7d) &&
+                  Hits(*trace,0x37b96)==unsigned(blocked) && Hits(*trace,0x37b9e)==unsigned(!blocked) &&
+                  prompt.messages.count(0x37bc2)==unsigned(!blocked) &&
+                  totals.retried==unsigned(blocked) && totals.direct==unsigned(!blocked),
+                  "Missing Robo conversation after loading contact flags");
+            std::cout<<"Restored contact actor 1 bit 71 profile "<<unsigned(other)<<" mode "<<mode
+                     <<" rank 252 site 37b90 early "<<unsigned(blocked)
+                     <<" direct "<<totals.direct<<" retry "<<totals.retried<<std::endl;
+        }
+    }
+}
 } // namespace restored_contact
 
 // Follow group-one callbacks into the same resident's ordinary list.

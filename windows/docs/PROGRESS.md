@@ -3901,3 +3901,7 @@ The source index now checks the assignment, case links, writes, jump targets, qu
 ## Inu checks the right history table
 
 Each test round-trips the three contact tables in memory before drawing the ordinary entry. An imported mark in the first flag bank makes Inu decline and select a replacement. A clear flag or the same mark in the other bank keeps the original story. The 24 checks follow the initial return and the eventual outcome. They use constructed input fields. They add no ordinary-play coverage or claim about the original writer.
+
+## Robo reads two separate history marks
+
+Run the actual first-day callbacks before exporting the history. Flag 15 must already be set. Importing flag 71 alongside it makes topic 252 return early and draw a replacement. A clear flag or the same bit in the second bank leaves the question available. Both variants of the earlier profile answers follow all three controls. These six cases isolate consumption of a save field. Its natural producer remains unverified.
