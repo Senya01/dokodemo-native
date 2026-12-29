@@ -1890,7 +1890,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             Check(trace && !trace->program.empty(),"Missing the three lessons after re-adoption");
             RecordProgram(seen,*trace);
         }
-        CheckLessonChoices(base,base_actor,font,species);
+        CheckLessonChoices(base,base_actor,font,species,nullptr,nullptr,nullptr,&seen);
         CheckRepeatedTrait(base,base_actor,font,species);
         if(species==1) {
             CheckRoboRepeat(base,base_actor,font,seen);

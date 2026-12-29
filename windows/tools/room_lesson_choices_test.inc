@@ -3,7 +3,7 @@
 enum class AnotherWord { agree,disagree,explain_yes,explain_no,homophone };
 unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
                   const recovered::PackageView& font,unsigned actor,AnotherWord choice,
-                  std::optional<unsigned> redraw={}) {
+                  std::optional<unsigned> redraw={},ObservedProgram* revisit=nullptr) {
     constexpr unsigned question[]{0xabe9,0xb6cb,0xab1c,0xb815,0xb4f1};
     constexpr unsigned registered[]{0x466d,0x468e,0x9695,0x4597,0x4568};
     constexpr unsigned closing[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
@@ -15,6 +15,7 @@ unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
     const int kind=words.FieldInt(163,7),detail=words.FieldInt(163,8),relation=words.FieldInt(163,12);
     const auto known=words.FieldInt(163,15),properties=words.FieldInt(163,14);
     const bool disliked=(relation&0x18)!=0;
+    const auto trace=revisit ? talk_sweep::Track(talk,true) : nullptr;
     constexpr unsigned redirect[2][6]{{0,1,2,0,1,2},{3,4,5,3,4,5}};
     const auto draw=redraw.value_or(0);
     Check(draw<22,"Repeated trait outside the script range");
@@ -85,6 +86,30 @@ unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
               words.FieldInt(163,14)==(positive?properties|(1<<trait):properties&~(1<<trait)),
               "Wrong repeated word trait or response");
     }
+    if(revisit) {
+        // The helper at BFE asks for the classification of the existing
+        // spelling before the prompt. Action names have a second dispatch.
+        unsigned arms=0,actions=0,reply=0;
+        for(const auto& item:trace->program) {
+            if(item.site==0xc84) {
+                Check(item.opcode==0x13 && item.arm>=1 && item.arm<=18 &&
+                      kind==(1<<(item.arm-1)),"Wrong learned word class");
+                ++arms;
+            }
+            if(item.site==0xcd7) ++actions;
+            if(item.site>=0x688 && item.site<0x72e && item.opcode==0x31) {
+                Check(actions==1 && !reply,"Unexpected action label return");
+                reply=item.site;
+            }
+        }
+        Check(arms==1 && actions==unsigned(kind==16),"Repeat lesson skipped the classification lookup");
+        if(kind==16) {
+            const unsigned expected=!detail ? 0x69d : detail&32 ? 0x6b4 : detail&64 ? 0x6cb :
+                detail&16 ? 0x6e2 : detail&8 ? 0x6f9 : detail&2 ? 0x710 : detail&4 ? 0x727 : 0x72d;
+            Check(reply==expected,"Action label did not match the stored subtype");
+        }
+        RecordProgram(*revisit,*trace);
+    }
     return questions;
 }
 
@@ -95,7 +120,7 @@ using TeachingPaths=std::map<std::pair<int,int>,Answers>;
 using WordRoles=std::map<std::tuple<int,int,int>,Answers>;
 void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
                         const recovered::PackageView& font,unsigned species,TeachingPaths* paths=nullptr,TeachingPaths* routes=nullptr,
-                        WordRoles* roles=nullptr) {
+                        WordRoles* roles=nullptr,ObservedProgram* revisit=nullptr) {
     // Primary class, subtype and accepted answers for the first path of each
     // category. Redo restarts the editor and then takes the first category.
     struct Expected { int kind,detail; unsigned answers; };
@@ -105,6 +130,7 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
         {8192,2,4}, {8192,8,3}, {16384,0,3}, {32768,24,5}, {65536,0,3}, {131072,0,3},
         {1,18,8},
     };
+    std::set<std::pair<int,int>> revisited;
     unsigned failures=0,passed=0,primaries=0,alternatives=0,total_answers=0,repeated=0,homophones=0;
     for (unsigned choice=1;choice<=std::size(expected);++choice) {
         std::set<std::pair<unsigned,std::vector<std::string>>> visited;
@@ -169,6 +195,12 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
                       played.size()>=prefix.size() && row && *row==163 && words.FieldText(*row,1)==kana &&
                       words.FieldText(*row,2)==kana && (words.FieldInt(*row,0)&0x24)==0x24 &&
                       words.FieldInt(*row,7)>0,"Missing learned word or return");
+                if(revisit && editors==1 && selected==1 && choice<=18 &&
+                   revisited.emplace(words.FieldInt(*row,7),words.FieldInt(*row,8)).second) {
+                    // Start both questions from the actual newly taught row.
+                    for(const auto response:{AnotherWord::agree,AnotherWord::disagree})
+                        RepeatLesson(talk,body,font,species,response,{},revisit);
+                }
                 if (paths && editors==1 && selected==1 && choice<=18) {
                     const auto type=std::pair{words.FieldInt(*row,7),words.FieldInt(*row,8)};
                     if(routes && !prior.empty()) {
@@ -208,6 +240,12 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
                 }
             }
         }
+    }
+    if(revisit) {
+        std::cout<<"Learned labels actor "<<species<<" pairs "<<revisited.size()<<" actions";
+        for(const auto& [kind,detail]:revisited) if(kind==16) std::cout<<" "<<detail;
+        std::cout<<std::endl;
+        Check(revisited.size()==81,"Missing repeated word category");
     }
     std::cout<<"Actor "<<species<<" completed lessons "<<primaries<<" alternatives "<<alternatives
              <<" paths "<<passed<<" answers "<<total_answers<<" errors "<<failures<<std::endl;

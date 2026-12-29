@@ -3981,3 +3981,7 @@ The README draws each return in the same position as the interactive map. Green 
 ## Validate a previous report while rebuilding
 
 The published report tests compare the recorded source stamp to the checkout before reading a previous selection layout. A previous report can still be checked during a rebuild. A source change keeps its results off the current map. Missing rows, altered counts and invalid program layouts still fail validation.
+
+## Repeat lessons for every learned subtype
+
+Each companion learns one word in each of 81 distinct class and subtype pairs through the free lesson editor. Each case starts two repeats from the newly learned row. Agreement leaves a positive trait and disagreement changes the proposed reading without changing the saved reading. Both paths check the script return and which arm of the class switch at `0xC84` actually ran. For actions, the check also follows `0xCD7` into the subtype helper and checks its return against the stored mask. All 810 paths contribute command traces to the lesson tests. These are isolated first lessons.
