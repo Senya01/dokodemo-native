@@ -3861,3 +3861,7 @@ The same four pairs of answers now run after the relationship and suffix prompts
 ## Verify the owner of every story
 
 Each friends menu test reports four answers from a new visitor, four from a returning visitor, one delay for a pending question and one for the tenth friend award. The report checks all ten returns in order, binds them to the receiving companion and requires both stored rows. A previous report without story data leaves this section empty.
+
+## Follow a visiting card story
+
+Cards now groups ten visits for each companion. Two digits show the actual answer order. A and Q point to stories deferred by an award or a pending question. Select a tile to find its receiving test and source. These are local interview checks. They do not measure transport between PCs.
