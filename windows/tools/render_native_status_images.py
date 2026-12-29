@@ -679,6 +679,12 @@ def map_svg(data: dict) -> str:
                     f"{obs['timed_character']} character sounds finished in the silent test.")
             svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
             bottom += 19
+            if "timed_trip_scene" in obs:
+                route = (f"Menu track {obs['timed_trip_rotation']}    ·    Scene {obs['timed_trip_scene']} "
+                         f"track {obs['timed_trip_away']}    ·    Back home on track {obs['timed_trip_home']}.  "
+                         "The test checked the music cursor on every update.")
+                svg.append(text(margin, bottom+10, route, 12, "#aec6db"))
+                bottom += 19
         guest_grid = {}
         for actor in ("Toro", "Robo", "Usagi", "Inu", "Kaeru"):
             item = verification["run"]["tests"].get(f"game-{actor.lower()}-guest-topics", {})

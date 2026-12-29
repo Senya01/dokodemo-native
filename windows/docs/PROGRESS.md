@@ -4053,3 +4053,7 @@ The outgoing track must match the track chosen at the timer menu. The trip and t
 ## The music route in the interactive map
 
 Three tiles follow one visit from the menu to the selected destination and back. The two scene tiles include the count of silent music updates and the next activity. The grid above them still covers all 84 timer draws separately.
+
+## The outing under the music grid
+
+The caption records the three track numbers and travel scene for the tested menu visit. Quiet updates refer to the music queue alone. An effect can continue during those updates. The final system mix remains unverified.
