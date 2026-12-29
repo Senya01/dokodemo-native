@@ -251,6 +251,53 @@ def topic_results(columns):
     return "".join(result)
 
 
+def draw_controller(svg, left, top, counts, buttons):
+    """Expand checked software inputs without counting them as hardware tests."""
+    muted = "#aec6db"
+    green, blue = "#39b873", "#84bdc8"
+    width, height = 272, 289
+    svg.append(rectangle(left, top, width, height, "#1b242c"))
+
+    def matrix(name, x, y, cols, size, total, ink, title):
+        # One horizontal stroke per tile with a one-pixel gutter.
+        step = size + 1
+        path = "".join(f"M{x+i%cols*step} {y+i//cols*step+size/2:g}h{size}" for i in range(total))
+        svg.append(f'<path data-series="controller" data-field="{name}" data-count="{total}" '
+                   f'stroke="{ink}" stroke-width="{size}" shape-rendering="crispEdges" '
+                   f'fill="none" d="{path}"><title>{escape(title)}</title></path>')
+
+    svg.append(text(left+8, top+17, "Game combinations", 12))
+    svg.append(text(left+width-8, top+17, "000 to FFF", 11, muted, end=True))
+    matrix("buttons", left+8, top+25, 64, 3, counts["chords"], green, "All 12-bit game button values")
+
+    table = left+width+9
+    svg.append(rectangle(table, top, 347, height, "#1b242c"))
+    for offset, label in ((10, "Button"), (146, "Windows"), (222, "Raw"), (291, "Game")):
+        svg.append(text(table+offset, top+17, label, 12))
+    for bit, name in enumerate(buttons):
+        y = top+40+21*bit
+        svg.append(text(table+10, y, name, 12, muted))
+        for offset, word in ((146, "host"), (222, "raw"), (291, "delivered")):
+            value = counts[f"{word}_{bit}"]
+            svg.append(text(table+offset, y, f"0x{value:04X}", 12))
+
+    axes = table+347+9
+    svg.append(rectangle(axes, top, width-7, height, "#1b242c"))
+    for col, axis in enumerate(("x", "y")):
+        x = axes+9+127*col
+        svg.append(text(x, top+17, "Stick " + axis.upper(), 12))
+        matrix(axis, x, top+25, 16, 6, counts["bins"], blue, f"All 256 output bytes for stick {axis.upper()}")
+        for i, edge in enumerate(("first", "last")):
+            n = counts[f"{axis}_{edge}"]
+            svg.append(text(x, top+156+17*i, f"Byte {255*i} · {n} inputs", 11, muted))
+    svg.append(text(axes+9, top+203, "Release after reset or signal loss", 12))
+    for i, (name, label) in enumerate((("reset", "After reset"), ("missing", "After sample loss"))):
+        svg.append(text(axes+9, top+224+18*i, label, 12, muted))
+        svg.append(text(axes+width-16, top+224+18*i, f"{counts[name+'_held']:,} held", 12, end=True))
+    svg.append(text(axes+9, top+273, f"{counts['reset_rearmed']:,} rearmed after neutral in each test", 12))
+    return top+height
+
+
 def map_svg(data: dict) -> str:
     """Draw the implementations, acceptance checks and code inventory in one tile map."""
     features, verification, code = data["groups"], data["verification"], data["code"]
@@ -399,6 +446,16 @@ def map_svg(data: dict) -> str:
     # run must never inherit the previous distribution of visits.
     questions = verification.get("questions")
     programs = verification.get("programs")
+    if verification.get("controller") and not progress["stale"]:
+        counts = verification["run"]["tests"]["controller-input"]["observations"]
+        heading = f"Windows controller input    {counts['windows_masks']:,} values · {counts['chords']:,} game combinations"
+        top = section(bottom+18, heading, (("#39b873", "Game button combination"),
+                                         ("#84bdc8", "Left stick output byte")))
+        bottom = draw_controller(svg, margin, top, counts, verification["controller"]["buttons"])
+        caption = (f"Each green square covers {counts['aliases']} Windows values. The stick test uses "
+                   f"{counts['axis_pairs']:,} pairs. Physical controller testing is separate.")
+        svg.append(text(margin, bottom+16, caption, 12, "#aec6db"))
+        bottom += 27
     if verification.get("menu_dispatch") and not progress["stale"]:
         slots = verification["menu_dispatch"]
         sent = sum(not r["skip"] for r in slots)

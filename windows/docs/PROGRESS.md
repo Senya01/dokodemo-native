@@ -3435,3 +3435,7 @@ The controller report checks 69 measurements from controller-input-tests.exe aga
 ## The interactive controller map
 
 The Controller section traces a game button combination to its Windows and raw button words. The four ignored bits change only the Windows value. Each stick grid gives the signed input range for each output byte. The top vertical bin includes the saturated endpoint at -32768 and contains 257 inputs. Software coverage has its own test link alongside the separate hardware requirement. Reports without a current controller measurement hide the grids.
+
+## Windows controls in the README
+
+The static map shows a 64 by 64 grid for the game buttons and two 16 by 16 grids for stick output. The center table gives the Windows, raw and game words for each button. The 16 Windows patterns for each delivered combination share one tile. They never increase the count of verified Windows requirements.
