@@ -124,6 +124,7 @@ struct DispatchCheck {
 
 struct Counts {
     DispatchCheck dispatch;
+    unsigned calendar_arrivals{};
     ObservedProgram* after_decline{};
     gameplay::RoomScriptVisits direct_visits;
     ObservedProgram commands_seen;
@@ -732,5 +733,132 @@ void Compare(Counts& prior,const Counts& taught,unsigned actor,Profile profile) 
         prior.choices[k].insert(taught.choices[k].begin(),taught.choices[k].end());
     }
     std::cout<<std::endl;
+}
+// Start each replay from the same resident, after the three lessons and
+// card interview. The first path records a prefix for every new request.
+// Revisit that prefix for each alternative. This is coverage of observed
+// decisions, not a Cartesian product of unrelated menus and word draws.
+void CalendarReplay(const Talk& original,const Actor& actor,const recovered::PackageView& font,
+                    unsigned species,unsigned index,Plan& plan,const Path& prefix,
+                    Counts& stats,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    auto& talk=state->talk;
+    auto& body=state->body;
+    const auto trace=talk_sweep::Track(talk,true);
+    Check(talk.BeginOrdinaryTopic(plan.root),"Missing resident calendar topic");
+    Path played;
+    std::optional<unsigned> answer;
+    unsigned previous=0,steps=0,edits=0,requested=0,destination=0;
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(20261221+index+5000*species,1,"Calendar decision replay");
+    while(!talk.finished()) {
+        if(auto stop=talk.ordinary_frontier()) throw std::runtime_error("Calendar frontier "+std::to_string(*stop));
+        if(const auto bound=talk.random_requested()) {
+            const auto request=talk_sweep::Observe(talk);
+            const auto pick=plan.Choose(talk,*bound,played,prefix);
+            const auto target=request.kind==Kind::procedure ? talk_sweep::Procedure(talk,pick) : 0;
+            talk.SupplyRandom(pick);
+            if(request.kind==Kind::procedure)
+                Check(talk_sweep::Observe(talk).resume==target,"Calendar entered a different procedure");
+        }
+        if(talk.word_entry_requested()) {
+            Check(!talk.visitor_phone_requested(),"Unexpected visitor editor in the calendar");
+            const auto submit=plan.Choose(talk,2,played,prefix);
+            constexpr std::string_view words[]{"\x82\xc9","\x82\xcb","\x82\xcc","\x82\xcd","\x82\xd0"};
+            const auto word=submit ? words[edits++%std::size(words)] : std::string_view{};
+            talk.FinishWordEntry(word,word);
+            Check(!talk.word_entry_requested(),"Calendar editor did not consume the input");
+        }
+        unsigned buttons=0;
+        if(talk.answer_interactive()) {
+            if(!answer) {
+                Check(!talk.answer_ticks(),"Missed the first active calendar question");
+                answer=plan.Choose(talk,unsigned(talk.answer_options().size()),played,prefix);
+            }
+            if(*answer && !previous) buttons=talk.answer_cursor()+1==*answer ? 0x2000u : 0x40u;
+        }
+        const bool wait=answer && !*answer;
+        const auto elapsed=talk.answer_ticks();
+        const auto prior=talk.last_answer();
+        if(!wait && ++steps>20000) {
+            const auto pause=talk_sweep::Observe(talk);
+            throw std::runtime_error("Calendar replay waiting at "+std::to_string(pause.resume)+
+                " after message "+std::to_string(talk.message_pc())+
+                " request "+std::to_string(requested)+" destination "+std::to_string(destination));
+        }
+        if(const auto command=talk.actor_command())
+            Check(body.Request(*command),"Missing actor action during calendar replay");
+        if(!body.Advance()) throw std::runtime_error(body.error());
+        talk.SetActorField50(int(body.source_field50()));
+        talk.Step(buttons,true,body.command_ready(),&font,false,{},&rng);
+        previous=buttons;
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        if(auto scene=talk.outing_scene_request()) {
+            const auto& d=talk.outing_descriptor();
+            Check(!requested && *scene && d && d->kind==*scene && d->destination && d->word &&
+                  !d->written.empty() && talk.outing_labels()[0]==d->title,
+                  "Incomplete calendar invitation transfer");
+            requested=*scene;
+            destination=d->destination;
+            Check(!talk.FinishOutingScene(0) && talk.FinishOutingScene(requested) &&
+                  !talk.FinishOutingScene(requested),"Calendar invitation resumed at the wrong scene");
+        }
+        if(wait) {
+            Check(elapsed<5400 && talk.answer_ticks()==elapsed+1 &&
+                  talk.answer_closing()==(elapsed+1==5400) && talk.last_answer()==prior,
+                  "Calendar timeout changed its answer or closed at the wrong update");
+            if(talk.answer_closing()) answer.reset();
+        } else if(buttons==0x2000) {
+            Check(answer && talk.last_answer()==int(*answer) && talk.answer_closing(),
+                  "Wrong calendar response");
+            answer.reset();
+        }
+    }
+    Check(!answer && played.size()>=prefix.size() && !talk.ordinary_active() &&
+          (talk.ordinary_source_return()!=talk.ordinary_rejected()) && !talk.TakeContactRecovery(),
+          "Missing calendar outcome");
+    Check(std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& entry) {
+        return entry.site==plan.root && entry.opcode==0x30;
+    }),"The calendar did not enter the requested callback");
+    if(requested) {
+        const auto place=talk.contact_location();
+        Check(talk.ordinary_source_return() && place.scene==requested && place.kind==requested &&
+              place.descriptor_id==destination && !talk.outing_scene_request() && talk.outing_return_deadline(),
+              "Calendar invitation lost the destination after scene transfer");
+        ++stats.calendar_arrivals;
+    }
+    plan.Record(played,stats);
+    ++stats.trials;
+    if(talk.ordinary_source_return()) {
+        ++stats.direct;
+        RecordProgram(seen,*trace);
+    } else ++stats.refused;
+}
+
+void CalendarDecisions(const Talk& original,const Actor& actor,const recovered::PackageView& font,
+                       unsigned species,const std::vector<unsigned>& entries,ObservedProgram& seen) {
+    for(unsigned index=0;index<entries.size();++index) {
+        Plan plan{entries[index]};
+        Counts stats;
+        Path prefix;
+        try {
+            do {
+                CalendarReplay(original,actor,font,species,index,plan,prefix,stats,seen);
+            } while(plan.Next(prefix));
+            plan.Count(stats);
+            Check(stats.trials==stats.direct+stats.refused && stats.direct &&
+                  !stats.unstarted && !stats.unreached && !stats.sampled_out,
+                  "Incomplete calendar decisions");
+        } catch(const std::exception& e) {
+            throw std::runtime_error("Calendar actor "+std::to_string(species)+" index "+
+                std::to_string(index)+" after "+std::to_string(stats.trials)+" trials: "+e.what());
+        }
+        std::cout<<"Calendar decisions "<<species<<" index "<<index<<" entry "<<plan.root
+                 <<" paths "<<stats.trials<<" direct "<<stats.direct<<" declines "<<stats.refused
+                 <<" sites "<<plan.sites.size()<<" choices "<<stats.planned<<" labels "<<stats.labels
+                 <<" expired "<<stats.timeouts<<" draws "<<stats.draws<<" lookups "<<stats.lookups
+                 <<" submitted "<<stats.submissions<<" cancelled "<<stats.cancellations
+                 <<" arrived "<<stats.calendar_arrivals<<'\n';
+    }
 }
 } // namespace roster_sweep

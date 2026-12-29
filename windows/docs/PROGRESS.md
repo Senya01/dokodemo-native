@@ -3239,3 +3239,7 @@ Each of the nine adverbs appears in two more conversations. The first pairs each
 ## The six night topics
 
 Robo's six night topics have 2,084 additional component returns. The test report checks each month, each boundary date and the Mondays of the four sampled weeks. It records counts for the sky, weather, dates, wakefulness, midnight remarks and advice. These cases are separate from the 404 resident calendar paths and do not increase the number of unique topics.
+
+## Alternatives in the resident calendar
+
+The calendar suite starts from a resident with three lessons and a friend interview. It replays every value at newly observed choices in all 626 catalog entries, including the 5,400-update SELECT timeout, edits and cancellations. A scene request must match the current outing descriptor and can be acknowledged only once. The check then requires the actual destination and return deadline. The route count covers separate witnesses for each observed choice. It does not imply that every combination or every possible calendar state ran.

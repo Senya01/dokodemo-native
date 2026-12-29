@@ -1122,6 +1122,7 @@ void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::Pack
         RoboLateHours(talk,body,font,entries,totals);
         RoboLatePhrases(talk,body,font,entries,totals);
     }
+    roster_sweep::CalendarDecisions(talk,body,font,species,entries,totals.commands_seen);
     WriteCalendar(totals,entries,species,roster_sweep::Profile::catalog_resident);
     Check(totals.direct==totals.runs && totals.alternate,"Unresolved resident calendar");
 }
