@@ -140,6 +140,30 @@ void CheckSecondWord(const gameplay::RoomTalkState& base,const gameplay::ColdRoo
     Check(selected.size()==expected[species],"Missing second word cases");
 }
 
+// The first stock word names the species. Only that stock entry carries
+// bit 8. Its spelling must resolve to row 1 in the actual contact.
+std::string FamiliarInput(const gameplay::RoomVocabulary& words,unsigned row) {
+    const std::string spelling(words.FieldText(row,1));
+    Check(!spelling.empty() && words.FindWritten(spelling)==int(row) &&
+          bool(words.FieldInt(row,0)&8)==(row==1),"Wrong source for a familiar word");
+    return spelling;
+}
+
+void CheckStockWord(const gameplay::RoomVocabulary& words,unsigned species) {
+    for(unsigned row=1;row<=162;++row)
+        Check(bool(words.FieldInt(row,0)&8)==(row==1),"Unexpected stock word with the species flag");
+    const auto value=FamiliarInput(words,1);
+    // Compare the loaded spelling to the first record in this resident's DIC.
+    const char digits[]="0123456789abcdef";
+    std::string encoded;
+    for(char letter:value) {
+        const auto byte=static_cast<unsigned char>(letter);
+        encoded+=digits[byte>>4];
+        encoded+=digits[byte&15];
+    }
+    std::cout<<"Stock word actor "<<species<<" row 1 bytes "<<encoded<<std::endl;
+}
+
 // The prompt stores a procedure in field 11 before requesting a word.
 // A match for the companion or player calls it with an existing dictionary
 // row. Follow the return to the editor or the continuation in the story.
@@ -150,25 +174,28 @@ void CheckProfileNames(const std::filesystem::path& dir,
     struct Prompt {
         unsigned actor,rank,topic,assign,callback,branch;
         std::vector<unsigned> lines;
-        unsigned nickname, nickname_farewell{};
+        unsigned nickname, nickname_farewell{}, species_line{};
     };
     static const Prompt prompts[]{
         {0,818,0x2e929,0x2e969,0x9cb4,0x9cc7,{0x9cd9,0x9d00,0x9d11},0x9cd9},
         {0,436,0x5090b,0x5094c,0x9cb4,0x9cc7,{0x9cd9,0x9d00,0x9d11},0x9cd9},
         {0,99,0x6e801,0x6e8aa,0x9cb4,0x9cc7,{0x9cd9,0x9d00,0x9d11},0x9cd9},
         {1,481,0x185b0,0x1866b,0xa5c8,0xa5d7,{0xa5e1,0xa601,0xa621},0xa601},
-        {1,511,0x1433e,0x14389,0xa807,0xa80d,{0xa817,0xa83f,0xa874},0xa83f},
-        {1,508,0x14a00,0x14ae6,0xa8a1,0xa8b0,{0xa8ba,0xa8de},0xa8de,0x5bec3},
-        {1,507,0x14c51,0x14ca2,0xa910,0xa91f,{0xa931,0xa976},0xa976},
-        {1,506,0x14d8a,0x14dd9,0xa998,0xa9a7,{0xa9b1,0xa9dd,0xaa12},0xa9dd,0x5bec3},
+        {1,511,0x1433e,0x14389,0xa807,0xa80d,{0xa817,0xa83f,0xa874},0xa83f,0,0x1440a},
+        {1,508,0x14a00,0x14ae6,0xa8a1,0xa8b0,{0xa8ba,0xa8de},0xa8de,0x5bec3,0x14b8a},
+        {1,507,0x14c51,0x14ca2,0xa910,0xa91f,{0xa931,0xa976},0xa976,0,0x14d13},
+        {1,506,0x14d8a,0x14dd9,0xa998,0xa9a7,{0xa9b1,0xa9dd,0xaa12},0xa9dd,0x5bec3,0x14e51},
         {1,499,0x15cf1,0x15db0,0xaa35,0xaa51,{0xaa6b,0xaa95,0xaaaf,0xaad0},0xaa6b,0x5bea5},
         {1,302,0x3119c,0x311da,0xaaec,0xaaff,{0xab09,0xab21,0x99af},0},
-        {1,78,0x62494,0x624ee,0xa64c,0xa669,{0xa673,0xa69a,0xa6bb},0xa69a},
-        {1,79,0x6260d,0x62655,0xa6d9,0xa6e8,{0xa6fa,0xa73d},0xa6fa},
-        {1,80,0x62741,0x6278b,0xa773,0xa782,{0xa794,0xa7ce},0xa794},
+        {1,78,0x62494,0x624ee,0xa64c,0xa669,{0xa673,0xa69a,0xa6bb},0xa69a,0,0x6256d},
+        {1,79,0x6260d,0x62655,0xa6d9,0xa6e8,{0xa6fa,0xa73d},0xa6fa,0,0x626ce},
+        {1,80,0x62741,0x6278b,0xa773,0xa782,{0xa794,0xa7ce},0xa794,0,0x627e9},
     };
     if(species>1) return;
-    for(const auto& item:prompts) if(item.actor==species) for(unsigned row:{0u,600u}) {
+    for(const auto& item:prompts) if(item.actor==species) for(unsigned row:{0u,600u,1u}) {
+        // Eight Robo handlers check row zero only. The other two also
+        // recognize the bit on the species word.
+        const bool familiar=!row || (row==1 && (!species || item.callback==0xaa35 || item.callback==0xaaec));
         auto first=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
         const bool extra=item.topic==0x6e801;
         if(extra) {
@@ -190,16 +217,16 @@ void CheckProfileNames(const std::filesystem::path& dir,
             count=unsigned(callbacks.size());
             Check(item.rank<count && callbacks[item.rank]==item.topic,"Wrong first-day profile prompt");
         }
+        const bool use_species=row==1 && item.species_line;
         const bool continues=item.topic==0x5090b && row==600;
-        const bool another=item.topic==0x3119c && row==0;
+        const bool another=item.topic==0x3119c && familiar;
         Counts totals;
         Paths path{Draws::zero,false,catalog};
         TopicProbe lesson;
         lesson.expected_reservation=free;
-        const std::string typed(first->talk.vocabulary().FieldText(row,1));
-        Check(!typed.empty(),"Profile name is empty");
+        const auto typed=FamiliarInput(first->talk.vocabulary(),row);
         lesson.entries.push_back(typed);
-        if(!continues) lesson.entries.emplace_back(); // Cancel the next editor.
+        if(!continues && !use_species) lesson.entries.emplace_back(); // Cancel the next editor.
         auto after=std::make_unique<ReturnedVisit>();
         RunPath(std::move(first->talk),first->body,font,species,count,item.rank,item.topic,
                 path,{},totals,nullptr,after.get(),&lesson);
@@ -226,27 +253,34 @@ void CheckProfileNames(const std::filesystem::path& dir,
         const auto test=point(item.branch,0x11),resume=point(call+2,0x89);
         Check(load<enter && enter<test && test<resume && resume!=program.end() &&
               enter->outcome==Outcome::target_frame && (enter+1)->site==item.callback &&
-              (enter+1)->opcode==0x30 && test->outcome==(row?Outcome::jump:Outcome::fallthrough) &&
+              (enter+1)->opcode==0x30 && test->outcome==(familiar?Outcome::fallthrough:Outcome::jump) &&
               (resume-1)->opcode==0x31,"Wrong profile name callback or return");
         std::vector<unsigned> messages;
         for(auto cur=enter;cur<resume;++cur) if(cur->opcode==0x48) {
             Check(lesson.messages.count(cur->site),"Missing spoken name response");
             messages.push_back(cur->site);
         }
-        Check(row?messages.empty():messages==item.lines,"Unexpected profile name response");
+        Check(familiar?messages==item.lines:messages.empty(),"Unexpected profile name response");
         if(another) lesson.Expect(0x99af,std::string(words.FieldText(600,1)));
         if(continues) lesson.Expect(0x50a89,typed);
-        else if(row) Check(lesson.messages.count(species?0x447c:0x443e),"Missing correction after the player's name");
-        else if(item.nickname) lesson.Expect(item.nickname,typed);
+        else if(use_species) {
+            Check(lesson.messages.count(0x3fce) && lesson.messages.count(0x3ff1),
+                  "Missing recognition of the stock word");
+            lesson.Expect(item.species_line,typed);
+        } else if(!familiar) Check(lesson.messages.count(species?0x447c:0x443e),"Missing correction after the player's name");
+        else if(item.nickname) lesson.Expect(item.nickname,std::string(words.FieldText(0,1)));
         // Robo selects a farewell with GAME22 after the lesson.
-        const unsigned farewell=!row && item.nickname_farewell ? item.nickname_farewell :
+        const unsigned farewell=familiar && item.nickname_farewell ? item.nickname_farewell :
                                 (species?0x5beec:0x7d5fa);
         Check(lesson.messages.count(farewell),"Profile name prompt missed the farewell");
         RecordProgram(seen,*trace);
-        std::cout<<"Name callback actor "<<species<<" rank "<<item.rank<<" topic "<<item.topic
+        std::cout<<(row==1?"Species prompt actor ":"Name callback actor ")<<species
+                 <<" rank "<<item.rank<<" topic "<<item.topic
                  <<" target "<<item.callback<<" row "<<row<<" lines "<<messages.size()
                  <<" editors "<<lesson.observed_reservations<<" answers "<<totals.accepted
-                 <<" free "<<free<<" farewell "<<farewell<<" return 1"<<std::endl;
+                 <<" free "<<free<<" farewell "<<farewell;
+        if(row==1) std::cout<<" reused "<<item.species_line;
+        std::cout<<" return 1"<<std::endl;
     }
 }
 
@@ -328,7 +362,7 @@ void CheckLessonCallbacks(const std::filesystem::path& dir,
     const auto callbacks=table.Callbacks();
     const auto call=species==0?0x897du:species==2?0x89c8u:0x8967u;
     const std::string prerequisite="\x82\xdd\x82\xb3";
-    for(const auto& item:prompts) if(item.actor==species) for(unsigned row:{0u,600u}) {
+    for(const auto& item:prompts) if(item.actor==species) for(unsigned row:{0u,600u,1u}) {
         const bool direct=item.route==catalog,prior=item.route==paired,later=item.route==queued;
         auto list=base.fallback_list();
         const unsigned count=direct?unsigned(callbacks.size()):list.CandidateCount();
@@ -353,8 +387,7 @@ void CheckLessonCallbacks(const std::filesystem::path& dir,
             first->talk.vocabulary().BeginConversation();
         }
         const unsigned free=prior||later?164:163;
-        const std::string typed(first->talk.vocabulary().FieldText(row,1));
-        Check(!typed.empty(),"Missing profile name");
+        const auto typed=FamiliarInput(first->talk.vocabulary(),row);
         const auto trace=talk_sweep::Track(first->talk,true);
         TopicProbe lesson;
         lesson.expected_reservation=later?164:163;
@@ -363,14 +396,14 @@ void CheckLessonCallbacks(const std::filesystem::path& dir,
             lesson.next_reservation=164;
         }
         lesson.entries.push_back(typed);
-        if(!row || !item.player_continues) lesson.entries.emplace_back();
+        if(row!=600 || !item.player_continues) lesson.entries.emplace_back();
         auto after=std::make_unique<ReturnedVisit>();
         Paths second{Draws::zero,false,direct||later};
         RunPath(std::move(first->talk),first->body,font,species,count,item.rank,topic,second,
                 item.route==alternate?Answers{1}:Answers{},totals,later?&request:nullptr,after.get(),&lesson);
         auto& room=after->talk;
         auto words=room.vocabulary();
-        Check(totals.direct==1u+later && totals.accepted==(row?item.player_answers:item.nickname_answers) &&
+        Check(totals.direct==1u+later && totals.accepted==(row==600?item.player_answers:item.nickname_answers) &&
               lesson.observed_reservations==lesson.entries.size() && room.ordinary_source_return(),
               "Incomplete lesson after the name response");
         Check(!words.HasField(free,0) && !words.HasField(free,1) && !words.HasField(free,2) &&
@@ -397,7 +430,7 @@ void CheckLessonCallbacks(const std::filesystem::path& dir,
             Check(lesson.messages.count(it->site),"Missing familiar name response");
             ++lines;
         }
-        Check(lines==(row?0:item.lines),"Wrong response for this profile name");
+        Check(lines==(row==600?0:item.lines),"Wrong response for this profile name");
         RecordProgram(seen,*trace);
         const bool repeat=topic==0x60146 && row==600;
         if(repeat) {
@@ -428,7 +461,8 @@ void CheckLessonCallbacks(const std::filesystem::path& dir,
             std::cout<<"Lesson repeat "<<last.accepted<<" "<<again.observed_reservations
                      <<" "<<again.messages.size()<<std::endl;
         } else Check(room.TakeTopicEnqueues().empty(),"Unexpected repeated name question");
-        std::cout<<"Lesson callback actor "<<species<<" rank "<<item.rank<<" topic "<<topic
+        std::cout<<(row==1?"Species writer actor ":"Lesson callback actor ")<<species
+                 <<" rank "<<item.rank<<" topic "<<topic
                  <<" store "<<item.assign<<" target "<<(enter+1)->site<<" row "<<row
                  <<" lines "<<lines<<" editors "<<lesson.observed_reservations+later
                  <<" answers "<<totals.accepted<<" free "<<free<<" visits "<<totals.direct

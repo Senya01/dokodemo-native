@@ -3833,3 +3833,7 @@ The familiar names section lists 108 inputs from 51 additional topics. Tiles sta
 ## Additional familiar names on the README map
 
 The README adds 54 adjacent pairs. In each pair the first square follows a nickname response, and the second shows how the lesson handles the player name. The 108 inputs include five direct continuations and one later visit. The older 13 prompts and their farewells stay separate. These checks reuse the lesson category tests and add no separate acceptance requirement.
+
+## Use the species name in a lesson
+
+Every original dictionary has exactly one starting word with bit 8 in field zero. The test compares its bytes at row 1 and the address of every special lesson reply with the local scripts. The lesson now receives that word as a third input. Of the 67 assignments, 59 give a nickname-style response. Seven Robo conversations accept the known word, use it in a subsequent line and release the draft without adding another word. The remaining Robo case asks for a correction. Kaeru has the marked word but no field-11 question. A first test incorrectly expected a second editor for Robo’s appearance question. The script and all seven substitutions were checked before changing the test.

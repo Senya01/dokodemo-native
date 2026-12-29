@@ -624,6 +624,20 @@ def original_questions(data: Path, actor: int, *, include_roster=False):
     return questions, code
 
 
+def original_stock_word(data, name):
+    """The first of the 162 dictionary entries is the only one with bit 8."""
+    from ksc_format import parse_dic
+
+    with data.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
+        disc = BparArchive(Region(mapped), alignment=2048)
+        package = BparArchive(disc.payload(disc.by_name("KS" + name + ".BPM")))
+        dic = package.payload(package.by_name(name + ".DIC"))
+        rows = parse_dic(dic.read(0, dic.size))
+    if [n for n, row in enumerate(rows, 1) if row["words"][1]["raw_u32"] & 8] != [1]:
+        raise ValueError(f"Unexpected marked stock words in {name}")
+    return next(f["raw_hex"] for f in rows[0]["fields"] if f["name"] == "written").lower()
+
+
 def check_lesson_callbacks(data, actor, code, entries, output):
     """Match both inputs to every writer of the lesson's response field."""
     import re
@@ -634,6 +648,10 @@ def check_lesson_callbacks(data, actor, code, entries, output):
     slot = (0x2446, 0x249F, 0x2137, 0x2019, 0x20BB)[actor]
     operand = b"\x99" + slot.to_bytes(2, "little") + b"\x80\x0b\xf5"
     starts = {op["code_offset"] for op in code if op["opcode"] == 0x30}
+    spelling = original_stock_word(data, name)
+    stock = [line for line in output.splitlines() if line.startswith(b"Stock word ")]
+    if stock != [f"Stock word actor {actor} row 1 bytes {spelling}".encode("ascii")]:
+        raise ValueError(f"Incorrect species word in {name}")
     expected = Counter()
     owner = None
     for i, op in enumerate(code):
@@ -648,16 +666,28 @@ def check_lesson_callbacks(data, actor, code, entries, output):
         if (owner is None or i < 3 or code[i - 3]["offset"] != pc - 6
                 or script[pc + 4] != 0x51 or target not in starts):
             raise ValueError(f"Bad lesson response in {name} at {op['code_offset']:x}")
-        for row in (0, 600):
+        for row in (0, 1, 600):
             expected[owner, op["code_offset"], target, row] += 1
 
     spec = next(spec for spec in ACTORS if spec[0] == name)
     calendar = [pc for _, choices in event_rows(script, name, *spec[2:]) for pc in choices]
+    # Each callback starts by testing row zero, with or without a second
+    # condition on field zero of the matched word. Stop at its first branch.
+    lookup = {op["code_offset"]: i for i, op in enumerate(code)}
+    marked = set()
+    for target in {t for _, _, t, _ in expected}:
+        start = lookup[target]
+        end = next(op["offset"] for op in code[start+1:] if op["opcode"] in (0x11, 0x30, 0x31))
+        guard = script[code[start]["offset"]:end]
+        if guard.endswith(b"\x85\xf4\x80\x08\xd4\xc9"):
+            marked.add(target)
+        elif not guard.endswith(b"\x90\x00\x00\xb8"):
+            raise ValueError(f"Unexpected species test at {target:x} in {name}")
     actual = Counter()
     for line in output.splitlines():
-        if not line.startswith((b"Name callback", b"Lesson callback")):
+        if not line.startswith((b"Name callback", b"Lesson callback", b"Species prompt", b"Species writer")):
             continue
-        match = re.match(rb"(Name|Lesson) callback actor (\d+) rank (\d+) topic (\d+) "
+        match = re.match(rb"(Name callback|Lesson callback|Species prompt|Species writer) actor (\d+) rank (\d+) topic (\d+) "
                          rb"(?:store (\d+) )?target (\d+) row (\d+) ", line)
         if not match or int(match[2]) != actor:
             raise ValueError(f"Misplaced lesson callback in {name}")
@@ -665,21 +695,29 @@ def check_lesson_callbacks(data, actor, code, entries, output):
         source = entries if topic in entries else calendar
         if rank >= len(source) or source[rank] != topic:
             raise ValueError(f"Wrong conversation for name response in {name}")
-        if match[1] == b"Name" and match[5] is None:
+        if (row == 1) != match[1].startswith(b"Species"):
+            raise ValueError("Wrong species row")
+        if row == 1:
+            lines = re.search(rb" lines (\d+) editors ", line)
+            if not lines or bool(int(lines[1])) != (target in marked):
+                raise ValueError(f"Incorrect reaction to the species word at {target:x}")
+        if match[1] in (b"Name callback", b"Species prompt") and match[5] is None:
             # The older profile-name traces have one writer per topic.
             sites = [at for owner, at, handler, r in expected if (owner, handler, r) == (topic, target, row)]
             if len(sites) != 1:
                 raise ValueError("Ambiguous name response")
             site = sites[0]
-        elif match[1] == b"Lesson" and match[5]:
+        elif match[1] in (b"Lesson callback", b"Species writer") and match[5]:
             site = int(match[5])
         else:
             raise ValueError("Invalid name response trace")
         actual[topic, site, target, row] += 1
     if actual != expected:
         raise ValueError(f"Incorrect name response coverage in {name}: {actual - expected}, {expected - actual}")
-    print(f"Lesson writers actor {actor} assignments {len(expected)//2} "
-          f"targets {len({item[2] for item in expected})} inputs {len(actual)}")
+    replies = sum(t in marked for _, _, t, row in actual if row == 1)
+    print(f"Species verified actor {actor} inputs {len(actual)//3} responses {replies}")
+    print(f"Lesson writers actor {actor} assignments {len(expected)//3} "
+          f"targets {len({item[2] for item in expected})} inputs {len(actual)//3*2}")
 
 
 def prompt_pairs(actor, profile, prompts, checks):

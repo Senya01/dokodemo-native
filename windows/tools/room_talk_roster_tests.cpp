@@ -1876,6 +1876,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             known_word::InuPartner(base,base_actor,font,seen);
             known_word::InuThread(base,base_actor,font,seen);
         }
+        CheckStockWord(base.vocabulary(),species);
         CheckProfileNames(dir,base,base_actor,font,species,seen);
         CheckLessonCallbacks(dir,base,base_actor,font,species,seen);
         CheckSingleUse(base,base_actor,font,species,seen);
