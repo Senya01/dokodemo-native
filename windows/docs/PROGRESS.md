@@ -3589,3 +3589,7 @@ Select a cell in Gift exchanges to see both item IDs, the other companion and th
 ## The gift wheel in the README
 
 The two squares for each companion show the first and second seats. Each square requires a stop on the other seat, a matching receipt and a return to the room script. The row disappears when the results are stale.
+
+## The call before a conversation or lesson
+
+The room test supplies 15 combinations of region and activity state for each companion, at home and on the roof, before both a conversation and a lesson. It observes 280 short messages and 20 immediate decisions. The test compares each message with its loaded script, checks the clearing of the balloon and follows the second region sample through the request to turn or approach. The frame inputs are controlled. This test ends at the request for motion.

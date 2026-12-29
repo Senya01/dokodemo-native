@@ -3751,6 +3751,31 @@ def opening_draws(output):
     return {"opening_gift_choices": len(set(slots)), **summary}
 
 
+def attention_measurements(output):
+    # Column 0 is the clear path. For each nonzero combination of outside,
+    # interrupt and lock, check an unchanged region and a change of side.
+    reports = [line for line in output.splitlines() if line.startswith("Attention ")]
+    order = [(actor, scene, action) for actor in range(len(ACTORS))
+             for scene in (0, 12) for action in (0, 1)]
+    require(len(reports) == len(order), "Missing or extra attention observations")
+    fields = {}
+    for (actor, scene, action), line in zip(order, reports):
+        match = re.fullmatch(rf"Attention actor={actor} scene={scene} action={action} "
+                             r"shown=(\d+) walk=(\d+) turn=(\d+) returned=(\d+)", line)
+        require(match, "Wrong attention observation or order")
+        shown, walk, turn, returned = map(int, match.groups())
+        require(shown == 0x7ffe and returned == shown.bit_count() and
+                not walk & turn and walk | turn == 0x7fff, "Missing attention, command or return")
+        for bit in range(15):
+            outside = ((bit+1)//2) & 1
+            crossed = bool(bit and bit % 2 == 0)
+            require(bool((walk >> bit) & 1) == (bool(outside) != crossed),
+                    "Turn or approach used stale position")
+        key = ACTORS[actor].lower()+"_attention_"+("roof" if scene else "home")+("_lesson_" if action else "_talk_")
+        fields.update({key+"shown": shown, key+"walk": walk, key+"turn": turn, key+"returned": returned})
+    return fields
+
+
 def partner_measurements(output):
     """Verify all paths after test_room_text validates the source addresses."""
     from itertools import product
@@ -3894,7 +3919,7 @@ def measurements(name, output):
                 "profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
                 "gift_views": len(viewers), "nonzero_receipts": 2, "view_events": 2 * len(viewers),
                 "gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),
-                **receipt,
+                **receipt, **attention_measurements(output),
                 **partner_measurements(output), "partner_topics": sum(count for count, _ in coverage),
                 "partner_refusals": sum(refused for _, refused in coverage),
                 "partner_reports": len(partners) * 4, "forgotten_cards": len(partners) * 4,

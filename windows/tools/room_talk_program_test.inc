@@ -36,7 +36,7 @@ enum class Profile { initial, categories, pairs, traits, ratings, rated_traits,
                      meetings, questions, visitors, visitor_lessons, second_choice, third_choice, backup,
                      retry_initial, retry_categories, retry_pairs, retry_traits, retry_ratings, retry_rated_traits, retry_roles,
                      form_sender, form_recipient, deferred_sender, deferred_recipient, arrival_gift, letter_visit, catalog_untrained, catalog_inputs,
-                     visitor_phone, visitor_phone_revise, gift_first, gift_second };
+                     visitor_phone, visitor_phone_revise, gift_first, gift_second, attention };
 
 void WriteCommands(const ObservedProgram& program,unsigned actor,Profile profile) {
     const auto& sites=program.sites;

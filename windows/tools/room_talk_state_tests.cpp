@@ -1,6 +1,7 @@
 #include "room_delivery_checks.h"
 #include "room_talk_sweep.h"
 #include "gameplay/room_talk_state.h"
+#include "gameplay/room_conversation_flow.h"
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_calendar_items.h"
 #include "gameplay/room_scene_models.h"
@@ -88,6 +89,13 @@ struct RoomTalkOpcodeTests {
         if (talk.locals_.size()!=1 || talk.locals_[0].kind!=RoomTalkState::Kind::integer)
             throw std::runtime_error("Missing retry word local");
         return unsigned(talk.locals_[0].data);
+    }
+    static std::string Attention(const RoomTalkState& talk,unsigned entry) {
+        const auto& code=talk.code_.at(entry);
+        if(code.size()<7 || code[0]!=0x30 || code[1]!=0 || code[2]!=0x48 ||
+           code[code.size()-2]!=0 || code.back()!=0x31)
+            throw std::runtime_error("Wrong attention script extent");
+        return std::string(code.begin()+3,code.end()-2);
     }
     static std::string Literal(const RoomTalkState& talk,unsigned root,unsigned pc) {
         const auto& code=talk.code_.at(root);
@@ -4583,6 +4591,91 @@ namespace delivery_program {
 #include "room_outing_gift_test.inc"
 #include "room_sender_greeting_test.inc"
 
+// The first region test and the one after the message can differ.
+// Supply frame inputs here and stop at the request for the actor.
+void CheckAttention(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor) {
+    constexpr unsigned entry[]{0x8d3e2,0x6b2a7,0x67188,0x6b35f,0x6b170};
+    constexpr unsigned clear[]{0x8d8fe,0x6b7bf,0x676a2,0x6b877,0x6b68a};
+    auto state=std::make_unique<gameplay::RoomTalkState>();
+    auto& talk=*state;
+    std::string error;
+    if(!talk.Load(dir,sender_greeting::Profile(actor,"POKE","NANA",19),error))
+        throw std::runtime_error(error);
+    talk.EnterWithoutIntroduction();
+    const auto text=gameplay::RoomTalkOpcodeTests::Attention(talk,entry[actor]);
+    const auto log=talk_sweep::Track(talk,true);
+    unsigned shown=0;
+    for(unsigned scene:{0u,12u}) for(unsigned action:{0u,1u}) {
+        unsigned mask=0,walk=0,turn=0;
+        // Outside, interruptible, locked. A quiet actor already inside the
+        // region goes straight to the second check in the same update.
+        for(unsigned flags=0;flags<8;++flags) for(unsigned moved=0;moved<=unsigned(flags!=0);++moved) {
+            const bool inside=!(flags&1),now=inside!=bool(moved);
+            gameplay::RoomConversationFrame frame{false,bool(flags&4),1,unsigned(bool(flags&2)),
+                                                  2,0,{},true,scene};
+            gameplay::RoomConversationFlow flow;
+            unsigned reads=0;
+            const auto update=[&] {
+                flow.Advance(frame,[&] { return ++reads==1 ? inside:now; },[]() -> bool {
+                    throw std::runtime_error("Approach polled before its command");
+                });
+            };
+            const auto count=log->program.size();
+            Check(actor?flow.BeginNamedContact(actor,action):flow.Begin(action),"Contact did not start");
+            update();
+            Check(flow.wants_attention()==bool(flags),"Wrong choice at the attention check");
+            if(flags) {
+                Check(reads==1 && !flow.actor_request() && talk.BeginRoomAttentionMessage() &&
+                      !talk.BeginRoomAttentionMessage(),"Wrong attention admission");
+                bool visible=false;
+                for(unsigned frameNo=0;frameNo<240;++frameNo) {
+                    talk.Step(0,false,true,&font);
+                    if(!talk.error().empty()) throw std::runtime_error(talk.error());
+                    if(talk.room_attention_return()) break;
+                    Check(flow.wants_attention() && !flow.actor_request() &&
+                          talk.cols()==5 && talk.rows()==2 && talk.message_pc()==entry[actor]+2,
+                          "Premature actor command or wrong balloon size");
+                    if(talk.visible() && talk.message_revealed()) {
+                        Check(talk.text()==text,"Attention text differs from the companion script");
+                        visible=true;
+                    }
+                }
+                Check(visible && talk.room_attention_return() && talk.message_pc()==clear[actor] &&
+                      !talk.visible() && talk.text().empty() && talk.cols()==9 && talk.rows()==4,
+                      "Attention did not finish and clear");
+                const auto& steps=log->program;
+                Check(steps.size()==count+3 && steps[count].site==entry[actor] && steps[count].opcode==0x30 &&
+                      steps[count+1].site==entry[actor]+2 && steps[count+1].opcode==0x48 &&
+                      steps[count+2].site==entry[actor]+4+text.size() && steps[count+2].opcode==0x31,
+                      "Attention did not run its own entry, line and return");
+                ++shown;
+                flow.FinishAttention();
+                frame.interrupt=0;
+                frame.locked=false;
+                update();
+                talk.Step(0,false,true,&font);
+                Check(!talk.room_attention_return() && talk.error().empty(),"Repeated attention return");
+            }
+            Check(log->program.size()==count+(flags?3:0) && reads==2 &&
+                  flow.actor_request()==(now?178u:186u) && flow.wide_camera()!=now &&
+                  flow.actor_request_site()==gameplay::RoomConversationFlow::sleep_checks[actor]+
+                      (now?0x277u:0x290u) && flow.snapshot().argument==action,
+                  "The actor command ignored the current region");
+            const auto bit=1u<<(flags?2*flags-1+moved:0);
+            Check(!(mask&bit),"Duplicate contact state");
+            mask|=bit;
+            (now?turn:walk)|=bit;
+        }
+        Check(mask==0x7fff && !(walk&turn),"Missing attention case");
+        std::cout<<"Attention actor="<<actor<<" scene="<<scene<<" action="<<action
+                 <<" shown="<<(mask-1)<<" walk="<<walk<<" turn="<<turn<<" returned=14\n";
+    }
+    Check(shown==56,"Missing attention messages");
+    delivery_program::ObservedProgram observed;
+    delivery_program::RecordProgram(observed,*log);
+    delivery_program::roster_sweep::WriteCommands(observed,actor,delivery_program::roster_sweep::Profile::attention);
+}
+
 // Bind the script's interruption request to an actual home activity. Until
 // ASC174 takes control, use the actor fields and readiness seen by PostProfile.
 class DepartureActivity {
@@ -5030,6 +5123,7 @@ int main(int argc,char** argv) {
         HomeOuting(argv[1],font,0,true);
         DuplicateLesson(argv[1],font,false); DuplicateLesson(argv[1],font,true);
         for(unsigned actor=0;actor<5;++actor) CheckSenderGreeting(argv[1],font,actor);
+        for(unsigned actor=0;actor<5;++actor) CheckAttention(argv[1],font,actor);
         MemoLesson(argv[1],font,1); MemoLesson(argv[1],font,2);
         Ordinary(argv[1],font,0x8dba,0);
         Ordinary(argv[1],font,0x8dba,0,true);

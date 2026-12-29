@@ -149,7 +149,8 @@ PARTNER_PROGRAMS = {
     58: "deferred_sender",
     59: "deferred_recipient",
 }
-ROOM_PROGRAMS = {**PARTNER_PROGRAMS, 60: "arrival_gift", 66: "gift_first", 67: "gift_second"}
+ROOM_PROGRAMS = {**PARTNER_PROGRAMS, 60: "arrival_gift",
+                 66: "gift_first", 67: "gift_second", 68: "attention"}
 
 # Profile numbers follow roster_sweep::Profile after the three calendar runs.
 # Each group occupies one bit in the per-procedure command map.
@@ -534,12 +535,14 @@ def program_summary(tests, maps):
     roles = tuple(ROOM_PROGRAMS.values())
     def has_role(role):
         return any(key.endswith((f"_{role}_commands", f"_{role}_additional")) for key in room)
-    if not has_role("gift_first") and not has_role("gift_second"):
-        roles = tuple(role for profile, role in ROOM_PROGRAMS.items() if profile <= 60)
-    if not has_role("arrival_gift"):
-        roles = tuple(PARTNER_PROGRAMS.values())
-    if not any(map(has_role, roles[1:])):
-        roles = roles[:1]
+    if not has_role("attention"):
+        roles = tuple(role for profile, role in ROOM_PROGRAMS.items() if profile <= 67)
+        if not has_role("gift_first") and not has_role("gift_second"):
+            roles = tuple(role for profile, role in ROOM_PROGRAMS.items() if profile <= 60)
+            if not has_role("arrival_gift"):
+                roles = tuple(PARTNER_PROGRAMS.values())
+                if not any(map(has_role, roles[1:])):
+                    roles = roles[:1]
     partners = any(map(has_role, roles))
     if partners:
         require(has_decisions and counters("game-room-talk-state", "test_room_text.py") == room
@@ -1110,6 +1113,33 @@ def return_letters(tests, *, current=True):
                 f"Invalid day-four letter commands for {actor}")
         summary[actor] = {"paths": obs["letter_paths"], "commands": hits, "additional": extra}
     return summary
+
+
+def attention_contacts(tests, *, current=True):
+    """Match the two region samples for each room, action and companion."""
+    from native_code_inventory import ACTORS
+    case = tests.get("game-room-talk-state")
+    if not case or case.get("state") != "passed":
+        return {}
+    fields = case["observations"]
+    if not current and not any("_attention_" in key for key in fields):
+        return {}
+    require(case["programs"] == ["room-talk-state-tests.exe"] and case["scripts"] == ["test_room_text.py"],
+            "Unexpected attention runner")
+    result = {}
+    for actor in ACTORS:
+        prefix = actor.lower()+"_attention_"
+        require(type(fields.get(prefix+"commands")) is int and fields[prefix+"commands"] == 3 and
+                type(fields.get(prefix+"additional")) is int and 0 <= fields[prefix+"additional"] <= 3,
+                f"Missing attention script for {actor}")
+        result[actor] = {}
+        for route in ("home_talk", "home_lesson", "roof_talk", "roof_lesson"):
+            stem = prefix+route+"_"
+            expected = {"shown": 0x7ffe, "walk": 0x3332, "turn": 0x4ccd, "returned": 14}
+            require(all(type(fields.get(stem+k)) is int and fields[stem+k] == v
+                        for k, v in expected.items()), f"Incomplete attention results for {actor} {route}")
+            result[actor][route] = tuple(fields[stem+k] for k in ("shown", "walk", "turn"))
+    return result
 
 
 def gift_exchanges(tests, *, current=True):
@@ -2236,6 +2266,7 @@ def validate_record(run):
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     gift_exchanges(run["tests"], current=False)
+    attention_contacts(run["tests"], current=False)
     return_letters(run["tests"], current=False)
     phone_visits(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
@@ -2289,6 +2320,7 @@ def verification(root, features, plan, run=None, local=None):
         card_reports(results)
         opening_presents(results)
         gift_exchanges(results)
+        attention_contacts(results)
         return_letters(results)
         phone_visits(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
