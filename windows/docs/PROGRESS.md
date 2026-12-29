@@ -3215,3 +3215,7 @@ The private installation check locates the confirmation after each resident's na
 ## What the address count includes
 
 Each address prompt contributes eight paths. For both words the test either confirms the custom suffix, cancels, corrects the suffix, or cancels the replacement. The reader checks the edit and answer counts, the destination, the dictionary row after returning, and the order of the paths. Reports made before the editor checks retain their original scope.
+
+## The four address endings
+
+In Words for a repeat outing, select Custom addresses to compare the four endings. Each group of four follows the same invitation. The word switch repeats the comparison on the replacement word. Blue tiles show where a blank editor selected the default honorific. The directions and the extra filter are available only with the corresponding evidence.
