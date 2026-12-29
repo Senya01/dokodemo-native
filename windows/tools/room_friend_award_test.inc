@@ -148,6 +148,7 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
         const unsigned choices[]{0,0,tier.answer-1,2,modals%2};
         constexpr unsigned lengths[]{5,2,5,7,2};
         const unsigned expected_asks=award?5:4;
+        const bool with_story=!away && award && count==10;
         unsigned asks=0;
         bool pressed=false,received=false,drawn=false,opened=false,returned=false;
         bool named=false,total=false,item=false;
@@ -174,8 +175,9 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
             }
             if(const auto ticket=talk.meeting_request()) {
                 Check(!received && asks==1 && ticket->mode==gameplay::MeetingMode::cards &&
-                      ticket->venue==0 && words.FriendCardSlot(card)==row &&
-                      words.ReceiveFriendCard(card)==row,"Wrong notebook award handoff");
+                      ticket->venue==0 && words.FriendCardSlot(card)==row,"Wrong notebook award handoff");
+                if(with_story) CheckRepeatHandoff(talk,body,font,rng,actor,0,card,row);
+                else Check(words.ReceiveFriendCard(card)==row,"Wrong notebook award registration");
                 registered=words.FriendCard(row);
                 Check(registered.children.size()==30 && registered.children[20].word==0x20000001 &&
                       words.FieldInt(row,0)==0x3224 && words.FieldInt(row,7)==4 &&
@@ -183,7 +185,7 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
                       !words.FieldInt(row,12) && !words.HasField(row,13),
                       "Unexpected initial award card");
                 received=true;
-                talk.FinishPeerMeeting(true,row);
+                talk.FinishPeerMeeting(true,row,false,with_story?"MAPLE":"");
             }
             Check(!talk.gift_requested() && !talk.word_entry_requested(),"Unexpected shortcut in notebook award");
             unsigned keys=0;
@@ -300,6 +302,13 @@ void CheckCardAwards(const std::filesystem::path& dir,const recovered::PackageVi
               !talk.TakeCardInterviewReturn() && !talk.TakeVisitorContact() && marker()==target_word &&
               gameplay::CountIntroductionFriends(words)==count && same(inventory.children.at(0),bag.SaveTable().children.at(0)),
               "Notebook award lost its caller, marker or inventory");
+        if(with_story) {
+            gameplay::RoomRumors restored;
+            restored.RestoreSaveTable(talk.rumors().SaveTable());
+            Check(restored.candidates()==1 && restored.Take(0)==gameplay::RoomRumors::Pair{alias,"MAPLE"} &&
+                  !restored.candidates(),"Missing story after notebook award");
+            std::cout<<"Story interview actor "<<actor<<" row "<<row<<" reply 0 stored 1 return 1"<<std::endl;
+        }
         flags=target;
         if(away) {
             Check(receipt_commands==std::vector<unsigned>{261,263},"Wrong initial gift return poses");

@@ -54,8 +54,9 @@ void CheckRepeatHandoff(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor bo
             }
             if(pc==start+0x1f && lines==1) {
                 Check(next==5 && talk.message_style()==(seat?0:3) &&
-                      talk.text().find("NANA")!=std::string_view::npos &&
-                      talk.text().find("KUMA")!=std::string_view::npos,"Wrong card greeting names");
+                      !talk.vocabulary().FieldText(600,1).empty() && !talk.vocabulary().FieldText(0,1).empty() &&
+                      talk.text().find(talk.vocabulary().FieldText(600,1))!=std::string_view::npos &&
+                      talk.text().find(talk.vocabulary().FieldText(0,1))!=std::string_view::npos,"Wrong card greeting names");
                 ++lines;
             }
         }
@@ -245,10 +246,15 @@ void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::Pack
                   "Repeat card failed to return cleanly to the meeting");
         }
     }
-    // A repeat visit with a story and no pending question calls the
-    // resident's own rumor dialogue directly. No save-table entry is due.
-    for(unsigned reply=0;reply<5;++reply) {
-        const bool deferred=reply==4;
+    // A free first visit includes the relationship and suffix questions.
+    // The tenth first visit with a notebook prize is tested with the awards.
+    const auto fresh_card=peer.OfferFriendCard(false,identity+16);
+    for(unsigned path=0;path<9;++path) {
+        const bool fresh=path<4,deferred=path==8;
+        const unsigned reply=path%4,lead=fresh?4:2;
+        const unsigned recipient=fresh?603:row;
+        const auto& card=fresh?fresh_card:offer;
+        const std::string subject=fresh?std::string(other.text()):alias;
         const auto restored=EncodeKscSaveGraph(snapshot(history));
         std::size_t used=0;
         const auto src=DecodeKscSaveGraph(restored.data(),restored.size(),used);
@@ -268,30 +274,32 @@ void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::Pack
             if(auto ticket=talk.meeting_request()) {
                 Check(!received && asks==1 && ticket->mode==MeetingMode::cards && !ticket->venue,
                       "Mismatched story meeting");
-                CheckRepeatHandoff(talk,body,font,rng,actor,reply%2,offer,row);
+                CheckRepeatHandoff(talk,body,font,rng,actor,reply%2,card,recipient);
                 if(deferred) {
                     // A phone acknowledgment has priority over the story.
                     KscSaveValue question{0x90000007u,{},std::vector<KscSaveValue>(7)};
                     question.children[0].word=0x20600013u;
                     question.children[1].word=0x20000259u;
                     question.children[2].word=0x300003a6u;
-                    words.ReceiveCardQuestion(row,question);
+                    words.ReceiveCardQuestion(recipient,question);
                 }
                 for(const std::string& bad:{std::string(65,'X'),std::string("A\0B",3),std::string("\x81")}) {
                     bool refused=false;
-                    try { talk.FinishPeerMeeting(true,row,false,bad); }
+                    try { talk.FinishPeerMeeting(true,recipient,false,bad); }
                     catch(const std::logic_error&) { refused=true; }
                     Check(refused && talk.card_phase()==RoomTalkState::CardPhase::returned,
                           "Invalid story consumed a card handoff");
                 }
-                talk.FinishPeerMeeting(true,row,false,"RAIN");
+                talk.FinishPeerMeeting(true,recipient,false,"RAIN");
                 received=true;
             }
             unsigned keys=0;
-            const unsigned selection=asks>=2 ? (reply>>(asks-2))&1u : 0u;
+            const unsigned selection=asks>=lead && asks<lead+2 ? (reply>>(asks-lead))&1u : 0u;
             if(talk.answer_interactive()) {
-                Check(asks<(deferred?2u:4u) && (asks==0 ? talk.answer_options()==places : received && talk.answer_options().size()==2)
-                      && (asks!=3 || (named && spoke)),"Unexpected question in repeat story");
+                const auto options=fresh && asks==2?5u:fresh && asks==3?7u:2u;
+                Check(asks<(deferred?lead:lead+2) &&
+                      (!asks ? talk.answer_options()==places : received && talk.answer_options().size()==options)
+                      && (asks!=lead+1 || (named && spoke)),"Unexpected question in card story");
                 if(!pressed) keys=talk.answer_cursor()==selection?0x2000:0x40;
             }
             talk.Step(keys,true,body.command_ready(),&font,false,{},&rng);
@@ -304,28 +312,30 @@ void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::Pack
                 Check(talk.answer_closing() && talk.last_answer()==int(selection+1),"Lost story choice");
                 ++asks;
             }
-            if(talk.visible() && talk.message_revealed() && asks>=2 && !returned && talk.text().find(alias)!=std::string::npos)
+            if(talk.visible() && talk.message_revealed() && asks>=lead && !returned &&
+               talk.text().find(subject)!=std::string::npos)
                 named=true;
             if(talk.visible() && talk.message_revealed() && talk.text().find("RAIN")!=std::string::npos) {
-                Check(!deferred && !returned && received && asks==3,"Misplaced story");
+                Check(!deferred && !returned && received && asks==lead+1,"Misplaced story");
                 spoke=true;
             }
             if(auto result=talk.TakeCardInterviewReturn()) {
-                Check(!returned && *result==row &&
-                      (deferred ? !spoke && asks==2 : named && spoke && asks==4),"Story escaped its interview");
+                Check(!returned && *result==recipient && words.FieldText(recipient,13)==subject &&
+                      (deferred ? !spoke && asks==lead : named && spoke && asks==lead+2),"Story escaped its interview");
                 returned=true;
             }
         }
         if(deferred) {
             RoomRumors restored;
             restored.RestoreSaveTable(talk.rumors().SaveTable());
-            Check(restored.candidates()==1 && restored.Take(0)==RoomRumors::Pair{alias,"RAIN"} &&
+            Check(restored.candidates()==1 && restored.Take(0)==RoomRumors::Pair{subject,"RAIN"} &&
                   !restored.candidates(),"Missing deferred story after card question");
         }
         Check(returned && talk.finished() && talk.ordinary_source_return() && talk.counted_contact() &&
               talk.friends_reset_contact_timer() && talk.rumors().candidates()==unsigned(deferred) && !talk.TakeCardInterviewReturn(),
               "Story did not return to the meeting");
-        std::cout<<"Story interview actor "<<actor<<" row "<<row<<" reply "<<(deferred?0:reply+1)<<" stored "<<deferred<<" return 1"<<std::endl;
+        std::cout<<"Story interview actor "<<actor<<" row "<<recipient<<" reply "<<(deferred?0:reply+1)
+                 <<" stored "<<deferred<<" return 1"<<std::endl;
     }
     Check(numbered==6 && short_form==2 && choices[0]==4 && choices[1]==4 && returns==8,
           "Incomplete repeat card branches");

@@ -3853,3 +3853,7 @@ The README uses the same topic order and colors as the interactive map for all 6
 ## Stories during returning card visits
 
 The returning card interview accepts the peer’s optional story after its own card view has returned. It uses the two script arguments for the subject and statement. The save call is 2761 for Toro, 2762 for Robo and 2777 for the others. All five scripts check the separate story field, the two immediate calls and the two delayed calls. In each repeat interview the four pairs of answers return to the meeting. A pending phone acknowledgment instead leaves the peer alias and story in the three-slot table, which the component restores and reads. Inu can say the name after the first answer. These tests supply a local story at the card handoff. They do not send a story between machines.
+
+## Stories on the first card visit
+
+The same four pairs of answers now run after the relationship and suffix prompts for a new card. A tenth new friend earns the notebook award first, and the recipient keeps the selected alias and story for later. The local exchange tests cover eight immediate and two deferred visits per resident. The handoff helper now checks the active profile names because the award test uses a different nickname. No remote hosts take part.
