@@ -3949,3 +3949,7 @@ In Topic selection, 1, 2 and 3 indicate the choice that returned. B indicates a 
 ## The same seven squares per companion in the README
 
 The Conversation endings row follows the procedure grid for retried contacts. Read the resident panels from left to right. The first four cells count tested outcomes in the selector. The last three use a separate history test. Each color and position is linked to the same observation as the interactive map. A missing or stale report cannot color these rows.
+
+## Inu after two ordinary refusals and one imported flag
+
+A first-day Inu declines the day-five topic and skips a question after either partner lesson. The last draw now tries each of the eight history checks. All 16 marked inputs reach the backup and return. The 32 controls return from the third topic when the flag is clear or in the other bank. The test serializes and reads that flag in memory. It does not show how an ordinary visit could set it. These visits stay outside the ordinary contact counters.

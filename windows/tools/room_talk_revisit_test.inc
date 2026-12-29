@@ -73,13 +73,52 @@ unsigned Hits(const Visit& trace,unsigned site) {
         [=](const auto& step) {return step.site==site;}));
 }
 
+struct Guard { unsigned rank,entry,site; };
+constexpr Guard guards[]{
+    {253,0x33788,0x3379b}, {249,0x3402e,0x34042}, {374,0x22570,0x22584}, {371,0x22bff,0x22c13},
+    {368,0x232ef,0x23303}, {367,0x23609,0x2361d}, {366,0x23a0b,0x23a1f}, {354,0x25b87,0x25b9b}
+};
+
+// Start with an actual first-day lesson and add just one saved flag. The
+// third candidate follows the two natural refusals. Keep its VM trace local.
+void InuThird(const gameplay::RoomTalkState& learned,const gameplay::ColdRoomActor& actor,
+              const recovered::PackageView& font,int relation) {
+    for(unsigned bit=0;bit<std::size(guards);++bit) for(unsigned mode=0;mode<3;++mode) {
+        const auto [rank,entry,site]=guards[bit];
+        auto talk=learned;
+        const bool blocked=mode==1;
+        Import(talk,mode==2?2:1,bit,mode!=0);
+        const auto& roster=talk.fallback_list();
+        auto order=roster;
+        const unsigned third=rank-unsigned(rank>261);
+        Check(order.Consume(479)==0x18073 && order.Consume(261)==0x3244e &&
+              order.Consume(third)==entry,"Unexpected restored Inu draw order");
+        roster_sweep::Counts calls;
+        ObservedProgram route;
+        calls.dispatch.enabled=true;
+        calls.after_decline=&route;
+        roster_sweep::Plan plan{0x18073};
+        roster_sweep::Trial(font,3,479,talk,actor,roster,plan,{},calls,nullptr,0,{261,third});
+        const auto seen=[&](unsigned pc) {
+            return pc<route.sites.size() ? unsigned(route.sites[pc]) : 0u;
+        };
+        const auto& d=calls.dispatch;
+        Check(calls.trials==1 && !calls.errors && !calls.direct && calls.retried==1 &&
+              calls.retry_steps==2 && !calls.messages.empty() && d.reselected==2 &&
+              d.accepted==unsigned(!blocked) && d.last_resort==unsigned(blocked) &&
+              d.declined==2u+blocked,"Wrong restored Inu third result");
+        Check(seen(0x18081)==0x32 && seen(0x3246c)==0x32 && seen(entry)==0x31 &&
+              seen(site)==(0x12u|((blocked?1u:2u)<<9)) &&
+              seen(site+6)==(blocked?0x32u:0u) && bool(seen(site+7))==!blocked &&
+              seen(0x263c)==(blocked?0x31u:0u),"Wrong restored Inu body");
+        std::cout<<"Restored Inu final partner "<<relation<<" bit "<<bit<<" mode "<<mode
+                 <<" rank "<<rank<<" slot "<<third<<" declines "<<d.declined
+                 <<" accepted "<<d.accepted<<" backup "<<d.last_resort<<" returned 1"<<std::endl;
+    }
+}
+
 void Inu(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
          const recovered::PackageView& font) {
-    struct Guard { unsigned rank,entry,site; };
-    constexpr Guard guards[]{
-        {253,0x33788,0x3379b}, {249,0x3402e,0x34042}, {374,0x22570,0x22584}, {371,0x22bff,0x22c13},
-        {368,0x232ef,0x23303}, {367,0x23609,0x2361d}, {366,0x23a0b,0x23a1f}, {354,0x25b87,0x25b9b}
-    };
     for(unsigned bit=0;bit<8;++bit) for(unsigned mode=0;mode<3;++mode) {
         const auto [rank,entry,site]=guards[bit];
         auto talk=base;

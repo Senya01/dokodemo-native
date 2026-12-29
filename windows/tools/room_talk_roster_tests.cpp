@@ -1503,6 +1503,7 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
             auto copy=state->talk.fallback_list();
             Check(copy.Consume(479)==0x18073 && copy.Consume(261)==0x3244e,"Unexpected Inu selector order");
             three_draws(state->talk,state->body,{479,261,0},relation==1 ? "partner=14" : "partner=34");
+            restored_contact::InuThird(state->talk,state->body,font,words.FieldInt(163,8));
         }
         for(int day:{4,5}) {
             auto talk=base;
