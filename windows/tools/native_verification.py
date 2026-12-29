@@ -2539,6 +2539,35 @@ def gift_trial_counts(name, obs, *, current=True):
     return 23, 15, 7
 
 
+def delivery_views(tests, *, current=True):
+    """Match the two answer branches of each outing against their shared camera target."""
+    from native_code_inventory import ACTORS
+    sources = {actor: f"game-{actor.lower()}-outing-gifts" for actor in ACTORS}
+    active = {actor: tests[name]["observations"] for actor, name in sources.items()
+              if tests.get(name, {}).get("state") == "passed"}
+    if not current and not any(k.startswith("delivery_camera_") for obs in active.values() for k in obs):
+        return {}
+    result = {}
+    for actor, obs in active.items():
+        fields = {k: v for k, v in obs.items() if k.startswith("delivery_camera_")}
+        require(all(type(v) is int for v in fields.values()), "Invalid camera counter")
+        views = []
+        for choice in (1, 2):
+            prefix = f"delivery_camera_{choice}_"
+            # Store distance from the left limit so the journal counters stay nonnegative.
+            start, centre, samples = (fields.pop(prefix+k, -1) for k in ("start", "centre", "samples"))
+            item = obs.get("first_gift" if choice == 1 else "second_gift")
+            require(centre == (1900 if actor == "Kaeru" else 2500) and
+                    centre < start <= 5000 and samples == 26 and
+                    type(item) is int and item > 0,
+                    f"Missing or incomplete paired view for {actor}, answer {choice}")
+            views.append({"start": start-2500, "centre": centre-2500, "samples": samples})
+        require(not fields and views[0] == views[1] and obs.get("deliveries") == 2 and
+                obs.get("speaker_panels") == 12, f"Camera and gift answer mismatch for {actor}")
+        result[actor] = views
+    return result
+
+
 def gift_capacity(tests, *, current=True):
     """Distinguish a bag that starts full from one filled by this visit."""
     from native_code_inventory import ACTORS
@@ -3120,6 +3149,7 @@ def validate_record(run, *, archived=False):
     lookup_controls(run["tests"], current=False)
     repeated_destination(run["tests"], current=False)
     gift_capacity(run["tests"], current=False)
+    delivery_views(run["tests"], current=False)
     guest_responses(run["tests"], current=False)
     invitation_results(run["tests"], current=False)
     partner_replies(run["tests"], current=False)
@@ -3191,6 +3221,7 @@ def verification(root, features, plan, run=None, local=None):
         lookup_controls(results)
         repeated_destination(results)
         gift_capacity(results)
+        delivery_views(results)
         guest_responses(results)
         invitation_results(results)
         partner_replies(results)

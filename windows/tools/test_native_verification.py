@@ -5630,6 +5630,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                           "DOKODEMO_NULL_PCM_V1",
                           "Audio delivery event ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 0",
                           f"Opened slot 1 gift {item} rows 2",
+                          f"Delivery camera actor 2 answer {answer} start 732 centre 0 samples 26",
                           f"Trip 63cfb to 13281 answer {answer} switches 6 panels 6 "
                           "visitor commands 9 host reaction 87 cue 1 home 1",
                           f"After answer {answer} saved meter 1 interval 245 home ASC 309",
@@ -5778,6 +5779,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                           "DOKODEMO_NULL_PCM_V1",
                           "Audio delivery event ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 0",
                           f"Opened slot 1 gift {item} rows 2",
+                          f"Delivery camera actor 0 answer {choice} start 274 centre 0 samples 26",
                           f"Roof 89b85 to 12c61 answer {choice} switches 6 panels 6 "
                           "visitor commands 9 host reaction 87 cue 1 home 1",
                           f"After answer {choice} saved meter 1 interval 182 home ASC 344",
@@ -5802,6 +5804,13 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         from native_verification import repeated_destination
         self.assertTrue(repeated_destination({name: {"state": "passed", "observations": seen}}))
         self.assertEqual((seen["repeated_place"], seen["gift_game_21"], seen["script_cases"]), (1, 7, 23))
+        from native_verification import delivery_views
+        evidence = {name: {"state": "passed", "observations": seen}}
+        self.assertEqual(delivery_views(evidence)["Toro"][0], {"start": 274, "centre": 0, "samples": 26})
+        for first, bad in (("actor 0 answer 2 start", "actor 0 answer 1 start"),
+                           ("start 274", "start 273"), ("centre 0", "centre 10"), ("samples 26", "samples 25")):
+            with self.subTest(field=first), self.assertRaises(ValueError):
+                measurements(name, log.replace(first, bad, 1))
         from native_verification import gift_capacity
         combined = gift_capacity({name: {"state": "passed", "observations": seen}})
         self.assertEqual(combined["Toro"]["bag_limit_retained"], 169)

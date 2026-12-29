@@ -4085,3 +4085,7 @@ A gift brings the visitor into the shot. GAME44(2) uses the same horizontal offs
 ## Two independent camera records on the roof
 
 The test log links each camera position to the dialogue directly before it and the new activity afterwards. Zoom includes the approach and retreat. Wide counts updates before the next activity. The two results are independent of which test worker finishes first. Missing, duplicate and reversed camera records fail verification.
+
+## The camera position behind each gift choice
+
+Each of the ten gift receipts includes the first camera position, the shared centre and the number of samples. Both choices must retain the same trajectory endpoints for the same companion. On these five controlled outings the host stands at 400, except for Kaeru at −200. Subtracting the shared offset gives 0 and −600 respectively. The signed coordinates are stored as distances from the left boundary in the test report.

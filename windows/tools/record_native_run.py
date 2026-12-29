@@ -864,7 +864,7 @@ def gift_measurements(name, output):
                 "Last slot gift draw ", "Souvenir discard ", "Discard gift draw ", "Souvenir lesson ", "Souvenir follow-up ",
                 "Input outing count ", "Away scene ",
                 "Learned ", "Contact 3 topic ", "After answer ", "Opened slot ",
-                "DOKODEMO_NULL_PCM", "Audio delivery ", "Roof ", "Trip ", "After reward ", "Bag ",
+                "DOKODEMO_NULL_PCM", "Audio delivery ", "Delivery camera ", "Roof ", "Trip ", "After reward ", "Bag ",
                 "Restored gift ", "Souvenir actor ", "Curtain actor ", "Trip inventory ") + tuple(a.title()+" outing gift " for a in actors)
     lines = iter(line for line in output.splitlines() if line.startswith(prefixes)
                  or re.match(r"^Actor \d+ scene \d+ draw ", line))
@@ -976,6 +976,7 @@ def gift_measurements(name, output):
                  109: (10,), 112: (17,), 117: (6,), 132: (14,), 133: (13,), 157: (11,), 160: (9, 12)}
     visible = 0
     panned = 0
+    camera = {}
     trips = 0
     for choice in range(3):
         take(rf"Input outing count 19 clock \d+ interval 5 places {1 << scene}")
@@ -992,6 +993,10 @@ def gift_measurements(name, output):
         item = int(take(r"Opened slot 1 gift ([1-9]\d*) rows 2")[1])
         require(item in eligible[choice-1], f"Ineligible gift for answer {choice} in {name}")
         deliveries.append(item)
+        view = take(rf"Delivery camera actor {actor} answer {choice} start (-?\d+) centre (-?\d+) samples (\d+)")
+        camera[f"delivery_camera_{choice}_start"] = 2500 + int(view[1])
+        camera[f"delivery_camera_{choice}_centre"] = 2500 + int(view[2])
+        camera[f"delivery_camera_{choice}_samples"] = int(view[3])
         place = "Trip" if actor else "Roof"
         take(f"{place} {caller} to {entry} answer {choice} switches 6 panels 6 "
              "visitor commands 9 host reaction 87 cue 1 home 1")
@@ -1032,7 +1037,7 @@ def gift_measurements(name, output):
                 trips += 1
     take(f"{who} outing gift completed both answers, two cold inventory visits and one declined lesson")
     require(next(lines, None) is None, "Duplicate outing observations")
-    return {**dispatch, "script_cases": len(cases) + 2 + int(actor == 0) + lesson_cases,
+    result = {**dispatch, **camera, "script_cases": len(cases) + 2 + int(actor == 0) + lesson_cases,
             "linked_paths": sum(bool(c[4]) for c in cases),
             "cancelled_lessons": 1, "deliveries": 2, "visitor_commands": 18, "speaker_panels": 12,
             "two_note_frames": 50416, "second_note_tail": 1192, "delivery_events": 2,
@@ -1041,6 +1046,9 @@ def gift_measurements(name, output):
             "live_changes": 4 - panned, "paired_side_views": panned,
             "souvenir_placements": 2, "souvenir_releases": 2, "model_saves": 4, "decorated_pixels": visible,
             "first_gift": deliveries[0], "second_gift": deliveries[1]}
+    from native_verification import delivery_views
+    delivery_views({name: {"state": "passed", "observations": result}})
+    return result
 
 
 def card_views(output, pairs):
