@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -1281,6 +1281,34 @@ def map_svg(data: dict) -> str:
             top = section(bottom+18, label, palette.values())
             decisions = {actor: decision_states(grid[actor], packed[actor]["decisions"]) for actor in grid}
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, decisions, palette, 4, "decision")
+        from native_verification import topic_condition_groups
+        checks = topic_condition_groups(journal["tests"], journal.get("script_coverage"), current=False)
+        if checks:
+            # Show the same subset and procedure order as the Ordinary topics filter.
+            subset = {}
+            for actor, data in checks.items():
+                index = journal["script_coverage"][actor]
+                groups, first = {}, 0
+                for field in index["returns"]:
+                    group = int(field[:3], 16)
+                    width = len(index["decisions"][group])
+                    groups[group] = data["marks"][first:first+width]
+                    first += width
+                subset[actor] = "".join(groups[group] for group in sorted(groups))
+            palette = {"3": ("#39b873", "Both paths"), "1": ("#efbe60", "One path"),
+                       "H": ("#ce99ec", "Imported flags"), "W": ("#84bdc8", "Previous draws"),
+                       "0": ("#8090a1", "Unseen")}
+            sites = "".join(subset.values())
+            extra = sites.count("H") + sites.count("W")
+            remaining = sites.count("1") + sites.count("2") + sites.count("0")
+            title = (f"Ordinary topics    {sites.count('3'):,}/{len(sites):,} tested both ways"
+                     f"    ·    {extra} separate    ·    {remaining} open")
+            top = section(bottom+18, title, palette.values())
+            shades = {k: marks.replace("2", "1") for k, marks in subset.items()}
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, shades, palette, 7, "topic-decisions")
+            note = "Subset of conditional jumps. The interactive map explains the inputs behind each separate check and open outcome."
+            svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
+            bottom += 19
         from native_verification import imported_contact_results
         history = imported_contact_results(verification["run"]["tests"], current=False)
         if history:

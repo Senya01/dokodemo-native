@@ -4025,3 +4025,7 @@ Each topic uses the direction bits of its own procedure in roster order. The let
 ## Inspecting the ordinary topic conditions
 
 In Conditional jumps, use Find reviewed topic. The ordinary filter shows separate colors for imported flags and earlier dictionary draws. Find source note and Find separate check cycle through the two groups. Each entry points to its original rank, location, condition number and procedure. Returning to the other views restores their original marks.
+
+## Ordinary jumps in the README
+
+The README separates ordinary topics from the larger command inventory. Both views use the original procedure order. Green requires both directions in the combined trace. The other colors separate imported history, previously drawn words, a single observed direction and tests with no recorded visit. The subset does not change the overall badge.
