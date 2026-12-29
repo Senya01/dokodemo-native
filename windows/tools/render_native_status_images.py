@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "stories": "NRAQSDC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -1216,6 +1216,22 @@ def map_svg(data: dict) -> str:
             top = section(bottom+18, label, palette.values())
             decisions = {actor: decision_states(grid[actor], packed[actor]["decisions"]) for actor in grid}
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, decisions, palette, 4, "decision")
+        from native_verification import imported_contact_results
+        history = imported_contact_results(verification["run"]["tests"], current=False)
+        if history:
+            palette = {"D": ("#39b873", "Original topic"), "W": ("#84bdc8", "Words reversed"),
+                       "R": ("#ce99ec", "Replacement topic")}
+            marks = {"Toro": "DDW", "Robo": "DRD", "Inu": "DRD"}
+            states = {name: triplet * (history[name.lower()]["cases"] // 3) for name, triplet in marks.items()}
+            guards = sum(row["guards"] for row in history.values())
+            count = sum(map(len, states.values()))
+            top = section(bottom+18, f"Imported contact history    {guards} conditions · {count} inputs",
+                          palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, states, palette, 23, "imported")
+            caption = ("Each group of three tests a clear flag, table A and table B. "
+                       "Constructed save fields add no ordinary visits.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
         if all("topic_conditions" in row for row in programs.values()):
             palette = {"A": ("#39b873", "All conditions tested both ways"),
                        "B": ("#efbe60", "Missing outcomes"), "-": ("#7589a2", "No local conditions")}

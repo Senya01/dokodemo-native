@@ -3917,3 +3917,7 @@ The report accepts all 36 save graph inputs together. The original conversation 
 ## Inspect contact flags in the branch map
 
 Open Branches and select a tile under Imported contact history. Each triplet compares a clear flag, table A and table B for one answer, profile or topic. The detail shows the actual bit, predicate location and outcome. These input cases have their own test links. They do not change the ordinary condition totals.
+
+## Read imported outcomes in the README
+
+Each group of three is in clear, first-table and second-table order. The map shows 24 unchanged topics, two with the terms reversed and ten replacement topics. The 36 results have their own legend. They do not increase the ordinary visit count.
