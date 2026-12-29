@@ -3777,3 +3777,7 @@ The introduction starts with two distinct local cards. Select a contact through 
 ## The text on a saved question
 
 The four ordinary endings and the three comparison choices have separate owners. Read each script from the installation and check the wording selected on the answer panel, the stored question and the restored form. The test compares the ordered results including their actor, menu positions, two guest picks, three entries of text and 21 responses.
+
+## What the question editors execute
+
+The question editor runs now report their actual command positions and edges, grouped by the script that owns them. Each actor has a distinct trace alongside the nine existing room roles. The union removes overlaps between the two editors, their restored visits and earlier routes. These local editor runs do not count as a second machine or as a received answer.

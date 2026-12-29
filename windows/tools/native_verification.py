@@ -150,7 +150,7 @@ PARTNER_PROGRAMS = {
     59: "deferred_recipient",
 }
 ROOM_PROGRAMS = {**PARTNER_PROGRAMS, 60: "arrival_gift",
-                 66: "gift_first", 67: "gift_second", 68: "attention"}
+                 66: "gift_first", 67: "gift_second", 68: "attention", 69: "directed"}
 
 # Profile numbers follow roster_sweep::Profile after the three calendar runs.
 # Each group occupies one bit in the per-procedure command map.
@@ -535,6 +535,10 @@ def program_summary(tests, maps):
     roles = tuple(ROOM_PROGRAMS.values())
     def has_role(role):
         return any(key.endswith((f"_{role}_commands", f"_{role}_additional")) for key in room)
+    if has_role("directed"):
+        require(has_role("attention"), "Missing earlier room traces for directed questions")
+    else:
+        roles = tuple(role for profile, role in ROOM_PROGRAMS.items() if profile <= 68)
     if not has_role("attention"):
         roles = tuple(role for profile, role in ROOM_PROGRAMS.items() if profile <= 67)
         if not has_role("gift_first") and not has_role("gift_second"):

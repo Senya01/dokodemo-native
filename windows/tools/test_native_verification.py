@@ -2859,7 +2859,7 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(values, scripts=["test_room_friends_menu.py"])
 
-    def test_room_visits_keep_six_programs_separate(self):
+    def test_room_visits_keep_ten_programs_separate(self):
         from native_code_inventory import ACTORS, read_script_index
         from record_native_run import (DEFAULT_SLOT_CHECKS, PARTNER_TEST, ROOT, ConditionalCoverage,
                                        add_room_visits, checked_trace, room_test_traces)
@@ -2872,15 +2872,15 @@ class JournalTests(unittest.TestCase):
         for i, actor in enumerate(ACTORS):
             size = source[actor]["instructions"]
             mask = b"\x01" + bytes((size+7)//8 - 1)
-            for p in (37, 56, 57, 58, 59, 60, 66, 67, 68):
+            for p in (37, 56, 57, 58, 59, 60, 66, 67, 68, 69):
                 lines.append(f"route_commands actor={i} profile={p} total={size} seen=1 mask={mask.hex()}")
-        self.assertEqual(room_test_traces(lines), [lines[i:i+9] for i in range(0, 45, 9)])
+        self.assertEqual(room_test_traces(lines), [lines[i:i+10] for i in range(0, 50, 10)])
         def read(rows, runner=command):
             return checked_trace(PARTNER_TEST, prefix+"accepted\n"+"\n".join(rows), runner)
         self.assertEqual(read(lines), "accepted")
-        for rows in (lines[1:], lines + lines[:1], lines[::-1], [lines[0]]*45,
-                     [lines[0], lines[2], lines[1], *lines[3:]], lines[:9]*5,
-                     [*lines[:-1], lines[8]], [*lines, "roster_commands"], [*lines, "retry_commands"],
+        for rows in (lines[1:], lines + lines[:1], lines[::-1], [lines[0]]*50,
+                     [lines[0], lines[2], lines[1], *lines[3:]], lines[:10]*5,
+                     [*lines[:-1], lines[9]], [*lines, "roster_commands"], [*lines, "retry_commands"],
                      [lines[0].replace("=37 ", "=36 "), *lines[1:]], [*lines, "direct_commands"],
                      [*lines[:-1], lines[-1].replace("seen=1", "seen=2")]):
             with self.assertRaises(ValueError):
@@ -2895,18 +2895,21 @@ class JournalTests(unittest.TestCase):
         records = [f"route_commands actor=0 profile={p} total=5 seen=3 mask={mask} edges={outcome}"
                    for p, mask, outcome in ((37, "07", "02"), (56, "0e", "01"), (57, "07", "02"),
                                             (58, "0d", "01"), (59, "16", "01"), (60, "1a", "00"),
-                                            (66, "16", "01"), (67, "1a", "00"), (68, "1a", "00"))]
+                                            (66, "16", "01"), (67, "1a", "00"), (68, "1a", "00"),
+                                            (69, "16", "01"))]
         add_room_visits(counts, records, "Toro", 0, 5, 4, groups, edges)
         roles = ("partner", "form_sender", "form_recipient", "deferred_sender", "deferred_recipient",
-                 "arrival_gift", "gift_first", "gift_second", "attention")
-        self.assertEqual([counts[f"toro_{k}_commands"] for k in roles], [3]*9)
-        self.assertEqual([counts[f"toro_{k}_additional"] for k in roles], [1, 1, 0, 0, 1, 0, 0, 0, 0])
+                 "arrival_gift", "gift_first", "gift_second", "attention", "directed")
+        self.assertEqual([counts[f"toro_{k}_commands"] for k in roles], [3]*10)
+        self.assertEqual([counts[f"toro_{k}_additional"] for k in roles], [1, 1, 0, 0, 1, 0, 0, 0, 0, 0])
         self.assertEqual(groups, [31, 0, 1, 0])
         self.assertEqual(edges.edges, bytes([3]))
         with self.assertRaises(ValueError):
             add_room_visits({}, records, "Robo", 1, 5, 4, groups, edges)
         with self.assertRaises(ValueError):
-            add_room_visits({}, [*records[:-1], records[-1][:-1]+"1"], "Toro", 0, 5, 4, groups, edges)
+            add_room_visits({}, [*records[:-2], records[-2][:-1]+"1", records[-1]], "Toro", 0, 5, 4, groups, edges)
+        with self.assertRaises(ValueError):
+            add_room_visits({}, [*records[:-1], records[-1][:-1]+"0"], "Toro", 0, 5, 4, groups, edges)
 
     def test_attention_tracks_the_second_region_sample(self):
         from native_verification import attention_contacts

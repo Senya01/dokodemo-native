@@ -1,7 +1,7 @@
 // Include after room_friends_custom_question_test.inc. The same introduction
 // owns the picker, both question editors and the final return to the room.
 void RunDirectedQuestions(const std::filesystem::path& media,const recovered::PackageView& font,
-                          unsigned actor,unsigned preset,unsigned pair) {
+                          unsigned actor,unsigned preset,unsigned pair,ObservedProgram& program) {
     using namespace gameplay;
     Check(actor<5,"Unknown directed question actor");
     const auto profile=[](unsigned species,const char* player) {
@@ -98,7 +98,7 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
         };
         const auto first=after_cleanup(601);
         const auto second=after_cleanup(602);
-        const auto visits=talk_sweep::Track(talk);
+        const auto visits=talk_sweep::Track(talk,true);
         CustomQuestionVisit visit(talk,font);
         const auto choose=[&](unsigned count,unsigned number) {
             visit.WaitForAsk();
@@ -212,6 +212,7 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
               EncodeKscSaveGraph(words.FriendCard(601))==first && EncodeKscSaveGraph(words.FriendCard(602))==second,
               "Directed question changed a contact or retained the introduction");
         check_rows(words,2);
+        RecordProgram(program,*visits);
         if(original) std::cout<<"Question dispatch actor "<<actor<<" restored "<<int(restored)
                  <<" services "<<talk_sweep::DispatchIds(visits->services)<<std::endl;
         if(!restored) {
@@ -232,7 +233,9 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
 }
 
 void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::PackageView& font,unsigned actor) {
+    ObservedProgram program;
     for(unsigned preset=0;preset<4;++preset)
         for(unsigned pair=0;pair<3;++pair)
-            RunDirectedQuestions(media,font,actor,preset,pair);
+            RunDirectedQuestions(media,font,actor,preset,pair,program);
+    roster_sweep::WriteCommands(program,actor,roster_sweep::Profile::directed);
 }
