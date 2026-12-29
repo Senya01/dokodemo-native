@@ -7451,7 +7451,8 @@ class PublishedRunTests(unittest.TestCase):
         self.plan = load_json(ROOT / "docs/native-acceptance.json")
         self.features = load_json(ROOT / "docs/native-coverage.json")
         self.run = load_json(SUMMARY)
-        validate_record(self.run)
+        self.archived = self.run["source"] != source_stamp(ROOT)
+        validate_record(self.run, archived=self.archived)
 
     def view(self, local=None):
         return verification(ROOT, self.features, self.plan, self.run, local)
@@ -7462,19 +7463,19 @@ class PublishedRunTests(unittest.TestCase):
         if not maps or not all(isinstance(row, dict) and "switches" in row for row in maps.values()):
             self.skipTest("Record predates individual switches")
         tests = self.run["tests"]
-        before = program_summary(tests, maps)
+        before = program_summary(tests, maps, archived=self.archived)
         index = tests["game-actor-script-index"]["observations"]
         for actor, row in maps.items():
             n = sum(block.count(".")+1 for block in row["switches"] if block)
             flags = row.setdefault("draw_defaults", "0"*n)
             index.setdefault(actor.lower()+"_bounded_draws", flags.count("1"))
-        after = program_summary(tests, maps)
+        after = program_summary(tests, maps, archived=self.archived)
         for actor, summary in after.items():
             self.assertEqual(summary["bounded_draws"], maps[actor]["draw_defaults"].count("1"))
             self.assertEqual(summary["selected_arms"], before[actor]["selected_arms"])
         maps["Toro"]["draw_defaults"] += "0"
         with self.assertRaises(ValueError):
-            program_summary(tests, maps)
+            program_summary(tests, maps, archived=self.archived)
 
     def test_incomplete_or_altered_record_is_rejected(self):
         del self.run["tests"]["native-map-targets"]

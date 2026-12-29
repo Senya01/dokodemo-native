@@ -3977,3 +3977,7 @@ The new grid follows the original roster order, then command order in each topic
 ## The same return order in the README
 
 The README draws each return in the same position as the interactive map. Green and blue show acceptances and declines in the combined command traces. Purple and gold identify visits supported only by an imported history or a separate word reuse check. Gray entries have neither observation. The numerator counts the combined traces only. A decline and a successful replacement can belong to the same contact.
+
+## Validate a previous report while rebuilding
+
+The published report tests compare the recorded source stamp to the checkout before reading a previous selection layout. A previous report can still be checked during a rebuild. A source change keeps its results off the current map. Missing rows, altered counts and invalid program layouts still fail validation.
