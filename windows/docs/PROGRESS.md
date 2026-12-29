@@ -4021,3 +4021,7 @@ The script index binds the rank, procedure, command, original location and two s
 ## Separate checks on topic decisions
 
 Each topic uses the direction bits of its own procedure in roster order. The letter H identifies a pair completed separately by importing flags. W identifies a pair checked with previously drawn words. A source constraint on a reply, flag, season, age or assigned word never counts as having taken a branch.
+
+## Inspecting the ordinary topic conditions
+
+In Conditional jumps, use Find reviewed topic. The ordinary filter shows separate colors for imported flags and earlier dictionary draws. Find source note and Find separate check cycle through the two groups. Each entry points to its original rank, location, condition number and procedure. Returning to the other views restores their original marks.

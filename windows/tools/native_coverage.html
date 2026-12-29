@@ -726,6 +726,10 @@ dialog #close {display:block}
 #switches [data-edge=bounded] {--shade:#a29acc}
 :is(#decisions,#switches) [data-edge=both] {--shade:var(--green)}
 :is(#decisions,#switches) [data-edge=single] {--shade:#efbe60}
+#decisions [data-control=H] {--shade:#ce99ec}
+#decisions [data-control=W] {--shade:#84bdc8}
+#decision-detail {min-height:2.7em;color:var(--text);line-height:1.35}
+#decision-detail:empty {display:none}
 :is(#decisions,#switches,#calls) [data-edge=open] {--shade:#8090a1}
 :is(#decisions,#switches,#calls) [data-edge=outside] {--shade:#344152}
 .program-group {min-width:0;background:var(--panel);padding:8px}
@@ -1620,15 +1624,21 @@ dialog #close {display:block}
     <span><i class="swatch" data-edge="single"></i>One path</span>
     <span><i class="swatch" data-edge="open"></i>Unseen</span>
     <span><i class="swatch" data-edge="outside"></i>Outside the conversation runner</span>
+    <span id="decision-history" hidden><i class="swatch" data-control="H"></i>Imported flags</span>
+    <span id="decision-stock" hidden><i class="swatch" data-control="W"></i>Previous draws</span>
   </div>
   <div class="scope-buttons" id="decision-scope" role="group" aria-label="Select procedures for conditional jumps"></div>
   <div id="decision-grid"></div>
   <div class="question-actions">
     <span id="decision-current"></span>
     <button class="link" id="decision-one">Find one path</button>
+    <button class="link" id="decision-review" hidden>Find reviewed topic</button>
+    <button class="link" id="decision-control" hidden>Find separate check</button>
+    <button class="link" id="decision-source" hidden>Find source note</button>
     <button class="link" id="decision-empty">Find unseen</button>
     <button class="link" id="decision-owner">Show procedure</button>
   </div>
+  <p id="decision-detail" class="description" role="status" hidden></p>
   <p class="description" id="decision-notes"></p>
   <p class="description">Two visits can supply different outcomes. A missing outcome may be unreachable. Switch tables and unconditional jumps are excluded.</p>
   <div id="imported" class="case-panel" hidden>
@@ -4589,6 +4599,43 @@ dialog #close {display:block}
     return scope==="all" || (scope==="topics" && row.topic) || (scope==="calendar" && row.calendar)
       || (scope==="other" && !row.topic && !row.calendar);
   }
+  function annotateDecisions(sections) {
+    if(!v.topic_conditions) return false;
+    const reasons={
+      H:"Imported flags exercise both outcomes in a separate check.",
+      W:"Drawing every match leaves the next lookup empty. A new conversation clears those marks.",
+      reply:"Only replies 1 through 8 join this range test. The default arm returns earlier.",
+      flag:"The preceding helper sets flag 83 on the first visit. The second read skips the question.",
+      skipped:"The earlier test of flag 83 skips this question on both the first and repeat visits.",
+      season:"The first three season matches skip this comparison. The fourth label is the one left.",
+      age:"The earlier age check skips this test when the value is at most 20. Both tests read the same year cell.",
+      assign:"The assignment leaves a text value on the stack. The script treats text as true.",
+      join:"Both paths set the first local to true before the reply.",
+      trait:"Both completed replies return text from the trait question. The script treats text as true."
+    };
+    for(const {actor,list} of sections) {
+      const ledger=v.topic_conditions[actor];
+      const byRank=new Map();
+      for(const [rank,n,pc,reason] of ledger.review) {
+        if(!byRank.has(rank)) byRank.set(rank,[]);
+        byRank.get(rank).push({n,pc,reason});
+      }
+      let start=0;
+      for(const [rank,code] of run.script_coverage[actor].returns.entries()) {
+        const row=list[parseInt(code.slice(0,3),16)];
+        for(const {n,pc,reason} of byRank.get(rank)||[]) {
+          const status=ledger.marks[start+n];
+          const controlled=status==="H" || status==="W";
+          if((reason==="H" || reason==="W") && !controlled) continue;
+          row.inputNotes??=new Map();
+          const site="0x"+pc.toString(16).toUpperCase();
+          row.inputNotes.set(n,{control:controlled?status:null,text:"Rank "+rank+" · "+site+" · "+reasons[reason]});
+        }
+        start+=row.decisions.length;
+      }
+    }
+    return true;
+  }
   function siteMap(sections,kind) {
     const multi=kind==="switch", call=kind==="call";
     const panel=multi?"#switches":call?"#calls":"#decisions";
@@ -4596,6 +4643,7 @@ dialog #close {display:block}
     const entries=row=>multi?row.switches:call?row.calls:row.decisions;
     const action=multi?"openSwitches":call?"openCalls":"openDecisions";
     const wordView=kind==="decision" && sections.every(s=>s.list.some(p=>p.words.includes("1")));
+    const review=kind==="decision" && annotateDecisions(sections);
     const help=part("help").textContent;
     if(!sections.every(s=>s.list.some(p=>entries(p).length))) return;
     // Each panel follows the procedure that owns the site. Its totals do
@@ -4612,7 +4660,15 @@ dialog #close {display:block}
       }));
       part("help").textContent=words?
         "Each square is a conditional jump in an ordinary conversation. A known word continues the story. When a word is missing, the character asks for it. Select a square to find its original procedure.":help;
-      siteGrid(selection,kind,part,entries,first,words);
+      const annotated=review && scope==="topics";
+      siteGrid(selection,kind,part,entries,first,words,annotated);
+      if(review) {
+        part("review").hidden=annotated;
+        part("review").onclick=()=>{
+          display("topics");
+          part("source").click();
+        };
+      }
     }
     for(const {list} of sections) for(const row of list) {
       if(!entries(row).length) continue;
@@ -4644,7 +4700,7 @@ dialog #close {display:block}
     $(panel).hidden=part("link").hidden=false;
     display("all");
   }
-  function siteGrid(sections,kind,part,entries,locations,words) {
+  function siteGrid(sections,kind,part,entries,locations,words,annotated) {
     const multi=kind==="switch", call=kind==="call";
     const number=n=>n.toLocaleString("en-US");
     const count=(a,b)=>ratio(number(a),number(b));
@@ -4713,6 +4769,11 @@ dialog #close {display:block}
             append(row,value===3?"both":value?"single":empty,
               "Condition "+count(i+1,row.decisions.length)+" · "+(lookup?"Word check · "+wordLabels[value]:labels[value]));
             if(lookup) cells.at(-1).outcome=value;
+            if(annotated && row.inputNotes?.has(i)) {
+              const c=cells.at(-1);
+              c.note=row.inputNotes.get(i);
+              if(c.note.control) c.node.dataset.control=c.note.control;
+            }
           }
         }
       }
@@ -4743,6 +4804,10 @@ dialog #close {display:block}
         c.node.classList.add("chosen");
         part("current").textContent=text;
         part("owner").onclick=()=>c.row.showProcedure();
+        if(kind==="decision") {
+          part("detail").textContent=c.note?.text||"";
+          part("detail").hidden=!c.note;
+        }
       }
       choose(0,false);
       linkGrid(field,cells,choose);
@@ -4781,6 +4846,10 @@ dialog #close {display:block}
         +(totals.bounded?number(totals.bounded)+" defaults excluded by draw · ":"")
         +number(visits.filter(c=>!c.row.loaded).length)+" outside.";
     } else {
+      finder("control",c=>!!c.note?.control);
+      finder("source",c=>c.note && !c.note.control);
+      part("history").hidden=!visits.some(c=>c.note?.control==="H");
+      part("stock").hidden=!visits.some(c=>c.note?.control==="W");
       part("total").textContent=count(totals.both,visits.length)+" tested both ways";
       if(words) {
         const topics=sections.reduce((n,section)=>n+section.list.length,0);
@@ -4791,6 +4860,12 @@ dialog #close {display:block}
       } else part("notes").textContent=count(2*totals.both+totals.single,2*visits.length)+" outcomes reached · "
         +number(totals.single)+" with one path · "+number(totals.open)+" unseen in loaded procedures · "
         +number(totals.outside)+" outside.";
+      if(annotated) {
+        const extra=visits.filter(c=>c.note?.control).length;
+        const notes=visits.filter(c=>c.note && !c.note.control).length;
+        part("notes").textContent+=" Separate checks cover "+extra+" conditions. "+
+          notes+" source notes explain the inputs. Neither increases the combined trace count.";
+      }
     }
     visits[0].choose(0);
   }

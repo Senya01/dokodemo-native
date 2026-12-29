@@ -9,7 +9,7 @@ import re
 from native_code_inventory import ACTORS, CPP_TEXT, collect_code
 from native_verification import (ROOT, activity_tables, actor_command_summary, calendar_decisions, calendar_inputs, calendar_selections,
                                  CONTROLLER_BUTTONS, KEYBOARD_KEYS, controller_input, cue_summary, first_moves, load_json, menu_dispatch, new_year_contacts,
-                                 contact_endings, outing_lessons, program_summary, topic_exit_groups, verification)
+                                 contact_endings, outing_lessons, program_summary, topic_condition_groups, topic_exit_groups, verification)
 from render_native_status_images import (
     acceptance_counts, badge_svg, code_badge_svg, format_progress_percent, map_badge_svg, map_svg,
 )
@@ -340,6 +340,8 @@ def build(boot=None, record=RUN, local=None):
     status["contact_endings"] = contact_endings(run["tests"]) if status["programs"] else {}
     status["topic_exits"] = (topic_exit_groups(run["tests"], run["script_coverage"])
                              if status["programs"] else {})
+    status["topic_conditions"] = (topic_condition_groups(run["tests"], run["script_coverage"])
+                                  if status["programs"] else {})
     status["motion_sounds"] = cue_summary(run["tests"]) if status["actor_commands"] else []
     status["calendar_decisions"] = calendar_decisions(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
     status["calendar_inputs"] = calendar_inputs(run["tests"]) if status["calendar_decisions"] else {}
