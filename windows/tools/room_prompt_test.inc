@@ -161,6 +161,7 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
         {1,507,0x14c51,0x14ca2,0xa910,0xa91f,{0xa931,0xa976},0xa976},
         {1,506,0x14d8a,0x14dd9,0xa998,0xa9a7,{0xa9b1,0xa9dd,0xaa12},0xa9dd,0x5bec3},
         {1,499,0x15cf1,0x15db0,0xaa35,0xaa51,{0xaa6b,0xaa95,0xaaaf,0xaad0},0xaa6b,0x5bea5},
+        {1,302,0x3119c,0x311da,0xaaec,0xaaff,{0xab09,0xab21,0x99af},0},
     };
     if(species>1) return;
     for(const auto& item:prompts) if(item.actor==species) for(unsigned row:{0u,600u}) {
@@ -176,6 +177,7 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
         const auto trace=talk_sweep::Track(first->talk,true);
         const auto count=first->talk.fallback_list().CandidateCount();
         const bool continues=item.topic==0x5090b && row==600;
+        const bool another=item.topic==0x3119c && row==0;
         Counts totals;
         Paths path{Draws::zero,false,false};
         TopicProbe lesson;
@@ -189,7 +191,7 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
                 path,{},totals,nullptr,after.get(),&lesson);
         auto& room=after->talk;
         const auto& words=room.vocabulary();
-        Check(totals.direct==1 && totals.accepted==1u+continues &&
+        Check(totals.direct==1 && totals.accepted==1u+continues+another &&
               lesson.observed_reservations==lesson.entries.size() && room.ordinary_source_return(),
               "Incomplete word request for an existing profile name");
         Check(!words.HasField(free,0) && !words.HasField(free,1) && !words.HasField(free,2) &&
@@ -218,6 +220,7 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
             messages.push_back(cur->site);
         }
         Check(row?messages.empty():messages==item.lines,"Unexpected profile name response");
+        if(another) lesson.Expect(0x99af,std::string(words.FieldText(600,1)));
         if(continues) lesson.Expect(0x50a89,typed);
         else if(row) Check(lesson.messages.count(species?0x447c:0x443e),"Missing correction after the player's name");
         else if(item.nickname) lesson.Expect(item.nickname,typed);
