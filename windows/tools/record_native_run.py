@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
-    NEW_YEAR_CONTACTS, new_year_counters,
+    NEW_YEAR_CONTACTS, new_year_counters, menu_counts, menu_repeat_count, menu_slots,
     TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, CALENDAR_SELECTORS, calendar_words, selector_counters, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -1610,6 +1610,33 @@ def solar_measurements(output):
     require(observed == expected, "Incomplete or inconsistent destination lighting checks")
     return {"month_changes": 12, "clock_minutes": 10080, "scenes": 19, "resources": len(resources),
             "periods": 6, "solar_rows": 7, "frames": 1596, "frames_without_light_track": fixed}
+
+
+def read_menu_dispatch(output):
+    rows = [line for line in output.splitlines() if line.startswith("Room menu ")]
+    counts = dict(contexts=0, selections=0, full=0, restricted=0)
+    codes = [0] * 17
+    layout = list(menu_slots())
+    for flags in range(16):
+        require(rows and rows[0] == f"Room menu repeats {flags} {menu_repeat_count(flags)}",
+                f"Missing menu opening or repeat checks for context {flags}")
+        counts[f"repeats_{flags}"] = int(rows.pop(0).split()[-1])
+        counts["contexts"] += 1
+        for slot in layout:
+            if slot["flags"] != flags or slot["skip"]:
+                continue
+            line = "Room menu pick {flags} {row} {column} {result} {owner} {step}".format(**slot)
+            require(rows and rows[0] == line, f"Missing or incorrect menu selection, expected {line}")
+            _, _, _, ctx, row, column, result, owner, steps = rows.pop(0).split()
+            counts[f"pick_{ctx}_{row}_{column}_{result}_{owner}"] = int(steps)
+            codes[int(result)] += 1
+            counts["selections"] += 1
+            counts["restricted" if flags & 8 else "full"] += 1
+    counts["results"] = sum(n > 0 for n in codes)
+    require(rows == ["Room menu contexts 16 selections 172 results 16",
+                     "Room menu dispatch " + " ".join(map(str, codes))] and counts == menu_counts(),
+            "Incomplete menu selection or dispatch matrix")
+    return counts
 
 
 def read_new_year_contacts(actor, output):
@@ -3881,11 +3908,7 @@ def measurements(name, output):
                 "calendar_overrides": 19, "visible": 201,
                 "shared_spots": 6, "moved_gifts": 12, "moved_redraws": 12}
     if name == "game-room-menu-matrix":
-        rows = [line for line in output.splitlines() if line.startswith("Room menu ")]
-        require(rows == ["Room menu contexts 16 selections 172 results 16",
-                         "Room menu dispatch 8 4 4 16 16 16 16 12 8 8 8 8 0 16 8 16 8"],
-                "Incomplete menu selection or dispatch matrix")
-        return {"contexts": 16, "selections": 172, "full": 104, "restricted": 68, "results": 16}
+        return read_menu_dispatch(output)
     if match := re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-new-year-contact", name):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(match[1])
         return read_new_year_contacts(actor, output)

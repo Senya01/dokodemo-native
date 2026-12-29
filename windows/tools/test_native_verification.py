@@ -1230,11 +1230,34 @@ class JournalTests(unittest.TestCase):
         tag = "game-room-menu-matrix"
         top = "Room menu contexts 16 selections 172 results 16"
         row = "Room menu dispatch 8 4 4 16 16 16 16 12 8 8 8 8 0 16 8 16 8"
-        good = top + "\n" + row
-        self.assertEqual(measurements(tag, good),
-                         {"contexts": 16, "selections": 172, "full": 104, "restricted": 68, "results": 16})
+        from native_verification import menu_dispatch, menu_slots
+
+        layout = list(menu_slots())
+        self.assertEqual(len(layout), 192)
+        self.assertEqual(sum(bool(x["skip"]) for x in layout), 20)
+        picks = []
+        for flags in range(16):
+            expected = (11, 12, 8, 9)[flags >> 2]
+            picks.append(f"Room menu repeats {flags} {expected}")
+            picks.extend("Room menu pick {flags} {row} {column} {result} {owner} {step}".format(**x)
+                         for x in layout if x["flags"] == flags and not x["skip"])
+        good = "\n".join(picks + [top, row])
+        observed = measurements(tag, good)
+        self.assertEqual(len(observed), 193)
+        self.assertEqual(observed["pick_0_1_0_2_outing"], 2)
+        self.assertEqual(observed["pick_1_2_0_1_return_home"], 2)
+        self.assertEqual(observed["pick_8_1_3_7_notebook"], 1)
+        self.assertEqual(observed["pick_15_3_1_14_save_request"], 1)
+        report = {tag: dict(state="passed", observations=observed)}
+        self.assertEqual(menu_dispatch(report), layout)
+        with self.assertRaises(ValueError):
+            menu_dispatch({tag: dict(state="passed", observations=dict(observed, pick_0_1_0_2_outing=1))})
+        self.assertFalse(menu_dispatch({tag: dict(state="failed", observations=observed)}))
         for bad in (row, top, good + "\n" + row, good.replace(" 172 ", " 171 "),
-                    good.replace(" 0 16 ", " 1 15 "), good.replace(" 4 4 ", " 5 3 ")):
+                    good.replace(" 0 16 ", " 1 15 "), good.replace(" 4 4 ", " 5 3 "),
+                    good.replace("teaching 2", "inventory 2", 1), good.replace("outing 2", "outing 1", 1),
+                    good.replace(picks[1], picks[2]), good.replace(picks[2], ""),
+                    good.replace(picks[0], picks[0] + "0"), top + "\n" + row):
             with self.assertRaises(ValueError):
                 measurements(tag, bad)
 

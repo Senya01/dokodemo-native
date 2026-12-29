@@ -1302,6 +1302,73 @@ def new_year_counters(actor):
     return out
 
 
+# Names follow PostProfile's switch on the physical BOOT menu result.
+MENU_RESULTS = (
+    ("Teach a word", "teaching"), ("Return home", "return_home"), ("Go out", "outing"),
+    ("Friends", "notebook"), ("Word memo", "notebook"), ("Items", "inventory"),
+    ("Picture diary", "notebook"), ("Memories", "notebook"), ("Introductions", "friends_action"),
+    ("Exchange cards", "friends_action"), ("Shiritori", "friends_action"), ("Exchange gifts", "friends_action"),
+    ("Unused", "none"), ("Options", "options"), ("Save", "save_request"),
+    ("Return to title", "save_request"), ("Previous resident", "departed_action"),
+)
+
+
+def menu_slots():
+    """Enumerate physical entries, including rows hidden in the current room."""
+    from package_room_menu import menu_tables
+
+    layouts, primary, follow = menu_tables()
+    for flags in range(16):
+        away, archive, mounted, restricted = (bool(flags & bit) for bit in (1, 2, 4, 8))
+        for row, columns in enumerate(layouts[restricted]):
+            for column, code in enumerate(columns):
+                if code < 0:
+                    continue
+                reason = ""
+                if code == 1 and not away:
+                    reason = "Already at home"
+                elif code == 2 and away:
+                    reason = "Already away"
+                elif code == 7 and not (archive or restricted):
+                    reason = "No previous profile"
+                elif code == 14 and not mounted:
+                    reason = "Storage unavailable"
+                title, owner = MENU_RESULTS[code]
+                later = follow[code] if primary[code] in (0x237C0, 0x23834) else 0
+                yield dict(flags=flags, row=row, column=column, result=code, title=title, owner=owner, skip=reason,
+                           primary=primary[code], secondary=later, step=2 if later else 1)
+
+
+def menu_repeat_count(flags):
+    # Three during the main opening, then three per submenu except for
+    # System without storage. There the second downward repeat must stop.
+    return 3 + (2 if flags & 8 else 3) * 3 - int(not flags & 4)
+
+
+def menu_counts():
+    counters = dict(contexts=16, selections=172, full=104, restricted=68, results=16)
+    for flags in range(16):
+        counters[f"repeats_{flags}"] = menu_repeat_count(flags)
+    for slot in menu_slots():
+        if not slot["skip"]:
+            key = "pick_{flags}_{row}_{column}_{result}_{owner}".format(**slot)
+            counters[key] = slot["step"]
+    return counters
+
+
+def menu_dispatch(tests, *, current=True):
+    """Admit only selections with both a result and a verified input recipient."""
+    test = tests.get("game-room-menu-matrix")
+    if not test or test["state"] != "passed":
+        return []
+    found = test.get("observations", {})
+    if not current and not any(k.startswith(("pick_", "repeats_")) for k in found):
+        return []
+    require(found == menu_counts() and all(type(n) is int for n in found.values()),
+            "Room menu entries, recipients or repeat timings changed")
+    return list(menu_slots())
+
+
 def new_year_contacts(tests):
     """Relate a room conversation to its script entry, independently of the direct callback tests."""
     from native_code_inventory import ACTORS
@@ -1744,6 +1811,7 @@ def validate_record(run):
     calendar_inputs(run["tests"], current=False)
     calendar_selections(run["tests"], current=False)
     new_year_contacts(run["tests"])
+    menu_dispatch(run["tests"], current=False)
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     return_letters(run["tests"], current=False)
@@ -1790,6 +1858,7 @@ def verification(root, features, plan, run=None, local=None):
         calendar_inputs(results)
         calendar_selections(results)
         new_year_contacts(results)
+        menu_dispatch(results)
         card_reports(results)
         opening_presents(results)
         return_letters(results)

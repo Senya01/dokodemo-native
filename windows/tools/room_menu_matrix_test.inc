@@ -63,6 +63,7 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
             wait(frames);
         };
         auto close=[&](unsigned button,int expected) {
+            const int row=menu.cursor(), column=menu.column();
             const unsigned cue=expected<0?5u:4u;
             check(!menu.Step(button) && menu.effects()==std::vector<unsigned>{cue,14},"closing cue");
             wait(9);
@@ -87,11 +88,28 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
                 Event::friends_action,Event::friends_action,Event::none,Event::options,Event::save_request,
                 Event::save_request,Event::departed_action
             };
+            const auto follow=gate.Step(0,frame);
             const bool delayed=expected<=2 || (expected>=8 && expected<=11);
             check(response==(delayed?Event::none:event[expected]) &&
-                  gate.Step(0,frame)==(delayed?event[expected]:Event::none) && gate.Step(0,frame)==Event::none,
+                  follow==(delayed?event[expected]:Event::none) && gate.Step(0,frame)==Event::none,
                   "menu dispatched the wrong owner or repeated a result");
-            ++dispatches[expected];
+            const auto owner=[](Event value) {
+                switch(value) {
+                case Event::teaching: return "teaching";
+                case Event::return_home: return "return_home";
+                case Event::outing: return "outing";
+                case Event::notebook: return "notebook";
+                case Event::inventory: return "inventory";
+                case Event::options: return "options";
+                case Event::friends_action: return "friends_action";
+                case Event::save_request: return "save_request";
+                case Event::departed_action: return "departed_action";
+                default: throw std::runtime_error("Missing menu owner");
+                }
+            };
+            std::cout<<"Room menu pick "<<flags<<' '<<row<<' '<<column<<' '<<*result<<' '
+                     <<owner(response==Event::none ? follow : response)<<' '<<(response==Event::none ? 2:1)<<'\n';
+            ++dispatches[*result];
         };
 
         // 94F90 counts held samples even while a menu clip has control.
@@ -101,9 +119,11 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
                 check(!menu.Step(button) && menu.active() && menu.effects().empty(),
                       "premature motion on held direction");
         };
+        unsigned repeats=0;
         auto repeat=[&](unsigned button) {
             check(!menu.Step(button) && menu.effects()==std::vector<unsigned>{6},
                   "missing directional repeat");
+            ++repeats;
         };
         menu.Open(0,away,archived,mounted,restricted);
         hold(down,10);
@@ -166,6 +186,8 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
             tap(down,6);
         }
         close(cross,-1);
+
+        std::cout<<"Room menu repeats "<<flags<<' '<<repeats<<'\n';
 
         // Check both wrap directions and both ways to leave a popup before committing anything.
         open();

@@ -3315,3 +3315,7 @@ The Windows companion matrix has separate Jan 1 and 00:00 columns. Choose Played
 ## Directional repeat during menu animations
 
 A held direction now moves the selection as soon as the menu is ready and the repeat is due. BOOT 128D4 and 12C80 read the controller counters through 94F90. The initial press can wrap the selection, then repeats start at age ten and recur every two samples without wrapping. The 16-context input test holds a direction from the opening sample or one sample later. It also covers early release, a new press while a submenu unfolds, and the disabled save row. This check starts with the input seen by the menu owner. It does not measure a direction held before entering the menu.
+
+## What each room menu choice actually dispatches
+
+The room menu report ties each physical row and column to its result code, receiving input event and delivery step. The 16 contexts expose 192 positions. Four travel positions are hidden at home, four while away, four memories entries need a previous profile and eight saves need mounted storage. Of the 172 selections, 124 go to their recipient at closure and 48 on the next step. The test also checks releases and repeat timing during opening. BOOT tables D8410, D8480, D9818 and D9874 provide the layouts and handler addresses. A correct handoff alone does not establish that the screen or activity it opens has finished.
