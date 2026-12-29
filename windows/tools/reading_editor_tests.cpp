@@ -19,6 +19,85 @@ void tap(Editor& e, unsigned key) {
     e.Step(key);
     e.Step(0);
 }
+void check_keyboard_holds(Editor& e,const dokodemo::recovered::PackageView& font) {
+    // The edit clip consumes nine frames. A direction first sampled
+    // inside it is still held on the first frame that accepts movement.
+    e.OpenReading("",0);
+    advance(e,9,down);
+    e.Step(down);
+    const auto early=e.row();
+    e.Step(down);
+    const auto repeated=e.row();
+
+    e.Open(0);
+    advance(e);
+    e.Step(down);
+    e.Step(down|right);
+    const auto blocked=e.column();
+    e.Step(0);
+
+    // In a candidate list the two horizontal buttons have priority.
+    e.Open(0);
+    advance(e);
+    tap(e,circle);
+    advance(e,5);
+    tap(e,circle);
+    advance(e,5);
+    check(e.candidate_count()==24,"Cold na candidates not available");
+    tap(e,0x1000);
+    check(e.choosing_candidate(),"Cold na candidates did not open");
+    e.Step(left,&font);
+    e.Step(left|right,&font);
+    const auto index=e.candidate_index();
+    std::cout<<"Editor opening "<<early<<" repeated "<<repeated<<" column "<<blocked<<" candidate "<<index<<'\n';
+    check(early==1 && repeated==2 && blocked==1 && !index,"Keyboard hold order changed across editor modes");
+    e.Step(0,&font);
+    e.Step(right,&font);
+    e.Step(right|down,&font);
+    check(e.candidate_index()==1,"A held Right did not keep the candidate on its line");
+    e.Step(0,&font);
+    constexpr unsigned up=0x10;
+    e.Step(down|up,&font);
+    const auto wrapped=e.candidate_index();
+    check(wrapped>1,"Fresh Up must wrap before Down on the first candidate line");
+    e.Step(up,&font);
+    e.Step(up|down,&font);
+    check(e.candidate_index()<wrapped,"A held Up blocked a fresh Down in the vertical candidate path");
+    // The word group has two rows. The reading group has one.
+    e.Open(0);
+    advance(e);
+    e.Step(circle);
+    for(unsigned n=0;n<10;++n) e.Step(down);
+    check(e.picking() && !e.se_mask(),"Cursor moved before the next repeat");
+    e.Step(down);
+    check(e.se_mask()==1u<<6,"The opening key clip discarded repeat ticks");
+    e.Step(down|right);
+    e.Step(0);
+    e.Step(circle);
+    check(e.composition()=="\x83\x69","Second direction leaked into the kana group");
+
+    e.OpenReading("",0);
+    advance(e);
+    e.Step(circle);
+    advance(e,11,down);
+    check(e.picking() && !e.se_mask(),"Reading picker grew a second row");
+    e.Step(0);
+    e.Step(right);
+    e.Step(0);
+    e.Step(circle);
+    check(e.written()=="\x82\xc9","Reading picker moved to the wrong kana");
+    e.OpenReading("",0);
+    advance(e);
+    e.Step(circle);
+    advance(e,10,right);
+    check(e.picking() && !e.se_mask(),"The reading clip generated an early repeat");
+    e.Step(right);
+    check(e.se_mask()==1u<<6,"The reading clip discarded repeat ticks");
+    e.Step(0);
+    e.Step(circle);
+    check(e.written()=="\x82\xc9","Reading picker did not advance one cell");
+}
+
 void group(Editor& e, unsigned page, unsigned cell, unsigned choice) {
     for (unsigned i=0; e.row()!=cell/3 && i<5; ++i) tap(e,down);
     for (unsigned i=0; (e.column()!=cell%3 || e.page()!=page) && i<6; ++i) {
@@ -44,6 +123,7 @@ int main(int argc, char** argv) try {
     dokodemo::gameplay::TitleRenderer ui;
     std::string error;
     if (!editor.Load(argv[1],error) || !ui.LoadSoftkey(argv[1],error)) throw std::runtime_error(error);
+    check_keyboard_holds(editor,font);
     const auto draw=[&] {
         std::vector<std::uint8_t> frame(512*272*4);
         check(editor.Draw(ui,frame,0,&font), "Reading keyboard rendering");

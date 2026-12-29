@@ -18,17 +18,29 @@ void SoftkeyDirections::Open(std::uint32_t buttons) {
     Read(buttons);
 }
 
-std::array<bool,4> SoftkeyDirections::Read(std::uint32_t buttons) {
-    // All holds continue through animations. Only the first held direction
-    // calls 94F90(held,10,2), even on a frame without a repeat.
+std::array<bool,4> SoftkeyDirections::Read(std::uint32_t buttons, Mode mode) {
+    // All four ages advance through animations, even when another
+    // direction owns the frame. The repeat cadence is 94F90(held,10,2).
     std::array<bool,4> move{};
-    bool occupied=false;
     for (unsigned i=0;i<held_.size();++i) {
         auto& age=held_[i];
         if (!(buttons&masks[i])) { age=0; continue; }
-        move[i]=!occupied && (age==0 || (age>=10 && age%2==0));
+        move[i]=age==0 || (age>=10 && age%2==0);
         age=age<12?age+1:11;
-        occupied=true;
+    }
+    if (mode==Mode::candidates) {
+        // 21DF8 takes Left or Right before asking either vertical key.
+        // 21E64 still checks Down when a held Up has no repeat due.
+        if (held_[3]) return {false,false,false,move[3]};
+        if (held_[2]) return {false,false,move[2],false};
+        if (move[1]) move[0]=false;
+    } else {
+        // A held arrow takes priority even between repeats.
+        bool occupied=false;
+        for (unsigned i=0;i<held_.size();++i) {
+            if (occupied) move[i]=false;
+            if (held_[i]) occupied=true;
+        }
     }
     return move;
 }

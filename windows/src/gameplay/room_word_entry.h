@@ -1,4 +1,5 @@
 #pragma once
+#include "controller_input.h"
 #include "room_word_conversion.h"
 
 #include <array>
@@ -72,7 +73,7 @@ private:
     std::vector<RoomWordConversion::Candidate> candidate_records_;
     std::vector<std::string> candidates_;
     Phase phase_ = Phase::idle;
-    std::array<unsigned,4> held_{};
+    SoftkeyDirections directions_;
     std::uint32_t previous_ = 0;
     unsigned frame_ = 0, row_ = 1, column_ = 1, page_ = 0;
     unsigned pressed_clip_ = 0, pressed_frame_ = 0, remaining_ = 0, se_mask_ = 0;

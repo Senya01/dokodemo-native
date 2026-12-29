@@ -9,7 +9,6 @@ namespace dokodemo::gameplay {
 namespace {
 constexpr unsigned up=0x10, right=0x20, down=0x40, left=0x80;
 constexpr unsigned triangle=0x1000, circle=0x2000, cross=0x4000, square=0x8000;
-constexpr std::array<unsigned,4> directions{down,up,right,left};
 constexpr unsigned timeout_ticks=9000; // 1E37C
 constexpr unsigned word_limit=8; // 1FEC8 -> 200A4
 constexpr unsigned reading_limit=16; // 1FED0 -> 20098
@@ -62,6 +61,7 @@ void RoomWordEntry::Open(std::uint32_t buttons) {
     reading_groups_=std::move(reading_groups);
     conversion_=std::move(conversion);
     previous_=buttons;
+    directions_.Open(buttons);
     remaining_=timeout_ticks;
     phase_=Phase::opening;
     se_mask_=1u<<10;
@@ -209,6 +209,8 @@ void RoomWordEntry::MoveCandidate(const std::array<bool,4>& move,std::uint32_t p
 }
 
 void RoomWordEntry::Step(std::uint32_t buttons,const recovered::PackageView* font) {
+    using Mode=SoftkeyDirections::Mode;
+    const auto move=directions_.Read(buttons,choosing_candidate_?Mode::candidates:Mode::keys);
     const auto pressed=buttons & ~previous_;
     previous_=buttons;
     se_mask_=0;
@@ -237,13 +239,6 @@ void RoomWordEntry::Step(std::uint32_t buttons,const recovered::PackageView* fon
         se_mask_=1u<<11;
         Close(true);
         return;
-    }
-    std::array<bool,4> move{};
-    for (unsigned i=0;i<directions.size();++i) {
-        auto& n=held_[i];
-        if (!(buttons&directions[i])) { n=0; continue; }
-        move[i]=n==0 || (n>=10 && (n-10)%2==0);
-        n=n<12?n+1:11;
     }
     if (pressed_clip_) return;
     if(choosing_candidate_) {

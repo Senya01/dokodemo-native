@@ -3375,3 +3375,7 @@ The second row of five panels keeps the same square positions as the activity ma
 ## Holding directions in the name and telephone editors
 
 The profile keyboard now counts button samples while its controls open. In BOOT 212AC and 21AC4 the first held direction owns the frame even between repeats. Previously, holding Down and then adding Right on the numeric keypad could enter 9 instead of 8. The headless test checks ten press offsets, the lower edge and a new press, the phone keypad, the player name and a companion nickname. The room visitor test also enters a phone number and restores its saved contact.
+
+## Directional priority in lessons and reading edits
+
+The word editor shares the direction counters with the profile keyboard. A direction first pressed inside an opening clip waits until its repeat is due. BOOT 21DF8 gives the conversion list a different priority. A held horizontal button blocks the other axes, while a held Up without a repeat still permits Down. The tests use the cold list of 24 candidates and check the one-row reading group separately from the two-row word group.

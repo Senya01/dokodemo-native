@@ -40,7 +40,8 @@ class SoftkeyDirections {
 public:
     static constexpr std::array<std::uint32_t,4> masks{0x40,0x10,0x20,0x80};
     void Open(std::uint32_t buttons);
-    std::array<bool,4> Read(std::uint32_t buttons);
+    enum class Mode { keys, candidates };
+    std::array<bool,4> Read(std::uint32_t buttons, Mode mode=Mode::keys);
 private:
     std::array<unsigned,4> held_{};
 };
