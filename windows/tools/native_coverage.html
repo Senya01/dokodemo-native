@@ -254,9 +254,38 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#attention-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+#attention {container-type:inline-size}
+#attention-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:12px 0}
+#attention-grid table {width:100%;table-layout:fixed;border-spacing:2px;border-collapse:separate}
+#attention-grid th,#attention-grid td {border:0;text-align:center;padding:0;white-space:nowrap;font-size:12px;color:var(--muted)}
+#attention-grid caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:4px}
+#attention-grid thead th {font-weight:600;line-height:20px}
+#attention-grid th[scope=rowgroup],#attention-grid thead th:first-child {text-align:left;width:48px;color:var(--ink)}
+#attention-grid thead th:nth-child(2),#attention-grid thead th:nth-child(3) {width:35px}
+#attention-grid th[colspan] {color:var(--ink);border-bottom:1px solid var(--line)}
+#attention-grid tbody th {font-weight:500;vertical-align:middle}
+#attention-grid tbody+tbody tr:first-child > * {padding-top:4px}
+#attention-grid tbody td:nth-last-child(even) {padding-left:3px}
+#attention-grid button {border:none;width:100%;padding:0;display:block;height:16px;background:var(--green);cursor:pointer}
+#attention-grid button:is(:hover,:focus-visible,[aria-pressed=true]) {outline:1px solid white;box-shadow:inset 0 0 0 2px var(--bg)}
+#attention-key {display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted)}
+#attention-key span::before {content:"";display:inline-block;width:10px;height:10px;background:var(--green);margin-right:5px}
+#attention-grid button[data-kind=walk],#attention-key span:nth-child(2)::before {background:var(--blue)}
+#attention-grid button[data-kind=direct],#attention-key span:last-child::before {background:#ce99ec}
+@container (max-width:760px) {
+  #attention-grid {grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:355px) {
+  #attention-grid table {border-spacing:1px}
+  #attention-grid th,#attention-grid td {font-size:11px}
+  #attention-grid th[scope=rowgroup],#attention-grid thead th:first-child {width:40px}
+  #attention-grid thead th:nth-child(2),#attention-grid thead th:nth-child(3) {width:28px}
+  #attention-grid tbody td:nth-last-child(even) {padding-left:1px}
+}
+@media (forced-colors:active) {#attention-grid button {border:1px solid ButtonText}}
 #phone-info,#wheel-info {grid-column:auto}
 #wheel-grid button[data-kind=second] {background:var(--blue)}
 @container visits (max-width:544px) {
@@ -617,6 +646,7 @@ dialog #close {display:block}
     <a id="holds-link" href="#holds" hidden>Arrow timing</a>
     <a id="menus-link" href="#menus" hidden>Room menus</a>
     <a id="motion-link" href="#motion" hidden>Actors</a>
+    <a id="attention-link" href="#attention" hidden>Room calls</a>
     <a id="jobs-link" href="#jobs" hidden>Activities</a>
     <a id="cues-link" href="#cues" hidden>Sounds</a>
     <a id="rotation-link" href="#rotation" hidden>Music</a>
@@ -752,6 +782,16 @@ dialog #close {display:block}
   <div id="motion-grid"></div>
   <p id="motion-current" role="status"></p>
   <p class="description" id="motion-note">Pose slots are internal animation selectors. A source-only entry is present in the original table and absent from the game package for that model. It may belong to a different participant. Empty source slots contain only an end command.</p>
+</section>
+<section id="attention" aria-labelledby="attention-heading" hidden>
+  <div class="header-line"><h2 id="attention-heading">Calling a companion</h2><span id="attention-total" class="muted"></span></div>
+  <p class="description" id="attention-help">Start and Now show whether the companion is inside the conversation area before and after the call. T means talk and L means lesson. Both means busy and locked. Each test supplies the two positions and checks the requested movement.</p>
+  <div id="attention-key"><span>Turn</span><span>Walk over</span><span>Turn without a call</span></div>
+  <div id="attention-grid"></div>
+  <div id="attention-info">
+    <div role="status"><strong id="attention-title"></strong><p id="attention-result"></p><p id="attention-note"></p></div>
+    <div class="question-actions"><a id="attention-test">Test details</a><a id="attention-code" target="_blank" rel="noreferrer">Test source</a></div>
+  </div>
 </section>
 <section id="jobs" aria-labelledby="jobs-heading" hidden>
   <div class="header-line"><h2 id="jobs-heading">Scene activities</h2><span id="jobs-total" class="muted"></span></div>
@@ -2494,6 +2534,94 @@ dialog #close {display:block}
   }
   giftWheel();
 
+  function roomCalls() {
+    const key="game-room-talk-state";
+    const test=run?.tests?.[key],observed=test?.observations;
+    if(!fresh || test?.state!=="passed" || !observed) return;
+    const people=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const actions=["Talk","Lesson"],places=["Home","Roof"];
+    const field=(i,j,actor,k)=>observed[(actor+"_attention_"+places[i]+"_"+actions[j]+"_"+k).toLowerCase()];
+    const panels=[];
+    let active,calls=0,direct=0;
+    const header=(s,scope,rows=1,cols=1)=>{
+      const h=el("th",s);
+      h.scope=scope;
+      if(rows>1) h.rowSpan=rows;
+      if(cols>1) h.colSpan=cols;
+      return h;
+    };
+    for(const [i,place] of places.entries()) {
+      const table=el("table"),buttons=[];
+      let tabStop;
+      table.setAttribute("aria-describedby","attention-help");
+      table.createCaption().textContent=place;
+      const head=table.createTHead();
+      const names=head.insertRow(),letters=head.insertRow();
+      for(const field of ["State","Start","Now"]) names.append(header(field,"col",2));
+      for(const actor of people) {
+        if(observed[actor.toLowerCase()+"_attention_commands"]!==3) return;
+        names.append(header(actor,"colgroup",1,2));
+        for(const action of actions) {
+          const label=header(action[0],"col");
+          label.title=action;
+          letters.append(label);
+        }
+      }
+      for(const [state,label] of ["Free","Busy","Locked","Both"].entries()) {
+        const part=table.createTBody();
+        for(const outside of [0,1]) {
+          const flags=2*state+outside;
+          for(let changed=0;changed<=Number(flags!==0);++changed) {
+            const row=part.insertRow(),pos=flags?2*flags-1+changed:0,bit=1<<pos;
+            const start=outside?"Out":"In",now=outside!==changed?"Out":"In";
+            if(!outside && !changed) row.append(header(label,"rowgroup",state?4:3));
+            row.append(header(start,"row"),header(now,"row"));
+            for(const actor of people) for(const [j,action] of actions.entries()) {
+              const get=k=>field(i,j,actor,k);
+              if(get("shown")!==0x7ffe || get("returned")!==14 || get("turn")!==0x4ccd || get("walk")!==0x3332) return;
+              const shown=!!(get("shown")&bit),walk=!!(get("walk")&bit);
+              if(shown) ++calls;
+              else ++direct;
+              const id=buttons.length,button=el("button");
+              button.type="button";
+              button.dataset.kind=walk?"walk":shown?"turn":"direct";
+              button.title=[actor,place,action,label,start+" → "+now].join(" · ");
+              button.tabIndex=id?-1:0;
+              if(!id) tabStop=button;
+              button.setAttribute("aria-label",button.title+(walk?" · Walk over":shown?" · Turn":" · Direct turn"));
+              button.setAttribute("aria-pressed","false");
+              const choose=()=>{
+                if(active) active.setAttribute("aria-pressed","false");
+                tabStop.tabIndex=-1;
+                active=tabStop=button;
+                button.tabIndex=0;
+                button.setAttribute("aria-pressed","true");
+                $("#attention-title").textContent=button.title;
+                $("#attention-result").textContent=shown?
+                  "The companion spoke, then the balloon cleared. The game checked the position again.":
+                  "The companion was free and in range. The game skipped the call.";
+                $("#attention-note").textContent=walk?"Outside the area · Walk over (186)":"Inside the area · Turn (178)";
+              };
+              button.addEventListener("focus",choose);
+              button.addEventListener("click",choose);
+              button.addEventListener("keydown",event=>visitCursor(event,buttons,id,2*people.length));
+              buttons.push(button);
+              row.insertCell().append(button);
+              if(!active) choose();
+            }
+          }
+        }
+      }
+      panels.push(table);
+    }
+    $("#attention").hidden=$("#attention-link").hidden=false;
+    $("#attention-total").textContent=calls+" calls · "+direct+" direct turns";
+    $("#attention-test").href="#"+testId(key);
+    $("#attention-code").href=source+"tools/room_talk_state_tests.cpp";
+    $("#attention-grid").append(...panels);
+  }
+  roomCalls();
+
   function visitCursor(event,buttons,id,width) {
     const j=id%width;
     const next={ArrowLeft:j?id-1:id,ArrowRight:j+1<width?id+1:id,
@@ -4123,6 +4251,7 @@ dialog #close {display:block}
     $("#holds").hidden=$("#holds-link").hidden || only.checked || !!query;
     $("#menus").hidden=$("#menus-link").hidden || only.checked || !!query;
     $("#motion").hidden=$("#motion-link").hidden || only.checked || !!query;
+    $("#attention").hidden=$("#attention-link").hidden || only.checked || !!query;
     $("#jobs").hidden=$("#jobs-link").hidden || only.checked || !!query;
     $("#cues").hidden=$("#cues-link").hidden || only.checked || !!query;
     $("#rotation").hidden=$("#rotation-link").hidden || only.checked || !!query;
@@ -4145,7 +4274,7 @@ dialog #close {display:block}
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#phones):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#wheels):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#attention):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#phones):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#wheels):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
