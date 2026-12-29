@@ -3997,3 +3997,7 @@ The label reader consumes exactly one response for each combination of companion
 ## Repeat lessons on the map
 
 The names section arranges repeat lessons into 18 classes. Each row has one pair per companion, with agreement on the left and disagreement on the right. Select a tile to see the word subtype, role, companion, message address and test link. The map shows this section only with the five completed lesson checks.
+
+## Where to read repeat lessons in the README
+
+The README uses the same class order and pair layout as the interactive map. Every row starts with Toro, then Robo, Usagi, Inu and Kaeru. Within each pair, green is agreement and blue is disagreement. Each actor has a separate checked record for both answers. The comparison covers the formatted lines and dictionary effects before returning to the room.

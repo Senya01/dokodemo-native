@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -830,6 +830,34 @@ def map_svg(data: dict) -> str:
             caption = ("Each tile tests a species in one of the lessons above. All five dictionaries "
                        "contain the word. Four companions have matching questions.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+        from native_verification import repeat_word_results
+        repeat = repeat_word_results(verification["run"]["tests"], current=False)
+        if len(repeat) == 5:
+            from native_code_inventory import ACTORS
+            from room_outing_cases import REPEAT_WORD_CLASSES, repeat_word_groups
+
+            palette = {"Y": ("#39b873", "Agree"), "N": ("#84bdc8", "Disagree")}
+            top = section(bottom+18, "Teaching a familiar word again    1,010 checks", palette.values())
+            aliases = {"Occupation or description": "Job or trait", "Something to watch": "Shows"}
+            by_size = sorted(enumerate(repeat_word_groups()), key=lambda pair: -len(pair[1]))
+            # Ten cells per row, one pair for each companion.
+            step = 13
+            panel = 10*step + 12
+            for index, (arm, variants) in enumerate(by_size):
+                column = index % 6
+                if index and not column:
+                    top = bottom
+                field = f"repeat_label_class_{1 << arm}"
+                checks = "".join(("Y" if yes else "N") if repeat[actor][field] & (1 << (row*2+yes)) else "-"
+                                 for row in range(len(variants)) for actor in ACTORS for yes in (1, 0))
+                name = REPEAT_WORD_CLASSES[arm]
+                group = {aliases.get(name, name): checks}
+                edge = dense_panels(svg, margin+column*(panel+gap), top, panel, gap,
+                                    group, palette, step, "repeat-words")
+                bottom = max(bottom, edge)
+            svg.append(text(margin, bottom+10, "Each row follows one subtype and role. Pairs run from "
+                            "Toro to Robo, Usagi, Inu and Kaeru.", 12, "#aec6db"))
             bottom += 19
         visits = guest_responses(verification["run"]["tests"], current=False)
         if len(visits) == 5 and all(v.get("guest_phrase_cases") == 72 for v in visits.values()):
