@@ -4041,3 +4041,7 @@ A plus sign on the first reply marks a visit that continued outside the room. Op
 ## The five destinations in the README
 
 The day-four letter caption gives the five scene numbers in reader order. These trips extend five of the 100 visits and leave the reply totals unchanged.
+
+## Music on a trip from the rotation menu
+
+Open the menu as the ten-minute timer selects a new bank. Pick the first destination and go home after the first activity. The null queue test compares the samples of three fades and starts, checks the playback cursor on every update and counts the quiet interval on each scene transfer. The ordinary room controls and the independent invitation still have separate checks.

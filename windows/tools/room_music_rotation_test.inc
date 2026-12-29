@@ -135,6 +135,121 @@
         std::cout << "Music rotation banks " << previous << ' ' << next << ' ' << third
                   << " waits 600 180 600 outgoing 53 incoming 27 frames " << length
                   << " queues " << tail.generation + 1 << '\n';
+        // Use the menu that opened on the deadline. The pending bank first
+        // has to take over the room, then yield to the outing and home music.
+        TravelMusic(boot, music, effects, clock, drained, next, third, noon);
+    }
+
+    static void TravelMusic(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects,
+                            audio::ScopedNullClock& clock, U64 previous_start, int current, int pending,
+                            const audio::SampleLoop (&bounds)[6]) {
+        auto now = previous_start + 600000000;
+        auto queued_at = previous_start;
+        auto generation = Inspect(music.player_).generation;
+        unsigned fades = 0, loads = 0, starts = 0;
+        unsigned silent_ticks[2]{};
+        int destination = 0, scene = 0;
+        int banks[3]{pending, -1, -1};
+        const auto frame = [&](unsigned buttons = 0) {
+            now += 33367;
+            check(clock.SetMicroseconds(now), "Trip audio clock reversed");
+            Step(boot, music, effects, buttons);
+            check(!boot.RoomConversation().boundary_pc && !boot.RoomActivity().boundary_pc,
+                  "Trip stopped at an unsupported command");
+            bool requested = false, consumed = false;
+            for (const auto& event : boot.DepartureEvents()) {
+                const auto field = [&](std::string_view key) {
+                    for (const auto& f : event.values) if (f.first == key) return int(f.second);
+                    throw std::runtime_error("Missing travel music field");
+                };
+                const std::string_view name = event.name;
+                if (name == "selected") {
+                    check(!destination && field("kind") > 0 && field("kind") <= 19, "Invalid trip choice");
+                    destination = field("kind");
+                } else if (name == "requested") {
+                    check(!requested && starts >= 1 && starts <= 2 && destination &&
+                          field("scene") == (starts == 1 ? destination : 0), "Trip fade out of order");
+                    requested = true;
+                } else if (name == "consumed") {
+                    check(!consumed && loads < 2 && field("period") == 2 &&
+                          field("scene") == (loads ? 0 : destination) && destination,
+                          "Wrong scene on the music prefetch");
+                    scene = field("scene");
+                    const int bank = field("bank");
+                    check(bank >= 9 && bank <= 13, "Outing used a bank outside the noon group");
+                    banks[++loads] = bank;
+                    consumed = true;
+                }
+            }
+            const int preload = boot.PreloadMusic(), bank = boot.RequestedMusic();
+            const bool fade = boot.SceneMusicFade();
+            check((preload >= 0) == consumed && (!consumed || (preload == banks[loads] &&
+                  loads == starts && loads < fades && music.PreparedClip(preload))),
+                  "Music was not prepared on scene transfer");
+            if (fade) {
+                check(fades == starts && starts <= 2 && !consumed && bank < 0 && current >= 9 &&
+                      (requested == (starts > 0)) && music.playing_bank_ == -1, "Extra or missing trip fade");
+                const auto loop = bounds[current - 9];
+                auto first = Frames(now - queued_at, 44100);
+                while (first >= loop.end_frame) first -= loop.end_frame - loop.begin_frame;
+                Music(music, current, first, 105, 0, loop, starts ? 4 : 2);
+                queued_at = now;
+                ++fades;
+                ++generation;
+                current = -1;
+            } else if (bank >= 0) {
+                check(!requested && !consumed && current == -1 && starts == loads && starts < 3 &&
+                      fades == starts + 1 && bank == banks[starts] && music.playing_bank_ == bank &&
+                      music.Playing() && boot.PendingMusic() == -1, "Wrong bank after room transfer");
+                Music(music, bank, 0, starts ? 105 : 0, 105, bounds[bank - 9], 4, starts == 0);
+                queued_at = now;
+                current = bank;
+                ++starts;
+                ++generation;
+            } else check(!requested, "Leaving a scene failed to fade music");
+            Cursor(music.player_, generation, now - queued_at);
+            if (!music.Playing()) {
+                check(current < 0 && starts && starts <= 2 && fades == starts + 1, "Silent interval outside the scene transition");
+                ++silent_ticks[starts-1];
+            }
+        };
+        const auto press = [&](unsigned pad) {
+            frame();
+            frame(pad);
+            for (unsigned i = 0; i < 16; ++i) frame();
+        };
+        const auto choose = [&] {
+            for (unsigned i = 0; i < 30; ++i) frame();
+            check(boot.RoomTeaching().menu_open && !boot.RoomTeaching().menu_cursor, "Trip menu not ready");
+            press(0x40);
+            press(circle);
+        };
+        const auto activity = [&](unsigned serial, unsigned expected) {
+            for (unsigned i = 0; i < 6400; ++i) {
+                frame();
+                const auto& next = boot.RoomActivity();
+                if (starts == expected && next.serial > serial && next.started_command &&
+                    next.inputs.scene == scene && next.remaining_ticks > 8) return *next.started_command;
+            }
+            throw std::runtime_error("No activity after the music resumed");
+        };
+        const auto before = boot.RoomActivity().serial;
+        choose();
+        for (unsigned i = 0; i < 6400 && !boot.RoomConversation().option_count; ++i) frame();
+        check(boot.RoomConversation().option_count > 1, "No available destination after music change");
+        press(circle);
+        const auto away = activity(before, 2);
+        check(scene && scene == destination, "Activity not on selected outing");
+        const auto prior = boot.RoomActivity().serial;
+        for (unsigned i = 0; i < 80 && !boot.RoomTeaching().menu_open; ++i) press(0x20);
+        choose();
+        const auto home = activity(prior, 3);
+        check(!scene && loads == 2 && fades == 3 && starts == 3 && current == banks[2] &&
+              music.Playing() && silent_ticks[0] && silent_ticks[1] && !Player::DeviceCount(), "Incomplete trip music return");
+        std::cout << "Music outing destination " << destination << " rotation " << banks[0]
+                  << " away " << banks[1] << " home " << banks[2] << " activities " << away << ' ' << home
+                  << " fades " << fades << " loads " << loads << " starts " << starts
+                  << " quiet " << silent_ticks[0] << ' ' << silent_ticks[1] << " devices 0\n";
     }
 
     // Stress the queues at the handoff. These requests cover the catalogue
