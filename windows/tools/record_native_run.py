@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
+    FIRST_MOVES, first_move_ticks, pack_moves,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
     TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, CALENDAR_SELECTORS, calendar_words, selector_counters, trait_expiry,
@@ -1708,6 +1709,22 @@ def solar_measurements(output):
     require(observed == expected, "Incomplete or inconsistent destination lighting checks")
     return {"month_changes": 12, "clock_minutes": 10080, "scenes": 19, "resources": len(resources),
             "periods": 6, "solar_rows": 7, "frames": 1596, "frames_without_light_track": fixed}
+
+
+def read_first_moves(name, output):
+    if name not in FIRST_MOVES:
+        return {}
+    rows = [line for line in output.splitlines() if line.startswith("First move ")]
+    order = FIRST_MOVES[name][2]
+    require(len(rows) == len(order), f"Missing or duplicate first-move rows in {name}")
+    counts = {}
+    for (screen, case), line in zip(order, rows, strict=True):
+        match = re.fullmatch(rf"First move {screen} {case} ([1-9a]{{37}})", line)
+        require(match, f"Malformed first-move record for {screen} {case}")
+        ticks = tuple(int(digit, 16) for digit in match[1])
+        require(ticks == first_move_ticks(screen, case), f"Button repeat changed for {screen} {case}")
+        counts.update(pack_moves(screen, case, ticks))
+    return counts
 
 
 def read_controller_input(output):
@@ -5326,7 +5343,8 @@ def read_logs(xml_bytes, verbose_bytes, commands, coverage=None):
             "state": "passed" if state == "run" else "failed",
             "duration_ms": elapsed_ms(case.get("time")),
             "output_sha256": hashlib.sha256(output.encode()).hexdigest(),
-            "observations": measurements(name, checked_trace(name, output, commands[name])) if state == "run" else {},
+            "observations": (measurements(name, checked_trace(name, output, commands[name])) |
+                             read_first_moves(name, output)) if state == "run" else {},
         }
     require(sum(c["state"] == "failed" for c in results.values()) == int(suite.get("failures"))
             and not any(int(suite.get(k, "0")) for k in ("skipped", "errors", "disabled")),

@@ -3443,3 +3443,7 @@ The static map shows a 64 by 64 grid for the game buttons and two 16 by 16 grids
 ## The first visible response to a held arrow
 
 The input regressions report the first cursor, tab, slider or page change after each of 37 incoming hold lengths. The 16 menu layouts, four bag modes, two option controls, five diary owners, two archive modes and three notebook handoffs each produce their own row. After an edit, the notebook measures the wait from the actual return to the list. The replacement test now allocates its large decoded profiles on the heap. This keeps the default Windows stack size even when it also records the Options timings.
+
+## Button timing in the Release journal
+
+The journal pairs 32 screen setups with 37 incoming hold lengths. It checks which update first moves a cursor, tab, filter, slider or page. The menu opening consumes ten samples, while the reading editor returns directly to the list. Each packed counter fits in 52 bits. The archive test also exercises both Options controls after loading a copy. The report verifies those rows and counts each control once.

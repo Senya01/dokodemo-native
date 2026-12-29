@@ -1398,6 +1398,65 @@ def controller_input(tests, *, current=True):
     return counts
 
 
+# Ordered reports of the first cursor change after a screen handoff.
+# The archive regression also runs the replacement test on the copied slot.
+FIRST_MOVES = {
+    "game-room-menu-matrix": ("post-profile-tests.exe", [], [("menu", i) for i in range(16)]),
+    "game-inventory-actions": ("room-inventory-routes-tests.exe", ["test_room_text.py"],
+                               [("bag", i) for i in range(4)]),
+    "game-readoption": ("room-readoption-tests.exe", ["test_room_readoption.py"],
+                        [("options", 0), ("options", 1)]),
+    "game-diary-pages": ("post-profile-tests.exe", [], [("diary", i) for i in range(5)]),
+    "game-room-memories": ("room-readoption-tests.exe", ["test_room_memories.py"],
+                           [("archive", 1), ("archive", 0), ("options", 0), ("options", 1)]),
+    "game-room-talk-state": ("room-talk-state-tests.exe", ["test_room_text.py"],
+                             [("memo", i) for i in range(3)]),
+}
+
+
+def first_move_ticks(screen, case):
+    # The first repeat is due on sample 11 and then every other sample.
+    # A reading edit hands back control immediately. All other cases
+    # consume ten more direction samples while opening their screen.
+    opening = 0 if screen == "memo" and case in (1, 2) else 10
+    return tuple(11 - age if age < 11 else 1 + age % 2 for age in range(opening+1, opening+38))
+
+
+def pack_moves(screen, case, ticks):
+    # At most thirteen nibbles per value, exact even in JavaScript.
+    require(len(ticks) == 37 and all(type(n) is int and 1 <= n <= 10 for n in ticks),
+            "Invalid first-move timings")
+    return {f"first_move_{screen}_{case}_{i//13}": int("".join(f"{n:x}" for n in ticks[i:i+13]), 16)
+            for i in range(0, 37, 13)}
+
+
+def first_moves(tests, *, current=True):
+    measured = {name: {k: v for k, v in test.get("observations", {}).items() if k.startswith("first_move_")}
+                for name, test in tests.items() if test.get("state") == "passed"}
+    if not current and not any(measured.values()):
+        return []
+    require(all(not row or name in FIRST_MOVES for name, row in measured.items()),
+            "Unexpected first-move test")
+    rows = []
+    for name, (program, scripts, cases) in FIRST_MOVES.items():
+        if name not in measured:
+            continue
+        test = tests[name]
+        require(test.get("programs") == [program] and test.get("scripts") == scripts,
+                f"Wrong runner for {name} input timing")
+        expected = {}
+        for screen, slot in cases:
+            ticks = first_move_ticks(screen, slot)
+            expected.update(pack_moves(screen, slot, ticks))
+            if screen == "options" and name == "game-room-memories":
+                continue  # Verify the repeated test without counting it twice.
+            rows.append(dict(test=name, screen=screen, slot=slot, ticks=ticks))
+        counts = measured[name]
+        require(counts == expected and all(type(n) is int for n in counts.values()),
+                f"Missing or incorrect first-move samples in {name}")
+    return rows if FIRST_MOVES.keys() <= measured.keys() else []
+
+
 def menu_dispatch(tests, *, current=True):
     """Admit only selections with both a result and a verified input recipient."""
     test = tests.get("game-room-menu-matrix")
@@ -1406,6 +1465,7 @@ def menu_dispatch(tests, *, current=True):
     found = test.get("observations", {})
     if not current and not any(k.startswith(("pick_", "repeats_")) for k in found):
         return []
+    found = {k: v for k, v in found.items() if not k.startswith("first_move_")}
     require(found == menu_counts() and all(type(n) is int for n in found.values()),
             "Room menu entries, recipients or repeat timings changed")
     return list(menu_slots())
@@ -1977,6 +2037,7 @@ def validate_record(run):
     calendar_inputs(run["tests"], current=False)
     calendar_selections(run["tests"], current=False)
     new_year_contacts(run["tests"])
+    first_moves(run["tests"], current=False)
     controller_input(run["tests"], current=False)
     menu_dispatch(run["tests"], current=False)
     activity_tables(run["tests"], current=False)
@@ -2026,6 +2087,7 @@ def verification(root, features, plan, run=None, local=None):
         calendar_inputs(results)
         calendar_selections(results)
         new_year_contacts(results)
+        first_moves(results)
         controller_input(results)
         menu_dispatch(results)
         activity_tables(results)

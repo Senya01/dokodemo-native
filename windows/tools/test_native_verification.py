@@ -1334,6 +1334,47 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 controller_input(report(bad))
 
+    def test_arrow_handoffs_keep_all_37_durations_and_screen_owners(self):
+        from native_verification import FIRST_MOVES, first_moves
+        from record_native_run import read_first_moves
+
+        normal = "21" * 18 + "2"
+        editor = "a987654321" + "21" * 13 + "2"
+        reports = {}
+        for name, (program, scripts, cases) in FIRST_MOVES.items():
+            lines = []
+            for group, i in cases:
+                checks = editor if group == "memo" and i else normal
+                lines.append(f"First move {group} {i} {checks}")
+            trace = "\n".join(lines)
+            counters = read_first_moves(name, trace)
+            reports[name] = dict(programs=[program], scripts=scripts, state="passed", observations=counters)
+            for bad in (lines[0], trace + "\n" + lines[-1], trace[::-1], trace[:-1],
+                        trace.replace(lines[0], lines[1]), trace.replace("21", "11", 1),
+                        "\n".join(lines[::-1]), trace + "0", trace.replace("21", "01", 1)):
+                with self.assertRaises(ValueError):
+                    read_first_moves(name, bad)
+        rows = first_moves(reports)
+        self.assertEqual(len(rows), 32)
+        self.assertEqual(sum(len(row["ticks"]) for row in rows), 1184)
+        self.assertEqual(sum(row["screen"] == "options" for row in rows), 2)
+        self.assertEqual(rows[-1]["ticks"][:12], (10,9,8,7,6,5,4,3,2,1,2,1))
+        self.assertTrue(all(0 <= n < 2**52 for t in reports.values() for n in t["observations"].values()))
+        self.assertFalse(first_moves({k: dict(t, observations={}) for k, t in reports.items()}, current=False))
+        for name, state in reports.items():
+            changed = dict(reports)
+            changed[name] = dict(state, state="failed")
+            self.assertFalse(first_moves(changed))
+            for bad in (dict(programs=["example.exe"]), dict(scripts=["wrong.py"]), dict(observations={})):
+                changed[name] = dict(state, **bad)
+                with self.assertRaises(ValueError):
+                    first_moves(changed, current=False)
+            values = state["observations"]
+            for key, n in values.items():
+                changed[name] = dict(state, observations={**values, key: n+1})
+                with self.assertRaises(ValueError):
+                    first_moves(changed)
+
     def test_room_menu_dispatch_requires_each_available_command(self):
         tag = "game-room-menu-matrix"
         top = "Room menu contexts 16 selections 172 results 16"
