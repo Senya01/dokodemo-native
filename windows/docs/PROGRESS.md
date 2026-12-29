@@ -3705,3 +3705,7 @@ Toro's December selector reaches row 53. Before either lesson the component take
 ## The song before the last day
 
 A controlled calendar on day 13 of 14 selects row 88 after the scheduled visit flag. The component separates a missing song from a negative preference. Both positive preferences allow the song, and a third household supplies two learned actions as well. Six replies name the song and both actions. All eight routes return with the expected progress flag. The event check uses a supplied stay history. It does not replay thirteen days in real time.
+
+## The calendar word checks
+
+Both selected conversations use fresh tests for each answer. The recorder checks all 13 returns, including three requests for a word. The verifier checks 34 integer fields and their runner before showing the results. Older runs without these details keep their original coverage.

@@ -1383,6 +1383,33 @@ CALENDAR_INPUTS = {
 }
 
 
+def toro_calendar_words(tests, *, current=True):
+    """Require the words from both replies before reporting either calendar event."""
+    test = tests.get("game-toro-catalog", {})
+    if test.get("state") != "passed":
+        return {}
+    fields = {k: v for k, v in test.get("observations", {}).items() if k.startswith(("layers_", "song_"))}
+    if not fields and not current:
+        return {}
+    require(test["programs"] == ["room-talk-state-tests.exe"] and test["scripts"] == ["test_room_text.py"],
+            "Unexpected calendar word tests")
+    expected = {}
+    for case in range(3):
+        for answer in ((1,) if case == 0 else (1, 2)):
+            key = f"layers_{case}_{answer}"
+            expected[key + "_body"] = (0, 60, 164)[case]
+            expected[key + "_garment"] = 163 if case else 0
+    for case in range(5):
+        for answer in ((1,) if case < 2 else (1, 2)):
+            key = f"song_{case}_{answer}"
+            expected[key + "_first"] = (0, 0, 77, 77, 164)[case]
+            expected[key + "_second"] = (0, 0, 107, 107, 165)[case]
+            expected[key + "_song"] = 163 if case >= 2 else 0
+    require(fields == expected and all(type(value) is int for value in fields.values()),
+            "Incorrect or incomplete calendar words")
+    return fields
+
+
 def calendar_inputs(tests, *, current=True):
     """Match the household choices, including the path counts on a refusal."""
     from native_code_inventory import ACTORS
@@ -2395,6 +2422,7 @@ def validate_record(run):
     calendar_decisions(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False, initial=True)
     calendar_inputs(run["tests"], current=False)
+    toro_calendar_words(run["tests"], current=False)
     calendar_selections(run["tests"], current=False)
     new_year_contacts(run["tests"])
     first_moves(run["tests"], current=False)
@@ -2452,6 +2480,7 @@ def verification(root, features, plan, run=None, local=None):
         calendar_decisions(results)
         calendar_decisions(results, initial=True)
         calendar_inputs(results)
+        toro_calendar_words(results)
         calendar_selections(results)
         new_year_contacts(results)
         first_moves(results)

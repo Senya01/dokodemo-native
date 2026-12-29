@@ -3081,6 +3081,45 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 resident_calendar(2, iter(line.replace(before, after) for line in record))
 
+    def test_toro_calendar_words_require_both_ratings_and_the_second_lesson(self):
+        from native_verification import toro_calendar_words
+        from record_native_run import read_december_layers, read_departure_song
+
+        layers = [f"December layers {case} table 53 options {2 if case else 3} reply {reply} "
+                  f"body {body} clothes {163 if case else 0} returns 1"
+                  for case, body in enumerate((0, 60, 164)) for reply in ((1, 2) if case else (1,))]
+        songs = [f"Departure song {case} table 88 options {2 if case > 1 else 3} reply {reply} "
+                 f"actions {actions} song {163 if case > 1 else 0} returns 1"
+                 for case, actions in enumerate(("0 0", "0 0", "77 107", "77 107", "164 165"))
+                 for reply in ((1, 2) if case > 1 else (1,))]
+        record = dict(programs=["room-talk-state-tests.exe"], scripts=["test_room_text.py"],
+                      state="passed", observations={})
+        tests = {"game-toro-catalog": record}
+        self.assertEqual(toro_calendar_words(tests, current=False), {})
+        with self.assertRaises(ValueError):
+            toro_calendar_words(tests)
+        data = record["observations"]
+        for reader, rows in ((read_december_layers, layers), (read_departure_song, songs)):
+            data.update(reader(iter(rows)))
+            for n, line in enumerate(rows):
+                for bad in ([], [rows[n - 1]], [line.replace("returns 1", "returns 0")],
+                            [line.replace("table ", "table 0")]):
+                    with self.assertRaises(ValueError):
+                        reader(iter(rows[:n] + bad + rows[n+1:]))
+        self.assertEqual(len(toro_calendar_words(tests)), 34)
+        for key in list(data):
+            value = data.pop(key)
+            with self.assertRaises(ValueError):
+                toro_calendar_words(tests, current=False)
+            for bad in (float(value), value+1, bool(value)):
+                data[key] = bad
+                with self.assertRaises(ValueError):
+                    toro_calendar_words(tests)
+            data[key] = value
+        record["scripts"] = []
+        with self.assertRaises(ValueError):
+            toro_calendar_words(tests, current=False)
+
     def test_calendar_household_requires_a_live_card_interview_in_the_right_order(self):
         from native_verification import calendar_inputs
         from record_native_run import read_calendar_inputs
