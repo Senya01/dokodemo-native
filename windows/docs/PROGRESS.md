@@ -3805,3 +3805,7 @@ The independent text check follows the menu and six calls in each installed scri
 ## Measure addressed questions separately for both contacts
 
 The Release log now records 28 outcomes per recipient. Twenty bits identify pairs of ordinary and comparison endings, six cover the two forms at three cancellation points each and two cover comparison recovery. The reader checks order, saved wording, the number of replies and editors, both recipients and the registered executable and script. A separate local check rejected all 1,560 changed or missing event sequences and all 310 invalid masks or types. These local editor tests do not establish remote delivery.
+
+## Inspect addressed questions in the code map
+
+The local guest section separates contact 601 from 602 for each companion. Each grid has five rows of ending pairs, six cancellation tiles and two recovery tiles. Select any tile to inspect the controls, the stored result, its mask position and direct links to the executable test and source. Missing contact records leave the panel hidden. The offscreen check opened all 280 tiles and checked navigation and layout at 20 widths.

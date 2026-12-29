@@ -618,6 +618,11 @@ dialog #close {display:block}
 .case-groups .questions-field {grid-template-columns:repeat(auto-fill,minmax(28px,1fr));grid-auto-rows:28px}
 .case-groups .questions-field span {display:grid;place-items:center;color:var(--bg);font:700 12px/1 var(--mono)}
 .case-groups .questions-field span:hover {outline:1px solid white;z-index:1}
+#addressed-rows {grid-template-columns:repeat(5,minmax(0,1fr))}
+#addressed-rows .questions-field {grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:1220px) {
+  #addressed-rows {grid-template-columns:repeat(auto-fit,minmax(min(100%,184px),1fr))}
+}
 .case-panel [data-case=gap] {--shade:#a0a9b6}
 #selector-traces-rows,#selector-answers-rows {grid-template-columns:repeat(auto-fit,minmax(min(100%,184px),1fr))}
 #selector-traces-rows .questions-field {grid-template-columns:repeat(9,minmax(0,1fr))}
@@ -1015,6 +1020,21 @@ dialog #close {display:block}
     <div id="recap-info">
       <div role="status"><strong id="recap-title"></strong><p id="recap-result"></p><p id="recap-note"></p></div>
       <div class="question-actions"><a id="recap-test">Test details</a><a id="recap-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+  <div id="addressed" class="case-panel" hidden>
+    <div class="header-line"><h3>Questions for a saved contact</h3><span class="muted" id="addressed-total"></span></div>
+    <p class="description" id="addressed-help">Choose a tile to inspect one local editor test. The first five rows pair four question presets and typed text with three comparison presets and a typed ending (T). The last two rows check cancellation, Back (B) and timeout (T). These tests stop before delivery to another player.</p>
+    <div class="legend">
+      <span data-case="main"><i class="swatch" aria-hidden="true"></i>Two presets</span>
+      <span data-case="other"><i class="swatch" aria-hidden="true"></i>Typed ending</span>
+      <span data-case="prompt"><i class="swatch" aria-hidden="true"></i>Discard draft</span>
+      <span data-case="pair"><i class="swatch" aria-hidden="true"></i>Recover menu</span>
+    </div>
+    <div id="addressed-rows" class="case-groups"></div>
+    <div class="case-info">
+      <div role="status"><strong id="addressed-title"></strong><p id="addressed-detail"></p><p id="addressed-note"></p></div>
+      <div class="question-actions"><a id="addressed-test">Test details</a><a id="addressed-code" target="_blank" rel="noreferrer">Test source</a></div>
     </div>
   </div>
 </section>
@@ -3780,6 +3800,48 @@ dialog #close {display:block}
     casePanel("selector-answers",[...direct.values()],total+" / 210 checked",test,"room_talk_state_tests.cpp");
   }
   selectorAnswers();
+
+  function addressedQuestions() {
+    const test="game-room-talk-state",row=run?.tests?.[test],obs=row?.observations;
+    if(!fresh || $("#visits-link").hidden || row?.state!=="passed" || !obs ||
+       row.programs?.join()!=="room-talk-state-tests.exe" || row.scripts?.join()!=="test_room_text.py") return;
+    if(Object.keys(obs).filter(k=>k.startsWith("directed_questions_")).length!==10) return;
+    const people=["Toro","Robo","Usagi","Inu","Kaeru"],groups=[];
+    const forms=["Question","Comparison"],cancel=["Empty draft","Leave ending picker","Back from preview"];
+    const ending=(n,count)=>n===count?"typed ending":"preset "+(n+1);
+    for(const [actor,name] of people.entries()) for(const card of [601,602]) {
+      const field="directed_questions_"+actor+"_"+card,mask=obs[field];
+      if(mask!==2**28-1) return;
+      const paths=[],label=name+" · "+card;
+      const add=(mark,kind,title,detail,note)=>{
+        const bit=paths.length;
+        if(mask & (1<<bit)) paths.push({mark,kind,title,detail,note:note+" · "+field+" · Bit "+bit});
+      };
+      for(let primary=0;primary<5;primary++) for(let pair=0;pair<4;pair++) {
+        const typed=Number(primary===4)+Number(pair===3);
+        add(pair===3?"T":String(pair+1),typed?"other":"main",
+          "Question "+ending(primary,4)+" · Comparison "+ending(pair,3),
+          "Both questions kept their wording and recipient after restoring the local tables.",
+          "Two card selections · "+(3+typed)+" text entries · 21 answers");
+      }
+      for(const [i,form] of forms.entries()) for(const reason of cancel) {
+        add("×","prompt",form+" · "+reason,
+          i?"The comparison draft was discarded. The first question stayed in the notebook.":
+            "The draft was discarded and its slot became available again.",
+          "Cancelled before committing this draft");
+      }
+      for(const [mark,title] of [["B","Back"],["T","Timeout"]]) {
+        add(mark,"pair","Comparison recovery · "+title,
+          "The introduction menu reopened. The lobby cleared the third draft and both saved questions survived.",
+          "Two stored rows compared after cleanup");
+      }
+      if(paths.length!==28) return;
+      groups.push({label,note:"Contact "+(card-600),paths});
+    }
+    const n=groups.reduce((sum,g)=>sum+g.paths.length,0);
+    casePanel("addressed",groups,n+" / 280 checked",test,"room_directed_question_test.inc");
+  }
+  addressedQuestions();
 
   function visitPairs(tables,visits,actions,describe,choose,columns=5) {
     let active;
