@@ -58,6 +58,8 @@ struct IntroductionRoute {
     int deadline;
     unsigned visit, notebook;
     constexpr unsigned FollowUp() const { return entry-0x15e; }
+    constexpr unsigned PlayerAwardReturn() const { return entry-0x20; }
+    constexpr int RecentVisitor() const { return mode+14; }
     constexpr unsigned Choose() const { return notebook+0x16; }
     constexpr int Selection() const { return questions+0x7e5; }
     constexpr int Lessons() const { return friend_count+1; }

@@ -123,7 +123,7 @@ public:
     unsigned SelectHomeInvitation(unsigned mode,unsigned period,recovered::RngNativeOwner& rng);
     bool BeginHomeInvitation();
     bool BeginOutingGift(RoomInventory& inventory);
-    bool card_award_returning() const { return card_interview_row_ && outing_inventory_ && excursion_; }
+    bool card_award_returning() const { return NotebookRecipient() && outing_inventory_ && excursion_; }
     void BindOutingGiftReturn(std::function<void(bool)> callback) { outing_gift_return_=std::move(callback); }
     void BindHomeInvitationReturn(std::function<void()> callback) { home_invitation_return_=std::move(callback); }
     struct ScriptHostValue {
@@ -165,7 +165,7 @@ public:
     bool outing_inventory_restore_requested() const { return phase_==Phase::outing_inventory; }
     bool FinishOutingInventoryRestore();
     bool BeginTeaching();
-    bool BeginFriendsIntroduction();
+    bool BeginFriendsIntroduction(RoomInventory* inventory=nullptr);
     bool waiting_for_introduction() const { return introduction_phase_==IntroductionPhase::waiting; }
     bool TakeIntroductionReturn();
     bool resuming_introduction() const { return introduction_phase_==IntroductionPhase::approach; }
@@ -367,6 +367,14 @@ private:
     }
     bool CallIntroduction(unsigned target, const std::vector<Value>& args);
     bool AdvanceIntroduction();
+    // A guest can make a new card locally. The player can collect the
+    // notebook reward by coming back before that invitation expires.
+    RoomInventory* visitor_inventory_=nullptr;
+    std::optional<unsigned> visitor_award_row_;
+    std::optional<unsigned> NotebookRecipient() const {
+        return card_interview_row_ ? card_interview_row_ : visitor_award_row_;
+    }
+    void FinishNotebookAward();
     int ClearQuestionDrafts();
     RoomInventory* exchange_inventory_=nullptr;
     unsigned meeting_event_depth_=0;

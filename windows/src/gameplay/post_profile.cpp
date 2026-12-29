@@ -2787,7 +2787,7 @@ void PostProfile::Data::UpdateNamedConversation(unsigned minute, unsigned period
             const auto& route=introductions[profile->actor];
             const auto entry=talk.resuming_introduction()?route.visit:route.entry;
             conversation.Play(entry);
-            if(!talk.BeginFriendsIntroduction()) stop(entry);
+            if(!talk.BeginFriendsIntroduction(&inventory)) stop(entry);
             return;
         }
         if (argument>=7 && argument<=9) {
@@ -2842,7 +2842,7 @@ void PostProfile::Data::UpdateConversation(unsigned minute, unsigned period, rec
             // 8DF29 keeps the existing friends action until the final 8D932.
             const auto entry=introductions[0].visit;
             conversation.Play(entry);
-            if(!talk.BeginFriendsIntroduction()) conversation.Boundary(entry);
+            if(!talk.BeginFriendsIntroduction(&inventory)) conversation.Boundary(entry);
         } else if (argument == 2 || (argument >= 7 && argument <= 9)) {
             const auto action = topics.SelectFriendsAction(argument);
             conversation.Play(*action.topic_pc);

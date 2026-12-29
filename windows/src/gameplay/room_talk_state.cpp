@@ -1152,6 +1152,8 @@ void RoomTalkState::ReleaseOrdinaryFrontier() {
 
 void RoomTalkState::DropOrdinaryFrames() {
     guest_follow_up_=false;
+    visitor_inventory_=nullptr;
+    visitor_award_row_.reset();
     if(place_visit_) {
         place_visit_=excursion_=false;
         named_outing_stage_=NamedOutingStage::inactive;
@@ -1905,17 +1907,19 @@ void RoomTalkState::EndCardInterview() {
             locals_[5].text==vocabulary_.DisplayName(row),
             "Unbalanced card interview");
 
-    // The notebook gift and any associated inventory wakeup finish under
-    // the same meeting frame. Return to the protected contact cleanup.
+    FinishNotebookAward();
+    auto parent=std::move(callers_.back()); callers_.pop_back();
+    pc_=parent.resume; locals_=std::move(parent.locals); indirect_topic_=parent.indirect_topic;
+    card_interview_return_=std::exchange(card_interview_row_,std::nullopt);
+}
+
+void RoomTalkState::FinishNotebookAward() {
     if(card_award_returning()) {
         Require(!outing_current_scene_ && !outing_scene_request_ &&
                 named_outing_stage_==NamedOutingStage::inactive,"Incomplete notebook gift return");
         excursion_=outing_returning_=outing_room_request_=false;
     }
     outing_inventory_=nullptr;
-    auto parent=std::move(callers_.back()); callers_.pop_back();
-    pc_=parent.resume; locals_=std::move(parent.locals); indirect_topic_=parent.indirect_topic;
-    card_interview_return_=std::exchange(card_interview_row_,std::nullopt);
 }
 
 std::optional<unsigned> RoomTalkState::TakeCardInterviewReturn() {
@@ -2560,8 +2564,8 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
     }
     if(outing_inventory_ && target==gift_scripts[actor_number_].transfer &&
        (pc_==outing_gift_entries.at(actor_number_)+0x31 ||
-        (card_interview_row_ && pc_==notebook_gifts[actor_number_]+0x181))) {
-        if(card_interview_row_) {
+        (NotebookRecipient() && pc_==notebook_gifts[actor_number_]+0x181))) {
+        if(NotebookRecipient()) {
             Require(!excursion_ && outing_current_scene_ && outing_snapshot_,
                     "Notebook gift requires an active destination");
             excursion_=true;
@@ -2882,6 +2886,17 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         learned_reading_=vocabulary_.FieldText(reserved_word_,2);
         reserved_word_=-1; return;
     }
+    if(friends_introduction_ && target==notebook_gifts[actor_number_]) {
+        const auto& guest=friends_cells_.at(intro.RecentVisitor());
+        Require(pc_==intro.PlayerAwardReturn() && introduction_phase_==IntroductionPhase::identity &&
+                visitor_inventory_ && !outing_inventory_ && !NotebookRecipient() && argc==1 &&
+                guest.kind==Kind::integer && guest.data>600 && guest.data<700 &&
+                args[0].kind==Kind::integer && args[0].data==guest.data &&
+                locals_.size()==6 && locals_[1].kind==Kind::integer && locals_[1].data==guest.data,
+                "Invalid local visitor award request");
+        visitor_award_row_=unsigned(guest.data);
+        outing_inventory_=visitor_inventory_;
+    }
     if(card_interview_row_ && target==notebook_gifts[actor_number_]) {
         Require(exchange_inventory_ && !outing_inventory_ && argc==1 &&
                 args[0].kind==Kind::integer && args[0].data==int(*card_interview_row_) &&
@@ -2889,7 +2904,7 @@ void RoomTalkState::Call(unsigned target,std::vector<Value> args,bool indirect,b
         outing_inventory_=exchange_inventory_;
     }
     if(target==contact.accept_again && !friends_introduction_ &&
-       !(card_interview_row_ && pc_==notebook_gifts[actor_number_]+0x11d)) {
+       !(NotebookRecipient() && pc_==notebook_gifts[actor_number_]+0x11d)) {
         Require(argc==3 && args[1].data==0 && args[2].data==32,"Wrong existing word update");
         const int row=args[0].data;
         vocabulary_.WriteNumber(row,0,vocabulary_.FieldInt(row,0)|32); return;
@@ -4071,7 +4086,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 }
                 stack_.push_back({Kind::array,0,{},0,std::move(row)});
             }
-            else if(card_interview_row_ && site==choose_gift+0x21 && array.kind==Kind::global_ref &&
+            else if(NotebookRecipient() && site==choose_gift+0x21 && array.kind==Kind::global_ref &&
                     array.data==delivery.records && index.kind==Kind::integer &&
                     index.data==int(global_arrays_.at(array.data).size())) {
                 // The next row has a NIL primary condition. Only read the
@@ -4242,7 +4257,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         case 0x14: {
             auto array=Pop(),slot=Pop();
-            if(card_interview_row_ && site==choose_gift+0x3b) {
+            if(NotebookRecipient() && site==choose_gift+0x3b) {
                 Require(array.kind==Kind::constant_ref && vocabulary_.PredicateGroupCount(array.data) &&
                         slot.kind==Kind::frame_ref && slot.data==172,"Invalid gift group iteration");
                 array.depth=0;
@@ -4255,7 +4270,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
         }
         case 0x15: {
             const auto loop=Read(3);
-            if(card_interview_row_ && site==choose_gift+0x5d) {
+            if(NotebookRecipient() && site==choose_gift+0x5d) {
                 auto& group=locals_.at(172);
                 Require(loop==choose_gift+0x3c && group.kind==Kind::constant_ref,"Invalid gift group loop");
                 if(++group.depth<vocabulary_.PredicateGroupCount(group.data)) pc_=loop;
@@ -4933,7 +4948,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 }
                 value.word_operands=std::move(kept);
                 result_=std::move(value);
-            } else if(id==0x51 && argc==3 && (excursion_ || (card_interview_row_ &&
+            } else if(id==0x51 && argc==3 && (excursion_ || (NotebookRecipient() &&
                       (site==delivery.vacancy+0x1d0 || site==delivery.vacancy+0x1ec)))) {
                 const auto substitution=ScriptText(Pop());
                 const auto token=ScriptText(Pop());
@@ -5017,7 +5032,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 }
                 result_={Kind::integer,int(count)};
             } else if(id==0x60 && argc==3 && outing_inventory_ &&
-                      (site==delivery.vacancy+0x13 || (card_interview_row_ && site==delivery.vacancy+0x3e))) {
+                      (site==delivery.vacancy+0x13 || (NotebookRecipient() && site==delivery.vacancy+0x3e))) {
                 const bool occupied=site==delivery.vacancy+0x3e;
                 const auto filter=Pop(),dest=Pop(),source=Pop(),matches=Dereference(dest);
                 Require(source.kind==Kind::global_ref && source.data==delivery.global(0x4fad) &&
@@ -5111,8 +5126,8 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             } else if(id==0x63 && argc==2) {
                 const auto filter=Pop(),row=Pop();
                 Require(filter.kind==Kind::constant_ref && row.kind==Kind::word_row,"Invalid word predicate");
-                if(card_interview_row_ && site==choose_gift+0x46) {
-                    Require(row.data==int(*card_interview_row_),"Invalid gift recipient");
+                if(NotebookRecipient() && site==choose_gift+0x46) {
+                    Require(row.data==int(*NotebookRecipient()),"Invalid gift recipient");
                     result_={Kind::truth,vocabulary_.MatchesPredicate(row.data,filter.data,unsigned(filter.depth))};
                 } else if(robo_greeting_ || alternate_greeting_)
                     result_={Kind::truth,vocabulary_.MatchesPredicate(row.data,filter.data)};
@@ -5152,7 +5167,7 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
             } else if(id==0x22 && argc==2) {
                 Require(Pop().kind==Kind::nil,"Missing default KSC actor");
                 const auto command=static_cast<unsigned>(Pop().data);
-                if(scheduled_room_event_ || (outing_inventory_ && !card_interview_row_))
+                if(scheduled_room_event_ || (outing_inventory_ && !NotebookRecipient()))
                     scheduled_actor_commands_[scheduled_secondary_]=command;
                 else actor_command_=command;
             } else if(id==0x23 && argc==0) {

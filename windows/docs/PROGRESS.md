@@ -3673,3 +3673,7 @@ The first four panels group the 64 choices by requested posture. Each pair shows
 ## The player's return during an introduction
 
 When the player takes over while the introduction is still open, the script can report two numbers. The previous projection stopped at the first one in Toro's script. The package now follows both calls for each resident and checks the source of each count, the two questions and the change of pose in the second response. Regenerate the local media. Five dialogue files changed among 634 generated files.
+
+## Returning to the player before the invitation closes
+
+The room now keeps the inventory available when the player takes over from a visitor. Each guest updates the contact count on leaving. The final player contact goes through the normal room handoff. The script can report separate guest and lesson totals, issue a milestone gift and return from the inventory. Across all five residents the component checks 115 cases, including two guests in the same invitation, a returning teacher, player name entry, four thresholds and already claimed gifts. The last threshold is 99 other people. The announcement includes the player in the hundred.

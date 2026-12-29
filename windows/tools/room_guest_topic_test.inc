@@ -1,6 +1,7 @@
 // A fresh local guest has no birthday, telephone or blood type on file.
 // The script builds a five-entry list from that card. Only the public
 // draw interface, editor and buttons supply inputs to the running script.
+enum class Invite { expire, wait, next, lesson };
 enum class GuestLesson { none, cancel_word, cancel_question, first, second, third, fourth, own, rewrite, withdraw };
 
 struct GuestTrial {
@@ -570,7 +571,8 @@ struct GuestInvitation {
 void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageView& font,unsigned actor,
                        GuestQuiz* quiz=nullptr,GuestBloodQuestion* blood=nullptr,GuestDelivery* delivery=nullptr,
                        GuestBirthday* birthday=nullptr,GuestNote* note=nullptr,
-                       GuestInvitation* invitation=nullptr) {
+                       GuestInvitation* invitation=nullptr,Invite invite=Invite::expire) {
+    const bool await_player=invite!=Invite::expire,teach=invite==Invite::lesson;
     const bool repeat=birthday && birthday->visit==GuestBirthday::Visit::repeat;
     const unsigned priorVisits=talk.vocabulary().FieldInt(601,20);
     const bool relationship=talk.vocabulary().QuestionField(0,0)==0x20020014;
@@ -583,7 +585,10 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     std::vector<std::pair<unsigned,unsigned>> menus{
         {3,0},{3,1},{2,1},{(quiz || invitation)?4u:3u,0}
     };
-    if(delivery || repeat) {
+    if(teach) {
+        menus.back().second=1;
+        menus.insert(menus.end(),{{19,12},{4,0},{2,0},{5,0}});
+    } else if(delivery || repeat) {
         menus.back()={repeat?4u:3u,2u};
         menus.insert(menus.end(),{{3,2},{7,6}});
     } else if(blood) menus.insert(menus.end(),{{2,1},{6,blood->answer}});
@@ -602,11 +607,11 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(date)));
     Check(talk.BeginFriendsIntroduction(),"Missing next guest invitation");
     unsigned questions=0,updates=0,last=0,lines=0,resumed=0;
-    bool called=false,selected=false,prompt=false,picked=false;
+    bool called=false,selected=false,prompt=false,picked=false,editor=false;
     for(unsigned tick=0;tick<15000 && !talk.finished();++tick) {
         if(auto bound=talk.random_requested()) {
             unsigned choice=0;
-            if(!delivery && !repeat && questions==4 && !picked) {
+            if(!delivery && !repeat && !teach && questions==4 && !picked) {
                 if(!prompt || *bound!=(invitation?6u:quiz?5u:blood?7u:knownPair?3u:4u))
                     throw std::runtime_error("Guest automatic topic list after "+std::to_string(priorVisits)+
                         " visits has "+std::to_string(*bound)+" entries, last message "+std::to_string(last));
@@ -623,7 +628,14 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
             Check(questions==std::size(menus),"Guest left before the last answer");
             ++updates;
         }
-        if(updates && talk.waiting_for_introduction()) ++resumed;
+        if(updates && talk.waiting_for_introduction()) {
+            if(await_player) {
+                Check(teach==editor && selected && updates==1 && questions==std::size(menus) && talk.vocabulary().FieldInt(601,20)==2,
+                      "Returning visitor failed to leave an invitation for the player");
+                return;
+            }
+            ++resumed;
+        }
         if(talk.visible() && talk.message_revealed() && last!=talk.message_pc()) {
             last=talk.message_pc();
             if(delivery) delivery->Observe(talk,actor,last,questions);
@@ -638,7 +650,13 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
             }
             ++lines;
         }
-        Check(!talk.word_entry_requested(),"Unexpected editor on the return visit");
+        if(talk.word_entry_requested()) {
+            Check(teach && !editor && questions==4,"Unexpected editor on the return visit");
+            const std::string spelling="\x82\xcd\x82\xc8";
+            talk.FinishWordEntry(spelling,spelling);
+            editor=true;
+            continue;
+        }
         if(talk.choosing_visitor()) {
             Check(questions==2 && !selected,"Missing visitor selection");
             talk.FinishVisitorChoice(601);
@@ -1038,18 +1056,24 @@ struct KnownGuestWord { unsigned actor; bool retry; };
 
 gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
                     const GuestTrial& test,GuestTotals& totals,const VacantGuestRow* opening=nullptr,
-                    const KnownGuestWord* known=nullptr) {
+                    const KnownGuestWord* known=nullptr,Invite invite=Invite::expire) {
+    const bool await_player=invite!=Invite::expire,second=invite==Invite::next;
     auto talk=original;
-    talk.SetOutingEnvironment(false,false,2,0);
-    Check(talk.BeginFriendsIntroduction(),"Missing guest invitation");
-    unsigned questions=0,editors=0,updates=0,last=0,lines=0,resumed=0;
+    if(second) {
+        Check(await_player && talk.waiting_for_introduction(),"The invitation has already closed");
+    } else {
+        talk.SetOutingEnvironment(false,false,2,0);
+        Check(talk.BeginFriendsIntroduction(),"Missing guest invitation");
+    }
+    // The invitation is already open for the second guest. Start at the identity menu.
+    unsigned questions=second?1:0,editors=0,updates=0,last=0,lines=0,resumed=0;
     bool called=false,selected=false,picked_trait=false;
     const auto topic=test.topic;
     constexpr unsigned counts[]{6,8,4,4,3};
     std::vector<std::pair<unsigned,unsigned>> menus{
         {3,0},{2,0},{2,test.gender},{2,test.greeting},{counts[topic],test.ask_again?2:test.answer}
     };
-    if(opening) menus.at(1).first=3; // The notebook already has 98 other people.
+    if(opening || (await_player && gameplay::CountIntroductionFriends(talk.vocabulary()))) menus.at(1).first=3;
     unsigned repeated=0;
     if(test.ask_again) menus.emplace_back(2,test.answer);
     const auto lesson=test.lesson;
@@ -1058,7 +1082,7 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
     const bool pending=learned && lesson!=GuestLesson::cancel_question && lesson!=GuestLesson::withdraw;
     const bool typed=lesson==GuestLesson::own;
     const bool revise=lesson==GuestLesson::rewrite;
-    const std::string spelling="\x82\xcd\x82\xc8";
+    const std::string spelling=second?"\x82\xa9\x82\xbd":"\x82\xcd\x82\xc8";
     menus.emplace_back(2,accepting?0:1);
     unsigned prompted=0;
     if(known) menus.emplace_back(2,known->retry?0:1);
@@ -1093,7 +1117,14 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
             Check(questions==menus.size(),"Visitor counted before farewell");
             ++updates;
         }
-        if(updates && talk.waiting_for_introduction()) ++resumed;
+        if(updates && talk.waiting_for_introduction()) {
+            if(await_player) {
+                Check(updates==1 && called && selected && editors==1+unsigned(accepting) && questions==menus.size(),
+                      "Guest did not reach the next visitor prompt");
+                return talk;
+            }
+            ++resumed;
+        }
         if(talk.visible() && talk.message_revealed() && last!=talk.message_pc()) {
             last=talk.message_pc();
             if(known && questions==6 && editors==2) {
@@ -1129,7 +1160,7 @@ gameplay::RoomTalkState CheckGuestPlay(const gameplay::RoomTalkState& original,c
                 Check(repeated==count && !talk.vocabulary().HasField(opening->row(),0),
                       "Duplicate filled the free row");
                 talk.FinishWordEntry("A","A");
-            } else if(!editors && questions==2) talk.FinishWordEntry("A","A");
+            } else if(!editors && questions==2) talk.FinishWordEntry(second?"B":"A",second?"B":"A");
             else if(editors==1 && accepting && questions==6) {
                 if(known) talk.FinishWordEntry(capacity_test::Word(1),capacity_test::Word(1));
                 else if(learned) talk.FinishWordEntry(spelling,spelling);
@@ -1638,9 +1669,201 @@ void CheckKnownGuestWord(const gameplay::RoomTalkState& original,const recovered
     }
 }
 
+// Count the guests and lessons in this invitation separately from the
+// total in the notebook. Only the player can collect a new milestone.
+void CheckVisitorReport(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
+                        unsigned actor,const std::filesystem::path& media) {
+    using Lesson=GuestLesson;
+    enum class Visit { first, repeat, returning_teacher, by_name, pair };
+    struct Case {
+        unsigned friends;
+        Lesson lesson=Lesson::none;
+        Visit visit=Visit::first;
+        unsigned earned{};
+    };
+    constexpr Case cases[]{
+        {1},{1,Lesson::cancel_word},{1,Lesson::first},{9},{10,Lesson::first},
+        {29},{30},{49},{50,Lesson::first},{98},{99},
+        {10,Lesson::none,Visit::first,0x1000},{30,Lesson::none,Visit::first,0x2000},
+        {50,Lesson::none,Visit::first,0x4000},{99,Lesson::none,Visit::first,0x8000},
+        {1,Lesson::none,Visit::repeat},{1,Lesson::first,Visit::repeat},
+        {1,Lesson::none,Visit::returning_teacher},{1,Lesson::none,Visit::by_name},
+        {2,Lesson::none,Visit::pair},{10,Lesson::none,Visit::pair},
+        {2,Lesson::cancel_question,Visit::pair},{10,Lesson::cancel_question,Visit::pair}
+    };
+    struct Sites {
+        unsigned people,also,only,lessons,prompt;
+        unsigned name,total,gift;
+    };
+    constexpr Sites reports[]{
+        {0xbea5,0xbee1,0xbf01,0xbf15,0x10c30,0xccba,0xccff,0xcd2f},
+        {0xc9bf,0xc9f3,0xca17,0xca2b,0x11782,0xd812,0xd853,0xd881},
+        {0xbd99,0xbdd3,0xbdf3,0xbe07,0x10b78,0xcbfd,0xcc42,0xcc70},
+        {0xcb10,0xcb44,0xcb62,0xcb76,0x119f5,0xda7d,0xdac2,0xdaf4},
+        {0xc7e6,0xc81c,0xc83a,0xc84e,0x115e6,0xd673,0xd6b4,0xd6e2}
+    };
+    const auto pc=reports[actor];
+    gameplay::RoomInventory inventory;
+    std::string error;
+    if(!inventory.Load(media.parent_path(),error)) throw std::runtime_error(error);
+    Check(inventory.AwardGift(actor,0,"POKE",2026,11,19)==0,"Missing first item");
+    std::vector<gameplay::KscSaveValue> contacts;
+    for(unsigned n=0;n<std::size(cases);++n) {
+        const auto [count,lesson,visit,earned]=cases[n];
+        const bool pair=visit==Visit::pair,typed=visit==Visit::by_name;
+        const bool teacher=visit==Visit::returning_teacher,repeat=teacher || visit==Visit::repeat;
+        const auto visitors=pair?2u:1u;
+        const auto people=repeat?0u:visitors;
+        const auto words=teacher?1u:repeat?0u:lesson==Lesson::first?1u:lesson==Lesson::cancel_question?2u:0u;
+        const auto tier=count==99?0x8000u:count>=50?0x4000u:count>=30?0x2000u:count>=10?0x1000u:0u;
+        const bool award=tier && !(earned&tier);
+        auto initial=original;
+        auto bag=inventory;
+        for(unsigned j=1;j<=count-visitors;++j) {
+            if(contacts.size()<j) contacts.push_back(VisitingCard(media,(actor+1)%5,"G"+std::to_string(j),0x8001000+j));
+            Check(initial.vocabulary().ReceiveFriendCard(contacts[j-1])==600+j,"Wrong guest setup");
+        }
+        if(earned) initial.vocabulary().WriteNumber(600,29,earned);
+        GuestTotals totals;
+        const GuestTrial choices{0,0,0,0,0,0,lesson};
+        const auto start=repeat?Invite::expire:Invite::wait;
+        auto talk=CheckGuestPlay(initial,font,choices,totals,nullptr,nullptr,start);
+        if(repeat) CheckGuestRevisit(talk,font,actor,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,
+                                     teacher?Invite::lesson:Invite::wait);
+        if(pair) talk=CheckGuestPlay(talk,font,choices,totals,nullptr,nullptr,Invite::next);
+        // 1106B keeps the first unreported new visitor in CT2877 even
+        // when a second guest takes the notebook across a milestone.
+        const auto row=601+count-visitors;
+        const auto& v=talk.vocabulary();
+        Check(talk.waiting_for_introduction() && !talk.counted_contact() &&
+              gameplay::CountIntroductionFriends(v)==count && v.FieldText(row,1)=="A" &&
+              v.FieldInt(row,20)==(repeat?2:1) && v.FieldInt(row,0)==0xd24 &&
+              (!pair || (v.FieldText(row+1,1)=="B" && v.FieldInt(row+1,0)==0xd24)),
+              "Guest identities or counts changed before the player came back");
+        const auto player=std::string(v.FieldText(600,1));
+        const bool pending=lesson==Lesson::first;
+        const bool suffix=pair && award;
+        const std::string alias=suffix?"A\x82\xb3\x82\xf1":"A";
+        unsigned questions=0,last=0;
+        bool called=false,editor=false,summary=false,link=false,learned=false;
+        bool named=false,total=false,item=false,opened=false;
+        const auto observed=[](std::string_view text,unsigned expected) {
+            const auto start=text.find_first_of("0123456789");
+            return start!=text.npos && text.substr(start,text.find_first_not_of("0123456789",start)-start)
+                   ==std::to_string(expected);
+        };
+        std::vector<unsigned> widths{3,2,5,7,2};
+        if(pending) widths.push_back(3);
+        const auto first=unsigned(widths.size());
+        if(people) widths.push_back(2);
+        if(words) widths.push_back(2);
+        if(award) widths.push_back(2);
+        for(unsigned tick=0;tick<8000 && !talk.finished();++tick) {
+            if(auto bound=talk.random_requested()) {
+                Check(*bound>0,"Empty introduction draw");
+                talk.SupplyRandom(0);
+            }
+            Check(!talk.TakeVisitorContact(),"The player was counted as a guest");
+            if(talk.word_entry_requested()) {
+                Check(typed && !editor && questions==1 && !player.empty(),"Wrong player name editor");
+                talk.FinishWordEntry(player,player);
+                editor=true;
+                continue;
+            }
+            if(talk.visible() && talk.message_revealed() && last!=talk.message_pc()) {
+                last=talk.message_pc();
+                const auto& text=talk.text();
+                if(last==pc.people) {
+                    Check(people && !summary && !link && observed(text,people),"Wrong new guest count");
+                    summary=true;
+                }
+                if(last==pc.only || last==pc.also) {
+                    Check(words && !link && summary==bool(people) && (last==pc.also)==summary,
+                          "Wrong transition into the lesson count");
+                    link=true;
+                }
+                if(last==pc.lessons) {
+                    Check(link && !learned && observed(text,words),"Wrong new word count");
+                    learned=true;
+                }
+                if(last==pc.name) {
+                    const auto& op=talk.message_word_operands();
+                    Check(award && !named && op.size()==1 && op[0].row==int(row) && op[0].field==13 &&
+                          v.FieldText(row,13)==alias && text.find(alias)!=text.npos,"Reward named the wrong guest");
+                    named=true;
+                }
+                if(last==pc.total) {
+                    Check(named && !total && observed(text,count==99?100:count) &&
+                          (count!=99 || text.find(player)!=text.npos),"Wrong notebook total");
+                    total=true;
+                }
+                if(last==pc.gift) {
+                    const auto* gift=bag.slot_item(1);
+                    Check(total && !item && gift && text.find(gift->name)!=text.npos,"Reward name changed");
+                    item=true;
+                }
+            }
+            if(auto slot=talk.inventory_requested()) {
+                const auto* gift=bag.slot_item(*slot);
+                Check(item && !opened && *slot==1 && gift && gift->id==49 && v.FieldInt(600,29)==int(tier),
+                      "Unexpected notebook reward");
+                bag.Open(*slot,0); bag.Step(0);
+                Check(bag.list_ready() && bag.selected_item()==gift,"Missing reward in the inventory");
+                bag.Step(0x4000); bag.Step(0);
+                Check(bag.closed(),"Could not leave the inventory");
+                talk.FinishInventory(false);
+                opened=true;
+            }
+            unsigned button=0,choice=0;
+            if(talk.answer_interactive()) {
+                const auto& menu=talk.answer_options();
+                if(questions==0 && !typed) choice=2;
+                if(suffix && questions==3) choice=1;
+                if(pair && words && award && questions>=first) choice=1;
+                Check(questions<widths.size() && menu.size()==widths[questions] && !menu[choice].empty(),
+                      "Wrong player reply menu");
+                if(questions>=first) {
+                    const auto resume=talk_sweep::Observe(talk).resume;
+                    if(questions==first && people) Check(summary && resume==pc.prompt,"Missing guest prompt");
+                    else if(words && questions==first+bool(people))
+                        Check(learned && resume==pc.prompt+0x3c,"Missing lesson prompt");
+                    else Check(award && resume==pc.name-6,"Missing reward prompt");
+                }
+                button=talk.answer_cursor()==choice?0x2000:0x40;
+            }
+            const auto open=talk.TakeScheduledNavigation();
+            const bool request=!called && open && *open;
+            talk.TakeFriendsBanner();
+            talk.Step(button,true,true,&font,false,request);
+            if(button==0x2000) {
+                Check(talk.answer_closing() && talk.last_answer()==int(choice+1),"Player reply not accepted");
+                ++questions;
+            }
+            if(button) talk.Step(0,true,true,&font);
+            if(request) {
+                Check(talk.TakeIntroductionReturn() && talk.BeginFriendsIntroduction(&bag),"Missing player return");
+                called=true;
+            }
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            if(auto site=talk.ordinary_frontier()) throw std::runtime_error("Missing player operation "+std::to_string(*site));
+        }
+        Check(talk.finished() && talk.ordinary_source_return() && called && editor==typed &&
+              questions==widths.size() && summary==bool(people) && learned==bool(words) &&
+              opened==award && bag.count()==1+unsigned(award) && v.FieldInt(600,29)==int(tier) &&
+              talk.counted_contact() && talk.friends_reset_contact_timer() && !talk.TakeVisitorContact() &&
+              v.FieldInt(row,0)==0x124 && (!pair || v.FieldInt(row+1,0)==0xd24) &&
+              gameplay::CountIntroductionFriends(v)==count,"Incomplete return to the player");
+        std::cout<<"Visitor report actor "<<actor<<" case "<<n<<" friends "<<gameplay::CountIntroductionFriends(v)
+                 <<" row "<<row<<" people "<<(summary?people:0)<<" words "<<(learned?words:0)
+                 <<" name "<<editor<<" answers "<<questions<<" previous "<<earned<<" marker "<<v.FieldInt(600,29)
+                 <<" alias "<<v.FieldText(row,13).size()<<" inventory "<<bag.count()<<" return "<<talk.ordinary_source_return()<<std::endl;
+    }
+}
+
 void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor,
                       const std::filesystem::path& media,const gameplay::ColdRoomActor& body,
                       const gameplay::RoomScriptVisits& trace) {
+    CheckVisitorReport(original,font,actor,media);
     CheckReceivedGuest(original,font,media,actor);
     GuestNotebookLimit(original,font,media,actor);
     CheckKnownGuestWord(original,font,actor,body);

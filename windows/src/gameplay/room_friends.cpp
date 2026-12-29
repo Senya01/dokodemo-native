@@ -55,6 +55,8 @@ bool RoomTalkState::CallIntroduction(unsigned target, const std::vector<Value>& 
         if(mode.kind!=Kind::integer || (!repeat && mode.data!=int(!friend_timer_requested_)) ||
            (closing && friend_timer_requested_))
             throw std::runtime_error("Invalid introduction mode");
+        if(visitor_award_row_) throw std::runtime_error("Introduction left during its notebook award");
+        visitor_inventory_=nullptr;
         if(repeat) friend_timer_requested_=false;
         if(friend_timer_requested_) {
             // Cancellation has already played the farewell. The room applies
@@ -115,13 +117,25 @@ bool RoomTalkState::CallIntroduction(unsigned target, const std::vector<Value>& 
 bool RoomTalkState::AdvanceIntroduction() {
     const auto& menu=friends_routes[actor_number_];
     const auto& intro=introductions[actor_number_];
+    if(visitor_award_row_ && pc_==intro.PlayerAwardReturn()) {
+        if(introduction_phase_!=IntroductionPhase::identity || !visitor_inventory_ ||
+           outing_inventory_!=visitor_inventory_ || locals_.size()!=6 ||
+           locals_.at(1).kind!=Kind::integer || locals_[1].data!=int(*visitor_award_row_))
+            throw std::runtime_error("Notebook award lost its visitor");
+        FinishNotebookAward();
+        visitor_award_row_.reset();
+    }
     if(pc_==menu.contact+0x2f && introduction_phase_==IntroductionPhase::identity) {
-        // The visitor has finished speaking. 89A28..89A63 updates the same
-        // counters and diary as an ordinary contact, before the next prompt.
-        if(visitor_contact_pending_ || locals_.size()!=2 || locals_[1].kind!=Kind::truth ||
-           !locals_[1].data || friends_cells_.at(intro.mode).data!=1)
+        // At 89A28 a guest can return to the invitation. The player
+        // closes it and the room counts that contact at the final handoff.
+        const auto& mode=friends_cells_.at(intro.mode);
+        if(visitor_contact_pending_ || counted_contact_ || locals_.size()!=2 ||
+           locals_[1].kind!=Kind::truth || !locals_[1].data || mode.kind!=Kind::integer)
             throw std::runtime_error("Invalid visitor contact handoff");
-        visitor_contact_pending_=true;
+        if(mode.data==1) visitor_contact_pending_=true;
+        else if(mode.data==0 && friends_cells_.at(intro.RecentVisitor()).kind==Kind::nil &&
+                !visitor_award_row_) counted_contact_=true;
+        else throw std::runtime_error("Introduction still owns the visitor");
         pc_=menu.contact+0x6b;
         return false;
     }
@@ -198,11 +212,12 @@ void RoomTalkState::PrepareQuestionFilters() {
         friends_cells_[route.PreferenceFilter()]={Kind::array,0,{},0,std::move(preference)};
     }
 }
-bool RoomTalkState::BeginFriendsIntroduction() {
+bool RoomTalkState::BeginFriendsIntroduction(RoomInventory* inventory) {
     if(phase_!=Phase::done || ordinary_ || !has_introduction_script()) return false;
     const auto& route=introductions[actor_number_];
     if(introduction_phase_==IntroductionPhase::approach) {
         if(!friends_introduction_) throw std::logic_error("Lost the introduction menu");
+        visitor_inventory_=inventory;
         introduction_phase_=IntroductionPhase::identity;
         pc_=friends_routes[actor_number_].dispatcher+0x174;
         phase_=Phase::running; indirect_topic_=route.visit;
