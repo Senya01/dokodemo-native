@@ -823,6 +823,24 @@ class JournalTests(unittest.TestCase):
             direct.append(f"Lesson dispatch {actor} {pc} {arm} {group} {len(top)} {len(cases)} {back}")
         self.assertEqual((len(direct), len(selectors)), (495, 45))
         rows.extend(direct)
+        from native_verification import directed_questions
+        addressed, events = {}, []
+        for actor in range(5):
+            for card in (601, 602):
+                addressed[f"directed_questions_{actor}_{card}"] = (1 << 28) - 1
+                for first in range(5):
+                    a = hashlib.sha256(b"B").hexdigest() if first == 4 else f"{100*actor+first:064x}"
+                    for second in range(4):
+                        b = hashlib.sha256(b"C").hexdigest() if second == 3 else f"{100*actor+50+second:064x}"
+                        count = 3 + int(first == 4) + int(second == 3)
+                        events.append(f"Directed pair {actor} {card} {first} {second} {a} {b} 2 {count} 21")
+            for card in (601, 602):
+                events.extend(f"Directed discard {actor} {card} {draft} {phase}"
+                              for draft in (0, 1) for phase in range(3))
+                events.append(f"Directed discards {actor} {card} 2 6 51")
+            events.extend(f"Directed recovery {actor} {card} {mode} 2" for card in (601, 602) for mode in (1, 2))
+        self.assertEqual(len(events), 290)
+        rows.extend(events)
         masks = {}
         for actor, (name, widths) in enumerate(PARTNER_WIDTHS.items()):
             for width in (1, 2, 4):
@@ -851,7 +869,7 @@ class JournalTests(unittest.TestCase):
                         attention[key+field] = n
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
-            **masks, **profiles, **selectors, "opening_gift_choices": 25,
+            **masks, **profiles, **selectors, **addressed, "opening_gift_choices": 25,
             **{name+"_opening_paths": 0xfffff for name in ("toro", "robo", "usagi", "inu", "kaeru")},
             **{name+"_opening_lines": 30 if name == "inu" else 20
                for name in ("toro", "robo", "usagi", "inu", "kaeru")},
@@ -891,6 +909,34 @@ class JournalTests(unittest.TestCase):
                     measurements(test, output.replace(fragment, replacement))
         record = {"state": "passed", "programs": ["room-talk-state-tests.exe"],
                   "scripts": ["test_room_text.py"]}
+
+        def read_directed(fields, current=True, **override):
+            return directed_questions({test: {**record, "observations": fields, **override}}, current=current)
+
+        self.assertEqual(read_directed({}, False), {})
+        self.assertEqual(read_directed(addressed), addressed)
+        self.assertEqual(sum(m.bit_count() for m in addressed.values()), 280)
+        for key, mask in addressed.items():
+            for wrong in (True, float(mask), mask ^ 1, mask ^ (1 << 25), mask ^ (1 << 27), 1 << 28, None):
+                invalid = {**addressed, key: wrong}
+                if wrong is None:
+                    del invalid[key]
+                with self.assertRaises(ValueError):
+                    read_directed(invalid, False)
+        with self.assertRaises(ValueError):
+            read_directed({})
+        with self.assertRaises(ValueError):
+            read_directed(addressed, scripts=[])
+        with self.assertRaises(ValueError):
+            read_directed({**addressed, "directed_questions_0_603": 1})
+        for fragment in (events[0], events[39], events[40], events[53], events[54], events[-1]):
+            for replacement in ("", fragment + "\n" + fragment, fragment + "0"):
+                with self.assertRaises(ValueError):
+                    measurements(test, output.replace(fragment, replacement, 1))
+        for index in (0, 3, 19, 20):
+            fragment = events[index]
+            with self.assertRaises(ValueError):
+                measurements(test, output.replace(fragment, fragment.replace(fragment.split()[6], "f"*64), 1))
 
         def read_selectors(fields, current=True):
             return lesson_selectors({test: {**record, "observations": fields}}, current=current)

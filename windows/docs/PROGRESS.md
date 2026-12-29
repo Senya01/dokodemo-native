@@ -3801,3 +3801,7 @@ An addressed question and a guest question resume different dispatcher branches.
 ## Check the comparison dispatcher in all five scripts
 
 The independent text check follows the menu and six calls in each installed script. It verifies the enclosing handler, the local and visitor branches, the conversion from answer number to index and the exact comparison bank. Sixteen changed instructions or operands per companion were rejected in a separate check on in-memory copies. The original 200 saved wording pairs still match.
+
+## Measure addressed questions separately for both contacts
+
+The Release log now records 28 outcomes per recipient. Twenty bits identify pairs of ordinary and comparison endings, six cover the two forms at three cancellation points each and two cover comparison recovery. The reader checks order, saved wording, the number of replies and editors, both recipients and the registered executable and script. A separate local check rejected all 1,560 changed or missing event sequences and all 310 invalid masks or types. These local editor tests do not establish remote delivery.

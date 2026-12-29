@@ -1312,6 +1312,23 @@ def guest_profile_cases():
         yield key, name, actor, group, rank, body, width, tuple(zip(inputs, results, strict=True))
 
 
+def directed_questions(tests, *, current=True):
+    """Each actor and recipient has 20 ending pairs, six discards and two recoveries."""
+    record = tests.get("game-room-talk-state")
+    if not record or record["state"] != "passed":
+        return {}
+    fields = {k: v for k, v in record["observations"].items() if k.startswith("directed_questions_")}
+    if not fields and not current:
+        return {}
+    require(record["programs"] == ["room-talk-state-tests.exe"] and record["scripts"] == ["test_room_text.py"],
+            "Unexpected directed question test")
+    expected = {f"directed_questions_{actor}_{card}": (1 << 28) - 1
+                for actor in range(5) for card in (601, 602)}
+    require(fields == expected and all(type(n) is int for n in fields.values()),
+            "Missing directed question results")
+    return fields
+
+
 def lesson_selectors(tests, *, current=True):
     """These bits describe the direct selector only, never ordinary reachability."""
     from room_outing_cases import subtype_cases
@@ -2498,6 +2515,7 @@ def validate_record(run):
     partner_replies(run["tests"], current=False)
     guest_profile_replies(run["tests"], current=False)
     lesson_selectors(run["tests"], current=False)
+    directed_questions(run["tests"], current=False)
     outing_lessons(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False, initial=True)
@@ -2558,6 +2576,7 @@ def verification(root, features, plan, run=None, local=None):
         partner_replies(results)
         guest_profile_replies(results)
         lesson_selectors(results)
+        directed_questions(results)
         outing_lessons(results)
         calendar_decisions(results)
         calendar_decisions(results, initial=True)

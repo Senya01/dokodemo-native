@@ -3884,6 +3884,46 @@ def attention_measurements(output):
     return fields
 
 
+def directed_measurements(output):
+    """Preserve the two recipients independently, including cancellations and recovery."""
+    log = iter(line for line in output.splitlines() if line.startswith("Directed "))
+    fields = {}
+    for actor in range(5):
+        labels = {(0, 4): hashlib.sha256(b"B").hexdigest(), (1, 3): hashlib.sha256(b"C").hexdigest()}
+        masks = {601: 0, 602: 0}
+        for card in masks:
+            for preset in range(5):
+                for pair in range(4):
+                    typed = int(preset == 4) + int(pair == 3)
+                    prefix = f"Directed pair {actor} {card} {preset} {pair} "
+                    match = re.fullmatch(prefix + r"([0-9a-f]{64}) ([0-9a-f]{64})" + f" 2 {3+typed} 21",
+                                         next(log, ""))
+                    require(match is not None, f"Missing question pair {prefix}")
+                    # The registered text test compares every value to this actor's
+                    # script. Here a repeat must agree even across recipients.
+                    for bank, choice in enumerate((preset, pair)):
+                        digest = match[bank+1]
+                        require(labels.setdefault((bank, choice), digest) == digest,
+                                f"Question wording changed for {prefix}")
+                    masks[card] |= 1 << (4*preset+pair)
+        for card in masks:
+            for row in range(2):
+                for phase in range(3):
+                    require(next(log, "") == f"Directed discard {actor} {card} {row} {phase}",
+                            f"Missing question cancellation for {actor}/{card}")
+                    masks[card] |= 1 << (20+3*row+phase)
+            require(next(log, "") == f"Directed discards {actor} {card} 2 6 51",
+                    f"Incomplete cancellation controls for {actor}/{card}")
+        for card in masks:
+            for route in (1, 2):
+                require(next(log, "") == f"Directed recovery {actor} {card} {route} 2",
+                        f"Missing comparison recovery for {actor}/{card}")
+                masks[card] |= 1 << (25+route)
+            fields[f"directed_questions_{actor}_{card}"] = masks[card]
+    require(next(log, None) is None, "Extra directed question result")
+    return fields
+
+
 def lesson_measurements(output):
     """Verify button order, nested labels, reservation fields and selector returns."""
     from room_outing_cases import SUBTYPE_RESULTS, subtype_cases
@@ -4121,6 +4161,7 @@ def measurements(name, output):
                 **receipt, **gift_reply_measurements(output), **attention_measurements(output),
                 **partner_measurements(output), **guest_profile_measurements(output),
                 **lesson_measurements(output),
+                **directed_measurements(output),
                 "partner_topics": sum(count for count, _ in coverage),
                 "partner_refusals": sum(refused for _, refused in coverage),
                 "partner_reports": len(partners) * 4, "forgotten_cards": len(partners) * 4,
