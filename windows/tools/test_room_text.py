@@ -624,6 +624,64 @@ def original_questions(data: Path, actor: int, *, include_roster=False):
     return questions, code
 
 
+def check_lesson_callbacks(data, actor, code, entries, output):
+    """Match both inputs to every writer of the lesson's response field."""
+    import re
+    from collections import Counter
+    from package_room_activity_event import ACTORS, event_rows
+
+    name, script = original_script(data, actor)
+    slot = (0x2446, 0x249F, 0x2137, 0x2019, 0x20BB)[actor]
+    operand = b"\x99" + slot.to_bytes(2, "little") + b"\x80\x0b\xf5"
+    starts = {op["code_offset"] for op in code if op["opcode"] == 0x30}
+    expected = Counter()
+    owner = None
+    for i, op in enumerate(code):
+        if op["opcode"] == 0x30:
+            owner = op["code_offset"]
+        if op["opcode"] != 0x8a:
+            continue
+        pc = op["offset"]
+        if script[pc - 6:pc] != operand:
+            continue
+        target = int.from_bytes(script[pc + 1:pc + 4], "little")
+        if (owner is None or i < 3 or code[i - 3]["offset"] != pc - 6
+                or script[pc + 4] != 0x51 or target not in starts):
+            raise ValueError(f"Bad lesson response in {name} at {op['code_offset']:x}")
+        for row in (0, 600):
+            expected[owner, op["code_offset"], target, row] += 1
+
+    spec = next(spec for spec in ACTORS if spec[0] == name)
+    calendar = [pc for _, choices in event_rows(script, name, *spec[2:]) for pc in choices]
+    actual = Counter()
+    for line in output.splitlines():
+        if not line.startswith((b"Name callback", b"Lesson callback")):
+            continue
+        match = re.match(rb"(Name|Lesson) callback actor (\d+) rank (\d+) topic (\d+) "
+                         rb"(?:store (\d+) )?target (\d+) row (\d+) ", line)
+        if not match or int(match[2]) != actor:
+            raise ValueError(f"Misplaced lesson callback in {name}")
+        rank, topic, target, row = (int(match[k]) for k in (3, 4, 6, 7))
+        source = entries if topic in entries else calendar
+        if rank >= len(source) or source[rank] != topic:
+            raise ValueError(f"Wrong conversation for name response in {name}")
+        if match[1] == b"Name" and match[5] is None:
+            # The older profile-name traces have one writer per topic.
+            sites = [at for owner, at, handler, r in expected if (owner, handler, r) == (topic, target, row)]
+            if len(sites) != 1:
+                raise ValueError("Ambiguous name response")
+            site = sites[0]
+        elif match[1] == b"Lesson" and match[5]:
+            site = int(match[5])
+        else:
+            raise ValueError("Invalid name response trace")
+        actual[topic, site, target, row] += 1
+    if actual != expected:
+        raise ValueError(f"Incorrect name response coverage in {name}: {actual - expected}, {expected - actual}")
+    print(f"Lesson writers actor {actor} assignments {len(expected)//2} "
+          f"targets {len({item[2] for item in expected})} inputs {len(actual)}")
+
+
 def prompt_pairs(actor, profile, prompts, checks):
     """Bind the paired exits to the actual topics and consecutive lookups.
 
@@ -1092,6 +1150,8 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
                 evidence = None
                 if profile == 28:
                     check_outing_lessons(data, actor, code, result.stdout)
+                if profile == 32:
+                    check_lesson_callbacks(data, actor, code, entries, result.stdout)
                 if profile == 32 or (actor, profile) == (2, 30):
                     from room_game_inventory import word_checks
                     checks = word_checks(code, actor, entries)

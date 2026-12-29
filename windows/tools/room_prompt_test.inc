@@ -250,6 +250,192 @@ void CheckProfileNames(const std::filesystem::path& dir,
     }
 }
 
+// Field 11 is installed by the question, not by the editor. Reach each
+// writer in its own topic, even when several share a response procedure.
+// A paired lesson stays in the same visit. A queued one must first hand
+// control back to the room and re-enter through its pending topic.
+void CheckLessonCallbacks(const std::filesystem::path& dir,
+                          const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                          const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
+    if(species!=0 && species!=2 && species!=3) return;
+    enum Route { plain,alternate,paired,queued,catalog };
+    struct Prompt {
+        unsigned actor,rank,assign,callback;
+        Route route;
+        unsigned lines,nickname_answers,player_answers;
+        bool player_continues;
+    };
+    static const Prompt prompts[]{
+        {0,261,0x60182,0xa00a,plain,3,1,1,1},
+        {0,274,0x5f172,0xa00a,queued,3,6,6,0},
+        {0,563,0x458c9,0xa00a,plain,3,1,1,0},
+        {0,766,0x33590,0x9fa0,plain,2,1,1,0},
+        {0,817,0x2ec6c,0x9fa0,plain,2,1,1,0},
+        {0,828,0x2dc19,0x9d98,plain,3,1,1,0},
+        {0,836,0x2d016,0x9d2c,plain,3,1,1,0},
+        {0,866,0x2a292,0x9fa0,plain,2,1,1,0},
+        {0,910,0x25ba7,0x9fa0,plain,2,1,1,0},
+        {0,911,0x25a5a,0x9fa0,plain,2,1,1,0},
+        {0,912,0x2580b,0x9fa0,queued,2,5,5,0},
+        {0,913,0x2565e,0x9fa0,queued,2,5,5,0},
+        {0,924,0x24537,0x9fa0,plain,2,1,1,0},
+        {0,942,0x22927,0x9eb6,plain,3,1,1,0},
+        {0,954,0x2167c,0xa00a,plain,3,1,1,0},
+        {0,985,0x1c9d7,0x9fa0,paired,2,4,5,0},
+        {0,987,0x1c46f,0xa00a,plain,3,1,1,0},
+        {0,996,0x1b58b,0x9e14,plain,4,1,1,0},
+        {0,1044,0x15b50,0x9f22,plain,3,1,1,0},
+        {0,1045,0x15953,0x9f22,plain,3,1,1,0},
+        {0,1046,0x157aa,0x9fa0,plain,2,1,2,0},
+        {0,1047,0x153b0,0x9fa0,plain,2,2,3,1},
+        {0,1047,0x155cd,0x9fa0,alternate,2,3,3,1},
+        {0,1048,0x14f26,0x9f22,plain,3,2,2,0},
+        {0,1048,0x14fb4,0x9f22,alternate,3,2,2,0},
+        {0,1050,0x146a8,0x9f22,alternate,3,2,2,0},
+        {0,1051,0x14433,0x9f22,plain,3,1,1,0},
+        {0,1052,0x14322,0x9f22,plain,3,1,1,0},
+        {0,1053,0x14100,0x9f22,plain,3,2,2,0},
+        {0,1056,0x13943,0x9e14,plain,4,1,1,0},
+        {2,1,0x4ed01,0x4eb8f,catalog,4,1,1,0},
+        {2,4,0x4f529,0x4f401,catalog,3,1,1,0},
+        {2,150,0x3f29c,0x3f18c,plain,6,1,1,0},
+        {2,153,0x3eaa3,0x3e95e,plain,3,1,1,0},
+        {2,159,0x3d889,0x3d7a9,plain,3,1,1,1},
+        {2,160,0x3d6b8,0x3d5a1,plain,3,2,2,0},
+        {2,161,0x3d4ba,0x3d3a5,plain,4,1,1,1},
+        {2,163,0x3d023,0x3cf1e,plain,4,1,1,1},
+        {2,170,0x3c2ec,0x3c1b7,plain,3,2,3,0},
+        {2,172,0x3bd1c,0x3bc42,plain,3,1,1,0},
+        {2,178,0x3b417,0x3b295,plain,6,2,2,0},
+        {2,184,0x3aa92,0x3a965,plain,5,1,1,0},
+        {2,185,0x3a891,0x3a7d2,plain,3,1,1,0},
+        {2,186,0x3a6bd,0x3a5b9,plain,4,1,1,0},
+        {2,187,0x3a3ae,0x3a20f,plain,5,1,1,0},
+        {2,188,0x3a159,0x39f5a,paired,3,3,3,0},
+        {2,189,0x39cc3,0x39bca,plain,6,1,1,0},
+        {2,190,0x39b03,0x39a0e,plain,6,1,1,0},
+        {2,192,0x3961c,0x393dc,plain,4,2,2,0},
+        {2,192,0x397c4,0x394c4,alternate,6,2,2,0},
+        {2,193,0x392fd,0x391a3,plain,5,1,1,0},
+        {2,195,0x38fdf,0x38e4f,plain,6,1,1,0},
+        {2,196,0x38b85,0x389d6,plain,4,3,2,0},
+        {3,83,0x51b97,0x5196a,catalog,4,2,2,0},
+    };
+    gameplay::RoomTopicTable table;
+    std::string error;
+    if(!table.Load(dir,gameplay::RoomTopicTable::Actor(species),0,error))
+        throw std::runtime_error(error);
+    const auto callbacks=table.Callbacks();
+    const auto call=species==0?0x897du:species==2?0x89c8u:0x8967u;
+    const std::string prerequisite="\x82\xdd\x82\xb3";
+    for(const auto& item:prompts) if(item.actor==species) for(unsigned row:{0u,600u}) {
+        const bool direct=item.route==catalog,prior=item.route==paired,later=item.route==queued;
+        auto list=base.fallback_list();
+        const unsigned count=direct?unsigned(callbacks.size()):list.CandidateCount();
+        Check(item.rank<count,"Familiar name topic outside the source list");
+        const auto topic=direct?callbacks[item.rank]:list.Consume(item.rank);
+        auto first=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+        Counts totals;
+        Paths path{Draws::zero,false,direct};
+        gameplay::RoomEventSelection request;
+        if(later) {
+            const auto trace=talk_sweep::Track(first->talk,true);
+            TopicProbe entry;
+            entry.expected_reservation=163;
+            entry.entries={prerequisite};
+            RunPath(std::move(first->talk),first->body,font,species,count,item.rank,topic,
+                    path,{},totals,nullptr,first.get(),&entry);
+            Check(totals.direct==1 && entry.observed_reservations==1 &&
+                  first->talk.vocabulary().FindWritten(prerequisite)==163,
+                  "Missing first lesson before the name question");
+            request=TakeDeferred(first->talk,topic,item.rank);
+            RecordProgram(seen,*trace);
+            first->talk.vocabulary().BeginConversation();
+        }
+        const unsigned free=prior||later?164:163;
+        const std::string typed(first->talk.vocabulary().FieldText(row,1));
+        Check(!typed.empty(),"Missing profile name");
+        const auto trace=talk_sweep::Track(first->talk,true);
+        TopicProbe lesson;
+        lesson.expected_reservation=later?164:163;
+        if(prior) {
+            lesson.entries.push_back(prerequisite);
+            lesson.next_reservation=164;
+        }
+        lesson.entries.push_back(typed);
+        if(!row || !item.player_continues) lesson.entries.emplace_back();
+        auto after=std::make_unique<ReturnedVisit>();
+        Paths second{Draws::zero,false,direct||later};
+        RunPath(std::move(first->talk),first->body,font,species,count,item.rank,topic,second,
+                item.route==alternate?Answers{1}:Answers{},totals,later?&request:nullptr,after.get(),&lesson);
+        auto& room=after->talk;
+        auto words=room.vocabulary();
+        Check(totals.direct==1u+later && totals.accepted==(row?item.player_answers:item.nickname_answers) &&
+              lesson.observed_reservations==lesson.entries.size() && room.ordinary_source_return(),
+              "Incomplete lesson after the name response");
+        Check(!words.HasField(free,0) && !words.HasField(free,1) && !words.HasField(free,2) &&
+              room.learned_word_serial()==unsigned(prior||later) && words.FieldText(row,1)==typed &&
+              (!(prior||later) || words.FindWritten(prerequisite)==163) &&
+              words.ReserveWord()==int(free),
+              "Familiar name replaced a word or held the next dictionary row");
+
+        const auto& program=trace->program;
+        const auto point=[&](unsigned site,unsigned op) {
+            return std::find_if(program.begin(),program.end(),[&](const auto& step) {
+                return step.site==site && step.opcode==op;
+            });
+        };
+        const auto start=point(topic,0x30),store=point(item.assign,0x8a);
+        const auto enter=point(call,0x22),resume=point(call+2,0x89);
+        Check(start<store && store<enter && enter<resume && resume!=program.end() &&
+              enter->outcome==gameplay::RoomScriptVisits::Outcome::target_frame &&
+              (enter+1)->site==item.callback && (enter+1)->opcode==0x30 && (resume-1)->opcode==0x31 &&
+              std::none_of(enter+1,program.end(),[&](const auto& step) {return step.site==call;}),
+              "Missing assignment, callback or return for a familiar name");
+        unsigned lines=0;
+        for(auto it=enter;it<resume;++it) if(it->opcode==0x48) {
+            Check(lesson.messages.count(it->site),"Missing familiar name response");
+            ++lines;
+        }
+        Check(lines==(row?0:item.lines),"Wrong response for this profile name");
+        RecordProgram(seen,*trace);
+        const bool repeat=topic==0x60146 && row==600;
+        if(repeat) {
+            // The player name schedules the topic again through 9408.
+            // Consume that request, then decline any further teaching.
+            const auto follow=TakeDeferred(room,topic,item.rank);
+            // The native queue owns the call to 249F. No script frame is entered.
+            const auto write=point(0x9446,0x21);
+            Check(resume<write && write<point(0x944a,0x87) && point(0x944a,0x87)!=program.end() &&
+                  write->outcome==gameplay::RoomScriptVisits::Outcome::no_target_frame,
+                  "Missing queue write after the name response");
+            room.vocabulary().BeginConversation();
+            const auto history=talk_sweep::Track(room,true);
+            auto end=std::make_unique<ReturnedVisit>();
+            Paths replay{Draws::zero,false,true};
+            TopicProbe again;
+            again.expected_reservation=free;
+            again.entries.emplace_back();
+            Counts last;
+            RunPath(std::move(room),after->body,font,species,0,0,topic,replay,{},last,&follow,end.get(),&again);
+            auto final_words=end->talk.vocabulary();
+            Check(last.direct==1 && last.accepted==1 && again.observed_reservations==1 &&
+                  again.messages.size()==4 && end->talk.ordinary_source_return() &&
+                  end->talk.TakeTopicEnqueues().empty() && !end->talk.learned_word_serial() &&
+                  final_words.FieldText(row,1)==typed && final_words.ReserveWord()==int(free),
+                  "Unfinished repeat after the player name");
+            RecordProgram(seen,*history);
+            std::cout<<"Lesson repeat "<<last.accepted<<" "<<again.observed_reservations
+                     <<" "<<again.messages.size()<<std::endl;
+        } else Check(room.TakeTopicEnqueues().empty(),"Unexpected repeated name question");
+        std::cout<<"Lesson callback actor "<<species<<" rank "<<item.rank<<" topic "<<topic
+                 <<" store "<<item.assign<<" target "<<(enter+1)->site<<" row "<<row
+                 <<" lines "<<lines<<" editors "<<lesson.observed_reservations+later
+                 <<" answers "<<totals.accepted<<" free "<<free<<" visits "<<totals.direct
+                 <<" repeat "<<unsigned(repeat)<<" return 1"<<std::endl;
+    }
+}
+
 // The first lookup in these six topics also requires an opinion about
 // the taught word. Obtain every trait through the repeat lesson prompts.
 void CheckWordAfterTraits(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

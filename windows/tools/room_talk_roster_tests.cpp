@@ -228,7 +228,7 @@ struct SuffixProbe {
 // Select only explicitly named random requests. Word lookups, actor
 // requests, follow-up questions and the return still go through RunPath.
 struct TopicProbe {
-    unsigned expected_reservation{},observed_reservations{};
+    unsigned expected_reservation{},next_reservation{},observed_reservations{};
     struct Draw {
         unsigned bound,value,used{};
         talk_sweep::Kind kind=talk_sweep::Kind::draw;
@@ -328,7 +328,8 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
             if (talk.word_entry_requested()) {
                 ++editors;
                 if(probe && probe->expected_reservation) {
-                    const auto row=probe->expected_reservation;
+                    const auto row=editors>1 && probe->next_reservation ?
+                                   probe->next_reservation : probe->expected_reservation;
                     Check(talk.vocabulary().FieldInt(row,0)==1 && !talk.vocabulary().HasField(row,1),
                           "Missing fresh reservation at the question editor");
                     ++probe->observed_reservations;
@@ -1876,6 +1877,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             known_word::InuThread(base,base_actor,font,seen);
         }
         CheckProfileNames(dir,base,base_actor,font,species,seen);
+        CheckLessonCallbacks(dir,base,base_actor,font,species,seen);
         CheckSingleUse(base,base_actor,font,species,seen);
         CheckSecondWord(base,base_actor,font,species,seen);
         CheckWordAfterTraits(base,base_actor,font,species,seen);
