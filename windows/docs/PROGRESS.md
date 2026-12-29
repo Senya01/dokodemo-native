@@ -3243,3 +3243,7 @@ Robo's six night topics have 2,084 additional component returns. The test report
 ## Alternatives in the resident calendar
 
 The calendar suite starts from a resident with three lessons and a friend interview. It replays every value at newly observed choices in all 626 catalog entries, including the 5,400-update SELECT timeout, edits and cancellations. A scene request must match the current outing descriptor and can be acknowledged only once. The check then requires the actual destination and return deadline. The route count covers separate witnesses for each observed choice. It does not imply that every combination or every possible calendar state ran.
+
+## The source order of calendar visits
+
+The installed scripts supply the callback list. The reader pairs every resident decision record with its position and procedure before accepting a trace. If a conversation appears at more than one position, each entry needs its own record.

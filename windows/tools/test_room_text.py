@@ -64,7 +64,18 @@ def catalog_outcomes(actor, entries, procedures, returns):
     return "".join(str(result.get(pc, 0)) for pc in procedures)
 
 
-def measured_catalog(data, actor, traces, returns):
+def check_calendar_decisions(actor, entries, output):
+    """Match each expanded replay to its original position, including repeated callbacks."""
+    records = [line for line in output.splitlines() if line.startswith(b"Calendar decisions ")]
+    if not entries or len(entries) != len(records):
+        raise ValueError(f"Wrong resident calendar length for actor {actor}")
+    for index, (entry, line) in enumerate(zip(entries, records)):
+        prefix = f"Calendar decisions {actor} index {index} entry {entry} paths ".encode("ascii")
+        if not line.startswith(prefix):
+            raise ValueError(f"Wrong resident calendar callback for actor {actor}, index {index}")
+
+
+def measured_catalog(data, actor, traces, returns, output):
     from ksc_format import parse_code
     from package_room_activity_event import ACTORS, event_rows
 
@@ -73,6 +84,7 @@ def measured_catalog(data, actor, traces, returns):
     entries = [pc for _, choices in event_rows(script, name, *spec[2:]) for pc in choices]
     code = parse_code(script)
     procedures = [row["code_offset"] for row in code if row["opcode"] == 0x30]
+    check_calendar_decisions(actor, entries, output)
     cells = catalog_outcomes(actor, entries, procedures, returns)
     print(trace_masks(actor, code, traces, catalog=True))
     print(f"callback_outcomes actor={actor} rows={len(entries)} cells={cells}")
@@ -809,7 +821,7 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         if prompts and categories is None and invitation != 2:
             raise ValueError("Word request in an unrelated room test")
         if catalog is not None:
-            measured_catalog(data, catalog, traces, returns)
+            measured_catalog(data, catalog, traces, returns, result.stdout)
         elif returns:
             raise ValueError("Unrequested callback traces")
         if len(args) == 2 and not title:
