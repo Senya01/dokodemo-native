@@ -608,6 +608,15 @@ dialog #close {display:block}
 #questions {--early:var(--green);--lessons:#67b8f5;--later:#ce99ec}
 #question-grid {display:grid;grid-template-columns:2.45fr 1.15fr 1.12fr .88fr 1.03fr;gap:7px}
 .case-panel {margin-top:24px}
+#species-rows {grid-template-columns:11fr 6fr 8fr minmax(112px,4fr)}
+#species-rows .questions-field {grid-template-columns:repeat(11,minmax(0,1fr))}
+#species-rows .questions-group:nth-child(2) .questions-field {grid-template-columns:repeat(5,minmax(0,1fr))}
+#species-rows .questions-group:nth-child(3) .questions-field {grid-template-columns:repeat(8,minmax(0,1fr))}
+#species-rows .questions-group:last-child .questions-field {grid-template-columns:minmax(0,38px)}
+@container (max-width:780px) {
+  #species-rows {grid-template-columns:1fr}
+  #species-rows .questions-field {grid-template-columns:repeat(8,minmax(0,1fr))}
+}
 #familiar-rows {grid-template-columns:10fr 8fr minmax(112px,3fr)}
 #familiar-rows .questions-field {grid-template-columns:repeat(10,minmax(0,1fr))}
 #familiar-rows .questions-group:nth-child(2) .questions-field {grid-template-columns:repeat(8,minmax(0,1fr))}
@@ -1088,6 +1097,20 @@ dialog #close {display:block}
     <div class="case-info">
       <div role="status"><strong id="familiar-title"></strong><p id="familiar-detail"></p><p id="familiar-note"></p></div>
       <div class="question-actions"><a id="familiar-test">Test details</a><a id="familiar-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+  <div id="species" class="case-panel" hidden>
+    <div class="header-line"><h3>Teaching a species name</h3><span class="muted" id="species-total"></span></div>
+    <p class="description" id="species-help">Each tile tries the companion’s species in one of the lessons above. All five starting dictionaries contain the word. Four companions have matching questions.</p>
+    <div class="legend">
+      <span data-case="main"><i class="swatch" aria-hidden="true"></i>N · Nickname response</span>
+      <span data-case="other"><i class="swatch" aria-hidden="true"></i>U · Uses the existing word</span>
+      <span data-case="prompt"><i class="swatch" aria-hidden="true"></i>E · Edit again</span>
+    </div>
+    <div id="species-rows" class="case-groups"></div>
+    <div class="case-info">
+      <div role="status"><strong id="species-title"></strong><p id="species-detail"></p><p id="species-note"></p></div>
+      <div class="question-actions"><a id="species-test">Test details</a><a id="species-code" target="_blank" rel="noreferrer">Test source</a></div>
     </div>
   </div>
 </section>
@@ -2823,6 +2846,52 @@ dialog #close {display:block}
   }
   moreFamiliarNames();
 
+  function speciesNames() {
+    if(!fresh || !run || $("#familiar").hidden) return;
+    const groups=[],hex=n=>"0x"+n.toString(16).toUpperCase();
+    let topics=0,used=0,edit=0;
+    for(const [label,size] of [["Toro",33],["Robo",10],["Usagi",23],["Inu",1],["Kaeru",0]]) {
+      const test="game-"+label.toLowerCase()+"-lesson-categories";
+      const r=run.tests[test],obs=r?.observations;
+      if(r?.state!=="passed" || obs?.species_stock_row!==1 || obs.species_inputs!==size ||
+         r.programs?.join()!=="room-talk-state-tests.exe" || r.scripts?.join()!=="test_room_text.py") return;
+      const fields=Object.keys(obs).filter(k=>k.startsWith("species_"));
+      const entries=fields.filter(k=>/^species_(prompt|writer)_\d+_topic$/.test(k));
+      if(fields.length!==2+size*8 || entries.length!==size || !fields.every(k=>Number.isSafeInteger(obs[k]))) return;
+      if(!size) continue;
+      const paths=[],seen=new Set();
+      for(const field of entries.sort((a,b)=>obs[a]-obs[b] || a.localeCompare(b))) {
+        const get=k=>obs[field.slice(0,-5)+k];
+        const [type,id]=field.split("_").slice(1),writer=type==="writer";
+        const base=(writer?"lesson_reply_":"profile_name_")+id+"_";
+        const topic=get("topic"),target=get("target"),lines=get("lines"),editors=get("editors");
+        const answers=get("answers"),free=get("free"),pc=writer?0:get("reused");
+        if(topic!==obs[base+"topic"] || target!==obs[base+(writer?"target":"callback")] ||
+           ![163,164].includes(free) || !(answers>=1 && answers<=6 && editors>=1 && editors<=3)) return;
+        if(writer) {
+          if(get("repeat")!==0 || get("visits")!==obs[base+"visits"] || free!==obs[base+"free"] ||
+             !["lines","editors","answers"].every(k=>get(k)===obs[base+k+"_0"])) return;
+        } else if(!(get("farewell")>0 && pc>=0) || editors!==(pc?1:2) ||
+                  (lines && (pc || lines!==obs[base+"lines"])) || (!lines && label!=="Robo")) return;
+        const mark=lines?"N":pc?"U":"E",kind=lines?"main":pc?"other":"prompt";
+        const title=hex(topic)+(writer?" · Field set at "+hex(Number(id)):" · Question #"+id);
+        const detail=lines?lines+" lines in the nickname response. The editor reopened.":
+          pc?"A later line at "+hex(pc)+" used the existing word. No new entry was created.":
+          "Robo asked for a correction. The editor reopened without the nickname response.";
+        const note="Handler "+hex(target)+" · Answers "+answers+" · Editors "+editors+
+          (writer?" · Visits "+get("visits"):" · Farewell "+hex(get("farewell")))+" · Next free row "+free;
+        paths.push({mark,kind,title,detail,note,test});
+        seen.add(topic);
+        if(pc) used++; else if(!lines) edit++;
+      }
+      topics+=seen.size;
+      groups.push({label,note:seen.size+(seen.size===1?" topic":" topics"),paths});
+    }
+    if(topics!==64 || used!==7 || edit!==1) return;
+    casePanel("species",groups,topics+" topics · 67 inputs",groups[0].paths[0].test,"room_prompt_test.inc");
+  }
+  speciesNames();
+
   function phoneVisits() {
     if(!fresh || !run) return;
     const people=["Toro","Robo","Usagi","Inu","Kaeru"];
@@ -3630,7 +3699,7 @@ dialog #close {display:block}
     for(const {label,note,paths} of groups) {
       const group=el("div",undefined,"questions-group");
       const heading=el("h3",label);
-      heading.append(el("span",paths.length+" paths","count"));
+      heading.append(el("span",paths.length+(paths.length===1?" path":" paths"),"count"));
       const field=el("div",undefined,"questions-field");
       field.tabIndex=0;
       field.setAttribute("role","slider");

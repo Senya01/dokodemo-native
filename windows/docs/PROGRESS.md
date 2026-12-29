@@ -3841,3 +3841,7 @@ Every original dictionary has exactly one starting word with bit 8 in field zero
 ## Verify each species response
 
 The category report checks the original row 1 spelling by digest for all five dictionaries. It validates the 67 prompts in script order, including the seven later Robo lines and the request to correct the input. Matching the first 13 prompts by rank and the other 54 writers by instruction keeps duplicate topic addresses distinct. A zero count for Kaeru requires a dictionary check even though no prompt is present. Older reports without these observations remain readable.
+
+## Species on the lesson map
+
+The Name prompts section now shows one tile per writer for the same 67 lessons with the species as input. Choose a tile to see the response, the editor count, and the next free dictionary row. The line that reuses the known word is shown only when the test recorded one. The panel requires the five dictionary checks, including Kaeru with no writers.
