@@ -608,6 +608,17 @@ dialog #close {display:block}
 #questions {--early:var(--green);--lessons:#67b8f5;--later:#ce99ec}
 #question-grid {display:grid;grid-template-columns:2.45fr 1.15fr 1.12fr .88fr 1.03fr;gap:7px}
 .case-panel {margin-top:24px}
+#imported-rows {grid-template-columns:1fr 1fr 2fr}
+#imported-rows .questions-field {grid-template-columns:repeat(3,minmax(0,1fr))}
+#imported-rows .questions-group:last-child .questions-field {grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:780px) {
+  #imported-rows {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #imported-rows .questions-group:last-child {grid-column:span 2}
+}
+@media (max-width:480px) {
+  #imported-rows {grid-template-columns:1fr}
+  #imported-rows .questions-group:last-child {grid-column:auto}
+}
 #stories-rows {grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr))}
 #stories-rows .questions-field {grid-template-columns:repeat(5,minmax(0,1fr))}
 #stories [data-case=sent] {--shade:#70d9bf}
@@ -1549,6 +1560,20 @@ dialog #close {display:block}
   </div>
   <p class="description" id="decision-notes"></p>
   <p class="description">Two visits can supply different outcomes. A missing outcome may be unreachable. Switch tables and unconditional jumps are excluded.</p>
+  <div id="imported" class="case-panel" hidden>
+    <div class="header-line"><h3>Imported contact history</h3><span class="muted" id="imported-total"></span></div>
+    <p class="description" id="imported-help">Each triplet loads the same topic with a clear flag (0), a mark in the first table (A) or one in the second (B). These tests build their own save fields. They do not count as ordinary play.</p>
+    <div class="legend">
+      <span data-case="main"><i class="swatch" aria-hidden="true"></i>Original topic</span>
+      <span data-case="other"><i class="swatch" aria-hidden="true"></i>Words reversed</span>
+      <span data-case="pair"><i class="swatch" aria-hidden="true"></i>Replacement topic</span>
+    </div>
+    <div id="imported-rows" class="case-groups"></div>
+    <div class="case-info">
+      <div role="status"><strong id="imported-title"></strong><p id="imported-detail"></p><p id="imported-note"></p></div>
+      <div class="question-actions"><a id="imported-test">Test details</a><a id="imported-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
 </section>
 <section id="switches" aria-labelledby="sw" hidden>
   <div class="header-line"><h2 id="sw">Switch cases</h2><span id="switch-total" class="muted"></span></div>
@@ -4923,6 +4948,46 @@ dialog #close {display:block}
     display("all");
   }
   programMap();
+  function importedHistory() {
+    if(!fresh || !run || $("#decision-link").hidden) return;
+    const groups=[];
+    const owners=[
+      ["Toro","Answer 1 / 2",[[83,973,"1E6C8"],[83,973,"1E6C8"]],6,2],
+      ["Robo","Profile 1 / 2",[[71,252,"37B90"],[71,252,"37B90"]],4,2],
+      ["Inu","Flags 0–7 in order",[[0,253,"3379B"],[1,249,"34042"],[2,374,"22584"],[3,371,"22C13"],
+        [4,368,"23303"],[5,367,"2361D"],[6,366,"23A1F"],[7,354,"25B9B"]],16,8]
+    ];
+    let count=0,guards=0;
+    for(const [label,note,scenarios,direct,extra] of owners) {
+      const test="game-"+label.toLowerCase()+"-vm-branches",r=run.tests[test],o=r?.observations;
+      const toro=label==="Toro",size=new Set(scenarios.map(s=>s[2])).size;
+      if(r?.state!=="passed" || !o || r.programs?.join()!=="room-talk-state-tests.exe" ||
+         r.scripts?.join()!=="test_room_text.py" || o.restored_guards!==size ||
+         o.restored_cases!==3*scenarios.length || o.restored_direct!==direct ||
+         (toro?o.restored_reversed:o.restored_retry)!==extra ||
+         Object.keys(o).filter(k=>k.startsWith("restored_")).length!==4) return;
+      const paths=[];
+      scenarios.forEach(([bit,rank,site],index)=>{
+        const subject=label==="Inu"?"Flag "+bit:(toro?"Answer ":"Profile ")+(index+1);
+        for(const mark of ["0","A","B"]) {
+          const flip=toro && mark==="B",retry=!toro && mark==="A";
+          const title=subject+" · "+(mark==="0"?"Flag clear":"Table "+mark+" marked");
+          const detail="Rank "+rank+" · 0x"+site+" · Bit "+bit;
+          const result=toro ? (flip?"The two terms switched places.":"The terms stayed in the same order.")+
+            " Both later lines used the preferred term. The earlier prompt stayed skipped." :
+            (retry?"The first topic returned early. A replacement finished.":"The selected topic ran to completion.")+
+            (label==="Robo"?" The first day had already set bit 15.":"");
+          paths.push({mark,kind:flip?"other":retry?"pair":"main",title,detail,note:result,test});
+        }
+      });
+      groups.push({label,note,paths});
+      count+=paths.length;
+      guards+=size;
+    }
+    casePanel("imported",groups,guards+" conditions · "+count+" inputs",
+              groups[0].paths[0].test,"room_talk_revisit_test.inc");
+  }
+  importedHistory();
   const fileId = path => id("source",codeKey(path));
   const featureId = key => id("feature",key);
   function register(item) {

@@ -3913,3 +3913,7 @@ Three saved history inputs and both answers use the original topic. Its own entr
 ## Validate imported histories separately
 
 The report accepts all 36 save graph inputs together. The original conversation returned directly 26 times and a replacement returned 10 times. The import counts are independent of script dispatch coverage. Missing companions, an incorrect outcome, a different binary or a different test driver invalidates the group.
+
+## Inspect contact flags in the branch map
+
+Open Branches and select a tile under Imported contact history. Each triplet compares a clear flag, table A and table B for one answer, profile or topic. The detail shows the actual bit, predicate location and outcome. These input cases have their own test links. They do not change the ordinary condition totals.
