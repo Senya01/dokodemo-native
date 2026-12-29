@@ -229,10 +229,14 @@ def directed_question_reports(actor, name, script):
 
     if len(questions) != 14 or len(comparisons) != 3:
         raise ValueError(f"Unknown preset counts for {name}")
-    for preset, first in enumerate(questions[:4]):
-        for pair, second in enumerate(comparisons):
-            yield (f"Directed presets {actor} {preset} {pair} {digest(first)} {digest(second)} "
-                   "2 3 21").encode()
+    endings = [digest(first) for first in questions[:4]] + [sha256(b"B").hexdigest()]
+    pairings = [digest(second) for second in comparisons] + [sha256(b"C").hexdigest()]
+    for contact in (601, 602):
+        for preset, first in enumerate(endings):
+            for pair, second in enumerate(pairings):
+                typed = int(preset == 4) + int(pair == 3)
+                yield (f"Directed pair {actor} {contact} {preset} {pair} {first} {second} "
+                       f"2 {3+typed} 21").encode()
 
 
 def partner_paths(actor, topics):
@@ -1005,7 +1009,7 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
                     print(trace_masks(actor, code, [by_role[actor, role]], route=role))
             subtype_log = [s for s in result.stdout.splitlines()
                            if s.startswith((b"Subtype ", b"Lesson dispatch "))]
-            preset_log = [s for s in result.stdout.splitlines() if s.startswith(b"Directed presets ")]
+            preset_log = [s for s in result.stdout.splitlines() if s.startswith(b"Directed pair ")]
             if preset_log != required_presets:
                 raise ValueError("Directed question preset or restored wording differs from the script")
             if subtype_log != required_subtypes:

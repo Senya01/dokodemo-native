@@ -1,7 +1,8 @@
 // Include after room_friends_custom_question_test.inc. The same introduction
 // owns the picker, both question editors and the final return to the room.
 void RunDirectedQuestions(const std::filesystem::path& media,const recovered::PackageView& font,
-                          unsigned actor,unsigned preset,unsigned pair,ObservedProgram& program) {
+                          unsigned actor,unsigned contact,unsigned preset,unsigned pair,
+                          ObservedProgram& program) {
     using namespace gameplay;
     Check(actor<5,"Unknown directed question actor");
     const auto profile=[](unsigned species,const char* player) {
@@ -15,8 +16,8 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
     constexpr unsigned previews[]{0xb19d,0xbc85,0xb0d2,0xbdd2,0xbaa9};
     constexpr unsigned comparisons[]{0xb6dd,0xc1dc,0xb614,0xc34d,0xc003};
     constexpr unsigned replies[]{0xc9f3,0xd520,0xc8fd,0xd78d,0xd388};
-    Check(preset<=4 && pair<=3,"Unexpected question presets");
-    const bool original=!preset && !pair;
+    Check((contact==601 || contact==602) && preset<=4 && pair<=3,"Unexpected question presets");
+    const bool original=contact==601 && !preset && !pair;
     std::string ending="\x92\x6d\x82\xc1\x82\xc4\x82\xe9"; // First template preset.
     std::string comparison="\x8d\x44\x82\xab"; // First comparison preset.
 
@@ -40,7 +41,7 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
                 expected[2]=0x30000000u|(minute+row);
                 if(row==complete) expected[0]|=1;
                 else {
-                    expected[1]=0x20000000u|601;
+                    expected[1]=0x20000000u|contact;
                     text[3]="A";
                     if(row) text[4]="B";
                     text[5]=row?comparison:ending;
@@ -154,17 +155,20 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
         Check(book.ready() && book.count()==2 && book.tab()==3 && book.selected_row()==602,
               "Missing alternate card before recipient selection");
         book.Step(0,true,&rng);
-        book.Step(0x40,true,&rng);
-        book.Step(0,true,&rng);
+        if(contact==601) {
+            book.Step(0x40,true,&rng);
+            book.Step(0,true,&rng);
+        }
+        Check(book.selected_row()==contact,"Recipient highlight and selection differ");
         book.Step(0x2000,true,&rng);
-        Check(book.closing() && book.ChosenGuest()==601 && !book.actions_visible(),
+        Check(book.closing() && book.ChosenGuest()==contact && !book.actions_visible(),
               "Visitor list did not return the selected contact");
         talk.FinishVisitorChoice(book.ChosenGuest());
         ++picks;
         visit.WaitForAsk();
         const auto menu=talk.answer_options();
         Check(talk.TakeFriendsBanner()==true && menu.size()==6 &&
-              visit.messages.at(addressed[actor]).find(words.DisplayName(601))!=std::string::npos,
+              visit.messages.at(addressed[actor]).find(words.DisplayName(contact))!=std::string::npos,
               "Missing addressed question prompt for the selected friend");
         if(!restored) {
             choose(6,5);
@@ -228,7 +232,7 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
     const auto digest=[](const std::string& label) {
         return core::sha256_hex(reinterpret_cast<const std::uint8_t*>(label.data()),label.size());
     };
-    std::cout<<(preset==4 || pair==3?"Directed entries ":"Directed presets ")<<actor<<" "<<preset<<" "<<pair<<" "<<digest(ending)<<" "
+    std::cout<<"Directed pair "<<actor<<" "<<contact<<" "<<preset<<" "<<pair<<" "<<digest(ending)<<" "
              <<digest(comparison)<<" "<<picks<<" "<<editors<<" "<<asks<<std::endl;
     if(original) std::cout<<"Actor "<<actor<<" directed questions row 601 picks "<<picks<<" asks "<<asks
              <<" editors "<<editors<<" template 1 comparison 1 cancellations 2 restored 2"<<std::endl;
@@ -236,8 +240,9 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
 
 void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::PackageView& font,unsigned actor) {
     ObservedProgram program;
-    for(unsigned preset=0;preset<=4;++preset)
-        for(unsigned pair=0;pair<=3;++pair)
-            RunDirectedQuestions(media,font,actor,preset,pair,program);
+    for(unsigned recipient:{601u,602u})
+        for(unsigned preset=0;preset<=4;++preset)
+            for(unsigned pair=0;pair<=3;++pair)
+                RunDirectedQuestions(media,font,actor,recipient,preset,pair,program);
     roster_sweep::WriteCommands(program,actor,roster_sweep::Profile::directed);
 }

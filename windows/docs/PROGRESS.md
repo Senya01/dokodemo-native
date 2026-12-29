@@ -3785,3 +3785,7 @@ The question editor runs now report their actual command positions and edges, gr
 ## Type either ending in a directed question
 
 The keyboard now covers an entered ending in either or both forms in addition to the preset pairs. That adds 40 cases to the 60 existing combinations. A, B and C have distinct roles so the test can detect a subject, alternative or comparison ending being written into the wrong field. Each second visit checks the two stored questions under the same contact.
+
+## The second contact in the notebook
+
+Pick either contact in the sorted notebook, then verify the name in the question, both recipient fields and both complete records after a fresh load. Every pair of endings runs with both recipients. That covers 200 local paths for the five companions, including the case where the first highlighted card is the intended recipient.
