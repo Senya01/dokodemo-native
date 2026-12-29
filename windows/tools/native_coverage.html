@@ -628,6 +628,10 @@ dialog #close {display:block}
 #stories [data-case=declined] {--shade:#7abfff}
 #stories [data-case=cancelled] {--shade:#f6ae86}
 #species-rows {grid-template-columns:11fr 6fr 8fr minmax(112px,4fr)}
+#repeat-words-rows {grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+#repeat-words-rows .questions-field {grid-template-columns:repeat(10,minmax(0,1fr));grid-auto-rows:24px}
+#repeat-words-rows .questions-group h3 {flex-wrap:wrap}
+#repeat-words-rows .questions-group {align-self:start}
 #species-rows .questions-field {grid-template-columns:repeat(11,minmax(0,1fr))}
 #species-rows .questions-group:nth-child(2) .questions-field {grid-template-columns:repeat(5,minmax(0,1fr))}
 #species-rows .questions-group:nth-child(3) .questions-field {grid-template-columns:repeat(8,minmax(0,1fr))}
@@ -1144,6 +1148,19 @@ dialog #close {display:block}
     <div class="case-info">
       <div role="status"><strong id="species-title"></strong><p id="species-detail"></p><p id="species-note"></p></div>
       <div class="question-actions"><a id="species-test">Test details</a><a id="species-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+  <div id="repeat-words" class="case-panel" hidden>
+    <div class="header-line"><h3>Teaching a familiar word again</h3><span class="muted" id="repeat-words-total"></span></div>
+    <p class="description" id="repeat-words-help">Each row follows one subtype and role. Read pairs from left to right for Toro, Robo, Usagi, Inu and Kaeru. Both answers check the words the companion used before asking the question.</p>
+    <div class="legend">
+      <span data-case="main"><i class="swatch" aria-hidden="true"></i>+ Agree</span>
+      <span data-case="other"><i class="swatch" aria-hidden="true"></i>− Disagree</span>
+    </div>
+    <div id="repeat-words-rows" class="case-groups"></div>
+    <div class="case-info">
+      <div role="status"><strong id="repeat-words-title"></strong><p id="repeat-words-detail"></p><p id="repeat-words-note"></p></div>
+      <div class="question-actions"><a id="repeat-words-test">Test details</a><a id="repeat-words-code" target="_blank" rel="noreferrer">Test source</a></div>
     </div>
   </div>
 </section>
@@ -2990,6 +3007,43 @@ dialog #close {display:block}
     casePanel("species",groups,topics+" topics · 67 inputs",groups[0].paths[0].test,"room_prompt_test.inc");
   }
   speciesNames();
+  function repeatWords() {
+    if(!fresh || !run || v.repeat_words?.length!==18) return;
+    const actors=["Toro","Robo","Usagi","Inu","Kaeru"],groups=[];
+    const pc=[0x3fee,0x3ff1,0x402d,0x4038,0x3f1c];
+    const hex=n=>"0x"+n.toString(16).toUpperCase();
+    const tests=actors.map(actor=>"game-"+actor.toLowerCase()+"-lesson-categories");
+    for(const [i,test] of tests.entries()) {
+      const row=run.tests[test],data=row?.observations;
+      if(row?.state!=="passed" || row.programs?.join()!=="room-talk-state-tests.exe" ||
+         row.scripts?.join()!=="test_room_text.py" || data?.repeat_label_pc!==pc[i] ||
+         data.repeat_label_texts!==73 || Object.keys(data).filter(k=>k.startsWith("repeat_label_")).length!==20) return;
+    }
+    const classes=new Set();
+    let roles=0;
+    for(const [label,word,variants] of v.repeat_words) {
+      if(classes.has(word) || !Array.isArray(variants) || !variants.length || variants.length>14) return;
+      classes.add(word);
+      const masks=tests.map(test=>run.tests[test].observations["repeat_label_class_"+word]);
+      if(masks.some(n=>n!==4**variants.length-1)) return;
+      const paths=[];
+      for(const [row,[subtype,role]] of variants.entries()) {
+        for(const [i,actor] of actors.entries()) for(const yes of [1,0]) {
+          const bit=2*row+yes;
+          const title=actor+" · "+(yes?"Agree":"Disagree")+" · Subtype "+subtype+" · Role "+role;
+          const detail=actor+" named the learned class before the question. The complete line matched the installed script. "+
+            (yes?"The answer added a positive trait.":"The answer added a negative trait. The word kept its original reading.");
+          const note="Class "+hex(word)+" · Switch 0xC84 · Reply "+hex(pc[i])+" · Row 163 · Result bit "+bit;
+          paths.push({mark:yes?"+":"−",kind:yes?"main":"other",title,detail,note,test:tests[i]});
+        }
+      }
+      roles+=variants.length;
+      groups.push({label,paths,note:variants.length+(variants.length===1?" entry":" entries")+" · 5 companions"});
+    }
+    if(roles!==101) return;
+    casePanel("repeat-words",groups,"101 entries · 1,010 checks",tests[0],"room_lesson_choices_test.inc");
+  }
+  repeatWords();
 
   function phoneVisits() {
     if(!fresh || !run) return;

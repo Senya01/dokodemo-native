@@ -3993,3 +3993,7 @@ Including field 9 gives 101 category, subtype and role combinations per companio
 ## What the repeat lesson report records
 
 The label reader consumes exactly one response for each combination of companion, word class, subtype, role and answer. Each class stores two bits per role in a fixed order. The report includes the script message address and the distinct text count. A missing comparison, duplicate line, wrong message or result from a different test does not qualify. Only the comparison bits and counts are published. The names come from the player’s installation. The older visit count for a guest lesson stays separate.
+
+## Repeat lessons on the map
+
+The names section arranges repeat lessons into 18 classes. Each row has one pair per companion, with agreement on the left and disagreement on the right. Select a tile to see the word subtype, role, companion, message address and test link. The map shows this section only with the five completed lesson checks.

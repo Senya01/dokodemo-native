@@ -290,6 +290,17 @@ def guest_profile_layout(tests):
             for key, name, _, group, rank, body, width, cases in guest_profile_cases()]
 
 
+def repeat_word_layout(run):
+    from native_verification import repeat_word_results
+    from room_outing_cases import REPEAT_WORD_CLASSES, repeat_word_groups
+
+    if len(repeat_word_results(run["tests"], current=False)) != 5:
+        return []
+    entries = [(name, 1 << arm, variants) for arm, (name, variants) in
+               enumerate(zip(REPEAT_WORD_CLASSES, repeat_word_groups(), strict=True))]
+    return sorted(entries, key=lambda group: -len(group[2]))
+
+
 def selector_layout(run):
     """Match the direct category reports to the corresponding script masks."""
     from native_verification import lesson_selectors
@@ -350,6 +361,8 @@ def build(boot=None, record=RUN, local=None):
                                 and status["verified_targets"] else [])
     status["lesson_selectors"] = (selector_layout(run) if run and not status["stale"]
                                   and status["verified_targets"] else [])
+    status["repeat_words"] = (repeat_word_layout(run) if run and not status["stale"]
+                              and status["verified_targets"] else [])
     data["verification"] = status
     passed, checks_total = acceptance_counts(status)
     owners = load_json(ROOT / "docs/native-owners.json")
