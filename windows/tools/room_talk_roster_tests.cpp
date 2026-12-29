@@ -994,6 +994,44 @@ void RoboLateDate(const gameplay::RoomTalkState& original,const gameplay::ColdRo
     }
 }
 
+// Run one Monday through Sunday for each season. The three
+// alternative replies use different locals (season, weekday, hour).
+void RoboLateHours(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                   const recovered::PackageView& font,const std::vector<unsigned>& entries,Counts& totals) {
+    Check(entries.at(71)==0x5fd75,"Robo late-hour callback moved");
+    auto talk=std::make_unique<gameplay::RoomTalkState>(original);
+    const auto speech=talk_sweep::ReadSpeech(*talk);
+    constexpr int mondays[][2]{{1,5},{3,2},{6,1},{9,7}};
+    constexpr unsigned lines[]{0x5fea7,0x5fec9,0x5fef8};
+    for(const auto& [month,first]:mondays) {
+        const auto returned=totals.direct,answered=totals.accepted,second=totals.alternate;
+        for(int weekday=0;weekday<7;++weekday) {
+            const int hour=(weekday+23)%24;
+            talk->SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+                {2026,month,first+weekday,hour,7})));
+            const std::string values[]{"\x16"+speech.pool.at(0x9336+3*((month%12)/3))+"\x16",
+                speech.pool.at(0x9342+3*weekday)+"\x97\x6a\x93\xfa","\x16"+std::to_string(hour)+"\x16\x8e\x9e"};
+            for(unsigned ending=0;ending<3;++ending) for(unsigned answer:{0u,1u}) {
+                Paths paths{Draws::zero,false,true};
+                TopicProbe visit;
+                visit.draws[0x5fe9e]={3,ending};
+                RunPath(*talk,actor,font,1,unsigned(entries.size()),71,entries[71],paths,{answer},totals,
+                        nullptr,nullptr,&visit);
+                Check(visit.draws.at(0x5fe9e).used==1 && visit.options.size()==1 &&
+                      visit.options[0].size()==2 && visit.options[0][0]==speech.pool.at(0xe305) &&
+                      visit.options[0][1]==speech.pool.at(0xe310),"Wrong late-night question");
+                for(unsigned i=0;i<3;++i)
+                    Check(visit.messages.count(lines[i])==(ending==i),"Unexpected reason for staying awake");
+                visit.Expect(lines[ending],values[ending]);
+            }
+        }
+        Check(totals.direct-returned==42 && totals.accepted-answered==42 &&
+              totals.alternate-second==21,"Missing late-night return");
+        std::cout<<"Robo awake month "<<month<<" monday "<<first<<" days 7 reasons 3 returned "
+                 <<totals.direct-returned<<" second "<<totals.alternate-second<<'\n';
+    }
+}
+
 void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::PackageView& font,
                           unsigned species,const gameplay::RoomTalkState& original,
                           const gameplay::ColdRoomActor& actor,const std::vector<unsigned>& entries) {
@@ -1039,6 +1077,7 @@ void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::Pack
     if(species==1) {
         RoboNightSky(talk,body,font,entries,totals);
         RoboLateDate(talk,body,font,entries,totals);
+        RoboLateHours(talk,body,font,entries,totals);
     }
     WriteCalendar(totals,entries,species,roster_sweep::Profile::catalog_resident);
     Check(totals.direct==totals.runs && totals.alternate,"Unresolved resident calendar");

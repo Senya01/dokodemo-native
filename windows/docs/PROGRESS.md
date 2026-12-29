@@ -3227,3 +3227,7 @@ The calendar test visits the original callback with a separately initialized dat
 ## The new date in Robo's late-night conversation
 
 Two answers in each month check the highlighted month in the menu and the season in Robo's reply. On leap day, March 1, New Year's Eve and January 1, the callback also combines four openings and four endings. Every combination checks both choices in the follow-up question and the repetition of the current date where appropriate. Each execution starts from a separate room state.
+
+## Robo's reasons for staying awake
+
+In one Monday-to-Sunday week per season, both replies lead to three possible reasons for staying awake. The test checks the actual word for the season, the weekday written in Japanese, or the highlighted hour in each ending. It covers 168 returns and keeps the separate star and date conversations intact.
