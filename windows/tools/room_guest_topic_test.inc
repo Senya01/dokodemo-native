@@ -311,9 +311,35 @@ struct GuestBirthday {
 // With no note on the next visit, the guest can choose one of nine
 // expressions. The actor owns the table and supplies the actual wording.
 struct VisitorRemark {
-    unsigned index,roll;
+    unsigned index,roll,rank;
+    unsigned expected{};
+    bool alternate{};
+    int uses{};
     unsigned procedure{},pool{},row{};
     bool preferenceDraw{};
+
+    // The guest is in the room. Enumerate the two script predicates
+    // directly from the live rows before the draw, without using Candidates.
+    std::vector<unsigned> Rows(const gameplay::RoomVocabulary& v) const {
+        std::vector<unsigned> primary,preferred;
+        for(unsigned r=0;r<700;++r) {
+            if(!(v.FieldInt(r,0)&4) || (v.FieldInt(r,11)&2)) continue;
+            const auto group=v.FieldInt(r,7),likes=v.FieldInt(r,12);
+            if(index==0 && group!=8192) continue;
+            if((index==1 || index==7) && !(group&48)) continue;
+            if(index==2 || index==3) {
+                if(group!=65536) continue;
+            } else if(!(likes&6)) continue;
+            primary.push_back(r);
+            if(index<7 ? (v.FieldInt(r,14)&v.FieldInt(r,15)&0x20000) : (likes&4))
+                preferred.push_back(r);
+        }
+        auto& candidates=(roll>=25 && !preferred.empty())?preferred:primary;
+        const auto recent=[&](unsigned r){return v.FieldInt(r,4)>=5;};
+        if(!std::all_of(candidates.begin(),candidates.end(),recent))
+            candidates.erase(std::remove_if(candidates.begin(),candidates.end(),recent),candidates.end());
+        return candidates;
+    }
 
     static unsigned Selector(unsigned actor) {
         constexpr unsigned sites[]{0xe95e,0xf4b0,0xe8a6,0xf723,0xf314};
@@ -340,17 +366,29 @@ struct VisitorRemark {
         }
         Check(pause.kind==Kind::lookup && pause.resume==0x124e && pause.block==0x123d &&
               pause.caller==0x12bf && bound,"Missing vocabulary for the guest remark");
+        const auto& v=talk.vocabulary();
+        const auto rows=Rows(v);
+        Check(rows.size()==bound && rank<bound,"Wrong guest word count");
         pool=bound;
-        return 0;
+        expected=rows[rank];
+        uses=v.FieldInt(expected,4);
+        return rank;
     }
     void Inspect(const gameplay::RoomTalkState& talk,unsigned pc) {
         const auto& operands=talk.message_word_operands();
         Check(pool && !row && operands.size()==1,"Expected a single word in the guest remark");
         const auto& op=operands.front();
-        Check(op.row>0 && op.row<600 && op.field==1 && op.control_pc==pc+1 && op.local==1,
+        // Each reply passes true to 1011. A non-NIL field 13
+        // replaces field 1 for the selected row.
+        alternate=talk.vocabulary().HasField(expected,13);
+        const unsigned field=alternate?13u:1u;
+        Check(op.row>0 && op.row<600 && op.field==field && op.control_pc==pc+1 && op.local==1,
               "Wrong dictionary field in guest remark");
         row=unsigned(op.row);
-        const auto word=talk.vocabulary().FieldText(row,1);
+        const auto& v=talk.vocabulary();
+        Check(expected==row && (v.FieldInt(row,11)&2) && v.FieldInt(row,4)==uses+1,
+              "Guest word did not match the selected rank or usage");
+        const auto word=v.FieldText(row,field);
         Check(op.length && talk.text().substr(op.offset,op.length)==word &&
               talk.text().find(talk_sweep::Remark(talk,procedure,std::string(word)))!=std::string::npos,
               "Wrong phrase or word in guest remark");
@@ -855,22 +893,36 @@ void CheckGuestNotes(const gameplay::RoomTalkState& guest,const gameplay::ColdRo
         Check(GuestNote::Notes(visit).empty(),"Consumed remark returned after restore");
         // Replay the third visit independently from the consumed notebook.
         for(unsigned option=0;option<9;++option) for(unsigned roll:{24u,25u}) {
-            auto third=std::make_unique<gameplay::RoomTalkState>(visit);
-            GuestQuiz quiz{false,0,0};
-            const auto& words=third->vocabulary();
-            quiz.Plan(GuestPools(words),words,0);
-            VisitorRemark remark{option,roll};
-            GuestNote again{notes.front(),reply,{},&remark};
-            const auto start=trace.program.size();
-            CheckGuestRevisit(*third,font,actor,&quiz,nullptr,nullptr,nullptr,&again);
-            Check(again.seen.size()==4 && GuestNote::Notes(*third).empty(),"Missing third-visit fallback");
-            remark.Verify(trace,start,actor);
+            unsigned pool=0,entry=0,first=0,last=0,lines=0,contacts=0,names=0;
+            for(unsigned rank=0;!rank || rank<pool;++rank) {
+                auto third=std::make_unique<gameplay::RoomTalkState>(visit);
+                GuestQuiz quiz{false,0,0};
+                const auto& words=third->vocabulary();
+                quiz.Plan(GuestPools(words),words,0);
+                VisitorRemark remark{option,roll,rank};
+                GuestNote again{notes.front(),reply,{},&remark};
+                const auto start=trace.program.size();
+                CheckGuestRevisit(*third,font,actor,&quiz,nullptr,nullptr,nullptr,&again);
+                Check(again.seen.size()==4 && GuestNote::Notes(*third).empty(),"Missing third-visit fallback");
+                remark.Verify(trace,start,actor);
+                contacts=unsigned(words.FieldInt(601,20));
+                lines=unsigned(again.seen.size());
+                Check(contacts==3,"Guest visit counter changed");
+                if(!rank) {
+                    pool=remark.pool;
+                    entry=remark.procedure;
+                    first=remark.row;
+                } else Check(remark.pool==pool && remark.procedure==entry && last<remark.row,
+                             "Guest word ranks changed order");
+                last=remark.row;
+                if(remark.alternate) ++names;
+            }
             std::cout<<"Guest phrase actor "<<actor<<" option "<<option<<" reply "<<reply+1
-                     <<" roll "<<roll<<" entry "<<remark.procedure<<" pool "<<remark.pool<<" word "<<remark.row
-                     <<" lines "<<again.seen.size()<<" contact "<<words.FieldInt(601,20)<<std::endl;
+                     <<" roll "<<roll<<" entry "<<entry<<" pool "<<pool<<" first "<<first
+                     <<" last "<<last<<" names "<<names<<" lines "<<lines<<" contact "<<contacts<<std::endl;
             if(option==0 && roll==24)
                 std::cout<<"Private remark actor "<<actor<<" topic "<<topic[actor]<<" reply "<<reply+1
-                         <<" messages "<<note.seen.size()<<" remaining 0 third "<<again.seen.size()
+                         <<" messages "<<note.seen.size()<<" remaining 0 third "<<lines
                          <<" repeats 0"<<std::endl;
         }
     }

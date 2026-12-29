@@ -3489,3 +3489,7 @@ For each of the five companions, play a guest's visit after each of the four pos
 ## The guest vocabulary draw at 24 and 25
 
 Replay each returning guest phrase on both sides of the dictionary preference threshold. Across 360 third visits the script executes the write that drops the secondary filter on 24 and jumps over it on 25. Four residents narrow the last phrase to one row. Usagi still has 120 rows for it. A branch without a change of spelling is checked separately from the wording.
+
+## Every dictionary rank in returning guest speech
+
+Each third visit starts again from the state after the note was read. The check independently enumerates the eligible rows from flags, word category, preference and usage, then tests all 21,028 rank choices across the 360 cases. It checks the selected row, the usage increment and repeat flag, the inserted text and the return. The first test incorrectly expected only field 1. All 45 source procedures ask for the alternate form if present. Inu uses field 13 in 28 cases. These counts describe the tested dictionaries, with no extrapolation to other cards or remote visits.
