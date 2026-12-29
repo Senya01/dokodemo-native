@@ -301,6 +301,23 @@ def repeat_word_layout(run):
     return sorted(entries, key=lambda group: -len(group[2]))
 
 
+def outing_cameras(tests):
+    from native_verification import delivery_views, roof_conversations
+
+    groups = []
+    roof = roof_conversations(tests, current=False)
+    if roof:
+        views = [dict(values, side=side) for side, values in roof.items()]
+        groups.append(dict(title="Rooftop", test="game-out-and-back", views=views))
+    for actor, views in delivery_views(tests, current=False).items():
+        name = f"game-{actor.lower()}-outing-gifts"
+        obs = tests[name]["observations"]
+        choices = [dict(view, item=obs[field], answer=i) for i, (field, view) in
+                   enumerate(zip(("first_gift", "second_gift"), views, strict=True), 1)]
+        groups.append(dict(title=actor, test=name, views=choices))
+    return groups
+
+
 def trip_layout(run):
     from native_verification import outing_routes, outing_returns
 
@@ -372,6 +389,7 @@ def build(boot=None, record=RUN, local=None):
                                   if status["calendar_decisions"] else {})
     status["outing_lessons"] = outing_lessons(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
     status["room_trips"] = trip_layout(run) if run and not status["stale"] and status["verified_targets"] else {}
+    status["outing_cameras"] = outing_cameras(run["tests"]) if status["room_trips"] else []
     status["guest_profiles"] = (guest_profile_layout(run["tests"]) if run and not status["stale"]
                                 and status["verified_targets"] else [])
     status["lesson_selectors"] = (selector_layout(run) if run and not status["stale"]

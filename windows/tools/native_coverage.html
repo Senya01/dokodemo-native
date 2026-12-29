@@ -593,6 +593,18 @@ dialog #close {display:block}
 #trip-grid button[data-return=both] {background-image:linear-gradient(135deg,transparent 83%,#15384b 84%)}
 #trip-info p {color:var(--muted);margin:5px 0}
 @media (forced-colors:active) {#trip-grid button {border:1px solid ButtonText}}
+#trip-camera {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+#trip-camera h3 {margin:0;font-size:15px}
+#trip-camera-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;margin:12px 0}
+#trip-camera-grid > div {display:grid;grid-template-columns:1fr 1fr;gap:3px}
+#trip-camera-grid strong {grid-column:span 2;font-size:13px;margin:0 0 3px}
+#trip-camera-grid button {background:var(--green);font-size:13px;font-weight:bold;text-align:center;min-height:32px;
+  padding:0;border:0;border-radius:0;color:#07141b;cursor:pointer}
+#trip-camera-grid button[data-edge] {background:#84bdc8}
+#trip-camera-grid button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--bg)}
+#trip-camera-grid button:is(:hover,:focus-visible,[aria-pressed=true]) {z-index:1;outline:2px solid white;outline-offset:0}
+#trip-camera-detail {color:var(--muted);margin:5px 0}
+@media (forced-colors:active) {#trip-camera-grid button {border:1px solid ButtonText}}
 #excursion-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,203px),1fr));gap:7px;margin:12px 0}
 #excursion-grid .questions-group {grid-column:auto}
 #excursion-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(25px,1fr));grid-auto-rows:25px}
@@ -1372,6 +1384,15 @@ dialog #close {display:block}
   <div id="trip-info">
     <div role="status"><strong id="trip-title"></strong><p id="trip-manual"></p><p id="trip-timer"></p><p id="trip-note"></p></div>
     <div class="question-actions"><a id="trip-test">Test details</a><a id="trip-code" target="_blank" rel="noreferrer">Test source</a></div>
+  </div>
+  <div id="trip-camera" hidden>
+    <div class="header-line"><h3>Camera movement</h3><span class="muted" id="trip-camera-count"></span></div>
+    <p class="description">Choose a roof edge to follow a conversation or an answer to see how the camera frames two characters during a gift delivery.</p>
+    <div id="trip-camera-grid"></div>
+    <div id="trip-camera-info">
+      <div role="status"><strong id="trip-camera-title"></strong><p id="trip-camera-detail"></p></div>
+      <div class="question-actions"><a id="trip-camera-test">Test details</a><a id="trip-camera-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
   </div>
 </section>
 
@@ -4103,6 +4124,60 @@ dialog #close {display:block}
     }
   }
   trips();
+  function outingCameras() {
+    const groups=v.outing_cameras;
+    if(!fresh || !groups?.length) return;
+    $("#trip-camera").hidden=false;
+    const field=$("#trip-camera-grid"), keys=[];
+    let active;
+    for(const {title,views,test} of groups) {
+      const row=el("div");
+      row.setAttribute("role","group");
+      row.setAttribute("aria-label",title);
+      row.append(el("strong",title));
+      for(const entry of views) {
+        const {side,answer}=entry, n=keys.length;
+        const label=side?(side==="west"?"West":"East"):"Reply "+answer;
+        const button=el("button",label);
+        keys.push(button);
+        button.type="button";
+        button.tabIndex=n===0?0:-1;
+        if(side) button.dataset.edge=side;
+        button.title=title+" · "+label;
+        button.setAttribute("aria-label",button.title);
+        button.setAttribute("aria-pressed","false");
+        button.onfocus=button.onclick=()=>{
+          active?.setAttribute("aria-pressed","false");
+          active=button;
+          for(const node of keys) node.tabIndex=node===button?0:-1;
+          button.setAttribute("aria-pressed","true");
+          const coord=side?(side==="west"?"−":"+")+entry.distance:entry.start+" → "+entry.centre;
+          $("#trip-camera-title").textContent=button.title+" · Camera X "+coord;
+          $("#trip-camera-detail").textContent=side?
+            "Toro showed "+entry.messages+" messages. "+(entry.editors?"One answer and a cancelled word entry. ":"Two answers. ")+
+            "The camera spent "+entry.zoom+" updates in conversation view. The camera stayed wide for "+entry.wide+
+            " before activity "+entry.away+" on the roof. Home activity "+entry.home+" followed.":
+            "Gift "+entry.item+". The test follows the camera for 20 updates as it moves to frame both characters, then "+
+            (entry.samples-20)+" more as it settles.";
+          $("#trip-camera-code").href=source+"tools/"+(side?"room_continuity_test.inc":"room_away_timer_test.inc");
+          $("#trip-camera-test").href="#"+testId(test);
+        };
+        button.onkeydown=event=>{
+          const width=keys.findIndex(k=>k.offsetTop!==keys[0].offsetTop);
+          const stride=width>0?width:keys.length;
+          const to={ArrowLeft:n-1,ArrowRight:n+1,ArrowUp:n-stride,ArrowDown:n+stride,Home:0,End:keys.length-1};
+          if(!Object.hasOwn(to,event.key)) return;
+          event.preventDefault();
+          keys[to[event.key]]?.focus();
+        };
+        row.append(button);
+      }
+      field.append(row);
+    }
+    $("#trip-camera-count").textContent=keys.length+" checks";
+    keys[0].onclick();
+  }
+  outingCameras();
 
   function outingLessons() {
     const actors=Object.entries(v.outing_lessons||{});

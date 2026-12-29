@@ -4089,3 +4089,7 @@ The test log links each camera position to the dialogue directly before it and t
 ## The camera position behind each gift choice
 
 Each of the ten gift receipts includes the first camera position, the shared centre and the number of samples. Both choices must retain the same trajectory endpoints for the same companion. On these five controlled outings the host stands at 400, except for Kaeru at −200. Subtracting the shared offset gives 0 and −600 respectively. The signed coordinates are stored as distances from the left boundary in the test report.
+
+## Camera tiles on the outing map
+
+The two roof tiles show the answer count, the editor, the length of the zoom and the activities that followed. The other ten tiles show both replies for each companion, the gift identifier and the measured camera positions. Each tile links to its own test result and the source of the check.
