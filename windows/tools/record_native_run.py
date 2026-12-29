@@ -3873,6 +3873,14 @@ def measurements(name, output):
             f"event36=1 offered={3*seat} slot=0 received={item} returned=1"
             for i, pair in enumerate(awards) for seat, item in enumerate(pair)),
             "Missing a gift roulette seat, stop, delivery or return")
+        # The exact line check above ties each reading to its seat and completed return.
+        receipt = {}
+        for line in wheel:
+            row = dict(field.split("=", 1) for field in line.split()[2:])
+            actor = ACTORS[int(row["actor"])].lower()
+            seat = ("first", "second")[int(row["seat"])]
+            receipt[f"{actor}_gift_{seat}_item"] = int(row["received"])
+            receipt[f"{actor}_gift_{seat}_ticks"] = int(row["ticks"])
         viewers = [s for s in output.splitlines() if s.startswith("GAME67 ")]
         slots = [(i, s, 3 * s, 0) for i in range(5) for s in (0, 1)] + [(0, 0, 1, 1), (1, 1, 3, 1)]
         require(sorted(viewers) == sorted(
@@ -3886,6 +3894,7 @@ def measurements(name, output):
                 "profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
                 "gift_views": len(viewers), "nonzero_receipts": 2, "view_events": 2 * len(viewers),
                 "gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),
+                **receipt,
                 **partner_measurements(output), "partner_topics": sum(count for count, _ in coverage),
                 "partner_refusals": sum(refused for _, refused in coverage),
                 "partner_reports": len(partners) * 4, "forgotten_cards": len(partners) * 4,

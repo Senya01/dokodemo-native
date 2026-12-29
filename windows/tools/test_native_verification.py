@@ -698,7 +698,12 @@ class JournalTests(unittest.TestCase):
                 rows.append(f"sender-greeting actor={actor} sender={sender} greeting_answers={answers} "
                             f"gifts=1 diaries=1 lessons=3 memo_lesson={memo} memo_answers=2 "
                             f"name_lines={mentions} repeats=0 flags=65")
+        gifts = {}
+        names = ("toro", "robo", "usagi", "inu", "kaeru")
         for actor, pair in enumerate(((113, 16), (100, 18), (114, 14), (111, 17), (98, 19))):
+            for index, role in enumerate(("first", "second")):
+                gifts[f"{names[actor]}_gift_{role}_item"] = pair[index]
+                gifts[f"{names[actor]}_gift_{role}_ticks"] = 239 if index else 232
             for seat, item in enumerate(pair):
                 rows.append(f"Gift roulette actor={actor} seat={seat} target={1-seat} ticks={239 if seat else 232} "
                             f"event36=1 offered={3*seat} slot=0 received={item} returned=1")
@@ -740,6 +745,7 @@ class JournalTests(unittest.TestCase):
             "profile_reads": 330, "profile_fields": 11, "farewell_resets": 5,
             "gift_views": 12, "nonzero_receipts": 2, "view_events": 24,
             "gift_returns": 10, "gift_actors": 5, "moved_slots": 5,
+            **gifts,
             "partner_topics": 182, "partner_refusals": 7, "partner_reports": 20, "forgotten_cards": 20,
             "sender_profiles": 10, "memo_lessons": 30, "sender_mentions": 15, "memo_choices": 20,
             "question_reports": 55, "question_visits": 115, "mail_asks": 925, "mail_returns": 230,
@@ -2746,13 +2752,24 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(gift_exchanges(tests, current=False), {})
         with self.assertRaises(ValueError):
             gift_exchanges(tests)
-        for actor in ACTORS:
-            for seat in ("first", "second"):
+        observed = {}
+        awards = ((113, 16), (100, 18), (114, 14), (111, 17), (98, 19))
+        for actor, pair in zip(ACTORS, awards, strict=True):
+            observed[actor] = []
+            for index, seat in enumerate(("first", "second")):
                 prefix = f"{actor.lower()}_gift_{seat}_"
                 counters[prefix+"commands"] = 32
                 counters[prefix+"additional"] = int(seat == "first")
-        self.assertEqual(gift_exchanges(tests), {actor: [(32, 1), (32, 0)] for actor in ACTORS})
+                counters[prefix+"item"] = pair[index]
+                counters[prefix+"ticks"] = 239 if index else 232
+                observed[actor].append((32, 1-index, pair[index], 239 if index else 232))
+        self.assertEqual(gift_exchanges(tests), observed)
         for key in list(counters):
+            if key.endswith(("_item", "_ticks")):
+                counters[key] += 1
+                with self.assertRaises(ValueError):
+                    gift_exchanges(tests)
+                counters[key] -= 1
             saved = counters.pop(key)
             with self.assertRaises(ValueError):
                 gift_exchanges(tests, current=False)

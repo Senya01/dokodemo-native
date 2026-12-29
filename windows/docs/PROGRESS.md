@@ -3577,3 +3577,7 @@ The five columns show what survived saving and reloading the guest card. Sharing
 ## The gift wheel from each seat
 
 The room test follows each companion in both seats of a local exchange. It checks the calls, spoken lines and returns on either side of the wheel stop. It also checks the item in the bag after the viewer closes. Both participants can run the same instructions. The coverage total counts those instructions once. This test uses two participants on one machine.
+
+## What each participant received
+
+The results store the item ID and stop time for each of ten returns. The wheel takes 232 updates for the first seat and 239 for the second. The reader rejects missing or mismatched items, early stops and repeated results. A further pair of receipts checks occupied bags separately.

@@ -1113,7 +1113,7 @@ def return_letters(tests, *, current=True):
 
 
 def gift_exchanges(tests, *, current=True):
-    """The two sides of an approved gift exchange run different scripts."""
+    """Read the wheel stop, receipt and script counts for each local seat."""
     from native_code_inventory import ACTORS
     case = tests.get("game-room-talk-state")
     if not case or case.get("state") != "passed":
@@ -1128,14 +1128,19 @@ def gift_exchanges(tests, *, current=True):
     require(all(type(fields.get(k)) is int and fields[k] == n for k, n in totals.items()),
             "Missing gift announcements, swaps or viewer dismissals")
     summary = {}
-    for actor in ACTORS:
+    awards = ((113, 16), (100, 18), (114, 14), (111, 17), (98, 19))
+    for actor, pair in zip(ACTORS, awards, strict=True):
         summary[actor] = []
-        for seat in ("first", "second"):
+        for seat, expected in zip(("first", "second"), pair, strict=True):
             prefix = f"{actor.lower()}_gift_{seat}_"
             hits, extra = fields.get(prefix+"commands"), fields.get(prefix+"additional")
             require(type(hits) is int and type(extra) is int and 0 <= extra <= hits and hits > 0,
                     f"Missing {actor} gift trace in the {seat} seat")
-            summary[actor].append((hits, extra))
+            item, ticks = fields.get(prefix+"item"), fields.get(prefix+"ticks")
+            require(type(item) is int and item == expected and type(ticks) is int and
+                    ticks == (232 if seat == "first" else 239),
+                    f"Wrong {actor} gift or stop time in the {seat} seat")
+            summary[actor].append((hits, extra, item, ticks))
     return summary
 
 
