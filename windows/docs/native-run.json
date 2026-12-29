@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "source_revision": "47b32bc9ce473c1a87fb8dac055cc86f3979b511",
-  "completed_utc": "2026-12-29T21:51:04+00:00",
+  "source_revision": "def10e7eba38fa058a064e3f1ef875b267d5517c",
+  "completed_utc": "2026-12-29T23:27:32+00:00",
   "platform": "Windows x64",
   "configuration": "Release",
   "audio": "null",
   "windows": false,
   "source": {
     "files": 518,
-    "sha256": "dc9b145e274dd262c6a1ea82648a82cdebf74e29354c8eb191a2407af05c64cf"
+    "sha256": "eeda1714d3dd569de0800c447888a08aed880553b8b0a846bdcaa249d9fd13e6"
   },
-  "plan_sha256": "50598738853a40cc19be41c52dac66c057cc932e0a94d13d8a7735f5b64bb7f9",
+  "plan_sha256": "2b6054c63c35ae856dfa25a31c351af3a2f4f65db421413be84af3a861e7bfef",
   "inputs": {
     "media": {
       "files": 656,
@@ -42,32 +42,32 @@
     }
   },
   "binaries": {
-    "audio-null-queue-tests.exe": "eafaac1e8a0deb174832042b6bb7057c4d9f71ed25d5f0ccfa6a950ad7d782de",
-    "cold-room-actor-tests.exe": "abeef16156b3b641c33101f3b8e99e9b9487f5f90927f285981b1558f6d98ba4",
-    "controller-input-tests.exe": "2e182fbdcabbcd1c7c6c5056e7a06b72e894844b25932986edecac48756084b7",
-    "dokodemo-game.exe": "37ace088ad88bf8ae7975d6f375570b3b855abeea1cc6a367ff866e5e21ed484",
-    "framebuffer-memory-tests.exe": "859168bc8f262cee24a1bfcec2140fb2c64b8a02adc66980ec7f8b6fdef5041d",
-    "ksc_save_graph-tests.exe": "bbc70195829a9a08a2726621dc60418bfc15be23a50a6fedcfbc93c673ec8043",
-    "post-profile-tests.exe": "e6ed2058f25ec041f42d6b5c2731276d81752197aaf8133497ba49d2ebdb8cf9",
-    "profile_date-tests.exe": "37357dd9daaf4216c948732890343a32b87b145cf96cc641dafeda650d99716e",
-    "radial_wipe-tests.exe": "9abaf3f2d347f24ca6d060ab64a065d5a73f75d5c3b4cd65841077c90a29c36f",
-    "reading-editor-tests.exe": "451324d8e55a070d8891204c3b73df3da16e8247bfdbf3063255ea53b5fbb8ae",
-    "retail-slot-recovery-tests.exe": "b4cd51a6c5b41fba746b0ee7ae522ad0f2e1ef89fe700471b9dae6816ef05fed",
-    "retail_savedata_envelope-tests.exe": "3b5198b05aee88f4e73d466355c96ace65d7303148ba1ef15e1b8de00b486c7f",
-    "room-contact-tests.exe": "c9f2cce7ba09972e88bfad302fc6c496e61094d53cd2e24a5ef07ae6ef2f2089",
-    "room-conversion-history-tests.exe": "0cf7f2a0e8143d93b07544cdce00d6eeaae351e725bf3f2976928e6be504523e",
-    "room-inventory-routes-tests.exe": "a2dbbd16860ced7cd8ba0a76f8ac2dda2fdbc469af8b9410b73d4e8035dca99d",
-    "room-meeting-channel-tests.exe": "51f7e3e2e82f33b224ba0fa0a950456a3a9beeb66f8b4268ef306d4fa5f8e10a",
-    "room-readoption-tests.exe": "070ef9b5e8469cac26ff78d0c646c57d2b265b1a0bdfcd84cc074f954b116d3c",
-    "room-talk-state-tests.exe": "0a56aafaacb146293d6c29a854087646021b68c370830b6344fc9af12ad0dd45",
-    "room-television-tests.exe": "974e51bea78049ffdd7f790ddc2e8d1879f540b296d06ead5ac8ffe68618a7a5",
-    "room-vocabulary-tests.exe": "55d2c3e336a558c50543a7ad9dfcec9f4cba369debe8d0580f382b91bbf58407",
-    "room_input_gate-tests.exe": "a4fc8bff38aceed900c1af469de3578077e5228e9c3d00b05c193a907f4bd2f3",
-    "room_word_reading-tests.exe": "eb4cde1a24d28b31a9fd39097431ea8e9106471f889d3d5e8b9945ddffef34cc",
-    "startup-logo-sequence-tests.exe": "6802a2327ef4899c580b85f6f238c71a51ee7365e78022eafe97172bd325a51d",
-    "title-transition-tests.exe": "411d9e9651b937f3b651541fff136ecc3070f246eff0205ddaffd501f64017de"
+    "audio-null-queue-tests.exe": "e5600da0d78f254198391753d5f9a580ff6bdcd2198a6b1c2360c221cd36e403",
+    "cold-room-actor-tests.exe": "6a9ea0c70eebeff77047e3ea7f92675b6cc77611182ba97214a193c4443162dc",
+    "controller-input-tests.exe": "50f4fe2c104f7201b13319a1987267ef16eb85b9af44b0e6b59c030adfbb4071",
+    "dokodemo-game.exe": "cfbabf0c7c0d88352b73799566b98064b585fbec57a1ff7a9b734750a14be024",
+    "framebuffer-memory-tests.exe": "cdb21c8c92717265119fa2c0cc48e290ef7ecc320429e42833a45dcbeae7d969",
+    "ksc_save_graph-tests.exe": "6a74d16c5f30088c35b424b0011318a1fb950a1666e2a9e5efe8e9abc9db716c",
+    "post-profile-tests.exe": "4a249584331257b3af39f5bee5ff7b2da4c4d96293e30202f3684a8f354f1dd8",
+    "profile_date-tests.exe": "2464078c378813368b83bce8f829527aab8f6658f6bbfd0ce25abc4432b646e4",
+    "radial_wipe-tests.exe": "d857031decba7c58691e2824d23faabc25ad6d0e6b8e2be5cebf1d3ed530bbaa",
+    "reading-editor-tests.exe": "dd80c7465c7f8b3333cce9f99ccb687a3aa315bd7f03bbf0e86e54a54bd26f93",
+    "retail-slot-recovery-tests.exe": "52f1a74a485db04c247961073d32fab56a4f31d5b3189ebffaafb91a5469d60f",
+    "retail_savedata_envelope-tests.exe": "07f976c7b2b6288f194f006b2f016dfc1db922727064346023f31a52acb6a535",
+    "room-contact-tests.exe": "bfc1a871074b1ab42ea109823f10ff628c1fe4934d603dc5c7c1b05c5fdfc63a",
+    "room-conversion-history-tests.exe": "540784fcc0c4bd31b4ac43e76cc1d59e366b55fed0bb35c76061e106a6016ac5",
+    "room-inventory-routes-tests.exe": "ad203c8215e19489e5d13c8cbe68fcd112e4142e96d4899aca798fcf28453b92",
+    "room-meeting-channel-tests.exe": "f2f7e42c5de70b50e8f15cfcdff87a148d868112f9328bde8f54e0a158caa1da",
+    "room-readoption-tests.exe": "6da0618108e892478bd93bba783d1da275c53a9ea851cc75855779c753708163",
+    "room-talk-state-tests.exe": "6961da8b68570a221a2d8914dd65de21389ccc129cd4c64d041602abd6795bd4",
+    "room-television-tests.exe": "0e28385e4eff3913b72d90357eb1c09d74861260ab3f19b9385d2afe79622170",
+    "room-vocabulary-tests.exe": "951421616c23d312d6242e7666d6dbe807ec395f387e5bf1e317248934fe6ff8",
+    "room_input_gate-tests.exe": "754b60b13d00509a792fd17a9607ba3c5d27271417afaf538f4dc5d11ae1e6d6",
+    "room_word_reading-tests.exe": "8650341d136ac66ffb9b3da4dd69805e5b9bd51786e731468217c767aadc4bba",
+    "startup-logo-sequence-tests.exe": "8f751b82ebfbf889acb7d18fb0bfc11166d2725e5fe2192124d89f284acbd64b",
+    "title-transition-tests.exe": "d967b4b81d8b4662768d3c8f42e5fb6fabefd3a0bba80e6f09d694032d3b94d5"
   },
-  "registration_sha256": "1ff70ac86fb0e6a5e36bcb9d5ec5e51113d732f1b6b7eb196c300e0e1a283b7d",
+  "registration_sha256": "f0719f689351cce7009deaebb4b98cc218fbef37bf221c95bf6bb19246920d21",
   "tests": {
     "native-map-targets": {
       "programs": [],
@@ -75,7 +75,7 @@
         "test_native_targets.py"
       ],
       "state": "passed",
-      "duration_ms": 112,
+      "duration_ms": 110,
       "output_sha256": "ff19dc167829b582d1bd1cdbe275fed4f0181caf22ebedd491bc123d100efbc9",
       "observations": {},
       "cmake_line": 71
@@ -86,7 +86,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 21,
+      "duration_ms": 20,
       "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "observations": {},
       "cmake_line": 79
@@ -97,7 +97,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 20,
+      "duration_ms": 17,
       "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "observations": {},
       "cmake_line": 79
@@ -108,7 +108,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 18,
+      "duration_ms": 17,
       "output_sha256": "9f0b351731904dcd8156fdbd8b68017ffdf16284cbea10a4766e15f8223f6aea",
       "observations": {
         "scheduled_handoffs": 4,
@@ -141,7 +141,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 28,
+      "duration_ms": 26,
       "output_sha256": "fcc19fd16bad72e01a948594f30559a816d63b6a68adbdfc1063a2859bdd65ba",
       "observations": {},
       "cmake_line": 79
@@ -163,7 +163,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 27,
+      "duration_ms": 25,
       "output_sha256": "36237fd801cd1ea352c77ce658766ff665938d8e8cb652b75c26bfbc23b55c2f",
       "observations": {
         "poll_calls": 65542,
@@ -298,7 +298,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 52,
+      "duration_ms": 49,
       "output_sha256": "846e2fa3d1e330c7a732ebd99884ff244669a52c6f09ebf2871fd8014f3238ce",
       "observations": {},
       "cmake_line": 90
@@ -309,7 +309,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 1323,
+      "duration_ms": 1265,
       "output_sha256": "4c55559dcc9b7ac03f8fbec901827d3324f05347ef74a5939612f215900d36e9",
       "observations": {
         "quads": 1728,
@@ -325,7 +325,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 700,
+      "duration_ms": 695,
       "output_sha256": "b52cb480875a52eb1f646a27ce3a2b95585c6e926defb9727820ed621cf6b9bd",
       "observations": {},
       "cmake_line": 96
@@ -338,7 +338,7 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 5471,
+      "duration_ms": 5145,
       "output_sha256": "5f0155cef8889ea8060164f7d3431a37fd0ee3b6f9d1dff74006573d51539e23",
       "observations": {
         "loopback_pairs": 12,
@@ -354,7 +354,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 414,
+      "duration_ms": 411,
       "output_sha256": "6eb4fed0c8a81a1f4c8b82929f410cf9d6822f747200e4e4617bacb9ecf1fa1b",
       "observations": {},
       "cmake_line": 117
@@ -365,7 +365,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 2966,
+      "duration_ms": 2935,
       "output_sha256": "5506bc9a5b4fdae6a0f407861130e424c63f0aecd9e6284ac1d1aed820a308d4",
       "observations": {},
       "cmake_line": 124
@@ -376,8 +376,8 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 26482,
-      "output_sha256": "c4defd8bae680422d6c3d2ac7e29a6a6c8e18b01ea6dfd0e04b29b804c5a692c",
+      "duration_ms": 26398,
+      "output_sha256": "48479a9706b014a252c26de4a2c05a64653cf2ef02c72a5c3cd8cc3d34aeeffb",
       "observations": {
         "silent_frames": 356,
         "music_start": 393,
@@ -397,7 +397,7 @@
         "stress_ends": 5,
         "stress_wraps": 2,
         "stress_unavailable": 1,
-        "room_bank": 10,
+        "room_bank": 13,
         "arrival_starts": 3,
         "arrival_queues": 9,
         "gift_cues": 8,
@@ -430,14 +430,14 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 50755,
-      "output_sha256": "ea58f97a060f14b9dc8ff985c4b457b2e28024f20497162d1eaa19d9fccefea1",
+      "duration_ms": 69490,
+      "output_sha256": "18e038eabbfe19672768fc99f765c5e22fdc75bac78bd0f2f4984d544d08953c",
       "observations": {
         "music_groups": 4,
         "music_choices": 84,
-        "room_bank": 9,
-        "next_bank": 11,
-        "rearmed_bank": 10,
+        "room_bank": 13,
+        "next_bank": 14,
+        "rearmed_bank": 11,
         "deadline_seconds": 600,
         "retry_seconds": 180,
         "fade_out_ticks": 53,
@@ -456,6 +456,18 @@
         "timed_fades": 6550992,
         "timed_arrivals": 124671556,
         "timed_loops": 84,
+        "timed_trip_scene": 12,
+        "timed_trip_rotation": 11,
+        "timed_trip_away": 10,
+        "timed_trip_home": 10,
+        "timed_trip_away_activity": 792,
+        "timed_trip_home_activity": 445,
+        "timed_trip_away_quiet": 21,
+        "timed_trip_home_quiet": 56,
+        "timed_trip_fades": 3,
+        "timed_trip_preloads": 2,
+        "timed_trip_starts": 3,
+        "timed_trip_devices": 0,
         "timed_menu_switch": 1,
         "timed_invitation_hold": 1,
         "timed_invitation_bank": 9,
@@ -676,7 +688,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 5414,
+      "duration_ms": 5156,
       "output_sha256": "3d9a6589ec3ec67ba0fec78bb7f48545b9671b36e45c8673a7618d947c2cc1aa",
       "observations": {
         "banks": 6,
@@ -746,7 +758,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 6839,
+      "duration_ms": 6347,
       "output_sha256": "8410cb465876c67049c3eeca7f8323584af1a22c2f76ed781cc10ee7596f8d4f",
       "observations": {
         "banks": 25,
@@ -767,8 +779,8 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 21463,
-      "output_sha256": "971e2a6cc25ed12e1f2dc42374d4c31649e49fde3290eea014b6b2e6dd8f02e1",
+      "duration_ms": 20194,
+      "output_sha256": "b9b559352c326a6a1aadf3b8acba8bed2b5688de4710fb157da7238e72d704d4",
       "observations": {},
       "cmake_line": 133
     },
@@ -780,7 +792,7 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 785,
+      "duration_ms": 972,
       "output_sha256": "d8a24dc3f11965209d71b270dcf764d9bb180ada0d542e145fd595b3ab1e38b8",
       "observations": {},
       "cmake_line": 136
@@ -793,7 +805,7 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 804,
+      "duration_ms": 738,
       "output_sha256": "6e21bd26c303377a0ac7eac0f995ab88b5d670a18aa25f6e6dcff75bfee2542b",
       "observations": {},
       "cmake_line": 139
@@ -806,8 +818,8 @@
         "test_windows_startup.py"
       ],
       "state": "passed",
-      "duration_ms": 1677,
-      "output_sha256": "a913dcea553cdcd388c84e219ab1459f6043af672d9a6d995646d183fc54382c",
+      "duration_ms": 1504,
+      "output_sha256": "14cbf227a23707937f412bdfab27efbfc2b106df9e03fafd7f3a7fb5f173eb1e",
       "observations": {},
       "cmake_line": 142
     },
@@ -817,7 +829,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 760,
+      "duration_ms": 710,
       "output_sha256": "7e6a85556d42312e38f1841bedca9e090cd914dfa8a6454212f67372aa893111",
       "observations": {
         "actors": 5,
@@ -835,7 +847,7 @@
         "room_save_field_index.py"
       ],
       "state": "passed",
-      "duration_ms": 1876,
+      "duration_ms": 1954,
       "output_sha256": "3ed5f587b5f1915ab581438f194daaa6049b5fa0632399d6a8ace9d014f197d2",
       "observations": {
         "actors": 5,
@@ -852,7 +864,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 88007,
+      "duration_ms": 88721,
       "output_sha256": "53809d5d127a796473e3119f343da2ca1689378b34bde13bcfdb1e25dfd38f86",
       "observations": {},
       "cmake_line": 154
@@ -863,7 +875,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 1331,
+      "duration_ms": 1280,
       "output_sha256": "007246f6d4acedd3fd68490a030af047249d79b128dc683b7db266beebf1f2cd",
       "observations": {},
       "cmake_line": 155
@@ -874,7 +886,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 18052,
+      "duration_ms": 18136,
       "output_sha256": "cb80b096d8bfd8ae99640224925492ff6d79d6a0503686d19f17b439bab93f81",
       "observations": {
         "month_changes": 12,
@@ -988,7 +1000,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 351,
+      "duration_ms": 307,
       "output_sha256": "bddca16edd8ecb7275c066c63d8700427d6e5f5ca54f512bb5d176887d8c8e66",
       "observations": {
         "characters": 5,
@@ -1011,7 +1023,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 8797,
+      "duration_ms": 8446,
       "output_sha256": "90f1484c2bcaee2a8db94000d1334f79b4b50cf59df41e9795ea8a9f4d500f62",
       "observations": {
         "rows": 166,
@@ -1030,7 +1042,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 302,
+      "duration_ms": 281,
       "output_sha256": "bf8a3204e8425196964504335004b27c46a12913598a92f3da41f55234394dfe",
       "observations": {
         "illustrations": 5,
@@ -1046,7 +1058,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 89,
+      "duration_ms": 71,
       "output_sha256": "70adbdf01d0497fe24687d99e6e16c83da6d29f14dbef66e7041331c7bc1c843",
       "observations": {
         "chests": 2,
@@ -1064,7 +1076,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 5785,
+      "duration_ms": 5596,
       "output_sha256": "f7604a910e646b7e901d16a4893b0690f3cccb4c968570e242c998dc0e20629c",
       "observations": {
         "characters": 5,
@@ -1083,7 +1095,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 7247,
+      "duration_ms": 8120,
       "output_sha256": "03bd0f57573871766bf1074b600e7be7d6ab1cd7b0dd2313df67aad69353822d",
       "observations": {
         "characters": 5,
@@ -1104,7 +1116,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 3685,
+      "duration_ms": 3230,
       "output_sha256": "7203eedd7558128aa75acb4dca8b53a9b9ab3a84114657419544338af4c0d6e4",
       "observations": {
         "scenes": 19,
@@ -1123,7 +1135,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 262,
+      "duration_ms": 258,
       "output_sha256": "ac813212a35626a64cf567bcc3c949cd472a641a9225b9146abeffa09d0c874d",
       "observations": {
         "models": 72,
@@ -1143,7 +1155,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 7304,
+      "duration_ms": 7133,
       "output_sha256": "40ec17e01a6262369165f8d92c09d72bab4beac7a646beab128d6b0d7ca8c0ae",
       "observations": {
         "actors": 5,
@@ -1175,7 +1187,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 607,
+      "duration_ms": 164,
       "output_sha256": "63ae28c15abe4d99229a8202d9c0b2e4b9ec66eeb38442822977b129372d12d6",
       "observations": {
         "moving_items": 4,
@@ -1190,7 +1202,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 7496,
+      "duration_ms": 7122,
       "output_sha256": "f91a67af8b838292b1287674df4a5fa0fabed7737842e478f70db453aabce184",
       "observations": {
         "clock_items": 3,
@@ -1205,7 +1217,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 288,
+      "duration_ms": 274,
       "output_sha256": "451db6dc4362dc87d2af34f6b2b73693c2e03ce1adcc822797b83a0db12e909b",
       "observations": {
         "gifts": 9,
@@ -1221,7 +1233,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 61,
+      "duration_ms": 59,
       "output_sha256": "660ac83255dbe063c74a67189b1a92dd042752470add0bbf2e3813160fb51ff5",
       "observations": {
         "double_sided": 5,
@@ -1236,7 +1248,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 72,
+      "duration_ms": 73,
       "output_sha256": "87abee8decf37705e369c2232f2b8a53c9d8e77556512d16ee616597368de5ce",
       "observations": {
         "models": 3,
@@ -1251,7 +1263,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 134,
+      "duration_ms": 128,
       "output_sha256": "ea6c725cbf20a323ddba24e51f8a008cac02ddbcb779ef1321c77f46172e9918",
       "observations": {
         "additive": 192,
@@ -1267,7 +1279,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 851,
+      "duration_ms": 785,
       "output_sha256": "7e362dc0603aa082b23e884d4f1fc44892dd7a49e08c0c06db84e937b535a3c0",
       "observations": {
         "items": 170,
@@ -1289,7 +1301,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 617,
+      "duration_ms": 598,
       "output_sha256": "105a49bf06a3bf9606dc128419d65cd787b4f61ac7c82f08d2ecc6d745127299",
       "observations": {
         "contexts": 16,
@@ -1542,7 +1554,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 100,
+      "duration_ms": 89,
       "output_sha256": "bfe48f4bc191aeb0ad307255d5c3e8ed003bdfd60f727eb1b41f9851617179d9",
       "observations": {
         "actors": 5,
@@ -1567,7 +1579,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 5049,
+      "duration_ms": 4934,
       "output_sha256": "79fed05cb52ad48c677b2fab54b1f73d16536dd535d7976ec033b7fd0125980f",
       "observations": {
         "cases": 41,
@@ -1707,7 +1719,7 @@
         "test_room_script_index.py"
       ],
       "state": "passed",
-      "duration_ms": 5051,
+      "duration_ms": 5130,
       "output_sha256": "6df892d8d7ce73fe45991d881f5e76f43afc741a43c6ad32e2547a83ca9ffa58",
       "observations": {
         "actors": 5,
@@ -1913,7 +1925,7 @@
         "test_room_robo_visitor.py"
       ],
       "state": "passed",
-      "duration_ms": 253121,
+      "duration_ms": 255789,
       "output_sha256": "c81ad4412b2f75133d714355b8712e8779144e5ac1b3ba8fa89fe956b313d9c9",
       "observations": {
         "phone_routes": 2,
@@ -1931,7 +1943,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 1368,
+      "duration_ms": 1235,
       "output_sha256": "74027cce4beee4fa9788206a56b5dd112d437ed4f6edd405915e6f2c659e94d9",
       "observations": {
         "actors": 5,
@@ -1956,7 +1968,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 46711,
+      "duration_ms": 47477,
       "output_sha256": "706047577624257867f41a784dc9fab2960ae3cab39650f104f1c3c5511816c8",
       "observations": {
         "scenes": 20,
@@ -1980,7 +1992,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 31,
+      "duration_ms": 36,
       "output_sha256": "83ebd652ad5c32eb08b60d17451235fe42705eac2eb5b9d3c287036d110a7d82",
       "observations": {},
       "cmake_line": 214
@@ -1993,7 +2005,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 285,
+      "duration_ms": 261,
       "output_sha256": "2ec204982a0c001bb33bf19aa0e6d404be384974280ad339aa52e196c1ee0952",
       "observations": {
         "first_move_bag_0_0": 582818775306770,
@@ -2019,7 +2031,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 73452,
+      "duration_ms": 73661,
       "output_sha256": "97c19114b09ae790b11827a3f3733e0276e3d1c4541c26e007494aefdbce635e",
       "observations": {
         "contacts": 3,
@@ -2038,7 +2050,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 60881,
+      "duration_ms": 60991,
       "output_sha256": "2457ae31441a145b71d28d8b24f81b6d8cfa9dfd5b7fb4fe0765174ae072b517",
       "observations": {
         "contacts": 3,
@@ -2058,7 +2070,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 229241,
+      "duration_ms": 213624,
       "output_sha256": "569cec4f198be73655e8811ab898a9ea1071a55613e5aead3ec528ad7090381a",
       "observations": {
         "consecutive_contacts": 12,
@@ -2075,7 +2087,7 @@
         "test_toro_earned_stay.py"
       ],
       "state": "passed",
-      "duration_ms": 3477680,
+      "duration_ms": 3445600,
       "output_sha256": "1c6756b1a2ec18698a51ec9644045bedc59dfc13ed8bfb8982a97690c40d4602",
       "observations": {
         "days": 24,
@@ -2107,7 +2119,7 @@
         "test_companion_earned.py"
       ],
       "state": "passed",
-      "duration_ms": 4109120,
+      "duration_ms": 3975180,
       "output_sha256": "46fd5ad08612b43aaf0650b47376896452c2690af3fab0faea23430e894981df",
       "observations": {
         "days": 24,
@@ -2139,7 +2151,7 @@
         "test_companion_earned.py"
       ],
       "state": "passed",
-      "duration_ms": 3148840,
+      "duration_ms": 3127980,
       "output_sha256": "ca6bf02c9cccb9868c6eb425f1d6f31fa0ff4b0688fef6c8928c27f5054cc4b2",
       "observations": {
         "days": 24,
@@ -2171,7 +2183,7 @@
         "test_companion_earned.py"
       ],
       "state": "passed",
-      "duration_ms": 4057770,
+      "duration_ms": 3958780,
       "output_sha256": "44e49c430e754710a297a5d632a2c1173b9f8ce5cdb460d7edb8ee87cb991ccd",
       "observations": {
         "days": 24,
@@ -2203,7 +2215,7 @@
         "test_companion_earned.py"
       ],
       "state": "passed",
-      "duration_ms": 3645800,
+      "duration_ms": 3588480,
       "output_sha256": "3f7294cb35c4434b4e7e5d1bc9dc271c0849a9e50cf667138554654fba5a5125",
       "observations": {
         "days": 24,
@@ -2235,7 +2247,7 @@
         "test_companion_stay.py"
       ],
       "state": "passed",
-      "duration_ms": 129434,
+      "duration_ms": 142953,
       "output_sha256": "1966c4c2a26739a39d692e0e8a1d0b4355f91150bec8a981ea4d7832c5a19671",
       "observations": {
         "days": 14,
@@ -2261,7 +2273,7 @@
         "test_companion_stay.py"
       ],
       "state": "passed",
-      "duration_ms": 145909,
+      "duration_ms": 158263,
       "output_sha256": "3f9ae1cacc2788f70ce5c2edcaa51a92ea61c1e98f06d106e4e99ef7a1acfa33",
       "observations": {
         "days": 14,
@@ -2287,7 +2299,7 @@
         "test_companion_stay.py"
       ],
       "state": "passed",
-      "duration_ms": 138620,
+      "duration_ms": 150009,
       "output_sha256": "ab43c2c7c630642deececffbc65a0d1b3bb9cdafdccdc778abe448fb78aac171",
       "observations": {
         "days": 14,
@@ -2313,7 +2325,7 @@
         "test_companion_stay.py"
       ],
       "state": "passed",
-      "duration_ms": 126068,
+      "duration_ms": 137763,
       "output_sha256": "a35cec48ec7014bd896ab652261c04fa525620782dc9fcc61187d75bce26c881",
       "observations": {
         "days": 14,
@@ -2339,8 +2351,8 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 418937,
-      "output_sha256": "540d7f281309f5523ed4ca57a587fa7ea364147069040d89124dbca692c5bccc",
+      "duration_ms": 424941,
+      "output_sha256": "2363bfc56f303e4995d559d68dc396c49a358636bd37080e50f6bd26918d0b8e",
       "observations": {
         "new_stays": 2,
         "sender_retained": 2,
@@ -2385,7 +2397,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 144240,
+      "duration_ms": 146471,
       "output_sha256": "89d25a6aeed1d35919511f3f54da2b6bb8c8e6abe13d3b177c4faf02a8c02355",
       "observations": {
         "menu_restrictions": 1,
@@ -2416,7 +2428,7 @@
         "test_slot_recovery.py"
       ],
       "state": "passed",
-      "duration_ms": 3654,
+      "duration_ms": 3877,
       "output_sha256": "d17bb47930d2beef27c40e9cf79437a0dbea765ab0875efae5d60e8e2e01d4bf",
       "observations": {},
       "cmake_line": 262
@@ -2427,7 +2439,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 14,
+      "duration_ms": 16,
       "output_sha256": "5ed38ef59b5c0c1223eeac17b304c6decac66f0b9d7e695ea6a0d2f89b6aa3b5",
       "observations": {
         "legacy": 1,
@@ -2451,7 +2463,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 54329,
+      "duration_ms": 55406,
       "output_sha256": "0e64760ae53e8e2a8455e67eaaa58f251cef81c62a5a0f8b48bdfce86a81faba",
       "observations": {},
       "cmake_line": 267
@@ -2464,8 +2476,8 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 91450,
-      "output_sha256": "0f4e394026f3be465737ba95466ea43c2ec47c4c308ad414ff7b9d35ee2dbbbf",
+      "duration_ms": 91126,
+      "output_sha256": "d62f8d40af76b5f676323da967ea43312e19d376373f7ae8aad71274617a5eab",
       "observations": {
         "story_reviews": 3,
         "story_transfers": 1,
@@ -2507,8 +2519,8 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 103252,
-      "output_sha256": "6b7fd316e51d8956c68246d4e3fdd0e68269a05b2dc6bb8bde979bad110a45be",
+      "duration_ms": 104712,
+      "output_sha256": "435305e9ea5317be77712abf72395ef2637159e2dcdc9a50527c123e416196df",
       "observations": {
         "card_previews": 4,
         "card_receipts": 4,
@@ -2535,8 +2547,8 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 151291,
-      "output_sha256": "58a4cd7df8eeecf224c6bb35d796d8c3a63f87eeed0220e9c87faedacfff0c04",
+      "duration_ms": 154162,
+      "output_sha256": "0e1ea7fddc74a9d478d2bca3759493f8fdc4927ff58db5cdd48d001ace3e7401",
       "observations": {
         "card_previews": 6,
         "card_receipts": 6,
@@ -2562,8 +2574,8 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 107802,
-      "output_sha256": "8c64b28065840902f5b54d6e11f287afc208eb612e6004c7a099e56a2585bc4f",
+      "duration_ms": 107973,
+      "output_sha256": "820d027269dc650ab183d3a9289333a3135416fd9872f57bd1f5b97de5ff643a",
       "observations": {
         "card_previews": 4,
         "card_receipts": 4,
@@ -2587,7 +2599,7 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 57987,
+      "duration_ms": 57658,
       "output_sha256": "e8a53389ce6b01d8fe45dfbae824b7318f1b5bb7b8208075f273148390386a6f",
       "observations": {
         "offers": 5,
@@ -2609,7 +2621,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 66,
+      "duration_ms": 76,
       "output_sha256": "e598cff7658c2537a7eada4b77104300797564623bcd8435b9f45cf875754be6",
       "observations": {
         "thresholds": 6,
@@ -2629,7 +2641,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 78195,
+      "duration_ms": 82118,
       "output_sha256": "97797b4a35cb6f0670687edcac56aebe35b9c46d315bb8e79784559fbf598d07",
       "observations": {
         "boards": 2,
@@ -2652,7 +2664,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 36763,
+      "duration_ms": 38757,
       "output_sha256": "c811f9a17d74af16f3a2f2c550a275f339a9f76dfc67c76da71baa8c5e98f911",
       "observations": {
         "slots": 3,
@@ -2685,7 +2697,7 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 31988,
+      "duration_ms": 33057,
       "output_sha256": "f887e684fe1a9e6ed02ca9bfaf5971849a5c97dd94af6ac1d8ce82746c74111d",
       "observations": {
         "accepted_words": 5,
@@ -2705,16 +2717,16 @@
         "test_room_meetings.py"
       ],
       "state": "passed",
-      "duration_ms": 111496,
-      "output_sha256": "5f135b6848aca9067516e2084dd9cf266cd660d767832c5feafe08700c4fd3f3",
+      "duration_ms": 114059,
+      "output_sha256": "157bb45d698fdcb9f8a319cab8cb00f323267ddc4d8415f5d0c1f439f9098d22",
       "observations": {
         "card_previews": 2,
         "card_receipts": 2,
         "card_cues": 4,
         "card_frames": 4,
-        "accepted_words": 5,
-        "winning_points": 7,
-        "other_points": 5,
+        "accepted_words": 6,
+        "winning_points": 8,
+        "other_points": 6,
         "scored_slots": 2,
         "cold_awards": 0,
         "no_award_cases": 0
@@ -2729,13 +2741,13 @@
         "test_room_readoption.py"
       ],
       "state": "passed",
-      "duration_ms": 51472,
-      "output_sha256": "5ffbee49feecc3eaeb1eef27c4fa1dfbc61f6ceec24c5bb4a5244cb5ba9344aa",
+      "duration_ms": 50934,
+      "output_sha256": "0bb56144356b65971e76aa0ef9a05f73dc936d276fdcebfe6d15ac46a99e9013",
       "observations": {
         "option_stages": 8,
         "muted_stages": 3,
         "title_music_requests": 1,
-        "room_bank": 13,
+        "room_bank": 11,
         "save_fades": 0,
         "return_fades": 1,
         "return_frames": 39730,
@@ -2758,7 +2770,7 @@
         "test_room_readoption.py"
       ],
       "state": "passed",
-      "duration_ms": 5219,
+      "duration_ms": 4814,
       "output_sha256": "ca2748a523c93b6d309871de7a74c9a22e8c934668e57add4dbe44b8ab7dd1dd",
       "observations": {
         "clock_notices": 4,
@@ -2779,7 +2791,7 @@
         "test_room_memories.py"
       ],
       "state": "passed",
-      "duration_ms": 68628,
+      "duration_ms": 67805,
       "output_sha256": "e245293622416e8d06f740da2037085bcac1ce27352f1be0ea1f362046c7c08a",
       "observations": {
         "archive_banks": 10,
@@ -2816,9 +2828,158 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 122068,
-      "output_sha256": "a1ee105f1e505ef52489685105d91bfe8d4c15c4c5132c755737154d74c27ca8",
-      "observations": {},
+      "duration_ms": 124891,
+      "output_sha256": "61b592391d93a21517065062537d3f4728d254becd293a6f232a660fd20c38c6",
+      "observations": {
+        "travel_0_1_1_model": 34,
+        "travel_0_1_1_pixels": 130560,
+        "travel_0_1_1_away": 458,
+        "travel_0_1_1_home": 372,
+        "travel_0_1_1_before": 1,
+        "travel_0_1_1_arrival": 2,
+        "travel_0_1_1_after": 3,
+        "travel_0_1_1_updates": 1882,
+        "travel_0_1_1_minutes": 0,
+        "travel_0_2_1_model": 37,
+        "travel_0_2_1_pixels": 130556,
+        "travel_0_2_1_away": 482,
+        "travel_0_2_1_home": 408,
+        "travel_0_2_1_before": 1,
+        "travel_0_2_1_arrival": 2,
+        "travel_0_2_1_after": 3,
+        "travel_0_2_1_updates": 1874,
+        "travel_0_2_1_minutes": 0,
+        "travel_0_3_1_model": 40,
+        "travel_0_3_1_pixels": 130550,
+        "travel_0_3_1_away": 409,
+        "travel_0_3_1_home": 336,
+        "travel_0_3_1_before": 1,
+        "travel_0_3_1_arrival": 2,
+        "travel_0_3_1_after": 3,
+        "travel_0_3_1_updates": 1904,
+        "travel_0_3_1_minutes": 0,
+        "travel_0_4_1_model": 43,
+        "travel_0_4_1_pixels": 130560,
+        "travel_0_4_1_away": 547,
+        "travel_0_4_1_home": 407,
+        "travel_0_4_1_before": 1,
+        "travel_0_4_1_arrival": 3,
+        "travel_0_4_1_after": 4,
+        "travel_0_4_1_updates": 1872,
+        "travel_0_4_1_minutes": 0,
+        "travel_0_5_1_model": 46,
+        "travel_0_5_1_pixels": 130515,
+        "travel_0_5_1_away": 409,
+        "travel_0_5_1_home": 407,
+        "travel_0_5_1_before": 1,
+        "travel_0_5_1_arrival": 2,
+        "travel_0_5_1_after": 3,
+        "travel_0_5_1_updates": 1878,
+        "travel_0_5_1_minutes": 0,
+        "travel_0_6_1_model": 49,
+        "travel_0_6_1_pixels": 130560,
+        "travel_0_6_1_away": 611,
+        "travel_0_6_1_home": 372,
+        "travel_0_6_1_before": 1,
+        "travel_0_6_1_arrival": 2,
+        "travel_0_6_1_after": 3,
+        "travel_0_6_1_updates": 1878,
+        "travel_0_6_1_minutes": 0,
+        "travel_0_8_1_model": 55,
+        "travel_0_8_1_pixels": 130560,
+        "travel_0_8_1_away": 662,
+        "travel_0_8_1_home": 342,
+        "travel_0_8_1_before": 1,
+        "travel_0_8_1_arrival": 2,
+        "travel_0_8_1_after": 3,
+        "travel_0_8_1_updates": 1866,
+        "travel_0_8_1_minutes": 0,
+        "travel_0_9_1_model": 58,
+        "travel_0_9_1_pixels": 130560,
+        "travel_0_9_1_away": 409,
+        "travel_0_9_1_home": 372,
+        "travel_0_9_1_before": 1,
+        "travel_0_9_1_arrival": 2,
+        "travel_0_9_1_after": 3,
+        "travel_0_9_1_updates": 1908,
+        "travel_0_9_1_minutes": 0,
+        "travel_0_7_1_model": 51,
+        "travel_0_7_1_pixels": 130542,
+        "travel_0_7_1_away": 409,
+        "travel_0_7_1_home": 372,
+        "travel_0_7_1_before": 1,
+        "travel_0_7_1_arrival": 2,
+        "travel_0_7_1_after": 3,
+        "travel_0_7_1_updates": 2277,
+        "travel_0_7_1_minutes": 0,
+        "travel_0_10_1_model": 61,
+        "travel_0_10_1_pixels": 130560,
+        "travel_0_10_1_away": 345,
+        "travel_0_10_1_home": 372,
+        "travel_0_10_1_before": 1,
+        "travel_0_10_1_arrival": 2,
+        "travel_0_10_1_after": 3,
+        "travel_0_10_1_updates": 1906,
+        "travel_0_10_1_minutes": 0,
+        "travel_0_11_1_model": 64,
+        "travel_0_11_1_pixels": 130560,
+        "travel_0_11_1_away": 755,
+        "travel_0_11_1_home": 344,
+        "travel_0_11_1_before": 1,
+        "travel_0_11_1_arrival": 2,
+        "travel_0_11_1_after": 3,
+        "travel_0_11_1_updates": 1888,
+        "travel_0_11_1_minutes": 0,
+        "travel_0_13_1_model": 70,
+        "travel_0_13_1_pixels": 130560,
+        "travel_0_13_1_away": 838,
+        "travel_0_13_1_home": 342,
+        "travel_0_13_1_before": 1,
+        "travel_0_13_1_arrival": 2,
+        "travel_0_13_1_after": 3,
+        "travel_0_13_1_updates": 1900,
+        "travel_0_13_1_minutes": 0,
+        "travel_0_17_1_model": 82,
+        "travel_0_17_1_pixels": 130560,
+        "travel_0_17_1_away": 345,
+        "travel_0_17_1_home": 423,
+        "travel_0_17_1_before": 1,
+        "travel_0_17_1_arrival": 3,
+        "travel_0_17_1_after": 4,
+        "travel_0_17_1_updates": 1876,
+        "travel_0_17_1_minutes": 0,
+        "travel_0_12_1_model": 67,
+        "travel_0_12_1_pixels": 130560,
+        "travel_0_12_1_away": 796,
+        "travel_0_12_1_home": 372,
+        "travel_0_12_1_before": 1,
+        "travel_0_12_1_arrival": 10,
+        "travel_0_12_1_after": 11,
+        "travel_0_12_1_updates": 3538,
+        "travel_0_12_1_minutes": 10,
+        "travel_0_12_2_model": 67,
+        "travel_0_12_2_pixels": 130560,
+        "travel_0_12_2_away": 788,
+        "travel_0_12_2_home": 421,
+        "travel_0_12_2_before": 11,
+        "travel_0_12_2_arrival": 14,
+        "travel_0_12_2_after": 15,
+        "travel_0_12_2_updates": 5737,
+        "travel_0_12_2_minutes": 8,
+        "travel_0_18_1_model": 85,
+        "travel_0_18_1_pixels": 130560,
+        "travel_0_18_1_away": 966,
+        "travel_0_18_1_home": 342,
+        "travel_0_18_1_before": 1,
+        "travel_0_18_1_arrival": 2,
+        "travel_0_18_1_after": 3,
+        "travel_0_18_1_updates": 1930,
+        "travel_0_18_1_minutes": 0,
+        "travel_roof_left": 568,
+        "travel_roof_right": 524,
+        "travel_roof_west": 1800,
+        "travel_roof_east": 1781
+      },
       "cmake_line": 320
     },
     "game-named-outings": {
@@ -2829,9 +2990,82 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 162293,
-      "output_sha256": "c56e0b3ce1bd6d70e223bb87098960223a3bccce37c65879b37be96949fba278",
-      "observations": {},
+      "duration_ms": 164048,
+      "output_sha256": "e7a4bd6523d9c747cb2a366e93b76e2076dcaa433112a608899761e398c1b674",
+      "observations": {
+        "travel_1_19_1_model": 88,
+        "travel_1_19_1_pixels": 130339,
+        "travel_1_19_1_away": 1013,
+        "travel_1_19_1_home": 441,
+        "travel_1_19_1_before": 1,
+        "travel_1_19_1_arrival": 3,
+        "travel_1_19_1_after": 4,
+        "travel_1_19_1_updates": 2147,
+        "travel_1_19_1_minutes": 7,
+        "travel_1_19_2_model": 88,
+        "travel_1_19_2_pixels": 130339,
+        "travel_1_19_2_away": 409,
+        "travel_1_19_2_home": 342,
+        "travel_1_19_2_before": 4,
+        "travel_1_19_2_arrival": 7,
+        "travel_1_19_2_after": 8,
+        "travel_1_19_2_updates": 4934,
+        "travel_1_19_2_minutes": 8,
+        "travel_2_3_1_model": 40,
+        "travel_2_3_1_pixels": 130557,
+        "travel_2_3_1_away": 516,
+        "travel_2_3_1_home": 441,
+        "travel_2_3_1_before": 2,
+        "travel_2_3_1_arrival": 4,
+        "travel_2_3_1_after": 5,
+        "travel_2_3_1_updates": 2358,
+        "travel_2_3_1_minutes": 7,
+        "travel_2_3_2_model": 40,
+        "travel_2_3_2_pixels": 130557,
+        "travel_2_3_2_away": 519,
+        "travel_2_3_2_home": 407,
+        "travel_2_3_2_before": 5,
+        "travel_2_3_2_arrival": 8,
+        "travel_2_3_2_after": 9,
+        "travel_2_3_2_updates": 4821,
+        "travel_2_3_2_minutes": 6,
+        "travel_3_16_1_model": 79,
+        "travel_3_16_1_pixels": 130560,
+        "travel_3_16_1_away": 911,
+        "travel_3_16_1_home": 374,
+        "travel_3_16_1_before": 1,
+        "travel_3_16_1_arrival": 3,
+        "travel_3_16_1_after": 4,
+        "travel_3_16_1_updates": 2189,
+        "travel_3_16_1_minutes": 5,
+        "travel_3_16_2_model": 79,
+        "travel_3_16_2_pixels": 130560,
+        "travel_3_16_2_away": 346,
+        "travel_3_16_2_home": 441,
+        "travel_3_16_2_before": 4,
+        "travel_3_16_2_arrival": 7,
+        "travel_3_16_2_after": 8,
+        "travel_3_16_2_updates": 4813,
+        "travel_3_16_2_minutes": 8,
+        "travel_4_11_1_model": 64,
+        "travel_4_11_1_pixels": 130560,
+        "travel_4_11_1_away": 295,
+        "travel_4_11_1_home": 341,
+        "travel_4_11_1_before": 2,
+        "travel_4_11_1_arrival": 4,
+        "travel_4_11_1_after": 5,
+        "travel_4_11_1_updates": 2671,
+        "travel_4_11_1_minutes": 7,
+        "travel_4_11_2_model": 64,
+        "travel_4_11_2_pixels": 130560,
+        "travel_4_11_2_away": 784,
+        "travel_4_11_2_home": 422,
+        "travel_4_11_2_before": 5,
+        "travel_4_11_2_arrival": 8,
+        "travel_4_11_2_after": 9,
+        "travel_4_11_2_updates": 5216,
+        "travel_4_11_2_minutes": 6
+      },
       "cmake_line": 326
     },
     "game-named-outing-roofs": {
@@ -2842,9 +3076,82 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 153321,
+      "duration_ms": 157242,
       "output_sha256": "f2cf72b0c6f3146d1f44d4c3ce80fa3d8a2b306c2609d13efa24563e383b4bb3",
-      "observations": {},
+      "observations": {
+        "travel_1_12_1_model": 67,
+        "travel_1_12_1_pixels": 130560,
+        "travel_1_12_1_away": 401,
+        "travel_1_12_1_home": 421,
+        "travel_1_12_1_before": 1,
+        "travel_1_12_1_arrival": 3,
+        "travel_1_12_1_after": 4,
+        "travel_1_12_1_updates": 2364,
+        "travel_1_12_1_minutes": 7,
+        "travel_1_12_2_model": 67,
+        "travel_1_12_2_pixels": 130560,
+        "travel_1_12_2_away": 796,
+        "travel_1_12_2_home": 444,
+        "travel_1_12_2_before": 4,
+        "travel_1_12_2_arrival": 8,
+        "travel_1_12_2_after": 9,
+        "travel_1_12_2_updates": 4717,
+        "travel_1_12_2_minutes": 10,
+        "travel_2_12_1_model": 67,
+        "travel_2_12_1_pixels": 130560,
+        "travel_2_12_1_away": 795,
+        "travel_2_12_1_home": 444,
+        "travel_2_12_1_before": 2,
+        "travel_2_12_1_arrival": 4,
+        "travel_2_12_1_after": 5,
+        "travel_2_12_1_updates": 2147,
+        "travel_2_12_1_minutes": 7,
+        "travel_2_12_2_model": 67,
+        "travel_2_12_2_pixels": 130560,
+        "travel_2_12_2_away": 796,
+        "travel_2_12_2_home": 444,
+        "travel_2_12_2_before": 5,
+        "travel_2_12_2_arrival": 8,
+        "travel_2_12_2_after": 9,
+        "travel_2_12_2_updates": 4546,
+        "travel_2_12_2_minutes": 10,
+        "travel_3_12_1_model": 67,
+        "travel_3_12_1_pixels": 130560,
+        "travel_3_12_1_away": 354,
+        "travel_3_12_1_home": 336,
+        "travel_3_12_1_before": 1,
+        "travel_3_12_1_arrival": 3,
+        "travel_3_12_1_after": 4,
+        "travel_3_12_1_updates": 2136,
+        "travel_3_12_1_minutes": 5,
+        "travel_3_12_2_model": 67,
+        "travel_3_12_2_pixels": 130560,
+        "travel_3_12_2_away": 796,
+        "travel_3_12_2_home": 441,
+        "travel_3_12_2_before": 4,
+        "travel_3_12_2_arrival": 7,
+        "travel_3_12_2_after": 8,
+        "travel_3_12_2_updates": 4453,
+        "travel_3_12_2_minutes": 6,
+        "travel_4_12_1_model": 67,
+        "travel_4_12_1_pixels": 130560,
+        "travel_4_12_1_away": 787,
+        "travel_4_12_1_home": 444,
+        "travel_4_12_1_before": 2,
+        "travel_4_12_1_arrival": 4,
+        "travel_4_12_1_after": 5,
+        "travel_4_12_1_updates": 2273,
+        "travel_4_12_1_minutes": 7,
+        "travel_4_12_2_model": 67,
+        "travel_4_12_2_pixels": 130560,
+        "travel_4_12_2_away": 793,
+        "travel_4_12_2_home": 344,
+        "travel_4_12_2_before": 5,
+        "travel_4_12_2_arrival": 8,
+        "travel_4_12_2_after": 9,
+        "travel_4_12_2_updates": 4904,
+        "travel_4_12_2_minutes": 10
+      },
       "cmake_line": 329
     },
     "game-starting-outings": {
@@ -2855,7 +3162,7 @@
         "test_actor_outing_masks.py"
       ],
       "state": "passed",
-      "duration_ms": 87450,
+      "duration_ms": 85990,
       "output_sha256": "6f6f0fe1cbe0ba209c496af7eccc3abf47abfb478a866515236565cafdeba505",
       "observations": {},
       "cmake_line": 333
@@ -2866,7 +3173,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 39510,
+      "duration_ms": 39293,
       "output_sha256": "2af923fca63eaf0722c6cc110b35ffb75fffa5a8b6222c76cee6fc9f1d5b4cca",
       "observations": {},
       "cmake_line": 336
@@ -2877,7 +3184,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 48996,
+      "duration_ms": 49454,
       "output_sha256": "2022206b6d2c0c9037f1e6e9f21924df3e51614d05964bf842fccda9bbd1f01d",
       "observations": {},
       "cmake_line": 337
@@ -2888,7 +3195,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 22375,
+      "duration_ms": 22306,
       "output_sha256": "4737131b8c56948559cf10397b45003c719ea032e6ddf3790668b8a172bd2090",
       "observations": {},
       "cmake_line": 339
@@ -2899,7 +3206,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 21854,
+      "duration_ms": 21770,
       "output_sha256": "ee9efce1f7e55ddfc1fe4fcc4a63fdc4b6e64ab87a693c6de84b62e8d77b68cc",
       "observations": {},
       "cmake_line": 339
@@ -2910,7 +3217,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 22788,
+      "duration_ms": 23281,
       "output_sha256": "69c5edcd840179fe96db5ec6be76c7d947513073b929cde7ae584470ebb184cd",
       "observations": {},
       "cmake_line": 339
@@ -2923,7 +3230,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 109481,
+      "duration_ms": 110675,
       "output_sha256": "4f1cdb907a114a3730f192f739a0daa5bf0b654349888bd11557a03a15c7e50c",
       "observations": {
         "contacts": 3,
@@ -2942,7 +3249,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 92782,
+      "duration_ms": 97430,
       "output_sha256": "d47804279a4b7db6fb30b7ef838d3e251f378792bc15cb8713c4820ee1c8c4a1",
       "observations": {
         "contacts": 3,
@@ -2961,7 +3268,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 226421,
+      "duration_ms": 235056,
       "output_sha256": "5da364488fdbed954582317c4b6baa3b5156513d09096644d2dfd88bb15ca189",
       "observations": {
         "before_dispatches": 659,
@@ -3001,7 +3308,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 53970,
+      "duration_ms": 53365,
       "output_sha256": "906689fcce9ec57430e7167ba95257132e44f59ce0af8d7d4e9bfd479b439e0e",
       "observations": {},
       "cmake_line": 356
@@ -3014,7 +3321,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 269677,
+      "duration_ms": 264560,
       "output_sha256": "1a899735ea515351c76f0832b1e6c58f87b082ad48d8bcf174c8a02c0ac065a9",
       "observations": {
         "consecutive_contacts": 12,
@@ -3034,14 +3341,248 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 405484,
-      "output_sha256": "fc26c6bf6d179cfa6039d836c526a9fd33bc0de3f6a6922e48dc55ddfa94f699",
+      "duration_ms": 354437,
+      "output_sha256": "5897c9ff3456e7ef2b8586043b5af2ab4f2dafda3299f0c564d2cabbc0833f06",
       "observations": {
         "lessons": 2,
         "destinations": 13,
         "trips": 26,
         "cold_menus": 13,
-        "refusals": 3
+        "refusals": 3,
+        "travel_1_1_1_model": 34,
+        "travel_1_1_1_pixels": 130560,
+        "travel_1_1_1_away": 458,
+        "travel_1_1_1_home": 444,
+        "travel_1_1_1_before": 2,
+        "travel_1_1_1_arrival": 4,
+        "travel_1_1_1_after": 5,
+        "travel_1_1_1_updates": 2127,
+        "travel_1_1_1_minutes": 7,
+        "travel_1_1_2_model": 34,
+        "travel_1_1_2_pixels": 130560,
+        "travel_1_1_2_away": 453,
+        "travel_1_1_2_home": 372,
+        "travel_1_1_2_before": 5,
+        "travel_1_1_2_arrival": 8,
+        "travel_1_1_2_after": 9,
+        "travel_1_1_2_updates": 4740,
+        "travel_1_1_2_minutes": 10,
+        "travel_1_2_1_model": 37,
+        "travel_1_2_1_pixels": 130556,
+        "travel_1_2_1_away": 402,
+        "travel_1_2_1_home": 424,
+        "travel_1_2_1_before": 2,
+        "travel_1_2_1_arrival": 4,
+        "travel_1_2_1_after": 5,
+        "travel_1_2_1_updates": 2128,
+        "travel_1_2_1_minutes": 7,
+        "travel_1_2_2_model": 37,
+        "travel_1_2_2_pixels": 130556,
+        "travel_1_2_2_away": 507,
+        "travel_1_2_2_home": 336,
+        "travel_1_2_2_before": 5,
+        "travel_1_2_2_arrival": 8,
+        "travel_1_2_2_after": 9,
+        "travel_1_2_2_updates": 4347,
+        "travel_1_2_2_minutes": 8,
+        "travel_1_3_1_model": 40,
+        "travel_1_3_1_pixels": 130550,
+        "travel_1_3_1_away": 516,
+        "travel_1_3_1_home": 441,
+        "travel_1_3_1_before": 2,
+        "travel_1_3_1_arrival": 4,
+        "travel_1_3_1_after": 5,
+        "travel_1_3_1_updates": 2210,
+        "travel_1_3_1_minutes": 7,
+        "travel_1_3_2_model": 40,
+        "travel_1_3_2_pixels": 130550,
+        "travel_1_3_2_away": 322,
+        "travel_1_3_2_home": 407,
+        "travel_1_3_2_before": 5,
+        "travel_1_3_2_arrival": 8,
+        "travel_1_3_2_after": 9,
+        "travel_1_3_2_updates": 4255,
+        "travel_1_3_2_minutes": 8,
+        "travel_1_4_1_model": 43,
+        "travel_1_4_1_pixels": 130560,
+        "travel_1_4_1_away": 402,
+        "travel_1_4_1_home": 345,
+        "travel_1_4_1_before": 2,
+        "travel_1_4_1_arrival": 4,
+        "travel_1_4_1_after": 5,
+        "travel_1_4_1_updates": 2128,
+        "travel_1_4_1_minutes": 7,
+        "travel_1_4_2_model": 43,
+        "travel_1_4_2_pixels": 130560,
+        "travel_1_4_2_away": 548,
+        "travel_1_4_2_home": 345,
+        "travel_1_4_2_before": 5,
+        "travel_1_4_2_arrival": 8,
+        "travel_1_4_2_after": 9,
+        "travel_1_4_2_updates": 4178,
+        "travel_1_4_2_minutes": 9,
+        "travel_1_6_1_model": 49,
+        "travel_1_6_1_pixels": 130560,
+        "travel_1_6_1_away": 607,
+        "travel_1_6_1_home": 444,
+        "travel_1_6_1_before": 2,
+        "travel_1_6_1_arrival": 4,
+        "travel_1_6_1_after": 5,
+        "travel_1_6_1_updates": 2036,
+        "travel_1_6_1_minutes": 7,
+        "travel_1_6_2_model": 49,
+        "travel_1_6_2_pixels": 130560,
+        "travel_1_6_2_away": 410,
+        "travel_1_6_2_home": 372,
+        "travel_1_6_2_before": 5,
+        "travel_1_6_2_arrival": 8,
+        "travel_1_6_2_after": 9,
+        "travel_1_6_2_updates": 4629,
+        "travel_1_6_2_minutes": 10,
+        "travel_1_7_1_model": 51,
+        "travel_1_7_1_pixels": 130542,
+        "travel_1_7_1_away": 655,
+        "travel_1_7_1_home": 444,
+        "travel_1_7_1_before": 2,
+        "travel_1_7_1_arrival": 4,
+        "travel_1_7_1_after": 5,
+        "travel_1_7_1_updates": 2405,
+        "travel_1_7_1_minutes": 7,
+        "travel_1_7_2_model": 51,
+        "travel_1_7_2_pixels": 130542,
+        "travel_1_7_2_away": 652,
+        "travel_1_7_2_home": 423,
+        "travel_1_7_2_before": 5,
+        "travel_1_7_2_arrival": 8,
+        "travel_1_7_2_after": 9,
+        "travel_1_7_2_updates": 4922,
+        "travel_1_7_2_minutes": 10,
+        "travel_1_8_1_model": 55,
+        "travel_1_8_1_pixels": 130560,
+        "travel_1_8_1_away": 684,
+        "travel_1_8_1_home": 345,
+        "travel_1_8_1_before": 2,
+        "travel_1_8_1_arrival": 4,
+        "travel_1_8_1_after": 5,
+        "travel_1_8_1_updates": 2062,
+        "travel_1_8_1_minutes": 7,
+        "travel_1_8_2_model": 55,
+        "travel_1_8_2_pixels": 130560,
+        "travel_1_8_2_away": 683,
+        "travel_1_8_2_home": 345,
+        "travel_1_8_2_before": 5,
+        "travel_1_8_2_arrival": 8,
+        "travel_1_8_2_after": 9,
+        "travel_1_8_2_updates": 4107,
+        "travel_1_8_2_minutes": 9,
+        "travel_1_9_1_model": 58,
+        "travel_1_9_1_pixels": 130560,
+        "travel_1_9_1_away": 716,
+        "travel_1_9_1_home": 444,
+        "travel_1_9_1_before": 2,
+        "travel_1_9_1_arrival": 4,
+        "travel_1_9_1_after": 5,
+        "travel_1_9_1_updates": 2174,
+        "travel_1_9_1_minutes": 7,
+        "travel_1_9_2_model": 58,
+        "travel_1_9_2_pixels": 130560,
+        "travel_1_9_2_away": 360,
+        "travel_1_9_2_home": 372,
+        "travel_1_9_2_before": 5,
+        "travel_1_9_2_arrival": 8,
+        "travel_1_9_2_after": 9,
+        "travel_1_9_2_updates": 4578,
+        "travel_1_9_2_minutes": 10,
+        "travel_1_10_1_model": 61,
+        "travel_1_10_1_pixels": 130560,
+        "travel_1_10_1_away": 724,
+        "travel_1_10_1_home": 444,
+        "travel_1_10_1_before": 2,
+        "travel_1_10_1_arrival": 4,
+        "travel_1_10_1_after": 5,
+        "travel_1_10_1_updates": 2123,
+        "travel_1_10_1_minutes": 7,
+        "travel_1_10_2_model": 61,
+        "travel_1_10_2_pixels": 130560,
+        "travel_1_10_2_away": 361,
+        "travel_1_10_2_home": 372,
+        "travel_1_10_2_before": 5,
+        "travel_1_10_2_arrival": 8,
+        "travel_1_10_2_after": 9,
+        "travel_1_10_2_updates": 4296,
+        "travel_1_10_2_minutes": 10,
+        "travel_1_11_1_model": 64,
+        "travel_1_11_1_pixels": 130560,
+        "travel_1_11_1_away": 336,
+        "travel_1_11_1_home": 336,
+        "travel_1_11_1_before": 2,
+        "travel_1_11_1_arrival": 4,
+        "travel_1_11_1_after": 5,
+        "travel_1_11_1_updates": 2021,
+        "travel_1_11_1_minutes": 7,
+        "travel_1_11_2_model": 64,
+        "travel_1_11_2_pixels": 130560,
+        "travel_1_11_2_away": 784,
+        "travel_1_11_2_home": 342,
+        "travel_1_11_2_before": 5,
+        "travel_1_11_2_arrival": 8,
+        "travel_1_11_2_after": 9,
+        "travel_1_11_2_updates": 4696,
+        "travel_1_11_2_minutes": 8,
+        "travel_1_14_1_model": 73,
+        "travel_1_14_1_pixels": 130226,
+        "travel_1_14_1_away": 854,
+        "travel_1_14_1_home": 336,
+        "travel_1_14_1_before": 2,
+        "travel_1_14_1_arrival": 4,
+        "travel_1_14_1_after": 5,
+        "travel_1_14_1_updates": 2131,
+        "travel_1_14_1_minutes": 7,
+        "travel_1_14_2_model": 73,
+        "travel_1_14_2_pixels": 130226,
+        "travel_1_14_2_away": 321,
+        "travel_1_14_2_home": 342,
+        "travel_1_14_2_before": 5,
+        "travel_1_14_2_arrival": 8,
+        "travel_1_14_2_after": 9,
+        "travel_1_14_2_updates": 3913,
+        "travel_1_14_2_minutes": 8,
+        "travel_1_15_1_model": 76,
+        "travel_1_15_1_pixels": 130560,
+        "travel_1_15_1_away": 877,
+        "travel_1_15_1_home": 421,
+        "travel_1_15_1_before": 2,
+        "travel_1_15_1_arrival": 4,
+        "travel_1_15_1_after": 5,
+        "travel_1_15_1_updates": 2035,
+        "travel_1_15_1_minutes": 7,
+        "travel_1_15_2_model": 76,
+        "travel_1_15_2_pixels": 130560,
+        "travel_1_15_2_away": 896,
+        "travel_1_15_2_home": 345,
+        "travel_1_15_2_before": 5,
+        "travel_1_15_2_arrival": 9,
+        "travel_1_15_2_after": 10,
+        "travel_1_15_2_updates": 4060,
+        "travel_1_15_2_minutes": 10,
+        "travel_1_16_1_model": 79,
+        "travel_1_16_1_pixels": 130560,
+        "travel_1_16_1_away": 926,
+        "travel_1_16_1_home": 421,
+        "travel_1_16_1_before": 2,
+        "travel_1_16_1_arrival": 4,
+        "travel_1_16_1_after": 5,
+        "travel_1_16_1_updates": 2033,
+        "travel_1_16_1_minutes": 7,
+        "travel_1_16_2_model": 79,
+        "travel_1_16_2_pixels": 130560,
+        "travel_1_16_2_away": 409,
+        "travel_1_16_2_home": 345,
+        "travel_1_16_2_before": 5,
+        "travel_1_16_2_arrival": 9,
+        "travel_1_16_2_after": 10,
+        "travel_1_16_2_updates": 4758,
+        "travel_1_16_2_minutes": 10
       },
       "cmake_line": 363
     },
@@ -3051,7 +3592,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 33548,
+      "duration_ms": 33694,
       "output_sha256": "b7c01ba2c50eb20ea1b2bf15766bfbad8df071f5256255fbc32b34976a71fa05",
       "observations": {},
       "cmake_line": 368
@@ -3062,7 +3603,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 41663,
+      "duration_ms": 42634,
       "output_sha256": "988cc3c6317460994ab0b18b55ded856d049259fcce3bb07ef89870a5fd1af25",
       "observations": {},
       "cmake_line": 368
@@ -3073,7 +3614,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 40656,
+      "duration_ms": 38965,
       "output_sha256": "de79f5e4c459d0e960baf81aeb5ffe9a745ea0ae9ce21c5cde863435e08831ef",
       "observations": {},
       "cmake_line": 368
@@ -3086,7 +3627,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 80606,
+      "duration_ms": 82073,
       "output_sha256": "4667308e33bfad591d4e7e76a0cc23f0aab0fb2e27e78cc32d36807fb541d81e",
       "observations": {
         "contacts": 3,
@@ -3105,7 +3646,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 75256,
+      "duration_ms": 75362,
       "output_sha256": "d938dd1148c3a28affede1511fbd3b1dc4e40bee4a75f252debfa52a8d9545b7",
       "observations": {
         "contacts": 3,
@@ -3124,7 +3665,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 315274,
+      "duration_ms": 320257,
       "output_sha256": "9bf241fc0860181bb2c5a6854dae4fe89d7e7aeabf3c4ba26b7d76107c446c47",
       "observations": {
         "before_dispatches": 955,
@@ -3164,7 +3705,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 41337,
+      "duration_ms": 45485,
       "output_sha256": "772e933557fc6ef08516b299ca114300c7437c4aca5c59d02c30a69dd29df566",
       "observations": {},
       "cmake_line": 356
@@ -3177,7 +3718,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 251836,
+      "duration_ms": 242147,
       "output_sha256": "573c43447ea6845f153838573ed390660f4617a35f152985b2def6bfc94b7756",
       "observations": {
         "consecutive_contacts": 12,
@@ -3197,14 +3738,248 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 403978,
-      "output_sha256": "57ec569caaebd22bc0b6ef74aa25ea5f1865306c6fb06d3eec3557d4b7a14563",
+      "duration_ms": 352842,
+      "output_sha256": "c5d358299a858ba8c32745c27cc2ee25e3271c0d3a5140143d8027d7ca15d497",
       "observations": {
         "lessons": 2,
         "destinations": 13,
         "trips": 26,
         "cold_menus": 13,
-        "refusals": 2
+        "refusals": 2,
+        "travel_2_1_1_model": 34,
+        "travel_2_1_1_pixels": 130560,
+        "travel_2_1_1_away": 458,
+        "travel_2_1_1_home": 444,
+        "travel_2_1_1_before": 2,
+        "travel_2_1_1_arrival": 4,
+        "travel_2_1_1_after": 5,
+        "travel_2_1_1_updates": 2262,
+        "travel_2_1_1_minutes": 7,
+        "travel_2_1_2_model": 34,
+        "travel_2_1_2_pixels": 130560,
+        "travel_2_1_2_away": 453,
+        "travel_2_1_2_home": 372,
+        "travel_2_1_2_before": 5,
+        "travel_2_1_2_arrival": 8,
+        "travel_2_1_2_after": 9,
+        "travel_2_1_2_updates": 5057,
+        "travel_2_1_2_minutes": 10,
+        "travel_2_2_1_model": 37,
+        "travel_2_2_1_pixels": 130556,
+        "travel_2_2_1_away": 402,
+        "travel_2_2_1_home": 424,
+        "travel_2_2_1_before": 2,
+        "travel_2_2_1_arrival": 4,
+        "travel_2_2_1_after": 5,
+        "travel_2_2_1_updates": 2225,
+        "travel_2_2_1_minutes": 7,
+        "travel_2_2_2_model": 37,
+        "travel_2_2_2_pixels": 130556,
+        "travel_2_2_2_away": 360,
+        "travel_2_2_2_home": 371,
+        "travel_2_2_2_before": 5,
+        "travel_2_2_2_arrival": 8,
+        "travel_2_2_2_after": 9,
+        "travel_2_2_2_updates": 4550,
+        "travel_2_2_2_minutes": 8,
+        "travel_2_4_1_model": 43,
+        "travel_2_4_1_pixels": 130560,
+        "travel_2_4_1_away": 402,
+        "travel_2_4_1_home": 345,
+        "travel_2_4_1_before": 2,
+        "travel_2_4_1_arrival": 4,
+        "travel_2_4_1_after": 5,
+        "travel_2_4_1_updates": 2225,
+        "travel_2_4_1_minutes": 7,
+        "travel_2_4_2_model": 43,
+        "travel_2_4_2_pixels": 130560,
+        "travel_2_4_2_away": 548,
+        "travel_2_4_2_home": 345,
+        "travel_2_4_2_before": 5,
+        "travel_2_4_2_arrival": 8,
+        "travel_2_4_2_after": 9,
+        "travel_2_4_2_updates": 4437,
+        "travel_2_4_2_minutes": 9,
+        "travel_2_5_1_model": 46,
+        "travel_2_5_1_pixels": 130515,
+        "travel_2_5_1_away": 597,
+        "travel_2_5_1_home": 445,
+        "travel_2_5_1_before": 2,
+        "travel_2_5_1_arrival": 4,
+        "travel_2_5_1_after": 5,
+        "travel_2_5_1_updates": 2198,
+        "travel_2_5_1_minutes": 7,
+        "travel_2_5_2_model": 46,
+        "travel_2_5_2_pixels": 130515,
+        "travel_2_5_2_away": 598,
+        "travel_2_5_2_home": 336,
+        "travel_2_5_2_before": 5,
+        "travel_2_5_2_arrival": 8,
+        "travel_2_5_2_after": 9,
+        "travel_2_5_2_updates": 4713,
+        "travel_2_5_2_minutes": 6,
+        "travel_2_6_1_model": 49,
+        "travel_2_6_1_pixels": 130560,
+        "travel_2_6_1_away": 607,
+        "travel_2_6_1_home": 444,
+        "travel_2_6_1_before": 2,
+        "travel_2_6_1_arrival": 4,
+        "travel_2_6_1_after": 5,
+        "travel_2_6_1_updates": 2133,
+        "travel_2_6_1_minutes": 7,
+        "travel_2_6_2_model": 49,
+        "travel_2_6_2_pixels": 130560,
+        "travel_2_6_2_away": 410,
+        "travel_2_6_2_home": 372,
+        "travel_2_6_2_before": 5,
+        "travel_2_6_2_arrival": 8,
+        "travel_2_6_2_after": 9,
+        "travel_2_6_2_updates": 4942,
+        "travel_2_6_2_minutes": 10,
+        "travel_2_7_1_model": 51,
+        "travel_2_7_1_pixels": 130542,
+        "travel_2_7_1_away": 655,
+        "travel_2_7_1_home": 444,
+        "travel_2_7_1_before": 2,
+        "travel_2_7_1_arrival": 4,
+        "travel_2_7_1_after": 5,
+        "travel_2_7_1_updates": 2558,
+        "travel_2_7_1_minutes": 7,
+        "travel_2_7_2_model": 51,
+        "travel_2_7_2_pixels": 130542,
+        "travel_2_7_2_away": 652,
+        "travel_2_7_2_home": 423,
+        "travel_2_7_2_before": 5,
+        "travel_2_7_2_arrival": 8,
+        "travel_2_7_2_after": 9,
+        "travel_2_7_2_updates": 5639,
+        "travel_2_7_2_minutes": 10,
+        "travel_2_8_1_model": 55,
+        "travel_2_8_1_pixels": 130560,
+        "travel_2_8_1_away": 684,
+        "travel_2_8_1_home": 345,
+        "travel_2_8_1_before": 2,
+        "travel_2_8_1_arrival": 4,
+        "travel_2_8_1_after": 5,
+        "travel_2_8_1_updates": 2208,
+        "travel_2_8_1_minutes": 7,
+        "travel_2_8_2_model": 55,
+        "travel_2_8_2_pixels": 130560,
+        "travel_2_8_2_away": 683,
+        "travel_2_8_2_home": 345,
+        "travel_2_8_2_before": 5,
+        "travel_2_8_2_arrival": 8,
+        "travel_2_8_2_after": 9,
+        "travel_2_8_2_updates": 4362,
+        "travel_2_8_2_minutes": 9,
+        "travel_2_9_1_model": 58,
+        "travel_2_9_1_pixels": 130560,
+        "travel_2_9_1_away": 716,
+        "travel_2_9_1_home": 444,
+        "travel_2_9_1_before": 2,
+        "travel_2_9_1_arrival": 4,
+        "travel_2_9_1_after": 5,
+        "travel_2_9_1_updates": 2357,
+        "travel_2_9_1_minutes": 7,
+        "travel_2_9_2_model": 58,
+        "travel_2_9_2_pixels": 130560,
+        "travel_2_9_2_away": 360,
+        "travel_2_9_2_home": 372,
+        "travel_2_9_2_before": 5,
+        "travel_2_9_2_arrival": 8,
+        "travel_2_9_2_after": 9,
+        "travel_2_9_2_updates": 4920,
+        "travel_2_9_2_minutes": 10,
+        "travel_2_10_1_model": 61,
+        "travel_2_10_1_pixels": 130560,
+        "travel_2_10_1_away": 724,
+        "travel_2_10_1_home": 444,
+        "travel_2_10_1_before": 2,
+        "travel_2_10_1_arrival": 4,
+        "travel_2_10_1_after": 5,
+        "travel_2_10_1_updates": 2280,
+        "travel_2_10_1_minutes": 7,
+        "travel_2_10_2_model": 61,
+        "travel_2_10_2_pixels": 130560,
+        "travel_2_10_2_away": 361,
+        "travel_2_10_2_home": 372,
+        "travel_2_10_2_before": 5,
+        "travel_2_10_2_arrival": 8,
+        "travel_2_10_2_after": 9,
+        "travel_2_10_2_updates": 4568,
+        "travel_2_10_2_minutes": 10,
+        "travel_2_11_1_model": 64,
+        "travel_2_11_1_pixels": 130560,
+        "travel_2_11_1_away": 336,
+        "travel_2_11_1_home": 336,
+        "travel_2_11_1_before": 2,
+        "travel_2_11_1_arrival": 4,
+        "travel_2_11_1_after": 5,
+        "travel_2_11_1_updates": 2129,
+        "travel_2_11_1_minutes": 7,
+        "travel_2_11_2_model": 64,
+        "travel_2_11_2_pixels": 130560,
+        "travel_2_11_2_away": 784,
+        "travel_2_11_2_home": 342,
+        "travel_2_11_2_before": 5,
+        "travel_2_11_2_arrival": 8,
+        "travel_2_11_2_after": 9,
+        "travel_2_11_2_updates": 4921,
+        "travel_2_11_2_minutes": 8,
+        "travel_2_13_1_model": 70,
+        "travel_2_13_1_pixels": 130560,
+        "travel_2_13_1_away": 346,
+        "travel_2_13_1_home": 345,
+        "travel_2_13_1_before": 2,
+        "travel_2_13_1_arrival": 4,
+        "travel_2_13_1_after": 5,
+        "travel_2_13_1_updates": 2512,
+        "travel_2_13_1_minutes": 7,
+        "travel_2_13_2_model": 70,
+        "travel_2_13_2_pixels": 130560,
+        "travel_2_13_2_away": 340,
+        "travel_2_13_2_home": 345,
+        "travel_2_13_2_before": 5,
+        "travel_2_13_2_arrival": 8,
+        "travel_2_13_2_after": 9,
+        "travel_2_13_2_updates": 4777,
+        "travel_2_13_2_minutes": 9,
+        "travel_2_14_1_model": 73,
+        "travel_2_14_1_pixels": 130249,
+        "travel_2_14_1_away": 854,
+        "travel_2_14_1_home": 336,
+        "travel_2_14_1_before": 2,
+        "travel_2_14_1_arrival": 4,
+        "travel_2_14_1_after": 5,
+        "travel_2_14_1_updates": 2266,
+        "travel_2_14_1_minutes": 7,
+        "travel_2_14_2_model": 73,
+        "travel_2_14_2_pixels": 130249,
+        "travel_2_14_2_away": 321,
+        "travel_2_14_2_home": 342,
+        "travel_2_14_2_before": 5,
+        "travel_2_14_2_arrival": 8,
+        "travel_2_14_2_after": 9,
+        "travel_2_14_2_updates": 4122,
+        "travel_2_14_2_minutes": 8,
+        "travel_2_16_1_model": 79,
+        "travel_2_16_1_pixels": 130560,
+        "travel_2_16_1_away": 926,
+        "travel_2_16_1_home": 421,
+        "travel_2_16_1_before": 2,
+        "travel_2_16_1_arrival": 4,
+        "travel_2_16_1_after": 5,
+        "travel_2_16_1_updates": 2130,
+        "travel_2_16_1_minutes": 7,
+        "travel_2_16_2_model": 79,
+        "travel_2_16_2_pixels": 130560,
+        "travel_2_16_2_away": 409,
+        "travel_2_16_2_home": 345,
+        "travel_2_16_2_before": 5,
+        "travel_2_16_2_arrival": 9,
+        "travel_2_16_2_after": 10,
+        "travel_2_16_2_updates": 4962,
+        "travel_2_16_2_minutes": 10
       },
       "cmake_line": 363
     },
@@ -3214,7 +3989,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 23644,
+      "duration_ms": 23624,
       "output_sha256": "051e1d5db5baad31dca12848eb4173a932a067b6c2665c84351875622c8773ad",
       "observations": {},
       "cmake_line": 368
@@ -3225,7 +4000,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 30728,
+      "duration_ms": 31200,
       "output_sha256": "429637a9c35b0fb8621c8aed2666724946180c8132fad76ab1216e1ab469494f",
       "observations": {},
       "cmake_line": 368
@@ -3236,7 +4011,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 29432,
+      "duration_ms": 31321,
       "output_sha256": "d80990557a153e382bd67d4b21ef707cf8c046aed8fe671da036df0172d54a15",
       "observations": {},
       "cmake_line": 368
@@ -3249,7 +4024,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 68956,
+      "duration_ms": 73760,
       "output_sha256": "a571c5bc66242dda35d790cfd3f360bdbca229d1f0c4c1d231d6ea7fb183a3a9",
       "observations": {
         "contacts": 3,
@@ -3268,7 +4043,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 61728,
+      "duration_ms": 65364,
       "output_sha256": "69cff13dc13eb8336bdd43ef8d75b313619834774523aca0dadf7d1f56e87aee",
       "observations": {
         "contacts": 3,
@@ -3287,7 +4062,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 260516,
+      "duration_ms": 265068,
       "output_sha256": "71f74a0bef954978b1f173c629a92c40045fb379f6b3859ca3cafe557b765756",
       "observations": {
         "before_dispatches": 714,
@@ -3327,7 +4102,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 47134,
+      "duration_ms": 46869,
       "output_sha256": "e519a50ff0277a260c3f1f1f28f139166c9f306f3bad6bc997378989e1c63e1e",
       "observations": {},
       "cmake_line": 356
@@ -3340,7 +4115,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 273448,
+      "duration_ms": 265253,
       "output_sha256": "2db200d42ec89e4e439ae85bf9a451185902d8652502d3ecd1958de84f9a4fd8",
       "observations": {
         "consecutive_contacts": 12,
@@ -3360,14 +4135,248 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 406572,
-      "output_sha256": "29224964785a703bb00cce4d63d8bb6c0b925783924592d5654904c04350155c",
+      "duration_ms": 357077,
+      "output_sha256": "1854d961d2493b8537a5ad5620bbe5e0558bb47c183d0db9b8627b2cc063e59b",
       "observations": {
         "lessons": 2,
         "destinations": 13,
         "trips": 26,
         "cold_menus": 13,
-        "refusals": 1
+        "refusals": 1,
+        "travel_3_1_1_model": 34,
+        "travel_3_1_1_pixels": 130560,
+        "travel_3_1_1_away": 456,
+        "travel_3_1_1_home": 424,
+        "travel_3_1_1_before": 1,
+        "travel_3_1_1_arrival": 3,
+        "travel_3_1_1_after": 4,
+        "travel_3_1_1_updates": 2148,
+        "travel_3_1_1_minutes": 5,
+        "travel_3_1_2_model": 34,
+        "travel_3_1_2_pixels": 130560,
+        "travel_3_1_2_away": 410,
+        "travel_3_1_2_home": 371,
+        "travel_3_1_2_before": 4,
+        "travel_3_1_2_arrival": 7,
+        "travel_3_1_2_after": 8,
+        "travel_3_1_2_updates": 4997,
+        "travel_3_1_2_minutes": 9,
+        "travel_3_2_1_model": 37,
+        "travel_3_2_1_pixels": 130556,
+        "travel_3_2_1_away": 484,
+        "travel_3_2_1_home": 441,
+        "travel_3_2_1_before": 1,
+        "travel_3_2_1_arrival": 3,
+        "travel_3_2_1_after": 4,
+        "travel_3_2_1_updates": 2165,
+        "travel_3_2_1_minutes": 5,
+        "travel_3_2_2_model": 37,
+        "travel_3_2_2_pixels": 130556,
+        "travel_3_2_2_away": 345,
+        "travel_3_2_2_home": 340,
+        "travel_3_2_2_before": 4,
+        "travel_3_2_2_arrival": 7,
+        "travel_3_2_2_after": 8,
+        "travel_3_2_2_updates": 4495,
+        "travel_3_2_2_minutes": 8,
+        "travel_3_3_1_model": 40,
+        "travel_3_3_1_pixels": 130557,
+        "travel_3_3_1_away": 538,
+        "travel_3_3_1_home": 441,
+        "travel_3_3_1_before": 1,
+        "travel_3_3_1_arrival": 3,
+        "travel_3_3_1_after": 4,
+        "travel_3_3_1_updates": 2263,
+        "travel_3_3_1_minutes": 5,
+        "travel_3_3_2_model": 40,
+        "travel_3_3_2_pixels": 130550,
+        "travel_3_3_2_away": 322,
+        "travel_3_3_2_home": 441,
+        "travel_3_3_2_before": 4,
+        "travel_3_3_2_arrival": 7,
+        "travel_3_3_2_after": 8,
+        "travel_3_3_2_updates": 4670,
+        "travel_3_3_2_minutes": 6,
+        "travel_3_4_1_model": 43,
+        "travel_3_4_1_pixels": 130560,
+        "travel_3_4_1_away": 336,
+        "travel_3_4_1_home": 407,
+        "travel_3_4_1_before": 1,
+        "travel_3_4_1_arrival": 3,
+        "travel_3_4_1_after": 4,
+        "travel_3_4_1_updates": 2090,
+        "travel_3_4_1_minutes": 5,
+        "travel_3_4_2_model": 43,
+        "travel_3_4_2_pixels": 130560,
+        "travel_3_4_2_away": 541,
+        "travel_3_4_2_home": 409,
+        "travel_3_4_2_before": 4,
+        "travel_3_4_2_arrival": 7,
+        "travel_3_4_2_after": 8,
+        "travel_3_4_2_updates": 4286,
+        "travel_3_4_2_minutes": 8,
+        "travel_3_5_1_model": 46,
+        "travel_3_5_1_pixels": 130515,
+        "travel_3_5_1_away": 407,
+        "travel_3_5_1_home": 374,
+        "travel_3_5_1_before": 1,
+        "travel_3_5_1_arrival": 3,
+        "travel_3_5_1_after": 4,
+        "travel_3_5_1_updates": 2262,
+        "travel_3_5_1_minutes": 5,
+        "travel_3_5_2_model": 46,
+        "travel_3_5_2_pixels": 130515,
+        "travel_3_5_2_away": 578,
+        "travel_3_5_2_home": 341,
+        "travel_3_5_2_before": 4,
+        "travel_3_5_2_arrival": 7,
+        "travel_3_5_2_after": 8,
+        "travel_3_5_2_updates": 4553,
+        "travel_3_5_2_minutes": 8,
+        "travel_3_6_1_model": 49,
+        "travel_3_6_1_pixels": 130560,
+        "travel_3_6_1_away": 629,
+        "travel_3_6_1_home": 444,
+        "travel_3_6_1_before": 1,
+        "travel_3_6_1_arrival": 4,
+        "travel_3_6_1_after": 5,
+        "travel_3_6_1_updates": 2170,
+        "travel_3_6_1_minutes": 5,
+        "travel_3_6_2_model": 49,
+        "travel_3_6_2_pixels": 130560,
+        "travel_3_6_2_away": 624,
+        "travel_3_6_2_home": 395,
+        "travel_3_6_2_before": 5,
+        "travel_3_6_2_arrival": 8,
+        "travel_3_6_2_after": 9,
+        "travel_3_6_2_updates": 4574,
+        "travel_3_6_2_minutes": 10,
+        "travel_3_7_1_model": 51,
+        "travel_3_7_1_pixels": 130542,
+        "travel_3_7_1_away": 636,
+        "travel_3_7_1_home": 424,
+        "travel_3_7_1_before": 1,
+        "travel_3_7_1_arrival": 3,
+        "travel_3_7_1_after": 4,
+        "travel_3_7_1_updates": 2573,
+        "travel_3_7_1_minutes": 5,
+        "travel_3_7_2_model": 51,
+        "travel_3_7_2_pixels": 130542,
+        "travel_3_7_2_away": 640,
+        "travel_3_7_2_home": 425,
+        "travel_3_7_2_before": 4,
+        "travel_3_7_2_arrival": 7,
+        "travel_3_7_2_after": 8,
+        "travel_3_7_2_updates": 5200,
+        "travel_3_7_2_minutes": 9,
+        "travel_3_8_1_model": 55,
+        "travel_3_8_1_pixels": 130560,
+        "travel_3_8_1_away": 345,
+        "travel_3_8_1_home": 407,
+        "travel_3_8_1_before": 1,
+        "travel_3_8_1_arrival": 3,
+        "travel_3_8_1_after": 4,
+        "travel_3_8_1_updates": 2206,
+        "travel_3_8_1_minutes": 5,
+        "travel_3_8_2_model": 55,
+        "travel_3_8_2_pixels": 130560,
+        "travel_3_8_2_away": 340,
+        "travel_3_8_2_home": 409,
+        "travel_3_8_2_before": 4,
+        "travel_3_8_2_arrival": 7,
+        "travel_3_8_2_after": 8,
+        "travel_3_8_2_updates": 4770,
+        "travel_3_8_2_minutes": 8,
+        "travel_3_9_1_model": 58,
+        "travel_3_9_1_pixels": 130560,
+        "travel_3_9_1_away": 718,
+        "travel_3_9_1_home": 345,
+        "travel_3_9_1_before": 1,
+        "travel_3_9_1_arrival": 3,
+        "travel_3_9_1_after": 4,
+        "travel_3_9_1_updates": 2117,
+        "travel_3_9_1_minutes": 5,
+        "travel_3_9_2_model": 58,
+        "travel_3_9_2_pixels": 130560,
+        "travel_3_9_2_away": 409,
+        "travel_3_9_2_home": 373,
+        "travel_3_9_2_before": 4,
+        "travel_3_9_2_arrival": 7,
+        "travel_3_9_2_after": 8,
+        "travel_3_9_2_updates": 4566,
+        "travel_3_9_2_minutes": 9,
+        "travel_3_10_1_model": 61,
+        "travel_3_10_1_pixels": 130560,
+        "travel_3_10_1_away": 344,
+        "travel_3_10_1_home": 424,
+        "travel_3_10_1_before": 1,
+        "travel_3_10_1_arrival": 3,
+        "travel_3_10_1_after": 4,
+        "travel_3_10_1_updates": 2241,
+        "travel_3_10_1_minutes": 5,
+        "travel_3_10_2_model": 61,
+        "travel_3_10_2_pixels": 130560,
+        "travel_3_10_2_away": 748,
+        "travel_3_10_2_home": 371,
+        "travel_3_10_2_before": 4,
+        "travel_3_10_2_arrival": 7,
+        "travel_3_10_2_after": 8,
+        "travel_3_10_2_updates": 4535,
+        "travel_3_10_2_minutes": 9,
+        "travel_3_11_1_model": 64,
+        "travel_3_11_1_pixels": 130560,
+        "travel_3_11_1_away": 407,
+        "travel_3_11_1_home": 374,
+        "travel_3_11_1_before": 1,
+        "travel_3_11_1_arrival": 3,
+        "travel_3_11_1_after": 4,
+        "travel_3_11_1_updates": 2258,
+        "travel_3_11_1_minutes": 5,
+        "travel_3_11_2_model": 64,
+        "travel_3_11_2_pixels": 130560,
+        "travel_3_11_2_away": 320,
+        "travel_3_11_2_home": 422,
+        "travel_3_11_2_before": 4,
+        "travel_3_11_2_arrival": 7,
+        "travel_3_11_2_after": 8,
+        "travel_3_11_2_updates": 4385,
+        "travel_3_11_2_minutes": 9,
+        "travel_3_14_1_model": 73,
+        "travel_3_14_1_pixels": 130218,
+        "travel_3_14_1_away": 849,
+        "travel_3_14_1_home": 374,
+        "travel_3_14_1_before": 1,
+        "travel_3_14_1_arrival": 3,
+        "travel_3_14_1_after": 4,
+        "travel_3_14_1_updates": 2119,
+        "travel_3_14_1_minutes": 5,
+        "travel_3_14_2_model": 73,
+        "travel_3_14_2_pixels": 130218,
+        "travel_3_14_2_away": 870,
+        "travel_3_14_2_home": 422,
+        "travel_3_14_2_before": 4,
+        "travel_3_14_2_arrival": 7,
+        "travel_3_14_2_after": 8,
+        "travel_3_14_2_updates": 4265,
+        "travel_3_14_2_minutes": 9,
+        "travel_3_17_1_model": 82,
+        "travel_3_17_1_pixels": 130560,
+        "travel_3_17_1_away": 937,
+        "travel_3_17_1_home": 424,
+        "travel_3_17_1_before": 1,
+        "travel_3_17_1_arrival": 3,
+        "travel_3_17_1_after": 4,
+        "travel_3_17_1_updates": 2326,
+        "travel_3_17_1_minutes": 5,
+        "travel_3_17_2_model": 82,
+        "travel_3_17_2_pixels": 130560,
+        "travel_3_17_2_away": 953,
+        "travel_3_17_2_home": 371,
+        "travel_3_17_2_before": 4,
+        "travel_3_17_2_arrival": 7,
+        "travel_3_17_2_after": 8,
+        "travel_3_17_2_updates": 5151,
+        "travel_3_17_2_minutes": 9
       },
       "cmake_line": 363
     },
@@ -3377,7 +4386,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 24725,
+      "duration_ms": 25549,
       "output_sha256": "3aa63deaeb1ef8a2dcd16dd2385acf1feaee9a5f6012834167dc369a5724bc2b",
       "observations": {},
       "cmake_line": 368
@@ -3388,7 +4397,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 34613,
+      "duration_ms": 35576,
       "output_sha256": "a1b611d30e5bcd268f49dde738d49ecdb110e2c69ac9c584c363f22f346ce474",
       "observations": {},
       "cmake_line": 368
@@ -3399,7 +4408,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 31728,
+      "duration_ms": 34132,
       "output_sha256": "96f0ae612bd6965cdf685bd2d297edc7ae3671ebb40cdafa68d5bbd2d425117b",
       "observations": {},
       "cmake_line": 368
@@ -3412,7 +4421,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 69336,
+      "duration_ms": 71519,
       "output_sha256": "35a5aec2f91e4bfa68a181c0e8bfc452fa76eeb64f319936e302240e3c733ebf",
       "observations": {
         "contacts": 3,
@@ -3431,7 +4440,7 @@
         "test_room_resume_contact.py"
       ],
       "state": "passed",
-      "duration_ms": 57431,
+      "duration_ms": 59945,
       "output_sha256": "d463461ea41b40eca4a7e08d4490ad5ead852b8aab6886bcfaf2d0bacf13472b",
       "observations": {
         "contacts": 3,
@@ -3450,7 +4459,7 @@
         "test_toro_ending.py"
       ],
       "state": "passed",
-      "duration_ms": 250375,
+      "duration_ms": 257109,
       "output_sha256": "29d5ae4175cb611606bdf4285852205e1bf4387c0e182dce69cde0e28a865d97",
       "observations": {
         "before_dispatches": 846,
@@ -3490,7 +4499,7 @@
         "test_room_contact_save.py"
       ],
       "state": "passed",
-      "duration_ms": 40670,
+      "duration_ms": 41336,
       "output_sha256": "33266aced2f2f0451e158298b60fec8b6b8fb3d79409604f59ff2e5c15f63f61",
       "observations": {},
       "cmake_line": 356
@@ -3503,7 +4512,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 284935,
+      "duration_ms": 265284,
       "output_sha256": "87924fb44f65ed42babe1277b0d55840ec0796d708d494d2f04c61767a1924bc",
       "observations": {
         "consecutive_contacts": 12,
@@ -3523,14 +4532,248 @@
         "test_room_outings.py"
       ],
       "state": "passed",
-      "duration_ms": 390670,
-      "output_sha256": "74f753fd1db82721342ffee4e96ab6f8e08337b74fb20b14ecd7c6a2e27e15c3",
+      "duration_ms": 345073,
+      "output_sha256": "4c4477b17b039c1c94960156248bcf0d7266288f0173817fc95442922792c18c",
       "observations": {
         "lessons": 2,
         "destinations": 13,
         "trips": 26,
         "cold_menus": 13,
-        "refusals": 2
+        "refusals": 2,
+        "travel_4_1_1_model": 34,
+        "travel_4_1_1_pixels": 130560,
+        "travel_4_1_1_away": 458,
+        "travel_4_1_1_home": 444,
+        "travel_4_1_1_before": 2,
+        "travel_4_1_1_arrival": 4,
+        "travel_4_1_1_after": 5,
+        "travel_4_1_1_updates": 2295,
+        "travel_4_1_1_minutes": 7,
+        "travel_4_1_2_model": 34,
+        "travel_4_1_2_pixels": 130557,
+        "travel_4_1_2_away": 453,
+        "travel_4_1_2_home": 423,
+        "travel_4_1_2_before": 5,
+        "travel_4_1_2_arrival": 8,
+        "travel_4_1_2_after": 9,
+        "travel_4_1_2_updates": 5143,
+        "travel_4_1_2_minutes": 10,
+        "travel_4_2_1_model": 37,
+        "travel_4_2_1_pixels": 130556,
+        "travel_4_2_1_away": 402,
+        "travel_4_2_1_home": 409,
+        "travel_4_2_1_before": 2,
+        "travel_4_2_1_arrival": 4,
+        "travel_4_2_1_after": 5,
+        "travel_4_2_1_updates": 2247,
+        "travel_4_2_1_minutes": 7,
+        "travel_4_2_2_model": 37,
+        "travel_4_2_2_pixels": 130556,
+        "travel_4_2_2_away": 360,
+        "travel_4_2_2_home": 344,
+        "travel_4_2_2_before": 5,
+        "travel_4_2_2_arrival": 8,
+        "travel_4_2_2_after": 9,
+        "travel_4_2_2_updates": 4592,
+        "travel_4_2_2_minutes": 8,
+        "travel_4_3_1_model": 40,
+        "travel_4_3_1_pixels": 130550,
+        "travel_4_3_1_away": 516,
+        "travel_4_3_1_home": 423,
+        "travel_4_3_1_before": 2,
+        "travel_4_3_1_arrival": 4,
+        "travel_4_3_1_after": 5,
+        "travel_4_3_1_updates": 2388,
+        "travel_4_3_1_minutes": 7,
+        "travel_4_3_2_model": 40,
+        "travel_4_3_2_pixels": 130550,
+        "travel_4_3_2_away": 519,
+        "travel_4_3_2_home": 407,
+        "travel_4_3_2_before": 5,
+        "travel_4_3_2_arrival": 8,
+        "travel_4_3_2_after": 9,
+        "travel_4_3_2_updates": 4891,
+        "travel_4_3_2_minutes": 6,
+        "travel_4_4_1_model": 43,
+        "travel_4_4_1_pixels": 130560,
+        "travel_4_4_1_away": 402,
+        "travel_4_4_1_home": 345,
+        "travel_4_4_1_before": 2,
+        "travel_4_4_1_arrival": 4,
+        "travel_4_4_1_after": 5,
+        "travel_4_4_1_updates": 2247,
+        "travel_4_4_1_minutes": 7,
+        "travel_4_4_2_model": 43,
+        "travel_4_4_2_pixels": 130560,
+        "travel_4_4_2_away": 548,
+        "travel_4_4_2_home": 441,
+        "travel_4_4_2_before": 5,
+        "travel_4_4_2_arrival": 8,
+        "travel_4_4_2_after": 9,
+        "travel_4_4_2_updates": 4512,
+        "travel_4_4_2_minutes": 9,
+        "travel_4_6_1_model": 49,
+        "travel_4_6_1_pixels": 130560,
+        "travel_4_6_1_away": 629,
+        "travel_4_6_1_home": 444,
+        "travel_4_6_1_before": 2,
+        "travel_4_6_1_arrival": 4,
+        "travel_4_6_1_after": 5,
+        "travel_4_6_1_updates": 2186,
+        "travel_4_6_1_minutes": 7,
+        "travel_4_6_2_model": 49,
+        "travel_4_6_2_pixels": 130560,
+        "travel_4_6_2_away": 624,
+        "travel_4_6_2_home": 423,
+        "travel_4_6_2_before": 5,
+        "travel_4_6_2_arrival": 8,
+        "travel_4_6_2_after": 9,
+        "travel_4_6_2_updates": 4734,
+        "travel_4_6_2_minutes": 10,
+        "travel_4_7_1_model": 51,
+        "travel_4_7_1_pixels": 130542,
+        "travel_4_7_1_away": 655,
+        "travel_4_7_1_home": 444,
+        "travel_4_7_1_before": 2,
+        "travel_4_7_1_arrival": 4,
+        "travel_4_7_1_after": 5,
+        "travel_4_7_1_updates": 2611,
+        "travel_4_7_1_minutes": 7,
+        "travel_4_7_2_model": 51,
+        "travel_4_7_2_pixels": 130542,
+        "travel_4_7_2_away": 652,
+        "travel_4_7_2_home": 423,
+        "travel_4_7_2_before": 5,
+        "travel_4_7_2_arrival": 8,
+        "travel_4_7_2_after": 9,
+        "travel_4_7_2_updates": 5443,
+        "travel_4_7_2_minutes": 10,
+        "travel_4_8_1_model": 55,
+        "travel_4_8_1_pixels": 130560,
+        "travel_4_8_1_away": 684,
+        "travel_4_8_1_home": 345,
+        "travel_4_8_1_before": 2,
+        "travel_4_8_1_arrival": 4,
+        "travel_4_8_1_after": 5,
+        "travel_4_8_1_updates": 2238,
+        "travel_4_8_1_minutes": 7,
+        "travel_4_8_2_model": 55,
+        "travel_4_8_2_pixels": 130560,
+        "travel_4_8_2_away": 683,
+        "travel_4_8_2_home": 441,
+        "travel_4_8_2_before": 5,
+        "travel_4_8_2_arrival": 8,
+        "travel_4_8_2_after": 9,
+        "travel_4_8_2_updates": 4441,
+        "travel_4_8_2_minutes": 9,
+        "travel_4_9_1_model": 58,
+        "travel_4_9_1_pixels": 130560,
+        "travel_4_9_1_away": 716,
+        "travel_4_9_1_home": 444,
+        "travel_4_9_1_before": 2,
+        "travel_4_9_1_arrival": 4,
+        "travel_4_9_1_after": 5,
+        "travel_4_9_1_updates": 2379,
+        "travel_4_9_1_minutes": 7,
+        "travel_4_9_2_model": 58,
+        "travel_4_9_2_pixels": 130560,
+        "travel_4_9_2_away": 360,
+        "travel_4_9_2_home": 423,
+        "travel_4_9_2_before": 5,
+        "travel_4_9_2_arrival": 8,
+        "travel_4_9_2_after": 9,
+        "travel_4_9_2_updates": 4984,
+        "travel_4_9_2_minutes": 10,
+        "travel_4_10_1_model": 61,
+        "travel_4_10_1_pixels": 130560,
+        "travel_4_10_1_away": 724,
+        "travel_4_10_1_home": 444,
+        "travel_4_10_1_before": 2,
+        "travel_4_10_1_arrival": 4,
+        "travel_4_10_1_after": 5,
+        "travel_4_10_1_updates": 2303,
+        "travel_4_10_1_minutes": 7,
+        "travel_4_10_2_model": 61,
+        "travel_4_10_2_pixels": 130560,
+        "travel_4_10_2_away": 361,
+        "travel_4_10_2_home": 423,
+        "travel_4_10_2_before": 5,
+        "travel_4_10_2_arrival": 8,
+        "travel_4_10_2_after": 9,
+        "travel_4_10_2_updates": 4635,
+        "travel_4_10_2_minutes": 10,
+        "travel_4_13_1_model": 70,
+        "travel_4_13_1_pixels": 130560,
+        "travel_4_13_1_away": 346,
+        "travel_4_13_1_home": 345,
+        "travel_4_13_1_before": 2,
+        "travel_4_13_1_arrival": 4,
+        "travel_4_13_1_after": 5,
+        "travel_4_13_1_updates": 2534,
+        "travel_4_13_1_minutes": 7,
+        "travel_4_13_2_model": 70,
+        "travel_4_13_2_pixels": 130560,
+        "travel_4_13_2_away": 340,
+        "travel_4_13_2_home": 441,
+        "travel_4_13_2_before": 5,
+        "travel_4_13_2_arrival": 8,
+        "travel_4_13_2_after": 9,
+        "travel_4_13_2_updates": 4839,
+        "travel_4_13_2_minutes": 9,
+        "travel_4_15_1_model": 76,
+        "travel_4_15_1_pixels": 130560,
+        "travel_4_15_1_away": 877,
+        "travel_4_15_1_home": 336,
+        "travel_4_15_1_before": 2,
+        "travel_4_15_1_arrival": 4,
+        "travel_4_15_1_after": 5,
+        "travel_4_15_1_updates": 2178,
+        "travel_4_15_1_minutes": 7,
+        "travel_4_15_2_model": 76,
+        "travel_4_15_2_pixels": 130560,
+        "travel_4_15_2_away": 881,
+        "travel_4_15_2_home": 374,
+        "travel_4_15_2_before": 5,
+        "travel_4_15_2_arrival": 8,
+        "travel_4_15_2_after": 9,
+        "travel_4_15_2_updates": 4634,
+        "travel_4_15_2_minutes": 6,
+        "travel_4_18_1_model": 85,
+        "travel_4_18_1_pixels": 130560,
+        "travel_4_18_1_away": 414,
+        "travel_4_18_1_home": 345,
+        "travel_4_18_1_before": 2,
+        "travel_4_18_1_arrival": 4,
+        "travel_4_18_1_after": 5,
+        "travel_4_18_1_updates": 2344,
+        "travel_4_18_1_minutes": 7,
+        "travel_4_18_2_model": 85,
+        "travel_4_18_2_pixels": 130560,
+        "travel_4_18_2_away": 985,
+        "travel_4_18_2_home": 441,
+        "travel_4_18_2_before": 5,
+        "travel_4_18_2_arrival": 8,
+        "travel_4_18_2_after": 9,
+        "travel_4_18_2_updates": 4681,
+        "travel_4_18_2_minutes": 9,
+        "travel_4_19_1_model": 88,
+        "travel_4_19_1_pixels": 130337,
+        "travel_4_19_1_away": 336,
+        "travel_4_19_1_home": 341,
+        "travel_4_19_1_before": 2,
+        "travel_4_19_1_arrival": 4,
+        "travel_4_19_1_after": 5,
+        "travel_4_19_1_updates": 2161,
+        "travel_4_19_1_minutes": 7,
+        "travel_4_19_2_model": 88,
+        "travel_4_19_2_pixels": 130337,
+        "travel_4_19_2_away": 997,
+        "travel_4_19_2_home": 407,
+        "travel_4_19_2_before": 5,
+        "travel_4_19_2_arrival": 8,
+        "travel_4_19_2_after": 9,
+        "travel_4_19_2_updates": 4462,
+        "travel_4_19_2_minutes": 8
       },
       "cmake_line": 363
     },
@@ -3540,7 +4783,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 24468,
+      "duration_ms": 24631,
       "output_sha256": "fbb403f7054951a44dda553264315fe0b1846b24c8c6331f044761acbde09275",
       "observations": {},
       "cmake_line": 368
@@ -3551,7 +4794,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 30143,
+      "duration_ms": 29299,
       "output_sha256": "88bc1d3d2e8a53ecbf2e8d407c5776c24d4605a03eee43af383ed5be623bda77",
       "observations": {},
       "cmake_line": 368
@@ -3562,7 +4805,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 29382,
+      "duration_ms": 30284,
       "output_sha256": "9018e30bab0588952e044ca8b3a89739bb85da12fe2596d73a5acce3887bc0fe",
       "observations": {},
       "cmake_line": 368
@@ -3573,7 +4816,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 295,
+      "duration_ms": 292,
       "output_sha256": "ce93d2a36e2a49a251ab68d23e4b49163af8ab453e3d53df082166beb6649960",
       "observations": {
         "corner_approaches": 2,
@@ -3590,7 +4833,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 921,
+      "duration_ms": 947,
       "output_sha256": "a40bf8d93ad69548e12e1bd812a4aa1fb27c706a4a5483654c40b7eead5f2cfc",
       "observations": {
         "asc_updates_0": 256371,
@@ -4555,7 +5798,7 @@
         "test_room_motion_source.py"
       ],
       "state": "passed",
-      "duration_ms": 722,
+      "duration_ms": 665,
       "output_sha256": "9783a55e69fccfe6efe1c6a2b1caac1737ff450f4e9efb210f05dced856b2bc2",
       "observations": {
         "clips": 1072,
@@ -5181,7 +6424,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 1057,
+      "duration_ms": 976,
       "output_sha256": "78c5c30c892c43dc9c02fc8c0ab103387c54f7f1e2d898eebbd8fa3e90633357",
       "observations": {
         "actors": 6,
@@ -5204,7 +6447,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 52,
+      "duration_ms": 49,
       "output_sha256": "063fca2e1df48cc292ab04f6f9e8a54cfc6d19e7093f8cecf2492b34e0614e48",
       "observations": {
         "dictionaries": 5,
@@ -5223,7 +6466,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 159,
+      "duration_ms": 157,
       "output_sha256": "81707f8378bc9fc4c0a201107e04060bbd24bc356c9e80d5f5d3981fbd4809c1",
       "observations": {},
       "cmake_line": 397
@@ -5234,7 +6477,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 475,
+      "duration_ms": 467,
       "output_sha256": "cce2a72cfb52d089994bfe969665e2e9f810975f31f9a7e0663d2d8ba8be142c",
       "observations": {},
       "cmake_line": 403
@@ -5245,7 +6488,7 @@
         "test_room_prediction_ring.py"
       ],
       "state": "passed",
-      "duration_ms": 76,
+      "duration_ms": 71,
       "output_sha256": "b3c9c45a962097e40a48c00982009a4da639da0eb3aa3d96be58e164a227999c",
       "observations": {},
       "cmake_line": 406
@@ -5256,7 +6499,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 59,
+      "duration_ms": 55,
       "output_sha256": "5ed2ee9141d8e5c292e7acbcc7efd4bce1dbc5806c896afe10e3f31b753c282d",
       "observations": {
         "queries": 39937,
@@ -5272,7 +6515,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 58,
+      "duration_ms": 55,
       "output_sha256": "f2ebc1b63949fa5595d4033b89b4310fd7d9811058911f05c7ea44b40f0b321a",
       "observations": {
         "queries": 27135,
@@ -5286,7 +6529,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 77,
+      "duration_ms": 92,
       "output_sha256": "f1ff5cc87959729fc55ca67e1adc952b1e5e665cdf5b7b8d23e7617c990a69a6",
       "observations": {
         "queries": 6723,
@@ -5300,7 +6543,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 398,
+      "duration_ms": 388,
       "output_sha256": "5f19e55e8ee726d2214d69ef64444a614c6b7323d7122ca491f926b7600998d9",
       "observations": {
         "queries": 29177,
@@ -5314,7 +6557,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 280,
+      "duration_ms": 281,
       "output_sha256": "bfb3f0c023d43509d79204e10fe3e02263ea9e969d10261e6468a00d706ffd12",
       "observations": {
         "queries": 13399,
@@ -5331,7 +6574,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 69,
+      "duration_ms": 64,
       "output_sha256": "daed4693a67799621231f7bdb0ef1bc70bd27ee3f717269d9864a18ff27ad222",
       "observations": {
         "queries": 1518,
@@ -5347,7 +6590,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 553,
+      "duration_ms": 571,
       "output_sha256": "96401514595e6dd99314a5321ea5316b8635c58cd2a243d3b33d3c52d4c950ae",
       "observations": {
         "predictions": 1530,
@@ -5372,7 +6615,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 23295,
+      "duration_ms": 23256,
       "output_sha256": "42c3b62fe0b133f870dd5dc9219c767219e848696963384583635ad6ecde6e00",
       "observations": {
         "departure_interrupts": 1,
@@ -6019,7 +7262,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 892,
+      "duration_ms": 894,
       "output_sha256": "7cb3367c3ac78e5643d5ef6ba3545b5d84e9604975d1d91cca065e97106f59bb",
       "observations": {
         "probe_reply_toro_1": 16407,
@@ -6067,7 +7310,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2925,
+      "duration_ms": 2917,
       "output_sha256": "d0dbbfedb3566acd96359388715227ed22be31b4bf1ff04df922962dd78a90bf",
       "observations": {
         "paths": 3118,
@@ -6087,7 +7330,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1162430,
+      "duration_ms": 1087160,
       "output_sha256": "ed96db846864dc532f6fc835b73b9557d1ec2f349baad33dc7b42695d68c6f5b",
       "observations": {
         "roots": 1057,
@@ -7017,7 +8260,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 297013,
+      "duration_ms": 311688,
       "output_sha256": "2a947c67ca02d2fe4103fe8c529af5ce413269c32f3108b3ab0c9eff62435bb9",
       "observations": {
         "guard_ordinal": 1130,
@@ -7732,7 +8975,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 175,
+      "duration_ms": 181,
       "output_sha256": "3a1bf67d01918a7e64fa62c46941ec2ec6369abcc2ab5784979ba337d940cb81",
       "observations": {
         "rng_switches": 1,
@@ -7756,7 +8999,7 @@
         "test_room_activity_paths.py"
       ],
       "state": "passed",
-      "duration_ms": 2318,
+      "duration_ms": 1570,
       "output_sha256": "6e1fdb34eee68c1ee7e461b9deaab4e408e488e6e37be1cbadb7694ca1accb11",
       "observations": {
         "scenes": 20,
@@ -8557,7 +9800,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 168948,
+      "duration_ms": 169917,
       "output_sha256": "f2c891b2649a8a270223bdb00df4d0d5f9b2041420336154657f9f41c744972b",
       "observations": {
         "phone_visits": 2,
@@ -8580,7 +9823,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 236456,
+      "duration_ms": 238408,
       "output_sha256": "5382732b00ec593b266a4bdf8c3b0b2ce94f611d283526c9220947051b54ee09",
       "observations": {
         "phone_visits": 3,
@@ -8603,7 +9846,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 91219,
+      "duration_ms": 91787,
       "output_sha256": "eae2ebaf8296ba5f4a433f6a257598bd40317e2598b9487b8129f4e23368fafc",
       "observations": {
         "invitations": 3,
@@ -8626,8 +9869,8 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 402337,
-      "output_sha256": "0abc4014bd363fa3afe77c5ce544176b77b1762db9b0dc3689086cd4a5095482",
+      "duration_ms": 435756,
+      "output_sha256": "1e7316fa0ca9f69d9292212b1776cecf0b71301688cd539fac9cd32ce206006e",
       "observations": {
         "letter_paths": 1048575,
         "letter_senders": 5,
@@ -8637,6 +9880,10 @@
         "letter_camera_paths": 1048575,
         "letter_camera_changes": 40,
         "letter_camera_writes": 0,
+        "letter_trip_sender": 1,
+        "letter_trip_scene": 12,
+        "letter_trip_away": 795,
+        "letter_trip_home": 407,
         "route_profile": 61,
         "route_commands": 404,
         "additional_commands": 178
@@ -8652,7 +9899,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 76237,
+      "duration_ms": 74772,
       "output_sha256": "1b3a3a0cdb4f51666aaae128be588dad98440a6cf52e109d7544653fed4de4fa",
       "observations": {
         "activities": 6,
@@ -8670,7 +9917,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 83355,
+      "duration_ms": 84416,
       "output_sha256": "acbc45f60f804c93df8b10a95c798ba3dfac038b09d3b7896c1038ae3390a11b",
       "observations": {
         "declined": 2,
@@ -8687,7 +9934,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3424,
+      "duration_ms": 3712,
       "output_sha256": "488c78f0afe3585cd4a864daf44b1517e9cfffe1df23015abba17f05b0da8a5b",
       "observations": {
         "paths": 16,
@@ -8742,7 +9989,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 622,
+      "duration_ms": 575,
       "output_sha256": "b43e9a713c823e119555ffa1c2cef6de27ce169411cf6ff6101338e11c685638",
       "observations": {
         "responses": 70,
@@ -8762,7 +10009,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 20354,
+      "duration_ms": 22836,
       "output_sha256": "dd7bd2e83c67d3221225ab0d67d9569a506ba412d331b67bf40cd21d327966f8",
       "observations": {
         "categories": 18,
@@ -9541,7 +10788,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 467,
+      "duration_ms": 489,
       "output_sha256": "548f05a26bd0d1c556e729fba869f48fb31f33501b0ba11d8e42d9ca7d49bd23",
       "observations": {
         "lessons": 439,
@@ -9566,7 +10813,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 408,
+      "duration_ms": 429,
       "output_sha256": "e00a483e10c8d8460dcbba90732bcdf3522343e692832e96b21b3a71f614a284",
       "observations": {
         "paths": 5,
@@ -9587,7 +10834,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 70672,
+      "duration_ms": 71926,
       "output_sha256": "b15cf7c5966d17a6e3656cf77edd85a82ac03843380b4c03d7845fe9b4c29f9a",
       "observations": {
         "lessons": 1,
@@ -9612,7 +10859,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 42392,
+      "duration_ms": 40992,
       "output_sha256": "73da74f26d1aec9655bc6b8f4a28b05c88fc118ca7441fc070cdfd0e8e9fd2b5",
       "observations": {
         "paths": 288,
@@ -9637,7 +10884,7 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 134192,
+      "duration_ms": 141186,
       "output_sha256": "5ec0ad9927a6ba2ccedf7c69396c10e2ac9892d5d7e7684a2da21bd6e993d213",
       "observations": {
         "site": 12,
@@ -9664,7 +10911,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 127487,
+      "duration_ms": 135164,
       "output_sha256": "042bd1c455aec33263306b9fe4bceedaa9278bb4987ec0c8be5bc4d1c3ed4099",
       "observations": {
         "invitation_game_22": 6,
@@ -9723,7 +10970,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 353505,
+      "duration_ms": 361828,
       "output_sha256": "9662de80e6dc73a4d78be0f5dcef3d7ae3206a6db105167d706e04536fc4ad46",
       "observations": {
         "lessons": 2,
@@ -9750,7 +10997,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 638,
+      "duration_ms": 834,
       "output_sha256": "c2a1b40eee1d55db1295b5f0c5228b8e882baea1095c94a4e4f4ff781a0b6406",
       "observations": {
         "places": 14,
@@ -9775,7 +11022,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 401,
+      "duration_ms": 519,
       "output_sha256": "896de89a529f235f5c3aabf55b70d12be958cf34009cbec347f190eab5ecff5e",
       "observations": {
         "live_lessons": 10,
@@ -9801,7 +11048,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 17715,
+      "duration_ms": 19695,
       "output_sha256": "47ffa50332a8752ffae684564ae83c26f06d9c1a9c20baed607f2317d2c09a3d",
       "observations": {
         "outing_lesson_13": 19,
@@ -9996,7 +11243,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 7580,
+      "duration_ms": 7797,
       "output_sha256": "d53fc1ef6d74b21460abc13429206224dec356221f545f48601793523c4c6cdd",
       "observations": {
         "guest_topics": 5,
@@ -10378,7 +11625,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1691,
+      "duration_ms": 2105,
       "output_sha256": "1013a5b70b4256ac3b7ed92246d34c17003aa5047dec2cf3b029bde077f04f9f",
       "observations": {
         "lessons": 14,
@@ -10404,7 +11651,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1189310,
+      "duration_ms": 1207410,
       "output_sha256": "c99a15a6103fb03a016981e3e9117d9bd51939065907844c4b73ea6d6d7e2a86",
       "observations": {
         "places": 14,
@@ -10436,7 +11683,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 48282,
+      "duration_ms": 46218,
       "output_sha256": "610de03b6044de59535ad9916c56db36c85be347eb5f0e58e9bef2d1e5e98796",
       "observations": {
         "card_story_actor": 0,
@@ -10488,7 +11735,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 139930,
+      "duration_ms": 137758,
       "output_sha256": "071e626c8c9424536acc1f130ef603f1def8bb103b17b5338b9e715bc34c43c4",
       "observations": {
         "custom_questions": 1,
@@ -10523,7 +11770,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 961725,
+      "duration_ms": 937680,
       "output_sha256": "fc6a27d2740a32adb6fd4badc53b2fad6bd24bef78700e79562859ea2d405f39",
       "observations": {
         "registrations": 4,
@@ -10593,7 +11840,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 408164,
+      "duration_ms": 410509,
       "output_sha256": "4cc17f3be780eb2992715e379fef011e28bf21424348e7c234889b5e1ce6b56c",
       "observations": {
         "recap_guest": 601,
@@ -10632,7 +11879,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 33186,
+      "duration_ms": 33868,
       "output_sha256": "3c94ced66d7867cc8e51b035f684a4bc5921d7f8a35b962a74926fc6bb93dffa",
       "observations": {
         "introduction": 1572,
@@ -10662,7 +11909,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 100889,
+      "duration_ms": 97887,
       "output_sha256": "7830c3e3acfa62ea6be484ea92337aa1d44feaad12a896f15f8157f6e2ae390d",
       "observations": {
         "crossings": 2,
@@ -10684,7 +11931,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 227987,
+      "duration_ms": 222624,
       "output_sha256": "333428134c4abde67aa8fbce1d0aa1cdf186abf99b0a005a9db42d5700d12e3c",
       "observations": {
         "contacts": 10,
@@ -10708,7 +11955,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 465505,
+      "duration_ms": 486716,
       "output_sha256": "896828a02c649121b709ba5f8502d1290fc0e59325551b3d50485c3bed828d70",
       "observations": {
         "consecutive_contacts": 30,
@@ -10734,7 +11981,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 2373140,
+      "duration_ms": 2341030,
       "output_sha256": "26ed207734149786a3ce51b07dc35d7c402d94f4c410de6c382a9599c4fd428f",
       "observations": {
         "timed_controls": 7,
@@ -10769,8 +12016,8 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 533561,
-      "output_sha256": "f26fdb4a0b89a94f5eaeda61ead75523ce772c4e28cc5d60fe66c1a22c3ba9f5",
+      "duration_ms": 539419,
+      "output_sha256": "8a705f8e682a274750d3eae189a518c2983e6c0bbe34791aabdaa684b286e36a",
       "observations": {
         "gift_game_6": 15,
         "gift_game_12": 15,
@@ -10831,7 +12078,7 @@
         "souvenir_placements": 2,
         "souvenir_releases": 2,
         "model_saves": 4,
-        "decorated_pixels": 74395,
+        "decorated_pixels": 74110,
         "first_gift": 112,
         "second_gift": 117,
         "route_profile": 41,
@@ -10848,7 +12095,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 23664,
+      "duration_ms": 24670,
       "output_sha256": "d30f658c6fd09d6fc332a265492a4e402846b4457ba118283b96c384e7571407",
       "observations": {
         "paths": 1372,
@@ -11718,7 +12965,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 9794,
+      "duration_ms": 10881,
       "output_sha256": "bb846e0b072559561ce4fb6a7634d54a77b75993db2fc7afe7ed67fdbe21c22e",
       "observations": {
         "paths": 7372,
@@ -11741,7 +12988,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 240,
+      "duration_ms": 238,
       "output_sha256": "f7d3cd697edf79fd1af353fd07b274dff9aa88155b3ff6aa546813a14908e0f7",
       "observations": {
         "trials": 28,
@@ -11763,7 +13010,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 740907,
+      "duration_ms": 741981,
       "output_sha256": "ecbf2ad5bd513eb9922e8b2638e328aae372a50417bcde030cf58e8b6197789d",
       "observations": {
         "roots": 512,
@@ -12368,7 +13615,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 220617,
+      "duration_ms": 206610,
       "output_sha256": "39e7c02976ae331aef31bd9c3192f7e0120b6f0c95315811613d1c97455f3237",
       "observations": {
         "roles_roots": 512,
@@ -12709,7 +13956,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 207,
+      "duration_ms": 202,
       "output_sha256": "8c9e9971cf046449ee1093b9730c413f60919ee67863035be226b28af14cb1e7",
       "observations": {
         "rng_switches": 1,
@@ -12733,7 +13980,7 @@
         "test_room_activity_paths.py"
       ],
       "state": "passed",
-      "duration_ms": 1612,
+      "duration_ms": 1438,
       "output_sha256": "f19cb224336ffbf8715b7153d4118a26c8263e304315dd3e8a938004500cc456",
       "observations": {
         "scenes": 20,
@@ -13486,7 +14733,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 200961,
+      "duration_ms": 198961,
       "output_sha256": "b8654189e158746215edf194efd3b0fb150528c9c443f2d60a23c799259a38e8",
       "observations": {
         "phone_visits": 2,
@@ -13508,7 +14755,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 270942,
+      "duration_ms": 274573,
       "output_sha256": "e7fb70251622060a55b5cae06f866919d2d8d6907bb35463f5383d3e9aa9a1ce",
       "observations": {
         "phone_visits": 3,
@@ -13530,7 +14777,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 147269,
+      "duration_ms": 142409,
       "output_sha256": "ed4b8c655ace1446f0169ccebc7b05cdfe700412f0952f9d4880550934143ecf",
       "observations": {
         "invitations": 3,
@@ -13552,8 +14799,8 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 425568,
-      "output_sha256": "2bb99b5503ef284bf96b34a9263d944d91ff4945cdebadb687c9b53b77d6c1b2",
+      "duration_ms": 468537,
+      "output_sha256": "1dde47c0a30d6a23b0124a7b53644c76b1a1a0d60d839cb2b658c698bb266622",
       "observations": {
         "letter_paths": 1048575,
         "letter_senders": 5,
@@ -13563,6 +14810,10 @@
         "letter_camera_paths": 1048575,
         "letter_camera_changes": 40,
         "letter_camera_writes": 0,
+        "letter_trip_sender": 2,
+        "letter_trip_scene": 19,
+        "letter_trip_away": 990,
+        "letter_trip_home": 395,
         "route_profile": 61,
         "route_commands": 390,
         "additional_commands": 178
@@ -13577,7 +14828,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 110641,
+      "duration_ms": 109089,
       "output_sha256": "eb76a6413251d9fabae5094c456683eec3a08b832912159a6c0896d5a6a831fd",
       "observations": {
         "activities": 6,
@@ -13594,7 +14845,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 124981,
+      "duration_ms": 123464,
       "output_sha256": "5e937b51a341c85156a08f75a3891693f5d3965f7b1f3100cf101a86b62f4541",
       "observations": {
         "declined": 2,
@@ -13611,7 +14862,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3331,
+      "duration_ms": 3262,
       "output_sha256": "7e5f4818175b812d93baa60025623b960927bd92d3dd94ccdec5862be0c58cc7",
       "observations": {
         "paths": 24,
@@ -13656,7 +14907,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 425,
+      "duration_ms": 430,
       "output_sha256": "cfd498abfae6a10f9634b6d39fd874266f478400c84cb7a1fdb03d24d2c77f1f",
       "observations": {
         "responses": 33,
@@ -13676,7 +14927,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3275,
+      "duration_ms": 3436,
       "output_sha256": "0b437e611d62ec3e5778bbe3ba6535de4a1a78feccebc15412d8b55ddce28717",
       "observations": {
         "categories": 18,
@@ -13904,7 +15155,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 383,
+      "duration_ms": 411,
       "output_sha256": "07782c87fb5df35c2ba0f1fb6284f82d3fe068ab72e8b2cd67b632c3e2810851",
       "observations": {
         "lessons": 439,
@@ -13929,7 +15180,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 360,
+      "duration_ms": 386,
       "output_sha256": "101c87492d53d319a4f236cf7011eee2a8e043b7d7c493d647c44549a2a46329",
       "observations": {
         "paths": 5,
@@ -13949,7 +15200,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 74874,
+      "duration_ms": 74042,
       "output_sha256": "60876900e60a4768897cae109894f8405b3042a316296b2dacb7745241126ea2",
       "observations": {
         "lessons": 1,
@@ -13973,7 +15224,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 57168,
+      "duration_ms": 56306,
       "output_sha256": "2ae1ba86018cbc0db6834655d763b457860a60580d4d680529e395523a51bd9d",
       "observations": {
         "paths": 288,
@@ -13997,7 +15248,7 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 157395,
+      "duration_ms": 161984,
       "output_sha256": "d12fe600a3afae8015eba37e151f044e69412496ece256f420e62cbbfd58e2d5",
       "observations": {
         "site": 19,
@@ -14023,7 +15274,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 151974,
+      "duration_ms": 154100,
       "output_sha256": "41c0637e309f991c2cdf429a29741b253cf1d1ba79230b45b0ead94783848bee",
       "observations": {
         "invitation_game_22": 6,
@@ -14080,7 +15331,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 413867,
+      "duration_ms": 399424,
       "output_sha256": "90c7956e609bcafe77e3fba201ed96a57e653226531797ee61c918ffefbc569c",
       "observations": {
         "lessons": 2,
@@ -14105,7 +15356,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 615,
+      "duration_ms": 618,
       "output_sha256": "807b805f6320f930d4ca421dd04bccdba4431556504a5b0a69152134af16bf1f",
       "observations": {
         "places": 14,
@@ -14130,7 +15381,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 358,
+      "duration_ms": 383,
       "output_sha256": "5953ae22d1aa2d1311bde9bac8e1de16a47456a2ed3bd221b910a6076fca9893",
       "observations": {
         "live_lessons": 8,
@@ -14156,7 +15407,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 13868,
+      "duration_ms": 13901,
       "output_sha256": "18180e8ec33653bb4b9c3b248c29881b280fa22cc071c76e508554d366f8c003",
       "observations": {
         "outing_lesson_33": 3,
@@ -14349,7 +15600,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 7275,
+      "duration_ms": 7296,
       "output_sha256": "5f6a574d996bec0e9cb83f5f8a9292821f1ec0579a10215081bf9309f1f17b3c",
       "observations": {
         "guest_topics": 5,
@@ -14731,7 +15982,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1488,
+      "duration_ms": 1595,
       "output_sha256": "2f820d85b9e72b0f83481d85de911e61dc8cd3ad6b65c16b20c404c357b9d8c9",
       "observations": {
         "lessons": 14,
@@ -14756,7 +16007,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1438970,
+      "duration_ms": 1436390,
       "output_sha256": "6fa8862c59a1cf7aafd8a586950743ec9955dcda65da36a6da0ee6cf9ce7c919",
       "observations": {
         "places": 14,
@@ -14787,7 +16038,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 64793,
+      "duration_ms": 65954,
       "output_sha256": "a31bf7bb31e979926f2363c0258933f75a591b46ff2fd7d3653298e56ab93094",
       "observations": {
         "card_story_actor": 1,
@@ -14838,7 +16089,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 165376,
+      "duration_ms": 161367,
       "output_sha256": "99ea95bb935eac02f76de548d8b81ae6b717f27581adf4f46a49ccb23b9cc44f",
       "observations": {
         "custom_questions": 1,
@@ -14872,7 +16123,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 1017440,
+      "duration_ms": 981486,
       "output_sha256": "3587e9a0ea9991bd85e030625cf20b99cb3153f664f62bbfe9a0bf75f84c2335",
       "observations": {
         "registrations": 4,
@@ -14941,7 +16192,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 446959,
+      "duration_ms": 436594,
       "output_sha256": "779eb61002213fd0b7fe1e50909a87d896686ce558d71ef1596eedd2817cd34d",
       "observations": {
         "recap_guest": 601,
@@ -14980,7 +16231,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 44271,
+      "duration_ms": 41593,
       "output_sha256": "87e895eca4b870ef9e0b232bcecaedee1078d64db2836ec8e725415ea10dd41b",
       "observations": {
         "introduction": 2178,
@@ -15009,7 +16260,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 103439,
+      "duration_ms": 99176,
       "output_sha256": "b562a28cb83000169c792487a9537c38063b3aa54c5938e47d5fbeeebb6d2eef",
       "observations": {
         "crossings": 2,
@@ -15030,7 +16281,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 197819,
+      "duration_ms": 195532,
       "output_sha256": "1e1bb91dc515a47b87e4613183cb3c1a02ba422ef2f319db573365815c33e546",
       "observations": {
         "contacts": 10,
@@ -15053,7 +16304,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 529488,
+      "duration_ms": 538488,
       "output_sha256": "b141f533f118f74595a879025c56bd02a1f648acef794c87136814285cbc8fab",
       "observations": {
         "consecutive_contacts": 30,
@@ -15078,7 +16329,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 2739080,
+      "duration_ms": 2670250,
       "output_sha256": "67eaa46fe9b1fc1b80a5caf4703d201efe1015d3a6d840921997cc4fd814dd02",
       "observations": {
         "timed_controls": 5,
@@ -15112,8 +16363,8 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 271718,
-      "output_sha256": "4f513109804816bc6031841f76c1406424af6db5c3288e4a0641aaff95e4e50a",
+      "duration_ms": 271636,
+      "output_sha256": "8fb9092885e2487a7255746ad12a533b89113b92ddbda69f41a26dcfea5edc30",
       "observations": {
         "gift_game_6": 12,
         "gift_game_22": 20,
@@ -15166,7 +16417,7 @@
         "souvenir_placements": 2,
         "souvenir_releases": 2,
         "model_saves": 4,
-        "decorated_pixels": 1336,
+        "decorated_pixels": 1341,
         "first_gift": 160,
         "second_gift": 157,
         "route_profile": 41,
@@ -15183,7 +16434,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 16247,
+      "duration_ms": 16192,
       "output_sha256": "f1c83cffacb565f9a58d05f9e1f1bd7062620c7e128fd7e590817d50d8485534",
       "observations": {
         "paths": 808,
@@ -15787,7 +17038,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3704,
+      "duration_ms": 3875,
       "output_sha256": "9874bc8b1484ff5b37b2121664e68d222ae29315d6e8f43176a7a98e4e0a361b",
       "observations": {
         "paths": 3613,
@@ -15810,7 +17061,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 299681,
+      "duration_ms": 289012,
       "output_sha256": "e3a816cea3661d946f78aa6d2288e92c0c935d12a52f40a094f24a349e9b1d89",
       "observations": {
         "roots": 490,
@@ -16405,7 +17656,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 77282,
+      "duration_ms": 79315,
       "output_sha256": "ffdc24f83a451d4421f2328b0615ef62c8e80a42b3c937814b13410820d93d05",
       "observations": {
         "roles_roots": 490,
@@ -16735,7 +17986,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 147,
+      "duration_ms": 140,
       "output_sha256": "514e78ebe7ff743a4f5ab6cbe0c66d9e4e89b5128c3fe648d432c932b9e2d54d",
       "observations": {
         "rng_switches": 1,
@@ -16755,7 +18006,7 @@
         "test_room_activity_paths.py"
       ],
       "state": "passed",
-      "duration_ms": 1833,
+      "duration_ms": 1558,
       "output_sha256": "7186c93da5c8b743bf2b2f6b6d572a4e1974c48ba76493f78e55fda6c7042f72",
       "observations": {
         "scenes": 20,
@@ -17533,7 +18784,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 181738,
+      "duration_ms": 182792,
       "output_sha256": "1ad287f6ad42760ea14b575b88a043631b44b3bf91a9f33c61d23e69d143ae13",
       "observations": {
         "phone_visits": 2,
@@ -17555,7 +18806,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 254589,
+      "duration_ms": 248212,
       "output_sha256": "220547615c91060da9b15ad68270fbeec0186c6f036539382ca551d161737d23",
       "observations": {
         "phone_visits": 3,
@@ -17577,7 +18828,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 123470,
+      "duration_ms": 120755,
       "output_sha256": "c82791d6a613d58eb3c25e3fa7bb809106640ed0047af48b992df93c42b99a6b",
       "observations": {
         "invitations": 3,
@@ -17599,8 +18850,8 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 428091,
-      "output_sha256": "ce748d97807e253235dcfd30da47d2c8ed96768c4d4acd16b50986e61898225a",
+      "duration_ms": 455285,
+      "output_sha256": "69bca39ee1f5e9eccf3850b42bc4eac1c8107f95a1b4247b37a3b3ee92662cfb",
       "observations": {
         "letter_paths": 1048575,
         "letter_senders": 5,
@@ -17610,6 +18861,10 @@
         "letter_camera_paths": 1048575,
         "letter_camera_changes": 40,
         "letter_camera_writes": 0,
+        "letter_trip_sender": 3,
+        "letter_trip_scene": 3,
+        "letter_trip_away": 409,
+        "letter_trip_home": 336,
         "route_profile": 61,
         "route_commands": 398,
         "additional_commands": 184
@@ -17624,7 +18879,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 104042,
+      "duration_ms": 99844,
       "output_sha256": "b4d7526f9e045a4ac4a523f950b616cc91da13948aa30d19701cf9e8c5f14c60",
       "observations": {
         "activities": 6,
@@ -17641,7 +18896,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 91565,
+      "duration_ms": 91132,
       "output_sha256": "e06d91f74492ad0174df3d5a76e052f222fb7a82d13bec82803dfbcf6a28c935",
       "observations": {
         "declined": 2,
@@ -17658,7 +18913,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 985,
+      "duration_ms": 975,
       "output_sha256": "bb94fa2dd26c6d42c07cf882db60a7e9e25f39406e3862c1d2ce7e5317f67ac8",
       "observations": {
         "paths": 22,
@@ -17712,7 +18967,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 618,
+      "duration_ms": 614,
       "output_sha256": "0267566add846ae57a572802ecef6024be6c2a18bab323c8b3085985c91e263d",
       "observations": {
         "responses": 144,
@@ -17732,7 +18987,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 3706,
+      "duration_ms": 4250,
       "output_sha256": "92300e66086f6306fecdf9aa596aab4be2defe93319564d6f5a327f2e8f1889c",
       "observations": {
         "categories": 18,
@@ -18296,7 +19551,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 363,
+      "duration_ms": 404,
       "output_sha256": "523f728e16c5f9cc976ab19d1cac01cf6b9da46f876b089d7375564d47289635",
       "observations": {
         "lessons": 439,
@@ -18321,7 +19576,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 353,
+      "duration_ms": 445,
       "output_sha256": "cf91d1a951bece4aa8761dd2462a9ed197ad0caec8dfcf1b6ae9ac6579ab4b8a",
       "observations": {
         "paths": 5,
@@ -18341,7 +19596,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 66353,
+      "duration_ms": 65086,
       "output_sha256": "f7f96a88d87f92384daeaeae070bd9cae7b49df9477f827546fdf18778c92330",
       "observations": {
         "lessons": 1,
@@ -18365,7 +19620,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 48962,
+      "duration_ms": 48906,
       "output_sha256": "0930d27681f5520b278f86c4e17b7fb39da0c209dea21a93ca2210a5399887d0",
       "observations": {
         "paths": 288,
@@ -18389,7 +19644,7 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 157077,
+      "duration_ms": 158246,
       "output_sha256": "f1c74fe8961fb688c07d0b9c8229f3427bffdf84d9cf4b33c920273304347ff3",
       "observations": {
         "site": 3,
@@ -18415,7 +19670,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 147554,
+      "duration_ms": 146871,
       "output_sha256": "329677b3cf4cb06bb7e2767ce5f900c650c3dd2ff10fbfb188513f34a20ff018",
       "observations": {
         "invitation_game_22": 6,
@@ -18472,7 +19727,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 345603,
+      "duration_ms": 325572,
       "output_sha256": "15929d4c179e403f695ac4f62a002ffba0ea3e96092454e3591fc2c8c6c6fb23",
       "observations": {
         "lessons": 2,
@@ -18497,7 +19752,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 547,
+      "duration_ms": 622,
       "output_sha256": "dd0574cb29feee71c08861d240601e0e2ac2eb21961345cd988715f1900a120e",
       "observations": {
         "places": 14,
@@ -18522,7 +19777,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 344,
+      "duration_ms": 394,
       "output_sha256": "68ea2230d1995cb31d5044a6b44bbfc99662f9351f3db60a84ed1d8be3239d46",
       "observations": {
         "live_lessons": 8,
@@ -18548,7 +19803,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 14760,
+      "duration_ms": 13419,
       "output_sha256": "a68dd385fe09a9b81d4ace9912ddf08edaadd095d0b830d50fa782f4da686a72",
       "observations": {
         "outing_lesson_94": 4,
@@ -18744,7 +19999,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 7098,
+      "duration_ms": 7425,
       "output_sha256": "5239297990d09b95939ed6f0bd41c203fa0e9c1ff94cd93917719229d8ec47de",
       "observations": {
         "guest_topics": 5,
@@ -19126,7 +20381,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1292,
+      "duration_ms": 1343,
       "output_sha256": "8dc31524073da9c3fcf6accbeb09d2cb2886546cbd1cb8b06a4caacf6d230dca",
       "observations": {
         "lessons": 14,
@@ -19151,7 +20406,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1204980,
+      "duration_ms": 1224740,
       "output_sha256": "c95e38550b51ea82f7d6542356e94ef77455503639746d4fe4c357259984c73c",
       "observations": {
         "places": 14,
@@ -19182,7 +20437,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 57675,
+      "duration_ms": 55434,
       "output_sha256": "454b2025b217671a504b711487c4dc026a5d4d9f1fe20296477756876c07acdc",
       "observations": {
         "card_story_actor": 2,
@@ -19233,7 +20488,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 150289,
+      "duration_ms": 149137,
       "output_sha256": "18b6974f85debfbbeef7994c4a3a4271487c5c097ad9246f98039b04328f9c80",
       "observations": {
         "custom_questions": 1,
@@ -19267,7 +20522,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 958758,
+      "duration_ms": 930156,
       "output_sha256": "d71107713b0b05694101aee456020ff4c524611df0a57126754c769c7c03c8b2",
       "observations": {
         "registrations": 4,
@@ -19336,7 +20591,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 424140,
+      "duration_ms": 400603,
       "output_sha256": "8921d12b9b639dad1ef97bc479dc69cbd84f0a3237a24ec099bb5a885543403f",
       "observations": {
         "recap_guest": 601,
@@ -19375,7 +20630,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 56693,
+      "duration_ms": 55895,
       "output_sha256": "b0581d6f8207135c29838c4329b85e66e4256ae2bb1c5a1f9a5fd4b385e646f6",
       "observations": {
         "introduction": 1223,
@@ -19404,7 +20659,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 125405,
+      "duration_ms": 125242,
       "output_sha256": "6e8f1d62d8a78001415909e4b41dab3770cfe7461f9874aa081cf96ac69ab3ec",
       "observations": {
         "crossings": 2,
@@ -19425,7 +20680,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 171931,
+      "duration_ms": 171195,
       "output_sha256": "15c51de5cac6659cd41c87f99a2ef85e35f829b3db77a46daa0c28060847226b",
       "observations": {
         "contacts": 10,
@@ -19448,7 +20703,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 413473,
+      "duration_ms": 432690,
       "output_sha256": "e19f53da7db470a5da56343eaed8bb02feb24f150d9e509738bf89731ad85274",
       "observations": {
         "consecutive_contacts": 30,
@@ -19473,7 +20728,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 2427270,
+      "duration_ms": 2408870,
       "output_sha256": "867a2d846f0f961c7da217e67146631d0301e8266b9a21aa10e9f107f8573cba",
       "observations": {
         "timed_controls": 5,
@@ -19507,8 +20762,8 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 282639,
-      "output_sha256": "43efedfea5380aac9ce0aab91922df49731e1643ddb76711ea90226b8300bc29",
+      "duration_ms": 290697,
+      "output_sha256": "29cb59d8e110f7afe8e388698726e2630e68fee2bd15ec303e4c8afdc14b31b0",
       "observations": {
         "gift_game_6": 12,
         "gift_game_22": 18,
@@ -19578,7 +20833,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 18811,
+      "duration_ms": 17313,
       "output_sha256": "8c3370fc9ccfdfae304c1d46dc74471d60f49c3872beaa23e5c12b10e67f0bb0",
       "observations": {
         "paths": 998,
@@ -20247,7 +21502,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 7299,
+      "duration_ms": 8130,
       "output_sha256": "3136d30343869cdda9a2f88b7e363ca1cefae3c2e470e090915b043f7bfee45d",
       "observations": {
         "paths": 6644,
@@ -20270,7 +21525,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 256974,
+      "duration_ms": 232380,
       "output_sha256": "3768be3b5e555ee9b7100eae011d8058fd9ea52544e4dc097dc672b12f86af6c",
       "observations": {
         "roots": 512,
@@ -20849,7 +22104,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 63556,
+      "duration_ms": 57192,
       "output_sha256": "93a8adc50c0bcfe95573e291a177a7040c1a4f8a5da5108f76ef89aa6cc29ba7",
       "observations": {
         "roles_roots": 512,
@@ -21113,7 +22368,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 202,
+      "duration_ms": 210,
       "output_sha256": "3c83b937d749908ff37ea9219a5843485905757680fb5e8bc003f100395d9797",
       "observations": {
         "rng_switches": 1,
@@ -21137,7 +22392,7 @@
         "test_room_activity_paths.py"
       ],
       "state": "passed",
-      "duration_ms": 1696,
+      "duration_ms": 2100,
       "output_sha256": "f6cfeecc23b7ce879606130618a2ea27f00a6960efbb3241155f59087136d43a",
       "observations": {
         "scenes": 20,
@@ -21919,7 +23174,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 195923,
+      "duration_ms": 187803,
       "output_sha256": "286e2dcffe7973438b2edc2baf68cdc8928c90e08688d31576734aa3ea0a7427",
       "observations": {
         "phone_visits": 2,
@@ -21941,7 +23196,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 269900,
+      "duration_ms": 258943,
       "output_sha256": "a550fd61f0a201b98d8f4ea029130fde0ddd797dde552ddc7125209cef25db14",
       "observations": {
         "phone_visits": 3,
@@ -21963,7 +23218,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 150312,
+      "duration_ms": 140541,
       "output_sha256": "8dfc4c62d8c593005737c7838c0e3a1e4432a798fee148a97fc80f02033b90ca",
       "observations": {
         "invitations": 3,
@@ -21985,8 +23240,8 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 371009,
-      "output_sha256": "6573c834f5009a17fe668615ac5f3fffe61fb460f732d0cd4662d994cc0b8e86",
+      "duration_ms": 398223,
+      "output_sha256": "54eb367002af147bcff85b25422308cb1ee7fbdbb4ce94c1bf05fc49ae48ce9e",
       "observations": {
         "letter_paths": 1048575,
         "letter_senders": 5,
@@ -21996,6 +23251,10 @@
         "letter_camera_paths": 1048575,
         "letter_camera_changes": 40,
         "letter_camera_writes": 0,
+        "letter_trip_sender": 4,
+        "letter_trip_scene": 16,
+        "letter_trip_away": 409,
+        "letter_trip_home": 374,
         "route_profile": 61,
         "route_commands": 392,
         "additional_commands": 178
@@ -22010,7 +23269,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 96491,
+      "duration_ms": 92735,
       "output_sha256": "71339f3f4189a618eec93ce27cbdb14ad19a20bb445a176510c43be56fec1e28",
       "observations": {
         "activities": 6,
@@ -22027,7 +23286,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 101788,
+      "duration_ms": 100882,
       "output_sha256": "10b71603e5858c73f2efc53d4fe0fb177dce533a9200a0b06efe297e87137e6f",
       "observations": {
         "declined": 2,
@@ -22044,7 +23303,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1957,
+      "duration_ms": 2427,
       "output_sha256": "87e8e666e032c509ee78ce12e0aa6e11151195820f8196fdca0d447fffdd6be8",
       "observations": {
         "paths": 50,
@@ -22098,7 +23357,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 516,
+      "duration_ms": 546,
       "output_sha256": "1ce90595a1c5798170b6f14e42a7329b435a9933b7a7da3f5a96a7928c4d8490",
       "observations": {
         "responses": 69,
@@ -22118,7 +23377,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1925,
+      "duration_ms": 2353,
       "output_sha256": "4b6a0017d0f814cc22cd0f9ff8325d9e0ef0dd725d98bcdf66f7151b887700a1",
       "observations": {
         "categories": 18,
@@ -22229,7 +23488,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 401,
+      "duration_ms": 390,
       "output_sha256": "0d8f9b35514ed5af3fbabeee360ffa21df9c1ba1a1c40dc4a0d0e39cb2e402fa",
       "observations": {
         "lessons": 439,
@@ -22254,7 +23513,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 402,
+      "duration_ms": 426,
       "output_sha256": "64dbb4b5fbe21bbf3f60a1eb5575d771db57c3cacc5833c551460170f7048a5c",
       "observations": {
         "paths": 5,
@@ -22274,7 +23533,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 69384,
+      "duration_ms": 64904,
       "output_sha256": "74861b125b58133ee023503e2ba485a6d4b4880d29404ba3279462da2502bdd1",
       "observations": {
         "lessons": 1,
@@ -22298,7 +23557,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 54702,
+      "duration_ms": 51194,
       "output_sha256": "0fd57b6ce8738bb5f22518fb2ccb55b08944bc4ed88ae34ce45e469041f0c357",
       "observations": {
         "paths": 960,
@@ -22322,7 +23581,7 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 150796,
+      "duration_ms": 150991,
       "output_sha256": "94c558991ad3374ade3e06d5bd67d3bc844404563b0990a8e91fe528b792334d",
       "observations": {
         "site": 16,
@@ -22348,7 +23607,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 147940,
+      "duration_ms": 147012,
       "output_sha256": "b4cb5d06141746b8257a9a35039f326191ebc46f9dbc22d46e2ae838cd1fc53b",
       "observations": {
         "invitation_game_22": 6,
@@ -22405,7 +23664,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 362940,
+      "duration_ms": 339123,
       "output_sha256": "e91313fb02cd12ee0843876e69bd9b12a211aa1f866ca4b1c8359fd32ee4fa5a",
       "observations": {
         "lessons": 2,
@@ -22430,7 +23689,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 571,
+      "duration_ms": 713,
       "output_sha256": "5db222cb80fb606f17debfcb365b14bdf2ee6d3d2a6efb8ef6e0ea2769fce684",
       "observations": {
         "places": 14,
@@ -22455,7 +23714,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 374,
+      "duration_ms": 472,
       "output_sha256": "3c3dde83ffe154a0e10b077ed1915b8f6ea3e4d614e459d57c14191fa8654d6a",
       "observations": {
         "live_lessons": 6,
@@ -22481,7 +23740,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 14733,
+      "duration_ms": 12785,
       "output_sha256": "6c4eedaa2c173b5426f3ed15ea6e87e7fdc4842f8b27628aad670a40a8454861",
       "observations": {
         "outing_lesson_1": 8,
@@ -22674,7 +23933,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 5956,
+      "duration_ms": 5838,
       "output_sha256": "260bd30532b004f101d12b85982ff6df6f5ef3b8347e98b1f114595d05684289",
       "observations": {
         "guest_topics": 5,
@@ -23056,7 +24315,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1399,
+      "duration_ms": 1361,
       "output_sha256": "4ad68e28fd80ccb8b23657e11fca5a9bb2e87357e6013f732a2346fa6b18f331",
       "observations": {
         "lessons": 14,
@@ -23081,7 +24340,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1357220,
+      "duration_ms": 1364000,
       "output_sha256": "054464b55d09ac4be09601df031a26868b7d013e1cfef30742a98e195d23770d",
       "observations": {
         "places": 14,
@@ -23112,7 +24371,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 63447,
+      "duration_ms": 59101,
       "output_sha256": "fcadc76f57e914ddd9d1b44c472f310b2747dfaf1d73abeb5d18a9421c2ac406",
       "observations": {
         "card_story_actor": 3,
@@ -23163,7 +24422,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 156440,
+      "duration_ms": 157590,
       "output_sha256": "a1028350e904594b6ea51eb92d06e29f78360ad7d6bb5576550956ea4223e5f3",
       "observations": {
         "custom_questions": 1,
@@ -23197,7 +24456,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 1020560,
+      "duration_ms": 984112,
       "output_sha256": "11682ff71ac59430f5277e3cdfe6760be79295c078faa3dd4144cbf7f14d4abb",
       "observations": {
         "registrations": 4,
@@ -23266,7 +24525,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 428724,
+      "duration_ms": 396008,
       "output_sha256": "4f8620baf260235fe15def70e47d3f639b1f93357207d17c448576cf806ac677",
       "observations": {
         "recap_guest": 601,
@@ -23305,7 +24564,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 30831,
+      "duration_ms": 30634,
       "output_sha256": "f465b4caee3d265513bdecc825c7bcef19a5dbccf45b439a49a152ac50339e81",
       "observations": {
         "introduction": 1437,
@@ -23334,7 +24593,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 113520,
+      "duration_ms": 115357,
       "output_sha256": "433154418c8deb8a4613af6f6e18c5772b88e040ba17c2f728bb5345ea0d27cc",
       "observations": {
         "crossings": 2,
@@ -23355,7 +24614,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 221920,
+      "duration_ms": 223378,
       "output_sha256": "0f8b8b43b0fb8430e74cbb108ab37d44ff910fcb09469a80c0195ac112264327",
       "observations": {
         "contacts": 10,
@@ -23378,7 +24637,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 437065,
+      "duration_ms": 454684,
       "output_sha256": "879df3fda1a16afbda00388f23275c3591ae1f3b62f89bc87ea282187f6232e8",
       "observations": {
         "consecutive_contacts": 30,
@@ -23403,7 +24662,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 2665880,
+      "duration_ms": 2611130,
       "output_sha256": "514195d452075c12bf4404a56ce3374b5287a5cefbc9cef89b87515b0457929f",
       "observations": {
         "timed_controls": 6,
@@ -23437,8 +24696,8 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 269813,
-      "output_sha256": "ce4ec39e3a02a6fb79571960e58d8504d298feabd33ab46e4f016e8eeb8ed79f",
+      "duration_ms": 280093,
+      "output_sha256": "098eb3e2ffa7299610c49ee61ec0fd3354e4d5789ea1b75956f52badaf92524f",
       "observations": {
         "gift_game_6": 12,
         "gift_game_22": 20,
@@ -23491,7 +24750,7 @@
         "souvenir_placements": 2,
         "souvenir_releases": 2,
         "model_saves": 4,
-        "decorated_pixels": 4194,
+        "decorated_pixels": 4181,
         "first_gift": 133,
         "second_gift": 132,
         "route_profile": 41,
@@ -23508,7 +24767,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 14091,
+      "duration_ms": 12683,
       "output_sha256": "63010ae230f6ada0d23fae429ceea37a72dbd3d34d810d9cda06b472b3d0e9f4",
       "observations": {
         "paths": 732,
@@ -24216,7 +25475,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2891,
+      "duration_ms": 3009,
       "output_sha256": "ce82a8b2aa032043bb6f76904000c2fa45a79544d11d7a23aef028087fa33c71",
       "observations": {
         "paths": 2692,
@@ -24239,7 +25498,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 230,
+      "duration_ms": 194,
       "output_sha256": "6a40d7281fc826df059fb1fee9f948e35253f126f5389cf162c3ce826fdc0a66",
       "observations": {
         "trials": 32,
@@ -24261,7 +25520,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 311355,
+      "duration_ms": 286149,
       "output_sha256": "ab281573218166f9d019be84583c803615a6c4ff44b02faf9c8b286b12a9d179",
       "observations": {
         "roots": 547,
@@ -24872,7 +26131,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 90315,
+      "duration_ms": 83385,
       "output_sha256": "ab1623c4ae3072d6bc985aec328bfbfce60c0a31d383186fd6597994cc7c6ffc",
       "observations": {
         "roles_roots": 547,
@@ -25183,7 +26442,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 201,
+      "duration_ms": 238,
       "output_sha256": "e7a64f7d770f0aa41ce2d1c0dc4e8abd9c2d6d4dedec253ce2ad6a33f96e1b9e",
       "observations": {
         "rng_switches": 2,
@@ -25203,7 +26462,7 @@
         "test_room_activity_paths.py"
       ],
       "state": "passed",
-      "duration_ms": 1584,
+      "duration_ms": 2096,
       "output_sha256": "ccb4f2e08ee84f6aa84866f56b7f0b531578db07aa5e77024cda80e70790b647",
       "observations": {
         "scenes": 20,
@@ -25964,7 +27223,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 186739,
+      "duration_ms": 178042,
       "output_sha256": "d7ac4dfa54da560c435f9e16f9ab534ac1ccdc4feda25513fd9b015a04a27c55",
       "observations": {
         "phone_visits": 2,
@@ -25986,7 +27245,7 @@
         "test_room_visitor_phone.py"
       ],
       "state": "passed",
-      "duration_ms": 254923,
+      "duration_ms": 241912,
       "output_sha256": "901692d87ebbc8683a012d109728c2b2e192e556d1f61b2dbd0d58596cf18202",
       "observations": {
         "phone_visits": 3,
@@ -26008,7 +27267,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 121353,
+      "duration_ms": 114352,
       "output_sha256": "d81adc7ab4c3b4ae7631b6342e2e075b14660c97a5a5d0ec750b153dde0fea10",
       "observations": {
         "invitations": 3,
@@ -26030,8 +27289,8 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 389524,
-      "output_sha256": "7a111893cda078d65445210a855f11b5f8173157c2c3b691500ca8ec861c22f4",
+      "duration_ms": 396791,
+      "output_sha256": "134bdfb6001cf979c400109b343dedfaeadf2bdea3256189eaf55d1d68002497",
       "observations": {
         "letter_paths": 1048575,
         "letter_senders": 5,
@@ -26041,6 +27300,10 @@
         "letter_camera_paths": 1048575,
         "letter_camera_changes": 40,
         "letter_camera_writes": 0,
+        "letter_trip_sender": 0,
+        "letter_trip_scene": 11,
+        "letter_trip_away": 300,
+        "letter_trip_home": 336,
         "route_profile": 61,
         "route_commands": 412,
         "additional_commands": 182
@@ -26055,7 +27318,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 99472,
+      "duration_ms": 92781,
       "output_sha256": "b34c13ef2eb39db992aa3706665d88b4a9a783e3158a1d3cdaf9c1374ac0114d",
       "observations": {
         "activities": 6,
@@ -26072,7 +27335,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 98696,
+      "duration_ms": 94114,
       "output_sha256": "e3585b93ab0bf9d4afd5d43f8f75e8e7146d697c425754720b7db30f1bc55bf2",
       "observations": {
         "declined": 2,
@@ -26089,7 +27352,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 126385,
+      "duration_ms": 112408,
       "output_sha256": "593982afd4a674a9c9bc919c7abfd5fec0b070a0d15ecb515621bf3ebc01dc88",
       "observations": {
         "paths": 63200,
@@ -26154,7 +27417,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 463,
+      "duration_ms": 543,
       "output_sha256": "150cc7c4eed6f9f2ed2263fa9dd26b91cdcd9c2745a011fd5bfdf68d30bda1cb",
       "observations": {
         "responses": 69,
@@ -26174,7 +27437,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2388,
+      "duration_ms": 2880,
       "output_sha256": "8215fe7beb5898668587a0ee13cbd835faab6e1cdbc3821af51c9ac63c2b64c2",
       "observations": {
         "categories": 18,
@@ -26259,7 +27522,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 387,
+      "duration_ms": 399,
       "output_sha256": "024752cfaf73b8c902e9c5f4911a89618c3618a6ec7517fee5020d3fbca43fe5",
       "observations": {
         "lessons": 439,
@@ -26284,7 +27547,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 351,
+      "duration_ms": 356,
       "output_sha256": "fb61008fd06b087d77cb321bcde4464ccb9fad41ad7eb7a11706337e1713b44f",
       "observations": {
         "paths": 5,
@@ -26304,7 +27567,7 @@
         "test_room_reading_slots.py"
       ],
       "state": "passed",
-      "duration_ms": 63136,
+      "duration_ms": 60987,
       "output_sha256": "fc2aa42c1961e129ad06a61e036dc5ed2c3252e34027d1f9dff0e0b7a4229c26",
       "observations": {
         "lessons": 1,
@@ -26328,7 +27591,7 @@
         "test_room_rumors.py"
       ],
       "state": "passed",
-      "duration_ms": 49380,
+      "duration_ms": 46699,
       "output_sha256": "80cc3627d4c1a0142622cba570896f49740ecaf57fa3e9442c4d1c0beac26a8c",
       "observations": {
         "paths": 288,
@@ -26352,7 +27615,7 @@
         "test_room_location_lessons.py"
       ],
       "state": "passed",
-      "duration_ms": 196094,
+      "duration_ms": 195118,
       "output_sha256": "1b35a621cc4a9b5225c9380c3a6bc902e415a3e92870c765efa5e5e4b4b89a53",
       "observations": {
         "site": 11,
@@ -26378,7 +27641,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 130222,
+      "duration_ms": 134367,
       "output_sha256": "94b13827bb0b0390506106ede7d343b1b41a81127f3396ab4c40c46f6013a0a3",
       "observations": {
         "invitation_game_22": 6,
@@ -26435,7 +27698,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 372915,
+      "duration_ms": 329228,
       "output_sha256": "f0d2d1152370540064678d3a3f4a4e11f193035771298639b25a91f27278e88c",
       "observations": {
         "lessons": 2,
@@ -26460,7 +27723,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 634,
+      "duration_ms": 643,
       "output_sha256": "64dfb09fdad0cacbc786ec7222302de47b4d2cd10e9d39305046bfcc8dea0f03",
       "observations": {
         "places": 14,
@@ -26485,7 +27748,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 403,
+      "duration_ms": 459,
       "output_sha256": "535626c37f81d7c7ffa1ca626d8e5e40536469f9c8f9bf23decb9519fcd99017",
       "observations": {
         "live_lessons": 8,
@@ -26511,7 +27774,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 15141,
+      "duration_ms": 14320,
       "output_sha256": "26c254329c0c08dbce77b533ec9072dc4a89897d7516e9adc097ac67e62a8862",
       "observations": {
         "outing_lesson_112": 4,
@@ -26706,7 +27969,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 6899,
+      "duration_ms": 7714,
       "output_sha256": "ebb73b4f53742f8842af76060608581023b8114c62ca9d6016de0622df60c8b3",
       "observations": {
         "guest_topics": 5,
@@ -27088,7 +28351,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 1478,
+      "duration_ms": 1465,
       "output_sha256": "9e2d038b5c00c7f17bfe8bd196761a859b7f266aeb2350d5a324557518baed7e",
       "observations": {
         "lessons": 14,
@@ -27113,7 +28376,7 @@
         "test_room_home_offers.py"
       ],
       "state": "passed",
-      "duration_ms": 1281190,
+      "duration_ms": 1288210,
       "output_sha256": "5d349c800f53d2bac5dd0dcddac251308495390f23cbf7a2cdff07c727ca614b",
       "observations": {
         "places": 14,
@@ -27144,7 +28407,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 53155,
+      "duration_ms": 50115,
       "output_sha256": "702f32cd9321b707fe3db1997610a5476177350f8ab3fe7ed5d5f43c2b190b0c",
       "observations": {
         "card_story_actor": 4,
@@ -27195,7 +28458,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 151008,
+      "duration_ms": 155327,
       "output_sha256": "19bbde1b8d6977a06931e1fcf852870b600a16234baa4161a2432e0e5ae7030b",
       "observations": {
         "custom_questions": 1,
@@ -27229,7 +28492,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 1043160,
+      "duration_ms": 1001340,
       "output_sha256": "69b61dc33bd6247a50d7b0dc5b4f4c46ee6b64cbb9263973ecd5aaa112adbd9e",
       "observations": {
         "registrations": 4,
@@ -27298,7 +28561,7 @@
         "test_room_friends_menu.py"
       ],
       "state": "passed",
-      "duration_ms": 410588,
+      "duration_ms": 360662,
       "output_sha256": "747b8f616f8518ffac7e2c4abf762308e9e2ead853f9e594ab9771192ccea63e",
       "observations": {
         "recap_guest": 601,
@@ -27337,7 +28600,7 @@
       ],
       "scripts": [],
       "state": "passed",
-      "duration_ms": 28114,
+      "duration_ms": 28246,
       "output_sha256": "36a49c69c9c698e34987f99231b637b32dd252f0c41964b068b7c11cb8bda65f",
       "observations": {
         "introduction": 1384,
@@ -27366,7 +28629,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 117721,
+      "duration_ms": 121103,
       "output_sha256": "3e06dbc2d89f500f935e6cb758ee0c5007a2c8f668c3b3c5c401d60fc182c352",
       "observations": {
         "crossings": 2,
@@ -27387,7 +28650,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 153941,
+      "duration_ms": 158490,
       "output_sha256": "52f226737edba6bfc42444e4dd742542a1c100a9ca9851d354df931f71f3b623",
       "observations": {
         "contacts": 10,
@@ -27410,7 +28673,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 537522,
+      "duration_ms": 554624,
       "output_sha256": "0d640692057a7dedd83d41dc764a666ff5a8a0c5f9914742a3ad93cc5db50c1c",
       "observations": {
         "consecutive_contacts": 30,
@@ -27435,7 +28698,7 @@
         "test_room_continuity.py"
       ],
       "state": "passed",
-      "duration_ms": 2639170,
+      "duration_ms": 2511040,
       "output_sha256": "15cf00e9e559b9a17a8ff4b2ba1946c3dd4b25e3c25f29bb0e2046f3a52bfa50",
       "observations": {
         "timed_controls": 8,
@@ -27469,8 +28732,8 @@
         "test_room_outing_gifts.py"
       ],
       "state": "passed",
-      "duration_ms": 281093,
-      "output_sha256": "8426a2402b638836544607770c731f22b25aab36690e100d7e3be7ae494073a6",
+      "duration_ms": 291975,
+      "output_sha256": "cbd8e3cbb246f77fe4588b16a57bb764d67aa00a5b5fc357087fad92c71d7ff2",
       "observations": {
         "gift_game_6": 12,
         "gift_game_22": 18,
@@ -27540,7 +28803,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 11608,
+      "duration_ms": 11405,
       "output_sha256": "5e9f5b361c290547127cffb422b4f0e897bf971085bf50fc01772980a333543e",
       "observations": {
         "paths": 660,
@@ -28138,7 +29401,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 2635,
+      "duration_ms": 3373,
       "output_sha256": "2353cf08fbc3deec4ebfc4ae18877450d97551c1be1983d60d538df0290aeb1e",
       "observations": {
         "paths": 2948,
@@ -28161,7 +29424,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 437504,
+      "duration_ms": 370959,
       "output_sha256": "d2334a595af720b7e2b7f4f7ff78f0619909c86e01d31fd97419cdf472838511",
       "observations": {
         "paths": 301058,
@@ -28181,7 +29444,7 @@
         "test_room_text.py"
       ],
       "state": "passed",
-      "duration_ms": 431401,
+      "duration_ms": 378994,
       "output_sha256": "17dba5ca3b2c0ab9b89babde15cdc3f2e05bde69ee8c07b380225e3c6650c6d4",
       "observations": {
         "paths": 301058,
@@ -28194,7 +29457,7 @@
       "cmake_line": 607
     }
   },
-  "duration_ms": 4109000,
+  "duration_ms": 3975000,
   "script_coverage": {
     "Toro": {
       "procedures": "00000001b0000000081f2c054051f2c0740700000001300000002000000004000000001800000002400000001700000002200000000f06006747604002042304087248704005f47004002844f0c001d44f06088849404002042304002042304002042304004c44f04002842e05002042304005445a0f087548900000003400000001300000001000000000d00000002d00000001600000002400000002e00000040500000041900000002e00000004500000004a00000003a7f3c1f41f7f3c1741702001341300000002408001741700000001d00000005e00000001100000044e00000001100000005c00000001200000004400000001b00000000d00000001901000840800000001a00000001b4c0c264294c0c1e42101000940901000a40a0100104100000000060000000a700000000518002242200000001300000000500000001200000002c00000007d02200340302200940901000a41d01001e41e01002142100000001b0000000140000000150000000130000000380000000060000000120000000120000000060000000060000004140000000071a001541510004948c2f000f41202200640f0200224220300144140200124120000000125f3c0840812201041000000040c122009410452c184185d2c10410592c104100000000085d2c08408592c084080000000074d2c07407592c074074c0c0b40b400c0f40f4c1c2a42a440c0f40f462c0f40f010008408000000006000000006442c3243b01001441400000002d000c1142000000042a00000043c00000042101002d4340010154184d1c214214d2c244250100334330000000460000000520100104220000000070000000054b2c13416502c0e40e1a2010413072c0a40a4f3c15415552c1e41e412c09409512c0c40c512c2642602200b40c00000000500000002000000000402005a45d02000d40d02001141100000001502006146100000002d00000003e00000003800000001800000000603001441401001241203001b41e02004e46003003143103001c41c02002942c02001041002001f42201003643900000001d01001b41e00000001800000002100000001a00000002200000002200000001000000002400000018b00000002a00000009602000540500000007500000004c0000000310f2c504504f3c124120f000b40d463c134134f3c1a41a0f08114110f3c2b42b0508064060c0006406453c064060600074070400064060400064060400074070400064060f2c04404062c06406022c0c40c062c064060f2c084080f2c0840806081e41e02000640602000c40c02000c40c0f003443404002d42d01001041001000d40d01000c40c01000740701000740701000740700000002700000002f0f2c9a49b0f2c364360400304300600564560f3c294290600144140f2c4b44b0f2c1c41c0f2c2f43a0f2c2b4320f2c11411072c3b43b062c3543f062c23423062c2f439062c5a462022c74477060c3d440062c24424062c1c41c062c2c434062c2b432062c114110e2c234230e2c2c42c0e2c2b4320e2c4a45c0e2c114110e2c4544e062c2b42b062c2c434062c23423062c284320e2c324320e3c864930e2c1e41e0e2c284320e2c4544e062c1e41e062c2b432062c1e41e062c2b432042c25425042c29434062c24424062c42454062c2d42d062c2c434072c1d41d072c284320f2c4d454062c38438062c29446062c2f42f062c63471020c4544e000c66469020c96499022c4744a020c5f46200000001b0f3c224220f2c264290f3c254250f2c714730f2c434430f2c1941a0f3c3c4540f3c5347b0f3c3843b0f2d635680f3c694690f3c7c4800e2c334360e3c3643c0f3c804810f2c104100f3c114110f2c1b41e02002b42d4f3c154154f3c3f4464f3c7f4834f3c7f4a14f3c5445a4f3c3b43e4f3c5845802002f43501001141100000002f0f3c3e43e0f08444560f08254390f083d4444f3c474474f3c444450f00224220100374370d00234230d00494490d000841e0f00954984e3c244244f3c7c4834e2c324324e2c204234f3c364374f3c564564f2c084084e3c4e4514f2c214214e3c264264e3c1a41a400c114114c2c07407442c1b41b400c11411000c1e41e400c1e41e400c1a41a400c07407410c38438400c1c41c400c1c41c400c1b41b000c17417400c19419400c1f41f080811411452c0c40c04002142104002242204002242204002d42d04002242204002542504002142104002242200000000700000001d00000001700000001700000001000000001100000001d00000003000000009700000000a00000001a00000006e00000001d00000001e00000001201001341300000000b01000640601000940901005745f01002b42b01001e43001002642601002342801002842d0100234230f3c08408052c0840800000001600000002700000003c0000000620100224360f3c994990f3c1d41d0f3c0a40a0e3c0c40c01001641601002442401001e42101002a42d01002542501000b40b01002442701000840801004144501000740701001341301000c40c01000940900000001201002942901002f42f01000640601001041501000c40c01000640601000840801000640601000a40a01000b40b01001541501000640601000d40d01000740701000e40e01000740701000e40e01000740701000640601001e41e01001741701001441701001141101000840801000640601000c40c01001141101000640601000740701000b40f01000740701001141101001941901000d40d01000740701001241201000840801000640601000640601000f40f01001041001000d40d01000d40d01000640601000640601000640601001041507002342301000a40a01000340301000a40a01000a40a01000a40a01000640601002242201000640601000640601000640601000d40d01000740701000640601000b40b01000640601000d40d01001741701000e40e01000740701000e40e01001d41d01000c40c01000740701001041001000640601001141101000640601000740701000640601000640601000640601001b41b01000640601001d41d01002142101003343301001c41c01002542501002542801001541501001441401002a42a0100bc4bc01005245701004344701005645701005b47501003c4420100154150100e14e901007f48401002e42e01003344901003b44401008448f01003644001007d49c01003444e01001f41f01006946c01000b40b0100a14a701009e49e01008e49e01001641601005745d01001141401001141401001141401001141401001141401001141401001141401001141401001141401001741a01001341301018c58c01006946901008448401003843801004d45201006c47001003343301003043001006b46b01006846801009049901003644701011e53801002843201005945901001541501003c43c01003d43d0100254250100684680100d64e401004444401004548301009949901003445001002342901001a41a01002842b01003143501006246a01002442901005945901000940901003c43c00000003001002e43201005245201002042001008f49b01003b43b06203e43e06201141106204244204205045006200b40b06208148106200c40c02201141106200640606207647604200c40c04201c41c04601d42006603e44406604544b04602042302000740702200740702200640602000a40a02001141102000840803000840802000a40a02000840802000840802000940902000740702000740702000e40e02000740702000940902000840802000840802000d40d02000740702000840802001341402000640602001641602001841802201141102000a40a02207047002200e41102200740702200b40b00000000d00000001002203643902207547503002042002004744a02005e46402002942902000e40e0200ea4f302001941c02002442402005f46802001f42502003b44102008449402202742702001541502000640602000640602200b40b0200054050200ac4be02202c42c1b200a40a00000006d00000001400000001b00000000a00000000a00000002800000000b00000000e00000000b00000000b0000000a400000000b00000000e0000000104c0c0e40e440c77c77400c94c94400c57c57440c84c84440c44c44440c48c48440ce1ce1440ccacca440d10d104c0cbacba4c0c4bc4b440c56c56440c69c69400c4cc4c400c45c45480c5bc5b400c5fc5f400c72c72400c71c71400c6cc6c400c37c37400c35c35400c59c59400c56c56480c71c71400c4dc4d400c7cc7c400c65c65400c48c48400c71c71400c71c71400c86c86400c50c50400c69c69400c87c87400c4fc4f400c54c54400c5dc5d400c4ac4a400c5cc5c400c54c54400c83c83400c4fc4f400c55c55400c5bc5b400c40c40400c51c51400c5fc5f400c86c86400c5fc5f400c73c73400c98c98400c4bc4b400c5ac5a400c8ac8a400c56c56400c52c52400c57c57400c41c41400c5cc5c440c5cc5c400c58c58400c67c67400c4dc4d400c52c52400c48c48400c44c44400c41c41400c64c64440c5ec5e400c8ac8a440c8fc8f400c69c69400c53c53400c6ec6e400c44c44400c7ec7e400c6bc6b400c69c69400c6ec6e400c63c63440c86c86400c8dc8d400c47c8a400c96c96440c9cc9c440cc0cc0400cc3cc3440cb0cb0400c94c94400d1ad1a400c50c50400c4ac4a400c5ac5a440c64c64400c54c54400c40c40400c5dc5d400c3dc3d400c5ac5a400c4ac4a400c3ac3a440c6fc6f400c5bc5b400c62c62440c47c47400c5ac5a400c4ec4e400c5fc5f400c2fc2f400c34c34400c35c35400c43c43400c22c22440c35c35400c4ac4a400c5cc5c400c68c68400c33c36400c35c35440c7ac7a400c33c33400c5ac5a400c4cc4c400c32c32400c51c51400c54c54400c65c65400c39c39440c60c60440c73c73400c40c40440c2dc2d400c47c47400c58c58400c34c34400c50c50400c52c52400c2fc2f400c54c54400c5cc5c400c57c57400c32c35440c59c59440c82c82440c3ec3e440c58c58400c4ac4a400c41c41400c40c40400c3ec3e400c64c64440c65c65440c3bc3b400c27c27400c4ac4a400c56c56400c36c36440c74c74400c67c67400c8bc8b400c45c45400c4cc4c400c69c69400c59c59400c22c22400c5bc5b400c4cc4c400c46c46400c46c46440c56c56400c5bc5b400c41c41400c3dc3d400c3fc3f400c64c64400c44c44400c58c58400c69c69400c4fc4f400c5bc5b400c32c32400c50c50400c4ec4e400c40c40400c57c57400c5dc5d400c45c45400c54c54400c39c39440c4fc4f440c7fc7f400c65c65400c5ec5e400c48c48400c4ac4a400c67c67400c30c30400c40c40400c57c57400c33c33400c38c38400c3cc3c400c5dc5d400c67c67400c3bc3b400c34c34400c35c35400c50c50041c58c58041c5fc5f400c50c50400c34c34400c2ec2e400c59c59400c42c42400c44c44400c41c41400c2fc2f400c4bc4b440c67c67400c52c52400c4cc4c400c30c30400c3bc3b400c5ac5a400c42c42400c51c51440c57c57400c2cc2c400c3ac3a400c34c34400c3ac3a400c65c65400c4bc4b400c32c32480c62c62400c49c49440c92c92440c49c49400c4ec4e400c2bc2b400c5ec5e400c5ec5e400c2ec2e440c5fc5f400c40c40400c42c42400c55c55400c3ec3e440c4cc4c400c42c42400c4ec4e400c50c50400c52c52400c56c56400c44c44400c41c41400c4fc4f400c45c45400c39c39400c3ec3e400c3bc3b400c48c48400c67c67400c37c37480c68c68400c27c27400c46c46400c35c35400c41c41400c55c55400c59c59400c2ec2e400c2fc2f400c39c39400c3ac3a400c44c44400c70c70400c54c54400c3bc3b400c33c33400c39c39480c6fc6f400c26c26400c54c54400c4ac4a400c40c40400c35c35400c4ac4a440c4ac4a400c3ec3e400c3ac3a400c4cc4c400c53c53400c5dc5d400c4fc4f400c4ec4e400c60c60400c46c46400c3ec3e400c4ac4a400c3ec3e480c88c88400c3ac3a400c3ec3e440c71c71400c4dc4d400c59c59400c5ac5a400c53c53400c53c53400c4dc4d400c6dc6d400c43c43400c4ec4e400c42c42400c51c51400c76c76400c6ec6e400c3ec3e400c49c49400c73c73400c45c45400c46c46400c36c36400c2bc2b400c4dc4d400c40c40400c59c59400c5dc5d400c64c64400c4fc4f400c3cc3c400c60c60400c5ec5e400c53c53400c4bc4b400c52c52400c61c61400c4cc4c400c28c28400c58c58400c4fc4f400c4dc4d400c5ac5a400c61c61400c5cc5c400c4dc4d400c50c50400c5ec5e400c61c61400c46c46400c3cc3c400c38c38400c50c50400c5ac5a400c74c74400c38c38400c2bc2b400c28c28400c2ec2e400c3bc3b440c5cc5c400c4ec4e400c6cc6c400c67c67400c55c55400c36c36400c37c37400c32c32400c37c37400c35c35400c25c25400c1ec1e400c4dc4d400c56c56400c4dc4d400c69c69400c26c26400c2fc2f400c30c30400c40c40400c3cc3c400c35c35400c33c33400c3bc3b400c33c33400c33c33400c46c46400c42c42400c4fc4f400c26c26400c20c20400c2fc2f400c4dc4d400c5ac5a400c4bc4b400c40c40400c25c25400c33c33400c2ac2a400c28c28400c43c43400c44c44400c5bc5b400c2ac2a400c2ac2a400c42c42400c66c66400c48c48400c28c28400c46c46400c3ac3a400c69c69400c4ac4a400c67c67400c75c75400c60c60400c48c48400c1fc1f400c3fc3f400c4bc4b400c46c46400c3ec3e400c40c40400c30c30400c2bc2b400c37c37400c4dc4d400c30c30400c20c20400c41c41400c36c36440c5bc5b400c41c41400c5fc5f400c32c32400c4cc4c400c2fc2f400c4ec4e400c42c42400c3cc3c400c33c33400c42c42400c39c39400c26c26400c3ac3a400c34c34400c62c62400c3cc3c400c45c45400c58c58400c4cc4c440c53c53440c5bc5b400c33c33400c46c46400c70c70400c36c36400c40c40400c35c35400c59c59400c2dc2d400c4ec4e400c58c58400c2ac2a400c5fc5f400c68c68400c55c55400c66c66400c3ec3e400c41c41440c4fc4f400c3fc3f400c36c36400c39c39400c2ac2a400c4cc4c400c30c30400c21c21400c4ac4a440c67c67400c46c46400c37c37400c48c48400c3ac3a400c50c50400c47c47400c4dc4d400c5fc5f400c4ec4e400c70c70440c4fc4f400c47c47400c2bc2b400c2cc2c400c3ec3e400c2bc2b400c49c49400c54c54400c50c50400c53c53400c2fc2f440c6ac6a400c4cc4c400c50c50400c47c47400c3cc3c440c61c61400c44c44440c6fc6f400c66c66400c50c50400c33c33400c3cc3c400c46c46400c4cc4c400c2dc2d400c27c27400c31c31400c43c43400c63c63400c2ac2a400c33c33400c43c43400c44c44400c88c88400c23c23400c38c38400c4dc4d400c42c42400c5dc5d400c54c54400c3fc3f400c2ec2e400c62c62400c56c56440c86c86440c6cc6c400c5bc5b400c48c48400c58c58400c48c48400c4cc4c400c32c32400c2ec2e400c3ac3a400c3ac3a400c35c35440c63c63400c4dc4d440c6bc6b400c53c53400c56c56400c35c35400c28c28400c35c35400c2fc2f400c48c48400c4bc4b440c58c58400c4ac4a400c4ec4e400c56c56400c5dc5d400c72c72400c3ec3e400c45c45400c37c37400c40c40400c57c57400c32c32400c22c22400c43c43400c32c32400c42c42400c39c39400c52c52400c65c65400c35c35400c51c51400c54c54400c56c56400c30c30400c4fc4f400c37c37400c2ec2e400c5dc5d400c69c69400c36c36400c5ec5e400c43c43440c5bc5b400c44c44400c47c47400c43c43400c33c33400c4dc4d400c4bc4b400c3ec3e400c46c46400c4bc4b400c2ec2e400c44c44400c38c38400c36c36400c51c51400c24c24400c52c52400c42c42400c45c45400c29c29400c2cc2c400c3cc3c400c4dc4d400c43c43400c26c26400c12412400c34c34400c47c47440c59c59400c53c53400c57c57400c54c54400c60c60400c32c32400c33c33400c41c41400c27c27400c50c50400c33c33400c56c56400c30c30400c1fc1f400c4fc4f400c34c34400c51c51400c5ec5e400c42c42440c3fc3f440c59c59440c55c55400c22c22440c64c64400c5bc5b400c4fc4f400c42c42400c37c37400c41c41400c4bc4b400c41c41400c49c49400c55c55400c39c39440c83c83400c3dc3d400c57c57400c2ac2a400c48c48440c4fc4f440c5cc5c400c3fc3f400c4ec4e400c42c42400c48c48440c81c81400c47c47400c4fc4f400c59c59400c55c55400c59c59400c7bc7b400c55c55400c4cc4c400c6ac6a400c6cc6c400c45c45440c77c77440c7fc7f400c69c69400c53c53400c4fc4f400c62c62440c6cc6c400c52c52400c6cc6c400c6ac6a400c4fc4f400c50c50440c62c62400c5ec5e400c2ec2e400c4ec4e400c46c46400c38c38400c3dc3d440c67c67400c1bc1b400c51c51400c47c47400c35c35400c31c31400c43c43400c4cc4c440c4ac4a400c3ec3e400c3fc3f400c4ac4a400c67c67400c45c45400c44c44400c45c45400c33c33400c56c56400c3dc3d400c41c41400c59c59440c8fc8f400c41c41400c3ac3a400c1bc1b400c5cc5c400c33c33400c24c24400c23c23400c4bc4b400c54c54400c22c22400c3ec3e400c32c32400c44c44400c35c35400c4cc4c400c51c51400c58c58400c3bc3b400c4cc4c400c60c60400c3fc3f400c34c34400c51c51400c33c33400c3ac3a400c5bc5b400c37c37400c45c45040c3bc3b400c3ac3a400c3fc3f400c3ac3a400c38c38400c46c46000c4fc4f400c32c32400c2cc2c400c44c44400c42c42400c62c62400c2bc2b400c33c33400c37c37400c3dc3d400c41c41400c47c47400c38c38400c40c40400c21c21400c51c51400c59c59400c48c48400c3bc3b400c2bc2b400c2bc2b400c43c43400c41c41400c2dc2d400c43c43400c2ac2a400c29c29400c3bc3b400c33c33400c47c47440c6dc6d400c3dc3d400c45c45400c4dc4d400c44c44400c3fc3f400c36c36400c35c35400c3ec3e400c3fc3f400c25c25400c30c30440c77c77440c47c47400c53c53400c59c59400c58c58400c40c40400c44c44400c33c33440c85c85400c37c37400c2bc2b400c2dc2d400c32c32400c41c41400c5ec5e400c4fc4f400c35c35400c6fc6f400c31c31400c2ac2a400c34c34400c54c54400c3ec3e410c2cc2c400c49c49400c48c48400c62c62400c4cc4c400c2ec2e400c59c59400c52c52400c5bc5b400c3bc3b400c3bc3b400c45c45400c54c54400c40c40400c49c49400c3ec3e440c58c58440c74c74400c5bc5b400c40c40400c41c41400c48c48440c65c65400c48c48400c47c47400c39c39400c4ec4e400c50c50400c65c65400c36c36400c43c43440c70c70400c32c32400c45c45400c57c57400c49c49400c48c48400c4bc4b400c28c28400c2ec2e400c54c54400c33c33400c4fc4f400c4dc4d400c34c34400c42c42400c32c32400c37c37400c3bc3b400c41c41400c79c79400c36c36400c40c40400c3ac3a400c36c36400c29c29400c2dc2d400c42c42400c29c29400c38c38400c37c37400c42c42400c2ec2e400c21c21400c38c38400c60c60400c38c38440c74c74400c3dc3d440c85c85400c30c30400c43c43400c47c47400c35c35400c3dc3d440c56c56400c4bc4b400c3cc3c440c68c68400c1cc1c400c41c41400c4cc4c400c57c57400c62c62400c26c26400c3dc3d400c4fc4f400c4bc4b400c5fc5f400c47c47400c57c57400c4cc4c400c38c38400c29c29400c32c32400c32c32400c32c32400c65c65400c33c33400c40c40400c40c40400c1cc1c400c5cc5c400c37c37400c51c51400c2ac2a400c2ac2a400c39c39400c44c44400c3ec3e400c3dc3d4c0c60c60400c58c58400c51c51400c4bc4b400c51c51400c4cc4c400c4cc4c400c3bc3b400c41c41400c5ac5a400c5bc5b400c6cc6c400c6dc6d400c66c66400c4dc4d400c65c65400c5cc5c400c70c70400c62c62400c4fc4f400c5ec5e400c69c69400c7ac7a400c47c47400c81c81400c78c78400c67c67400c3dc3d400c5ec5e440c7ec7e400c59c59400c5ac5a400c66c66400c77c77400c56c56400c4cc4c400c59c59400c59c59400c6cc6c400c55c55400c6ec6e400c57c57400c6ec6e440c87c87400c72c72400c50c50400c55c55400c4ec4e400c46c46400c51c51400c48c48400c32c32400c28c28400c49c49400c57c57400c63c63400c65c65400c7dc7d400c3ec3e400c5bc5b400c52c52400c5ac5a400c5bc5b400c4bc4b400c5ec5e400c3ac3a400c35c35400c88c88400c40c40400c63c63400c3dc3d400c6bc6b400c44c44400c2fc2f400c2ec2e400c2ec2e400c2ec2e400c2cc2c400c1fc1f400c45c45400c2ec2e400c33c33400c5ac5a400c4ac4a400c4dc4d400c51c51400c2dc2d400c34c34400c38c38400c59c59400c49c49440c55c55082014414082070471086050450480c10410480c59c59400c2ac2a400c37c37400c4cc4c400c2cc2c400c3ac3a400c24c24480c3cc3c400c62c62400c3ec3e4c1c13413001c38c38400c56c56400c56c56400c3cc3c400c2ec2e400c57c57400c46c46400c52c52440c78c78400c5cc5c400c44c44400c5fc5f400c65c65440c4dc4d400c81c81480c85c85480c47c47440c56c56400c5cc5c400c4cc4c400c55c55480c41c41400c2fc2f480c3cc3c400c22c22400c50c50441c5bc5b01004744d01004044601004544b01004644c01007947c01004c44f01003043301002f43201005545b01003543801002942c01002a42d01002942c01002f43201003043301002a42d01002a42d01003443701003a43d01002f43201002b42e01003643901002f43201003843b01002f43201003143401003343601003c43f01002442701002c42f01003543801002942c01003f44201002f43201003a43d01003c43f01003f44201003d44001003643901003e44101003c43f01003543801003643901003a43d01003943c01003743a01003543801002642908000540508000f40f08000f40f08000f40f08001041008001041008000f40f08001941908000f40f08000f40f08000f40f08000f40f08001341308000f40f08001941908000f40f08001941908000f40f08000f40f08001a41a08002542508000f40f08001041008000f40f08000f40f08000f40f08000f40f08001541508001941908001841808000f40f08000f40f08000f40f08001341308001a41a08000f40f08000f40f08001041008001e41e08000f40f08000540508000540508000540508000540508000f40f08000f40f08000f40f08000f40f08000f40f08000f40f08000f40f08000f40f08001041008001041008000f40f08001a41a08000f40f08001041008000f40f08001641608001041008000f40f08000f40f08000f40f08000f40f08000f40f08001741721009149d10006947d1000ab4b510005e46410003944a1001385644d1c0440401001742401000c40c02001d4216f3c5345309002142109000740709000740708000740708000740709000f40f09000740709001d41d08000440408000440408000440408001a41a08000e40e00200a40a00604a44a00602842800603443400602042000602442400601641600603e43e00604f45800603c43c00603043000603743700602742700603043000602e42e00603d43d00602a42a00602e42e00604f44f00602b42b00604644600603143b00603b43b00603043000602643100601141100604a44a00603a43a00201641600602142100603243200603843800601f41f00606446400602d42d00602542500602542500602342300603d43d00603943900603643600602142100603443400605c45c00601f41f00602e42e00603f43f00602e42e00604444400603043000603243200605945900605745700604e44e00602b42b00604344300602f42f00603843800602f42f00603643600603143100603f43f00601f41f00605145100603543500602542500602442400602f42f00603143100602942900602d42d00603043000602742700201041000604344300603143100604244200605c46c00604a46f00602d42d00602242200602942900602142100602242200603843800601041000602d42d0060204200060424420060564560060ac4d100604f46300603c43c00603a45600603b43b00603d43d00604f44f00604544500605145100605145104604b44b04605945904607647e04604b45104602e43104603843805605d45d04604344304606b46b04604044004606846804604944904605745704607947900606646600604444400605245200601846c00607447700603143100a06b47400e09249500606346300606446400602342300607047000a05945f00604744700605345300607047000a08f49b00a08348600607547500605645600a04f45500000003700000001008000940908003a4420800414410800d74fd10001841810002442418000940918000340321001141101000b40b08001141100000002708000c40c18000f40f18005845821001241221001c41f08001041010000d40d10003f44210002e43110001b41b10001b41b08000b40b00000006818004c46200000001f01000b41a01001842a00000000f01001b41e08001041302001b41e00000001d00000002900000002500000002500000001000000001100000001900000002500000002c00000002c00000009101001441801000d40d01000640600000001301000d40d00000000600000000500000000301000640601000c40c01000640601000640601000640600000001800000000601000b40b01000740701000740701000640601001441800000000a00000000600000001600000001a00000000b00000000700000000700000000b00000001e00000000600000000600000000600000001600000001c00000001100000001700000000b00000000b00000000f00000000700000000601001141101001141101001041000000001500000000700000001a00000000700000000b00000004400000003200000000f01001241201001241201001641600000045c01002142101004244201001a41a00000011800000001400000008d00000005300000003200000000500000005100000001200000002300000005a0100694690100974a301002242200000003e00000003400000002400000001f00000005200000001101000940901000b41701000740701000740700000000800000001a00000002300000003000000006700000001b00000003900000001700000002600000002a00000001d00000000f00000006100000044100000000b00000041f01004c48d01001d42100000002a01000c40c01004253600000001400000000600000001b00000001900000003e0000000340000001710100024020100624b00000000af00000000d00000000b00000001a01000340300000005700000001f08003743a1a00094101a002648e00000002512203744212201042700000002f01002543d10000c40c00000001a0100084d20000000140100404d300000000c000000054000000007",
@@ -57646,7 +58909,7 @@
       ]
     }
   },
-  "junit_sha256": "84ceadde418f5a6ff549837aa618fb6565969e84732fcf37eb06d2dde1d52c43",
-  "log_sha256": "bc97b3f11d82573628dd3de86b6e71b9893caed4dc1deb9060acd32b4d94d673",
-  "record_sha256": "f7d4e3c6301ba195bbb3bef2dececaf1617515e7f8f5c536e7d47598edefc356"
+  "junit_sha256": "6e7f8224c37ab64dc2f2c50e9ea91f553eca7d6145166b23e445f7397d39bcc2",
+  "log_sha256": "15ba6c78f9fb9fdfd9dbf142b1a7ef825a1bc9e3051db5dc58487918cd048e61",
+  "record_sha256": "f8fb5fac8e5cb7bcf5275a6445a5acb2badd32149f604f5b4607f83aba8f0e44"
 }
