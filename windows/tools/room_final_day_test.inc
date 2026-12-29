@@ -770,6 +770,49 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
     }
     Require(restarted.RoomActivity().started_command && written==ReadRetailSlot(slot) && original==ReadRetailSlot(donor),
             "Read-only restart did not restore the room or changed a protected slot");
+    if(source) {
+        // A sender, including Toro (index zero), enables the shoulder camera.
+        // Check the fresh room after the saved letter has stopped replaying.
+        constexpr unsigned shoulder=0x0200;
+        std::vector<unsigned> positions;
+        const auto advance=[&](unsigned buttons) {
+            if(!restarted.AdvanceTitle(buttons))
+                throw std::runtime_error(restarted.SaveReadBoundary()?restarted.SaveReadBoundary():"Camera input failed");
+            for(const auto& evt:restarted.DepartureEvents()) {
+                const std::string_view event=evt.name;
+                Require(event!="scheduled-room-event" && event!="system-save-written","Letter or save replayed on input");
+                if(event!="room-camera") continue;
+                const int follow=evt.values.at(0).second;
+                Require((follow==0 || follow==1) && !evt.values.at(1).second &&
+                        evt.values.at(2).second==(follow?18:30) && evt.values.at(4).second==(follow?600:980),
+                        "Wrong post-letter camera projection");
+                positions.push_back(unsigned(follow));
+            }
+        };
+        advance(shoulder);
+        Require(positions.empty(),"Camera changed before the input was delivered");
+        for(unsigned i=0;i<5;++i) advance(shoulder);
+        advance(0);
+        Require(positions==std::vector<unsigned>{1},"Post-letter camera did not follow once while held");
+        advance(0x20|shoulder);
+        for(unsigned i=0;i<18;++i) advance(shoulder);
+        Require(restarted.RoomTeaching().menu_open && !restarted.RoomTeaching().menu_cursor,
+                "Right did not take precedence over the camera button");
+        advance(0x4000|shoulder);
+        for(unsigned i=0;i<80;++i) advance(shoulder);
+        Require(!restarted.RoomTeaching().menu_open && positions==std::vector<unsigned>{1},
+                "The menu passed a held camera press to the room");
+        advance(0);
+        advance(shoulder);
+        advance(0);
+        Require(positions==std::vector<unsigned>{1,0},"The second camera press did not restore the wide view");
+        Require(written==ReadRetailSlot(slot) && original==ReadRetailSlot(donor),
+                "A post-letter camera action modified a save");
+        std::cout<<"After letter reader "<<reader.actor<<" sender "<<sender.actor
+                 <<" mode "<<(live?"live":"cold")<<" choice "<<answer+1
+                 <<" hold "<<positions.front()<<" menu 0 release "<<positions.back()<<" changes "<<positions.size()
+                 <<" saves 0\n";
+    }
     std::cout<<"Letter actor "<<reader.actor<<" "<<(live?"live":"cold")
              <<" choice "<<answer+1<<" descriptor "<<descriptor
              <<" saved and cold-resumed without replay\n";

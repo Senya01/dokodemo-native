@@ -4001,3 +4001,7 @@ The names section arranges repeat lessons into 18 classes. Each row has one pair
 ## Where to read repeat lessons in the README
 
 The README uses the same class order and pair layout as the interactive map. Every row starts with Toro, then Robo, Usagi, Inu and Kaeru. Within each pair, green is agreement and blue is disagreement. Each actor has a separate checked record for both answers. The comparison covers the formatted lines and dictionary effects before returning to the room.
+
+## The room camera after a day-four letter
+
+Each of the 100 day-four visits now exercises R after saving and reopening the room. One press starts following the companion. Opening and cancelling the menu while holding R preserves that view. Releasing R and pressing it again restores the wide camera. The check reads the projection events and compares both save folders before and after the inputs.
