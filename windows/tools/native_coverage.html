@@ -4291,9 +4291,12 @@ dialog #close {display:block}
       const {route_commands:hits,additional_commands:extra,letter_dispatches:total}=obs;
       if(![hits,extra,total].every(Number.isInteger) || hits<1 || hits>total || total<20 ||
          extra<0 || extra>hits) return;
-      return {actor,key,hits,extra};
+      const camera=obs.letter_camera_paths===0xfffff &&
+        obs.letter_camera_changes===40 && obs.letter_camera_writes===0;
+      return {actor,key,hits,extra,camera};
     });
     if(!visits.every(Boolean)) return;
+    const cameraReady=visits.every(v=>v.camera);
     $("#letters").hidden=$("#letters-link").hidden=false;
     $("#letter-total").textContent="25 sender and reader pairs · 100 visits";
     $("#letter-code").href=source+"tools/room_final_day_test.inc";
@@ -4307,7 +4310,8 @@ dialog #close {display:block}
         $("#letter-test").href="#"+testId(key);
         $("#letter-result").textContent=actor+" received a letter from "+actors[i]+
           (live?" at the start of day four.":" after loading day four.")+
-          " The room resumed. A manual save preserved the diary entry, and the letter did not replay after loading.";
+          " The room resumed. A manual save preserved the diary entry, and the letter did not replay after loading."+
+          (cameraReady?" R switched to follow view. Holding R through the menu kept that view. A new press restored the wide view without writing a save.":"");
         $("#letter-note").textContent="All 20 visits for "+actor+" reached "+hits+
           " script commands. "+extra+" were new to the combined coverage.";
       });

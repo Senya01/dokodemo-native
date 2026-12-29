@@ -4009,3 +4009,7 @@ Each of the 100 day-four visits now exercises R after saving and reopening the r
 ## Input checks for each reader
 
 For each reader, match all 20 camera records to their sender, day change and answer between the visit and the cold restart receipt. Require 40 view changes and no file writes. Earlier reports that predate this test retain their original scope.
+
+## The camera result on each letter tile
+
+The existing 100 reply tiles include the camera result after a tested save and restart. The README and interactive map only show that result when all five sets of controls are present. The same visits still count once.

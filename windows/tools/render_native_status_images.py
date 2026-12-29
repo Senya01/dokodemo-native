@@ -1162,6 +1162,8 @@ def map_svg(data: dict) -> str:
             top = section(bottom+18, f"Day-four letters    25 sender and reader pairs · {paths} visits", colors.values())
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, script_grid, colors, 8, "letter")
             caption = "Each reader gets four visits per sender in the order Toro, Robo, Usagi, Inu and Kaeru. All visits include a save and reload."
+            if all(visit.get("camera") == visit["paths"] for visit in letters.values()):
+                caption = "Four visits per sender in roster order. After reload, R switched views twice. Holding R through the menu kept the camera steady."
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
     if programs and not progress["stale"] and all("ever_direct" in row for row in programs.values()):
