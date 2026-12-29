@@ -3825,3 +3825,7 @@ The five lesson category checks read every assignment to field 11 in the install
 ## Link each response to the lesson that installed it
 
 The original 13 name prompts keep their separate farewell measurements. The 54 other assignments record the owner, rank, target, responses, answers, reservations and repeat requests. The checks reject omissions, duplicate rows and a correct reply attached to the wrong lesson. A saved transcript test rejected 342 deleted, duplicated or extended lines and 702 changes to individual reported values. Counts cover directed conversations on the installed scripts. They do not measure other word classes or routes that start outside the lesson.
+
+## Inspect the remaining familiar name responses
+
+The familiar names section lists 108 inputs from 51 additional topics. Tiles stay paired by assignment when a single topic can install two different responses. Select a tile to see the next free word, editor count, regular or calendar rank, and the companion's actual test. The totals exclude the 13 prompts directly above it. Five player-name inputs continue in the same visit and one schedules a later visit.

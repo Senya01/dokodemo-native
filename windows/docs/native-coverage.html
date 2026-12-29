@@ -608,6 +608,17 @@ dialog #close {display:block}
 #questions {--early:var(--green);--lessons:#67b8f5;--later:#ce99ec}
 #question-grid {display:grid;grid-template-columns:2.45fr 1.15fr 1.12fr .88fr 1.03fr;gap:7px}
 .case-panel {margin-top:24px}
+#familiar-rows {grid-template-columns:10fr 8fr minmax(112px,3fr)}
+#familiar-rows .questions-field {grid-template-columns:repeat(10,minmax(0,1fr))}
+#familiar-rows .questions-group:nth-child(2) .questions-field {grid-template-columns:repeat(8,minmax(0,1fr))}
+#familiar-rows .questions-group:last-child .questions-field {grid-template-columns:repeat(2,minmax(0,1fr));max-width:84px}
+@container (max-width:675px) {
+  #familiar-rows {grid-template-columns:1fr}
+  #familiar-rows .questions-group:last-child .questions-field {max-width:78px}
+}
+@container (max-width:320px) {
+  #familiar-rows .questions-field {grid-template-columns:repeat(8,minmax(0,1fr))}
+}
 #guest-variants-rows {grid-template-columns:1.55fr 1.45fr 1fr 1.1fr 1.4fr}
 @media (max-width:1180px) {
   #guest-variants-rows {grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr))}
@@ -1058,11 +1069,26 @@ dialog #close {display:block}
 </section>
 <section id="names" aria-labelledby="name-heading" hidden>
   <div class="header-line"><h2 id="name-heading">Familiar names in lessons</h2><span id="name-total" class="muted"></span></div>
-  <p class="description" id="name-help">What happens when you type a name the companion already knows? Each question has two tests. A dot marks the one answer that continues the story without reopening the editor.</p>
+  <p class="description" id="name-help">What happens when you type a name the companion already knows? Each question has two tests. In these 13 questions, the dot marks where the story continues without reopening the editor.</p>
   <div id="name-grid" aria-describedby="name-help"></div>
   <div id="name-info">
     <div role="status"><strong id="name-title"></strong><p id="name-result"></p><p id="name-note"></p></div>
     <div class="question-actions"><a id="name-test">Test details</a><a id="name-code" target="_blank" rel="noreferrer">Test source</a></div>
+  </div>
+  <div id="familiar" class="case-panel" hidden>
+    <div class="header-line"><h3>Other lessons with a familiar name</h3><span class="muted" id="familiar-total"></span></div>
+    <p class="description" id="familiar-help">Each pair is one place in the script that sets a special reply. The left tile tests the companion’s nickname. The right tile tests the player’s name. The 13 questions above are counted separately.</p>
+    <div class="legend">
+      <span data-case="main"><i class="swatch" aria-hidden="true"></i>N · Nickname</span>
+      <span data-case="other"><i class="swatch" aria-hidden="true"></i>P · Player</span>
+      <span data-case="prompt"><i class="swatch" aria-hidden="true"></i>C · Player, continue</span>
+      <span data-case="pair"><i class="swatch" aria-hidden="true"></i>R · Player, ask later</span>
+    </div>
+    <div id="familiar-rows" class="case-groups"></div>
+    <div class="case-info">
+      <div role="status"><strong id="familiar-title"></strong><p id="familiar-detail"></p><p id="familiar-note"></p></div>
+      <div class="question-actions"><a id="familiar-test">Test details</a><a id="familiar-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
   </div>
 </section>
 <section id="phrases" aria-labelledby="phrase-heading" hidden>
@@ -2748,6 +2774,55 @@ dialog #close {display:block}
   }
   knownNames();
 
+  function moreFamiliarNames() {
+    if(!fresh || !run || $("#names-link").hidden) return;
+    const groups=[],hex=n=>"0x"+n.toString(16).toUpperCase();
+    let topics=0,tracked=0,continues=0,repeats=0;
+    for(const [label,count] of [["Toro",30],["Usagi",23],["Inu",1]]) {
+      const test="game-"+label.toLowerCase()+"-lesson-categories";
+      const r=run.tests[test],obs=r?.observations;
+      if(r?.state!=="passed" || !obs || r.programs?.join()!=="room-talk-state-tests.exe" ||
+         r.scripts?.join()!=="test_room_text.py") return;
+      const fields=Object.keys(obs).filter(k=>k.startsWith("lesson_reply_"));
+      const stores=fields.filter(k=>/^lesson_reply_\d+_rank$/.test(k)).map(k=>Number(k.split("_")[2]));
+      if(fields.length!==count*13 || stores.length!==count || !fields.every(k=>Number.isSafeInteger(obs[k]))) return;
+      const paths=[],entries=new Set();
+      for(const store of stores.sort((a,b)=>a-b)) {
+        const get=k=>obs["lesson_reply_"+store+"_"+k];
+        const topic=get("topic"),rank=get("rank"),target=get("target"),visits=get("visits"),free=get("free");
+        if(!(topic>0 && topic<store && target>0 && rank>=0) || ![163,164].includes(free) ||
+           ![1,2].includes(visits) || (visits===2 && free!==164)) return;
+        entries.add(topic);
+        for(const row of [0,600]) {
+          const answers=get("answers_"+row),lines=get("lines_"+row);
+          const again=get("repeat_"+row),editors=get("editors_"+row);
+          if(!(answers>=1 && answers<=6 && editors>=1 && editors<=3) ||
+             (row?lines!==0:!(lines>0 && lines<=6)) || again!==Number(topic===0x60146 && row===600)) return;
+          const one=editors===1;
+          if((one && !row) || (again && !one) || (editors===3)!==(free===164)) return;
+          const kind=!row?"main":again?"pair":one?"prompt":"other";
+          if(again) repeats++; else if(one) continues++;
+          const mark=!row?"N":again?"R":one?"C":"P";
+          const title=(row?"Player name":"Nickname")+" · "+hex(topic)+" · Field set at "+hex(store);
+          const phase=visits===2?"After a queued lesson. ":free===164?"After teaching one word. ":"";
+          const ending=again?"The topic returned later. Cancel released the next row.":
+            one?"The conversation continued.":"The editor reopened. Cancel released the next row.";
+          const detail=phase+(lines?lines+" lines in the response. ":"No lines inside the response. ")+ending;
+          const lookup=(rank<100?"Calendar":"Regular")+" #"+rank;
+          const note=lookup+" · Handler "+hex(target)+" · Answers "+answers+" · Editors "+editors+
+            (again?" before the repeat":"")+" · Next free row "+free;
+          paths.push({mark,kind,title,detail,note,test});
+        }
+      }
+      topics+=entries.size;
+      tracked+=paths.length;
+      groups.push({label,note:count+(count===1?" pair":" pairs"),paths});
+    }
+    if(topics!==51 || tracked!==108 || continues!==5 || repeats!==1) return;
+    casePanel("familiar",groups,topics+" topics · "+tracked+" inputs",groups[0].paths[0].test,"room_prompt_test.inc");
+  }
+  moreFamiliarNames();
+
   function phoneVisits() {
     if(!fresh || !run) return;
     const people=["Toro","Robo","Usagi","Inu","Kaeru"];
@@ -3582,6 +3657,7 @@ dialog #close {display:block}
         active=node;
         active.classList.add("chosen");
         part("title").textContent=node.title;
+        if(path.test) part("test").href="#"+testId(path.test);
         part("detail").textContent=path.detail;
         part("note").textContent=path.note;
       };
