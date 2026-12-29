@@ -3877,3 +3877,7 @@ The Windows card can carry one reviewed story. The five source slots are sampled
 ## Sending a story with a visiting card
 
 At the card prompt, Up opens one local draft. Left or Right selects whether to include it and Enter returns to phone consent. Esc skips the story. Only a separate press of Enter sends the card. The default is off. A successful sender releases one note. Declining or cancelling keeps it. The offscreen test also renders every line of a 64 character draft. Two local processes used loopback and a third cancelled while waiting. This is separate from tests between two computers.
+
+## What the local card transfer verifies
+
+The reader checks the original phone permissions and postscript separately from the reviewed visits. It accepts either order of the two seats. A successful sender must release the entry, the partner must keep a declined entry and receive two more questions, and the isolated room must retain its note after cancellation. Only numeric observations are recorded.

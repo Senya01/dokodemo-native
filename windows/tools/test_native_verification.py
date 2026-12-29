@@ -2037,6 +2037,43 @@ class JournalTests(unittest.TestCase):
                          "Card registration cold 2 row 601 tag 2 visits 1 flag 3224 fields 9",
                          "cold_meeting actor=0 row=601 owner=HANA nickname=matched",
                          f"cold_card own=SORA peer=HANA sent={two} received={one}"))
+        review = ["Local story review"]
+        for side in (1, 2, 0):
+            review.extend((f"{side} 0", "DOKODEMO_NULL_PCM_V1",
+                           f"Card phone participant {side} default private shared {int(side == 1)}",
+                           "GAME49 selected card exchange and venue 0"))
+            if side:
+                seat = side - 1
+                review.append(f"Card handoff seat {seat} approach {267+seat} pose 273 exchange {269+seat} "
+                              "messages 2 return 271 show 53")
+                review.append("Received and acknowledged friend row 601")
+                review.extend(f"Friend interview option count {n}" for n in (2, 5, 7))
+                if side == 2:
+                    review.extend(["Friend interview option count 2"]*2)
+            review.append(f"MEISHI ASC 266 ready before GAME61 room restored exchange {int(bool(side))}")
+            if side:
+                prompts = 3 if side == 1 else 5
+                review.append(f"Reviewed story side {side} included {2-side} sent {2-side} received {seat} "
+                              f"retained {seat} prompts {prompts}")
+                review.append(self.card_view(side, 1))
+                review.append(f"Interview local {side} prompts {prompts} completed 1 opinion 132 alias matched")
+                review.append("Protected slot and cold notebook contain " + ("SORA" if side == 1 else "HANA"))
+            else:
+                review.extend(("Reviewed story side 0 included 1 sent 0 received 0 retained 1 prompts 0",
+                               "Source cancellation returned to the room with an empty notebook"))
+        prior, log = log, log + "\n" + "\n".join(review)
+        from native_verification import card_review_results
+        record = {"state": "passed", "programs": ["post-profile-tests.exe"], "scripts": ["test_room_meetings.py"],
+                  "observations": measurements(name, log)}
+        counts = card_review_results({name: record})
+        self.assertEqual((counts["story_reviews"], counts["story_transfers"], counts["story_retained"]), (3, 1, 2))
+        for key in counts:
+            bad = {**record, "observations": {**counts, key: False}}
+            with self.assertRaises(ValueError):
+                card_review_results({name: bad}, current=False)
+        for i in range(len(review)):
+            with self.subTest(line=i), self.assertRaises(ValueError):
+                measurements(name, prior + "\n" + "\n".join(review[:i] + review[i+1:]))
         self.assertEqual(measurements(name, log)["diary_fields"], 6)
         self.assertEqual(measurements(name, log)["card_phone_private"], 1)
         self.assertEqual(measurements(name, log)["post_card_returns"], 2)

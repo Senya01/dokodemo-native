@@ -1023,6 +1023,43 @@ def card_views(output, pairs):
     return {"card_previews": views, "card_receipts": views, "card_cues": 2 * views, "card_frames": 2 * views}
 
 
+def card_story_review(output):
+    """Match sender, recipient and cancelled room to separate local card sessions."""
+    marker = "\nLocal story review\n"
+    require(output.count(marker) == 1, "Missing or duplicate story review")
+    plain, trial = output.split(marker)
+    require("Reviewed story " not in plain, "Story result outside the reviewed session")
+    log = iter(trial.splitlines())
+    seats = set()
+    for side, include, sent, got, saved, prompts in ((1, 1, 1, 0, 0, 3), (2, 0, 0, 1, 1, 5), (0, 1, 0, 0, 1, 0)):
+        def take(expected):
+            require(next(log, "") == expected, f"Incomplete story exchange on local side {side}")
+        take(f"{side} 0")
+        take("DOKODEMO_NULL_PCM_V1")
+        take(f"Card phone participant {side} default private shared {int(side == 1)}")
+        take("GAME49 selected card exchange and venue 0")
+        if side:
+            handoff = next(log, "")
+            seat = 0 if handoff.startswith("Card handoff seat 0 ") else 1
+            require(handoff == f"Card handoff seat {seat} approach {267+seat} pose 273 exchange {269+seat} "
+                    "messages 2 return 271 show 53" and seat not in seats, "Story card seat or handoff mismatch")
+            seats.add(seat)
+            take("Received and acknowledged friend row 601")
+            for count in (2, 5, 7, 2, 2)[:prompts]:
+                take(f"Friend interview option count {count}")
+        take(f"MEISHI ASC 266 ready before GAME61 room restored exchange {int(bool(side))}")
+        take(f"Reviewed story side {side} included {include} sent {sent} received {got} retained {saved} prompts {prompts}")
+        if side:
+            take(f"CComCard participant {side} row 601 visits 1 preview 1 received 1 cues 2 events 32 33 frames 4 9 fields 4")
+            take(f"Interview local {side} prompts {prompts} completed 1 opinion 132 alias matched")
+            take("Protected slot and cold notebook contain " + ("SORA" if side == 1 else "HANA"))
+        else:
+            take("Source cancellation returned to the room with an empty notebook")
+    require(not list(log), "Extra lines after the cancelled story")
+    return plain, {"story_reviews": 3, "story_transfers": 1, "story_retained": 2, "story_receipts": 1,
+                   "story_sender_prompts": 3, "story_recipient_prompts": 5, "story_aborted": 1}
+
+
 def card_interviews(output, returning):
     rows = [line for line in output.splitlines() if line.startswith(("Interview local ", "Friend interview option "))]
     expected = []
@@ -4672,6 +4709,7 @@ def measurements(name, output):
                 "cancelled": 3, "cold_inventories": 5, "slots_checked": 850,
                 "speaker_opens": 5, "speaker_returns": 5}
     if name == "game-peer-card":
+        output, review = card_story_review(output)
         consent = [line for line in output.splitlines() if line.startswith("Card phone ")]
         stage = "MEISHI ASC 266 ready before GAME61 room restored exchange "
         phases = [line for line in output.splitlines() if line.startswith(("Card phone ", "MEISHI "))]
@@ -4718,7 +4756,7 @@ def measurements(name, output):
                                  r"editors 0 completed 1 frame [1-9]\d*", contacts[i+1]) and
                     re.fullmatch(rf"After contact 2 activity [1-9]\d* command {line[4]}", contacts[i+2]),
                     "Meeting postscript or return mismatched")
-        return {**card_views(output, [(1, 1)]),
+        return {**review, **card_views(output, [(1, 1)]),
                 "local_peers": 2, "cold_cards": 2, "diary_fields": 6, "cancellations": 1,
                 "post_card_contacts": 2, "post_card_returns": 2, "speaker_opens": 3, "speaker_returns": 3,
                 "card_seats": 2, "card_handoffs": 2, "handoff_messages": 4,

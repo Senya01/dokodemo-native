@@ -1999,6 +1999,21 @@ def outing_lessons(tests, *, current=True):
     return result
 
 
+def card_review_results(tests, *, current=True):
+    """A local transport test is distinct from the five scripted interview tests."""
+    record = tests.get("game-peer-card", {})
+    fields = {k: v for k, v in record.get("observations", {}).items() if k.startswith("story_")}
+    if not current and not fields:
+        return {}
+    require(record.get("state") == "passed" and record.get("programs") == ["post-profile-tests.exe"]
+            and record.get("scripts") == ["test_room_meetings.py"], "Unexpected story exchange test")
+    require(all(type(v) is int for v in fields.values()) and fields == {
+        "story_reviews": 3, "story_transfers": 1, "story_retained": 2, "story_receipts": 1,
+        "story_sender_prompts": 3, "story_recipient_prompts": 5, "story_aborted": 1,
+    }, "Missing local story review or receipt")
+    return fields
+
+
 def card_story_results(tests, *, current=True):
     """Keep earlier reports readable and require the complete set once a story is recorded."""
     from native_code_inventory import ACTORS
@@ -2700,6 +2715,7 @@ def validate_record(run):
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
     card_story_results(run["tests"], current=False)
+    card_review_results(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     gift_exchanges(run["tests"], current=False)
     gift_replies(run["tests"], current=False)
@@ -2764,6 +2780,7 @@ def verification(root, features, plan, run=None, local=None):
         activity_tables(results)
         card_reports(results)
         card_story_results(results)
+        card_review_results(results)
         opening_presents(results)
         gift_exchanges(results)
         gift_replies(results)
