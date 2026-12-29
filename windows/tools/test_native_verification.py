@@ -2864,6 +2864,8 @@ class JournalTests(unittest.TestCase):
                     for choice in (1, 2):
                         rows.extend((f"Letter actor {reader} {mode} start=1 offer=1 options=2 accepted=2 "
                                      f"returned=1 activity=368 serial={live}->{live+1} untouched=1 staged=123",
+                                     f"After letter reader {reader} sender {sender} mode {mode} choice {choice} "
+                                     "hold 1 menu 0 release 0 changes 2 saves 0",
                                      f"Letter actor {reader} {mode} choice {choice} descriptor {sender} "
                                      "saved and cold-resumed without replay",
                                      f"Letter route reader {reader} sender {sender} mode {mode} choice {choice} "
@@ -2881,10 +2883,11 @@ class JournalTests(unittest.TestCase):
             programs = ["post-profile-tests.exe"] + ([] if reader else ["room-contact-tests.exe"])
             tests[key] = {"programs": programs, "scripts": ["test_room_continuity.py"], "state": "passed",
                           "observations": {**obs, "route_profile": 61, "route_commands": 10, "additional_commands": 1}}
-            for broken in (rows[:-1], rows + rows[-4:], rows[4:]+rows[:4], rows[:4]*20):
+            for broken in (rows[:-1], rows + rows[-5:], rows[5:]+rows[:5], rows[:5]*20):
                 with self.assertRaises(ValueError):
                     letter_visits(key, "\n".join(broken))
-            for token in ("start=1", "options=2", "accepted=2", "untouched=1", "returned=1", "serial=1->2",
+            for token in ("After letter reader", "hold 1", "menu 0", "release 0", "changes 2", "saves 0",
+                          "start=1", "options=2", "accepted=2", "untouched=1", "returned=1", "serial=1->2",
                           "sender 4", "live choice 2", "descriptor 3", "dispatches 401", "saved 1", "replay 0", "PASS"):
                 with self.assertRaises(ValueError):
                     letter_visits(key, "\n".join(rows).replace(token, "-", 1))
@@ -2895,6 +2898,22 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(len(return_letters(tests)), 5)
         self.assertEqual(return_letters({}, current=False), {})
         key = "game-toro-room-letters"
+        archived = deepcopy(tests)
+        for t in archived.values():
+            obs = t["observations"]
+            for field in ("letter_camera_paths", "letter_camera_changes", "letter_camera_writes"):
+                del obs[field]
+        self.assertNotIn("camera", return_letters(archived, current=False)["Toro"])
+        self.assertEqual(return_letters(tests)["Toro"]["camera"], 0xfffff)
+        with self.assertRaises(ValueError):
+            return_letters(archived)
+        for field in ("letter_camera_paths", "letter_camera_changes", "letter_camera_writes"):
+            mixed = deepcopy(tests)
+            del mixed[key]["observations"][field]
+            with self.assertRaises(ValueError):
+                return_letters(mixed, current=False)
+            with self.assertRaises(ValueError):
+                return_letters(mixed)
         old = {key: {**tests[key], "observations": {}}}
         self.assertEqual(return_letters(old, current=False), {})
         with self.assertRaises(ValueError):

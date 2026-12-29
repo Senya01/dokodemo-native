@@ -1179,7 +1179,10 @@ def phone_visits(tests, *, current=True):
 def return_letters(tests, *, current=True):
     """Each visit saves a sender-specific page and reopens without replay."""
     from native_code_inventory import ACTORS
-    if not current and not any("letter_paths" in t.get("observations", {}) or
+    camera_fields = {"letter_camera_paths": (1 << 20)-1, "letter_camera_changes": 40,
+                     "letter_camera_writes": 0}
+    has_camera = current or any(camera_fields.keys() & t.get("observations", {}).keys() for t in tests.values())
+    if not has_camera and not any("letter_paths" in t.get("observations", {}) or
                                t.get("observations", {}).get("route_profile") == 61 for t in tests.values()):
         return {}
     summary = {}
@@ -1194,6 +1197,8 @@ def return_letters(tests, *, current=True):
         obs = r["observations"]
         expected = {"route_profile": 61, "letter_paths": (1 << 20)-1, "letter_senders": 5,
                     "letter_saves": 20, "letter_restarts": 20}
+        if has_camera:
+            expected.update(camera_fields)
         require(all(type(obs.get(k)) is int and obs[k] == n for k, n in expected.items()),
                 f"Missing day-four letter outcomes for {actor}")
         dispatches = obs.get("letter_dispatches")
@@ -1202,6 +1207,8 @@ def return_letters(tests, *, current=True):
                 0 <= extra <= hits <= dispatches and hits > 0 and dispatches >= 20,
                 f"Invalid day-four letter commands for {actor}")
         summary[actor] = {"paths": obs["letter_paths"], "commands": hits, "additional": extra}
+        if has_camera:
+            summary[actor]["camera"] = obs["letter_camera_paths"]
     return summary
 
 

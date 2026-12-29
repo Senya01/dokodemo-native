@@ -3945,17 +3945,22 @@ def letter_visits(name, output):
     """Match the sender, both ways to enter day four and both responses."""
     actor = name.split("-")[1]
     reader = tuple(w.lower() for w in ACTORS).index(actor)
-    rows = [r for r in output.splitlines() if r.startswith(("Letter ", actor+" cold ", actor+" live "))]
-    require(len(rows) == 80, f"Expected twenty complete letter visits for {actor}")
-    i = dispatches = mask = 0
+    rows = [r for r in output.splitlines() if r.startswith(("Letter ", "After letter ", actor+" cold ", actor+" live "))]
+    require(len(rows) == 100, f"Expected twenty complete letter visits for {actor}")
+    i = dispatches = mask = camera_paths = camera_changes = 0
     descriptors = bytearray()
     for sender in range(5):
         original = None
         for live, mode in enumerate(("cold", "live")):
             prefix = f"Letter actor {reader} {mode}"
             for option in (1, 2):
-                stage, receipt, route, status = rows[i:i+4]
-                i += 4
+                stage, camera, receipt, route, status = rows[i:i+5]
+                i += 5
+                require(camera == f"After letter reader {reader} sender {sender} mode {mode} choice {option} "
+                                  "hold 1 menu 0 release 0 changes 2 saves 0",
+                        f"Unexpected camera or slot state after the letter to {actor}")
+                camera_paths |= 1 << (4*sender + 2*live + option-1)
+                camera_changes += 2
                 require(re.fullmatch(
                     rf"{prefix} start=1 offer=1 options=2 accepted=2 returned=1 activity=[1-9]\d* "
                     rf"serial={live}->{live+1} untouched=1 staged=[1-9]\d*", stage),
@@ -3977,7 +3982,8 @@ def letter_visits(name, output):
     require(len(set(descriptors)) == 5 and hashlib.sha256(descriptors).hexdigest() == LETTER_ORDER[reader],
             f"Wrong diary page for a previous companion of {actor}")
     return {"letter_paths": mask, "letter_senders": len(descriptors), "letter_dispatches": dispatches,
-            "letter_saves": i//4, "letter_restarts": i//4}
+            "letter_saves": i//5, "letter_restarts": i//5, "letter_camera_paths": camera_paths,
+            "letter_camera_changes": camera_changes, "letter_camera_writes": 0}
 
 
 def repeated_forms(output):

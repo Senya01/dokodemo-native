@@ -4005,3 +4005,7 @@ The README uses the same class order and pair layout as the interactive map. Eve
 ## The room camera after a day-four letter
 
 Each of the 100 day-four visits now exercises R after saving and reopening the room. One press starts following the companion. Opening and cancelling the menu while holding R preserves that view. Releasing R and pressing it again restores the wide camera. The check reads the projection events and compares both save folders before and after the inputs.
+
+## Input checks for each reader
+
+For each reader, match all 20 camera records to their sender, day change and answer between the visit and the cold restart receipt. Require 40 view changes and no file writes. Earlier reports that predate this test retain their original scope.
