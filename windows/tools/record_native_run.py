@@ -2721,6 +2721,7 @@ def history_measurements(output):
     counts = {}
     for actor, (retries, messages, answers, editors, limit, reply) in enumerate(expected):
         for source, row in enumerate((1, 163, 600)):
+            counts[f"probe_reply_{TALK_ACTORS[actor]}_{row}"] = reply
             lines.append(f"retry_question actor={actor} source={source} draws=3 row={row} answers=1 "
                          f"delay=60 reply={reply} selected={int(row != 600)} flags=1")
         entries = FIRST_ROSTER[actor][0]
@@ -3579,7 +3580,7 @@ def topic_conditions(output):
         (4, 409, 6): [("month=6", 417, 412, 409)],
     }
     ordered = []
-    second = third = backup = 0
+    endings = [[0, 0, 0, 0] for _ in TALK_ACTORS]
     for actor, rank, state, paths, direct in expected:
         at = actor, rank, state
         if at == (1, 272, 1):
@@ -3587,28 +3588,31 @@ def topic_conditions(output):
         if at == (2, 4, 1):
             ordered.append("topic_repeat actor=2 history=490 flags=448 first=236 second=0 "
                            "declines=1 accepted=1 returned=1")
-            second += 1
+            endings[actor][1] += 1
         for context, one, two, last in late.get(at, ()):
             prefix = f"topic_retry actor={actor} {context} first={one} second={two} last="
             ordered.append(prefix + "0 declines=2 accepted=1 fallback=0 returned=1")
-            third += 1
+            endings[actor][2] += 1
             if last is not None:
                 ordered.append(prefix + f"{last} declines=3 accepted=0 fallback=1 returned=1")
-                backup += 1
+                endings[actor][3] += 1
         ordered.append(f"topic_condition actor={actor} rank={rank} state={state} paths={paths} "
                        f"direct={direct} errors=0 accepted={paths} retries={paths-direct} "
                        f"declines={paths-direct} fallback=0")
-        second += paths-direct
+        endings[actor][0] += direct
+        endings[actor][1] += paths-direct
     require(len(lines) == len(ordered), "Unexpected number of gated topics")
     for index, (actual, wanted) in enumerate(zip(lines, ordered, strict=True)):
         require(actual == wanted, f"Unexpected topic return at row {index}, expected {wanted}")
     paths = sum(row[3] for row in expected)
-    direct = sum(row[4] for row in expected)
+    direct, second, third, backup = map(sum, zip(*endings, strict=True))
+    by_actor = {f"draw_exit_{actor}_{i}": value
+                for actor, row in zip(TALK_ACTORS, endings, strict=True) for i, value in enumerate(row)}
     return dict(cases=len(expected), paths=paths, direct=direct, controls=paths-direct,
                 entries=len({row[:2] for row in expected}), catalog_visits=17,
                 second_choices=second, third_choices=third, backup_returns=backup,
                 retry_draws=second+2*(third+backup), declined_topics=second+2*third+3*backup,
-                returned_contacts=direct+second+third+backup)
+                returned_contacts=direct+second+third+backup, **by_actor)
 
 
 def pack_cues(role, actor, states, alphabet):

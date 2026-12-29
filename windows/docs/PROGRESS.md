@@ -3937,3 +3937,7 @@ The same resident and actor finish all 490 first choices without a replacement. 
 ## Two partner lessons with Inu
 
 Two separate new name lessons write 14 and 34 in field 8 of row 163. In each contact, rank 479 is too early and the new name suppresses the partner question at rank 261. Inu accepts rank 0. Both traces include the actor and the return to the ordinary dispatcher. The third choice reaches 270 distinct commands across these two contacts. No imported history supplies a third decline. The backup for Inu is still unobserved by the condition test.
+
+## What selected the final subject
+
+The 2,360 controlled contacts include 705 first choices, 1,645 second choices, six third choices and four backup returns. The script traced 19 of 20 combinations of companion and outcome. Inu has no backup in this group. A separate history test makes three questions per companion use a starting word, a newly taught word and the player. It checks row 1, 163 or 600, the 60-step wait, reply address, word flag, usage and dispatcher return. These fifteen questions include constructed inputs and never increase the 2,360 contacts. The report checks the executable and wrapper of each test, every count and all fifteen addresses.

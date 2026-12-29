@@ -2521,6 +2521,53 @@ def lesson_replies(tests, *, current=True):
     return lesson_records(tests, "lesson_reply_", lesson_reply_counts, current)
 
 
+# Counts follow the independent transcript for each resident. The final
+# address is the reply after the isolated 60-step backup prompt.
+CONTACT_ENDINGS = {
+    "Toro": ((51, 131, 1, 1), 16407),
+    "Robo": ((33, 37, 1, 1), 16425),
+    "Usagi": ((27, 1, 1, 1), 16467),
+    "Inu": ((68, 31, 2, 0), 16463),
+    "Kaeru": ((526, 1445, 1, 1), 16194),
+}
+
+
+def contact_endings(tests, *, current=True):
+    """Keep the live selector separate from the three word controls."""
+    main, control = "game-topic-conditions", "game-roster-history"
+    expected = {
+        main: {f"draw_exit_{actor.lower()}_{i}": n
+               for actor, (counts, _) in CONTACT_ENDINGS.items() for i, n in enumerate(counts)},
+        control: {f"probe_reply_{actor.lower()}_{row}": reply
+                  for actor, (_, reply) in CONTACT_ENDINGS.items() for row in (1, 163, 600)},
+    }
+    recorded = {name: {k: v for k, v in data.get("observations", {}).items()
+                       if k.startswith(("draw_exit_", "probe_reply_"))} for name, data in tests.items()}
+    if not current and not any(recorded.values()):
+        return {}
+    complete = set()
+    for name, values in recorded.items():
+        data = tests[name]
+        if name not in expected or data.get("state") != "passed":
+            require(not values, f"Unexpected return fields in {name}")
+            continue
+        require(data.get("programs") == ["room-talk-state-tests.exe"] and
+                data.get("scripts") == ["test_room_text.py"], f"Wrong return evidence owner for {name}")
+        require(values == expected[name] and all(type(n) is int for n in values.values()),
+                f"Invalid conversation return counts for {name}")
+        counters = data["observations"]
+        if name == main:
+            for n, key in enumerate(("direct", "second_choices", "third_choices", "backup_returns")):
+                total = sum(v[n] for v, _ in CONTACT_ENDINGS.values())
+                require(type(counters.get(key)) is int and counters[key] == total,
+                        f"Conversation totals disagree for {key}")
+        else:
+            require(type(counters.get("controlled_questions")) is int and
+                    counters["controlled_questions"] == len(values), "Incomplete isolated backup prompts")
+        complete.add(name)
+    return CONTACT_ENDINGS if complete == expected.keys() else {}
+
+
 def profile_farewell(actor, rank, row):
     if actor == "Toro":
         return 0x7D5FA
@@ -2740,6 +2787,7 @@ def validate_record(run, *, archived=False):
     profile_name_results(run["tests"], current=False)
     lesson_replies(run["tests"], current=False)
     species_results(run["tests"], current=False)
+    contact_endings(run["tests"], current=False)
     repeated_destination(run["tests"], current=False)
     gift_capacity(run["tests"], current=False)
     guest_responses(run["tests"], current=False)
@@ -2806,6 +2854,7 @@ def verification(root, features, plan, run=None, local=None):
         profile_name_results(results)
         lesson_replies(results)
         species_results(results)
+        contact_endings(results)
         repeated_destination(results)
         gift_capacity(results)
         guest_responses(results)

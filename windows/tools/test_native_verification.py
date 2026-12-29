@@ -2625,6 +2625,47 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             selection_records("game-kaeru-lesson-categories", [row])
 
+    def test_contact_endings_keep_selector_and_word_controls_separate(self):
+        from native_verification import CONTACT_ENDINGS, contact_endings
+        main, words = "game-topic-conditions", "game-roster-history"
+        live = dict(direct=705, second_choices=1645, third_choices=6, backup_returns=4)
+        control = dict(controlled_questions=15)
+        for actor, (counts, pc) in CONTACT_ENDINGS.items():
+            live.update({f"draw_exit_{actor.lower()}_{i}": value for i, value in enumerate(counts)})
+            control.update({f"probe_reply_{actor.lower()}_{row}": pc for row in (1, 163, 600)})
+
+        def passed(obs):
+            return dict(observations=obs, state="passed", programs=["room-talk-state-tests.exe"],
+                        scripts=["test_room_text.py"])
+
+        tests = {main: passed(live), words: passed(control)}
+        prior = {"game-toro-invitation-answers": passed(dict(ending_choices=3))}
+        self.assertEqual(contact_endings(prior, current=False), {})
+        self.assertEqual(contact_endings({**tests, **prior}), CONTACT_ENDINGS)
+        self.assertEqual(list(contact_endings(tests)), ["Toro", "Robo", "Usagi", "Inu", "Kaeru"])
+        self.assertEqual(contact_endings({main: tests[main]}), {})
+        self.assertEqual(contact_endings({words: tests[words]}), {})
+        self.assertEqual(contact_endings({main: passed({}), words: passed({})}, current=False), {})
+        for name, row in tests.items():
+            for field, value in row["observations"].items():
+                for wrong in (value + 1, bool(value), None):
+                    less = row["observations"].copy()
+                    if wrong is None:
+                        del less[field]
+                    else:
+                        less[field] = wrong
+                    with self.assertRaises(ValueError):
+                        contact_endings({**tests, name: passed(less)})
+            for field, value in [("programs", []), ("scripts", []), ("state", "failed")]:
+                with self.assertRaises(ValueError):
+                    contact_endings({**tests, name: {**row, field: value}})
+            with self.assertRaises(ValueError):
+                contact_endings({**tests, "foreign-copy": row})
+        with self.assertRaises(ValueError):
+            contact_endings({main: passed(control), words: passed(live)})
+        with self.assertRaises(ValueError):
+            contact_endings({main: passed(dict(live, draw_exit_inu_3=1, draw_exit_kaeru_3=0)), words: tests[words]})
+
     def test_calendar_and_dictionary_controls(self):
         # A retry cannot count towards the command map. A callback from a
         # different row cannot establish Robo's learned relationship.
@@ -2667,10 +2708,14 @@ class JournalTests(unittest.TestCase):
             "topic_retry actor=0 day=1 first=847 second=846 last=26 declines=3 accepted=0 fallback=1 returned=1"]
         log = "\n".join(rows)
         name = "game-topic-conditions"
-        self.assertEqual(measurements(name, log), dict(cases=41, paths=2349, direct=705, controls=1644,
-                                                       entries=13, catalog_visits=17,
-                                                       second_choices=1645, third_choices=6, backup_returns=4,
-                                                       retry_draws=1665, declined_topics=1669, returned_contacts=2360))
+        expected = ((51, 131, 1, 1), (33, 37, 1, 1), (27, 1, 1, 1), (68, 31, 2, 0), (526, 1445, 1, 1))
+        names = ("toro", "robo", "usagi", "inu", "kaeru")
+        endings = {f"draw_exit_{who}_{i}": count for who, row in zip(names, expected, strict=True)
+                   for i, count in enumerate(row)}
+        self.assertEqual(measurements(name, log), dict(
+            cases=41, paths=2349, direct=705, controls=1644, entries=13, catalog_visits=17,
+            second_choices=1645, third_choices=6, backup_returns=4, retry_draws=1665,
+            declined_topics=1669, returned_contacts=2360, **endings))
         for bad in (log+"\n"+rows[0], log.replace("row=43", "row=42"), log.replace("direct=0", "direct=1", 1),
                     log.replace("state=5", "state=4"), log.replace("state=7", "state=6"), log[:-1],
                     log.replace("accepted=37", "accepted=36"), log.replace("retries=85", "retries=0", 1),
@@ -6226,6 +6271,9 @@ class DialogueTests(unittest.TestCase):
                          (6236, 6164, 72, 5736))
         self.assertEqual((result["restores"], result["usagi_cursor"], result["controlled_questions"],
                           result["limit"], result["replies"]), (185, 80, 15, 5, 5))
+        for actor, sample in zip(("toro", "robo", "usagi", "inu", "kaeru"), samples, strict=True):
+            for row in (1, 163, 600):
+                self.assertEqual(result[f"probe_reply_{actor}_{row}"], sample[-1])
         self.reject_changes(name, log, ("row=163", "row=600"), ("reply=16425", "reply=16467"),
                             ("flags=1", "flags=0"), ("selected=0", "selected=1"), ("delay=60", "delay=59"),
                             ("cursor=14", "cursor=0"), ("expired=880", "expired=879"),
