@@ -230,6 +230,7 @@ struct Participant {
     const unsigned seat,offered,destination;
     unsigned receipts=0;
     RoomInventoryItem original;
+    std::shared_ptr<const RoomScriptVisits> trace;
 
     Participant(const std::filesystem::path& media,const recovered::PackageView& font,
                 unsigned actor,Link& link,unsigned index,bool occupied=false)
@@ -253,6 +254,7 @@ struct Participant {
         }
         if(seat) MarkOffer(bag,offered);
         original=*bag.slot_item(int(offered));
+        if(!occupied) trace=talk_sweep::Track(talk,true);
         Check(talk.BeginFriendsExchange(9,bag),"Present exchange unavailable");
         owner.Ask(5,1);
         for(unsigned i=0;i<8000 && !talk.meeting_request();++i) {
@@ -294,6 +296,43 @@ constexpr Announcements messages[]{
     {0x6832d,0x6835b,0x68381,0x68381},
     {0x68104,0x6813e,0x6816f,0x6816f}
 };
+
+// Attach the two speech procedures to the participant that saw them.
+// Local link setup and host-side inventory work do not add script commands.
+void CheckPresentation(const Participant& side) {
+    const auto actor=side.owner.actor;
+    const auto& frames=side.trace->program;
+    const auto& speech=messages[actor];
+    const unsigned show=friends_routes[actor].GiftShow();
+    using Outcome=RoomScriptVisits::Outcome;
+    constexpr unsigned results[]{0x8a32f,0x68230,0x64164,0x68379,0x6815a};
+    auto cursor=frames.begin();
+    const auto next=[&](unsigned site,unsigned op) {
+        while(cursor!=frames.end() && cursor->site!=site) ++cursor;
+        Check(cursor!=frames.end() && cursor->opcode==op,"Missing gift presentation command");
+        return cursor++;
+    };
+    const auto announcement=[&](unsigned call,unsigned entry,unsigned first,unsigned last) {
+        const auto start=next(call,0x21);
+        Check(start->outcome==Outcome::target_frame && cursor!=frames.end() &&
+              cursor->site==entry && cursor->opcode==0x30,"Gift announcement did not enter the local script");
+        next(first,0x48);
+        if(first!=last) next(last,0x48);
+        const auto end=next(call+4,0x80);
+        Check((end-1)->opcode==0x31,"Missing return from gift announcement");
+    };
+    next(show+5,0x8b);
+    announcement(show+8,speech.before-8,speech.before,speech.ready);
+    next(show+20,0x8b);
+    next(show+29,0x21);
+    next(show+35,0x44);
+    announcement(show+36,results[actor],speech.after,speech.last);
+    next(show+42,0x44);
+    ObservedProgram seen;
+    RecordProgram(seen,*side.trace);
+    using roster_sweep::Profile;
+    roster_sweep::WriteCommands(seen,actor,side.seat?Profile::gift_second:Profile::gift_first);
+}
 
 void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRenderer& renderer) {
     auto& owner=side.owner;
@@ -394,6 +433,7 @@ void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRen
     std::cout<<"GAME67 actor="<<owner.actor<<" seat="<<seat<<" offer="<<side.offered
              <<" received="<<*row<<" event35="<<side.offered<<",-1 returned=1\n";
     if(side.destination) return;
+    CheckPresentation(side);
     std::cout<<"Gift roulette actor="<<owner.actor<<" seat="<<seat<<" target="<<(1-seat)
              <<" ticks="<<(seat?239:232)<<" event36="<<events<<" offered="<<side.offered
              <<" slot="<<*row<<" received="<<item->id

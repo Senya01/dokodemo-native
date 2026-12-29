@@ -606,7 +606,7 @@ def trace_masks(actor, code, traces, *, revisit=False, conditions=False, catalog
     if catalog:
         expected = (22, 23, 24, 62) + ((63,) if actor in (0, 2) else ())
     if route is not None:
-        if revisit or catalog or conditions or not (25 <= route <= 45 or 56 <= route <= 61 or route in (64, 65)):
+        if revisit or catalog or conditions or not (25 <= route <= 45 or 56 <= route <= 61 or 64 <= route <= 67):
             raise ValueError("Invalid route program trace")
         # First visit, repeat visits and answers run in fresh processes.
         expected = (route,) * {44: 19, 45: 6, 61: 20, 64: 2, 65: 3}.get(route, 1)
@@ -920,6 +920,7 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
             # against that actor's decoded program before printing its mask.
             pairs = [((host + 1) % 5, host) for host in range(5)]
             order = [(owner, role) for peer, host in pairs for owner, role in ((peer, 56), (host, 57))]
+            order += [(owner, role) for peer, host in pairs for owner, role in ((host, 66), (peer, 67))]
             order += [(owner, role) for peer, host in pairs
                       for owner, role in ((host, 37), (peer, 58), (host, 59))]
             # The opening gift follows all five exchanges. Each resident
@@ -933,7 +934,7 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
                 _, code = original_questions(data, actor)
                 name, script = original_script(data, actor)
                 required_paths.extend(partner_paths(actor, partner_prompts(name, script, code)))
-                for role in (37, 56, 57, 58, 59, 60):
+                for role in (37, 56, 57, 58, 59, 60, 66, 67):
                     print(trace_masks(actor, code, [by_role[actor, role]], route=role))
             if partner_log != required_paths:
                 raise ValueError("Partner topic rank, question position or answer order differs from the script")

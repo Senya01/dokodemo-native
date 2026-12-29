@@ -2699,15 +2699,15 @@ class JournalTests(unittest.TestCase):
         for i, actor in enumerate(ACTORS):
             size = source[actor]["instructions"]
             mask = b"\x01" + bytes((size+7)//8 - 1)
-            for p in (37, 56, 57, 58, 59, 60):
+            for p in (37, 56, 57, 58, 59, 60, 66, 67):
                 lines.append(f"route_commands actor={i} profile={p} total={size} seen=1 mask={mask.hex()}")
-        self.assertEqual(room_test_traces(lines), [lines[i:i+6] for i in range(0, 30, 6)])
+        self.assertEqual(room_test_traces(lines), [lines[i:i+8] for i in range(0, 40, 8)])
         def read(rows, runner=command):
             return checked_trace(PARTNER_TEST, prefix+"accepted\n"+"\n".join(rows), runner)
         self.assertEqual(read(lines), "accepted")
-        for rows in (lines[1:], lines + lines[:1], lines[::-1], [lines[0]]*30,
-                     [lines[0], lines[2], lines[1], *lines[3:]], lines[:6]*5,
-                     [*lines[:-1], lines[5]], [*lines, "roster_commands"], [*lines, "retry_commands"],
+        for rows in (lines[1:], lines + lines[:1], lines[::-1], [lines[0]]*40,
+                     [lines[0], lines[2], lines[1], *lines[3:]], lines[:8]*5,
+                     [*lines[:-1], lines[7]], [*lines, "roster_commands"], [*lines, "retry_commands"],
                      [lines[0].replace("=37 ", "=36 "), *lines[1:]], [*lines, "direct_commands"],
                      [*lines[:-1], lines[-1].replace("seen=1", "seen=2")]):
             with self.assertRaises(ValueError):
@@ -2721,17 +2721,49 @@ class JournalTests(unittest.TestCase):
         edges = ConditionalCoverage("04", 5, 1)
         records = [f"route_commands actor=0 profile={p} total=5 seen=3 mask={mask} edges={outcome}"
                    for p, mask, outcome in ((37, "07", "02"), (56, "0e", "01"), (57, "07", "02"),
-                                            (58, "0d", "01"), (59, "16", "01"), (60, "1a", "00"))]
+                                            (58, "0d", "01"), (59, "16", "01"), (60, "1a", "00"),
+                                            (66, "16", "01"), (67, "1a", "00"))]
         add_room_visits(counts, records, "Toro", 0, 5, 4, groups, edges)
-        roles = ("partner", "form_sender", "form_recipient", "deferred_sender", "deferred_recipient", "arrival_gift")
-        self.assertEqual([counts[f"toro_{k}_commands"] for k in roles], [3]*6)
-        self.assertEqual([counts[f"toro_{k}_additional"] for k in roles], [1, 1, 0, 0, 1, 0])
+        roles = ("partner", "form_sender", "form_recipient", "deferred_sender", "deferred_recipient",
+                 "arrival_gift", "gift_first", "gift_second")
+        self.assertEqual([counts[f"toro_{k}_commands"] for k in roles], [3]*8)
+        self.assertEqual([counts[f"toro_{k}_additional"] for k in roles], [1, 1, 0, 0, 1, 0, 0, 0])
         self.assertEqual(groups, [31, 0, 1, 0])
         self.assertEqual(edges.edges, bytes([3]))
         with self.assertRaises(ValueError):
             add_room_visits({}, records, "Robo", 1, 5, 4, groups, edges)
         with self.assertRaises(ValueError):
             add_room_visits({}, [*records[:-1], records[-1][:-1]+"1"], "Toro", 0, 5, 4, groups, edges)
+
+    def test_gift_exchange_needs_both_seats(self):
+        from native_verification import gift_exchanges
+        from native_code_inventory import ACTORS
+        counters = {"gift_returns": 10, "gift_actors": 5, "moved_slots": 5, "gift_views": 12,
+                    "nonzero_receipts": 2, "view_events": 24}
+        record = {"state": "passed", "programs": ["room-talk-state-tests.exe"],
+                  "scripts": ["test_room_text.py"], "observations": counters}
+        tests = {"game-room-talk-state": record}
+        self.assertEqual(gift_exchanges(tests, current=False), {})
+        with self.assertRaises(ValueError):
+            gift_exchanges(tests)
+        for actor in ACTORS:
+            for seat in ("first", "second"):
+                prefix = f"{actor.lower()}_gift_{seat}_"
+                counters[prefix+"commands"] = 32
+                counters[prefix+"additional"] = int(seat == "first")
+        self.assertEqual(gift_exchanges(tests), {actor: [(32, 1), (32, 0)] for actor in ACTORS})
+        for key in list(counters):
+            saved = counters.pop(key)
+            with self.assertRaises(ValueError):
+                gift_exchanges(tests, current=False)
+            for bad in (-1, float(saved), True):
+                counters[key] = bad
+                with self.assertRaises(ValueError):
+                    gift_exchanges(tests)
+            counters[key] = saved
+        counters["toro_gift_second_additional"] = 33
+        with self.assertRaises(ValueError):
+            gift_exchanges(tests)
 
     def test_calendar_selection_replays_the_birthday_and_each_saved_bit(self):
         from test_room_text import calendar_keys, schedule_results

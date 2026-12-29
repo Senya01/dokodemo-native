@@ -149,7 +149,7 @@ PARTNER_PROGRAMS = {
     58: "deferred_sender",
     59: "deferred_recipient",
 }
-ROOM_PROGRAMS = {**PARTNER_PROGRAMS, 60: "arrival_gift"}
+ROOM_PROGRAMS = {**PARTNER_PROGRAMS, 60: "arrival_gift", 66: "gift_first", 67: "gift_second"}
 
 # Profile numbers follow roster_sweep::Profile after the three calendar runs.
 # Each group occupies one bit in the per-procedure command map.
@@ -534,6 +534,8 @@ def program_summary(tests, maps):
     roles = tuple(ROOM_PROGRAMS.values())
     def has_role(role):
         return any(key.endswith((f"_{role}_commands", f"_{role}_additional")) for key in room)
+    if not has_role("gift_first") and not has_role("gift_second"):
+        roles = tuple(role for profile, role in ROOM_PROGRAMS.items() if profile <= 60)
     if not has_role("arrival_gift"):
         roles = tuple(PARTNER_PROGRAMS.values())
     if not any(map(has_role, roles[1:])):
@@ -1107,6 +1109,33 @@ def return_letters(tests, *, current=True):
                 0 <= extra <= hits <= dispatches and hits > 0 and dispatches >= 20,
                 f"Invalid day-four letter commands for {actor}")
         summary[actor] = {"paths": obs["letter_paths"], "commands": hits, "additional": extra}
+    return summary
+
+
+def gift_exchanges(tests, *, current=True):
+    """The two sides of an approved gift exchange run different scripts."""
+    from native_code_inventory import ACTORS
+    case = tests.get("game-room-talk-state")
+    if not case or case.get("state") != "passed":
+        return {}
+    fields = case["observations"]
+    if not current and not any("_gift_first_" in k or "_gift_second_" in k for k in fields):
+        return {}
+    require(case["programs"] == ["room-talk-state-tests.exe"] and case["scripts"] == ["test_room_text.py"],
+            "Unexpected gift exchange runner")
+    totals = {"gift_returns": 10, "gift_actors": 5, "moved_slots": 5, "gift_views": 12,
+              "nonzero_receipts": 2, "view_events": 24}
+    require(all(type(fields.get(k)) is int and fields[k] == n for k, n in totals.items()),
+            "Missing gift announcements, swaps or viewer dismissals")
+    summary = {}
+    for actor in ACTORS:
+        summary[actor] = []
+        for seat in ("first", "second"):
+            prefix = f"{actor.lower()}_gift_{seat}_"
+            hits, extra = fields.get(prefix+"commands"), fields.get(prefix+"additional")
+            require(type(hits) is int and type(extra) is int and 0 <= extra <= hits and hits > 0,
+                    f"Missing {actor} gift trace in the {seat} seat")
+            summary[actor].append((hits, extra))
     return summary
 
 
@@ -2201,6 +2230,7 @@ def validate_record(run):
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
+    gift_exchanges(run["tests"], current=False)
     return_letters(run["tests"], current=False)
     phone_visits(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
@@ -2253,6 +2283,7 @@ def verification(root, features, plan, run=None, local=None):
         activity_tables(results)
         card_reports(results)
         opening_presents(results)
+        gift_exchanges(results)
         return_letters(results)
         phone_visits(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
