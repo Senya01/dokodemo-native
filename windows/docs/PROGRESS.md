@@ -3657,3 +3657,7 @@ The packer follows the moving, standing, sitting, two side poses and sleeping en
 ## The first fresh posture sample
 
 For a pose without an explicit case, the room now compares the saved pose immediately and reads GAME23 on the following tick. It used to take an extra update. The test covers eight inputs, four targets and two moods, then repeats the selection with a pending interrupt. It checks all seven command sites and rejects completion before the requested command starts. The two default inputs are controlled samples. They do not establish which actor motions produce those values.
+
+## Checking a posture record
+
+The timed room test emits 64 outcomes, eight interrupt masks and ten walk lengths. The verifier checks the first response separately from the actor reaching a destination. It rejects a missing pose, an altered command, a different interruption policy and a walk that reports a different number of moving updates. The entry and destination are fixed for this test.

@@ -2810,6 +2810,56 @@ class JournalTests(unittest.TestCase):
                                          key+"answers": 3})
         return rows, expected
 
+    def test_wait_for_the_end_of_a_walk(self):
+        from native_verification import posture_results
+        from record_native_run import posture_measurements
+        lines = []
+        for pos in range(8):
+            for target in (0, 1, 3, 7):
+                for mood in (0, 5):
+                    interrupt = int(pos not in (2, 6))
+                    if pos in (2, 6) or (pos == 0 and target in (3, 7)):
+                        value = -1
+                    elif pos == 7:
+                        value = 0 if target == 7 else 150 if mood else 146
+                    elif not target or target == (3 if pos >= 3 else 1):
+                        value = 0
+                    else:
+                        value = {1: 144, 3: 147 if target == 1 else 145, 4: 151, 5: 152}[pos]
+                    lines.append(f"Posture choice current={pos} target={target} mood={mood} "
+                                 f"result={value} interrupt={interrupt}")
+        for actor, duration in enumerate((28, 13, 18, 22, 28)):
+            for target in (3, 7):
+                n = 1 if target == 3 else 2
+                lines.append(f"Walk posture actor={actor} target={target} moving={duration} first=144 "
+                             f"last={143+n} count={n} ready={target}")
+        log = "\n".join(lines)
+        result = posture_measurements(log)
+        self.assertEqual(len(result), 82)
+        case = {"state": "passed", "observations": {}, "programs": ["post-profile-tests.exe"], "scripts": []}
+        tests = {"game-room-timed-actions": case}
+        self.assertEqual({}, posture_results(tests, current=False))
+        with self.assertRaises(ValueError):
+            posture_results(tests)
+        case["observations"] = result
+        self.assertEqual(posture_results(tests), result)
+        for tag, wrong in (("interrupt=0", "interrupt=1"), ("result=-1", "result=144"),
+                           ("moving=28", "moving=29"), ("count=2", "count=1"), ("ready=7", "ready=3")):
+            with self.assertRaises(ValueError):
+                posture_measurements(log.replace(tag, wrong, 1))
+        for changed in (lines[1:], lines[:-1], lines+[lines[0]], lines[::-1]):
+            with self.assertRaises(ValueError):
+                posture_measurements("\n".join(changed))
+        for key in ("pose_0_3_0", "pose_3_7_0", "pose_7_3_5", "pose_2_interrupt", "inu_walk_to_3"):
+            value = result.pop(key)
+            with self.assertRaises(ValueError):
+                posture_results(tests, current=False)
+            for wrong in (bool(value), float(value), value+1):
+                result[key] = wrong
+                with self.assertRaises(ValueError):
+                    posture_results(tests)
+            result[key] = value
+
     def test_receipt_identity_and_both_gift_answers(self):
         from native_code_inventory import ACTORS
         from native_verification import gift_replies

@@ -3862,8 +3862,43 @@ def partner_measurements(output):
     return result
 
 
+def posture_measurements(output):
+    """Report the choice made on the first unlocked sample and the separate walk trials."""
+    choices = [s for s in output.splitlines() if s.startswith("Posture choice ")]
+    walks = [s for s in output.splitlines() if s.startswith("Walk posture ")]
+    require(len(choices) == 64 and len(walks) == 10, "Incomplete room posture checks")
+    found = {}
+    lines = iter(choices)
+    for position in range(8):
+        mask = 0
+        for index, target in enumerate((0, 1, 3, 7)):
+            for mode, mood in enumerate((0, 5)):
+                match = re.fullmatch(
+                    rf"Posture choice current={position} target={target} mood={mood} "
+                    r"result=(-1|0|14[4-7]|15[0-2]) interrupt=([01])", next(lines))
+                require(match, "Missing posture selection or interrupt")
+                result, interrupted = map(int, match.groups())
+                # Zero waits for a new pose. One returns. All ASC numbers keep their value.
+                found[f"pose_{position}_{target}_{mood}"] = result if result > 0 else result+1
+                mask |= interrupted << (2*index+mode)
+        found[f"pose_{position}_interrupt"] = mask
+    lines = iter(walks)
+    for index, actor in enumerate(ACTORS):
+        for target in (3, 7):
+            last, count = (144, 1) if target == 3 else (145, 2)
+            match = re.fullmatch(
+                rf"Walk posture actor={index} target={target} moving=([1-9]\d*) "
+                rf"first=144 last={last} count={count} ready={target}", next(lines))
+            require(match, "Missing movement, start, or final posture")
+            found[f"{actor.lower()}_walk_to_{target}"] = int(match[1])
+    from native_verification import check_posture_fields
+    return check_posture_fields(found)
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
+    if name == "game-room-timed-actions":
+        return posture_measurements(output)
     if name == "game-motion-source":
         return {**motion_source_measurements(output), **command_measurements(output, False), **cue_sources(output)}
     if name == "game-actor-commands":

@@ -1142,6 +1142,36 @@ def attention_contacts(tests, *, current=True):
     return result
 
 
+def posture_results(tests, *, current=True):
+    """Match the two mood readings per target with the source GAME23 switch."""
+    test = tests.get("game-room-timed-actions")
+    if not test or test.get("state") != "passed":
+        return {}
+    values = test["observations"]
+    if not current and not values:
+        return {}
+    require(test["programs"] == ["post-profile-tests.exe"] and test["scripts"] == [],
+            "Unexpected room posture runner")
+    return check_posture_fields(values)
+
+
+def check_posture_fields(values):
+    from native_code_inventory import ACTORS
+    results = {}
+    for position, row in enumerate(((1, 1, 0, 0), (1, 1, 144, 144), (0, 0, 0, 0), (1, 147, 1, 145),
+                                    (1, 151, 1, 151), (1, 152, 1, 152), (0, 0, 0, 0), (146, 146, 146, 1))):
+        for target, choice in zip((0, 1, 3, 7), row, strict=True):
+            results[f"pose_{position}_{target}_0"] = choice
+            results[f"pose_{position}_{target}_5"] = 150 if choice == 146 else choice
+        results[f"pose_{position}_interrupt"] = 0 if position in (2, 6) else 255
+    for actor, moving in zip(ACTORS, (28, 13, 18, 22, 28), strict=True):
+        for target in (3, 7):
+            results[f"{actor.lower()}_walk_to_{target}"] = moving
+    require(all(type(values.get(k)) is int and values[k] == v for k, v in results.items()),
+            "Missing room posture outcome or walk length")
+    return {k: values[k] for k in results}
+
+
 def gift_replies(tests, *, current=True):
     """Check both answers and the identity branch for each receipt."""
     from native_code_inventory import ACTORS
@@ -2317,6 +2347,7 @@ def validate_record(run):
     opening_presents(run["tests"], current=False)
     gift_exchanges(run["tests"], current=False)
     gift_replies(run["tests"], current=False)
+    posture_results(run["tests"], current=False)
     attention_contacts(run["tests"], current=False)
     return_letters(run["tests"], current=False)
     phone_visits(run["tests"], current=False)
@@ -2372,6 +2403,7 @@ def verification(root, features, plan, run=None, local=None):
         opening_presents(results)
         gift_exchanges(results)
         gift_replies(results)
+        posture_results(results)
         attention_contacts(results)
         return_letters(results)
         phone_visits(results)
