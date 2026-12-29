@@ -226,7 +226,7 @@ void NicknameEditor::Begin(std::string_view initial,std::uint32_t buttons,bool p
     phase_=Phase::opening;
     frame_=0;
     row_=column_=1;
-    held_.fill(0);
+    directions_.Open(buttons);
     previous_=buttons;
 }
 
@@ -286,6 +286,7 @@ void NicknameEditor::Select() {
 }
 
 void NicknameEditor::Step(std::uint32_t buttons) {
+    const auto moves=directions_.Read(buttons);
     const auto pressed=buttons&~previous_;
     previous_=buttons;
     se_mask_=0;
@@ -298,14 +299,7 @@ void NicknameEditor::Step(std::uint32_t buttons) {
         return;
     }
     if (!editing()) return;
-    constexpr unsigned dirs[]{0x40,0x10,0x20,0x80};
-    std::array<bool,4> moves{};
-    for (unsigned i=0;i<4;++i) {
-        if (!(buttons&dirs[i])) {held_[i]=0; continue;}
-        const auto n=held_[i];
-        moves[i]=n==0 || (n>=10 && (n-10)%2==0); // 94F90(held,10,2)
-        held_[i]=n<12?n+1:11;
-    }
+    constexpr auto& dirs=SoftkeyDirections::masks;
     if (pressed_clip_) return; // 20F14 waits until active pressed controls finish.
     const auto old_x=column_, old_y=row_, old_kx=kana_x_, old_ky=kana_y_;
     if (pressed&0x2000) Select();

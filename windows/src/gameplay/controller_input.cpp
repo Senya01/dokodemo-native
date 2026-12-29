@@ -13,6 +13,26 @@ std::uint32_t GameButtons(std::uint32_t raw) {
 
 } // namespace
 
+void SoftkeyDirections::Open(std::uint32_t buttons) {
+    held_.fill(0);
+    Read(buttons);
+}
+
+std::array<bool,4> SoftkeyDirections::Read(std::uint32_t buttons) {
+    // All holds continue through animations. Only the first held direction
+    // calls 94F90(held,10,2), even on a frame without a repeat.
+    std::array<bool,4> move{};
+    bool occupied=false;
+    for (unsigned i=0;i<held_.size();++i) {
+        auto& age=held_[i];
+        if (!(buttons&masks[i])) { age=0; continue; }
+        move[i]=!occupied && (age==0 || (age>=10 && age%2==0));
+        age=age<12?age+1:11;
+        occupied=true;
+    }
+    return move;
+}
+
 std::uint32_t ControllerButtonLatch::Read(std::optional<std::uint32_t> buttons) {
     if (!buttons) {
         Reset();

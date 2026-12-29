@@ -21,6 +21,64 @@ void check(bool valid, const char* message) {
     if (!valid) throw std::runtime_error(message);
 }
 
+void check_editor_input(const Path& root) {
+    NicknameEditor keys;
+    std::string error;
+    check(keys.Load(root/"assets/game/title",error),"Could not load keyboard tables");
+    keys.OpenPhone("",0x40);
+    for(unsigned frame=1;frame<=9;++frame) {
+        keys.Step(0x40);
+        check(keys.editing()==(frame==9) && !keys.se_mask(),"Cursor moved during the opening clip");
+    }
+    keys.Step(0x40);
+    const bool repeat=keys.se_mask()==(1u<<6);
+    keys.Step(0);
+    keys.Step(0x2000);
+    const auto first=keys.text();
+    keys.OpenPhone("",0);
+    for(unsigned frame=0;frame<9;++frame) keys.Step(0);
+    keys.Step(0x40);
+    keys.Step(0x60);
+    const bool blocked=!keys.se_mask();
+    keys.Step(0);
+    keys.Step(0x2000);
+    std::cout<<"Opening hold "<<first<<" repeat "<<repeat<<" second key "<<keys.text()<<" blocked "<<blocked<<'\n';
+    check(repeat && first=="8" && blocked && keys.text()=="8","Input age or direction priority diverged in the phone editor");
+    for(unsigned start=1;start<=10;++start) {
+        keys.OpenPhone("",0);
+        for(unsigned n=1;n<start;++n) keys.Step(0);
+        for(unsigned n=0;n<16;++n) {
+            keys.Step(0x40);
+            // Row one advances to two, three and four. Repeating down
+            // against the last row cannot wrap it back to the top.
+            const bool fresh=start==10;
+            const bool moved=(fresh&&n==0) || n==10 || n==12 || (!fresh&&n==14);
+            check(keys.se_mask()==(moved?1u<<6:0),"Unexpected repeat in a keypad clip");
+        }
+        keys.Step(0);
+        keys.Step(0x40); // new press wraps to row 0
+        keys.Step(0);
+        keys.Step(0x2000);
+        check(keys.text()=="2","A fresh press did not wrap after a held edge");
+    }
+    for(bool player:{true,false}) {
+        if(player) keys.OpenPlayer(0);
+        else keys.Open(0,0);
+        const auto initial=keys.text();
+        for(unsigned n=0;n<9;++n) keys.Step(0);
+        keys.Step(0x2000);
+        for(unsigned n=0;n<3;++n) keys.Step(0);
+        check(keys.choosing_kana(),"Missing kana group");
+        keys.Step(0x40);
+        keys.Step(0x60);
+        keys.Step(0);
+        keys.Step(0x2000);
+        check(!keys.choosing_kana() && keys.text()==initial+"\x83\x69",
+              "Held down failed to shield a second direction in the kana picker");
+    }
+    std::cout<<"Profile keyboard opening 10 phone 2 kana 2\n";
+}
+
 void check_reveal(const Display& display, unsigned frame) {
     // Recorded original bounds, in LCD coordinates with exclusive right and bottom.
     struct Sample { unsigned frame, left, top, right, bottom; };
@@ -102,6 +160,7 @@ int wmain(int argc, wchar_t** argv) try {
           "Need the null audio backend and game directory");
     const Path root = std::filesystem::canonical(argv[1]);
     check(!std::filesystem::exists(root / "savedata"), "Use a fresh install for the title test");
+    if (argc==2) check_editor_input(root);
     if (voices) {
         CheckNullQueue();
         std::cout << "Null queue unavailable 3 refused 5 generations 5 paused 1 resumed 1\n";

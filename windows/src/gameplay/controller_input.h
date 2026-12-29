@@ -35,6 +35,16 @@ private:
     bool needs_release_=false;
 };
 
+// BOOT 212AC and 21AC4 use the same four button ages in this order.
+class SoftkeyDirections {
+public:
+    static constexpr std::array<std::uint32_t,4> masks{0x40,0x10,0x20,0x80};
+    void Open(std::uint32_t buttons);
+    std::array<bool,4> Read(std::uint32_t buttons);
+private:
+    std::array<unsigned,4> held_{};
+};
+
 struct ControllerFields {
     std::array<std::uint8_t, 4> axes; // input object +5..+8
     std::uint32_t buttons;            // input object +C

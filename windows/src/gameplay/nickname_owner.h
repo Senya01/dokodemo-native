@@ -1,4 +1,5 @@
 #pragma once
+#include "controller_input.h"
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -58,7 +59,7 @@ private:
     std::optional<std::string> result_;
     unsigned frame_ = 0, column_ = 1, row_ = 1;
     std::uint32_t previous_ = 0;
-    std::array<unsigned,4> held_{};
+    SoftkeyDirections directions_;
     std::array<Group,11> groups_;
     std::optional<unsigned> group_;
     unsigned kana_x_=0, kana_y_=0;

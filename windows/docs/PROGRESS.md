@@ -3371,3 +3371,7 @@ Colour the interactive activity map by starting state or by approach. Switch bet
 ## The conversation paths in the README
 
 The second row of five panels keeps the same square positions as the activity map. Across 21,283 paths there are 4,163 rows with a turn in place, 2,777 with a straight walk and 308 with a detour. The other 70 change from a turn to a walk after a setup command. Each row counts once even when the actor tested three backgrounds.
+
+## Holding directions in the name and telephone editors
+
+The profile keyboard now counts button samples while its controls open. In BOOT 212AC and 21AC4 the first held direction owns the frame even between repeats. Previously, holding Down and then adding Right on the numeric keypad could enter 9 instead of 8. The headless test checks ten press offsets, the lower edge and a new press, the phone keypad, the player name and a companion nickname. The room visitor test also enters a phone number and restores its saved contact.
