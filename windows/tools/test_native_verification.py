@@ -1276,6 +1276,64 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=src), self.assertRaises(ValueError):
                 measurements(name, log.replace(src, "0", 1))
 
+    def test_controller_transfer_requires_every_button_axis_and_reconnect(self):
+        from native_verification import controller_input
+        tag = "controller-input"
+        rows = ["Input poll calls 65542 masks 65536 disabled 1 initial 2 retained 4"]
+        host = (1, 2, 4, 8, 8192, 4096, 32768, 16384, 256, 512, 32, 16)
+        raw = (16, 64, 128, 32, 8192, 16384, 4096, 32768, 256, 512, 1, 8)
+        for i in range(12):
+            rows.append(f"Input button {i} host {host[i]} raw {raw[i]} delivered {1 << i} aliases 16")
+        rows.extend(("Input masks 65536 chords 4096 aliases 16",
+                     "Input axes 65536 bins 256 256 256 255 257 equal 256",
+                     "Input reconnect 0 held 4095 neutral 4096 rearmed 4096",
+                     "Input reconnect 1 held 4095 neutral 4096 rearmed 4096",
+                     "Windows XInput API sampled once per index, attached devices 0/4. No device input was injected.",
+                     "Controller poll passed: 65536 Windows and 65536 source button combinations, retention and reconnect."))
+        trace = "\n".join(rows)
+        counts = measurements(tag, trace)
+        self.assertEqual(len(counts), 69)
+        self.assertEqual(counts["delivered_11"], 2048)
+        self.assertEqual(counts["y_last"], 257)
+        for n in range(5):
+            self.assertEqual(measurements(tag, trace.replace("0/4.", f"{n}/4.")), counts)
+        for row in rows:
+            for bad in (trace.replace(row, ""), trace + "\n" + row):
+                with self.assertRaises(ValueError):
+                    measurements(tag, bad)
+        for original, wrong in ((" 257 ", " 256 "), ("held 4095", "held 4096"), (" 65542 ", " 65541 "),
+                                (" 16 ", " 016 "), ("0/4.", "5/4."), ("host 8192", "host 4096"),
+                                ("raw 1 ", "raw 8 "), ("aliases 16", "aliases 15"),
+                                (rows[1] + "\n" + rows[2], rows[2] + "\n" + rows[1])):
+            with self.assertRaises(ValueError):
+                measurements(tag, trace.replace(original, wrong, 1))
+
+        def report(fields, state="passed"):
+            return {tag: dict(state=state, observations=fields, programs=["controller-input-tests.exe"], scripts=[])}
+
+        self.assertEqual(controller_input(report(counts)), counts)
+        for key, wrong in (("programs", ["post-profile-tests.exe"]), ("scripts", ["test_room_text.py"])):
+            altered = report(counts)
+            altered[tag][key] = wrong
+            with self.assertRaises(ValueError):
+                controller_input(altered)
+        self.assertFalse(controller_input(report(counts, "failed")))
+        self.assertFalse(controller_input({}))
+        self.assertFalse(controller_input(report({}), current=False))
+        with self.assertRaises(ValueError):
+            controller_input(report({}))
+        for field in counts:
+            bad = counts.copy()
+            bad[field] += 1
+            with self.assertRaises(ValueError):
+                controller_input(report(bad))
+            del bad[field]
+            with self.assertRaises(ValueError):
+                controller_input(report(bad), current=False)
+        for bad in (dict(counts, disabled=True), dict(counts, attached=1)):
+            with self.assertRaises(ValueError):
+                controller_input(report(bad))
+
     def test_room_menu_dispatch_requires_each_available_command(self):
         tag = "game-room-menu-matrix"
         top = "Room menu contexts 16 selections 172 results 16"

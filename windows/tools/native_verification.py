@@ -1356,6 +1356,48 @@ def menu_counts():
     return counters
 
 
+# Game bit order. The middle column is the Windows button word, the
+# last column the raw word consumed by the controller poll at 52DE4.
+CONTROLLER_BUTTONS = (
+    ("D-pad up", 0x0001, 0x0010), ("D-pad down", 0x0002, 0x0040),
+    ("D-pad left", 0x0004, 0x0080), ("D-pad right", 0x0008, 0x0020),
+    ("B / Circle", 0x2000, 0x2000), ("A / Cross", 0x1000, 0x4000),
+    ("Y / Triangle", 0x8000, 0x1000), ("X / Square", 0x4000, 0x8000),
+    ("Left shoulder", 0x0100, 0x0100), ("Right shoulder", 0x0200, 0x0200),
+    ("Back / Select", 0x0020, 0x0001), ("Start", 0x0010, 0x0008),
+)
+
+
+def controller_counts():
+    """Expected software coverage, independent of any attached hardware."""
+    masks = 1 << 16
+    chords = 1 << len(CONTROLLER_BUTTONS)
+    aliases = masks // chords
+    expected = dict(poll_calls=masks + 6, source_masks=masks, disabled=1, initial=2, retained=4,
+                    windows_masks=masks, chords=chords, aliases=aliases, axis_pairs=masks,
+                    bins=256, x_first=256, x_last=256, y_first=255, y_last=257, equal_axes=256)
+    for bit, (_, host, raw) in enumerate(CONTROLLER_BUTTONS):
+        expected.update({f"host_{bit}": host, f"raw_{bit}": raw, f"delivered_{bit}": 1 << bit,
+                         f"aliases_{bit}": aliases})
+    for mode in ("reset", "missing"):
+        expected.update({f"{mode}_held": chords - 1, f"{mode}_neutral": chords, f"{mode}_rearmed": chords})
+    return expected
+
+
+def controller_input(tests, *, current=True):
+    test = tests.get("controller-input")
+    if not test or test["state"] != "passed":
+        return {}
+    counts = test.get("observations", {})
+    if not current and not counts:
+        return {}  # Earlier journals recorded no controller measurements.
+    require(test.get("programs") == ["controller-input-tests.exe"] and test.get("scripts") == [],
+            "Unexpected controller test runner")
+    require(counts == controller_counts() and all(type(n) is int for n in counts.values()),
+            "Controller evidence is missing or differs from the checked input mapping")
+    return counts
+
+
 def menu_dispatch(tests, *, current=True):
     """Admit only selections with both a result and a verified input recipient."""
     test = tests.get("game-room-menu-matrix")
@@ -1935,6 +1977,7 @@ def validate_record(run):
     calendar_inputs(run["tests"], current=False)
     calendar_selections(run["tests"], current=False)
     new_year_contacts(run["tests"])
+    controller_input(run["tests"], current=False)
     menu_dispatch(run["tests"], current=False)
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
@@ -1983,6 +2026,7 @@ def verification(root, features, plan, run=None, local=None):
         calendar_inputs(results)
         calendar_selections(results)
         new_year_contacts(results)
+        controller_input(results)
         menu_dispatch(results)
         activity_tables(results)
         card_reports(results)

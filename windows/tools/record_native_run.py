@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
-    NEW_YEAR_CONTACTS, new_year_counters, menu_counts, menu_repeat_count, menu_slots,
+    NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
     TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, CALENDAR_SELECTORS, calendar_words, selector_counters, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
@@ -1708,6 +1708,40 @@ def solar_measurements(output):
     require(observed == expected, "Incomplete or inconsistent destination lighting checks")
     return {"month_changes": 12, "clock_minutes": 10080, "scenes": 19, "resources": len(resources),
             "periods": 6, "solar_rows": 7, "frames": 1596, "frames_without_light_track": fixed}
+
+
+def read_controller_input(output):
+    """Keep only the fixed software measurements. Never export attached device counts."""
+    rows = [line for line in output.splitlines()
+            if line.startswith(("Input ", "Controller poll ", "Windows XInput API "))]
+    counts = {}
+
+    def read(pattern, *fields):
+        match = rows and re.fullmatch(pattern, rows[0], re.ASCII)
+        require(match, f"Missing or unexpected controller row for {fields[0]}")
+        values = match.groups()
+        require(all(v == str(int(v)) for v in values), "Noncanonical controller counter")
+        counts.update(zip(fields, map(int, values), strict=True))
+        rows.pop(0)
+
+    read(r"Input poll calls (\d+) masks (\d+) disabled (\d+) initial (\d+) retained (\d+)",
+         "poll_calls", "source_masks", "disabled", "initial", "retained")
+    for bit in range(12):
+        read(rf"Input button {bit} host (\d+) raw (\d+) delivered (\d+) aliases (\d+)",
+             f"host_{bit}", f"raw_{bit}", f"delivered_{bit}", f"aliases_{bit}")
+    read(r"Input masks (\d+) chords (\d+) aliases (\d+)", "windows_masks", "chords", "aliases")
+    read(r"Input axes (\d+) bins (\d+) (\d+) (\d+) (\d+) (\d+) equal (\d+)",
+         "axis_pairs", "bins", "x_first", "x_last", "y_first", "y_last", "equal_axes")
+    for i, mode in enumerate(("reset", "missing")):
+        read(rf"Input reconnect {i} held (\d+) neutral (\d+) rearmed (\d+)",
+             f"{mode}_held", f"{mode}_neutral", f"{mode}_rearmed")
+    require(len(rows) == 2 and
+            re.fullmatch(r"Windows XInput API sampled once per index, attached devices [0-4]/4\. "
+                         r"No device input was injected\.", rows[0]) and
+            rows[1] == "Controller poll passed: 65536 Windows and 65536 source button combinations, "
+                       "retention and reconnect." and counts == controller_counts(),
+            "Controller transfer, axis bins or reconnection checks are incomplete")
+    return counts
 
 
 def read_menu_dispatch(output):
@@ -4005,6 +4039,8 @@ def measurements(name, output):
         return {"items": 170, "placements": 201, "clips": 32, "restored": 201, "stored": 201,
                 "calendar_overrides": 19, "visible": 201,
                 "shared_spots": 6, "moved_gifts": 12, "moved_redraws": 12}
+    if name == "controller-input":
+        return read_controller_input(output)
     if name == "game-room-menu-matrix":
         return read_menu_dispatch(output)
     if match := re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-new-year-contact", name):

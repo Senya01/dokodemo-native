@@ -3427,3 +3427,7 @@ The archive picker receives the room arrow samples before fading in. Both proces
 ## Windows controller samples and release after a disconnect
 
 The controller test carries all 65,536 Windows button masks through the native poll and checks 16 mappings to each of the 4,096 distinct chords. It exercises every signed value on each left stick axis with independently ordered pairs. Device sample loss and an explicit reset are separate cases. For both, a held chord stays suppressed until a real all-up sample. These checks cover software behavior. Testing a physical device remains open.
+
+## What reaches the game after a controller poll
+
+The controller report checks 69 measurements from controller-input-tests.exe against the expected Windows, raw and game button words. Each of the 4,096 game button combinations has 16 Windows inputs. The analog check visits every value on both signed axes with 65,536 pairs. The report distinguishes an explicit reset from a missing sample and verifies neutral input before recovery. Attached device counts stay local. The hardware check remains open.
