@@ -1280,6 +1280,50 @@ def selector_counters(actor, rows):
     return result
 
 
+# Test calendar: January 1 with a January 1 birthday. Each row gives the
+# introduction frame and both actual contacts in order. The fields are the
+# zero-based calendar position, callback, revealed message, distinct sites,
+# replies, next activity and first frame of that activity.
+NEW_YEAR_CONTACTS = (
+    (1572, (0, 0x7D9CF, 0x7DA19, 10, 1, 345, 2895), (1, 0x7DB60, 0x7DB81, 7, 1, 408, 3893)),
+    (2178, (0, 0x5C2F6, 0x5C317, 6, 1, 373, 2982), (1, 0x5C3CE, 0x5C3DA, 9, 1, 345, 4831)),
+    (1223, (37, 0x533D5, 0x5343C, 17, 3, 421, 2631), (0, 0x52BD2, 0x52BF3, 46, 2, 345, 6442)),
+    (1437, (0, 0x5733B, 0x57367, 8, 0, 420, 2471), (1, 0x57477, 0x5747F, 14, 0, 408, 3459)),
+    (1384, (39, 0x585E5, 0x585ED, 5, 0, 420, 2874), (0, 0x58561, 0x58582, 5, 0, 342, 3421)),
+)
+
+
+def new_year_counters(actor):
+    intro, *contacts = NEW_YEAR_CONTACTS[actor]
+    out = {"introduction": intro}
+    for i, row in enumerate(contacts, 1):
+        for tag, value in zip(("position", "topic", "message", "sites", "replies", "activity", "frame"), row):
+            out[f"{tag}_{i}"] = value
+    return out
+
+
+def new_year_contacts(tests):
+    """Relate a room conversation to its script entry, independently of the direct callback tests."""
+    from native_code_inventory import ACTORS
+
+    result = {}
+    for actor, name in enumerate(ACTORS):
+        record = tests.get(f"game-{name.lower()}-new-year-contact")
+        if not record or record["state"] != "passed":
+            continue
+        observed = record.get("observations", {})
+        require(observed == new_year_counters(actor) and all(type(n) is int for n in observed.values()),
+                f"Unexpected January contacts with {name}")
+        rows = {}
+        for i in (1, 2):
+            position = observed[f"position_{i}"]
+            rows[position] = dict(order=i, entry=observed[f"topic_{i}"], line=observed[f"message_{i}"],
+                                  sites=observed[f"sites_{i}"], replies=observed[f"replies_{i}"],
+                                  activity=observed[f"activity_{i}"], frame=observed[f"frame_{i}"])
+        result[name] = rows
+    return result
+
+
 def calendar_selections(tests, *, current=True):
     """Rebuild the callback order recorded for each of the two birthday overrides."""
     from native_code_inventory import ACTORS
@@ -1699,6 +1743,7 @@ def validate_record(run):
     calendar_decisions(run["tests"], current=False, initial=True)
     calendar_inputs(run["tests"], current=False)
     calendar_selections(run["tests"], current=False)
+    new_year_contacts(run["tests"])
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     return_letters(run["tests"], current=False)
@@ -1744,6 +1789,7 @@ def verification(root, features, plan, run=None, local=None):
         calendar_decisions(results, initial=True)
         calendar_inputs(results)
         calendar_selections(results)
+        new_year_contacts(results)
         card_reports(results)
         opening_presents(results)
         return_letters(results)

@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
+    NEW_YEAR_CONTACTS, new_year_counters,
     TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, CALENDAR_SELECTORS, calendar_words, selector_counters, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -1609,6 +1610,17 @@ def solar_measurements(output):
     require(observed == expected, "Incomplete or inconsistent destination lighting checks")
     return {"month_changes": 12, "clock_minutes": 10080, "scenes": 19, "resources": len(resources),
             "periods": 6, "solar_rows": 7, "frames": 1596, "frames_without_light_track": fixed}
+
+
+def read_new_year_contacts(actor, output):
+    intro, *contacts = NEW_YEAR_CONTACTS[actor]
+    expected = [f"January intro {actor} invited 1 closed 1 frame {intro}"]
+    for i, (_, topic, line, sites, replies, activity, frame) in enumerate(contacts, 1):
+        expected.append(f"January contact {actor} serial {i} topic {topic} line {line} shown {sites} "
+                        f"replies {replies} next {activity} frame {frame}")
+    require([s for s in output.splitlines() if s.startswith("January ")] == expected,
+            "Missing birthday, holiday or return to an activity")
+    return new_year_counters(actor)
 
 
 def calendar_descriptors(output):
@@ -3874,6 +3886,9 @@ def measurements(name, output):
                          "Room menu dispatch 8 4 4 16 16 16 16 12 8 8 8 8 0 16 8 16 8"],
                 "Incomplete menu selection or dispatch matrix")
         return {"contexts": 16, "selections": 172, "full": 104, "restricted": 68, "results": 16}
+    if match := re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-new-year-contact", name):
+        actor = ("toro", "robo", "usagi", "inu", "kaeru").index(match[1])
+        return read_new_year_contacts(actor, output)
     if name == "game-calendar-diary":
         return calendar_descriptors(output)
     if name.endswith("-diary-evening"):

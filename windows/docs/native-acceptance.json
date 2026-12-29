@@ -320,7 +320,7 @@
             "room-activity",
             "room-time"
           ],
-          "expect": "All five companions start activities, respond to timed invitations and resume. Finish 30 conversations across 30 in-game minutes, cancel a lesson, check the saved counters and restart. Check both walks around Kaeru's obstacle in scene 3. Play 180 contacts at one-minute intervals on the test clock, transfer just the six files and resume in another process. Check all 100 procedure history cells and play one more contact. Follow each companion through sleep and a morning lesson. Leave a sleeper alone, then start a conversation or lesson. Cross midnight between the approach and the first line. Finish the contact, handle any scheduled scene, speak again and check the new date after a save and reload.",
+          "expect": "All five companions start activities, respond to timed invitations and resume. Finish 30 conversations across 30 in-game minutes, cancel a lesson, check the saved counters and restart. Check both walks around Kaeru's obstacle in scene 3. Play 180 contacts at one-minute intervals on the test clock, transfer just the six files and resume in another process. Check all 100 procedure history cells and play one more contact. Follow each companion through sleep and a morning lesson. Leave a sleeper alone, then start a conversation or lesson. On January 1, use a birthday profile and finish both date-specific conversations with each companion. Cross midnight between the approach and the first line. Finish the contact, handle any scheduled scene, speak again and check the new date after a save and reload.",
           "tests": [
             "game-room-timed-actions",
             "game-post-profile",
@@ -334,6 +334,11 @@
             "game-usagi-room-continuity",
             "game-inu-room-continuity",
             "game-kaeru-room-continuity",
+            "game-toro-new-year-contact",
+            "game-robo-new-year-contact",
+            "game-usagi-new-year-contact",
+            "game-inu-new-year-contact",
+            "game-kaeru-new-year-contact",
             "game-toro-midnight-contact",
             "game-robo-midnight-contact",
             "game-usagi-midnight-contact",

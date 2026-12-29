@@ -325,6 +325,101 @@ void Counter(const std::filesystem::path& media,const AcceptedProfile& profile,
     Require(event.messages().DescriptorUsed(3) && Same(clean.SaveTable(),event.messages().SaveTable()),
             "Day change lost history or retained the previous staging row");
 }
+// Start from a freshly accepted profile. Do not select a topic or change the
+// clock between contacts. The birthday and New Year share the same date.
+int NewYearContacts(const std::filesystem::path& game,unsigned actor) {
+    Require(actor<5,"Unknown companion for the calendar");
+    const RetailSaveProfile::Calendar calendar{0,0,30,14,1,1,2026};
+    ProfileText nickname,player,phone;
+    Require(nickname.Assign("POKO") && player.Assign("AKI") && phone.Assign("123"),
+            "Cannot initialize the birthday profile");
+    const auto profile=AdoptProfile(actor,nickname,player,2,1980,1,1,1,phone,calendar);
+    constexpr unsigned confirm=0x2000,back=0x4000;
+    constexpr unsigned birthday[]{0x7d9cf,0x5c2f6,0x52bd2,0x5733b,0x58561};
+    constexpr unsigned holiday[]{0x7db60,0x5c3ce,0x533d5,0x57477,0x585e5};
+    constexpr unsigned birthday_line[]{0x7da19,0x5c317,0x52bf3,0x57367,0x58582};
+    constexpr unsigned holiday_line[]{0x7db81,0x5c3da,0x5343c,0x5747f,0x585ed};
+    const auto font=RoomFont(game);
+    std::vector<std::uint8_t> vram(2*1024*1024);
+    PostProfile room;
+    std::string error;
+    if(!room.Load(game,profile,calendar,error)) throw std::runtime_error(error);
+    RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(3,1,"New Year and birthday in the room");
+    unsigned frame=0,previous=0;
+    const auto step=[&](unsigned held=0) {
+        if(!room.Draw(vram,(frame++%2)*surface,held,&font,&rng,&calendar))
+            throw std::runtime_error("January actor "+std::to_string(actor)+" at "+
+                std::to_string(frame)+" "+room.last_error());
+        previous=held;
+    };
+    bool accepted=false,closed=false;
+    for(unsigned ticks=0;ticks<6500 && !room.introduction_finished();++ticks) {
+        const auto before=room.conversation_snapshot();
+        unsigned held=0;
+        if(!previous && !accepted && before.invitation_ready) { held=confirm; accepted=true; }
+        else if(!previous && before.option_count) held=confirm;
+        else if(!previous && !closed && room.inventory_snapshot().list_ready) { held=back; closed=true; }
+        step(held);
+    }
+    std::cout<<"January intro "<<actor<<" invited "<<accepted<<" closed "<<closed<<" frame "<<frame<<std::endl;
+    Require(accepted && closed && room.introduction_finished(),"No introduction before two calendar contacts");
+    unsigned seen=0;
+    for(unsigned i=0;i<2;++i) {
+        for(unsigned tick=0;tick<3300 && !room.activity_snapshot().pause_ticks;++tick) step();
+        const auto prior=room.activity_snapshot();
+        Require(prior.started_command && prior.pause_ticks,"No autonomous turn before the calendar");
+        const auto serial=room.conversation_snapshot().serial+1;
+        step();
+        step(confirm);
+        unsigned selected=0,offers=0,anchor=0;
+        bool answered=false;
+        std::set<unsigned> sites;
+        for(unsigned ticks=0;ticks<10000;++ticks) {
+            const auto view=room.conversation_snapshot();
+            // The input edge is consumed on a subsequent update. The previous
+            // conversation remains visible in snapshots until then.
+            if(view.serial<serial) { step(); continue; }
+            Require(view.serial==serial,"January contact crossed a second invitation");
+            if(view.boundary_pc) throw std::runtime_error("January boundary "+std::to_string(view.boundary_pc));
+            if(view.topic_pc) {
+                if(!selected) selected=view.topic_pc;
+                Require(selected==view.topic_pc,"A different topic replaced the calendar selection");
+                const auto line=selected==birthday[actor]?birthday_line[actor]:holiday_line[actor];
+                if(view.message_revealed && !view.displayed_lines.empty() && view.message_pc) {
+                    sites.insert(view.message_pc);
+                    if(!anchor && view.message_pc==line) {
+                        Require(Visible(vram,((frame-1)%2)*surface).visible>0,"Blank calendar frame");
+                        anchor=line;
+                    }
+                }
+            }
+            if(view.completed) break;
+            if(!view.option_count) answered=false;
+            const bool press=!previous && view.option_count && !answered;
+            if(press) {answered=true; ++offers;}
+            step(press?confirm:0);
+        }
+        const auto done=room.conversation_snapshot();
+        Require(done.completed && done.serial==serial && anchor && (!offers || done.chosen_option==1),
+                "Missing calendar line, first reply or own return");
+        const unsigned bit=selected==birthday[actor]?1:selected==holiday[actor]?2:0;
+        Require(bit && !(seen&bit),"Calendar selected a repeated or unrelated topic");
+        seen|=bit;
+        for(unsigned tick=0;tick<2300;++tick) {
+            const auto next=room.activity_snapshot();
+            if(next.serial>prior.serial && next.started_command) break;
+            step();
+        }
+        const auto next=room.activity_snapshot();
+        Require(next.serial>prior.serial && next.started_command,"No return from the calendar to an activity");
+        std::cout<<"January contact "<<actor<<" serial "<<serial<<" topic "<<selected<<" line "<<anchor<<" shown "<<sites.size()
+                 <<" replies "<<offers<<" next "<<*next.started_command<<" frame "<<frame<<std::endl;
+    }
+    Require(seen==3,"Missing the birthday or the holiday");
+    return 0;
+}
+
 } // namespace calendar_diary_checks
 
 void CalendarDiaryTests(const std::filesystem::path& game) {

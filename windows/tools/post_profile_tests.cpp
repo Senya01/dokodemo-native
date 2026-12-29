@@ -2210,6 +2210,8 @@ int main(int argc, char **argv) try {
         return diary_pages::Test(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--room-menu-matrix")
         return RoomMenuMatrixTests(argv[1]);
+    if(argc==4 && std::string_view(argv[2])=="--new-year-contact")
+        return calendar_diary_checks::NewYearContacts(argv[1],unsigned(std::stoul(argv[3])));
     if(argc==3 && std::string_view(argv[2])=="--calendar-diary")
         { CalendarDiaryTests(argv[1]); return 0; }
     if(argc==3 && std::string_view(argv[2])=="--card-diary")

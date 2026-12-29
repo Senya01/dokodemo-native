@@ -3303,3 +3303,7 @@ On narrow screens the test inspector now opens again when the same link is activ
 ## One square per calendar row in the README
 
 Each square in Calendar history represents one source row. Green marks single selections removed from later draws. Blue marks repeatable groups. The calendar detail view expands each group into its child choices. These rows explain the selection rules within the script tests and do not increase the number of implementation milestones.
+
+## Two conversations on January 1
+
+Five headless room tests start on January 1 with a birthday on the same day. Each companion completes the introduction and receives two ordinary talk inputs with an autonomous activity between them. The controller chooses the topics. The checks require a revealed line from each topic, a nonblank frame, the first answer when prompted, completion and the next activity. Toro, Robo and Inu started with the birthday. Usagi and Kaeru started with New Year. These first-day sessions use the game renderer in memory with a fixed test date and no system clock changes.

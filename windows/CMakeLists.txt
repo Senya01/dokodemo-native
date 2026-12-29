@@ -566,6 +566,9 @@ if(BUILD_TESTING)
                 "$<TARGET_FILE:post-profile-tests>"
                 "${DOKODEMO_GAME_TEST_MEDIA_DIR}" "${actor_id}" --lessons ${contact_options})
             set_tests_properties(game-${actor}-guest-lessons PROPERTIES LABELS "extended" TIMEOUT 900)
+            add_test(NAME game-${actor}-new-year-contact COMMAND post-profile-tests
+                "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --new-year-contact "${actor_id}")
+            set_tests_properties(game-${actor}-new-year-contact PROPERTIES LABELS "extended" TIMEOUT 900 COST 4)
             add_test(NAME game-${actor}-midnight-contact COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_continuity.py"
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"

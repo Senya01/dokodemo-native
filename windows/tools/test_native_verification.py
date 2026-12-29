@@ -1238,6 +1238,28 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measurements(tag, bad)
 
+    def test_january_contacts_need_both_distinct_topics_in_one_room(self):
+        from native_verification import new_year_contacts
+        name = "game-toro-new-year-contact"
+        lines = ["January intro 0 invited 1 closed 1 frame 1572",
+                 "January contact 0 serial 1 topic 514511 line 514585 shown 10 replies 1 next 345 frame 2895",
+                 "January contact 0 serial 2 topic 514912 line 514945 shown 7 replies 1 next 408 frame 3893"]
+        data = measurements(name, "\n".join(lines))
+        actual = new_year_contacts({name: dict(state="passed", observations=data)})
+        self.assertEqual((actual["Toro"][0]["order"], actual["Toro"][1]["activity"]), (1, 408))
+        for bad in (lines[1:], lines[:-1], lines + lines[1:], lines[::-1],
+                    [lines[0], lines[1], lines[1].replace("serial 1", "serial 2")]):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(bad))
+        for field in ("514912", "514585", "345", "2895", "replies 1"):
+            with self.assertRaises(ValueError):
+                measurements(name, "\n".join(lines).replace(field, "0"))
+        for key in data:
+            for n in (False, data[key] + 1):
+                bad = dict(data, **{key: n})
+                with self.assertRaises(ValueError):
+                    new_year_contacts({name: dict(state="passed", observations=bad)})
+
     def test_calendar_descriptor_coverage_needs_each_actor_and_all_lookups(self):
         lines = [f"Calendar diary actor {actor}, descriptors {count}, priority, timer and leap day verified"
                  for actor, count in enumerate([124, 125, 125, 127, 124])]
