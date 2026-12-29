@@ -3945,3 +3945,7 @@ The 2,360 controlled contacts include 705 first choices, 1,645 second choices, s
 ## Conversation outcomes by resident
 
 In Topic selection, 1, 2 and 3 indicate the choice that returned. B indicates a backup question after the third topic declined. The gray Inu cell stays open even though the word controls can drive that handler. S, L and P are separate controls with a starting word, a lesson and the player. Select any cell for the number of contacts and distinct commands or the exact row and reply address. The test and source links change with the selected group.
+
+## The same seven squares per companion in the README
+
+The Conversation endings row follows the procedure grid for retried contacts. Read the resident panels from left to right. The first four cells count tested outcomes in the selector. The last three use a separate history test. Each color and position is linked to the same observation as the interactive map. A missing or stale report cannot color these rows.
