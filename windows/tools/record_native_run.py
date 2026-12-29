@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, guest_phrases, guest_phrase_summary,
+    NAME_PROMPTS, profile_name_counts, profile_farewell,
     PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
     FIRST_MOVES, first_move_ticks, pack_moves,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
@@ -3589,6 +3590,21 @@ def motion_clip_measurements(output):
             "rendered": keys, "retired": keys}
 
 
+def profile_name_log(actor, output):
+    resident = ACTORS[actor]
+    expected = []
+    for rank, topic, callback, lines in NAME_PROMPTS.get(resident, ()):
+        for row in (0, 600):
+            known = topic == 0x5090B and row == 600
+            second = topic == 0x3119C and row == 0
+            expected.append(f"Name callback actor {actor} rank {rank} topic {topic} target {callback} row {row} "
+                            f"lines {0 if row else lines} editors {1 if known else 2} answers {2 if known or second else 1} "
+                            f"free {164 if topic == 0x6E801 else 163} farewell {profile_farewell(resident, rank, row)} return 1")
+    found = [s for s in output.splitlines() if s.startswith("Name callback")]
+    require(found == expected, f"Missing or misplaced name prompt for {resident}")
+    return profile_name_counts(resident)
+
+
 def town_lesson(actor, output):
     """Read the actual town lesson and, for Kaeru, both later uses and a control."""
     rows = [s for s in output.splitlines() if s.startswith(("Residence actor ", "Kaeru creature residence "))]
@@ -4650,6 +4666,7 @@ def measurements(name, output):
         details.update(trait_histories(actor, output))
         details.update(sender_history(actor, output))
         details.update(town_lesson(actor, output))
+        details.update(profile_name_log(actor, output))
         if actor == 4:
             details.update(childhood_named=6, childhood_fallback=9, childhood_restored=3, childhood_removed=3)
         forms = []

@@ -1934,6 +1934,60 @@ def repeated_destination(tests, *, current=True):
     return True
 
 
+# Rank, topic, procedure stored in lesson field 11, and number of
+# speech commands in the nickname branch. Robo's last three ranks
+# belong to the first-day catalog, not the fallback list.
+NAME_PROMPTS = {
+    "Toro": ((818, 0x2E929, 0x9CB4, 3), (436, 0x5090B, 0x9CB4, 3), (99, 0x6E801, 0x9CB4, 3)),
+    "Robo": ((481, 0x185B0, 0xA5C8, 3), (511, 0x1433E, 0xA807, 3),
+             (508, 0x14A00, 0xA8A1, 2), (507, 0x14C51, 0xA910, 2),
+             (506, 0x14D8A, 0xA998, 3), (499, 0x15CF1, 0xAA35, 4),
+             (302, 0x3119C, 0xAAEC, 3), (78, 0x62494, 0xA64C, 3),
+             (79, 0x6260D, 0xA6D9, 2), (80, 0x62741, 0xA773, 2)),
+}
+
+
+def profile_farewell(actor, rank, row):
+    if actor == "Toro":
+        return 0x7D5FA
+    if row == 0:
+        return {508: 0x5BEC3, 506: 0x5BEC3, 499: 0x5BEA5}.get(rank, 0x5BEEC)
+    return 0x5BEEC
+
+
+def profile_name_counts(actor):
+    counters = {}
+    for rank, topic, callback, lines in NAME_PROMPTS.get(actor, ()):
+        prefix = f"profile_name_{rank}_"
+        counters.update({prefix + "topic": topic, prefix + "callback": callback, prefix + "lines": lines,
+                         prefix + "nickname": profile_farewell(actor, rank, 0),
+                         prefix + "player": profile_farewell(actor, rank, 600),
+                         prefix + "editors": 3 if topic == 0x5090B else 4,
+                         prefix + "answers": 3 if topic in (0x5090B, 0x3119C) else 2})
+    return counters
+
+
+def profile_name_results(tests, *, current=True):
+    """Match both inputs to the resident's own word prompts."""
+    from native_code_inventory import ACTORS
+    sources = {f"game-{actor.lower()}-lesson-categories": actor for actor in ACTORS}
+    fields = {name: {k: v for k, v in test.get("observations", {}).items() if k.startswith("profile_name_")}
+              for name, test in tests.items()}
+    if not current and not any(fields.values()):
+        return {}
+    rows = {}
+    for name, found in fields.items():
+        actor = sources.get(name)
+        if actor is None or tests[name].get("state") != "passed":
+            require(not found, f"Unexpected name prompt result in {name}")
+            continue
+        require(found == profile_name_counts(actor) and all(type(n) is int for n in found.values()),
+                f"Invalid profile name responses for {actor}")
+        if found:
+            rows[actor] = found
+    return rows
+
+
 def town_lessons(tests, *, current=True):
     """Check all the town replies and Kaeru's subsequent creature question."""
     from native_code_inventory import ACTORS
@@ -2084,6 +2138,7 @@ def validate_record(run):
     kaeru_childhood(run["tests"], current=False)
     sender_lessons(run["tests"], current=False)
     town_lessons(run["tests"], current=False)
+    profile_name_results(run["tests"], current=False)
     repeated_destination(run["tests"], current=False)
     gift_capacity(run["tests"], current=False)
     guest_responses(run["tests"], current=False)
@@ -2134,6 +2189,7 @@ def verification(root, features, plan, run=None, local=None):
         kaeru_childhood(results)
         sender_lessons(results)
         town_lessons(results)
+        profile_name_results(results)
         repeated_destination(results)
         gift_capacity(results)
         guest_responses(results)

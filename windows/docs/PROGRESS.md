@@ -3549,3 +3549,7 @@ First-day catalog entry 79 selects 6260D. Its word editor sends rows 0 and 600 t
 ## A question about size in A773
 
 First-day catalog entry 80 selects 62741. Its word editor sends rows 0 and 600 through the indirect call to A773. Check the first reaction line for the nickname and confirm that the player name skips both lines. The test checks the return to the story, the farewell and the next free dictionary row.
+
+## Name responses in the run record
+
+Two inputs for each of 13 word prompts must reach the right callback, editor count, question count and farewell. The reader also checks the free vocabulary slot. Archive readers can still display older runs without these fields.

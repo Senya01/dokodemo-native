@@ -4953,6 +4953,47 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                     with self.assertRaises(ValueError):
                         check_contact_lessons(name, bad, True, True)
 
+    def test_existing_name_prompts(self):
+        from native_verification import profile_name_results
+        from record_native_run import profile_name_log
+
+        lines = []
+        for rank, topic in [(818, 190761), (436, 329995), (99, 452609)]:
+            for row in (0, 600):
+                known = topic == 329995 and row == 600
+                lines.append(f"Name callback actor 0 rank {rank} topic {topic} target 40116 row {row} "
+                             f"lines {0 if row else 3} editors {1 if known else 2} answers {2 if known else 1} "
+                             f"free {164 if rank == 99 else 163} farewell 513530 return 1")
+        log = "\n".join(lines)
+        fields = profile_name_log(0, log)
+        self.assertEqual(len(fields), 21)
+        self.assertEqual(fields["profile_name_436_editors"], 3)
+        self.assertEqual(fields["profile_name_99_answers"], 2)
+        self.assertEqual(fields["profile_name_818_nickname"], 0x7D5FA)
+        self.assertEqual(profile_name_log(2, ""), {})
+        with self.assertRaises(ValueError):
+            profile_name_log(1, log)
+        for bad in [log.replace(" 818 ", " 436 "), log.replace("row 600", "row 0"), log.replace("164", "163"),
+                    log.replace("513530", "376515"), "\n".join(lines[::-1]), log + "\n" + lines[-1], ""]:
+            with self.assertRaises(ValueError):
+                profile_name_log(0, bad)
+        name = "game-toro-lesson-categories"
+        node = {"state": "passed", "observations": fields}
+        self.assertEqual(profile_name_results({name: node}), {"Toro": fields})
+        with self.assertRaises(ValueError):
+            profile_name_results({"game-inu-lesson-categories": node})
+        with self.assertRaises(ValueError):
+            profile_name_results({name: {**node, "state": "failed"}})
+        for key, value in fields.items():
+            for wrong in (value + 1, float(value)):
+                node["observations"] = {**fields, key: wrong}
+                with self.assertRaises(ValueError):
+                    profile_name_results({name: node}, current=False)
+        node["observations"] = {}
+        self.assertEqual(profile_name_results({name: node}, current=False), {})
+        with self.assertRaises(ValueError):
+            profile_name_results({name: node})
+
     @staticmethod
     def town_reports(actor):
         lines = ["Kaeru creature residence 2 unregistered 1 mentions 2"] if actor == 4 else []
