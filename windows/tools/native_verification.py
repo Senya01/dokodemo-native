@@ -2543,6 +2543,34 @@ CONTACT_ENDINGS = {
 }
 
 
+# Coordinates in the original roster before the dispatcher removes a subject.
+STOCK_LOOKUPS = ((0, 914, 30), (0, 938, 17), (1, 186, 3))
+INU_HISTORY_RANKS = (253, 249, 374, 371, 368, 367, 366, 354)
+
+
+def lookup_controls(tests, *, current=True):
+    """These visits are deliberately separate from the ordinary VM masks."""
+    expected = {f"lookup_repeat_{actor}_{rank}_{reset}": reset
+                for actor, rank, _ in STOCK_LOOKUPS for reset in range(2)}
+    expected.update({f"lookup_third_{partner}_{rank}_{mode}": int(mode == 1)
+                     for partner in (14, 34) for rank in INU_HISTORY_RANKS for mode in range(3)})
+    driver = "game-topic-conditions"
+    found = {}
+    for test, data in tests.items():
+        fields = {k: v for k, v in data.get("observations", {}).items()
+                  if k.startswith(("lookup_repeat_", "lookup_third_"))}
+        if fields:
+            require(test == driver and data.get("state") == "passed" and
+                    data.get("programs") == ["room-talk-state-tests.exe"] and
+                    data.get("scripts") == ["test_room_text.py"], "Invalid lookup control owner")
+            require(fields == expected and all(type(n) is int for n in fields.values()),
+                    "Incorrect lookup control results")
+            found = fields
+    if current and tests.get(driver, {}).get("state") == "passed":
+        require(found, "No checks of lookup reuse and imported marks")
+    return found
+
+
 def contact_endings(tests, *, current=True):
     """Keep the live selector separate from the three word controls."""
     main, control = "game-topic-conditions", "game-roster-history"
@@ -2799,6 +2827,7 @@ def validate_record(run, *, archived=False):
     lesson_replies(run["tests"], current=False)
     species_results(run["tests"], current=False)
     contact_endings(run["tests"], current=False)
+    lookup_controls(run["tests"], current=False)
     repeated_destination(run["tests"], current=False)
     gift_capacity(run["tests"], current=False)
     guest_responses(run["tests"], current=False)
@@ -2866,6 +2895,7 @@ def verification(root, features, plan, run=None, local=None):
         lesson_replies(results)
         species_results(results)
         contact_endings(results)
+        lookup_controls(results)
         repeated_destination(results)
         gift_capacity(results)
         guest_responses(results)

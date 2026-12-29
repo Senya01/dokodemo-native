@@ -26,7 +26,8 @@ from native_verification import (
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
-    EXIT_LAYOUTS, TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
+    EXIT_LAYOUTS, INU_HISTORY_RANKS, STOCK_LOOKUPS,
+    TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS, SCENE_START, earned_places, familiar_offers, fixed_class, lesson_menu
 from room_series import first_series, long_series, sustained_series
@@ -3555,6 +3556,29 @@ def dialogue_measurements(name, output):
     return {**dict(zip(keys, map(sum, zip(*rows)))), **extra}
 
 
+def lookup_measurements(output):
+    """Check all six word checks and the third-draw controls in driver order."""
+    rows = [s for s in output.splitlines() if s.startswith(("Starting lookup", "Restored Inu final"))]
+    expected, fields = [], {}
+    for actor, rank, count in STOCK_LOOKUPS:
+        for reset in (0, 1):
+            expected.append(f"Starting lookup actor {actor} rank {rank} words {count} reset {reset} "
+                            f"direct {reset} declines {1-reset} accepted 1 returned 1")
+            fields[f"lookup_repeat_{actor}_{rank}_{reset}"] = reset
+    for partner in (14, 34):
+        for bit, rank in enumerate(INU_HISTORY_RANKS):
+            # 479 has already gone, then 261. Only the second removal
+            # can shift a position in this set of eight candidates.
+            slot = rank - int(rank > 261)
+            for mode in (0, 1, 2):
+                backup = int(mode == 1)
+                expected.append(f"Restored Inu final partner {partner} bit {bit} mode {mode} rank {rank} "
+                                f"slot {slot} declines {2+backup} accepted {1-backup} backup {backup} returned 1")
+                fields[f"lookup_third_{partner}_{rank}_{mode}"] = backup
+    require(rows == expected, "Wrong word reuse or third-draw transcript")
+    return fields
+
+
 def topic_conditions(output):
     """Check selected returns and controls separately, in callback order."""
     # Actor, roster rank, context, number of explored paths, successful returns.
@@ -4237,7 +4261,7 @@ def measurements(name, output):
         return {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539,
                 **cue_pose_measurements(output)}
     if name == "game-topic-conditions":
-        return topic_conditions(output)
+        return topic_conditions(output) | lookup_measurements(output)
     if match := re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-midnight-contact", name):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(match[1])
         rows = [s for s in output.splitlines() if s.startswith(("Midnight contact ", "After midnight "))]

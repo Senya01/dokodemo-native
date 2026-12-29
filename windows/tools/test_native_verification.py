@@ -2642,6 +2642,52 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             selection_records("game-kaeru-lesson-categories", [row])
 
+    @staticmethod
+    def controlled_exits():
+        rows, fields = [], {}
+        for actor, rank, count in ((0, 914, 30), (0, 938, 17), (1, 186, 3)):
+            start = f"Starting lookup actor {actor} rank {rank} words {count}"
+            rows += [start+" reset 0 direct 0 declines 1 accepted 1 returned 1",
+                     start+" reset 1 direct 1 declines 0 accepted 1 returned 1"]
+            fields[f"lookup_repeat_{actor}_{rank}_0"] = 0
+            fields[f"lookup_repeat_{actor}_{rank}_1"] = 1
+        ordered = [(253, 253), (249, 249), (374, 373), (371, 370),
+                   (368, 367), (367, 366), (366, 365), (354, 353)]
+        for lesson in (14, 34):
+            for bit, (rank, slot) in enumerate(ordered):
+                for mode, counts in enumerate(("2 accepted 1 backup 0", "3 accepted 0 backup 1",
+                                               "2 accepted 1 backup 0")):
+                    rows.append(f"Restored Inu final partner {lesson} bit {bit} mode {mode} rank {rank} "
+                                f"slot {slot} declines {counts} returned 1")
+                    fields[f"lookup_third_{lesson}_{rank}_{mode}"] = int(mode == 1)
+        return rows, fields
+
+    def test_isolated_lookups_keep_their_own_transcript(self):
+        from native_verification import lookup_controls
+        from record_native_run import lookup_measurements
+        rows, fields = self.controlled_exits()
+        name = "game-topic-conditions"
+        entry = dict(state="passed", observations=fields, programs=["room-talk-state-tests.exe"],
+                     scripts=["test_room_text.py"])
+        log = "\n".join(rows)
+        self.assertEqual(lookup_measurements(log), fields)
+        self.assertEqual(lookup_controls({name: entry}), fields)
+        self.assertEqual(len(fields), 54)
+        for i, row in enumerate(rows):
+            for new in ("", row+"\n"+row, rows[i-1], row[:-1]+"0"):
+                with self.assertRaises(ValueError):
+                    lookup_measurements(log.replace(row, new))
+        for key in fields:
+            for replacement in (None, not fields[key], bool(fields[key]), 1-fields[key]):
+                with self.assertRaises(ValueError):
+                    lookup_controls({name: dict(entry, observations={**fields, key: replacement})})
+        missing = dict(entry, observations={})
+        self.assertFalse(lookup_controls({name: missing}, current=False))
+        for bad in ({"other": entry}, {name: missing}, {name: dict(entry, programs=[])},
+                    {name: dict(entry, scripts=[])}, {name: dict(entry, state="failed")}):
+            with self.assertRaises(ValueError):
+                lookup_controls(bad)
+
     def test_contact_endings_keep_selector_and_word_controls_separate(self):
         from native_verification import CONTACT_ENDINGS, contact_endings
         main, words = "game-topic-conditions", "game-roster-history"
@@ -2723,7 +2769,8 @@ class JournalTests(unittest.TestCase):
         rows[:0] = [
             "topic_retry actor=0 day=1 first=847 second=846 last=0 declines=2 accepted=1 fallback=0 returned=1",
             "topic_retry actor=0 day=1 first=847 second=846 last=26 declines=3 accepted=0 fallback=1 returned=1"]
-        log = "\n".join(rows)
+        controls, extra = self.controlled_exits()
+        log = "\n".join(rows+controls)
         name = "game-topic-conditions"
         expected = ((51, 131, 1, 1), (33, 37, 1, 1), (27, 1, 1, 1), (68, 31, 2, 0), (526, 1445, 1, 1))
         names = ("toro", "robo", "usagi", "inu", "kaeru")
@@ -2732,7 +2779,7 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(measurements(name, log), dict(
             cases=41, paths=2349, direct=705, controls=1644, entries=13, catalog_visits=17,
             second_choices=1645, third_choices=6, backup_returns=4, retry_draws=1665,
-            declined_topics=1669, returned_contacts=2360, **endings))
+            declined_topics=1669, returned_contacts=2360, **endings, **extra))
         for bad in (log+"\n"+rows[0], log.replace("row=43", "row=42"), log.replace("direct=0", "direct=1", 1),
                     log.replace("state=5", "state=4"), log.replace("state=7", "state=6"), log[:-1],
                     log.replace("accepted=37", "accepted=36"), log.replace("retries=85", "retries=0", 1),

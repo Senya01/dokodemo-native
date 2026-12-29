@@ -3961,3 +3961,7 @@ Two Toro filters match 30 and 17 starting words. The Robo filter matches three. 
 ## What each ordinary conversation can return
 
 The index follows the original list of 3,118 topics, including each companion's roster order. It finds 5,013 success returns and 81 decline returns. Every return follows a literal and a result instruction. The checker rejects an incoming jump that could skip the literal, a missing return and a changed association with a procedure. Switch data consumes no command positions. The index by itself gives no execution credit.
+
+## Verify the lookup controls independently
+
+The verifier checks both partner lessons, all eight bit positions, each rank after two removals and the bank assigned to each flag. It also checks the before and after results for each of the three starting word pools. Only the topic conditions test supplies these 54 observations. They leave the contact totals and the ordinary command traces unchanged.
