@@ -3359,3 +3359,7 @@ The report keeps the full order of the home and destination backgrounds. It comp
 ## The scene activities on the interactive map
 
 The activity panel keeps all 7,318 source rows in order. Select a companion, scene, setup or approach and open the exact motion and setup commands. Compare a walk with its control on each background. There are 7,298 linked rows, including 174 that need a setup command. The 20 other rows have separate selector and motion checks. Each scene shows its input counts, the longest candidate list and the effect of resetting the previous activity.
+
+## The five activity tables in the README
+
+The README and interactive map use the same source order. The numerator counts rows linked to the actor through a selector choice, including the two kinds of controlled setup. Amber rows stay outside that numerator. All five tables depend on current test results.

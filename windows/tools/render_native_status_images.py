@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -462,6 +462,21 @@ def map_svg(data: dict) -> str:
                        "A source-only entry is absent from that model’s package.")
         svg.append(text(margin, bottom+10, "One square per ASC entry. Tests request commands directly. " +
                         explanation, 12, "#aec6db"))
+        bottom += 19
+    if verification.get("activities") and not progress["stale"]:
+        rows = verification["activities"]
+        grid = {name: "".join("S" if setup < 0 else "P" if setup == 306 else "W" if setup else "R"
+                              for _, _, setup in rows[name]["rows"])
+                for name in ("Toro", "Robo", "Usagi", "Inu", "Kaeru")}
+        cells = "".join(grid.values())
+        palette = {"R": ("#39b873", "From idle"), "P": ("#84bdc8", "After sitting"),
+                   "W": ("#ce99ec", "After a walk"), "S": ("#efbe60", "Separate checks")}
+        legend = [(color, f"{label}  {cells.count(kind):,}") for kind, (color, label) in palette.items()]
+        label = f"Scene activities    {len(cells)-cells.count('S'):,} linked / {len(cells):,} rows"
+        top = section(bottom+18, label, legend)
+        bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 5, "activities")
+        svg.append(text(margin, bottom+10, "One square per source row. Amber marks separate tests of selection and motion. "
+                        "These rows require previous activity 62.", 12, "#aec6db"))
         bottom += 19
     if verification.get("motion_sounds") and not progress["stale"]:
         from native_verification import cue_cells, cue_key_counts, cue_roles
