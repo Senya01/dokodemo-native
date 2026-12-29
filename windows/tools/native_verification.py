@@ -155,7 +155,8 @@ ROOM_PROGRAMS = {**PARTNER_PROGRAMS, 60: "arrival_gift"}
 # Each group occupies one bit in the per-procedure command map.
 ROUTE_PROFILES = (
     (("guest-topics", 25), ("friends-menu", 42), ("first-questions", 43),
-     ("visitors", 44), ("guest-lessons", 45)),
+     ("visitors", 44), ("guest-lessons", 45),
+     ("visitor-phone", 64), ("visitor-phone-revise", 65)),
     (("earned-trips", 26), ("trip-series", 27), ("familiar-trips", 28),
      ("travel-periods", 29), ("home-offers", 35), ("outing-gifts", 41)),
     (("lesson-categories", 32), ("reading-confirmation", 33), ("vocabulary-capacity", 34)),
@@ -177,11 +178,14 @@ def route_tests(actor):
             elif suffix == "ending":
                 programs = ["post-profile-tests.exe"]
                 script = "test_toro_ending.py"
-            elif suffix in ("visitors", "guest-lessons", "room-letters"):
+            elif suffix in ("visitors", "guest-lessons", "room-letters", "visitor-phone", "visitor-phone-revise"):
                 programs = ["post-profile-tests.exe"]
                 if actor == "toro":
                     programs.append("room-contact-tests.exe")
-                script = "test_room_continuity.py" if suffix == "room-letters" else "test_room_friends_menu.py"
+                if suffix.startswith("visitor-phone"):
+                    script = "test_room_visitor_phone.py"
+                else:
+                    script = "test_room_continuity.py" if suffix == "room-letters" else "test_room_friends_menu.py"
             elif suffix in ("home-offers", "rumors", "outing-gifts", "friends-menu", "first-questions"):
                 programs.insert(0, "post-profile-tests.exe")
                 if actor == "toro":
@@ -192,13 +196,14 @@ def route_tests(actor):
 
 
 def route_observations(tests, actor, *, decisions=True, endings=True, openings=True, replies=True, gifts=True,
-                       friends=True, visitors=True, letters=True):
+                       friends=True, visitors=True, letters=True, phones=True):
     for group, name, profile, programs, script in route_tests(actor):
         # Archived eight-digit maps include four route groups at most.
         if ((profile >= 36 and not decisions) or (profile >= 38 and not endings)
                 or (profile >= 39 and not openings) or (profile >= 40 and not replies)
                 or (profile >= 41 and not gifts) or (profile >= 42 and not friends)
-                or (profile >= 44 and not visitors) or (profile >= 61 and not letters)):
+                or (profile >= 44 and not visitors) or (profile >= 61 and not letters)
+                or (profile >= 64 and not phones)):
             continue
         t = tests.get(name, {})
         require(t.get("state") == "passed" and t.get("programs") == programs and t.get("scripts") == [script],
@@ -474,6 +479,8 @@ def program_summary(tests, maps):
     friends = 42 in profiles
     visitors = 44 in profiles
     letters = 61 in profiles
+    phones = 64 in profiles
+    require(phones == (65 in profiles) and (not phones or letters), "Incomplete visitor phone routes")
     require(not letters or visitors, "Missing visitor routes before letter delivery")
     require(visitors == (45 in profiles) and (not visitors or friends), "Incomplete visitor routes")
     require(friends == (43 in profiles) and (not friends or gifts), "Incomplete friends menu routes")
@@ -671,7 +678,7 @@ def program_summary(tests, maps):
             added = [0] * len(ROUTE_PROFILES)
             for n, label, profile, obs in route_observations(
                     tests, name, decisions=has_decisions, endings=endings, openings=openings,
-                    replies=replies, gifts=gifts, friends=friends, visitors=visitors, letters=letters):
+                    replies=replies, gifts=gifts, friends=friends, visitors=visitors, letters=letters, phones=phones):
                 hits, gain = obs.get("route_commands"), obs.get("additional_commands")
                 require(obs.get("route_profile") == profile and type(hits) is int and type(gain) is int
                         and 0 <= gain <= hits <= route_sizes[n] and hits > 0, f"Bad route counts for {label}")
@@ -1033,6 +1040,45 @@ def trait_expiry(tests, *, current=True):
     require(counts == expected and all(type(n) is int for n in counts.values()),
             "Incomplete trait histories for Toro")
     return counts
+
+
+def phone_visits(tests, *, current=True):
+    """Only visits with actual dialogue commands can add phone coverage."""
+    from native_code_inventory import ACTORS
+    if not current and not any(t.get("observations", {}).get("route_profile") in (64, 65)
+                               for t in tests.values()):
+        return {}
+    result = {}
+    for actor in ACTORS:
+        records = []
+        for revised in (False, True):
+            name = f"game-{actor.lower()}-visitor-phone" + ("-revise" if revised else "")
+            case = tests.get(name)
+            if not case or case.get("state") != "passed":
+                continue
+            programs = ["post-profile-tests.exe"] + (["room-contact-tests.exe"] if actor == "Toro" else [])
+            require(case.get("programs") == programs and case.get("scripts") == ["test_room_visitor_phone.py"],
+                    f"Unexpected phone test runner for {name}")
+            fields = case["observations"]
+            paths = 3 if revised else 2
+            fixed = {"phone_visits": paths, "phone_reloads": paths, "route_profile": 65 if revised else 64}
+            if revised:
+                fixed.update(phone_corrections=1, phone_empty=2)
+            else:
+                fixed.update(phone_shared=1, phone_withheld=1)
+            require(all(type(fields.get(k)) is int and fields[k] == n for k, n in fixed.items()),
+                    f"Incomplete saved guest phone choices for {name}")
+            require({k for k in fields if k.startswith("phone_")} == {k for k in fixed if k.startswith("phone_")} | {"phone_lines"},
+                    f"Unexpected phone outcome for {name}")
+            lines = fields.get("phone_lines")
+            hits, extra = fields.get("route_commands"), fields.get("additional_commands")
+            require(all(type(n) is int for n in (hits, extra, lines))
+                    and 0 <= extra <= hits and hits > 0 and lines >= paths,
+                    f"Invalid phone command counts for {name}")
+            records.append((paths, hits, extra))
+        if len(records) == 2:
+            result[actor] = records
+    return result
 
 
 def return_letters(tests, *, current=True):
@@ -2156,6 +2202,7 @@ def validate_record(run):
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     return_letters(run["tests"], current=False)
+    phone_visits(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
 
@@ -2207,6 +2254,7 @@ def verification(root, features, plan, run=None, local=None):
         card_reports(results)
         opening_presents(results)
         return_letters(results)
+        phone_visits(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])
     states = requirement_states(ordered, tests, verified_targets)

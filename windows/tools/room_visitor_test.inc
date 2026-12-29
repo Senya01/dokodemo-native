@@ -126,15 +126,41 @@ void CheckVisitorWords(const dokodemo::gameplay::RoomSaveOwners& state,
 struct VisitorProgram {
     bool enabled;
     unsigned actor=0;
-    bool lesson=false;
+    using Profile=ending_program::roster_sweep::Profile;
+    Profile profile=Profile::visitors;
     std::shared_ptr<const dokodemo::gameplay::RoomScriptVisits> visits;
 
     void Start(dokodemo::gameplay::PostProfile& room,unsigned owner,bool teaching=false) {
         if(!enabled) return;
         Require(!visits,"Duplicate visitor script owner");
         actor=owner;
-        lesson=teaching;
+        profile=teaching?Profile::visitor_lessons:Profile::visitors;
         visits=room.TraceCurrentScript(owner);
+    }
+    void Phone(const visitor_phone::Dialogue& dialogue) {
+        if(!enabled) return;
+        using Outcome=dokodemo::gameplay::RoomScriptVisits::Outcome;
+        constexpr unsigned calls[]={0xef8f,0xfae1,0xeed7,0xfd54,0xf945};
+        Require(visits && actor<std::size(calls),"Missing phone visit owner");
+        const auto call=calls[actor],line=visitor_phone::sites[actor].review;
+        const auto& program=visits->program;
+        unsigned entries=0,spoken=0;
+        for(std::size_t n=0;n<program.size();++n) {
+            if(program[n].site==line) ++spoken;
+            if(program[n].site!=call) continue;
+            // Each confirmation echoes the current draft. The header, three
+            // pose commands, message and return are adjacent in all five scripts.
+            Require(n+7<program.size() && program[n].opcode==0x20 &&
+                    program[n].outcome==Outcome::target_frame &&
+                    program[n+1].opcode==0x30 && program[n+1].site==line-8 &&
+                    program[n+5].opcode==0x48 && program[n+5].site==line &&
+                    program[n+6].opcode==0x31 && program[n+7].site==call+5 &&
+                    program[n+7].opcode==0x91,"Incomplete guest number confirmation");
+            ++entries;
+        }
+        Require(entries==dialogue.reviews && spoken==entries,"Guest review differs from the displayed number");
+        profile=dialogue.answer==VisitorAnswer::phone || dialogue.answer==VisitorAnswer::phone_private ?
+            Profile::visitor_phone : Profile::visitor_phone_revise;
     }
     int Finish(int result) const {
         if(!enabled || result) return result;
@@ -142,8 +168,7 @@ struct VisitorProgram {
         using namespace ending_program;
         ObservedProgram seen;
         RecordProgram(seen,*visits);
-        using roster_sweep::Profile;
-        roster_sweep::WriteCommands(seen,actor,lesson?Profile::visitor_lessons:Profile::visitors);
+        roster_sweep::WriteCommands(seen,actor,profile);
         return result;
     }
 };
@@ -341,6 +366,7 @@ int CheckNewVisitor(VisitorProgram& script,const std::filesystem::path& game,con
                 actual.profile.ReadProfile().phone.text()==saved.profile.ReadProfile().phone.text(),
                 "The introduction changed the player's profile");
         phone_dialogue.Check(actor,mode);
+        script.Phone(phone_dialogue);
     }
     Require(after.contact_count.children.at(0).word==owners.contact_count.children.at(0).word+1,
             "First visitor was not one counted contact");

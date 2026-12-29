@@ -3561,3 +3561,7 @@ Choose a name under Toro or Robo to see the response, story procedure, farewell 
 ## Name prompts in the README
 
 The README separates the regular questions from the three first-day prompts. Each pair of cells represents the two names tried in that question. Only the player name in the earthquake conversation continues without another edit.
+
+## The guest phone question on the command map
+
+A first-time guest can enter, withhold, revise, cancel or withdraw the number. The ten tests now record only those 25 conversations and still verify the restored card in separate processes. Every displayed draft needs its own script call, line and return. The map counts the union of commands for each test.

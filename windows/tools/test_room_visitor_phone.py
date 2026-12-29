@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 from test_room_reading_slots import copy_slot, run
 from test_slot_recovery import FILES, SLOT, require, snapshot
+from test_room_text import original_questions, trace_masks
 
 
 def main():
@@ -24,6 +25,7 @@ def main():
         parser.error("--toro applies exactly to actor 0")
     room, package = args.room.resolve(strict=True), args.package.resolve(strict=True)
     actor = args.actor
+    traces = []
     with TemporaryDirectory(prefix="guest-phone-", dir=package.parent) as directory:
         def install(label):
             target = Path(directory) / label
@@ -33,7 +35,8 @@ def main():
         def session(label, parent, mode, *options):
             target = install(label)
             source, slot, before = copy_slot(parent, target / "input" / SLOT)
-            log = run(room, target, "--session-" + mode, slot, *options).splitlines()
+            log = run(room, target, "--session-" + mode, slot, *options,
+                      visitor_traces=traces if mode == "first-visitor" else None).splitlines()
             require(before == snapshot(slot) == snapshot(source), f"{label} changed its input slot")
             output = snapshot(target / "savedata" / SLOT)
             require(output.keys() == set(FILES), f"Incomplete save after {label}")
@@ -66,6 +69,8 @@ def main():
             receipt = f"Restored guest actor {actor} unchanged cards 100"
             require(restored.count(receipt.encode()) == 1, f"Lost saved guest after {reply}")
             print(f"Verified actor {actor} visitor reply {reply} across three six-file saves", flush=True)
+        _, code = original_questions(package / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP", actor)
+        print(trace_masks(actor, code, traces, route=65 if args.revise else 64), flush=True)
 
 
 if __name__ == "__main__":

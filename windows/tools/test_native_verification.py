@@ -2377,16 +2377,18 @@ class JournalTests(unittest.TestCase):
                 ((0, 0x30), (2, -1), (6, 0x31), (7, 0x30), (12, 0x31))]
         logs, results = {}, {}
         cases = list(route_tests("toro"))
-        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39, 40, 41, 42, 43, 44, 45, 61])
+        self.assertEqual(sorted(case[2] for case in cases), [*range(25, 37), 38, 39, 40, 41, 42, 43, 44, 45, 61, 64, 65])
         for group, name, profile, programs, script in cases:
             # One shared instruction, plus different replies on two visits.
             tail = {25: "00000631", 27: "00000730", 31: "00000c31"}.get(profile, "")
             row = f"room_trace 0 {profile} 00000030{tail}".encode()
-            batch = [row] * {44: 19, 45: 6, 61: 20}.get(profile, 1)
+            batch = [row] * {44: 19, 45: 6, 61: 20, 64: 2, 65: 3}.get(profile, 1)
             line = trace_masks(0, code, batch, route=profile)
-            if profile in (44, 45, 61):
+            if profile in (44, 45, 61, 64, 65):
                 self.assertEqual(programs, ["post-profile-tests.exe", "room-contact-tests.exe"])
                 expected = "test_room_continuity.py" if profile == 61 else "test_room_friends_menu.py"
+                if profile in (64, 65):
+                    expected = "test_room_visitor_phone.py"
                 self.assertEqual(script, expected)
                 for bad in (batch[:-1], batch + [row], batch[:-1] + [row[:-8]],
                             batch[:-1] + [row.replace(b"trace 0 ", b"trace 1 ")]):
@@ -2421,6 +2423,10 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             procedure_states(packed[:-1], 9)
         from native_verification import route_observations
+        legacy = {key: result for key, result in results.items() if "-visitor-phone" not in key}
+        self.assertEqual(len(list(route_observations(legacy, "toro", phones=False))), 21)
+        with self.assertRaises(ValueError):
+            list(route_observations(legacy, "toro"))
         letter = "game-toro-room-letters"
         self.assertEqual(results[letter]["observations"]["route_profile"], 61)
         prior = {name: result for name, result in results.items() if name != letter}
@@ -2504,6 +2510,35 @@ class JournalTests(unittest.TestCase):
         for lines in ([], 2*logs[bad], logs["game-toro-sleep-replies"]):
             with self.assertRaises(ValueError):
                 route_map(results, {**logs, bad: lines}, "Toro", 0, 4, 3)
+
+    def test_guest_number_traces(self):
+        from native_verification import phone_visits
+
+        shared = {"phone_visits": 2, "phone_reloads": 2, "phone_lines": 40, "route_profile": 64,
+                  "phone_shared": 1, "phone_withheld": 1, "route_commands": 250, "additional_commands": 21}
+        revise = {"phone_visits": 3, "phone_reloads": 3, "phone_lines": 60, "route_profile": 65,
+                  "phone_corrections": 1, "phone_empty": 2, "route_commands": 300, "additional_commands": 0}
+        key = "game-toro-visitor-phone"
+        run = {"state": "passed", "programs": ["post-profile-tests.exe", "room-contact-tests.exe"],
+               "scripts": ["test_room_visitor_phone.py"]}
+        tests = {key: {**run, "observations": shared}, key+"-revise": {**run, "observations": revise}}
+        self.assertEqual(phone_visits(tests), {"Toro": [(2, 250, 21), (3, 300, 0)]})
+        for name, result in tests.items():
+            saved = result["observations"]
+            for field, value in saved.items():
+                for wrong in (None, float(value), -1):
+                    result["observations"] = {**saved, field: wrong}
+                    with self.assertRaises(ValueError):
+                        phone_visits(tests, current=False)
+            result["observations"] = saved
+            for bad in [{"scripts": ["test_room_friends_menu.py"]}, {"programs": ["post-profile-tests.exe"]},
+                        {"observations": {**saved, "additional_commands": 9999}}]:
+                with self.assertRaises(ValueError):
+                    phone_visits({**tests, name: {**result, **bad}})
+        prior = {key: {**run, "observations": {"phone_visits": 2, "phone_reloads": 2}}}
+        self.assertEqual(phone_visits(prior, current=False), {})
+        with self.assertRaises(ValueError):
+            phone_visits(prior)
 
     def test_route_log_requires_the_matched_profile_and_separate_transcript(self):
         from native_code_inventory import read_script_index

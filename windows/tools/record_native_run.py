@@ -5305,7 +5305,8 @@ def checked_trace(name, output, command):
         trace_members(rows, actor, number, profile, read_script_index(ROOT)[actor]["instructions"], route=True)
     else:
         require(not any(row.startswith("route_commands") for row in rows), f"Unexpected route trace in {name}")
-    if name.endswith(("-place-revisits", "-visitors", "-guest-lessons", "-day-places", "-room-letters")):
+    if name.endswith(("-place-revisits", "-visitors", "-guest-lessons", "-day-places",
+                      "-room-letters", "-visitor-phone", "-visitor-phone-revise")):
         require(not runner, f"Unexpected component runner in profile-only test {name}")
     if not runner:
         require(not positions, f"Unexpected slot checks in {name}")
