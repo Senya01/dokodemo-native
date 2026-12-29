@@ -4077,3 +4077,7 @@ Each strip uses scene-number order for the companion's roster. Green marks menu 
 ## Conversations at both ends of the roof
 
 Two extra copies of the outing slot let Toro walk to −1800 and +1800 before the player starts a conversation. Both trips require a visible speech panel, a new activity on the roof and the return home. The west conversation opens a word editor that the test cancels. The east conversation takes two answers. During the approach, conversation and retreat the camera must stay within 20 units of the actor and recover the same wide position. These conversations are separate from the fifteen destination visits.
+
+## The shared view during a delivery
+
+A gift brings the visitor into the shot. GAME44(2) uses the same horizontal offset while zooming and while tracking. Previously the camera first moved towards the host and then reversed direction. The held view now rounds the weighted position down on every update. The delivery checks compare twenty zoom samples and six subsequent samples for both answers on each of five outings. They also require the visitor and host commands, six speech panels, the gift and a return home.

@@ -312,6 +312,9 @@ struct RoomCameraState {
             ratio = 0;
             mode = Mode::approaching;
         }
+        // The five companions have the same -400 entry at D30E4. Both
+        // 8034 (zoom) and 809C (tracking) read it via 82F4 for GAME44(2).
+        const float subject_x = paired ? point[0] - 400.f : point[0];
         if (mode == Mode::following) {
             // 86B4..8740 uses abs, sqrt and floor to expand the bounds
             // by the difference in half-angle roots, in tenths of a unit.
@@ -330,12 +333,12 @@ struct RoomCameraState {
             // by 1/(D98D0 * (60 / source tick scalar 2)).
             const float s = ratio * ratio * (3.f - 2.f * ratio);
             fov = (1.f - s) * from_fov + s * target_fov;
-            x = (1.f - s) * from_x + s * point[0];
+            x = (1.f - s) * from_x + s * subject_x;
             z = (1.f - s) * from_z + s * 600.f;
             ratio += 1.f / ((2.f / 3.f) * 30.f);
             if (ratio > 1.f) {
                 ratio = 1.f;
-                if (paired || fov <= target_fov)
+                if (fov <= target_fov)
                     mode = Mode::close;
             }
         } else if (mode == Mode::retreating) {
@@ -350,8 +353,9 @@ struct RoomCameraState {
                     mode = Mode::wide;
             }
         } else {
-            // 809C -> 82F4 offsets the held two-character view for Toro.
-            x = std::nearbyint(.95f * x + .05f * (point[0] - (paired ? 400.f : 0.f)));
+            // 808C -> 53E0C floors both held views. Rounding to nearest
+            // can leave the pair ten units off centre indefinitely.
+            x = std::floor(.95f * x + .05f * subject_x);
         }
     }
 };

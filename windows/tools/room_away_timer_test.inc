@@ -50,12 +50,45 @@ void CheckDeliveryPanel(const ContinuousRoom& game,bool visitor) {
                                  "Missing yellow delivery panel on the right");
 }
 
+// The first selection of the visiting actor follows GAME44(2) on
+// the same update. Capture all 20 interpolation samples, then six held
+// samples. The two characters share a centre 400 units to the left of
+// the host throughout the move, including while the host stands still.
+struct DeliveryFraming {
+    unsigned samples=0,first=0;
+    float start=0,previous=0;
+    bool settled=false;
+    void Check(const ContinuousRoom& game) {
+        if(samples>=26) return;
+        const auto view=game.room.activity_snapshot();
+        if(!samples) {
+            first=game.frames;
+            start=view.camera_x;
+        }
+        Require(!view.wide_view && game.frames==first+samples,"Interrupted gift close-up");
+        const auto centre=view.subject_x-400.f;
+        const auto t=float(samples)/20.f;
+        const auto curve=(3.f-2.f*t)*t*t;
+        const auto expected=samples<20 ? start+(centre-start)*curve
+                                       : std::floor(.95f*previous+.05f*centre);
+        if(std::abs(view.camera_x-expected)>.005f) {
+            std::cerr<<"Gift camera sample "<<samples<<" frame "<<game.frames<<" start "<<start
+                     <<" centre "<<centre<<" got "<<view.camera_x<<" expected "<<expected<<std::endl;
+            throw std::runtime_error("Gift camera did not approach the shared centre");
+        }
+        previous=view.camera_x;
+        settled=samples>=20 && previous==centre;
+        ++samples;
+    }
+};
+
 void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::path& install,unsigned actor) {
     auto& room=game.room;
     Require(dokodemo::audio::Win32Player::UsesNullOutput(),"Outing sound verification needs null PCM");
     dokodemo::gameplay::TitleEffects effects(install/"assets/audio");
     unsigned cues=0,homes=0,topics=0;
     std::vector<int> commands,host,records;
+    DeliveryFraming framing;
     std::vector<unsigned> panels;
     unsigned last=0,previous=room.conversation_snapshot().serial;
     const auto& expected=deliveries.at(actor);
@@ -104,6 +137,7 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
             if(name=="scheduled-actor-command")
                 (field("record") ? commands : host).push_back(field("command"));
         }
+        if(records.size()==1) framing.Check(game);
         if(state.word_entry_interactive) {
             game.Step(0x8000);game.Step();game.Step(0x8000);
         } else if(state.option_count && !answered) {
@@ -133,6 +167,9 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
                     commands==std::vector<int>{212+int(expected.scene),232+int(expected.scene),39,41,255,256,
                                                257+delta,259+delta,253+delta},
                     "Missing visiting actor, two-note cue or inventory visit");
+            Require(framing.samples==26 && framing.settled,"Gift camera did not settle on both actors");
+            std::cout<<"Delivery camera actor "<<actor<<" answer "<<choice<<" start "<<framing.start
+                     <<" centre "<<framing.previous<<" samples "<<framing.samples<<std::endl;
             std::cout<<(actor?"Trip ":"Roof ")<<std::hex<<expected.caller<<" to "<<expected.entry<<std::dec
                      <<" answer "<<choice<<" switches "<<records.size()
                      <<" panels "<<panels.size()<<" visitor commands "<<commands.size()<<" host reaction 87"
