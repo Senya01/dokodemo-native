@@ -3709,3 +3709,7 @@ A controlled calendar on day 13 of 14 selects row 88 after the scheduled visit f
 ## The calendar word checks
 
 Both selected conversations use fresh tests for each answer. The recorder checks all 13 returns, including three requests for a word. The verifier checks 34 integer fields and their runner before showing the results. Older runs without these details keep their original coverage.
+
+## Blood groups on guest cards
+
+The Usagi, Inu and Kaeru tests exchange local cards with five blood group settings. Each follows the actual label and checks which of four reactions appears. The unknown option uses the missing-value marker and takes none of the four reactions. Both choices from Usagi and Kaeru and the single Inu path give 25 completed replies. The tests use control bytes around the substituted label and do not send data to another computer.

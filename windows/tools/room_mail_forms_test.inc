@@ -37,6 +37,10 @@ void CheckFields(const Note& expected,unsigned minute,unsigned field,unsigned wo
                                  " expected "+std::to_string(tag)+" got "+std::to_string(word));
 }
 
+struct ProfileFields {
+    int gender, month, day, blood;
+};
+
 struct Side {
     const recovered::PackageView& font;
     unsigned actor,id,minute=0,marks=0,asks=0,returns=0;
@@ -46,12 +50,14 @@ struct Side {
     recovered::RngNativeOwner rng;
     std::map<unsigned,std::string> messages;
 
-    Side(const std::filesystem::path& media,const recovered::PackageView& face,unsigned species,bool responder)
+    Side(const std::filesystem::path& media,const recovered::PackageView& face,unsigned species,bool responder,
+         std::optional<ProfileFields> fields=std::nullopt)
         : font(face),actor(species),id(0x08001000u+species) {
         ProfileText nickname,name,phone;
         Check(nickname.Assign("POKE") && name.Assign(responder?"MINA":"NANA") &&
               phone.Assign(responder?"000-0001":"000-0002"),"Cannot name mail profiles");
-        const auto profile=AdoptProfile(actor,nickname,name,responder?2:1,responder?1980:1990,1,1,1,phone,
+        const auto info=fields.value_or(ProfileFields{responder?2:1,1,1,1});
+        const auto profile=AdoptProfile(actor,nickname,name,info.gender,responder?1980:1990,info.month,info.day,info.blood,phone,
                              {0,0,0,12,19,11,2026});
         std::string error;
         if(!talk.Load(media,profile,error) || !bag.Load(media.parent_path(),error)) throw std::runtime_error(error);

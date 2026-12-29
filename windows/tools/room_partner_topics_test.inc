@@ -90,8 +90,35 @@ struct PartnerAnswers {
     }
 };
 
+// The report records only the controlled profile case and the script sites.
+// No card names, dates of birth or phone numbers are written to the log.
+struct CardReply {
+    std::map<unsigned,std::string> lines;
+    std::map<unsigned,std::vector<RoomMessageWord>> words;
+    unsigned body=0;
+    bool Has(unsigned pc) const { return lines.count(pc)!=0; }
+    unsigned Spelling(unsigned pc) const {
+        const auto& line=words.at(pc);
+        Check(line.size()==1 && line[0].field==1 && line[0].row>0,"Expected a single spelling");
+        return unsigned(line[0].row);
+    }
+    void Show(const RoomTalkState& talk) {
+        const auto at=talk.message_pc();
+        if(Has(at)) return;
+        auto& text=lines[at];
+        text=talk.text();
+        words[at]=talk.message_word_operands();
+        for(const auto& word:words.at(at)) {
+            if(word.field!=1) continue;
+            Check(word.length && text.substr(word.offset,word.length)==talk.vocabulary().FieldText(word.row,1),
+                  "Partner descriptor differs from the selected word");
+        }
+    }
+};
+
 unsigned Draw(RoomTalkState& talk,const Side& who,RoomActivityEvent& events,recovered::RngNativeOwner& rng,
-              unsigned rank,unsigned previous=0,bool refuse=false,PartnerAnswers* answers=nullptr) {
+              unsigned rank,unsigned previous=0,bool refuse=false,PartnerAnswers* answers=nullptr,
+              CardReply* card=nullptr) {
     const auto script=scripts[who.actor];
     const unsigned count=script.count-unsigned(previous!=0);
     Check(talk.fallback_list().PartnerCandidateCount()==count,"Wrong partner candidate count");
@@ -141,6 +168,7 @@ unsigned Draw(RoomTalkState& talk,const Side& who,RoomActivityEvent& events,reco
         }
         if(talk.visible() && talk.message_indirect_topic()==target && !talk.text().empty()) {
             visible=true;
+            if(card) card->Show(talk);
             for(const auto& word:talk.message_word_operands()) {
                 if(word.row!=601 || word.field!=13) continue;
                 Check(talk.text().substr(word.offset,word.length)==talk.vocabulary().FieldText(601,13),
@@ -172,6 +200,73 @@ unsigned Draw(RoomTalkState& talk,const Side& who,RoomActivityEvent& events,reco
         Complete(events,talk,who.actor,who.minute,rng);
     }
     return target;
+}
+
+// One local exchange per profile. Replay every question from the completed
+// exchange state, with no writes to the recipient's card or dictionary.
+template<class Verify>
+void PlayCardReplies(const std::filesystem::path& media,const recovered::PackageView& font,
+                     const RoomActivityEvent& start,ObservedProgram& seen,unsigned actor,
+                     mail_forms::ProfileFields fields,unsigned rank,unsigned expected,unsigned paths,
+                     const char* group,unsigned variant,Verify verify) {
+    auto guest=std::make_unique<Side>(media,font,(actor+1)%5,false,fields);
+    auto player=std::make_unique<Side>(media,font,actor,true);
+    mail_forms::Exchange(*guest,*player,1,{},true,false);
+    guest->Finish(1);
+    player->Finish(1);
+    const auto& v=player->talk.vocabulary();
+    const auto digits=[](int n){return (n/10)*16+n%10;};
+    Check(v.FieldInt(601,9)==(fields.gender==2?6:9) && v.HasField(601,23) && v.HasField(601,24) &&
+          v.FieldInt(601,23)==0x900000+256*digits(fields.month)+digits(fields.day) &&
+          v.FieldInt(601,24)==fields.blood,"Exchanged card has the wrong profile fields");
+    PartnerAnswers answers;
+    unsigned path=0;
+    do {
+        auto copy=std::make_unique<RoomTalkState>(player->talk);
+        auto events=start;
+        recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(168,actor+1,"Partner conversation");
+        const auto trace=talk_sweep::Track(*copy,true);
+        CardReply reply;
+        reply.body=Draw(*copy,*player,events,rng,rank,0,false,&answers,&reply);
+        Check(reply.body==expected && path<paths,"Wrong card topic or path count");
+        const auto result=verify(reply,answers,*trace);
+        RecordProgram(seen,*trace);
+        std::cout<<"Card reply "<<group<<" actor "<<actor<<" rank "<<rank<<" case "<<variant
+                 <<" path "<<++path<<" body "<<reply.body<<" result "<<result<<std::endl;
+    } while(answers.Advance());
+    Check(path==paths,"Lost a card answer path");
+}
+
+// 245B returns one of four labels. A card marked unknown is present,
+// but matches none of the four string comparisons in the caller.
+void BloodReplies(const std::filesystem::path& media,const recovered::PackageView& font,
+                  const RoomActivityEvent& start,ObservedProgram& seen,unsigned actor) {
+    if(actor<2) return;
+    struct Case { unsigned rank,body,prefix,lines[4]; };
+    // A, B, AB, O in player form order.
+    constexpr Case cases[]{
+        {0,0x5dc1f,0x5dc84,{0x5dce0,0x5dd36,0x5dd5c,0x5dd0c}},
+        {27,0x616db,0x61748,{0x61796,0x617f8,0x61828,0x617c6}},
+        {27,0x5fd68,0x5fdcc,{0x5fe3a,0x5fef4,0x5ff35,0x5fe92}}};
+    const auto& entry=cases[actor-2];
+    constexpr std::string_view labels[]{"\x82\x60","\x82\x61","\x82\x60\x82\x61","\x82\x6e","\x83\x73\x81\x5b"};
+    for(int type=0;type<5;++type) {
+        PlayCardReplies(media,font,start,seen,actor,{1,1,1,type},entry.rank,entry.body,actor==3?1:2,
+            "blood",type,[&](const CardReply& reply,const PartnerAnswers&,const RoomScriptVisits&) {
+                const auto& line=reply.lines.at(entry.prefix);
+                // The VM keeps the 16h controls around the label. The fifth
+                // profile produces the missing-value marker before the suffix.
+                const auto label="\x16"+std::string(labels[type])+"\x16\x8c\x5e";
+                Check(line.find(label)==0,"Guest blood group was not substituted in the line");
+                unsigned match=0;
+                for(int n=0;n<4;++n) {
+                    Check(reply.Has(entry.lines[n])==(n==type),"Wrong guest blood group reaction");
+                    if(reply.Has(entry.lines[n])) match=entry.lines[n];
+                }
+                return match;
+            });
+    }
 }
 
 // Branch from the real phone prompt before the separate refusal run.
@@ -413,6 +508,7 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
                                      " form "+std::to_string(form.menu)+" reply "+std::to_string(form.choice)+" "+e.what());
         }
     }
+    BloodReplies(media,font,start,seen,actor);
     roster_sweep::WriteCommands(seen,actor,roster_sweep::Profile::partner);
     roster_sweep::WriteCommands(requests,peer->actor,roster_sweep::Profile::deferred_sender);
     roster_sweep::WriteCommands(replies,host->actor,roster_sweep::Profile::deferred_recipient);
