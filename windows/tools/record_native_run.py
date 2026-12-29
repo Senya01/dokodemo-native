@@ -3571,6 +3571,7 @@ def topic_conditions(output):
     # Each pair is interleaved with the same companion's condition controls.
     # Check order and both declined ranks before extracting the per-topic rows.
     pairs = ((0, 0, "day=1", 847, 846, 26),
+             (2, 1, "day=1", 268, 267, 266),
              (10, 4, "month=6", 417, 412, 409))
     require(len(lines) == len(expected)+1+2*len(pairs), "Unexpected number of gated topics")
     for start, who, context, first, second, last in pairs:
@@ -5466,7 +5467,7 @@ def add_room_visits(counters, rows, actor, number, size, prior, masks, decisions
         masks[0] |= bits
 
 
-CONTROL_PROFILES = ((21, 46, 47, 48), (21, 46), (21,), (21, 46), (21, 46, 47, 48))
+CONTROL_PROFILES = ((21, 46, 47, 48), (21, 46, 47, 48), (21,), (21, 46), (21, 46, 47, 48))
 
 
 def selection_masks(actor, layout, traces):

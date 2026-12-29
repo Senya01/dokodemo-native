@@ -3925,3 +3925,7 @@ Each group of three is in clear, first-table and second-table order. The map sho
 ## Two late choices on the first day with Toro
 
 The condition test starts twice with a new first-day selector. Ranks 847 and 846 need a later day. Rank 0 then produces an ordinary return. In the other contact, rank 26 needs a friend and the script falls back to its word question. The test checks the actual dispatcher calls, the selected ranks, the conversation history and the full return. The four traces distinguish an immediate choice, a retry, a third choice and the backup. Neither the order of the draws nor their frequency in ordinary play is inferred here.
+
+## The third draw with Robo
+
+Starting on day one, two separate Robo contacts decline ranks 268 and 267. The next draw either accepts rank 0 or declines rank 266 and returns through the backup question. Command coverage for these two contacts and the previous condition cases is counted once per instruction. The selector checks 640 distinct instructions for Robo, including 277 in the contact that takes its third choice and 345 in the contact that falls back. The two sets overlap.

@@ -1406,6 +1406,7 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
     };
     // Two day-three entries and one friend question before the first interview.
     if(actor==0) three_draws(base,body,{847,846,26},"day=1");
+    if(actor==1) three_draws(base,body,{268,267,266},"day=1");
     if(actor==0 || actor==2 || actor==4) {
         const auto rank=actor==0 ? 26u : 4u;
         const auto filter=actor==0 ? 0xc563u : actor==2 ? 0x8217u : 0x86a9u;
@@ -1486,12 +1487,12 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
     constexpr unsigned replacements[]{131,37,0,31,1445};
     Check(calls.retried==replacements[actor] && calls.retry_steps==calls.retried &&
           calls.dispatch.accepted==calls.direct+calls.retried && !calls.dispatch.last_resort &&
-          second.sites.empty()==!calls.retried && third.sites.empty()==(actor!=0 && actor!=4) &&
-          backup.sites.empty()==(actor!=0 && actor!=4),"Unexpected replacement conversation trace");
+          second.sites.empty()==!calls.retried && third.sites.empty()==(actor!=0 && actor!=1 && actor!=4) &&
+          backup.sites.empty()==(actor!=0 && actor!=1 && actor!=4),"Unexpected replacement conversation trace");
     using roster_sweep::Profile;
     roster_sweep::WriteCommands(calls.commands_seen,actor,Profile::conditions);
     if(calls.retried) roster_sweep::WriteCommands(second,actor,Profile::second_choice);
-    if(actor==0 || actor==4) {
+    if(actor==0 || actor==1 || actor==4) {
         roster_sweep::WriteCommands(third,actor,Profile::third_choice);
         roster_sweep::WriteCommands(backup,actor,Profile::backup);
     }

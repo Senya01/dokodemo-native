@@ -762,8 +762,8 @@ def prompt_pairs(actor, profile, prompts, checks):
 
 
 # Second selection, third selection and backup after three declines.
-# A cold first day for Toro and a June visit for Kaeru exercise all three draws.
-RETRIES = ((46, 47, 48), (46,), (), (46,), (46, 47, 48))
+# First-day visits with Toro and Robo and a June visit with Kaeru exercise all three draws.
+RETRIES = ((46, 47, 48), (46, 47, 48), (), (46,), (46, 47, 48))
 
 
 def check_selection_ends(actor, profile, by_pc, result, branches, edges, calls, frames):

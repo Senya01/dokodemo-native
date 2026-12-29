@@ -454,7 +454,7 @@
             "room-contact"
           ],
           "expect": "Trace command and procedure outcomes across vocabulary states, dates, answers and locations. Distinguish expected declines from unsupported paths.",
-          "gap": "The selector checks direct returns, declined topics and protected exits across seven vocabulary states. Toro on day one and Kaeru in June each reach a third choice and the backup after three declines. One question in Toro entry 973 lies behind a flag set earlier in that same procedure. Other combinations of decisions, vocabulary, time and location are still open."
+          "gap": "The selector checks direct returns, declined topics and protected exits across seven vocabulary states. Toro and Robo on day one and Kaeru in June each reach a third choice and the backup after three declines. One question in Toro entry 973 lies behind a flag set earlier in that same procedure. Other combinations of decisions, vocabulary, time and location are still open."
         },
         {
           "id": "world-reactivity",
