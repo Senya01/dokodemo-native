@@ -311,7 +311,7 @@ struct GuestBirthday {
 // With no note on the next visit, the guest can choose one of nine
 // expressions. The actor owns the table and supplies the actual wording.
 struct VisitorRemark {
-    unsigned index;
+    unsigned index,roll;
     unsigned procedure{},pool{},row{};
     bool preferenceDraw{};
 
@@ -336,7 +336,7 @@ struct VisitorRemark {
             Check(pause.kind==Kind::draw && pause.resume==0x129b && pause.block==0x128c &&
                   pause.caller==procedure+0x14 && bound==100,"Unexpected guest word preference");
             preferenceDraw=true;
-            return 24; // Last draw below the threshold at 129E.
+            return roll;
         }
         Check(pause.kind==Kind::lookup && pause.resume==0x124e && pause.block==0x123d &&
               pause.caller==0x12bf && bound,"Missing vocabulary for the guest remark");
@@ -357,18 +357,19 @@ struct VisitorRemark {
     }
     void Verify(const gameplay::RoomScriptVisits& trace,std::size_t mark,unsigned actor) const {
         using Outcome=gameplay::RoomScriptVisits::Outcome;
-        unsigned selectors=0,entries=0,branches=0,phrases=0;
+        unsigned selectors=0,entries=0,branches=0,clears=0,phrases=0;
         for(auto i=mark;i<trace.program.size();++i) {
             const auto& d=trace.program[i];
             if(d.site==Selector(actor) && d.opcode==0x25) ++selectors;
             if(d.site==procedure && d.opcode==0x30 && selectors) ++entries;
             if(d.site==0x129f && entries && !phrases) {
-                Check(d.outcome==Outcome::fallthrough,"Lost guest threshold branch");
+                Check(d.outcome==(roll<25?Outcome::fallthrough:Outcome::jump),"Lost guest threshold branch");
                 ++branches;
             }
+            if(d.site==0x12a3 && branches && !phrases && d.opcode==0x91) ++clears;
             if(d.site==procedure+0x21 && d.opcode==0x8e && branches) ++phrases;
         }
-        Check(selectors==1 && entries==1 && branches==1 && phrases==1 && row,
+        Check(selectors==1 && entries==1 && branches==1 && clears==(roll<25) && phrases==1 && row,
               "Guest did not execute the selected remark");
     }
 };
@@ -853,21 +854,21 @@ void CheckGuestNotes(const gameplay::RoomTalkState& guest,const gameplay::ColdRo
         visit.RestoreContactHistory(empty,after);
         Check(GuestNote::Notes(visit).empty(),"Consumed remark returned after restore");
         // Replay the third visit independently from the consumed notebook.
-        for(unsigned option=0;option<9;++option) {
+        for(unsigned option=0;option<9;++option) for(unsigned roll:{24u,25u}) {
             auto third=std::make_unique<gameplay::RoomTalkState>(visit);
             GuestQuiz quiz{false,0,0};
             const auto& words=third->vocabulary();
             quiz.Plan(GuestPools(words),words,0);
-            VisitorRemark remark{option};
+            VisitorRemark remark{option,roll};
             GuestNote again{notes.front(),reply,{},&remark};
             const auto start=trace.program.size();
             CheckGuestRevisit(*third,font,actor,&quiz,nullptr,nullptr,nullptr,&again);
             Check(again.seen.size()==4 && GuestNote::Notes(*third).empty(),"Missing third-visit fallback");
             remark.Verify(trace,start,actor);
             std::cout<<"Guest phrase actor "<<actor<<" option "<<option<<" reply "<<reply+1
-                     <<" entry "<<remark.procedure<<" pool "<<remark.pool<<" word "<<remark.row
+                     <<" roll "<<roll<<" entry "<<remark.procedure<<" pool "<<remark.pool<<" word "<<remark.row
                      <<" lines "<<again.seen.size()<<" contact "<<words.FieldInt(601,20)<<std::endl;
-            if(option==0)
+            if(option==0 && roll==24)
                 std::cout<<"Private remark actor "<<actor<<" topic "<<topic[actor]<<" reply "<<reply+1
                          <<" messages "<<note.seen.size()<<" remaining 0 third "<<again.seen.size()
                          <<" repeats 0"<<std::endl;

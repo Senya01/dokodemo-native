@@ -3485,3 +3485,7 @@ The README lists each key beside its controller button and the three numeric rep
 ## The nine replies after a visitor has used a note
 
 For each of the five companions, play a guest's visit after each of the four possible answer pairs has consumed the private note. Start nine separate returns from that same state. At the last draw below 25, all 180 visits use the selected phrase, insert the dictionary spelling at the expected text control and finish with four lines and three contacts. The checks use each companion's own procedure and the spelling of the row selected during the visit. They do not measure random selection frequencies.
+
+## The guest vocabulary draw at 24 and 25
+
+Replay each returning guest phrase on both sides of the dictionary preference threshold. Across 360 third visits the script executes the write that drops the secondary filter on 24 and jumps over it on 25. Four residents narrow the last phrase to one row. Usagi still has 120 rows for it. A branch without a change of spelling is checked separately from the wording.
