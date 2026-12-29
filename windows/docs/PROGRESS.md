@@ -3973,3 +3973,7 @@ The recorder matches the literal, result and return to the same procedure in the
 ## Go from an ordinary topic return to the owning procedure
 
 The new grid follows the original roster order, then command order in each topic. Find unseen goes to the first unobserved exit. Find separate check goes to the controls that use imported history or a dictionary with repeat marks. Show procedure works in either direction. A decline means that particular subject did not run to acceptance. Its replacement can still return normally.
+
+## The same return order in the README
+
+The README draws each return in the same position as the interactive map. Green and blue show acceptances and declines in the combined command traces. Purple and gold identify visits supported only by an imported history or a separate word reuse check. Gray entries have neither observation. The numerator counts the combined traces only. A decline and a successful replacement can belong to the same contact.

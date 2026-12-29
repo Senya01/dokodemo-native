@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -1223,6 +1223,23 @@ def map_svg(data: dict) -> str:
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, end_grid, palette, 23, "endings")
             note = ("First, second, third and backup. The final three squares test the backup with a starting word, "
                     "a new lesson and the player name.")
+            svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
+            bottom += 19
+        from native_verification import topic_exit_groups
+        journal = verification["run"]
+        exits = topic_exit_groups(journal["tests"], journal.get("script_coverage"), current=False)
+        if exits:
+            palette = {"A": ("#39b873", "Accept"), "D": ("#84bdc8", "Decline"),
+                       "H": ("#ce99ec", "Imported history only"), "W": ("#efbe60", "Used words only"),
+                       "-": ("#a0a9b6", "Unseen")}
+            sites = "".join(exits.values())
+            covered = sites.count("A") + sites.count("D")
+            controlled = sites.count("H") + sites.count("W")
+            title = (f"Ordinary topic returns    {covered:,}/{len(sites):,} in combined traces"
+                     f"    ·    {controlled} separate    ·    {sites.count('-')} unseen")
+            top = section(bottom+18, title, palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, exits, palette, 7, "returns")
+            note = ("One square per return, in roster order. Separate controls do not increase the combined trace count.")
             svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
             bottom += 19
         if all("conditionals" in row for row in programs.values()):
