@@ -4,6 +4,7 @@
 #include "profile_date.h"
 #include "room_item_actions_renderer.h"
 #include "room_vocabulary.h"
+#include "recovered/calendar_native.h"
 #include "recovered/rng_native.h"
 #include <algorithm>
 #include <cstdio>
@@ -71,6 +72,7 @@ void RoomFriendNotebook::SortContacts() {
         return x==y ? a<b : x<y;
     });
     selected_=0;
+    scroll_=target_scroll_=0;
 }
 
 void RoomFriendNotebook::OpenActions(unsigned cursor) {
@@ -85,8 +87,11 @@ void RoomFriendNotebook::FinishDeletion() {
     if (!deletion_pending()) return;
     // 2B57C invalidates the sort after the owner's event has cleared the card.
     const unsigned cursor=selected_;
+    const float scroll=scroll_,target=target_scroll_;
     ReadContacts();
     selected_=count() ? std::min(cursor,count()-1) : 0;
+    scroll_=scroll;
+    target_scroll_=cursor<count() ? target : count()>=6 ? float(22*(count()-6)) : 0.f;
     phase_=Phase::list;
 }
 
@@ -94,6 +99,12 @@ std::vector<unsigned> RoomFriendNotebook::TakeEffects() {
     return std::exchange(effects_,{});
 }
 void RoomFriendNotebook::Step(std::uint32_t buttons,bool fade_complete,recovered::RngNativeOwner* rng) {
+    HandleInput(buttons,fade_complete,rng);
+    // 2A9E8 advances the paper even when a held key reaches the last row.
+    scroll_+=(target_scroll_-scroll_)*.125f;
+}
+
+void RoomFriendNotebook::HandleInput(std::uint32_t buttons,bool fade_complete,recovered::RngNativeOwner* rng) {
     const auto edges=buttons & ~previous_;
     previous_=buttons;
     constexpr auto dirs=DirectionRepeats::masks;
@@ -164,6 +175,8 @@ void RoomFriendNotebook::Step(std::uint32_t buttons,bool fade_complete,recovered
             if (!selected_ && !(edges&dirs[1])) return;
             selected_=(selected_+n-1)%n;
         }
+        const float row=float(selected_*22);
+        target_scroll_=std::clamp(target_scroll_,std::max(0.f,row+22.f-132.f),row);
         effects_.push_back(6);
     } else if (move[2] || move[3]) {
         const unsigned old=tab_;
@@ -199,16 +212,58 @@ bool RoomFriendNotebook::Draw(const AcceptedProfile& profile,std::string_view sa
                               std::size_t offset) const {
     std::vector<Cb2aClip> pose;
     for (unsigned i=0;i<10;++i) pose.push_back({i,0});
+    constexpr int actor_stamp[]{5,4,1,2,3}; // D84F4 -> 1466C
     if (!detail()) {
-        pose.insert(pose.end(),{{0,1,true},{1,int(tab_+1),true},{5,1,true}});
-        if (!scene_.Draw(0,pose,vram,offset)) return false;
-        constexpr unsigned page=8;
-        const unsigned start=(selected_/page)*page;
-        for (unsigned i=start;i<std::min(start+page,count());++i) {
-            const auto name=vocabulary_->FieldText(contacts_.at(i),1);
-            const auto color=i==selected_ ? std::array<unsigned,3>{78,45,156} : std::array<unsigned,3>{85,47,13};
-            DrawUiText(name,112,69+int(20*(i-start)),font,vram,offset,color,1.f,{112,64,415,242});
+        // 2B5E8..2B898 clips the selection and moving rows below the tab strip.
+        pose.insert(pose.end(),{{0,1,true},{1,int(tab_+1),true},{5,purpose_==Purpose::choose_guest?2:1,true}});
+        Cb2aPlacement anchor{};
+        if (!scene_.Draw(0,pose,vram,offset,{},[&](unsigned node,int x,int y) {
+            if (node==76) anchor={float(x-240),float(y-136)};
+        },{{78,0}})) return false;
+        if (count()) {
+            const int top=std::clamp(int(anchor.y)+136,0,272);
+            const int bottom=std::min(272,top+160);
+            std::vector<std::uint8_t> rows(vram.begin()+offset,vram.begin()+offset+4*(512*271+480));
+            const Cb2aPlacement cursor{anchor.x,anchor.y+float(selected_*22)-scroll_};
+            if (!scene_.Draw(2,pose,rows,0,cursor)) return false;
+            const unsigned first=unsigned(scroll_/22.f);
+            for (unsigned i=first;i<count();++i) {
+                const float y_offset=float(i*22)-scroll_;
+                if (y_offset>154.f) break;
+                // 2C664 fetches fields 1, 21, 22 and 5 from the same sorted card.
+                const unsigned row=contacts_[i];
+                const bool dated=vocabulary_->HasField(row,5);
+                const auto date=dated ? recovered::CalendarBcdDate68FE0(
+                    int(unsigned(vocabulary_->FieldInt(row,5))&0x0fffffffu)) : 0u;
+                const std::array<unsigned,3> ink=i==selected_ ? std::array<unsigned,3>{253,253,253}
+                                                              : std::array<unsigned,3>{85,47,13};
+                Cb2aPlacement badge{};
+                const auto field=[&](unsigned node,int x,int y) {
+                    if (node==93) badge={float(x-240),float(y-136)};
+                    if (node==92 || node==94)
+                        DrawUiText(vocabulary_->FieldText(row,node==92?1:21),x,y,font,rows,0,ink,
+                                   1.f,{0,0,480,272},0.f);
+                    if ((node==95 || node==96) && dated) {
+                        const int value=Bcd((node==95 ? date>>8 : date)&255);
+                        char text[16]{};
+                        std::snprintf(text,sizeof(text),"%2d%s",value,node==95 ? "\x8c\x8e" : "\x93\xfa");
+                        const int left=x-int(MeasureUiText(text,font,1.f,0.f));
+                        DrawUiText(text,left,y,font,rows,0,ink,1.f,{0,0,480,272},0.f);
+                    }
+                };
+                if (!scene_.Draw(3,pose,rows,0,{0,y_offset},field)) return false;
+                const int actor=vocabulary_->HasField(row,22) ? vocabulary_->FieldInt(row,22) : -1;
+                if (actor!=-1) {
+                    pose.push_back({4,unsigned(actor)<5 ? actor_stamp[actor] : actor==8 ? 6 : 7,true});
+                    if (!scene_.Draw(4,pose,rows,0,badge)) return false;
+                    pose.pop_back();
+                }
+            }
+            for (int y=top;y<bottom;++y) std::copy_n(rows.data()+y*2048,1920,vram.data()+offset+y*2048);
         }
+        // Node 78 attaches root 5. Composite it once in the foreground so
+        // the trailing row cannot paint over the current mode's button hints.
+        if (!scene_.Draw(5,pose,vram,offset)) return false;
         // 2B058 and 2B3E0 position SELECT and TRC relative to the screen center.
         if (actions_visible()) {
             const auto label=[&](unsigned row) -> std::string_view {
@@ -222,7 +277,7 @@ bool RoomFriendNotebook::Draw(const AcceptedProfile& profile,std::string_view sa
                                     font,vram,offset);
         return true;
     }
-    constexpr int actor_stamp[]{5,4,1,2,3}; // D84F4 -> 1466C
+
     if (profile.actor>=5) return false;
     const int seal=own_card_ ? 3*(actor_stamp[profile.actor]-1)+int(stamp_) : 0;
     pose.insert(pose.end(),{{6,1,true},{7,1,true},{8,seal,true},{9,1,true}});

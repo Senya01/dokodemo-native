@@ -3399,3 +3399,7 @@ A held direction now keeps its repeat phase through the fade into System > Optio
 ## Holding a direction in the friend list
 
 The list checks Down and Up before choosing a tab, as in BOOT 2AD44 through 2AF74. A held key repeats after ten samples and every two thereafter, stopping at either end. Testing all five companions with 99 contacts showed 98 forward and 98 reverse moves in each session. The last selection reaches the same sorted contact row when inviting a visitor. The test also covers 37 tab hold lengths and empty lists.
+
+## The four columns in the friend notebook
+
+NOTE supplies the row, selection and portrait positions. The notebook reads each player name, companion kind, nickname and meeting date from the same contact. It displays the invitation controls only while choosing a visitor. The test changes six inputs independently for all five companions, checks where each change appears, and follows the paper through both directions on a full page of 99 contacts. These are native frame comparisons. They do not measure pixel identity against a PSP.

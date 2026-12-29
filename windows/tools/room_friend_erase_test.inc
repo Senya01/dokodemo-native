@@ -81,6 +81,10 @@ void CheckFriendArrows(const std::filesystem::path& game, const dokodemo::gamepl
         }
         book.TakeEffects();
         const auto first=image();
+        const auto first_frame=vram;
+        float expected=reverse?float(93*22)*15.f/64.f:0.f;
+        Require(book.scroll()==expected,"Incorrect starting paper position");
+        unsigned first_visible=reverse?93:0;
         unsigned index=reverse?98:0;
         const unsigned mask=reverse?0x10:0x40;
         for(unsigned n=0;n<222;++n) {
@@ -91,9 +95,15 @@ void CheckFriendArrows(const std::filesystem::path& game, const dokodemo::gamepl
                 index=reverse?index-1:index+1;
                 ++changes;
             }
+            if(index<first_visible) first_visible=index;
+            if(index>first_visible+5) first_visible=index-5;
+            expected+=(float(first_visible*22)-expected)/8.f;
+            Require(book.scroll()==expected,"Incorrect friend paper movement");
             if(!reverse && (n==0 || n==10 || n==22 || n==221)) {
                 const auto drawn=image();
-                // Equal names at the same visible index on two pages can look identical.
+                Require(std::equal(first_frame.begin(),first_frame.begin()+89*2048,vram.begin()) &&
+                        std::equal(first_frame.begin()+249*2048,first_frame.end(),vram.begin()+249*2048),
+                        "Moving rows escaped the notebook");
                 if(n==0 || n==10) Require(drawn!=first,"First two moves did not change the list");
             }
             if(book.selection()!=index) std::cout<<"Wrong friend at "<<n<<" got "<<book.selection()
@@ -103,7 +113,9 @@ void CheckFriendArrows(const std::filesystem::path& game, const dokodemo::gamepl
             const auto cues=book.TakeEffects();
             Require(moved ? cues==std::vector<unsigned>{6}:cues.empty(),"Wrong friend selection cue");
         }
-        step(0);
+        for(unsigned n=0;n<128;++n) step(0);
+        const float delta=book.scroll()-float(first_visible*22);
+        Require(delta<.001f && delta>-.001f,"Paper stopped moving before the last friend was visible");
         step(mask);
         Require(book.selected_row()==(reverse?601:699),"Release did not permit wrap");
         step(0);
@@ -142,6 +154,55 @@ void CheckFriendArrows(const std::filesystem::path& game, const dokodemo::gamepl
     std::cout<<"Input friends "<<actor<<" rows 99 moves "<<changes<<" modes 2\n";
 }
 
+// Use a single live card and vary one input at a time. The header, other
+// columns and bottom controls must survive each replacement unchanged.
+void CheckFriendColumns(const std::filesystem::path& game,
+                        const dokodemo::gameplay::RoomVocabulary& empty,
+                        const dokodemo::gameplay::RoomVocabulary& peer,
+                        unsigned actor) {
+    using namespace dokodemo::gameplay;
+    RoomFriendNotebook book;
+    std::string error;
+    if(!book.Load(game/"assets/game/notebook",error)) throw std::runtime_error(error);
+    const auto font=RoomFont(game);
+    const auto card=peer.OfferFriendCard(true,42);
+    const auto render=[&](auto offer,unsigned minute,bool guest=false) {
+        auto words=empty;
+        words.SetCalendarMinute(minute);
+        Require(words.ReceiveFriendCard(offer)==601,"Bad column fixture");
+        book.Open(0,&words,guest?RoomFriendNotebook::Purpose::choose_guest:RoomFriendNotebook::Purpose::browse);
+        book.Step(0,true,nullptr);
+        std::vector<std::uint8_t> image(surface+32,71);
+        Require(book.Draw(AcceptedProfile{},"",font,image,16),"Cannot draw friend fields");
+        Require(std::all_of(image.begin(),image.begin()+16,[](auto x){ return x==71; }) &&
+                std::all_of(image.end()-16,image.end(),[](auto x){ return x==71; }),"Friend surface overrun");
+        return image;
+    };
+    const auto base=render(card,0);
+    const auto changed=[&](const auto& frame,int left,int top,int right,int bottom) {
+        unsigned pixels=0;
+        for(int y=0;y<272;++y) for(int x=0;x<480;++x) {
+            const unsigned pos=16+4*(512*y+x);
+            if(std::equal(base.begin()+pos,base.begin()+pos+3,frame.begin()+pos)) continue;
+            Require(left<=x && x<right && top<=y && y<bottom,"Friend field overprinted another region");
+            ++pixels;
+        }
+        Require(pixels>5,"Missing friend card field");
+    };
+    auto variant=card;
+    variant.children.at(1).text="AYA";
+    changed(render(variant,0),47,89,151,115);
+    variant=card;
+    variant.children.at(22).word=0x20000000u|actor;
+    changed(render(variant,0),152,89,212,115);
+    variant=card;
+    variant.children.at(21).text="TAMA";
+    changed(render(variant,0),213,89,328,115);
+    changed(render(card,31*1440),329,89,388,115); // Feb 1
+    changed(render(card, 9*1440),388,89,434,115); // Jan 10
+    changed(render(card,0,true),175,230,480,272);
+}
+
 void FriendEraseTests(const std::filesystem::path& game) {
     using namespace dokodemo::gameplay;
     using calendar_diary_checks::Same;
@@ -166,6 +227,7 @@ void FriendEraseTests(const std::filesystem::path& game) {
     for (unsigned actor=0;actor<5;++actor) {
         auto full=load(actor,false);
         const auto peer=load((actor+1)%5,true);
+        CheckFriendColumns(game,full,peer,actor);
         // Fill both ends of GAME11. Keep one local visitor among same-name peers.
         for (unsigned slot=1;slot<=99;++slot) {
             const auto row=slot==2 ? full.IntroduceVisitor("GUEST",int(minute)) :

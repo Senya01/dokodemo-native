@@ -42,6 +42,7 @@ public:
     unsigned tab() const { return tab_; }
     unsigned count() const { return unsigned(contacts_.size()); }
     unsigned selection() const { return selected_; }
+    float scroll() const { return scroll_; }
     int selected_row() const { return contacts_.empty() ? -1 : int(contacts_.at(selected_)); }
     std::vector<unsigned> TakeEffects();
 private:
@@ -54,11 +55,13 @@ private:
     ProfileConfirmation question_;
     unsigned action_=0,action_count_=0,frame_=0;
     unsigned tab_=0,stamp_=0,selected_=0;
+    float scroll_=0,target_scroll_=0;
     bool own_card_=true;
     const RoomVocabulary* vocabulary_=nullptr;
     std::vector<unsigned> contacts_;
     void ReadContacts();
     void SortContacts();
+    void HandleInput(std::uint32_t buttons,bool fade_complete,recovered::RngNativeOwner* rng);
     void OpenActions(unsigned cursor);
     std::uint32_t previous_=0;
     DirectionRepeats directions_;
