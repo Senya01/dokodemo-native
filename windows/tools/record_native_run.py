@@ -455,6 +455,16 @@ def read_lesson_menu(lines, actor, key, scene, prompts, labels):
             retry = (match[0].replace(" route ", " retry ")
                      .replace(f"editors {edits} answers {answers} ", f"editors {edits+1} answers {answers+1} "))
             require(next(lines, "") == retry, f"Wrong re-entry for invitation {actor}/{key}/{pick}")
+            if fixed and len(rows) == 8 and pick == 6:
+                # The two ordinary answers above each confirmed the first
+                # suffix. Verify the three further outcomes per draft.
+                for back in (0, 1):
+                    for change, clear in ((0, 1), (1, 0), (1, 1)):
+                        extra = (f"Address actor {actor} descriptor {key} retry {back} "
+                                 f"change {change} clear {clear} editors {2+back+change} "
+                                 f"confirm {1+change-clear} answers {answers+back+change-clear} "
+                                 "away 1 row 177 restored 1")
+                        require(next(lines, "") == extra, f"Wrong address correction for invitation {actor}/{key}")
     if rows:
         digest = re.fullmatch(rf"{tag} labels actor {actor} descriptor {key} count {len(rows)} sha256 ([0-9a-f]{{64}})",
                               next(lines, ""))
@@ -478,8 +488,8 @@ def familiar_measurements(name, output):
     length = {entry: n for n, ids in limits.items() for entry in ids}
     lines = iter(s for s in output.splitlines() if s.startswith((
         "Starting familiar ", "Familiar actor ", "Lesson route ", "Lesson retry ", "Lesson labels ",
-        "Follow route ", "Follow retry ", "Follow labels ", "Lesson catalog ")))
-    prompts, lessons, labels, retries = {}, {}, {}, {}
+        "Follow route ", "Follow retry ", "Follow labels ", "Lesson catalog ", "Address actor ")))
+    prompts, lessons, labels, retries, address = {}, {}, {}, {}, {}
     visited = set()
     paths = reused = over = maximum = 0
     for _ in offers:
@@ -492,6 +502,8 @@ def familiar_measurements(name, output):
         if count:
             lessons[f"outing_lesson_{key}"] = count
             retries[f"outing_retry_{key}"] = count-1
+            if fixed_class(key) and count == 8:
+                address[f"outing_address_{key}"] = 8
         limit = length.get(key, 6)
         result = re.fullmatch(rf"Familiar actor {actor} scene {offers[key]} descriptor {key} "
                               rf"limit {limit} reuse ([01])", next(lines, ""))
@@ -509,7 +521,7 @@ def familiar_measurements(name, output):
                                     f"prompts {len(lessons)} replies {sum(lessons.values())} "
                                     f"retries {sum(retries.values())}")
             and not next(lines, None), f"Incomplete known-place outcomes for {name}")
-    return {**lessons, **retries, "offers": len(offers), "paths": paths, "maximum_length_visits": maximum,
+    return {**lessons, **retries, **address, "offers": len(offers), "paths": paths, "maximum_length_visits": maximum,
             "over_limit_stays": over, "reused_words": reused, "second_editors": len(offers)-reused}
 
 

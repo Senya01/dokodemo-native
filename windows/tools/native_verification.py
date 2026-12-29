@@ -1132,8 +1132,11 @@ def outing_lessons(tests, *, current=True):
               for a, record in records.items()}
     retries = {a: {k: v for k, v in record.get("observations", {}).items() if k.startswith("outing_retry_")}
                for a, record in records.items()}
-    with_retry = current or any(retries.values())
-    has_fixed = current or any(2 in data.values() for data in fields.values())
+    address = {a: {k: v for k, v in record.get("observations", {}).items() if k.startswith("outing_address_")}
+               for a, record in records.items()}
+    with_address = current or any(address.values())
+    with_retry = with_address or any(retries.values())
+    has_fixed = with_address or any(2 in data.values() for data in fields.values())
     full_menu = current or any(19 in data.values() for data in fields.values())
     if not with_retry and not any(fields.values()):
         return {}
@@ -1158,6 +1161,14 @@ def outing_lessons(tests, *, current=True):
                     f"Incomplete replacement words for {actor}")
             for k, menu in menus.items():
                 menu["retries"] = retries[actor][f"outing_retry_{k}"]
+        if with_address:
+            expected = {f"outing_address_{k}": 8 for k, menu in menus.items()
+                        if menu["fixed"] and len(menu["rows"]) == 8}
+            require(address[actor] == expected and all(type(n) is int for n in address[actor].values()),
+                    f"Incomplete custom addresses for {actor}")
+            for k, menu in menus.items():
+                if f"outing_address_{k}" in expected:
+                    menu["address_paths"] = address[actor][f"outing_address_{k}"]
         result[actor] = menus
     return result
 

@@ -3675,6 +3675,12 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                         lines.append(f"{tag} retry actor 0 descriptor {key} filter 7 extra 0 scene {scene} "
                                      f"mask {mask} intro {intro} count {len(rows)} pick {pick} editors {edits+1} "
                                      f"answers {answers+1} away 1 row 177 type {kind} subtype {detail} restored 1")
+                        if fixed and len(rows) == 8 and pick == 6:
+                            for back in (0, 1):
+                                for change, clear, confirms in ((0, 1, 0), (1, 0, 2), (1, 1, 1)):
+                                    lines.append(f"Address actor 0 descriptor {key} retry {back} change {change} "
+                                                 f"clear {clear} editors {2+back+change} confirm {confirms} "
+                                                 f"answers {answers-1+back+confirms} away 1 row 177 restored 1")
                 if rows:
                     lines.append(f"{tag} labels actor 0 descriptor {key} count {len(rows)} sha256 {intro:064x}")
                 lines.append(f"Familiar actor 0 scene {scene} descriptor {key} limit {limit} reuse {int(key in reused)}")
@@ -3694,7 +3700,19 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         self.assertEqual(choices[13]["rows"][3], ("Description", 8, 26, 7))
         self.assertEqual(choices[102]["rows"][3], ("Description", 8, 26, 8))
         self.assertEqual(sum(m["retries"] for m in choices.values()), 452)
-        first = {k: n for k, n in result.items() if not k.startswith("outing_retry_")}
+        self.assertEqual(choices[17]["address_paths"], 8)
+        self.assertEqual(sum(m.get("address_paths", 0) for m in choices.values()), 144)
+        self.assertNotIn("address_paths", choices[35])
+        previous = {k: v for k, v in result.items() if not k.startswith("outing_address_")}
+        legacy = {name: {"state": "passed", "observations": previous}}
+        self.assertNotIn("address_paths", outing_lessons(legacy, current=False)["Toro"][17])
+        with self.assertRaises(ValueError):
+            outing_lessons(legacy)
+        for key, n in ((17, True), (17, 8.0), (17, 7), (35, 8)):
+            bad = {**result, f"outing_address_{key}": n}
+            with self.assertRaises(ValueError):
+                outing_lessons({name: {"state": "passed", "observations": bad}}, current=False)
+        first = {k: n for k, n in previous.items() if not k.startswith("outing_retry_")}
         before = {name: {"state": "passed", "observations": first}}
         self.assertNotIn("retries", outing_lessons(before, current=False)["Toro"][35])
         with self.assertRaises(ValueError):
@@ -3702,7 +3720,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         copy = dict(result, outing_retry_35=True)
         with self.assertRaises(ValueError):
             outing_lessons({name: {"state": "passed", "observations": copy}})
-        for prefix in ("Lesson retry", "Lesson labels", "Follow retry", "Follow labels"):
+        for prefix in ("Lesson retry", "Lesson labels", "Follow retry", "Follow labels", "Address actor"):
             index = next(i for i, line in enumerate(lines) if line.startswith(prefix))
             for change in ([], [lines[index]]*2, [lines[index]+"0"]):
                 with self.assertRaises(ValueError):

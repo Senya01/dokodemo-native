@@ -3211,3 +3211,7 @@ All 91 invitations with an address menu now exercise four endings on both the fi
 ## The decisions behind a custom address
 
 The private installation check locates the confirmation after each resident's name menu and verifies the two labels, the jump back to the editor, and the empty suffix branch that writes the default to field 13. It matches each invitation and both word drafts to the three additional correction paths. This check uses scripts supplied with the local installation.
+
+## What the address count includes
+
+Each address prompt contributes eight paths. For both words the test either confirms the custom suffix, cancels, corrects the suffix, or cancels the replacement. The reader checks the edit and answer counts, the destination, the dictionary row after returning, and the order of the paths. Reports made before the editor checks retain their original scope.
