@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 
 namespace {
 using namespace dokodemo;
@@ -79,6 +80,7 @@ void CheckGiftScreens(const RoomInventory& source, const RoomInventoryRenderer& 
         check_bag.Step(0);
         check_bag.Step(right);
         check(check_bag.filter()==1,"A released filter button could not wrap");
+        std::string first_filter;
         for(unsigned count=1;count<=37;++count) {
             DirectionRepeats room;
             for(unsigned n=0;n<count;++n) room.Tick(right);
@@ -89,9 +91,11 @@ void CheckGiftScreens(const RoomInventory& source, const RoomInventoryRenderer& 
             check(check_bag.filter()==initial,"Premature filter change");
             check_bag.Step(right);
             check(check_bag.filter()==initial+unsigned(count%2==0),"First repeat lost the room phase");
+            first_filter.push_back(check_bag.filter()==initial?'2':'1');
             check_bag.Step(right);
             check(check_bag.filter()==initial+1,"Missing filter repeat after entry");
         }
+        std::cout<<"First move bag "<<mode<<' '<<first_filter<<'\n';
     }
     auto bag=source;
     const auto draw=[&] {

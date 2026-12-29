@@ -2748,6 +2748,9 @@ void RelearnAfterDeletion(gameplay::RoomTalkState talk,const recovered::PackageV
         std::cout<<"Input memo first tab "<<book.tab()<<'\n';
         Check(book.tab()==2,"Memo lost the first opening sample");
     }
+    // Each hex digit is the first update that actually changes the tab
+    // after opening, cancelling a reading edit or accepting it.
+    std::array<std::string,3> first_move;
     for(unsigned duration=1;duration<=37;++duration) {
         gameplay::DirectionRepeats room;
         for(unsigned n=0;n<duration;++n) room.Tick(0x20);
@@ -2757,6 +2760,7 @@ void RelearnAfterDeletion(gameplay::RoomTalkState talk,const recovered::PackageV
         Check(opening.tab()==1,"Notebook input leaked through the fade");
         opening.Step(0x20);
         Check(opening.tab()==1+unsigned(duration%2==0),"First notebook repeat out of phase");
+        first_move[0].push_back(opening.tab()==1?'2':'1');
         opening.Step(0x20);
         Check(opening.tab()==2,"Missing notebook repeat after entry");
 
@@ -2785,16 +2789,20 @@ void RelearnAfterDeletion(gameplay::RoomTalkState talk,const recovered::PackageV
             Check(book.list_ready() && book.tab()==13 && current.FieldText(first,2)==text &&
                   book.selected_item()->reading==text,"Editor returned a stale word");
             const auto next=duration<=10 ? 11-duration : 1+duration%2;
-            for(unsigned n=1;n<next;++n) {
+            unsigned waited=0;
+            do {
                 book.Step(0x80);
-                Check(book.tab()==13,"A repeat escaped early from the editor");
-            }
-            book.Step(0x80);
+                ++waited;
+            } while(book.tab()==13 && waited<next);
+            Check(waited==next,"A repeat escaped early from the editor");
             Check(book.tab()==12,"Missing repeat when leaving the reading editor");
+            first_move[accept?2:1].push_back("0123456789a"[waited]);
             book.Step(0x80);
             Check(book.tab()==12,"Reading editor caused a double press");
         }
     }
+    for(unsigned i=0;i<first_move.size();++i)
+        std::cout<<"First move memo "<<i<<' '<<first_move[i]<<'\n';
     std::cout<<"Input memo opening 37 accept 37 cancel 37\n";
     const std::array<std::string_view,2> important_beautiful{"\x91\xe5\x90\xd8","\x83\x4c\x83\x8c\x83\x43"};
     AskWearableTraits(talk,font,19,{10,15},important_beautiful);

@@ -128,6 +128,7 @@ void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned act
         if(i) Turn(diary,left,unsigned(i-1));
     }
     Close(diary);
+    std::string first_turn;
     for(unsigned duration=1;duration<=37;++duration) {
         DirectionRepeats room;
         for(unsigned n=0;n<duration;++n) room.Tick(left);
@@ -137,6 +138,7 @@ void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned act
         Require(diary.ready() && diary.selection()==27,"Left leaked through the diary cover");
         diary.Step(left);
         Require(diary.turning_page()==(duration%2==0),"Lost the incoming diary repeat phase");
+        first_turn.push_back(diary.turning_page()?'1':'2');
         if(diary.ready()) diary.Step(left);
         Require(diary.turning_page() && diary.selection()==26 && diary.current()==27,
                 "The old diary leaf was replaced before closing");
@@ -151,6 +153,7 @@ void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned act
         diary.Step(0);
         Close(diary);
     }
+    std::cout<<"First move diary "<<actor<<' '<<first_turn<<'\n';
     std::cout<<"Input diary actor "<<actor<<" holds 37 turns 74\n";
     diary.Restore(full);
     diary.Open(0,2026,12,29,0);

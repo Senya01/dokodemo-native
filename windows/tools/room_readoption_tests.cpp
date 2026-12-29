@@ -15,6 +15,7 @@
 #include <iostream>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -32,6 +33,7 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     constexpr unsigned circle=0x2000, cross=0x4000, right=0x20, down=0x40;
     // Enter with a direction already down. Both the cursor and the
     // slider wait for the repeat due on the first or second active frame.
+    std::array<std::string,2> first_option;
     for (unsigned count=1;count<=37;++count) {
         for (auto mask:{down,right}) {
             DirectionRepeats room;
@@ -48,6 +50,10 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
                 Require(options.cursor()==(mask==down ? moved:0) &&
                         options.values()[0]==2+(mask==right ? moved:0),
                         "Missed a repeat at the Options transition");
+                if (!n) {
+                    const bool changed=options.cursor()!=0 || options.values()[0]!=2;
+                    first_option[mask==right].push_back(changed?'1':'2');
+                }
             }
             for (unsigned i=0;i<48;++i) options.Step(mask,true);
             Require(mask==down ? options.cursor()==2 : options.values()[0]==4,
@@ -58,11 +64,21 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
                     "Cancelling Options failed to undo a held slider");
         }
     }
+    for (unsigned i=0;i<first_option.size();++i)
+        std::cout<<"First move options "<<i<<' '<<first_option[i]<<'\n';
     const auto slot=install/"savedata"/"UCJS10002000";
     Require(fs::canonical(install)!=fs::canonical(source.parent_path().parent_path()) &&
             !fs::exists(slot.parent_path()),"Replacement test needs its own installation");
     const auto original_bytes=ReadRetailSlot(source);
-    auto original=DecodeRetailUtilityRequest(original_bytes,RetailSaveProfile{});
+    // Each profile owns 68,432 bytes. Construct the four decoded fixtures
+    // directly on the heap so the test leaves stack space for the title loop.
+    const auto empty=std::make_unique<RetailSaveProfile>();
+    const auto decode=[&](const std::vector<std::uint8_t>& bytes) {
+        return std::unique_ptr<RetailUtilityContents>(
+            new RetailUtilityContents(DecodeRetailUtilityRequest(bytes,*empty)));
+    };
+    const auto original_owner=decode(original_bytes);
+    auto& original=*original_owner;
     auto old=RoomSaveOwners::FromActorGraph(original.actor);
     Require(old.progression_words[0].children.at(0).word==0x20000000u &&
             (old.progress_flags[0].children.at(0).word&7)==7u,"Expected a completed stay");
@@ -124,7 +140,7 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     CheckDepartedRoom(install);
     const auto prior=ReadRetailSlot(slot);
     const auto old_profile=original.profile.ReadProfile();
-    calendar=DecodeRetailUtilityRequest(prior,RetailSaveProfile{}).profile.SavedAt();
+    calendar=decode(prior)->profile.SavedAt();
     AdvanceTestDate(calendar);
     calendar[3]=14;
     calendar[2]=5;
@@ -252,7 +268,8 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     };
     save();
     const auto replacement_bytes=ReadRetailSlot(slot);
-    const auto replacement=DecodeRetailUtilityRequest(replacement_bytes,RetailSaveProfile{});
+    const auto replacement_owner=decode(replacement_bytes);
+    const auto& replacement=*replacement_owner;
     const auto profile=replacement.profile.ReadProfile();
     const auto new_owners=RoomSaveOwners::FromActorGraph(replacement.actor);
     const auto& new_rows=new_owners.dictionary.children.at(0).children;
@@ -400,7 +417,7 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
         music |= cold.RequestedMusic()==0;
     }
     Require(music && cold.Title().menu_variant()==2 &&
-            DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{}).profile.Options()==muted &&
+            decode(ReadRetailSlot(slot))->profile.Options()==muted &&
             ReadRetailSlot(source)==original_bytes,"Missing muted title music request or incorrect save");
     report("bank0",cold);
     return 0;

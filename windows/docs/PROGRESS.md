@@ -3439,3 +3439,7 @@ The Controller section traces a game button combination to its Windows and raw b
 ## Windows controls in the README
 
 The static map shows a 64 by 64 grid for the game buttons and two 16 by 16 grids for stick output. The center table gives the Windows, raw and game words for each button. The 16 Windows patterns for each delivered combination share one tile. They never increase the count of verified Windows requirements.
+
+## The first visible response to a held arrow
+
+The input regressions report the first cursor, tab, slider or page change after each of 37 incoming hold lengths. The 16 menu layouts, four bag modes, two option controls, five diary owners, two archive modes and three notebook handoffs each produce their own row. After an edit, the notebook measures the wait from the actual return to the list. The replacement test now allocates its large decoded profiles on the heap. This keeps the default Windows stack size even when it also records the Options timings.

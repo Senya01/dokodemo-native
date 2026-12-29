@@ -192,6 +192,7 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
         // The room hands off its current sample. Exercise both repeat
         // phases over short and long presses, including the hidden row.
         unsigned resumed=0;
+        std::string first_move;
         for (unsigned count=1;count<=37;++count) {
             dokodemo::gameplay::DirectionRepeats room;
             for (unsigned n=1;n<count;++n) room.Tick(down);
@@ -202,6 +203,7 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
             const bool due=(count%2)==0;
             check(!menu.Step(down) && menu.effects().size()==unsigned(due),"first room repeat");
             position(rows[unsigned(due)].index);
+            first_move.push_back(menu.effects().empty()?'2':'1');
             check(!menu.Step(down) && menu.effects().size()==unsigned(!due),"second room repeat");
             position(rows[1].index);
             wait(1);
@@ -209,6 +211,7 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
             ++resumed;
         }
         check(resumed==37,"incomplete room handoff");
+        std::cout<<"First move menu "<<flags<<' '<<first_move<<'\n';
         std::cout<<"Input menu "<<flags<<" lengths "<<resumed<<'\n';
 
         // Check both wrap directions and both ways to leave a popup before committing anything.

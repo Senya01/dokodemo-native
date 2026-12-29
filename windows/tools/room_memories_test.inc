@@ -12,6 +12,7 @@ int CheckMemorySlot(const std::filesystem::path& install,bool writing) {
     // The title room uses separate list modes for reading and archiving.
     // Test the controller boundary on a copy of the slot this process loaded.
     auto sample=std::make_unique<RetailSaveProfile>(state.profile);
+    std::string first_slot;
     for(unsigned duration=1;duration<=37;++duration) {
         DirectionRepeats room;
         for(unsigned n=0;n<duration;++n) room.Tick(down);
@@ -25,6 +26,7 @@ int CheckMemorySlot(const std::filesystem::path& install,bool writing) {
         Require(list.ready() && !list.selection() && list.archive_mode()==writing,"Wrong archive opening");
         touch(down);
         Require(list.selection()==unsigned(duration%2==0),"First archive repeat lost the room phase");
+        first_slot.push_back(list.selection()?'1':'2');
         touch(down);
         Require(list.selection()==1,"Missing archive repeat");
         for(unsigned n=0;n<44;++n) touch(down);
@@ -37,6 +39,7 @@ int CheckMemorySlot(const std::filesystem::path& install,bool writing) {
         Require(list.selection()==9 && !list.confirming() && !list.turning_page() && sample->bytes()==initial,
                 "Selecting a slot changed diary data");
     }
+    std::cout<<"First move archive "<<writing<<' '<<first_slot<<'\n';
     std::cout<<"Input memories writing "<<writing<<" holds 37\n";
     auto now=state.profile.SavedAt();
     now[3]=15;
