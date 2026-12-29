@@ -1,5 +1,6 @@
 #pragma once
 #include "cb2a_scene.h"
+#include "controller_input.h"
 #include "profile_adoption.h"
 #include "profile_fields.h"
 #include <array>
@@ -15,7 +16,8 @@ class RoomFriendNotebook {
 public:
     enum class Purpose { browse, choose_guest };
     bool Load(const std::filesystem::path& dir, std::string& error);
-    void Open(std::uint32_t buttons,const RoomVocabulary* vocabulary=nullptr,Purpose purpose=Purpose::browse);
+    void Open(std::uint32_t buttons,const RoomVocabulary* vocabulary=nullptr,Purpose purpose=Purpose::browse,
+              const DirectionRepeats::Samples& samples={});
     int ChosenGuest() const;
     void Step(std::uint32_t buttons, bool fade_complete, recovered::RngNativeOwner* rng);
     bool Draw(const AcceptedProfile& profile, std::string_view saying,
@@ -59,7 +61,7 @@ private:
     void SortContacts();
     void OpenActions(unsigned cursor);
     std::uint32_t previous_=0;
-    std::array<unsigned,4> held_{};
+    DirectionRepeats directions_;
     std::vector<unsigned> effects_;
 };
 }

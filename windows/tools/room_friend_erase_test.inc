@@ -49,6 +49,99 @@ void FriendMenuTests(dokodemo::gameplay::RoomVocabulary words) {
 }
 
 // Exercise the dictionary side of event 30 independently of the notebook UI.
+// 2AD44 and 2AE14 check vertical repeats before 2AECC and 2AF40
+// consider changing tabs. A fresh edge wraps, a held repeat stops.
+void CheckFriendArrows(const std::filesystem::path& game, const dokodemo::gameplay::RoomVocabulary& words,
+                       unsigned actor) {
+    using namespace dokodemo::gameplay;
+    RoomFriendNotebook book;
+    std::string error;
+    if(!book.Load(game/"assets/game/notebook",error)) throw std::runtime_error(error);
+    const auto font=RoomFont(game);
+    std::vector<std::uint8_t> vram(surface);
+    auto step=[&](unsigned mask) { book.Step(mask,true,nullptr); };
+    auto image=[&] {
+        std::fill(vram.begin(),vram.end(),0);
+        Require(book.Draw(AcceptedProfile{},"",font,vram,0),"Cannot render the friend list");
+        const auto frame=Visible(vram,0);
+        Require(frame.visible,"Blank friend list");
+        return frame.hash;
+    };
+    unsigned changes=0;
+    for (bool reverse:{false,true}) {
+        book.Open(0,&words,reverse?RoomFriendNotebook::Purpose::choose_guest:RoomFriendNotebook::Purpose::browse);
+        step(0);
+        step(0x80);
+        step(0);
+        Require(book.tab()==3 && book.count()==99 && book.selected_row()==699,"Wrong initial friend");
+        if(reverse) {
+            step(0x10);
+            step(0);
+            Require(book.selected_row()==601,"Fresh Up did not wrap");
+        }
+        book.TakeEffects();
+        const auto first=image();
+        unsigned index=reverse?98:0;
+        const unsigned mask=reverse?0x10:0x40;
+        for(unsigned n=0;n<222;++n) {
+            step(mask);
+            const bool pulse=!n || (n>=10 && n%2==0);
+            const bool moved=pulse && (reverse ? index>0:index<98);
+            if(moved) {
+                index=reverse?index-1:index+1;
+                ++changes;
+            }
+            if(!reverse && (n==0 || n==10 || n==22 || n==221)) {
+                const auto drawn=image();
+                // Equal names at the same visible index on two pages can look identical.
+                if(n==0 || n==10) Require(drawn!=first,"First two moves did not change the list");
+            }
+            if(book.selection()!=index) std::cout<<"Wrong friend at "<<n<<" got "<<book.selection()
+                                                 <<" expected "<<index<<'\n';
+            Require(book.selected_row()==int(699-index) && book.selection()==index,
+                    "Friend list did not follow vertical repeats");
+            const auto cues=book.TakeEffects();
+            Require(moved ? cues==std::vector<unsigned>{6}:cues.empty(),"Wrong friend selection cue");
+        }
+        step(0);
+        step(mask);
+        Require(book.selected_row()==(reverse?601:699),"Release did not permit wrap");
+        step(0);
+        step(mask|0x20);
+        Require(book.tab()==3 && book.selected_row()==(reverse?602:698),"Horizontal input stole vertical movement");
+        if(reverse) {
+            step(0);
+            step(0x2000);
+            Require(book.closing() && book.ChosenGuest()==602,"Wrong guest after a long hold");
+        }
+    }
+    for(unsigned duration=1;duration<=37;++duration) {
+        DirectionRepeats room;
+        for(unsigned n=0;n<duration;++n) room.Tick(0x20);
+        book.Open(0x20,&words,RoomFriendNotebook::Purpose::browse,room.samples());
+        for(unsigned n=0;n<10;++n) book.Step(0x20,n==9,nullptr);
+        Require(book.ready() && book.tab()==0,"Friend tab changed during entry");
+        step(0x20);
+        Require(book.tab()==unsigned(duration%2==0),"First tab repeat lost during entry");
+        step(0x20);
+        Require(book.tab()==1,"Missing tab repeat after entry");
+        for(unsigned n=0;n<24;++n) step(0x20);
+        Require(book.tab()==3,"Horizontal repeat wrapped");
+        step(0);
+        step(0x20);
+        Require(book.tab()==0,"Fresh Right did not wrap");
+    }
+    book.Open(0);
+    step(0);
+    step(0x60);
+    Require(book.ready() && !book.tab() && !book.count(),"Empty list passed Down through to its tab");
+    step(0);
+    step(0x20);
+    Require(book.tab()==1,"Cannot leave an empty friend tab");
+    Require(changes==196,"Missing a friend list position");
+    std::cout<<"Input friends "<<actor<<" rows 99 moves "<<changes<<" modes 2\n";
+}
+
 void FriendEraseTests(const std::filesystem::path& game) {
     using namespace dokodemo::gameplay;
     using calendar_diary_checks::Same;
@@ -79,6 +172,7 @@ void FriendEraseTests(const std::filesystem::path& game) {
                 full.ReceiveFriendCard(peer.OfferFriendCard(true,identity(slot)));
             Require(row==600+slot,"Unexpected slot while filling the friend notebook");
         }
+        CheckFriendArrows(game,full,actor);
         FriendMenuTests(full);
         const unsigned word=unsigned(full.ReserveWord());
         full.InitializeReserved(word,"WORD","WORD");

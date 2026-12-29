@@ -565,7 +565,7 @@ struct PostProfile::Data {
                 } else if (current_view == View::friends) {
                     const auto purpose=talk.choosing_visitor() ? RoomFriendNotebook::Purpose::choose_guest :
                                                                RoomFriendNotebook::Purpose::browse;
-                    friends.Open(buttons,&talk.vocabulary(),purpose);
+                    friends.Open(buttons,&talk.vocabulary(),purpose,directions.samples());
                     ReceiveSystemSounds(friends.TakeEffects());
                 } else if (current_view == View::diary) {
                     if (previous == View::diary) {

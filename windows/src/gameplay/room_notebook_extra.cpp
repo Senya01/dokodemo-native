@@ -36,7 +36,8 @@ bool RoomFriendNotebook::Load(const std::filesystem::path& dir,std::string& erro
     return scene_.Load(dir,note,error) && select_.Load(common,item_select_media,error) &&
            prompt_.Load(common,item_question_media,error);
 }
-void RoomFriendNotebook::Open(std::uint32_t buttons,const RoomVocabulary* vocabulary,Purpose purpose) {
+void RoomFriendNotebook::Open(std::uint32_t buttons,const RoomVocabulary* vocabulary,Purpose purpose,
+                              const DirectionRepeats::Samples& samples) {
     purpose_=purpose;
     chosen_guest_=-1;
     phase_=Phase::opening;
@@ -45,7 +46,7 @@ void RoomFriendNotebook::Open(std::uint32_t buttons,const RoomVocabulary* vocabu
     own_card_=true;
     ReadContacts();
     previous_=buttons;
-    held_.fill(0);
+    directions_.Open(buttons,samples);
     effects_={12};
 }
 void RoomFriendNotebook::ReadContacts() {
@@ -95,6 +96,8 @@ std::vector<unsigned> RoomFriendNotebook::TakeEffects() {
 void RoomFriendNotebook::Step(std::uint32_t buttons,bool fade_complete,recovered::RngNativeOwner* rng) {
     const auto edges=buttons & ~previous_;
     previous_=buttons;
+    constexpr auto dirs=DirectionRepeats::masks;
+    const auto move=directions_.Tick(buttons);
     if (phase_==Phase::opening) {
         if (fade_complete) phase_=Phase::list;
         return;
@@ -116,14 +119,6 @@ void RoomFriendNotebook::Step(std::uint32_t buttons,bool fade_complete,recovered
         }
         return;
     }
-    std::array<bool,4> move{};
-    constexpr unsigned dirs[]{0x20,0x80,0x40,0x10};
-    for (unsigned i=0;i<move.size();++i) {
-        auto& count=held_[i];
-        if (!(buttons&dirs[i])) { count=0; continue; }
-        move[i]=bool(edges&dirs[i]) || (count>=10 && count%2==0);
-        count=count<12?count+1:11;
-    }
     if (phase_==Phase::action_open || phase_==Phase::action_close) {
         if (++frame_<10) return;
         if (phase_==Phase::action_open) phase_=Phase::actions;
@@ -139,12 +134,12 @@ void RoomFriendNotebook::Step(std::uint32_t buttons,bool fade_complete,recovered
         return;
     }
     if (actions_ready()) {
-        if (move[2]) {
-            if (action_+1<action_count_ || (edges&dirs[2])) {
+        if (move[0]) {
+            if (action_+1<action_count_ || (edges&dirs[0])) {
                 action_=(action_+1)%action_count_;
                 effects_.push_back(6);
             }
-        } else if (move[3] && (action_ || (edges&dirs[3]))) {
+        } else if (move[1] && (action_ || (edges&dirs[1]))) {
             action_=(action_+action_count_-1)%action_count_;
             effects_.push_back(6);
         }
@@ -157,18 +152,27 @@ void RoomFriendNotebook::Step(std::uint32_t buttons,bool fade_complete,recovered
         }
         return;
     }
+    // BOOT 2AD44..2AF74 checks rows before tabs. A held key stops at
+    // either end and only a fresh press wraps the selection.
     if (move[0] || move[1]) {
+        if (contacts_.empty()) return;
+        const unsigned n=count();
+        if (move[0]) {
+            if (selected_+1==n && !(edges&dirs[0])) return;
+            selected_=(selected_+1)%n;
+        } else {
+            if (!selected_ && !(edges&dirs[1])) return;
+            selected_=(selected_+n-1)%n;
+        }
+        effects_.push_back(6);
+    } else if (move[2] || move[3]) {
         const unsigned old=tab_;
-        if (move[0] && (tab_<3 || (edges&dirs[0]))) tab_=(tab_+1)%4;
-        else if (!move[0] && (tab_ || (edges&dirs[1]))) tab_=(tab_+3)%4;
+        if (move[2] && (tab_<3 || (edges&dirs[2]))) tab_=(tab_+1)%4;
+        else if (!move[2] && (tab_ || (edges&dirs[3]))) tab_=(tab_+3)%4;
         if (old!=tab_) {
             SortContacts();
             effects_.push_back(6);
         }
-    } else if (!contacts_.empty() && (edges&0x50)) {
-        const unsigned n=count();
-        selected_=(selected_+((edges&0x40)?1:n-1))%n;
-        effects_.push_back(6);
     } else if (!contacts_.empty() && (edges&0x2000)) {
         if (purpose_==Purpose::choose_guest) {
             chosen_guest_=selected_row();

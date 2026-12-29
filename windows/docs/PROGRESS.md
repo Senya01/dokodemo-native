@@ -3395,3 +3395,7 @@ Holding Down for one update before opening the menu with Right now selects the n
 ## The first cursor movement in Options
 
 A held direction now keeps its repeat phase through the fade into System > Options. After an 80-frame hold the cursor moves immediately on the first interactive update. With 81 frames held it moves on the next one. Both cases continue through the existing sound preview, cancel and apply paths. The slider and row controls also cover 37 starting durations each and stop at their endpoints.
+
+## Holding a direction in the friend list
+
+The list checks Down and Up before choosing a tab, as in BOOT 2AD44 through 2AF74. A held key repeats after ten samples and every two thereafter, stopping at either end. Testing all five companions with 99 contacts showed 98 forward and 98 reverse moves in each session. The last selection reaches the same sorted contact row when inviting a visitor. The test also covers 37 tab hold lengths and empty lists.
