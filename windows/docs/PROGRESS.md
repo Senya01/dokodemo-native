@@ -3609,3 +3609,7 @@ Start with no matching words and cancel the first editor. In separate trials acc
 ## Counting lessons separately from deliveries
 
 The run reader matches the order of the editors, question counts, scene, service calls, inventory result and the exact word for each answer. It checks all four deliveries per companion and a declined first editor. Earlier reports retain their original scope. The first editor, a resumed editor and the eventual delivery can be three different visits.
+
+## The souvenir lesson panel
+
+Each companion has five cells. Skip the first lesson or start with one or two words and choose A or B. Select an item to see its dictionary row, whether the second lesson resumed and the relevant companion test. The panel requires a current run with every item, word and lesson count.
