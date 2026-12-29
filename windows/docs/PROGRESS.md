@@ -3689,3 +3689,7 @@ One more independent branch starts from the same first-day slot. A guest enters 
 ## Guest totals and rewards
 
 The recorder requires all 23 component cases for each resident in order, from the first visitor to paired invitations. It checks which guest the room thanked, the lesson count and any new gift. Only a separate room test can supply the player and guest contacts and the activity commands on either side of the save. The verifier takes the runner list from the route for each resident. Only Toro needs the additional contact test executable. Older reports without these observations stay blank.
+
+## The player's return on the guest map
+
+Select a tile to see the guests, words, guest row and outcome for that case. The four component tables separate single guests, new gifts, previously earned gifts and visits by two guests. The final row links to the five room tests that restore the lesson in a second process. Arrow keys move within each table.

@@ -254,9 +254,28 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#pose-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#pose-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#pose-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+:is(#visit-info,#recap-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#pose-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#recap-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#pose-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#recap-info,#phrase-info,#name-info,#card-info,#phone-info,#wheel-info,#reply-info,#souvenir-info,#attention-info,#pose-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+#recaps {margin-top:22px}
+#recaps h3 {margin:0;font:600 16px/1.3 system-ui}
+#recaps [data-recap=return] {--shade:var(--green)}
+#recaps [data-recap=gift] {--shade:var(--blue)}
+#recaps [data-recap=kept] {--shade:var(--amber)}
+#recaps [data-recap=saved] {--shade:#ce99ec}
+#recaps button {background:var(--shade);font-size:14px}
+#recap-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin:12px 0}
+#recap-save {margin-bottom:14px}
+#recaps caption {font-weight:600;text-align:left;color:var(--ink);margin-bottom:4px}
+#recap-grid th {white-space:normal;overflow-wrap:anywhere}
+@container visits (max-width:776px) {
+  #recap-grid {grid-template-columns:minmax(0,1fr)}
+}
+@container visits (max-width:357px) {
+  #recaps .visit-table th {font-size:11px}
+  #recaps .visit-table th:first-child {width:39px}
+  #recaps button {font-size:12px}
+}
 #attention {container-type:inline-size}
 #attention-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:12px 0}
 #attention-grid table {width:100%;table-layout:fixed;border-spacing:2px;border-collapse:separate}
@@ -959,6 +978,22 @@ dialog #close {display:block}
     <div id="visit-info">
       <div role="status"><strong id="visit-title"></strong><p id="visit-result"></p><p id="visit-note"></p></div>
       <div class="question-actions"><a id="visit-test">Test details</a><a id="visit-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+  <div id="recaps" hidden>
+    <div class="header-line"><h3>Back to the player</h3><span class="muted" id="recap-total"></span></div>
+    <p class="description" id="recap-help">After a visitor leaves, the companion tells the player about new friends and words. Each tile counts answers. The last row shows the saved word’s position after a restart. Select a tile for the full result.</p>
+    <div class="legend">
+      <span data-recap="return"><i class="swatch" aria-hidden="true"></i>Return to room</span>
+      <span data-recap="gift"><i class="swatch" aria-hidden="true"></i>New gift +</span>
+      <span data-recap="kept"><i class="swatch" aria-hidden="true"></i>Already claimed =</span>
+      <span data-recap="saved"><i class="swatch" aria-hidden="true"></i>Reloaded word</span>
+    </div>
+    <div id="recap-grid"></div>
+    <div id="recap-save"></div>
+    <div id="recap-info">
+      <div role="status"><strong id="recap-title"></strong><p id="recap-result"></p><p id="recap-note"></p></div>
+      <div class="question-actions"><a id="recap-test">Test details</a><a id="recap-code" target="_blank" rel="noreferrer">Test source</a></div>
     </div>
   </div>
 </section>
@@ -2317,6 +2352,125 @@ dialog #close {display:block}
   }
   localVisits();
 
+  function roomTables(help,kindKey,select) {
+    let active;
+    return (caption,headers)=>{
+      const table=el("table"),buttons=[];
+      table.className="visit-table";
+      table.createCaption().textContent=caption;
+      table.setAttribute("aria-describedby",help);
+      const header=(row,text,scope)=>{
+        const h=el("th",text);
+        h.scope=scope;
+        row.append(h);
+      };
+      const head=table.createTHead().insertRow();
+      headers.forEach(name=>header(head,name,"col"));
+      const body=table.createTBody();
+      let previous;
+      const addRow=label=>{
+        const row=body.insertRow();
+        header(row,label,"row");
+        return (text,kind,title,...data)=>{
+          const id=buttons.length,b=el("button",text);
+          b.type="button";
+          b.title=title;
+          b.setAttribute("aria-label",title);
+          b.setAttribute("aria-pressed","false");
+          b.dataset[kindKey]=kind;
+          b.tabIndex=id?-1:0;
+          const choose=()=>{
+            if(active) active.setAttribute("aria-pressed","false");
+            if(previous) previous.tabIndex=-1;
+            active=previous=b;
+            b.tabIndex=0;
+            b.setAttribute("aria-pressed","true");
+            select(title,...data);
+          };
+          b.addEventListener("click",choose);
+          b.addEventListener("focus",choose);
+          b.addEventListener("keydown",event=>visitCursor(event,buttons,id,headers.length-1));
+          buttons.push(b);
+          if(!id) previous=b;
+          row.insertCell().append(b);
+        };
+      };
+      return {table,addRow,buttons};
+    };
+  }
+
+  function guestRecaps() {
+    if(!fresh || $("#visits").hidden) return;
+    const actors=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const groups=[
+      ["Single visitor",[
+        [0,"New","First visit"],[1,"Esc","Cancel word entry"],[2,"Word","First lesson"],
+        [15,"Back","Repeat visit"],[16,"Ask","Return with a pending question"],
+        [17,"Teach","Returning guest teaches a word"],[18,"Name","Enter the player’s name"]]],
+      ["Gift thresholds · friends in the notebook",
+        [9,10,29,30,49,50,98,99].map((n,i)=>[i+3,String(n),n+" friends"])],
+      ["Gifts already claimed · friends in the notebook",
+        [10,30,50,99].map((n,i)=>[i+11,String(n),n+" friends · repeat reward check"])],
+      ["Two visitors · friends / new words",[
+        [19,"2 / 0","Two visitors"],[20,"10 / 0","Second visitor reaches ten friends"],
+        [21,"2 / 2","Two teachers"],[22,"10 / 2","Second teacher reaches ten friends"]]],
+    ];
+    const make=roomTables("recap-help","recap",(title,result,note,key,file)=>{
+      $("#recap-title").textContent=title;
+      $("#recap-result").textContent=result;
+      $("#recap-note").textContent=note;
+      $("#recap-test").href="#"+testId(key);
+      $("#recap-code").href=source+"tools/"+file;
+    });
+    const grids=groups.map(([label,cols])=>make(label,["Actor",...cols.map(c=>c[1])]));
+    const saved=make("Room and notebook · saved word after restart",["Row",...actors]);
+    const addSaved=saved.addRow("Word");
+    let gifts=0;
+    for(const [index,name] of actors.entries()) {
+      const prefix="game-"+name.toLowerCase()+"-guest-";
+      const topic=run?.tests?.[prefix+"topics"],lesson=run?.tests?.[prefix+"lessons"];
+      const values=topic?.observations,room=lesson?.observations;
+      if(topic?.state!=="passed" || lesson?.state!=="passed" || !values || !room) return;
+      const count=data=>Object.keys(data).filter(k=>k.startsWith("recap_")).length;
+      if(count(values)!==253 || count(room)!==7) return;
+      for(const [j,[,cols]] of groups.entries()) {
+        const add=grids[j].addRow(name);
+        for(const [id,,label] of cols) {
+          const field=k=>values["recap_"+id+"_"+k];
+          const keys=["friends","row","people","words","answers","previous","marker","alias","inventory","name"];
+          if(field("return")!==1 || !keys.every(k=>Number.isSafeInteger(field(k)) && field(k)>=0)) return;
+          const gift=field("marker")!==field("previous"),kept=!!field("previous");
+          if(!field("answers") || field("inventory")!==1+Number(gift)) return;
+          if(gift) gifts++;
+          const title=name+" · "+label+" · "+field("answers")+" answers";
+          const line="New guests "+field("people")+" · New words "+field("words")+
+            " · Friends "+field("friends")+" · Guest row "+field("row");
+          const result=gift?"One new gift.":kept?"The earlier gift was not awarded twice.":"Back in the room.";
+          const detail=field("people")===2?" The report kept the first guest’s name.":
+            field("friends")===99?" The announcement counts 100 people including the player.":"";
+          add(field("answers")+(gift?"+":kept?"=":""),gift?"gift":kept?"kept":"return",
+              title,line,result+detail,prefix+"topics","room_guest_topic_test.inc");
+        }
+      }
+      if(room.recap_guest!==601 || room.recap_contacts!==2 || room.recap_choices!==7 ||
+          room.recap_word!==(index?164:163) || room.recap_mask!==(index?3:1) ||
+          ![room.recap_after,room.recap_readback].every(n=>Number.isSafeInteger(n) && n>0)) return;
+      const title=name+" · Saved word "+room.recap_word;
+      const line="Guest "+room.recap_guest+" taught one word. The player answered "+room.recap_choices+
+        " prompts. Both contacts were saved.";
+      const note="A new process read the word on tab 5. Activity before saving "+room.recap_after+
+        " · After closing the notebook "+room.recap_readback;
+      addSaved(String(room.recap_word),"saved",title,line,note,prefix+"lessons","room_visitor_test.inc");
+    }
+    $("#recap-grid").append(...grids.map(t=>t.table));
+    $("#recap-save").append(saved.table);
+    $("#recap-total").textContent=grids.reduce((n,t)=>n+t.buttons.length,0)+" cases · "+
+      gifts+" gifts · "+saved.buttons.length+" restarts";
+    $("#recaps").hidden=false;
+    saved.buttons[0].click();
+  }
+  guestRecaps();
+
   function guestPhrases() {
     if(!fresh || !run) return;
     const people=["Toro","Robo","Usagi","Inu","Kaeru"];
@@ -2874,52 +3028,11 @@ dialog #close {display:block}
     const poses=["Walking","Standing","Other 2","Sitting","Pose 4","Pose 5","Other 6","Lying"];
     const aims=["Any","Stand","Sit","Lie"];
     const targets=[0,1,3,7];
-    const makeTable=(caption,headers)=>{
-      const table=el("table"),buttons=[];
-      table.className="visit-table";
-      table.createCaption().textContent=caption;
-      table.setAttribute("aria-describedby","pose-help");
-      const header=(row,text,scope)=>{
-        const h=el("th",text);
-        h.scope=scope;
-        row.append(h);
-      };
-      const head=table.createTHead().insertRow();
-      headers.forEach(name=>header(head,name,"col"));
-      const body=table.createTBody();
-      let previous;
-      const addRow=label=>{
-        const row=body.insertRow();
-        header(row,label,"row");
-        return (text,kind,title,detail,note)=>{
-          const id=buttons.length,b=el("button",text);
-          b.type="button";
-          b.title=title;
-          b.setAttribute("aria-label",title);
-          b.setAttribute("aria-pressed","false");
-          b.dataset.pose=kind;
-          b.tabIndex=id?-1:0;
-          const choose=()=>{
-            if(active) active.setAttribute("aria-pressed","false");
-            if(previous) previous.tabIndex=-1;
-            active=previous=b;
-            b.tabIndex=0;
-            b.setAttribute("aria-pressed","true");
-            $("#pose-title").textContent=title;
-            $("#pose-detail").textContent=detail;
-            $("#pose-interrupt").textContent=note;
-          };
-          b.addEventListener("click",choose);
-          b.addEventListener("focus",choose);
-          b.addEventListener("keydown",event=>visitCursor(event,buttons,id,headers.length-1));
-          buttons.push(b);
-          if(!id) previous=b;
-          row.insertCell().append(b);
-        };
-      };
-      return {table,addRow,buttons};
-    };
-    let active;
+    const makeTable=roomTables("pose-help","pose",(title,detail,note)=>{
+      $("#pose-title").textContent=title;
+      $("#pose-detail").textContent=detail;
+      $("#pose-interrupt").textContent=note;
+    });
     const panels=[];
     for(const mood of [0,5]) {
       const t=makeTable("Mood "+mood,["Current",...aims]);
