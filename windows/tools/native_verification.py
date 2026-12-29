@@ -1230,12 +1230,14 @@ def return_letters(tests, *, current=True):
     from native_code_inventory import ACTORS
     camera_fields = {"letter_camera_paths": (1 << 20)-1, "letter_camera_changes": 40,
                      "letter_camera_writes": 0}
-    has_camera = current or any(camera_fields.keys() & t.get("observations", {}).keys() for t in tests.values())
+    has_trip = current or any(any(k.startswith("letter_trip_") for k in t.get("observations", {}))
+                              for t in tests.values())
+    has_camera = has_trip or any(camera_fields.keys() & t.get("observations", {}).keys() for t in tests.values())
     if not has_camera and not any("letter_paths" in t.get("observations", {}) or
                                t.get("observations", {}).get("route_profile") == 61 for t in tests.values()):
         return {}
     summary = {}
-    for actor in ACTORS:
+    for reader, actor in enumerate(ACTORS):
         name = f"game-{actor.lower()}-room-letters"
         r = tests.get(name)
         if not r or r["state"] != "passed":
@@ -1248,6 +1250,11 @@ def return_letters(tests, *, current=True):
                     "letter_saves": 20, "letter_restarts": 20}
         if has_camera:
             expected.update(camera_fields)
+        if has_trip:
+            expected.update(letter_trip_sender=(reader+1) % 5, letter_trip_scene=(12, 19, 3, 16, 11)[reader])
+            require(all(type(obs.get(k)) is int and 1 <= obs[k] <= 1294
+                        for k in ("letter_trip_away", "letter_trip_home")),
+                    f"Missing activity after {actor}'s letter")
         require(all(type(obs.get(k)) is int and obs[k] == n for k, n in expected.items()),
                 f"Missing day-four letter outcomes for {actor}")
         dispatches = obs.get("letter_dispatches")
@@ -1258,6 +1265,8 @@ def return_letters(tests, *, current=True):
         summary[actor] = {"paths": obs["letter_paths"], "commands": hits, "additional": extra}
         if has_camera:
             summary[actor]["camera"] = obs["letter_camera_paths"]
+        if has_trip:
+            summary[actor]["trip"] = {k: obs["letter_trip_"+k] for k in ("sender", "scene", "away", "home")}
     return summary
 
 

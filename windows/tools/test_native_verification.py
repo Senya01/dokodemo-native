@@ -2907,6 +2907,10 @@ class JournalTests(unittest.TestCase):
                                      f"Letter route reader {reader} sender {sender} mode {mode} choice {choice} "
                                      f"descriptor {sender} dispatches 401 saved 1 replay 0",
                                      f"{name} {mode} PASS"))
+            sender = (reader+1) % 5
+            place = (12, 19, 3, 16, 11)[reader]
+            rows.insert(20*sender+2, f"Letter trip reader {reader} sender {sender} destination {place} "
+                                     "activity 341 tracking 1 wide 1 tracking 1 return 367 home_tracking 1 home_wide 1")
             return rows
 
         tests = {}
@@ -2916,13 +2920,21 @@ class JournalTests(unittest.TestCase):
             obs = letter_visits(key, "\n".join(rows))
             self.assertEqual(obs["letter_dispatches"], 20*401)
             self.assertEqual(obs["letter_paths"], 0xfffff)
+            self.assertEqual(obs["letter_trip_sender"], (reader+1) % 5)
+            self.assertEqual((obs["letter_trip_away"], obs["letter_trip_home"]), (341, 367))
+            moved = rows[:]
+            pos = ((reader+1) % 5)*20+2
+            moved.insert(pos+1, moved.pop(pos))
+            with self.assertRaises(ValueError):
+                letter_visits(key, "\n".join(moved))
             programs = ["post-profile-tests.exe"] + ([] if reader else ["room-contact-tests.exe"])
             tests[key] = {"programs": programs, "scripts": ["test_room_continuity.py"], "state": "passed",
                           "observations": {**obs, "route_profile": 61, "route_commands": 10, "additional_commands": 1}}
             for broken in (rows[:-1], rows + rows[-5:], rows[5:]+rows[:5], rows[:5]*20):
                 with self.assertRaises(ValueError):
                     letter_visits(key, "\n".join(broken))
-            for token in ("After letter reader", "hold 1", "menu 0", "release 0", "changes 2", "saves 0",
+            for token in ("Letter trip", "destination ", "activity 341", "tracking 1", "wide 1", "return 367",
+                          "home_tracking", "home_wide", "After letter reader", "hold 1", "menu 0", "release 0", "changes 2", "saves 0",
                           "start=1", "options=2", "accepted=2", "untouched=1", "returned=1", "serial=1->2",
                           "sender 4", "live choice 2", "descriptor 3", "dispatches 401", "saved 1", "replay 0", "PASS"):
                 with self.assertRaises(ValueError):
@@ -2935,6 +2947,13 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(return_letters({}, current=False), {})
         key = "game-toro-room-letters"
         archived = deepcopy(tests)
+        for t in archived.values():
+            for field in ("letter_trip_sender", "letter_trip_scene", "letter_trip_away", "letter_trip_home"):
+                del t["observations"][field]
+        self.assertNotIn("trip", return_letters(archived, current=False)["Toro"])
+        self.assertEqual(return_letters(tests)["Toro"]["trip"]["scene"], 12)
+        with self.assertRaises(ValueError):
+            return_letters(archived)
         for t in archived.values():
             obs = t["observations"]
             for field in ("letter_camera_paths", "letter_camera_changes", "letter_camera_writes"):

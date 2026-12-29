@@ -3947,7 +3947,16 @@ def letter_visits(name, output):
     actor = name.split("-")[1]
     reader = tuple(w.lower() for w in ACTORS).index(actor)
     rows = [r for r in output.splitlines() if r.startswith(("Letter ", "After letter ", actor+" cold ", actor+" live "))]
-    require(len(rows) == 100, f"Expected twenty complete letter visits for {actor}")
+    require(len(rows) == 101, f"Expected twenty letter visits and an outing for {actor}")
+    companion = (reader+1) % 5
+    # Four visits per sender. The trip follows the camera check on the first cold reply.
+    trip = re.fullmatch(rf"Letter trip reader {reader} sender {companion} destination ([1-9]\d*) "
+                        r"activity ([1-9]\d*) tracking 1 wide 1 tracking 1 return ([1-9]\d*) "
+                        r"home_tracking 1 home_wide 1", rows.pop(20*companion+2))
+    require(trip, f"Outing does not follow the expected letter to {actor}")
+    place, away, home = map(int, trip.groups())
+    require(place == (12, 19, 3, 16, 11)[reader] and max(away, home) <= 1294,
+            f"Wrong initial destination or missing activity for {actor}")
     i = dispatches = mask = camera_paths = camera_changes = 0
     descriptors = bytearray()
     for sender in range(5):
@@ -3984,7 +3993,9 @@ def letter_visits(name, output):
             f"Wrong diary page for a previous companion of {actor}")
     return {"letter_paths": mask, "letter_senders": len(descriptors), "letter_dispatches": dispatches,
             "letter_saves": i//5, "letter_restarts": i//5, "letter_camera_paths": camera_paths,
-            "letter_camera_changes": camera_changes, "letter_camera_writes": 0}
+            "letter_camera_changes": camera_changes, "letter_camera_writes": 0,
+            "letter_trip_sender": companion, "letter_trip_scene": place,
+            "letter_trip_away": away, "letter_trip_home": home}
 
 
 def repeated_forms(output):

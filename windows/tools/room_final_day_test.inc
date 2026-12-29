@@ -591,6 +591,88 @@ int CheckExtendedReturn(const std::filesystem::path& install,ending_program::Vis
     return 0;
 }
 
+// Start from the reopened, controllable room. Walk through the actual menu,
+// including the first offered destination and the separate command to go home.
+void LetterOutingCamera(dokodemo::gameplay::BootToDisplay& run,unsigned reader,unsigned sender) {
+    constexpr unsigned shoulder=0x200;
+    unsigned scene=0,selected=0,away=0,home=0;
+    std::vector<std::pair<unsigned,unsigned>> changes;
+    const auto step=[&](unsigned buttons=0) {
+        if(!run.AdvanceTitle(buttons))
+            throw std::runtime_error(run.SaveReadBoundary()?run.SaveReadBoundary():"Cannot resume outing after letter");
+        for(const auto& evt:run.DepartureEvents()) {
+            const std::string_view event=evt.name;
+            Require(event!="scheduled-room-event" && event!="system-save-written","Letter or save replayed on trip");
+            const auto field=[&](std::string_view key) {
+                for(const auto& f:evt.values) if(f.first==key) return unsigned(f.second);
+                throw std::runtime_error("Missing field on post-letter trip");
+            };
+            if(event=="selected") {
+                Require(!selected && field("kind") && field("kind")<=19,"No single destination after letter");
+                selected=field("kind");
+            } else if(event=="consumed") {
+                scene=field("scene");
+                if(scene) {
+                    Require(!away && selected==scene && !home,"Unexpected outing after letter");
+                    ++away;
+                } else {
+                    Require(away==1 && !home,"Unexpected home transfer after letter");
+                    ++home;
+                }
+            } else if(event=="room-camera") {
+                Require(field("scene")==scene && field("follow")<=1,"Invalid camera scene after letter");
+                if(field("follow"))
+                    Require(field("fov")==18 && field("z")==600,"Incorrect tracking projection after letter");
+                changes.emplace_back(scene,field("follow"));
+            }
+        }
+        Require(!run.RoomActivity().boundary_pc && !run.RoomConversation().boundary_pc,
+                "Unfinished room command on post-letter trip");
+    };
+    const auto key=[&](unsigned pad) {
+        step(); step(pad);
+        for(unsigned n=0;n<16;++n) step();
+    };
+    const auto command=[&] {
+        for(unsigned n=0;n<80 && !run.RoomTeaching().menu_open;++n) key(0x20);
+        Require(run.RoomTeaching().menu_open && !run.RoomTeaching().menu_cursor,"Post-letter trip menu unavailable");
+        for(unsigned n=0;n<30;++n) step();
+        key(0x40); key(0x2000);
+    };
+    const auto wait_activity=[&](unsigned previous,bool returning) {
+        for(unsigned tick=0;tick<6400;++tick) {
+            step();
+            const auto next=run.RoomActivity();
+            if((returning?home:away) && next.serial>previous && next.started_command &&
+               next.inputs.scene==scene && next.remaining_ticks>8) return *next.started_command;
+        }
+        throw std::runtime_error(returning?"Missing home activity after letter trip":"No activity on letter trip");
+    };
+    const auto toggle=[&](unsigned follow) {
+        const auto count=changes.size();
+        for(unsigned n=0;n<5;++n) step(shoulder);
+        step();
+        Require(changes.size()==count+1 && changes.back()==std::make_pair(scene,follow),
+                "R did not toggle exactly once in the current scene");
+    };
+    const auto previous=run.RoomActivity().serial;
+    command();
+    for(unsigned n=0;n<6400 && !run.RoomConversation().option_count;++n) step();
+    Require(run.RoomConversation().option_count>1,"No available destination after letter");
+    key(0x2000);
+    const auto visit=wait_activity(previous,false);
+    Require(away==1 && scene==selected && changes.empty(),"Unrequested camera change on arrival");
+    toggle(1); toggle(0); toggle(1);
+    const auto serial=run.RoomActivity().serial;
+    command();
+    const auto resumed=wait_activity(serial,true);
+    Require(!scene && home==1,"Did not return home from letter trip");
+    toggle(1); toggle(0);
+    std::cout<<"Letter trip reader "<<reader<<" sender "<<sender<<" destination "<<selected
+             <<" activity "<<visit<<" tracking 1 wide 1 tracking 1 return "<<resumed
+             <<" home_tracking 1 home_wide 1"<<std::endl;
+}
+
 int CheckReturnLetter(const std::filesystem::path& install, const std::filesystem::path& donor,
                       unsigned answer, bool live, std::optional<unsigned> source) {
     using namespace dokodemo::gameplay;
@@ -812,6 +894,11 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
                  <<" mode "<<(live?"live":"cold")<<" choice "<<answer+1
                  <<" hold "<<positions.front()<<" menu 0 release "<<positions.back()<<" changes "<<positions.size()
                  <<" saves 0\n";
+        if(!live && !answer && sender.actor==(reader.actor+1)%5) {
+            LetterOutingCamera(restarted,reader.actor,sender.actor);
+            Require(written==ReadRetailSlot(slot) && original==ReadRetailSlot(donor),
+                    "A post-letter outing modified a save");
+        }
     }
     std::cout<<"Letter actor "<<reader.actor<<" "<<(live?"live":"cold")
              <<" choice "<<answer+1<<" descriptor "<<descriptor

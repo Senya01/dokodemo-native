@@ -4029,3 +4029,7 @@ In Conditional jumps, use Find reviewed topic. The ordinary filter shows separat
 ## Ordinary jumps in the README
 
 The README separates ordinary topics from the larger command inventory. Both views use the original procedure order. Green requires both directions in the combined trace. The other colors separate imported history, previously drawn words, a single observed direction and tests with no recorded visit. The subset does not change the overall badge.
+
+## The first outing after a letter
+
+For each reader, one cold visit uses the next sender in roster order and the first reply. After restarting, take the first available destination through the room menu. Switch between tracking and wide views, return home with tracking on, then verify both views again. The record binds the two activity numbers and destination to this particular reply. Both copies of the save remain unchanged.
