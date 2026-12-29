@@ -2652,6 +2652,9 @@ class JournalTests(unittest.TestCase):
         rows[10:10] = [
             "topic_retry actor=4 month=6 first=417 second=412 last=0 declines=2 accepted=1 fallback=0 returned=1",
             "topic_retry actor=4 month=6 first=417 second=412 last=409 declines=3 accepted=0 fallback=1 returned=1"]
+        rows[6:6] = [
+            "topic_retry actor=3 partner=14 first=479 second=261 last=0 declines=2 accepted=1 fallback=0 returned=1",
+            "topic_retry actor=3 partner=34 first=479 second=261 last=0 declines=2 accepted=1 fallback=0 returned=1"]
         rows[5:5] = [
             "topic_repeat actor=2 history=490 flags=448 first=236 second=0 declines=1 accepted=1 returned=1",
             "topic_retry actor=2 history=490 first=236 second=235 last=0 declines=2 accepted=1 fallback=0 returned=1",
@@ -2666,8 +2669,8 @@ class JournalTests(unittest.TestCase):
         name = "game-topic-conditions"
         self.assertEqual(measurements(name, log), dict(cases=41, paths=2349, direct=705, controls=1644,
                                                        entries=13, catalog_visits=17,
-                                                       second_choices=1645, third_choices=4, backup_returns=4,
-                                                       retry_draws=1661, declined_topics=1665, returned_contacts=2358))
+                                                       second_choices=1645, third_choices=6, backup_returns=4,
+                                                       retry_draws=1665, declined_topics=1669, returned_contacts=2360))
         for bad in (log+"\n"+rows[0], log.replace("row=43", "row=42"), log.replace("direct=0", "direct=1", 1),
                     log.replace("state=5", "state=4"), log.replace("state=7", "state=6"), log[:-1],
                     log.replace("accepted=37", "accepted=36"), log.replace("retries=85", "retries=0", 1),
@@ -2678,6 +2681,8 @@ class JournalTests(unittest.TestCase):
                     log.replace("second=267", "second=268"), log.replace("last=266", "last=260"),
                     log.replace("flags=448", "flags=0"), log.replace("history=490", "history=489"),
                     log.replace("second=235", "second=234"), log.replace(rows[9], ""),
+                    log.replace("partner=14", "partner=34"), log.replace("second=261", "second=252"),
+                    log.replace("partner=34", "history=490"), log.replace("first=479", "first=478"),
                     log.replace(rows[4], rows[0]), log.replace("last=409 ", "last=412 "),
                     log.replace("returned=1", "returned=0")):
             with self.assertRaises(ValueError):

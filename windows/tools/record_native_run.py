@@ -3567,37 +3567,48 @@ def topic_conditions(output):
             for rank, paths in counts.items():
                 direct = paths if month in months[1:3] else 0
                 expected.append((4, rank, month, direct or 85, direct))
-    lines = [s for s in output.splitlines() if s.startswith(("topic_condition", "robo_catalog", "topic_retry", "topic_repeat"))]
-    # Each pair is interleaved with the same companion's condition controls.
-    # Check order and both declined ranks before extracting the per-topic rows.
-    pairs = ((0, 0, "day=1", 847, 846, 26),
-             (2, 1, "day=1", 268, 267, 266),
-             (5, 2, "history=490", 236, 235, 234),
-             (10, 4, "month=6", 417, 412, 409))
-    require(len(lines) == len(expected)+2+2*len(pairs), "Unexpected number of gated topics")
-    require(lines.pop(9) == "topic_repeat actor=2 history=490 flags=448 first=236 second=0 "
-                            "declines=1 accepted=1 returned=1", "Missing second choice after Usagi history")
-    second_return = 1  # Additional return outside the 41 calendar and dictionary cases.
-    for start, who, context, first, second, last in pairs:
-        prefix = f"topic_retry actor={who} {context} first={first} second={second} last="
-        require(lines[start:start+2] == [
-            prefix+"0 declines=2 accepted=1 fallback=0 returned=1",
-            prefix+f"{last} declines=3 accepted=0 fallback=1 returned=1"],
-            f"Missing third selection or exhausted dispatch for actor {who}")
-        del lines[start:start+2]
-    require(lines.pop(3) == "robo_catalog row=43 visits=17 answers=22", "Missing Robo callback")
-    for row, (actor, rank, state, paths, direct) in zip(lines, expected, strict=True):
-        require(row == (f"topic_condition actor={actor} rank={rank} state={state} paths={paths} "
-                        f"direct={direct} errors=0 accepted={paths} retries={paths-direct} "
-                        f"declines={paths-direct} fallback=0"), f"Unexpected return for actor {actor}, rank {rank}")
+    lines = [s for s in output.splitlines()
+             if s.startswith(("topic_condition", "robo_catalog", "topic_retry", "topic_repeat"))]
+    # The exit checks precede a specific condition, even when two residents
+    # use the same test state. Keep them attached to their own actor and rank.
+    late = {
+        (0, 26, 0): [("day=1", 847, 846, 26)],
+        (1, 272, 0): [("day=1", 268, 267, 266)],
+        (2, 4, 1): [("history=490", 236, 235, 234)],
+        (3, 479, 4): [("partner=14", 479, 261, None), ("partner=34", 479, 261, None)],
+        (4, 409, 6): [("month=6", 417, 412, 409)],
+    }
+    ordered = []
+    second = third = backup = 0
+    for actor, rank, state, paths, direct in expected:
+        at = actor, rank, state
+        if at == (1, 272, 1):
+            ordered.append("robo_catalog row=43 visits=17 answers=22")
+        if at == (2, 4, 1):
+            ordered.append("topic_repeat actor=2 history=490 flags=448 first=236 second=0 "
+                           "declines=1 accepted=1 returned=1")
+            second += 1
+        for context, one, two, last in late.get(at, ()):
+            prefix = f"topic_retry actor={actor} {context} first={one} second={two} last="
+            ordered.append(prefix + "0 declines=2 accepted=1 fallback=0 returned=1")
+            third += 1
+            if last is not None:
+                ordered.append(prefix + f"{last} declines=3 accepted=0 fallback=1 returned=1")
+                backup += 1
+        ordered.append(f"topic_condition actor={actor} rank={rank} state={state} paths={paths} "
+                       f"direct={direct} errors=0 accepted={paths} retries={paths-direct} "
+                       f"declines={paths-direct} fallback=0")
+        second += paths-direct
+    require(len(lines) == len(ordered), "Unexpected number of gated topics")
+    for index, (actual, wanted) in enumerate(zip(lines, ordered, strict=True)):
+        require(actual == wanted, f"Unexpected topic return at row {index}, expected {wanted}")
     paths = sum(row[3] for row in expected)
     direct = sum(row[4] for row in expected)
     return dict(cases=len(expected), paths=paths, direct=direct, controls=paths-direct,
                 entries=len({row[:2] for row in expected}), catalog_visits=17,
-                second_choices=paths-direct+second_return, third_choices=len(pairs), backup_returns=len(pairs),
-                retry_draws=paths-direct+second_return+4*len(pairs),
-                declined_topics=paths-direct+second_return+5*len(pairs),
-                returned_contacts=paths+second_return+2*len(pairs))
+                second_choices=second, third_choices=third, backup_returns=backup,
+                retry_draws=second+2*(third+backup), declined_topics=second+2*third+3*backup,
+                returned_contacts=direct+second+third+backup)
 
 
 def pack_cues(role, actor, states, alphabet):
@@ -5472,7 +5483,7 @@ def add_room_visits(counters, rows, actor, number, size, prior, masks, decisions
         masks[0] |= bits
 
 
-CONTROL_PROFILES = ((21, 46, 47, 48), (21, 46, 47, 48), (21, 46, 47, 48), (21, 46), (21, 46, 47, 48))
+CONTROL_PROFILES = ((21, 46, 47, 48), (21, 46, 47, 48), (21, 46, 47, 48), (21, 46, 47), (21, 46, 47, 48))
 
 
 def selection_masks(actor, layout, traces):

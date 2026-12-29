@@ -762,8 +762,8 @@ def prompt_pairs(actor, profile, prompts, checks):
 
 
 # Second selection, third selection and backup after three declines.
-# Usagi returns after a full pass. Toro, Robo and Kaeru start fresh.
-RETRIES = ((46, 47, 48), (46, 47, 48), (46, 47, 48), (46,), (46, 47, 48))
+# Usagi returns after a full pass. Inu has a partner name and cannot exhaust this test.
+RETRIES = ((46, 47, 48), (46, 47, 48), (46, 47, 48), (46, 47), (46, 47, 48))
 
 
 def check_selection_ends(actor, profile, by_pc, result, branches, edges, calls, frames):

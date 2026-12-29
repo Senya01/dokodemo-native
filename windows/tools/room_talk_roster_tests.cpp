@@ -1382,6 +1382,7 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
                                std::array<unsigned,3> ranks,const char* context) {
         const auto& available=talk.fallback_list();
         for(bool exhaust:{false,true}) {
+            if(exhaust && !ranks[2]) break;
             auto cold=available;
             const auto first=cold.Consume(ranks[0]);
             auto fresh=available;
@@ -1490,6 +1491,19 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
         run(state->talk,state->body,272,true,1);
     }
     if(actor==3) {
+        // Both partner relationships suppress rank 261. First decline the
+        // fifth-day subject, then test the lesson before accepting rank 0.
+        for(unsigned relation:{1u,3u}) {
+            auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,body});
+            const Answers path{1,0,relation,0,0,0};
+            capacity_test::Lesson(state->talk,state->body,font,0,163,false,2,&path);
+            const auto& words=state->talk.vocabulary();
+            Check(words.FieldInt(163,7)==4 && words.FieldInt(163,8)==(relation==1 ? 14 : 34) &&
+                  words.MatchesPredicate(163,0x5d23,relation==1 ? 1 : 0),"Missing Inu partner name");
+            auto copy=state->talk.fallback_list();
+            Check(copy.Consume(479)==0x18073 && copy.Consume(261)==0x3244e,"Unexpected Inu selector order");
+            three_draws(state->talk,state->body,{479,261,0},relation==1 ? "partner=14" : "partner=34");
+        }
         for(int day:{4,5}) {
             auto talk=base;
             talk.SetRoomDay(day);
@@ -1516,13 +1530,13 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
     constexpr unsigned replacements[]{131,37,0,31,1445};
     Check(calls.retried==replacements[actor] && calls.retry_steps==calls.retried &&
           calls.dispatch.accepted==calls.direct+calls.retried && !calls.dispatch.last_resort &&
-          !second.sites.empty() && third.sites.empty()==(actor==3) &&
+          !second.sites.empty() && !third.sites.empty() &&
           backup.sites.empty()==(actor==3),"Unexpected replacement conversation trace");
     using roster_sweep::Profile;
     roster_sweep::WriteCommands(calls.commands_seen,actor,Profile::conditions);
     roster_sweep::WriteCommands(second,actor,Profile::second_choice);
+    roster_sweep::WriteCommands(third,actor,Profile::third_choice);
     if(actor!=3) {
-        roster_sweep::WriteCommands(third,actor,Profile::third_choice);
         roster_sweep::WriteCommands(backup,actor,Profile::backup);
     }
 }

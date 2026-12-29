@@ -3933,3 +3933,7 @@ Starting on day one, two separate Robo contacts decline ranks 268 and 267. The n
 ## The first repeat after 490 visits with Usagi
 
 The same resident and actor finish all 490 first choices without a replacement. Three topics at ranks 234 to 236 set flags 8, 7 and 6. The test checks the live marks and the original entries after they leave the last 100 selections. Three copies of this state try a second choice, a third choice and the backup conversation. Only the three new contacts contribute to the condition traces. The preceding 490 returns are setup, and the separate fresh-profile roster tests still have no replacement for Usagi.
+
+## Two partner lessons with Inu
+
+Two separate new name lessons write 14 and 34 in field 8 of row 163. In each contact, rank 479 is too early and the new name suppresses the partner question at rank 261. Inu accepts rank 0. Both traces include the actor and the return to the ordinary dispatcher. The third choice reaches 270 distinct commands across these two contacts. No imported history supplies a third decline. The backup for Inu is still unobserved by the condition test.
