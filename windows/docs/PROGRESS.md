@@ -3957,3 +3957,7 @@ A first-day Inu declines the day-five topic and skips a question after either pa
 ## What happens when every matching word was used
 
 Two Toro filters match 30 and 17 starting words. The Robo filter matches three. Each test exhausts its own group by drawing every word once through the dictionary. All three questions decline and recover with a replacement. Starting a new conversation clears the repeat marks and all three questions now succeed directly. The marks in these six tests are controlled inputs. Normal conversation coverage still counts only the original runs.
+
+## What each ordinary conversation can return
+
+The index follows the original list of 3,118 topics, including each companion's roster order. It finds 5,013 success returns and 81 decline returns. Every return follows a literal and a result instruction. The checker rejects an incoming jump that could skip the literal, a missing return and a changed association with a procedure. Switch data consumes no command positions. The index by itself gives no execution credit.

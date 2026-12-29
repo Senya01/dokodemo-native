@@ -2238,6 +2238,23 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             checked_draw_defaults(["0"], "1", 1)
 
+    def test_topic_exit_order_literals_and_single_entry(self):
+        from test_room_script_index import topic_exit_layout
+        ops = (0x30, 0x31, 0x30, 0x13, -1, 0x86, 0x70, 0x31, 0x87, 0x70, 0x31,
+               0x30, 0x87, 0x70, 0x31)
+        rows = [dict(code_offset=i, opcode=op, references=[]) for i, op in enumerate(ops)]
+        # Entry 0 is not a topic. The switch data does not advance the command index.
+        self.assertEqual(topic_exit_layout(rows, [11, 2]), "00200c.00101201c")
+        for roots in ([], [0], [1], [2, 2], [2, 10]):
+            with self.assertRaises(ValueError):
+                topic_exit_layout(rows, roots)
+        for pos, fields in ((5, dict(opcode=0x84)), (6, dict(code_offset=5)),
+                            (9, dict(opcode=0x87)), (14, dict(opcode=0x32)),
+                            (3, dict(references=[dict(kind="code", target=6)])),
+                            (4, dict(references=[dict(kind="code", target=7)]))):
+            with self.assertRaises(ValueError):
+                topic_exit_layout([*rows[:pos], dict(rows[pos], **fields), *rows[pos+1:]], [11, 2])
+
     def test_group_actual_code_ranges_by_script_procedure(self):
         from test_room_script_index import program_layout
         # The second area holds two adjacent procedures. The switch is data.

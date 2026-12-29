@@ -212,6 +212,17 @@ def route_observations(tests, actor, *, decisions=True, endings=True, openings=T
         yield group, name, profile, t["observations"]
 
 
+# Hash the association between each roster rank, its procedure and every
+# return position and literal. Hit bits are added only after the trace join.
+EXIT_LAYOUTS = {
+    "Toro":  "8e1a2bcdbd12f9e30d9e9513b3f9d82065124cd8b9b5fd8f5737e1228893e73c",
+    "Robo":  "f56462831af1a79ba55600f3df6546c26737fb303b20bdfdfd2476962cc5c092",
+    "Usagi": "c1b2c8392517c5c22ec9fc981076108f00a34ba77d6a8f6f9d96755569779119",
+    "Inu":   "2dfa6e56eec5d4c97ce7b5c5716c4ab997b97aabfb3db223eb52048520344010",
+    "Kaeru": "32a0f42d69f6afc889fd2fd6e1a0edce5cf0ccfdcb242231eccb009feb071be7",
+}
+
+
 def checked_draw_defaults(switches, flags, expected):
     """Check one bit per switch, including switches outside the current image."""
     groups = [part for row in switches if row for part in row.split(".")]

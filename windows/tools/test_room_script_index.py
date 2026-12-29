@@ -190,6 +190,47 @@ def program_layout(rows, size, spans, topics):
             for pc, n in zip(starts, counts, strict=True)]
 
 
+def topic_exit_layout(rows, topics):
+    """Roster rank -> procedure number, then each return in command order.
+
+    Each additional group of three hex digits holds a command index within
+    that procedure and two low bits. Bit 1 means a decline. Bit 0 is reserved
+    for later evidence that the game executed the return.
+    """
+    incoming = {ref["target"] for row in rows for ref in row["references"]
+                if ref["kind"].startswith("code")}
+    entries = {}
+    ordinary = set(topics)
+    if not ordinary or len(ordinary) != len(topics):
+        raise ValueError("Missing or repeated ordinary topic")
+    group = -1
+    entry = None
+    local = []
+    for row in rows:
+        pc, op = row["code_offset"], row["opcode"]
+        if op == 0x30:
+            group += 1
+            entry = pc
+            local = []
+            if entry in ordinary:
+                if entry in entries or group >= 4096:
+                    raise ValueError("Invalid ordinary procedure index")
+                entries[entry] = [f"{group:03x}"]
+        if op < 0 or entry not in ordinary:
+            continue
+        if op == 0x31:
+            if (not 3 <= len(local) < 1024 or local[-1] != (pc-1, 0x70)
+                    or local[-2] not in ((pc-2, 0x86), (pc-2, 0x87))
+                    or pc-1 in incoming or pc in incoming):
+                raise ValueError("Ordinary return is not bound to a single literal")
+            decline = local[-2][1] == 0x86
+            entries[entry].append(f"{(len(local) << 2) | (decline << 1):03x}")
+        local.append((pc, op))
+    if entries.keys() != ordinary or any(len(parts) == 1 for parts in entries.values()):
+        raise ValueError("Missing ordinary return")
+    return ".".join("".join(entries[t]) for t in topics)
+
+
 def call_layout(rows, groups):
     """Bind direct calls to whole procedures. Indirect targets come from the stack."""
     entries = [r["code_offset"] for r in rows if r["opcode"] == 0x30]
@@ -346,7 +387,7 @@ def check_program(game, executable, key, number, data, header, rows):
     print(f"program_layout actor={number} ranges={len(spans)} bytes={sum(hi-lo for lo, hi in spans)} "
           f"groups={len(groups)} cells={fields} conditions={conditions.hex()} switches={''.join(switches)} "
           f"calls={call_layout(rows, groups)} draw_defaults={draw_defaults(data, rows)} "
-          f"word_checks={word_layout(rows, number, roots)}")
+          f"word_checks={word_layout(rows, number, roots)} exits={topic_exit_layout(rows, roots)}")
 
 
 def main():
