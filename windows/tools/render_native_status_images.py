@@ -1291,9 +1291,9 @@ def map_svg(data: dict) -> str:
                 groups, first = {}, 0
                 for field in index["returns"]:
                     group = int(field[:3], 16)
-                    width = len(index["decisions"][group])
-                    groups[group] = data["marks"][first:first+width]
-                    first += width
+                    decision_count = len(index["decisions"][group])
+                    groups[group] = data["marks"][first:first+decision_count]
+                    first += decision_count
                 subset[actor] = "".join(groups[group] for group in sorted(groups))
             palette = {"3": ("#39b873", "Both paths"), "1": ("#efbe60", "One path"),
                        "H": ("#ce99ec", "Imported flags"), "W": ("#84bdc8", "Previous draws"),

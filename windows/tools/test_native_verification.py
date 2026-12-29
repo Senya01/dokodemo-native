@@ -7434,6 +7434,15 @@ class MapTests(unittest.TestCase):
         cells = [t for group in layout["actors"] + layout["other"] for t in group["tests"]]
         self.assertCountEqual(cells, plan_tests(self.plan))
         svg = ET.fromstring(map_svg(data))
+        # The last procedure's branch count must never resize later panels
+        # or the whole diagram. Check geometry as well as tile counts.
+        self.assertEqual(svg.get("width"), "930")
+        height = int(svg.get("height"))
+        self.assertEqual(svg.get("viewBox"), f"0 0 930 {height}")
+        for box in svg.iter("{http://www.w3.org/2000/svg}rect"):
+            x, y, w, h = (float(box.get(k, 0)) for k in ("x", "y", "width", "height"))
+            if not (0 <= x < x+w <= 930 and 0 <= y < y+h <= height):
+                self.fail(f"Rectangle outside the map: {box.attrib}")
         for layer, key in (("implementation", "features"), ("acceptance", "checks"), ("test", "tests")):
             self.assertEqual(len(svg.findall(f".//*[@data-layer='{layer}']")), data["progress"][key])
 
