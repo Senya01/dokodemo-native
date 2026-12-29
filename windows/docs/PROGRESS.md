@@ -3669,3 +3669,7 @@ Under Calling a companion, choose the current pose and target in either mood tab
 ## Pose changes on the map
 
 The first four panels group the 64 choices by requested posture. Each pair shows moods 0 and 5 for one current pose. The last two panels show each companion finishing a controlled walk before the requested change. These counts describe the tests and leave the feature and Windows acceptance totals unchanged.
+
+## The player's return during an introduction
+
+When the player takes over while the introduction is still open, the script can report two numbers. The previous projection stopped at the first one in Toro's script. The package now follows both calls for each resident and checks the source of each count, the two questions and the change of pose in the second response. Regenerate the local media. Five dialogue files changed among 634 generated files.

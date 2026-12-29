@@ -1407,6 +1407,24 @@ def introduction_wait(data, h, root):
                   alias_prompt, call(alias_prompt+2), alias, call(alias+0x68, 1), call(alias+0x14c),
                   call(alias+0x173, 2), call(alias+0x196, 1), call(alias+0x1f0, 1)})
 
+    # Returning control to the player before the invitation times out
+    # reports the new visitor count and then the number of words taught.
+    # The second routine has different opening lines after a count report.
+    people, lessons = call(owner+0x7a, 1), call(owner+0xb6, 2)
+    require(owner+0x103 == entry and call(owner+0x4e, 1) == guest
+            and call(owner+0x56) == call(choices+5)
+            and variable(owner+0x62, 0x98) == variable(entry+0x12, 0x99)
+            and variable(owner+0x9d, 0x98) == variable(owner+0xb0, 0x98)
+            == variable(entry+0xd, 0x99)
+            and jumps_to(owner+0x70, owner+0x9d) and jumps_to(owner+0xa1, owner+0xd4)
+            and code[owner+0x83] == code[owner+0xbf] == 0x8e
+            and code[people:people+5] == bytes((0x30, 1, 0x80, 40, 0x84))
+            and code[lessons:lessons+6] == bytes((0x30, 2, 0x90, 1, 0, 0x11)),
+            f"{species} unexpected visitor summary")
+    builtin(people+5, 0x22, 2)
+    builtin(lessons+12, 0x22, 2)
+    first.update({people, lessons})
+
     # A report with a guest index uses the per-guest search. A report
     # without one uses the global search over the same saved question rows.
     select, answer = call(report+0xd, 1), call(report+0x2c, 3)
