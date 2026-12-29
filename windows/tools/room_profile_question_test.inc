@@ -25,6 +25,51 @@ void CheckProfileTopic(gameplay::RoomTalkState talk,const gameplay::ColdRoomActo
     RecordProgram(seen,*trace);
 }
 
+// Both halves of these conversations dispatch through the same local.
+// Observe the live second dispatch after the player's answer.
+void CheckUsagiStoredDraws(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                           const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned language[]{0x1692f,0x16948,0x16961,0x16978,0x16991,0x169a8};
+    constexpr unsigned thanks[]{0x16a18,0x16a2f,0x16a48,0x16a5b,0x16a76,0x16a8d};
+    auto only=[](const TopicProbe& visit,const auto& sites,unsigned pick) {
+        unsigned i=0;
+        for(auto site:sites)
+            Check(visit.messages.count(site)==unsigned(i++==pick),"Stored draw selected a different phrase");
+        Check(visit.options.size()==1 && visit.options.front().size()==2,"Stored draw answer panel");
+    };
+    for(unsigned pick=0;pick<6;++pick) for(unsigned reply=0;reply<2;++reply) {
+        TopicProbe visit;
+        visit.draws[0x1691f]={6,pick};
+        visit.draws.at(0x1691f).check_bound=true;
+        CheckProfileTopic(base,actor,font,2,472,0x168f4,{reply},visit,
+                          {{0x16924,pick+1},{0x16a10,pick+1}},seen);
+        const auto label=talk_sweep::Literal(base,0x168f4,language[pick]);
+        visit.Expect(0x169bb,label);
+        visit.Expect(0x16abb,label);
+        only(visit,thanks,pick);
+        Check(visit.messages.count(0x16b7b),"Stored language draw did not finish");
+        std::cout<<"Stored draw actor 2 topic 472 pick "<<pick<<" reply "<<reply
+                 <<" arms "<<pick+1<<" "<<pick+1<<" rejected 1 returned 1"<<std::endl;
+    }
+    constexpr unsigned quality[]{0x24323,0x24342};
+    constexpr unsigned response[]{0x243ca,0x243e1};
+    for(unsigned prefix=0;prefix<5;++prefix) for(unsigned pick=0;pick<2;++pick)
+        for(unsigned reply=0;reply<2;++reply) {
+            TopicProbe visit;
+            visit.draws[0x242f9]={5,prefix};
+            visit.draws[0x24316]={2,pick};
+            for(auto& draw:visit.draws) draw.second.check_bound=true;
+            CheckProfileTopic(base,actor,font,2,372,0x242dd,{reply},visit,
+                              {{0x2431b,pick+1},{0x243c2,pick+1}},seen);
+            if(!prefix) visit.Expect(0x24375,talk_sweep::Literal(base,0x242dd,0x24301));
+            only(visit,quality,pick);
+            only(visit,response,pick);
+            Check(visit.messages.count(0x2445a),"Stored quality draw did not finish");
+            std::cout<<"Stored draw actor 2 topic 372 prefix "<<prefix<<" pick "<<pick<<" reply "<<reply
+                     <<" arms "<<pick+1<<" "<<pick+1<<" rejected 2 returned 1"<<std::endl;
+        }
+}
+
 void CheckSeasonQuestion(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& body,
                          const recovered::PackageView& font,unsigned month,ObservedProgram& seen) {
     constexpr unsigned topic=0x21e66;

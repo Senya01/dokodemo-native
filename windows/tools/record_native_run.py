@@ -3339,6 +3339,16 @@ def dialogue_measurements(name, output):
                 require(next(lines, "") == "Usagi editors topics 5 returns 17 answers 82 learned 15 notes 12",
                         f"Missing Usagi editor answers, lessons or saved notes in {name}")
                 extra.update(editor_topics=5, editor_returns=17, editor_answers=82, editor_words=15, editor_notes=12)
+                for topic, prefixes, bound in ((472, (None,), 6), (372, range(5), 2)):
+                    for prefix in prefixes:
+                        trial = "" if prefix is None else f" prefix {prefix}"
+                        for pick in range(bound):
+                            for reply in range(2):
+                                require(next(lines, "") == (
+                                    f"Stored draw actor 2 topic {topic}{trial} pick {pick} reply {reply} "
+                                    f"arms {pick+1} {pick+1} rejected {1 if prefix is None else 2} returned 1"),
+                                    f"Missing paired draw, reply or range check in {name}")
+                extra.update(stored_pairs=2, stored_returns=32, stored_arms=64, stored_refusals=52)
                 for gender, predicate in enumerate((0x52c3, 0x52b1)):
                     require(next(lines, "") == (
                         f"Usagi jobs profile {gender} answers 12 rows 163/164 filter {predicate} returned 1"),

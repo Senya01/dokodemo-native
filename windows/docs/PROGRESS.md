@@ -3889,3 +3889,7 @@ The last group in Cards shows sending, declining and cancelling a story. All thr
 ## The local exchange on the README map
 
 Cards has a sixth group when the run also contains local transfer results. The three squares follow a confirmed sender, a recipient who keeps their own draft private and an isolated sender who cancels. The map still distinguishes each scripted interview from this test of the actual transport on one computer.
+
+## Follow both halves of a stored choice
+
+Usagi reuses one local choice in two conversations. The language question checks all six country names and the corresponding replies. The other question pairs both traits with both responses at each of five earlier draws. All 32 visits check both switches, the text, one player answer and a return. Supplying the upper bound 52 times must leave the request pending. No default was selected.

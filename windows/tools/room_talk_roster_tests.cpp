@@ -1765,6 +1765,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckUsagiShowplace(base,base_actor,font,seen);
             CheckUsagiFeatures(base,base_actor,font,seen);
             CheckUsagiEditors(base,base_actor,font,seen);
+            CheckUsagiStoredDraws(base,base_actor,font,seen);
             CheckUsagiJobs(base,base_actor,font,0,seen);
             CheckUsagiJobs(other,body,font,1,seen);
             CheckUsagiComparison(base,base_actor,font,0,seen);

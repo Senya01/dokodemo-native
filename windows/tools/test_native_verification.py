@@ -6607,7 +6607,16 @@ class DialogueTests(unittest.TestCase):
                         "Usagi jobs profile 1 answers 12 rows 163/164 filter 21169 returned 1"]
                 lesson_log = "Usagi editors topics 5 returns 17 answers 82 learned 15 notes 12"
                 hall = "Usagi showplace answers 3 row 163 queued 1 phrases 7 introductions 2 returned 14"
-                log = "\n".join([*rankings, *visits, hall, lesson_log, *jobs, *comparisons, log])
+                ordered = [f"Stored draw actor 2 topic 472 pick {i} reply {j} arms {i+1} {i+1} rejected 1 returned 1"
+                           for i in range(6) for j in (0, 1)]
+                ordered += [f"Stored draw actor 2 topic 372 prefix {v} pick {i} reply {j} "
+                            f"arms {i+1} {i+1} rejected 2 returned 1"
+                            for v in range(5) for i in (0, 1) for j in (0, 1)]
+                log = "\n".join([*rankings, *visits, hall, lesson_log, *ordered, *jobs, *comparisons, log])
+                expected.update(stored_pairs=2, stored_returns=32, stored_arms=64, stored_refusals=52)
+                self.reject_changes(name, log, (ordered[0], ""), (ordered[10], ordered[11]),
+                                    (ordered[-2], ordered[-1]), ("prefix 3 pick 1", "prefix 4 pick 1"),
+                                    ("arms 6 6", "arms 6 1"), ("rejected 2 returned 1", "rejected 1 returned 1"))
                 expected.update(showplace_lesson=1, showplace_phrases=7, showplace_intros=2, showplace_returns=14)
                 self.reject_changes(name, log, (hall, ""), ("queued 1 phrases 7", "queued 0 phrases 7"),
                                     ("phrases 7 introductions", "phrases 6 introductions"),
