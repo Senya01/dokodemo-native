@@ -254,9 +254,9 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info) a {overflow-wrap:anywhere}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info) a {overflow-wrap:anywhere}
 :is(#visits,#cards,#presents,#letters,#invites,#recall) .description {margin:9px 0}
 :is(#present-body,#letter-body,#invite-body) {grid-template-columns:repeat(2,minmax(0,1fr))}
 :is(#present-body,#letter-body,#invite-body) caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
@@ -299,6 +299,15 @@ dialog #close {display:block}
 #topic-info {font-size:13px;color:var(--muted);line-height:1.55;margin:5px 0}
 #topic-now {font-weight:600}
 #topic-grid {display:grid;grid-template-columns:2.06fr 1fr .96fr 1fr 1.07fr;gap:7px}
+#calendar-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,184px),1fr));gap:7px;margin:12px 0}
+#calendar-grid .questions-group {grid-column:auto}
+#calendar-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(13px,1fr));grid-auto-rows:13px}
+#calendar-grid .questions-field span:hover {outline:1px solid white;z-index:1}
+#calendar-grid .caption {font-size:12px;line-height:1.35;margin:6px 0;color:var(--ink)}
+#calendar [data-runs=few] {--shade:#237063}
+#calendar [data-runs=some] {--shade:#299c63}
+#calendar [data-runs=many] {--shade:#49cc69}
+#calendar [data-runs=most] {--shade:#abed77}
 #excursion-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,203px),1fr));gap:7px;margin:12px 0}
 #excursion-grid .questions-group {grid-column:auto}
 #excursion-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(25px,1fr));grid-auto-rows:25px}
@@ -440,6 +449,7 @@ dialog #close {display:block}
     <a id="recall-link" href="#recall" hidden>Reminders</a>
     <a id="cards-link" href="#cards" hidden>Cards</a>
     <a id="partners-link" href="#partners" hidden>Card topics</a>
+    <a id="calendar-link" href="#calendar" hidden>Calendar</a>
     <a id="excursions-link" href="#excursions" hidden>Outing words</a>
     <a id="presents-link" href="#presents" hidden>First gifts</a>
     <a id="letters-link" href="#letters" hidden>Letters</a>
@@ -622,6 +632,35 @@ dialog #close {display:block}
   </div>
 </section>
 
+<section id="calendar" aria-labelledby="calendar-heading" hidden>
+  <div class="header-line"><h2 id="calendar-heading">Calendar conversations</h2><span id="calendar-total" class="muted"></span></div>
+  <p class="description" id="calendar-help">Each square is a calendar entry after three lessons and a friend interview. Repeated procedures keep their original positions. Pick a square or use the arrow keys to inspect the choices. Each alternative ran from a recorded decision. Combinations of choices may remain untested.</p>
+  <div class="excursion-controls">
+    <label>Show entries with
+      <select id="calendar-picker" aria-controls="calendar-grid">
+        <option value="all">Any outcome</option>
+        <option value="labels">Dialogue choices</option>
+        <option value="expired">Timeouts</option>
+        <option value="edits">Text input</option>
+        <option value="arrived">Scene changes</option>
+        <option value="draws">Random draws</option>
+        <option value="lookups">Word lookups</option>
+        <option value="repeat">Repeated procedures</option>
+      </select>
+    </label>
+    <div class="legend" aria-label="Paths per entry">
+      <span><i class="swatch" data-runs="few"></i>1–9 paths</span>
+      <span><i class="swatch" data-runs="some"></i>10–49</span>
+      <span><i class="swatch" data-runs="many"></i>50–99</span>
+      <span><i class="swatch" data-runs="most"></i>100+</span>
+    </div>
+  </div>
+  <div id="calendar-grid"></div>
+  <div id="calendar-info">
+    <div role="status"><strong id="calendar-title"></strong><p id="calendar-description"></p></div>
+    <div class="question-actions"><a id="calendar-test">Test details</a><a id="calendar-code" target="_blank" rel="noreferrer">Test source</a></div>
+  </div>
+</section>
 <section id="excursions" aria-labelledby="excursion-heading" hidden>
   <div class="header-line"><h2 id="excursion-heading">Words for a repeat outing</h2><span id="excursion-total" class="muted"></span></div>
   <p class="description" id="excursion-help">Each number is a row on the first word prompt. Some invitations already specify the class. A blue arrow reopens the editor and cancels. Choose a square or use the arrow keys to see the result. For later questions the test picks the first reply.</p>
@@ -1531,6 +1570,85 @@ dialog #close {display:block}
     }
   }
   partnerPaths();
+  function calendarMap() {
+    const actors=Object.entries(v.calendar_decisions||{});
+    if(!fresh || !actors.length) return;
+    const picker=$("#calendar-picker");
+    const fmt=n=>n.toLocaleString("en-US");
+    const count=(n,thing)=>fmt(n)+" "+thing+(n===1?"":"s");
+    const address=n=>"0x"+n.toString(16).toUpperCase();
+    const draw=()=>{
+      const grid=$("#calendar-grid");
+      grid.replaceChildren();
+      let active=null, total=0, paths=0, distinct=0;
+      for(const [actor,rows] of actors) {
+        const occurrences=new Map();
+        rows.forEach(({entry},i)=>{
+          if(!occurrences.has(entry)) occurrences.set(entry,[]);
+          occurrences.get(entry).push(i+1);
+        });
+        const cells=rows.map((row,i)=>({...row,position:i+1,same:occurrences.get(row.entry)}))
+          .filter(row=>picker.value==="repeat"?row.same.length>1:picker.value==="all" || row[picker.value]>0);
+        if(!cells.length) continue;
+        const returns=cells.reduce((n,row)=>n+row.paths,0);
+        paths+=returns;
+        total+=cells.length;
+        distinct+=new Set(cells.map(row=>row.entry)).size;
+        const group=el("div",undefined,"questions-group");
+        const heading=el("h3",actor);
+        heading.append(el("span",cells.length+" / "+rows.length,"count"));
+        const caption=el("p","","caption");
+        const field=el("div",undefined,"questions-field");
+        field.tabIndex=0;
+        field.setAttribute("role","slider");
+        field.setAttribute("aria-label",actor+" calendar entries");
+        field.setAttribute("aria-valuemin","1");
+        field.setAttribute("aria-valuemax",cells.length);
+        field.setAttribute("aria-describedby","calendar-help");
+        group.append(heading,el("p",count(returns,"path")),field,caption);
+        grid.append(group);
+        cells.forEach((row,i)=>{
+          const node=el("span");
+          node.dataset.index=i;
+          node.dataset.runs=row.paths<10?"few":row.paths<50?"some":row.paths<100?"many":"most";
+          node.title=actor+" · Entry "+row.position+" · "+address(row.entry)+" · "+count(row.paths,"path");
+          field.append(node);
+          row.node=node;
+        });
+        const choose=(index,mark=true)=>{
+          const row=cells[index], {node,sites,labels,expired,edits,arrived}=row;
+          const choices=labels+expired+row.draws+row.lookups+2*edits;
+          caption.textContent="#"+row.position+" · "+address(row.entry);
+          field.setAttribute("aria-valuenow",index+1);
+          field.setAttribute("aria-valuetext",node.title);
+          if(!mark) return;
+          if(active) active.classList.remove("chosen");
+          active=node;
+          active.classList.add("chosen");
+          $("#calendar-title").textContent=node.title;
+          const outcomes=[count(labels,"reply button"),count(expired,"timeout"),count(row.draws,"random draw"),
+            count(row.lookups,"word lookup"),count(edits,"submission"),count(edits,"cancellation")];
+          $("#calendar-description").textContent=[
+            count(choices,"alternative")+" at "+count(sites,"decision site")+".",
+            outcomes.join(", ")+".",count(arrived,"scene change")+".",
+            row.same.length>1?"This procedure appears in entries "+row.same.join(", ")+".":""
+          ].join(" ").trim();
+          $("#calendar-test").href="#"+testId("game-"+actor.toLowerCase()+"-catalog");
+        };
+        linkGrid(field,cells,choose);
+        choose(0,!active);
+      }
+      $("#calendar-total").textContent=[fmt(total)+" entries",count(distinct,"procedure"),count(paths,"path")].join(" · ");
+      $("#calendar-info").hidden=!total;
+      if(!total) grid.append(el("p","No calendar entries match this filter.","muted"));
+    };
+    $("#calendar").hidden=$("#calendar-link").hidden=false;
+    $("#calendar-code").href=source+"tools/room_talk_sweep_test.inc";
+    picker.onchange=draw;
+    draw();
+  }
+  calendarMap();
+
   function outingLessons() {
     const actors=Object.entries(v.outing_lessons||{});
     if(!fresh || !actors.length) return;
@@ -2658,7 +2776,7 @@ dialog #close {display:block}
     const record = fresh && run.tests[item.name];
     detail.append(el("code",item.name));
     if (record) {
-      const evidence = Object.entries(record.observations).filter(([key])=>!/^(?:\w+_cells_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
+      const evidence = Object.entries(record.observations).filter(([key])=>!/^(?:\w+_cells_\d+|visit_(?:path|edge)_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
       detail.append(el("p",secs(record.duration_ms)+" · Windows x64 Release · "+short(v.source_revision),"muted"));
       if (evidence.length) {
         detail.append(el("h3","Observed in this test"),definitionList(evidence.map(
@@ -2827,6 +2945,7 @@ dialog #close {display:block}
     $("#visits").hidden=$("#visits-link").hidden || only.checked || !!query;
     $("#cards").hidden=$("#cards-link").hidden || only.checked || !!query;
     $("#partners").hidden=$("#partners-link").hidden || only.checked || !!query;
+    $("#calendar").hidden=$("#calendar-link").hidden || only.checked || !!query;
     $("#excursions").hidden=$("#excursions-link").hidden || only.checked || !!query;
     $("#presents").hidden=$("#presents-link").hidden || only.checked || !!query;
     $("#letters").hidden=$("#letters-link").hidden || only.checked || !!query;
@@ -2838,7 +2957,7 @@ dialog #close {display:block}
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#partners):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

@@ -3251,3 +3251,7 @@ The installed scripts supply the callback list. The reader pairs every resident 
 ## The resident calendar record
 
 Each row records its script entry, returned paths, decisions and transfers. The journal requires 30,092 direct returns at 6,137 decision sites across the five actors. Each site has a first visit and a replay for every additional option. Changing a count, exchanging two different rows or dropping a record invalidates the calendar evidence.
+
+## The calendar entries on the code map
+
+Calendar conversations keeps separate squares for repeated entries. The detail panel shows the script address, decision sites, paths, reply buttons, timeouts, draws, word lookups, text input and scene changes. Use Tab to move between residents and the arrow keys to select a square. These records add detail to the existing script checks without adding to the implementation percentage.
