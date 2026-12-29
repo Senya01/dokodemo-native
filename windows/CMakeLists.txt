@@ -35,7 +35,8 @@ file(STRINGS "${game_manifest}" game_sources)
 
 add_library(dokodemo-core STATIC ${core_sources})
 configure_cpp(dokodemo-core)
-target_include_directories(dokodemo-core PUBLIC src "${DOKODEMO_USER_TABLES_DIR}")
+# Give the selected pair precedence over old in-source exports.
+target_include_directories(dokodemo-core PUBLIC "${DOKODEMO_USER_TABLES_DIR}" src)
 target_link_libraries(dokodemo-core PRIVATE bcrypt)
 
 add_library(dokodemo-win32 STATIC ${windows_sources})

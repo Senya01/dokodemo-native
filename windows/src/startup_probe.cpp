@@ -1,6 +1,6 @@
 #include "startup_probe.h"
 #include "core_hash.h"
-#include "recovered/ksc_dispatch_addresses.h"
+#include <recovered/ksc_dispatch_addresses.h>
 #include "recovered/game_primitives.h"
 #include "recovered/calendar_native.h"
 #include "recovered/bulk_array_native.h"

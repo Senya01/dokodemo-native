@@ -1,6 +1,6 @@
 #include "title_bgm.h"
 
-#include "audio_catalog.h"
+#include <audio_catalog.h>
 #include "startup_runtime_win32.h"
 #include <algorithm>
 #include <cstdlib>

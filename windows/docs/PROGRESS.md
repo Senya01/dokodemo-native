@@ -4109,3 +4109,7 @@ The --from-iso path in [generate-user-headers.py](../tools/generate-user-headers
 ## Disc header checks without assets
 
 [Ten synthetic tests](../tools/test_build_headers.py) exercise the two audio formats, loop bounds, delay and sample counts. They also check command arguments, a wrong image, refused destinations, a failed input recheck, an occupied output and a complete successful pair. They run without the ISO, a decoder or a game process.
+
+## Use the selected build headers even after an older export
+
+With the previous include order, both MSVC probes picked the old headers in the source directory. Both now select DOKODEMO_USER_TABLES_DIR. Release built against the compact pair and passed startup, relocation, music and audio tests. Separately, reading the disc in memory produced the same 634 assets (510,024,517 bytes) as the current local media package. The decoder ships separately from these assets.
