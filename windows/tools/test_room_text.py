@@ -10,22 +10,6 @@ from extract_bpar import BparArchive
 from iso_reader import Region
 
 
-def repeat_lesson_roles():
-    """Distinct (category, subtype, role) triples from the free lesson answers."""
-    details = (
-        (3, 18, 20, 24, 34, 66, 130, 258, 514), (2,), (3, 6, 14, 18, 34), (4, 11, 26, 42),
-        (17, 33, 34, 36, 40, 65), (17, 18, 20, 24, 33, 34, 36, 40, 50, 80, 96),
-        (1, 6, 10, 18, 32, 1024, 2048, 12288, 20480, 36864, 69632), (1, 2, 4), (0,),
-        (1, 2, 4), (1, 2, 4), (1, 2, 4, 8, 20, 36, 68), (9, 10, 12), (2, 3, 6, 8),
-        (0,), (1, 2, 4, 24, 40, 72, 136), (0,), (0,),
-    )
-    people = (41, 73, 137, 262, 265)
-    named = {(1, 18): people, (1, 20): (256,), (1, 24): (256,),
-             (2, 2): (6, 9, 16), (4, 6): people, (8, 4): people + (272,), (8, 26): people + (272,)}
-    return [(1 << n, detail, role) for n, options in enumerate(details) for detail in options
-            for role in named.get((1 << n, detail), (265,) if n < 4 else (0,))]
-
-
 def lesson_label_site(kind, detail, role, flags):
     """Match the first applicable mask in the BFE word-class helpers."""
     def first(bits, *arms):
@@ -113,23 +97,36 @@ def repeat_label(script, actor, kind, detail, role, flags):
 
     target = lesson_label_site(kind, detail, role, flags)
     name = pool(target[0]) if len(target) == 1 else expand(target[0], 0x8e, 1, pool(target[1]))
-    pc = (0x3fee, 0x3ff1, 0x402d, 0x4038, 0x3f1c)[actor]
+    from room_outing_cases import REPEAT_WORD_MESSAGES
+    pc = REPEAT_WORD_MESSAGES[actor]
     return pc, expand(pc, 0x48, 2, name)
 
 
 def check_lesson_labels(script, actor, logs):
     """Compare the complete formatted message before the second lesson reply."""
-    expected = set()
+    from room_outing_cases import repeat_word_groups
+
+    rows = set(logs)
+    reports = []
     outcomes = set()
-    for kind, detail, role in repeat_lesson_roles():
-        pc, message = repeat_label(script, actor, kind, detail, role, 0x7024)
-        outcomes.add(message)
-        for positive in (0, 1):
-            expected.add((f"Learned label actor {actor} class {kind} detail {detail} role {role} flags {0x7024} "
-                          f"positive {positive} message {pc} bytes {message.hex()}").encode("ascii"))
-    if len(expected) != 202 or len(outcomes) != 73 or len(logs) != len(expected) or set(logs) != expected:
+    for arm, variants in enumerate(repeat_word_groups()):
+        mask = 0
+        kind = 1 << arm
+        for position, (detail, role) in enumerate(variants):
+            pc, message = repeat_label(script, actor, kind, detail, role, 0x7024)
+            outcomes.add(message)
+            for positive in (0, 1):
+                line = (f"Learned label actor {actor} class {kind} detail {detail} role {role} flags {0x7024} "
+                        f"positive {positive} message {pc} bytes {message.hex()}").encode("ascii")
+                if line not in rows:
+                    raise ValueError(f"Incorrect repeat label for class {kind}, subtype {detail}, role {role}")
+                rows.remove(line)
+                mask |= 1 << (position * 2 + positive)
+        reports.append(f"Label group actor {actor} class {kind} pc {pc} matched {mask}")
+    if rows or len(logs) != 202 or len(outcomes) != 73:
         raise ValueError("Repeated word responses disagree with the original script")
-    return f"Label check actor {actor} roles 101 texts {len(outcomes)} responses {len(logs)}"
+    reports.append(f"Label check actor {actor} roles 101 texts {len(outcomes)} responses {len(logs)}")
+    return "\n".join(reports)
 
 
 def check_opening_gifts(data, output):

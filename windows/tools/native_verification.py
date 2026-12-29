@@ -2751,6 +2751,23 @@ def species_counts(actor):
     return counts
 
 
+def repeat_word_counts(actor):
+    from native_code_inventory import ACTORS
+    from room_outing_cases import REPEAT_WORD_MESSAGES, repeat_word_groups
+    return {"repeat_label_pc": REPEAT_WORD_MESSAGES[ACTORS.index(actor)], "repeat_label_texts": 73,
+            **{f"repeat_label_class_{1 << arm}": (1 << (2 * len(values))) - 1
+               for arm, values in enumerate(repeat_word_groups())}}
+
+
+def repeat_word_results(tests, *, current=True):
+    checked = lesson_records(tests, "repeat_label_", repeat_word_counts, current)
+    for actor in checked:
+        row = tests[f"game-{actor.lower()}-lesson-categories"]
+        require(row.get("programs") == ["room-talk-state-tests.exe"] and
+                row.get("scripts") == ["test_room_text.py"], "Unexpected repeated word check")
+    return checked
+
+
 def species_results(tests, *, current=True):
     return lesson_records(tests, "species_", species_counts, current)
 
@@ -2913,6 +2930,7 @@ def validate_record(run, *, archived=False):
     profile_name_results(run["tests"], current=False)
     lesson_replies(run["tests"], current=False)
     species_results(run["tests"], current=False)
+    repeat_word_results(run["tests"], current=False)
     contact_endings(run["tests"], current=False)
     lookup_controls(run["tests"], current=False)
     repeated_destination(run["tests"], current=False)
@@ -2981,6 +2999,7 @@ def verification(root, features, plan, run=None, local=None):
         profile_name_results(results)
         lesson_replies(results)
         species_results(results)
+        repeat_word_results(results)
         contact_endings(results)
         lookup_controls(results)
         repeated_destination(results)

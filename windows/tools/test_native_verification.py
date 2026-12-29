@@ -6070,6 +6070,56 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             with self.assertRaises(ValueError):
                 species_results(bad)
 
+    @staticmethod
+    def repeat_log(actor):
+        from room_outing_cases import REPEAT_WORD_MESSAGES
+        lines = [f"Learned labels actor {actor} pairs 81 roles 101 responses 202"]
+        lengths = (13, 3, 9, 14, 6, 11, 11, 3, 1, 3, 3, 7, 3, 4, 1, 7, 1, 1)
+        for arm, length in enumerate(lengths):
+            mask = 4**length - 1
+            lines.append(f"Label group actor {actor} class {1 << arm} pc {REPEAT_WORD_MESSAGES[actor]} matched {mask}")
+        lines.append(f"Label check actor {actor} roles 101 texts 73 responses 202")
+        return "\n".join(lines)
+
+    def test_repeated_word_classes_bind_both_answers_to_their_actor(self):
+        from native_code_inventory import ACTORS
+        from native_verification import repeat_word_results
+        from record_native_run import read_repeat_labels
+        from room_outing_cases import repeat_lesson_roles
+        roles = repeat_lesson_roles()
+        self.assertEqual(len(set(roles)), 101)
+        self.assertEqual(len({(kind, detail) for kind, detail, _ in roles}), 81)
+        self.assertEqual({detail for kind, detail, _ in roles if kind == 16}, {17, 33, 34, 36, 40, 65})
+        guest = {"game-toro-guest-lessons": {"state": "passed", "observations": {"repeat_word_count": 2}}}
+        self.assertEqual(repeat_word_results(guest), {})
+        self.assertEqual(repeat_word_results(guest, current=False), {})
+        for i, actor in enumerate(ACTORS):
+            name = f"game-{actor.lower()}-lesson-categories"
+            sample = self.repeat_log(i)
+            fields = read_repeat_labels(i, sample)
+            test = {"state": "passed", "observations": fields, "scripts": ["test_room_text.py"],
+                    "programs": ["room-talk-state-tests.exe"]}
+            self.assertEqual(repeat_word_results({name: test}), {actor: fields})
+            self.assertEqual(sum(v.bit_count() for k, v in fields.items() if k.startswith("repeat_label_class_")), 202)
+            old = {name: {**test, "observations": {}}}
+            self.assertEqual(repeat_word_results(old, current=False), {})
+            with self.assertRaises(ValueError):
+                repeat_word_results(old)
+            for key, value in fields.items():
+                for wrong in (True, value - 1, value + 1):
+                    altered = {**test, "observations": {**fields, key: wrong}}
+                    with self.assertRaises(ValueError):
+                        repeat_word_results({name: altered})
+            for changed in ({"state": "failed"}, {"programs": []}, {"scripts": ["another.py"]}):
+                with self.assertRaises(ValueError):
+                    repeat_word_results({name: {**test, **changed}})
+            for line in sample.splitlines():
+                for wrong in ("", line + "\n" + line, line + "0"):
+                    with self.assertRaises(ValueError):
+                        read_repeat_labels(i, sample.replace(line, wrong))
+            with self.assertRaises(ValueError):
+                read_repeat_labels((i + 1) % 5, sample)
+
     @patch.dict("record_native_run.STOCK_WORD_HASH", {3: hashlib.sha256(b"AB").hexdigest(),
                                                      4: hashlib.sha256(b"ABC").hexdigest()})
     def test_lesson_paths_require_all_answers_from_the_selected_actor(self):
@@ -6093,6 +6143,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         log = self.letter_reports(4) + self.town_reports(4) + log
         log = "Lesson writers actor 4 assignments 0 targets 0 inputs 0\n" + log
         log = self.stock_report(4) + "\n" + log
+        log = self.repeat_log(4) + "\n" + log
         self.assertEqual(measurements(name, log)["redraws"], 14)
         self.assertEqual(measurements(name, log)["restored_topics"], 7)
         self.assertEqual(measurements(name, log)["form_cases"], 2)
@@ -6127,6 +6178,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         guest = guest.replace(self.letter_reports(4), self.letter_reports(3))
         guest = guest.replace("Lesson writers actor 4 assignments 0 targets 0 inputs 0", self.inu_name_report())
         guest = guest.replace(self.stock_report(4), self.stock_report(3))
+        guest = guest.replace(self.repeat_log(4), self.repeat_log(3))
         guest = guest.replace("actor 4", "actor 3").replace("Actor 4", "Actor 3")
         guest = guest.replace("gender 1 returned 1", "gender 1 returned 16").replace(
             "gender 2 returned 1", "gender 2 returned 16")

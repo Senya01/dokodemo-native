@@ -3822,6 +3822,20 @@ STOCK_WORD_HASH = {
 }
 
 
+def read_repeat_labels(actor, output):
+    from native_verification import repeat_word_counts
+    fields = repeat_word_counts(ACTORS[actor])
+    rows = [line for line in output.splitlines() if line.startswith(("Learned label", "Label group", "Label check"))]
+    expected = [f"Learned labels actor {actor} pairs 81 roles 101 responses 202"]
+    for arm in range(18):
+        kind = 1 << arm
+        mask = fields[f"repeat_label_class_{kind}"]
+        expected.append(f"Label group actor {actor} class {kind} pc {fields['repeat_label_pc']} matched {mask}")
+    expected.append(f"Label check actor {actor} roles 101 texts 73 responses 202")
+    require(rows == expected, f"Incomplete repeat labels for {ACTORS[actor]}")
+    return fields
+
+
 def read_species(actor, output):
     resident = ACTORS[actor]
     rows = [s for s in output.splitlines() if s.startswith(("Stock word", "Species "))]
@@ -5138,6 +5152,7 @@ def measurements(name, output):
         details.update(profile_name_log(actor, output))
         details.update(read_lesson_replies(actor, output))
         details.update(read_species(actor, output))
+        details.update(read_repeat_labels(actor, output))
         if actor == 4:
             details.update(childhood_named=6, childhood_fallback=9, childhood_restored=3, childhood_removed=3)
         forms = []

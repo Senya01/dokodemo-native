@@ -3989,3 +3989,7 @@ Each companion learns one word in each of 81 distinct class and subtype pairs th
 ## The label spoken on a repeat lesson
 
 Including field 9 gives 101 category, subtype and role combinations per companion. The free lesson tests now read the actual message before the first question, with both later reply choices. A separate reader resolves the matching name constants, role insertions and speech ending from the installed KSC file. Each actor has 73 distinct formatted messages across the 202 checks. Two different combinations can legitimately produce the same wording. All 1,010 checks compare message bytes before text layout. They do not compare rendered pixels.
+
+## What the repeat lesson report records
+
+The label reader consumes exactly one response for each combination of companion, word class, subtype, role and answer. Each class stores two bits per role in a fixed order. The report includes the script message address and the distinct text count. A missing comparison, duplicate line, wrong message or result from a different test does not qualify. Only the comparison bits and counts are published. The names come from the player’s installation. The older visit count for a guest lesson stays separate.

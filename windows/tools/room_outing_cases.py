@@ -9,6 +9,37 @@ EXTRA_OUTINGS = {
     "kaeru": (4, (1, 2, 3, 4, 6, 7, 8, 9, 10, 13, 15, 18, 19), (15, 18)),
 }
 
+REPEAT_WORD_CLASSES = (
+    "Celebrity", "Robot", "Person", "Occupation or description", "Action", "Activity", "Place",
+    "Food", "Drink", "Living thing", "Music", "Something to watch", "Reading", "Item", "Vehicle",
+    "Expression", "Body part", "Illness",
+)
+REPEAT_WORD_MESSAGES = (0x3fee, 0x3ff1, 0x402d, 0x4038, 0x3f1c)
+
+
+def repeat_lesson_roles():
+    """Distinct (category, subtype, role) triples from the free lesson answers."""
+    details = (
+        (3, 18, 20, 24, 34, 66, 130, 258, 514), (2,), (3, 6, 14, 18, 34), (4, 11, 26, 42),
+        (17, 33, 34, 36, 40, 65), (17, 18, 20, 24, 33, 34, 36, 40, 50, 80, 96),
+        (1, 6, 10, 18, 32, 1024, 2048, 12288, 20480, 36864, 69632), (1, 2, 4), (0,),
+        (1, 2, 4), (1, 2, 4), (1, 2, 4, 8, 20, 36, 68), (9, 10, 12), (2, 3, 6, 8),
+        (0,), (1, 2, 4, 24, 40, 72, 136), (0,), (0,),
+    )
+    people = (41, 73, 137, 262, 265)
+    named = {(1, 18): people, (1, 20): (256,), (1, 24): (256,),
+             (2, 2): (6, 9, 16), (4, 6): people, (8, 4): people + (272,), (8, 26): people + (272,)}
+    return [(1 << n, detail, role) for n, options in enumerate(details) for detail in options
+            for role in named.get((1 << n, detail), (265,) if n < 4 else (0,))]
+
+
+def repeat_word_groups():
+    groups = [[] for _ in REPEAT_WORD_CLASSES]
+    for kind, detail, role in repeat_lesson_roles():
+        groups[kind.bit_length() - 1].append((detail, role))
+    return groups
+
+
 SCENE_START = (0, 1, 7, 13, 20, 26, 32, 38, 44, 51, 57, 63, 69, 75, 82, 88, 94, 100, 106, 112, 118)
 
 
