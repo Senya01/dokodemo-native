@@ -977,6 +977,22 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_absent_producer({1: [0x8000], 2: [*prefix, 0x8030, 5, 62]}, 62)
 
+    def test_activity_grid_keeps_the_last_slot_and_setup(self):
+        from native_verification import ACTIVITY_RADIX, ACTIVITY_SETUP, activity_tables, pack_activities, unpack_activity
+
+        for setup in ACTIVITY_SETUP:
+            entries = [(0, 1, 0), (19, 1024, -1), (12, 791, setup), (19, 1024, setup)]
+            result = pack_activities(entries, [])
+            self.assertLess(result["activity_cells_0"], 2**53)
+            self.assertEqual([unpack_activity(result[f"activity_cells_{i//3}"] //
+                                              ACTIVITY_RADIX**(i%3) % ACTIVITY_RADIX)
+                              for i in range(len(entries))], entries)
+        for invalid in [(0, 0, 0), (20, 1, 0), (0, 1, 62)]:
+            with self.assertRaises(ValueError):
+                pack_activities([invalid], [])
+        with self.assertRaises(ValueError):
+            activity_tables({"game-toro-scene-jobs": {"state": "passed", "observations": result}})
+
     def test_activity_rows_keep_controlled_states_separate(self):
         events = []
         rows = (92, 74, 80, 67, 68, 78, 69, 64, 84, 85, 66, 93, 69, 81, 89, 67, 81, 76, 73, 67)
@@ -995,7 +1011,10 @@ class JournalTests(unittest.TestCase):
         events.append("Activity proof actor 0 scripts 1294 packed 842 rows 1523 linked 1485 posture 19 prior 19 "
                       "classes bb49f7ea4379cf98f2f3b148088a7be2f0cccdefc302455f6cb55b558b78ed32")
         name, log = "game-toro-scene-jobs", "\n".join(events)
-        parsed = measurements(name, log)
+        from record_native_run import activity_measurements
+        with self.assertRaises(ValueError):
+            measurements(name, log)  # No per-row evidence in this summary.
+        parsed = activity_measurements(name, log)
         self.assertEqual((parsed["linked_rows"], parsed["seated_setups"], parsed["isolated_commands_by_row"]),
                          (1485, 19, 19))
         self.assertEqual((parsed["in_range_turns"], parsed["direct_paths"], parsed["detours"]), (2571, 1631, 183))
@@ -1012,7 +1031,7 @@ class JournalTests(unittest.TestCase):
                          ("linked 59 seated 1 isolated 4", "linked 63 seated 1 isolated 0"),
                          (events[0], ""), (events[1], events[1] + "\n" + events[1])):
             with self.subTest(field=old), self.assertRaises(ValueError):
-                measurements(name, log.replace(old, new, 1))
+                activity_measurements(name, log.replace(old, new, 1))
 
     def test_local_meetings_bind_venues_actor_returns_and_saved_count(self):
         lines = ["Exchange 0 action 9 venue -1 missing 0"]

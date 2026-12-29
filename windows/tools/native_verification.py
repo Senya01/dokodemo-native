@@ -1369,6 +1369,88 @@ def menu_dispatch(tests, *, current=True):
     return list(menu_slots())
 
 
+# Ordered (scene, ASC, setup) and the independently expanded input counts.
+# 0 means the idle walk reached the row. -1 keeps its filter and motion separate.
+ACTIVITY_CHECKS = (
+    (1523, "f1bb4947b3a2d33a3e2c9567cb9e3258bfb80660f299e589bf5b1342e2779403"),
+    (1412, "f99ad83ba899bbff03100b1096ac8d5f9cc7e8bc1f0e31182e5fd3f5212a3bec"),
+    (1472, "40c7093e47ac92e23b876f2b84044cba3b2c29e2f6702fe8e521747943083df4"),
+    (1481, "ad84eaf343f2bd4bc169072a0828e3fc7e2e852ccfe88aa25ef60443c46e52a2"),
+    (1430, "f8815cfa170d4b5d52652a449d7c7231cb7785e8834057ac84a02957eca4832f"),
+)
+ACTIVITY_APPROACHES = {
+    "Toro": (2571, 1631), "Robo": (2296, 1583), "Usagi": (2458, 1589),
+    "Inu": (2451, 1619), "Kaeru": (2337, 1587),
+}
+ACTIVITY_SETUP = (0, 306, 842, 871, 872, 900, 901, -1)
+ACTIVITY_RADIX = 20 * 1024 * len(ACTIVITY_SETUP)
+ACTIVITY_FILTERS = ("keys", "inputs", "nonempty", "candidates", "longest", "changes")
+
+
+def pack_activities(entries, filters):
+    # Three rows per counter keep all bits exact in a JavaScript number.
+    counts = {}
+    for i, (scene, command, setup) in enumerate(entries):
+        require(0 <= scene < 20 and 1 <= command <= 1024 and setup in ACTIVITY_SETUP,
+                "Invalid activity scene, command or setup")
+        code = (scene * 1024 + command - 1) * len(ACTIVITY_SETUP) + ACTIVITY_SETUP.index(setup)
+        key = f"activity_cells_{i//3}"
+        counts[key] = counts.get(key, 0) + code * ACTIVITY_RADIX ** (i % 3)
+    for i, values in enumerate(filters):
+        counts.update({f"filter_scene_{i}_{name}": n for name, n in zip(ACTIVITY_FILTERS, values, strict=True)})
+    return counts
+
+
+def unpack_activity(code):
+    command, index = divmod(code, len(ACTIVITY_SETUP))
+    scene, offset = divmod(command, 1024)
+    return scene, offset + 1, ACTIVITY_SETUP[index]
+
+
+def activity_tables(tests, *, current=True):
+    """Check all rows before showing any scene detail for the given companion."""
+    from native_code_inventory import ACTORS
+
+    result = {}
+    for actor, (length, expected) in zip(ACTORS, ACTIVITY_CHECKS, strict=True):
+        test = tests.get(f"game-{actor.lower()}-scene-jobs")
+        if not test or test["state"] != "passed":
+            continue
+        found = test.get("observations", {})
+        fields = {k: v for k, v in found.items() if k.startswith(("activity_cells_", "filter_scene_"))}
+        if not current and not fields:
+            continue
+        require(len(fields) == (length+2)//3 + 20*len(ACTIVITY_FILTERS) and
+                all(type(n) is int and 0 <= n < 2**53 for n in fields.values()),
+                f"Invalid {actor} activity report")
+        entries = []
+        for start in range(0, length, 3):
+            block = fields.get(f"activity_cells_{start//3}", -1)
+            for _ in range(min(3, length-start)):
+                block, cell = divmod(block, ACTIVITY_RADIX)
+                entries.append(unpack_activity(cell))
+            require(block == 0, f"Extra or missing {actor} activity bits")
+        filters = [[fields.get(f"filter_scene_{i}_{name}") for name in ACTIVITY_FILTERS] for i in range(20)]
+        require(digest([entries, filters]) == expected, f"Changed {actor} activity rows or filters")
+        kinds = Counter(r[2] for r in entries)
+        inside, direct = ACTIVITY_APPROACHES[actor]
+        approaches = sum(3 if scene else 1 for scene, _, _ in entries)
+        totals = dict(scenes=len(filters), actor_ready=length, repeat_starts=length, classified_rows=length,
+                      original_commands=ASC_ENTRIES, matched_commands=ASC_ENTRIES,
+                      commands=len({cmd for _, cmd, _ in entries}),
+                      scene_commands=len({(scene, cmd) for scene, cmd, _ in entries}),
+                      in_range_turns=inside, direct_paths=direct, detours=approaches-inside-direct,
+                      selected_rows=length, linked_rows=kinds[0], seated_setups=kinds[306],
+                      isolated_commands_by_row=length-kinds[0]-kinds[306], separate_rows=kinds[-1],
+                      walking_setups=length-kinds[0]-kinds[306]-kinds[-1],
+                      filter_combinations=sum(r[1] for r in filters), nonempty_lists=sum(r[2] for r in filters))
+        require(found.keys() == fields.keys() | totals.keys() and
+                all(found.get(k) == n and type(found[k]) is int for k, n in totals.items()),
+                f"Invalid {actor} activity totals")
+        result[actor] = dict(rows=entries, filters=[dict(zip(ACTIVITY_FILTERS, x)) for x in filters])
+    return result
+
+
 def new_year_contacts(tests):
     """Relate a room conversation to its script entry, independently of the direct callback tests."""
     from native_code_inventory import ACTORS
@@ -1812,6 +1894,7 @@ def validate_record(run):
     calendar_selections(run["tests"], current=False)
     new_year_contacts(run["tests"])
     menu_dispatch(run["tests"], current=False)
+    activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
     opening_presents(run["tests"], current=False)
     return_letters(run["tests"], current=False)
@@ -1859,6 +1942,7 @@ def verification(root, features, plan, run=None, local=None):
         calendar_selections(results)
         new_year_contacts(results)
         menu_dispatch(results)
+        activity_tables(results)
         card_reports(results)
         opening_presents(results)
         return_letters(results)

@@ -186,7 +186,8 @@ def original(game, actor):
             x, y = struct.unpack_from("<ii", coordinates, point * 8)
             setups.append(f"Activity setup {i} {scene} {code} {need} 1 {command} {x} {y}".encode())
     require(len(separate) == 4, "Changed activity rows without a producer")
-    return labels, len(blocks), len(packed), setups, separate, list(filter_summary(rows))
+    links = [f"{scene}.{command}" for scene, command, *_ in rows]
+    return labels, len(blocks), len(packed), setups, separate, list(filter_summary(rows)), links
 
 
 def main():
@@ -197,7 +198,7 @@ def main():
     args = parser.parse_args()
     require(os.name == "nt" and os.environ.get("DOKODEMO_TEST_AUDIO") == "null",
             "Windows and the null sound sink are required")
-    labels, commands, packed, setups, separate, filters = original(args.game, args.actor)
+    labels, commands, packed, setups, separate, filters, links = original(args.game, args.actor)
     run = subprocess.run([args.executable.resolve(), args.game, "--scene-jobs", str(args.actor)],
                          creationflags=subprocess.CREATE_NO_WINDOW, timeout=600,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -217,6 +218,8 @@ def main():
     actual = [line for line in run.stdout.splitlines() if line.startswith(b"Activity classes ")]
     require(actual == [f"Activity classes {args.actor} {labels}".encode()],
             "Observed activity paths differ from the source bound")
+    for first in range(0, len(links), 32):
+        print(f"Activity links {first}", *links[first:first+32])
     digest = hashlib.sha256(labels.encode("ascii")).hexdigest()
     print(f"Activity proof actor {args.actor} scripts {commands} packed {packed} rows {len(labels)} "
           f"linked {labels.count('R')} posture {labels.count('P')} prior {labels.count('V')} classes {digest}")

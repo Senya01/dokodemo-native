@@ -16,6 +16,7 @@ from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
     NEW_YEAR_CONTACTS, new_year_counters, menu_counts, menu_repeat_count, menu_slots,
+    ACTIVITY_APPROACHES, activity_tables, pack_activities,
     TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, CALENDAR_SELECTORS, calendar_words, selector_counters, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -1527,6 +1528,77 @@ def question_measurements(name, output):
             "saved_fields": 420, "system_saves": 3, "cold_restarts": 2}
 
 
+def activity_details(name, output, summary):
+    """Match the actor walk to each row in the original activity table."""
+    entries = []
+    filters = []
+    receipts = []
+    actor = ACTORS.index(name.split("-")[1].capitalize())
+    lines = output.splitlines()
+    for line in lines:
+        if line.startswith("Activity links "):
+            parts = line.split()
+            require(len(entries) < summary["selected_rows"] and parts[2:3] == [str(len(entries))] and
+                    len(parts) == 3 + min(32, summary["selected_rows"] - len(entries)),
+                    "Missing or out-of-order activity links")
+            for item in parts[3:]:
+                require(re.fullmatch(r"(?:[0-9]|1[0-9])\.[1-9][0-9]{0,3}", item),
+                        "Malformed activity link")
+                scene, command = map(int, item.split("."))
+                entries.append((scene, command, 0))
+        elif line.startswith("Activity filters "):
+            parts = line.split()
+            require(parts[2:3] == [str(len(filters))] and len(parts) == 9 and
+                    all(re.fullmatch(r"0|[1-9][0-9]*", v) for v in parts[3:]), "Malformed scene filters")
+            filters.append(list(map(int, parts[3:])))
+        elif line.startswith(("Activity setup ", "Activity separate ")):
+            receipts.append(line)
+    require(len(entries) == summary["selected_rows"] and len(filters) == 20,
+            "Incomplete activity grid or scene filters")
+    # The predecessor ID, required value and final coordinates come from the ASC and the point table.
+    walks = {842: (102, -300, 100), 871: (116, 1800, 300), 872: (117, 2500, 500),
+             900: (121, 800, 1400), 901: (122, -800, 1100)}
+    previous = (-1, -1)
+    for line in receipts:
+        parts = line.split()
+        require(len(parts) in (6, 8, 10) and parts[2].isdecimal(), "Missing activity setup")
+        i = int(parts[2])
+        require(0 <= i < len(entries), "Unknown activity row")
+        scene, command, _ = entries[i]
+        require((scene, i) > previous, "Duplicate or reordered activity setup")
+        previous = scene, i
+        if parts[1] == "separate":
+            setup = -1
+            expected = f"Activity separate {i} {scene} 62 {command}"
+        else:
+            require(parts[4].isdecimal(), "Invalid setup command")
+            setup = int(parts[4])
+            expected = f"Activity setup {i} {scene} 306 0 3 {command}"
+            if setup != 306:
+                require(setup in walks, "Unknown walking control")
+                need, x, y = walks[setup]
+                expected = f"Activity setup {i} {scene} {setup} {need} 1 {command} {x} {y}"
+        require(line == expected, "Activity setup differs from its source row")
+        entries[i] = scene, command, setup
+    for scene, values in enumerate(filters):
+        keys, inputs, available, hits, longest, changes = values
+        require(inputs == keys * 576 and 0 < available <= inputs and
+                0 < longest <= hits and changes <= inputs, "Invalid activity filter counts")
+        grouped = [x for x in entries if x[0] == scene]
+        reached = sum(x[2] == 0 for x in grouped)
+        seats = sum(x[2] == 306 for x in grouped)
+        expected = (f"Activities actor {actor} scene {scene} rows {len(grouped)} "
+                    f"commands {len({x[1] for x in grouped})} linked {reached} seated {seats} "
+                    f"isolated {len(grouped)-reached-seats}")
+        require(expected in lines, "Activity scene counts differ")
+    record = dict(summary, **pack_activities(entries, filters),
+                  walking_setups=sum(x[2] in walks for x in entries),
+                  separate_rows=sum(x[2] == -1 for x in entries),
+                  filter_combinations=sum(x[1] for x in filters), nonempty_lists=sum(x[2] for x in filters))
+    activity_tables({name: {"state": "passed", "observations": record}})
+    return record
+
+
 def activity_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-scene-jobs" for a in actors}, f"Unknown activity case {name}")
@@ -1545,8 +1617,8 @@ def activity_measurements(name, output):
                              r"linked (\d+) seated (\d+) isolated (\d+)", line)
         require(match, f"Expected scene {scene} in {name}")
         rows, count, from_state, sitting, direct = map(int, match.groups())
-        # A controlled pose precedes 309. The other isolated rows have a +58
-        # condition which is checked separately from playing the command.
+        # The idle traversal excludes the seated and prior-dependent rows.
+        # activity_details checks their separate actor setups.
         extra = 2 if actor in (1, 4) and scene == 15 else 0
         require(0 < count <= rows and from_state > 0 and rows == from_state + sitting + direct
                 and sitting == int(scene != 0) and direct == {7: 4, 13: 1, 14: 14}.get(scene, extra),
@@ -1567,8 +1639,7 @@ def activity_measurements(name, output):
     require(linked + seated + isolated == total and played == pairs and
             lines[-1] == f"Activity table actor {actor} selected {total} started {total} ready {total} "
                          f"replayed {total} pairs {pairs} distinct {commands}", f"Unfinished activity table in {name}")
-    require((turns, straight) == ((2571, 1631), (2296, 1583), (2458, 1589), (2451, 1619),
-                                  (2337, 1587))[actor], f"Wrong approach totals in {name}")
+    require((turns, straight) == ACTIVITY_APPROACHES[ACTORS[actor]], f"Wrong approach totals in {name}")
     # Each digest binds the classes to the ordered rows, including duplicate commands.
     digest = (
         "bb49f7ea4379cf98f2f3b148088a7be2f0cccdefc302455f6cb55b558b78ed32",
@@ -4387,7 +4458,7 @@ def measurements(name, output):
     if name == "game-destination-seasons":
         return solar_measurements(output)
     if name.endswith("-scene-jobs"):
-        return activity_measurements(name, output)
+        return activity_details(name, output, activity_measurements(name, output))
     if name.endswith("-guest-lessons"):
         return guest_lesson_measurements(name, output)
     if name.endswith("-guest-topics"):

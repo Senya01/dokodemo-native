@@ -3343,3 +3343,7 @@ The scene 7 rows for 327, 360, 361 and 336 require previous activity 62. A scan 
 ## The activity selector across the scene filters
 
 The selector test crosses eight poses, six time periods, six moods and two television states with every distinct previous value in each scene plus one value outside that list. Of 522,432 input combinations, 38,688 produced a nonempty list before any reset. The largest list held 46 candidates. Clearing the previous value changed 101,168 lists. Each check covers the first call and both later random decisions. Ordered candidates, multiplicities and draws agree with an independent filter. Many combinations are artificial. These counts describe the input domain and do not predict how often a player sees an activity.
+
+## The scene and command behind every activity row
+
+All 7,318 positions retain their source order. The report checks 7,124 links from the idle walk, 95 selections after sitting, 79 selections after another walking control, and 20 separate filter and motion probes. It checks every input summary against its own scene and preserves repeated commands as distinct choices. The report also checks the number of releases, repeated starts, approach paths and physical controls before it shows the rows.
