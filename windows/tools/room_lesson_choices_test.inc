@@ -25,6 +25,9 @@ unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
     bool redrawn=false;
     Check(talk.BeginTeaching() && !talk.BeginTeaching(),"Repeat lesson owner");
     unsigned editors=0,previous=0,questions=0,last=0;
+    constexpr unsigned classification[]{0x3fee,0x3ff1,0x402d,0x4038,0x3f1c};
+    const int flags=words.FieldInt(163,0),role=words.FieldInt(163,9);
+    std::string label;
     bool answered=false;
     for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
         if(!body.Advance()) throw std::runtime_error(body.error());
@@ -69,6 +72,8 @@ unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
         if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported existing word motion");
         body.SetMood(talk.mood());
         last=talk.message_pc();
+        if(revisit && last==classification[actor] && label.empty())
+            label=talk.text();
     }
     Check(talk.finished() && !talk.ordinary_active() && talk.ordinary_source_return() && editors==1 &&
           talk.counted_contact()==distinct && last==(distinct?registered[actor]:closing[actor]),"Second lesson did not return");
@@ -108,6 +113,15 @@ unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
                 detail&16 ? 0x6e2 : detail&8 ? 0x6f9 : detail&2 ? 0x710 : detail&4 ? 0x727 : 0x72d;
             Check(reply==expected,"Action label did not match the stored subtype");
         }
+        Check(!label.empty() && words.FieldInt(163,9)==role,"Missing repeat lesson label or changed word role");
+        constexpr char hex[]="0123456789abcdef";
+        std::string raw;
+        for(unsigned char c:label) {
+            raw+=hex[c>>4];
+            raw+=hex[c&15];
+        }
+        std::cout<<"Learned label actor "<<actor<<" class "<<kind<<" detail "<<detail<<" role "<<role
+                 <<" flags "<<flags<<" positive "<<int(positive)<<" message "<<classification[actor]<<" bytes "<<raw<<'\n';
         RecordProgram(*revisit,*trace);
     }
     return questions;
@@ -131,6 +145,7 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
         {1,18,8},
     };
     std::set<std::pair<int,int>> revisited;
+    std::set<std::tuple<int,int,int>> repeated_roles;
     unsigned failures=0,passed=0,primaries=0,alternatives=0,total_answers=0,repeated=0,homophones=0;
     for (unsigned choice=1;choice<=std::size(expected);++choice) {
         std::set<std::pair<unsigned,std::vector<std::string>>> visited;
@@ -196,7 +211,8 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
                       words.FieldText(*row,2)==kana && (words.FieldInt(*row,0)&0x24)==0x24 &&
                       words.FieldInt(*row,7)>0,"Missing learned word or return");
                 if(revisit && editors==1 && selected==1 && choice<=18 &&
-                   revisited.emplace(words.FieldInt(*row,7),words.FieldInt(*row,8)).second) {
+                   repeated_roles.emplace(words.FieldInt(*row,7),words.FieldInt(*row,8),words.FieldInt(*row,9)).second) {
+                    revisited.emplace(words.FieldInt(*row,7),words.FieldInt(*row,8));
                     // Start both questions from the actual newly taught row.
                     for(const auto response:{AnotherWord::agree,AnotherWord::disagree})
                         RepeatLesson(talk,body,font,species,response,{},revisit);
@@ -242,10 +258,9 @@ void CheckLessonChoices(const gameplay::RoomTalkState& base,const gameplay::Cold
         }
     }
     if(revisit) {
-        std::cout<<"Learned labels actor "<<species<<" pairs "<<revisited.size()<<" actions";
-        for(const auto& [kind,detail]:revisited) if(kind==16) std::cout<<" "<<detail;
-        std::cout<<std::endl;
-        Check(revisited.size()==81,"Missing repeated word category");
+        std::cout<<"Learned labels actor "<<species<<" pairs "<<revisited.size()
+                 <<" roles "<<repeated_roles.size()<<" responses "<<2*repeated_roles.size()<<std::endl;
+        Check(revisited.size()==81 && repeated_roles.size()==101,"Missing repeated word category or role");
     }
     std::cout<<"Actor "<<species<<" completed lessons "<<primaries<<" alternatives "<<alternatives
              <<" paths "<<passed<<" answers "<<total_answers<<" errors "<<failures<<std::endl;

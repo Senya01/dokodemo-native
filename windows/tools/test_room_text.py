@@ -10,6 +10,128 @@ from extract_bpar import BparArchive
 from iso_reader import Region
 
 
+def repeat_lesson_roles():
+    """Distinct (category, subtype, role) triples from the free lesson answers."""
+    details = (
+        (3, 18, 20, 24, 34, 66, 130, 258, 514), (2,), (3, 6, 14, 18, 34), (4, 11, 26, 42),
+        (17, 33, 34, 36, 40, 65), (17, 18, 20, 24, 33, 34, 36, 40, 50, 80, 96),
+        (1, 6, 10, 18, 32, 1024, 2048, 12288, 20480, 36864, 69632), (1, 2, 4), (0,),
+        (1, 2, 4), (1, 2, 4), (1, 2, 4, 8, 20, 36, 68), (9, 10, 12), (2, 3, 6, 8),
+        (0,), (1, 2, 4, 24, 40, 72, 136), (0,), (0,),
+    )
+    people = (41, 73, 137, 262, 265)
+    named = {(1, 18): people, (1, 20): (256,), (1, 24): (256,),
+             (2, 2): (6, 9, 16), (4, 6): people, (8, 4): people + (272,), (8, 26): people + (272,)}
+    return [(1 << n, detail, role) for n, options in enumerate(details) for detail in options
+            for role in named.get((1 << n, detail), (265,) if n < 4 else (0,))]
+
+
+def lesson_label_site(kind, detail, role, flags):
+    """Match the first applicable mask in the BFE word-class helpers."""
+    def first(bits, *arms):
+        for mask, label in arms:
+            if bits & mask:
+                return label
+        raise ValueError("No matching subtype in the free lesson")
+
+    gender = 0 if role & 1 else 1 if role & 2 else 2
+    if kind == 1:
+        plain, combined = first(detail, (16, (0x2d2, 0x2d8)), (32, (0x305, 0x30b)), (64, (0x334, 0x33a)),
+                                (128, (0x368, 0x36e)), (256, (0x398, 0x39e)), (0xffff, (0x3ba, 0x3c0)))
+        return (combined, (0x297, 0x2b4)[gender]) if gender < 2 else (plain,)
+    if kind == 2:
+        return ((0x3fd, 0x414, 0x41a)[gender],)
+    if kind == 4:
+        if flags & 0x300:
+            raise ValueError("Marked entry outside a first free lesson")
+        plain, combined = first(detail, (8, (0x4df, 0x4e5)), (4, (0x512, 0x518)),
+                                (32, (0x541, 0x547)), (16, (0x570, 0x576)), (0xffff, (0x592, None)))
+        if gender == 2:
+            return (plain,)
+        suffix = (0x436, 0x453)[gender]
+        return (combined, suffix) if combined else (suffix,)
+    if kind == 8:
+        labels = first(detail, (4, (0x5d5, 0x5ec, 0x5f2)), (16, (0x61a, 0x631, 0x637)),
+                       (32, (0x65f, 0x676, 0x67c)), (0xffff, (0x682,) * 3))
+        return (labels[gender],)
+    # The editor supplies combinations of bits. For example, 34 is an
+    # individual action even though bit 2 is also present.
+    fixed = {256: 0xd1c, 16384: 0xd83, 65536: 0xda2, 131072: 0xdaf}
+    if kind in fixed:
+        return (fixed[kind],)
+    tests = {
+        16: ((32, 0x6af), (64, 0x6c6), (16, 0x6dd), (8, 0x6f4), (2, 0x70b), (4, 0x722)),
+        32: ((64, 0x755), (48, 0x76c), (16, 0x783), (32, 0x79a), (2, 0x7b1), (4, 0x7c8)),
+        64: ((4, 0x818), (8, 0x82f), (16, 0x846), (2, 0x85d), (32, 0x874), (1024, 0x88c),
+             (2048, 0x8a4), (8192, 0x8bc), (16384, 0x8d4), (32768, 0x8ed), (4096, 0x905), (1, 0x90b)),
+        128: ((2, 0x938), (4, 0x94f), (1, 0x955)),
+        512: ((2, 0x982), (4, 0x999), (1, 0x99f)),
+        1024: ((2, 0x9cc), (4, 0x9e3), (1, 0x9e9)),
+        2048: ((2, 0xa16), (8, 0xa2d), (16, 0xa44), (32, 0xa5b), (64, 0xa72), (4, 0xa89), (1, 0xa8f)),
+        4096: ((2, 0xabc), (4, 0xad3), (8, 0xaea), (1, 0xaf0)),
+        8192: ((8, 0xb1d), (4, 0xb34), (2, 0xb3a)),
+        32768: ((16, 0xb67), (32, 0xb7e), (64, 0xb95), (128, 0xbad), (8, 0xbc4), (2, 0xbdb), (4, 0xbf2), (1, 0xbf8)),
+    }
+    return (first(detail, *tests[kind]),)
+
+
+def repeat_label(script, actor, kind, detail, role, flags):
+    from ksc_format import inline_end, parse_header
+    header = parse_header(script)
+    code = script[28:header.pool_start]
+
+    def text(index):
+        start = header.pool_start + index
+        return script[start:script.index(0, start)]
+
+    def pool(pc):
+        if code[pc] != 0x88:
+            raise ValueError("Missing KSC name constant")
+        return text(int.from_bytes(code[pc + 1:pc + 4], "little"))
+
+    def expand(pc, op, slot, value):
+        if code[pc] != op:
+            raise ValueError("Missing expression formatting a learned name")
+        end, refs = inline_end(code, pc + 1, len(code))
+        raw = code[pc + 1:end - 1]
+        if [r["index"] for r in refs if r["opcode"] == 0x14] != [slot]:
+            raise ValueError("Wrong learned name insertion")
+        for r in reversed(refs):
+            index, pos = r["index"], r["offset"] - pc - 1
+            if r["opcode"] == 0x14:
+                field = value
+            elif r["opcode"] == 0x17:
+                start = header.global_start + 4 * index
+                ref = int.from_bytes(script[start:start + 4], "little")
+                if ref >> 28 != 5:
+                    raise ValueError("Invalid default speech ending")
+                field = text(ref & 0x0fffffff)
+            else:
+                raise ValueError("Unknown learned name control")
+            raw = raw[:pos] + field + raw[pos + 3:]
+        return raw
+
+    target = lesson_label_site(kind, detail, role, flags)
+    name = pool(target[0]) if len(target) == 1 else expand(target[0], 0x8e, 1, pool(target[1]))
+    pc = (0x3fee, 0x3ff1, 0x402d, 0x4038, 0x3f1c)[actor]
+    return pc, expand(pc, 0x48, 2, name)
+
+
+def check_lesson_labels(script, actor, logs):
+    """Compare the complete formatted message before the second lesson reply."""
+    expected = set()
+    outcomes = set()
+    for kind, detail, role in repeat_lesson_roles():
+        pc, message = repeat_label(script, actor, kind, detail, role, 0x7024)
+        outcomes.add(message)
+        for positive in (0, 1):
+            expected.add((f"Learned label actor {actor} class {kind} detail {detail} role {role} flags {0x7024} "
+                          f"positive {positive} message {pc} bytes {message.hex()}").encode("ascii"))
+    if len(expected) != 202 or len(outcomes) != 73 or len(logs) != len(expected) or set(logs) != expected:
+        raise ValueError("Repeated word responses disagree with the original script")
+    return f"Label check actor {actor} roles 101 texts {len(outcomes)} responses {len(logs)}"
+
+
 def check_opening_gifts(data, output):
     """Compare every draw against the five scripts in the installation."""
     from package_room_inventory import first_gift_records
@@ -1094,9 +1216,11 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         result = subprocess.run([executable, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 creationflags=flags)
-        traces, returns, guard, prompts = [], [], [], []
+        traces, returns, guard, prompts, labels = [], [], [], [], []
         for line in result.stdout.splitlines(keepends=True):
-            if line.startswith(b"room_prompt "):
+            if line.startswith(b"Learned label actor "):
+                labels.append(line.rstrip(b"\r\n"))
+            elif line.startswith(b"room_prompt "):
                 prompts.append(line.rstrip(b"\r\n"))
             elif line.startswith(b"guard_path "):
                 guard.append(line.rstrip(b"\r\n"))
@@ -1111,6 +1235,11 @@ def check(game: Path, executable: Path, inventory: bool, title=False, fallback_a
                 sys.stdout.buffer.write(line)
         sys.stdout.buffer.flush()
         result.check_returncode()
+        if categories is not None:
+            _, script = original_script(data, categories)
+            print(check_lesson_labels(script, categories, labels))
+        elif labels:
+            raise ValueError("Unexpected repeated word messages")
         if prompts and categories is None and invitation != 2:
             raise ValueError("Word request in an unrelated room test")
         if catalog is not None:

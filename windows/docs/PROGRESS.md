@@ -3985,3 +3985,7 @@ The published report tests compare the recorded source stamp to the checkout bef
 ## Repeat lessons for every learned subtype
 
 Each companion learns one word in each of 81 distinct class and subtype pairs through the free lesson editor. Each case starts two repeats from the newly learned row. Agreement leaves a positive trait and disagreement changes the proposed reading without changing the saved reading. Both paths check the script return and which arm of the class switch at `0xC84` actually ran. For actions, the check also follows `0xCD7` into the subtype helper and checks its return against the stored mask. All 810 paths contribute command traces to the lesson tests. These are isolated first lessons.
+
+## The label spoken on a repeat lesson
+
+Including field 9 gives 101 category, subtype and role combinations per companion. The free lesson tests now read the actual message before the first question, with both later reply choices. A separate reader resolves the matching name constants, role insertions and speech ending from the installed KSC file. Each actor has 73 distinct formatted messages across the 202 checks. Two different combinations can legitimately produce the same wording. All 1,010 checks compare message bytes before text layout. They do not compare rendered pixels.
