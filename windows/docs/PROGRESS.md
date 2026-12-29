@@ -3327,3 +3327,7 @@ The interactive Room menus section lines up commands across all eight full and e
 ## The two room menus in the README
 
 The README places the full and restricted menus next to each other. Each panel keeps the original result order and eight rows for location, past profiles and storage. Gray squares are intentionally unavailable. The 172 verified selections use the same timing and colors as the interactive map. A stale report hides this layer until the Windows test results are current.
+
+## The seated follow-up away from home
+
+For each of five companions and nineteen away scenes, command 306 seats the actor. The native selector now takes the current live posture, previous activity and screen flag and chooses the actual row for 309. The test waits for motion completion and checks a repeat request. The independent media reader checks the row, the producer and the seated state. The first seated motion is a separate setup. It adds no autonomous reachability from idle.

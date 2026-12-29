@@ -125,7 +125,15 @@ def original(game, actor):
     links, assignments = effects(blocks)
     require(all(children <= packed for i, children in links.items() if i in packed),
             "An ASC transfer leaves the command bank")
-    return classify(rows, assignments), len(blocks), len(packed)
+    labels = classify(rows, assignments)
+    require(306 in packed and (0, 3) in assignments[306], "Missing seated setup")
+    setups = []
+    for i, (label, row) in enumerate(zip(labels, rows)):
+        if label == "P":
+            scene, command, need, mask = row[:4]
+            require(scene != 0 and command == 309 and not need and mask == 8, "Unexpected seated row")
+            setups.append(f"Activity setup {i} {scene} 306 0 3 {command}".encode())
+    return labels, len(blocks), len(packed), setups
 
 
 def main():
@@ -136,7 +144,7 @@ def main():
     args = parser.parse_args()
     require(os.name == "nt" and os.environ.get("DOKODEMO_TEST_AUDIO") == "null",
             "Windows and the null sound sink are required")
-    labels, commands, packed = original(args.game, args.actor)
+    labels, commands, packed, setups = original(args.game, args.actor)
     run = subprocess.run([args.executable.resolve(), args.game, "--scene-jobs", str(args.actor)],
                          creationflags=subprocess.CREATE_NO_WINDOW, timeout=600,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -146,6 +154,8 @@ def main():
             sys.stdout.buffer.write(line)
     sys.stdout.buffer.flush()
     require(run.returncode == 0, "Actor walk failed")
+    require([line for line in run.stdout.splitlines() if line.startswith(b"Activity setup ")] == setups,
+            "Missing activity selection from a prepared actor")
     actual = [line for line in run.stdout.splitlines() if line.startswith(b"Activity classes ")]
     require(actual == [f"Activity classes {args.actor} {labels}".encode()],
             "Observed activity paths differ from the source bound")

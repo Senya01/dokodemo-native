@@ -163,6 +163,29 @@ struct Approaches {
 
 // A controlled selector match and a state observed after another activity
 // are different evidence. Keep the two counts separate on every scene.
+// A separate actor setup can produce a state absent from the idle walk.
+// Keep draws local so this probe cannot change the traversal or its order.
+Node FollowSetup(Node v,unsigned setup,const Roster& rows,unsigned index,
+                 const RoomActivitySelector& selector,Engine draws) {
+    const auto& row=rows[index];
+    const int period=FirstBit(row[4]),mood=FirstBit(row[5]);
+    v.actor.SetMood(mood);
+    v=Play(std::move(v),setup,30);
+    const auto [prev,posture,flag]=v.key();
+    Check(Eligible(row,row[0],prev,posture,period,mood,flag),"Setup missed its activity state");
+    const RoomActivityInputs input{false,int(row[0]),int(prev),int(posture),period,mood,flag};
+    for(unsigned attempt=0;attempt<4096;++attempt) {
+        const auto choice=selector.Select(input,draws);
+        if(choice.selected_row!=index) continue;
+        Check(choice.effective_field58==prev && choice.command==row[1],"Setup selected a different activity");
+        auto end=Play(std::move(v),choice.command.value(),30);
+        std::cout<<"Activity setup "<<index<<' '<<row[0]<<' '<<setup<<' '<<prev<<' '<<posture<<' '
+                 <<choice.command.value()<<'\n';
+        return end;
+    }
+    throw std::runtime_error("No follow-up activity after setup");
+}
+
 struct Summary {
     unsigned linked=0, seated=0, isolated=0, pairs=0;
     std::string classes;
@@ -220,15 +243,13 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
         if(done.count(i)) continue;
         // Outside the room, the seated pose required by 309 is absent
         // from the ordinary walk above. Run 306 as a separate test setup.
-        Node v=start;
-        v.actor.SetMood(FirstBit(r[5]));
         if(r[1]==309 && r[2]==0 && r[3]==8) {
-            v=Play(std::move(v),306,30);
-            Check(Eligible(r,scene,v.actor.source_field58(),v.actor.source_field50(),
-                           FirstBit(r[4]),FirstBit(r[5]),v.tv),"Invalid seated state");
+            routes.Probe(FollowSetup(start,306,rows,i,selector,rng),i);
             totals.classes.at(i)='P';
             ++seated;
         } else {
+            Node v=start;
+            v.actor.SetMood(FirstBit(r[5]));
             // These rows depend on +58 values that this path does not
             // produce. SelectRows checked their filter inputs separately.
             // Exercise the motion from a real idle actor without editing +58.
@@ -238,8 +259,8 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
             Check((r[3]&(1u<<v.actor.source_field50()))!=0,"Wrong initial pose for isolated activity");
             totals.classes.at(i)='V';
             ++isolated;
+            routes.Probe(Play(std::move(v),r[1],30),i);
         }
-        routes.Probe(Play(std::move(v),r[1],30),i);
         played.insert(r[1]);
     }
     Check(total && linked+seated+isolated==total && played==available,"Incomplete scene activities");
