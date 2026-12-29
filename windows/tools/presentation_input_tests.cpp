@@ -5,7 +5,9 @@
 #include <windows.h>
 #include <Xinput.h>
 
+#include <cstddef>
 #include <cstdio>
+#include <iterator>
 #include <stdexcept>
 
 using namespace dokodemo::gameplay;
@@ -33,23 +35,107 @@ std::uint32_t ExpectedButtons(std::uint32_t raw) {
     return result;
 }
 
+// A complete traversal of each signed stick axis. The other axis follows
+// a different permutation so swapping axes cannot pass the test.
+void CheckAnalogTransfer() {
+    SampleSource host;
+    std::optional<ControllerSample> retained;
+    ControllerFields fields{};
+    std::array<unsigned,256> histogram_x{},histogram_y{};
+    unsigned diagonal=0;
+    for (unsigned i=0;i<65536;++i) {
+        const auto j=(257u*i+15973u)&65535u;
+        const auto x=std::int16_t(int(i)-32768);
+        const auto y=std::int16_t(int(j)-32768);
+        const auto sample=MapXInputGamepad(0,x,y);
+        host.next=ControllerRead{1,sample};
+        const auto published=PollController(true,host,retained,fields);
+        const auto hx=fields.axes[2],hy=fields.axes[3];
+        const unsigned expected_y=j ? (65536u-j)>>8 : 255;
+        Require(published==0u && !fields.buttons && fields.axes[0]==128 && fields.axes[1]==128 &&
+                hx==(i>>8) && hy==expected_y,"Analog sample changed on transfer");
+        ++histogram_x[hx];
+        ++histogram_y[hy];
+        diagonal+=hx==hy;
+    }
+    for (unsigned bin=0;bin<256;++bin) {
+        Require(histogram_x[bin]==256 && histogram_y[bin]==256u+(bin==255)-(bin==0),
+                "Incorrect stick bin width");
+    }
+    Require(host.calls==65536,"An analog pair was polled more than once");
+    std::printf("Input axes %u bins 256 %u %u %u %u equal %u\n",
+                host.calls,histogram_x.front(),histogram_x.back(),
+                histogram_y.front(),histogram_y.back(),diagonal);
+}
+
+void CheckReconnect(const std::array<std::uint32_t,4096>& states) {
+    for (unsigned mode=0;mode<2;++mode) {
+        unsigned protected_masks=0,neutral=0,rearmed=0;
+        for (auto mask:states) {
+            ControllerButtonLatch latch;
+            Require(latch.Read(mask)==mask,"A new input was suppressed");
+            if (mode==0) latch.Reset();
+            else Require(latch.Read({})==0,"A missing sample produced a button");
+            Require(latch.Read({})==0,"A repeated missing sample produced a button");
+            if (mask) {
+                // Both the original chord and a different nonempty chord
+                // stay suppressed until an observed all-up sample.
+                const auto different=mask==0x2000u?0x4000u:0x2000u;
+                Require(!latch.Read(mask) && !latch.Read(different) && !latch.Read(mask),
+                        "A held chord escaped before an all-up sample");
+                ++protected_masks;
+            }
+            Require(!latch.Read(0),"Neutral input produced a button");
+            ++neutral;
+            Require(latch.Read(mask)==mask && latch.Read(mask)==mask,
+                    "A neutral sample failed to arm the next chord");
+            ++rearmed;
+        }
+        std::printf("Input reconnect %u held %u neutral %u rearmed %u\n",mode,protected_masks,neutral,rearmed);
+    }
+}
+
 void CheckWindowsPad() {
-    constexpr std::pair<std::uint16_t,std::uint32_t> cases[]{
-        {XINPUT_GAMEPAD_BACK,0x0001},{XINPUT_GAMEPAD_START,0x0008},
-        {XINPUT_GAMEPAD_DPAD_UP,0x0010},{XINPUT_GAMEPAD_DPAD_RIGHT,0x0020},
-        {XINPUT_GAMEPAD_DPAD_DOWN,0x0040},{XINPUT_GAMEPAD_DPAD_LEFT,0x0080},
-        {XINPUT_GAMEPAD_LEFT_SHOULDER,0x0100},{XINPUT_GAMEPAD_RIGHT_SHOULDER,0x0200},
-        {XINPUT_GAMEPAD_Y,0x1000},{XINPUT_GAMEPAD_B,0x2000},
-        {XINPUT_GAMEPAD_A,0x4000},{XINPUT_GAMEPAD_X,0x8000},
+    // Enumerate by input object bit. Each index ties an independent
+    // physical position to the raw button consumed by 52DE4..52E70.
+    struct Button { unsigned physical, raw; };
+    constexpr Button cases[]{
+        {XINPUT_GAMEPAD_DPAD_UP,0x0010}, {XINPUT_GAMEPAD_DPAD_DOWN,0x0040},
+        {XINPUT_GAMEPAD_DPAD_LEFT,0x0080}, {XINPUT_GAMEPAD_DPAD_RIGHT,0x0020},
+        {XINPUT_GAMEPAD_B,0x2000}, {XINPUT_GAMEPAD_A,0x4000},
+        {XINPUT_GAMEPAD_Y,0x1000}, {XINPUT_GAMEPAD_X,0x8000},
+        {XINPUT_GAMEPAD_LEFT_SHOULDER,0x0100}, {XINPUT_GAMEPAD_RIGHT_SHOULDER,0x0200},
+        {XINPUT_GAMEPAD_BACK,0x0001}, {XINPUT_GAMEPAD_START,0x0008},
     };
+    SampleSource source;
+    std::optional<ControllerSample> retained;
+    ControllerFields fields{};
+    std::array<unsigned,4096> hits{};
+    std::array<std::uint32_t,4096> states{};
     for (unsigned raw=0;raw<65536;++raw) {
-        std::uint32_t expected=0;
-        for (const auto& [physical,game]:cases)
-            if (raw&physical) expected|=game;
+        std::uint32_t expected=0,game=0;
+        for (unsigned bit=0;bit<std::size(cases);++bit) {
+            if (!(raw&cases[bit].physical)) continue;
+            expected|=cases[bit].raw;
+            game|=1u<<bit;
+        }
         const auto mapped=MapXInputGamepad(std::uint16_t(raw),0,0);
         Require(mapped.buttons==expected && mapped.analog_x==128 && mapped.analog_y==128,
                 "Physical XInput positions mapped incorrectly");
+        source.next=ControllerRead{1,mapped};
+        Require(PollController(true,source,retained,fields)==game && fields.buttons==game,
+                "A mapped button chord changed on the way to the game");
+        ++hits[game];
+        states[game]=mapped.buttons;
     }
+    for (auto count:hits) Require(count==16,"Unmapped Windows bits changed the delivered input");
+    Require(source.calls==65536,"Missing Windows button polls");
+    for (unsigned bit=0;bit<std::size(cases);++bit)
+        std::printf("Input button %u host %u raw %u delivered %u aliases %u\n",bit,
+                    cases[bit].physical,states[std::size_t{1}<<bit],1u<<bit,hits[std::size_t{1}<<bit]);
+    std::printf("Input masks %u chords %u aliases %u\n",source.calls,unsigned(hits.size()),hits[0]);
+    CheckAnalogTransfer();
+    CheckReconnect(states);
     const auto low=MapXInputGamepad(0,-32768,32767), high=MapXInputGamepad(0,32767,-32768);
     Require(low.analog_x==0 && low.analog_y==0 && high.analog_x==255 && high.analog_y==255,
             "Wrong XInput endpoints or Y sign");
@@ -116,6 +202,10 @@ void Run() {
     source.next = ControllerRead{-1, std::nullopt};
     Require(!poll() && !retained && fields.buttons == 0x11 && fields.axes[2] == 100,
         "unknown bytes fabricated on failed nonzero read");
+    // Two empty reads, every low word with the upper bits set, then
+    // four transitions between present, missing and retained data.
+    Require(source.calls==65542,"Unexpected calls to the input source");
+    std::printf("Input poll calls %u masks %u disabled 1 initial 2 retained 4\n",source.calls,source.calls-6);
 }
 }
 

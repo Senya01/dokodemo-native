@@ -3423,3 +3423,7 @@ Left now retains its earlier samples when the diary opens. For each of five comp
 ## Selecting a diary archive slot
 
 The archive picker receives the room arrow samples before fading in. Both processes in the save and reload check run 37 durations on a separate copy of their own profile. A hold stops on the last slot. Fresh presses can wrap in both directions. The selected slot changes without a copy request, a confirmation prompt or any change to the profile bytes. The regular copy and readback checks still follow.
+
+## Windows controller samples and release after a disconnect
+
+The controller test carries all 65,536 Windows button masks through the native poll and checks 16 mappings to each of the 4,096 distinct chords. It exercises every signed value on each left stick axis with independently ordered pairs. Device sample loss and an explicit reset are separate cases. For both, a held chord stays suppressed until a real all-up sample. These checks cover software behavior. Testing a physical device remains open.
