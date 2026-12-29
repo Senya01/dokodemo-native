@@ -5,6 +5,7 @@
 #include "gameplay/retail_slot_files.h"
 #include "gameplay/room_save_owners.h"
 #include "gameplay/room_memories.h"
+#include "gameplay/room_options.h"
 
 #include <algorithm>
 #include <array>
@@ -29,6 +30,34 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     using namespace dokodemo::gameplay;
     namespace fs=std::filesystem;
     constexpr unsigned circle=0x2000, cross=0x4000, right=0x20, down=0x40;
+    // Enter with a direction already down. Both the cursor and the
+    // slider wait for the repeat due on the first or second active frame.
+    for (unsigned count=1;count<=37;++count) {
+        for (auto mask:{down,right}) {
+            DirectionRepeats room;
+            for (unsigned n=0;n<count;++n) room.Tick(mask);
+            RoomOptions options;
+            options.RestoreValues({2,3,3});
+            options.Open(mask,room.samples());
+            for (unsigned n=0;n<10;++n) options.Step(mask,n==9);
+            Require(options.interactive() && options.cursor()==0 && options.values()[0]==2,
+                    "Option changed during its opening");
+            for (int n=0;n<2;++n) {
+                options.Step(mask,true);
+                const int moved=n || !(count%2);
+                Require(options.cursor()==(mask==down ? moved:0) &&
+                        options.values()[0]==2+(mask==right ? moved:0),
+                        "Missed a repeat at the Options transition");
+            }
+            for (unsigned i=0;i<48;++i) options.Step(mask,true);
+            Require(mask==down ? options.cursor()==2 : options.values()[0]==4,
+                    "A held direction wrapped in Options");
+            options.Step(0,true);
+            options.Step(cross,true);
+            Require(options.closing() && options.values()==std::array<int,3>{2,3,3},
+                    "Cancelling Options failed to undo a held slider");
+        }
+    }
     const auto slot=install/"savedata"/"UCJS10002000";
     Require(fs::canonical(install)!=fs::canonical(source.parent_path().parent_path()) &&
             !fs::exists(slot.parent_path()),"Replacement test needs its own installation");
@@ -328,9 +357,22 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     for (bool apply : {false,true}) {
         system_menu();
         cold_key(circle);
-        for (unsigned i=0;i<160 && !cold.Options().active;++i) step(cold);
-        Require(cold.Options().active && cold.Options().values==inherited,"Missing inherited options");
-        cold_key(down); cold_key(0x80); cold_key(0x80); // SE 2 -> 0
+        if(apply) step(cold);
+        unsigned held=0;
+        while(held<160 && !cold.Options().active) {
+            step(cold,down);
+            ++held;
+        }
+        Require(held>10 && cold.Options().active && cold.Options().values==inherited &&
+                cold.Options().row==0,"Missing inherited options or selection moved during fade");
+        step(cold,down);
+        const auto first=cold.Options().row;
+        step(cold,down);
+        const auto second=cold.Options().row;
+        std::cout<<"Input options "<<apply<<" held "<<held<<" rows "<<first<<' '<<second<<'\n';
+        Require(first==int(held%2==0) && second==1,"Lost hold during Options handoff");
+        step(cold);
+        cold_key(0x80); cold_key(0x80); // SE 2 -> 0
         cold_key(down); cold_key(0x80); // BGM 1 -> 0
         Require(cold.Options().values==muted,"Live sound preview used the old slot values");
         if (apply) {

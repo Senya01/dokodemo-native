@@ -560,7 +560,7 @@ struct PostProfile::Data {
                     RecordMenuDestination("notebook-open");
                     ReceiveSystemSounds(notebook.TakeEffects());
                 } else if (current_view == View::options) {
-                    options.Open(buttons);
+                    options.Open(buttons,directions.samples());
                     ReceiveSystemSounds(options.TakeEffects());
                 } else if (current_view == View::friends) {
                     const auto purpose=talk.choosing_visitor() ? RoomFriendNotebook::Purpose::choose_guest :

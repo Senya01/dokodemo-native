@@ -3391,3 +3391,7 @@ A direction held on the way to a lesson now keeps its timing on the first frame 
 ## Opening the room menu while holding a direction
 
 Holding Down for one update before opening the menu with Right now selects the next row on the first input frame after the ten-frame opening. A before and after frame check in Robo's room found the last opening image unchanged and 5,798 changed pixels confined to the first two labels on the next image. The test also checks 37 hold lengths in all 16 menu contexts, including the hidden travel row. Held repeats still stop at the edge.
+
+## The first cursor movement in Options
+
+A held direction now keeps its repeat phase through the fade into System > Options. After an 80-frame hold the cursor moves immediately on the first interactive update. With 81 frames held it moves on the next one. Both cases continue through the existing sound preview, cancel and apply paths. The slider and row controls also cover 37 starting durations each and stop at their endpoints.

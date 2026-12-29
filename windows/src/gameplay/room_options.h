@@ -1,5 +1,6 @@
 #pragma once
 
+#include "controller_input.h"
 #include "profile_fields.h"
 #include <array>
 #include <cstdint>
@@ -11,7 +12,7 @@ class RoomOptions {
 public:
     static std::array<int,3> CheckedValues(std::array<int,3> values);
     void RestoreValues(const std::array<int,3>& values) { values_ = CheckedValues(values); }
-    void Open(std::uint32_t buttons);
+    void Open(std::uint32_t buttons, const DirectionRepeats::Samples& samples={});
     void Step(std::uint32_t buttons, bool fade_open);
     int cursor() const { return cursor_; }
     const std::array<int,3>& values() const { return values_; }
@@ -29,7 +30,7 @@ private:
     int cursor_ = 0;
     unsigned frame_ = 0;
     std::uint32_t previous_ = 0;
-    std::array<unsigned,4> held_{};
+    DirectionRepeats directions_;
     std::array<int,3> values_{2,3,3}, backup_{};
     ProfileConfirmation prompt_;
     std::vector<unsigned> effects_;

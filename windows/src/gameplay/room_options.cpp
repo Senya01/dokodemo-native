@@ -12,13 +12,13 @@ std::array<int,3> RoomOptions::CheckedValues(std::array<int,3> values) {
     return values;
 }
 
-void RoomOptions::Open(std::uint32_t buttons) {
+void RoomOptions::Open(std::uint32_t buttons, const DirectionRepeats::Samples& samples) {
     // 34F1C, 353A8: each open starts on row 0 and snapshots the current settings.
     phase_ = Phase::opening;
     cursor_ = 0;
     frame_ = 0;
     previous_ = buttons;
-    held_.fill(0);
+    directions_.Open(buttons,samples);
     backup_ = values_;
     prompt_ = {};
     help_lines_ = {};
@@ -60,14 +60,8 @@ void RoomOptions::Step(std::uint32_t buttons, bool fade_open) {
     previous_ = buttons;
     ++frame_;
     // 94F90(held,10,2): repeat at counts 10,12,... after the initial edge.
-    static constexpr unsigned keys[]{0x40,0x10,0x20,0x80};
-    std::array<bool,4> move{};
-    for (unsigned i=0; i<held_.size(); ++i) {
-        if (buttons & keys[i]) {
-            move[i] = (edge & keys[i]) || (held_[i] >= 10 && !(held_[i] & 1));
-            held_[i] = held_[i] < 12 ? held_[i] + 1 : 11;
-        } else held_[i] = 0;
-    }
+    constexpr auto keys=DirectionRepeats::masks;
+    const auto move=directions_.Tick(buttons);
     if (phase_ == Phase::closing) return;
     if (phase_ == Phase::opening) {
         if (fade_open) phase_ = Phase::edit;
