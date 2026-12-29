@@ -3553,3 +3553,7 @@ First-day catalog entry 80 selects 62741. Its word editor sends rows 0 and 600 t
 ## Name responses in the run record
 
 Two inputs for each of 13 word prompts must reach the right callback, editor count, question count and farewell. The reader also checks the free vocabulary slot. Archive readers can still display older runs without these fields.
+
+## Name prompts on the interactive map
+
+Choose a name under Toro or Robo to see the response, story procedure, farewell and existing word row. One input continues the story directly. The other 25 reopen the editor. Each result links to its lesson test.

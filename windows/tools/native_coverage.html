@@ -254,9 +254,30 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#phrase-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#phrase-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#phrase-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+#names {container-type:inline-size}
+#name-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 24px;margin:12px 0}
+#name-grid .name-series {display:grid;gap:3px 6px;grid-template-columns:1fr 72px 72px;grid-auto-rows:minmax(22px,auto);align-items:center}
+#name-grid .name-series:nth-child(2) {grid-column:2;grid-row:span 2}
+#name-grid :is(strong,small) {font-size:12px;line-height:1.2}
+#name-grid small {font-weight:500;justify-self:center;color:var(--muted)}
+#name-grid .prompt {font-size:13px;line-height:1.2}
+#name-grid button {border:none;background:var(--green);height:22px;cursor:pointer;padding:0;position:relative}
+#name-grid [data-row="600"] {background:#84bdc8}
+#name-grid [data-story]::after {display:block;content:"";width:6px;height:6px;margin:auto;background:var(--bg)}
+#name-grid button:is(:hover,:focus-visible,[aria-pressed=true]) {outline:1px solid white;box-shadow:inset 0 0 0 2px var(--bg)}
+@container (max-width:670px) {
+  #name-grid {grid-template-columns:1fr;gap:10px}
+  #name-grid .name-series:nth-child(2) {grid-column:1;grid-row:auto}
+}
+@container (max-width:315px) {
+  #name-grid .name-series {grid-template-columns:1fr 56px 50px}
+  #name-grid :is(strong,small) {font-size:11px}
+  #name-grid .prompt {font-size:12px}
+}
+@media (forced-colors:active) {#name-grid button {border:1px solid ButtonText}}
 #phrases {container-type:inline-size}
 #phrase-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:12px 0}
 #phrase-grid .phrases {display:grid;grid-template-columns:48px repeat(12,minmax(0,1fr));gap:2px;align-items:stretch}
@@ -596,6 +617,7 @@ dialog #close {display:block}
     <a id="rotation-link" href="#rotation" hidden>Music</a>
     <a id="visits-link" href="#visits" hidden>Guests</a>
     <a id="phrases-link" href="#phrases" hidden>Guest phrases</a>
+    <a id="names-link" href="#names" hidden>Name prompts</a>
     <a id="invites-link" href="#invites" hidden>Invitations</a>
     <a id="recall-link" href="#recall" hidden>Reminders</a>
     <a id="cards-link" href="#cards" hidden>Cards</a>
@@ -833,6 +855,15 @@ dialog #close {display:block}
   </div>
 </section>
 
+<section id="names" aria-labelledby="name-heading" hidden>
+  <div class="header-line"><h2 id="name-heading">Familiar names in lessons</h2><span id="name-total" class="muted"></span></div>
+  <p class="description" id="name-help">What happens when you type a name the companion already knows? Each question has two tests. A dot marks the one answer that continues the story without reopening the editor.</p>
+  <div id="name-grid" aria-describedby="name-help"></div>
+  <div id="name-info">
+    <div role="status"><strong id="name-title"></strong><p id="name-result"></p><p id="name-note"></p></div>
+    <div class="question-actions"><a id="name-test">Test details</a><a id="name-code" target="_blank" rel="noreferrer">Test source</a></div>
+  </div>
+</section>
 <section id="phrases" aria-labelledby="phrase-heading" hidden>
   <div class="header-line"><h2 id="phrase-heading">After a shared secret</h2><span id="phrase-total" class="muted"></span></div>
   <p class="description" id="phrase-help">On the third visit the guest picks a new line. Each topic has four answer pairs from the previous visit. Pick a tile to see how many words the script could insert. The test tried every eligible word after the first two visits.</p>
@@ -2208,6 +2239,96 @@ dialog #close {display:block}
     }
   }
   guestPhrases();
+
+  function knownNames() {
+    if(!fresh || !run) return;
+    const groups=[
+      ["Toro","Regular",[[818,"Favorite item"],[436,"Earthquake"],[99,"Possession"]]],
+      ["Robo","Regular",[[481,"Joke"],[511,"Appearance"],[508,"Accusation"],[507,"Praise"],
+                         [506,"Surprise"],[499,"Electricity"],[302,"Nuisance"]]],
+      ["Robo","First day",[[78,"Flattery"],[79,"Strength"],[80,"Size"]]],
+    ];
+    const test=who=>"game-"+who.toLowerCase()+"-lesson-categories";
+    let count=0;
+    for(const [who,,list] of groups) {
+      const row=run.tests[test(who)];
+      if(row?.state!=="passed") return;
+      for(const [rank] of list) {
+        const get=k=>row.observations?.["profile_name_"+rank+"_"+k];
+        if(!["topic","callback","lines","nickname","player","editors","answers"].every(k=>
+          Number.isSafeInteger(get(k)) && get(k)>0)) return;
+        if(get("lines")>4 || get("editors")!==(rank===436?3:4) ||
+           get("answers")!==([436,302].includes(rank)?3:2)) return;
+        count++;
+      }
+    }
+    $("#names").hidden=$("#names-link").hidden=false;
+    $("#name-total").textContent=count+" questions · "+2*count+" inputs";
+    $("#name-code").href=source+"tools/room_prompt_test.inc";
+    let active;
+    const hex=n=>"0x"+n.toString(16).toUpperCase();
+    for(const [who,type,list] of groups) {
+      const field=document.createElement("div"),buttons=[];
+      const label=who+" · "+type;
+      let tab;
+      field.className="name-series";
+      field.setAttribute("role","group");
+      field.setAttribute("aria-label",label);
+      for(const title of [label,"Nickname","Player"]) {
+        const cell=document.createElement(title===label?"strong":"small");
+        cell.textContent=title;
+        field.append(cell);
+      }
+      for(const [rank,title] of list) {
+        const header=document.createElement("span");
+        header.className="prompt";
+        header.textContent=title;
+        field.append(header);
+        const get=k=>run.tests[test(who)].observations["profile_name_"+rank+"_"+k];
+        for(const row of [0,600]) {
+          const id=buttons.length;
+          const name=row?"Player name":"Companion nickname";
+          const button=document.createElement("button");
+          const story=row===600 && get("editors")===3;
+          const extra=!row && get("answers")===3 && get("editors")===4;
+          button.type="button";
+          button.dataset.row=row;
+          button.dataset.topic=get("topic");
+          if(story) button.dataset.story="";
+          button.title=who+" · "+title+" · "+name;
+          button.setAttribute("aria-label",button.title);
+          button.setAttribute("aria-pressed","false");
+          button.tabIndex=id?-1:0;
+          const choose=()=>{
+            active?.setAttribute("aria-pressed","false");
+            if(tab) tab.tabIndex=-1;
+            tab=active=button;
+            tab.tabIndex=0;
+            tab.setAttribute("aria-pressed","true");
+            $("#name-title").textContent=button.title;
+            $("#name-result").textContent=story?"Toro uses the player’s name in the story and continues.":
+              row?who+" asks for a different word. The test cancels the next entry.":
+              who+" responds with "+get("lines")+" lines"+(extra?" including an answer to a follow-up question":"")+
+                ". The test cancels the next entry.";
+            $("#name-note").textContent="Topic "+hex(get("topic"))+" · Name response "+hex(get("callback"))+
+              " · Farewell "+hex(get(row?"player":"nickname"))+" · Dictionary row "+row+" kept";
+            $("#name-test").href="#"+testId(test(who));
+          };
+          button.addEventListener("focus",choose);
+          button.addEventListener("click",choose);
+          button.addEventListener("keydown",event=>visitCursor(event,buttons,id,2));
+          buttons.push(button);
+          field.append(button);
+          if(!id) {
+            tab=button;
+            if(!active) choose();
+          }
+        }
+      }
+      $("#name-grid").append(field);
+    }
+  }
+  knownNames();
 
   function visitCursor(event,buttons,id,width) {
     const j=id%width;
@@ -3843,6 +3964,7 @@ dialog #close {display:block}
     $("#rotation").hidden=$("#rotation-link").hidden || only.checked || !!query;
     $("#visits").hidden=$("#visits-link").hidden || only.checked || !!query;
     $("#phrases").hidden=$("#phrases-link").hidden || only.checked || !!query;
+    $("#names").hidden=$("#names-link").hidden || only.checked || !!query;
     $("#cards").hidden=$("#cards-link").hidden || only.checked || !!query;
     $("#partners").hidden=$("#partners-link").hidden || only.checked || !!query;
     $("#calendar").hidden=$("#calendar-link").hidden || only.checked || !!query;
@@ -3857,7 +3979,7 @@ dialog #close {display:block}
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
