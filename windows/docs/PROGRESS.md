@@ -3941,3 +3941,7 @@ Two separate new name lessons write 14 and 34 in field 8 of row 163. In each con
 ## What selected the final subject
 
 The 2,360 controlled contacts include 705 first choices, 1,645 second choices, six third choices and four backup returns. The script traced 19 of 20 combinations of companion and outcome. Inu has no backup in this group. A separate history test makes three questions per companion use a starting word, a newly taught word and the player. It checks row 1, 163 or 600, the 60-step wait, reply address, word flag, usage and dispatcher return. These fifteen questions include constructed inputs and never increase the 2,360 contacts. The report checks the executable and wrapper of each test, every count and all fifteen addresses.
+
+## Conversation outcomes by resident
+
+In Topic selection, 1, 2 and 3 indicate the choice that returned. B indicates a backup question after the third topic declined. The gray Inu cell stays open even though the word controls can drive that handler. S, L and P are separate controls with a starting word, a lesson and the player. Select any cell for the number of contacts and distinct commands or the exact row and reply address. The test and source links change with the selected group.

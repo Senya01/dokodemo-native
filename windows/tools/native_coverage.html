@@ -608,6 +608,9 @@ dialog #close {display:block}
 #questions {--early:var(--green);--lessons:#67b8f5;--later:#ce99ec}
 #question-grid {display:grid;grid-template-columns:2.45fr 1.15fr 1.12fr .88fr 1.03fr;gap:7px}
 .case-panel {margin-top:24px}
+#endings-rows {grid-template-columns:repeat(auto-fit,minmax(min(100%,184px),1fr))}
+#endings-rows .questions-field {grid-template-columns:repeat(7,minmax(0,1fr))}
+#endings-rows [data-index="4"] {border-left:3px solid var(--bg)}
 #imported-rows {grid-template-columns:1fr 1fr 2fr}
 #imported-rows .questions-field {grid-template-columns:repeat(3,minmax(0,1fr))}
 #imported-rows .questions-group:last-child .questions-field {grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -1468,6 +1471,22 @@ dialog #close {display:block}
   <button class="link" id="open-roster" hidden>Explore retries by vocabulary</button>
   <p class="description" id="topic-controls"></p>
   <button class="link" id="open-selections" hidden>Explore procedures by selection</button>
+  <div id="endings" class="case-panel" hidden>
+    <div class="header-line"><h3>How each conversation ended</h3><span class="muted" id="endings-total"></span></div>
+    <p class="description" id="endings-help">The first four cells show which choice finished the contact. The last three test the backup question with a specific word. These separate tests include prepared history and dictionary inputs.</p>
+    <div class="legend">
+      <span data-case="main"><i class="swatch" aria-hidden="true"></i>First choice</span>
+      <span data-case="other"><i class="swatch" aria-hidden="true"></i>Second or third</span>
+      <span data-case="prompt"><i class="swatch" aria-hidden="true"></i>Backup (B)</span>
+      <span data-case="gap"><i class="swatch" aria-hidden="true"></i>Unobserved</span>
+      <span data-case="pair"><i class="swatch" aria-hidden="true"></i>Starting word (S), lesson (L), player (P)</span>
+    </div>
+    <div id="endings-rows" class="case-groups"></div>
+    <div class="case-info">
+      <div role="status"><strong id="endings-title"></strong><p id="endings-detail"></p><p id="endings-note"></p></div>
+      <div class="question-actions"><a id="endings-test">Test details</a><a id="endings-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
 </section>
 <section id="questions" aria-labelledby="qh" hidden>
   <div class="header-line"><h2 id="qh">Ordinary conversations</h2><span id="question-total" class="muted"></span></div>
@@ -4948,6 +4967,57 @@ dialog #close {display:block}
     display("all");
   }
   programMap();
+  function endingTiles() {
+    if(!fresh || !run || !v.contact_endings || $("#open-selections").hidden) return;
+    const test="game-topic-conditions",history="game-roster-history";
+    const live=run.tests[test],words=run.tests[history];
+    for(const result of [live,words]) {
+      if(result?.state!=="passed" || !result.observations ||
+         result.programs?.join()!=="room-talk-state-tests.exe" || result.scripts?.join()!=="test_room_text.py") return;
+    }
+    const a=live.observations,b=words.observations;
+    if(Object.keys(a).filter(k=>k.startsWith("draw_exit_")).length!==20 ||
+       Object.keys(b).filter(k=>k.startsWith("probe_reply_")).length!==15 || b.controlled_questions!==15) return;
+    const totals=[0,0,0,0],groups=[],fmt=n=>n.toLocaleString("en-US");
+    const contexts=[
+      ["Toro","First day","Two later-day topics led to a third draw."],
+      ["Robo","First day","Two unmet conditions led to a third draw."],
+      ["Usagi","Repeat visits","After 490 contacts, both early subjects were familiar."],
+      ["Inu","Calendar and names","A later-day topic and a question about a known partner both returned early."],
+      ["Kaeru","Eight months","In June the first two topics were out of season."]
+    ];
+    let covered=0;
+    for(const [label,context,why] of contexts) {
+      const row=v.contact_endings[label],actor=label.toLowerCase(),paths=[];
+      if(!Array.isArray(row?.[0]) || row[0].length!==4 || !Number.isInteger(row[1])) return;
+      const [counts,reply]=row;
+      for(const [i,title] of ["First choice","Second choice","Third choice","Backup question"].entries()) {
+        const n=counts[i],commands=a[actor+"_"+["direct","second","third","backup"][i]+"_commands"];
+        if(!Number.isInteger(n) || n<0 || n!==a["draw_exit_"+actor+"_"+i] ||
+           !Number.isInteger(commands) || commands<0 || (n>0)!==(commands>0)) return;
+        totals[i]+=n;
+        if(n) covered++;
+        const detail=fmt(n)+(n===1?" contact":" contacts")+" · "+fmt(commands)+" distinct commands";
+        const note=!n?"No return through the backup in these contacts. The three word controls are separate.":
+          i===0?"The selected topic ran to completion.":i===1?"The second subject finished the conversation.":
+          why+(i===2?" The third topic finished the conversation.":" The third subject also declined.");
+        paths.push({mark:"123B"[i],kind:!n?"gap":i===0?"main":i===3?"prompt":"other",title,detail,note,test});
+      }
+      for(const [i,slot] of [1,163,600].entries()) {
+        if(b["probe_reply_"+actor+"_"+slot]!==reply) return;
+        const title=["Starting word","Newly taught word","Player name"][i];
+        const detail="Row "+slot+" · 60 steps · Reply 0x"+reply.toString(16).toUpperCase();
+        const note=(i===2?"The test removed eligible words. The player name kept its usage count.":
+          "Usage increased by one.")+" The trait was marked and the dispatcher returned.";
+        paths.push({mark:"SLP"[i],kind:"pair",title,detail,note,test:history,file:"room_talk_history_test.inc"});
+      }
+      groups.push({label,note:context,paths});
+    }
+    if(totals.some((n,i)=>n!==[a.direct,a.second_choices,a.third_choices,a.backup_returns][i]) ||
+       totals.reduce((sum,n)=>sum+n,0)!==a.returned_contacts) return;
+    casePanel("endings",groups,covered+" / 20 outcomes · 15 word checks",test,"room_talk_roster_tests.cpp");
+  }
+  endingTiles();
   function importedHistory() {
     if(!fresh || !run || $("#decision-link").hidden) return;
     const groups=[];
