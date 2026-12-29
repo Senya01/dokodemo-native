@@ -3101,6 +3101,21 @@ def read_december_layers(lines):
     return result
 
 
+def read_departure_song(lines):
+    result = {}
+    selections = ((0, 0, 0), (0, 0, 0), (77, 107, 163), (77, 107, 163), (164, 165, 163))
+    for case, expected in enumerate(selections):
+        eligible = case >= 2
+        for answer in ((1, 2) if eligible else (1,)):
+            match = re.fullmatch(rf"Departure song {case} table 88 options {2 if eligible else 3} reply {answer} "
+                                 r"actions (0|[1-9][0-9]*) (0|[1-9][0-9]*) song (0|[1-9][0-9]*) returns 1",
+                                 next(lines, ""))
+            require(match and tuple(map(int, match.groups())) == expected, "Wrong words on the penultimate day")
+            for field, value in zip(("first", "second", "song"), match.groups(), strict=True):
+                result[f"song_{case}_{answer}_{field}"] = int(value)
+    return result
+
+
 def resident_calendar(actor, lines):
     """Match the real interview, three lessons and all later callback replies."""
     read_calendar_interview(actor, lines)
@@ -3116,6 +3131,7 @@ def resident_calendar(actor, lines):
     visits.update(read_calendar_inputs(actor, lines))
     if actor == 0:
         visits.update(read_december_layers(lines))
+        visits.update(read_departure_song(lines))
     reports = 5 if actor in CALENDAR_INPUTS else 4
     mask, cells = next(lines, ""), next(lines, "")
     require(mask.startswith(f"direct_commands actor={actor} reports={reports} ") and

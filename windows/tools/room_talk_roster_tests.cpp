@@ -949,6 +949,69 @@ void CheckDecemberLayers(const std::filesystem::path& dir,const recovered::Packa
     }
 }
 
+// Day 13 uses the regular stay table. One row offers comfort with a
+// favorite song. A song outside the two positive ratings does not qualify.
+void CheckPenultimateSong(const std::filesystem::path& dir,const recovered::PackageView& font,
+                          const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                          ObservedProgram& seen) {
+    constexpr unsigned topic=0x8601f;
+    gameplay::RoomActivityEvent calendar;
+    std::string error;
+    if(!calendar.Load(dir,0,error)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,1,"Penultimate song");
+    calendar.SetStayDay(13,14,2);
+    gameplay::RoomEventSelection choice;
+    for(unsigned i=0;i<11 && choice.topic_pc!=topic;++i)
+        choice=calendar.SelectPenultimateTopic(draws);
+    Check(choice.topic_pc==topic && choice.selected_row==88 && choice.progress_on_success==0x200,
+          "The ordinary penultimate selector missed the song topic");
+    for(unsigned n=0;n<5;++n) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+        auto& current=state->talk;
+        current.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,12,13,14,0})));
+        current.SetRoomDay(13);
+        auto flags=current.ProgressFlagWords();
+        flags[0].word|=2;
+        current.RestoreContactHistory(current.ContactHistoryTables(),flags);
+        if(n) {
+            const Answers song{9,0,0,n==1?3u:n==3?1u:0u};
+            capacity_test::Lesson(current,state->body,font,0,163,false,10,&song);
+        }
+        if(n==4) {
+            const Answers both{5,1,2};
+            capacity_test::Lesson(current,state->body,font,1,164,false,6,&both);
+            capacity_test::Lesson(current,state->body,font,2,165,false,6);
+        }
+        auto& v=current.vocabulary();
+        v.BeginConversation();
+        const bool liked=n>=2;
+        Check((!n || (v.FieldInt(163,7)==1024 && v.FieldInt(163,8)==4 &&
+                      (v.FieldInt(163,12)&6)==(n==1?0:n==3?2:4) && v.MatchesPredicate(163,0xdf40)==liked)) &&
+              v.CountMatches(0xdf40)==unsigned(liked) && (n!=4 || (v.MatchesPredicate(164,0xdf4f) &&
+              v.MatchesPredicate(165,0xdf64))),"Wrong vocabulary for the song topic");
+        for(unsigned answer=0;answer<(liked?2u:1u);++answer) {
+            TopicProbe probe;
+            const auto returned=CalendarWordReply(*state,font,choice,0x86075,liked,answer,probe,seen);
+            const auto first=n==4 ? 164u : 77u;
+            const auto second=n==4 ? 165u : 107u;
+            if(liked) {
+                Check(probe.messages.count(0x860bc) && probe.messages.count(0x861b1),
+                      "Missing encouragement on the penultimate day");
+                CalendarWordAt(probe,v,0x86122,3,first);
+                CalendarWordAt(probe,v,0x8617e,4,second);
+                CalendarWordAt(probe,v,0x861cf,1,163);
+            } else {
+                Check(!probe.messages.count(0x860bc) && !probe.messages.count(0x861cf),
+                      "The song dialogue ran without a favorite song");
+            }
+            std::cout<<"Departure song "<<n<<" table "<<*choice.selected_row<<" options "<<probe.options.front().size()
+                     <<" reply "<<answer+1<<" actions "<<(liked?first:0)<<' '<<(liked?second:0)
+                     <<" song "<<(liked?163:0)<<" returns "<<returned<<std::endl;
+        }
+    }
+}
+
 void WriteCalendar(const Counts& totals,const std::vector<unsigned>& entries,
                    unsigned species,roster_sweep::Profile group) {
     roster_sweep::WriteCommands(totals.commands_seen,species,group);
@@ -1216,7 +1279,10 @@ void CalendarRequirements(const std::filesystem::path& dir,const recovered::Pack
                      <<" expired "<<stats.timeouts<<'\n';
         }
     }
-    if(!species) CheckDecemberLayers(dir,font,original,actor,seen);
+    if(!species) {
+        CheckDecemberLayers(dir,font,original,actor,seen);
+        CheckPenultimateSong(dir,font,original,actor,seen);
+    }
     roster_sweep::WriteCommands(seen,species,roster_sweep::Profile::catalog_inputs);
 }
 

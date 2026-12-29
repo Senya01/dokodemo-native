@@ -3701,3 +3701,7 @@ Each companion has 23 tiles for the independent conversation tests and one for t
 ## The December clothing conversation
 
 Toro's December selector reaches row 53. Before either lesson the component takes the first of three choices about learning a word. After a lesson about clothing, both answers reach the line about cold weather. A second lesson replaces the stock body part with the new word. Five script returns check the word status, the two spelling operands and the displayed substrings. The test uses a controlled December date and adds only completed replies to the calendar input traces.
+
+## The song before the last day
+
+A controlled calendar on day 13 of 14 selects row 88 after the scheduled visit flag. The component separates a missing song from a negative preference. Both positive preferences allow the song, and a third household supplies two learned actions as well. Six replies name the song and both actions. All eight routes return with the expected progress flag. The event check uses a supplied stay history. It does not replay thirteen days in real time.
