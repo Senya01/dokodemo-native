@@ -386,6 +386,10 @@ def main():
                      "shiritori": "--shiritori-slot"}[args.mode]
         if not test_room_exchange(binary, output, package, source, operation):
             return 1
+        if args.mode == "cards":
+            print("Local story review", flush=True)
+            if not test_room_exchange(binary, output / "stories", package, source, "--story-cards"):
+                return 1
         if args.mode == "gifts" and not test_room_exchange(
                 binary, output / "cancel-pair", package, source, operation, paired_cancel=True):
             return 1

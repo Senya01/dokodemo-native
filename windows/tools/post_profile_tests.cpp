@@ -2689,13 +2689,15 @@ int main(int argc, char **argv) try {
         return CheckColdMeetingCard(argv[1],unsigned(std::stoul(argv[3])),false,false,stage);
     }
     if (argc==6 && (std::string_view(argv[2])=="--repeat-cards" ||
+                    std::string_view(argv[2])=="--story-cards" ||
                     std::string_view(argv[2])=="--mail-answer" ||
                     std::string_view(argv[2])=="--mail-report" ||
                     std::string_view(argv[2])=="--new-after-forget" ||
                     std::string_view(argv[2])=="--invalid-card-id" ||
                     std::string_view(argv[2])=="--cancel-card-id")) {
         const std::string_view arg=argv[2];
-        const auto visit=arg=="--repeat-cards" ? CardVisit::repeat :
+        const auto visit=arg=="--story-cards" ? CardVisit::story :
+                         arg=="--repeat-cards" ? CardVisit::repeat :
                          arg=="--mail-answer" ? CardVisit::mail_answer :
                          arg=="--mail-report" ? CardVisit::mail_report :
                          arg=="--new-after-forget" ? CardVisit::after_forget :

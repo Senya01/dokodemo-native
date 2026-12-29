@@ -46,6 +46,7 @@
 #include "room_talk_state.h"
 #include "nickname_owner.h"
 #include "recovered/rng_native.h"
+#include "recovered/game_primitives.h"
 #include "recovered/calendar_native.h"
 #include <optional>
 #include "radial_wipe.h"
@@ -109,6 +110,83 @@ void DrawRoomNotice(const recovered::PackageView& font, std::vector<std::uint8_t
         y+=card?19:21;
     }
 }
+
+// A visiting card normally carries only the chosen phone policy and
+// addressed question. Story review is local and never opens a channel.
+struct StoryReview {
+    std::optional<RoomTalkState::CardStory> picked;
+    bool attempted=false,open=false,displayed=false,choice=false,include=false;
+
+    bool Update(std::uint32_t edges,const RoomTalkState& talk,recovered::RngNativeOwner* rng) {
+        if(!open) {
+            if((edges&0x4000) || !(edges&0x10) || !talk.HasCardStory()) return false;
+            if(!attempted) {
+                if(!rng) throw std::logic_error("Missing story selection random source");
+                picked=talk.PreviewCardStory(*rng);
+                attempted=true;
+            }
+            open=true;
+            displayed=false;
+            choice=include;
+            return true;
+        }
+        if(edges&0x4000) {
+            open=false;
+            include=false;
+        } else if(edges&0xa0) {
+            if(displayed && (edges&0xa0)!=0xa0) {
+                choice=!choice;
+                displayed=false;
+            }
+        } else if(edges&0x2000) {
+            if(!picked || displayed) {
+                include=picked && choice && talk.MatchesCardStory(*picked);
+                open=false;
+            }
+        }
+        return true;
+    }
+
+    void Draw(const recovered::PackageView& font,std::vector<std::uint8_t>& vram,std::size_t offset) {
+        if(!picked) {
+            DrawRoomNotice(font,vram,offset,{"No story selected","Your card will not include a story.","Back [Enter]"});
+            return;
+        }
+        std::array<std::string_view,4> lines{};
+        std::string_view remaining=picked->text;
+        for(auto& line:lines) {
+            std::size_t bytes=0;
+            for(int i=0;i<16 && bytes<remaining.size();++i) {
+                recovered::Glyph glyph{};
+                if(!recovered::read_glyph(reinterpret_cast<const std::uint8_t*>(remaining.data()+bytes),
+                        remaining.size()-bytes,glyph) || !glyph.consumed) break;
+                bytes+=glyph.consumed;
+            }
+            line=remaining.substr(0,bytes);
+            if(MeasureUiText(line,font)>424) break;
+            remaining.remove_prefix(bytes);
+        }
+        if(!remaining.empty()) {
+            // Never enable consent for a partial preview.
+            picked.reset();
+            include=displayed=false;
+            DrawRoomNotice(font,vram,offset,{"Story unavailable","Your card will not include a story.","Back [Enter]"});
+            return;
+        }
+        for(int y=36;y<236;++y) for(int x=16;x<464;++x) {
+            const auto p=offset+4*(512*y+x);
+            vram[p]=28; vram[p+1]=34; vram[p+2]=44; vram[p+3]=255;
+        }
+        auto draw=[&](std::string_view line,int y) {
+            DrawUiText(line,240-int(MeasureUiText(line,font)/2.f),y,font,vram,offset,{255,255,255});
+        };
+        draw("Include this story on your card?",48);
+        for(unsigned i=0;i<lines.size();++i) if(!lines[i].empty()) draw(lines[i],79+22*i);
+        draw(choice?"No     [Yes]":"[No]     Yes",178);
+        draw("Left/Right   Set [Enter]   Skip [Esc]",205);
+        displayed=true;
+    }
+};
 
 unsigned Bcd(unsigned n) { return (n / 10) * 16 + n % 10; }
 
@@ -390,6 +468,8 @@ struct PostProfile::Data {
     std::uint32_t meeting_buttons=0;
     unsigned meeting_result_ticks=0;
     bool share_phone=false;
+    StoryReview story_review;
+    std::string received_story;
     bool meeting_received=false;
     MeetingMode meeting_mode=MeetingMode::cards;
     void UpdateMeeting(MeetingPlace request,std::uint32_t buttons,std::uint32_t minute,
@@ -956,6 +1036,8 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         meeting_result_ticks=0;
         if (request.mode==MeetingMode::cards) {
             share_phone=false;
+            story_review={};
+            received_story.clear();
             BeginMeetingStage();
             talk.BeginCardPreview();
         }
@@ -1007,6 +1089,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
     }
     const auto edges=buttons&~std::exchange(meeting_buttons,buttons);
     if (request.mode==MeetingMode::gifts && !talk.gift_offer()) return;
+    if (request.mode==MeetingMode::cards && !record_exchange && story_review.Update(edges,talk,rng)) return;
     if ((edges&0x4000) && (!shiritori || shiritori->can_cancel())) { FinishMeeting(true); return; }
 
     if (request.mode==MeetingMode::shiritori) { UpdateShiritori(request,minute); return; }
@@ -1065,6 +1148,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
                 [this](const KscSaveValue&) {
                     const unsigned row=prepared_row.value();
                     static_assert(std::is_nothrow_move_assignable_v<RoomVocabulary>);
+                    if(story_review.include) talk.CommitCardStory(story_review.picked.value());
                     talk.vocabulary()=std::move(*prepared_card);
                     return row;
                 },
@@ -1074,13 +1158,21 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
                         // GAME49 suspends the local script. Until both receipts,
                         // even the temporary send mark belongs to this copy.
                         prepared_card=talk.vocabulary();
-                        return prepared_card->OfferCardQuestion(peer,meeting_draw);
+                        VisitingCardNote note{prepared_card->OfferCardQuestion(peer,meeting_draw),{}};
+                        if(story_review.include) {
+                            const auto& pick=story_review.picked.value();
+                            if(!talk.MatchesCardStory(pick)) throw std::logic_error("Stale card story");
+                            note.story=pick.text;
+                        }
+                        return note.Record();
                     },
                     [this](const KscSaveValue& peer,const KscSaveValue& note) {
                         if (!card_seats->matches(peer)) return false;
                         prepared_row=prepared_card->ReceiveFriendCard(peer);
                         if (!card_seats->matches(prepared_card->FriendCard(*prepared_row))) return false;
-                        prepared_card->ReceiveCardQuestion(*prepared_row,note);
+                        auto incoming=VisitingCardNote::Read(note);
+                        prepared_card->ReceiveCardQuestion(*prepared_row,incoming.question);
+                        received_story=std::move(incoming.story);
                         return true;
                     }});
         }
@@ -1214,7 +1306,9 @@ void PostProfile::Data::FinishMeeting(bool cancelled) {
         card_view.reset();
         last_card_phase=RoomTalkState::CardPhase::inactive;
     }
-    talk.FinishPeerMeeting(meeting_received,interview,share_phone);
+    story_review={};
+    if(!interview) received_story.clear();
+    talk.FinishPeerMeeting(meeting_received,interview,share_phone,std::exchange(received_story,{}));
 }
 
 std::shared_ptr<const RoomScriptVisits> PostProfile::TraceCurrentScript(unsigned actor) {
@@ -2409,9 +2503,13 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                        "Choose the same place on this network.","Esc: return to room"},
                        gifts ? NoticePosition::above_gift : NoticePosition::below_card);
     } else if (font && active_meeting && talk.card_phase()==RoomTalkState::CardPhase::consent) {
-        DrawRoomNotice(*font,vram,offset,{"Include your phone number?",
-                       share_phone ? "No     [Yes]" : "[No]     Yes",
-                       "Left/Right   Send [Enter]   Back [Esc]"}, NoticePosition::below_card);
+        if(story_review.open) story_review.Draw(*font,vram,offset);
+        else {
+            const char* heading=!talk.HasCardStory() ? "Include your phone number?" :
+                story_review.include ? "Phone number?   Story: Yes [Up]" : "Phone number?   Story: No [Up]";
+            DrawRoomNotice(*font,vram,offset,{heading,share_phone ? "No     [Yes]" : "[No]     Yes",
+                           "Left/Right   Send [Enter]   Back [Esc]"}, NoticePosition::below_card);
+        }
     } else if (font && meeting_result_ticks) {
         --meeting_result_ticks;
         if (meeting_received && meeting_mode==MeetingMode::shiritori) {

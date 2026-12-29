@@ -486,15 +486,14 @@ void CheckMeetingCarry(const dokodemo::gameplay::RoomSaveOwners& before,
         for (unsigned row=163;row<166;++row) check_row(row);
 }
 
-void CheckMeetingNotice(const ResumeDayRoom& run,const std::array<std::string_view,3>& lines,
-                        int y,int step) {
+void CheckNoticeLines(const ResumeDayRoom& run,const std::vector<std::string_view>& lines,int y,int step) {
     using namespace dokodemo::gameplay;
     const auto offset=((run.frames-1)%2)*surface;
     std::vector<std::uint8_t> expected(surface);
     for(std::size_t p=0;p<expected.size();p+=4) {
         expected[p]=28; expected[p+1]=34; expected[p+2]=44; expected[p+3]=255;
     }
-    Require(y>0 && y+2*step+18<=272,"Clipped meeting notice");
+    Require(y>0 && !lines.empty() && y+(lines.size()-1)*step+18<=272,"Clipped meeting notice");
     for(const auto line:lines) {
         const auto left=240-int(MeasureUiText(line,run.font)/2.f);
         Require(left>=8,"Clipped meeting text");
@@ -510,6 +509,40 @@ void CheckMeetingNotice(const ResumeDayRoom& run,const std::array<std::string_vi
         y+=step;
     }
 }
+
+void CheckMeetingNotice(const ResumeDayRoom& run,const std::array<std::string_view,3>& lines,
+                        int y,int step) {
+    CheckNoticeLines(run,{lines.begin(),lines.end()},y,step);
+}
+
+void CheckStoryChoice(const ResumeDayRoom& run,bool phone,bool included) {
+    CheckMeetingNotice(run,{included ? "Phone number?   Story: Yes [Up]" : "Phone number?   Story: No [Up]",
+                            phone ? "No     [Yes]" : "[No]     Yes","Left/Right   Send [Enter]   Back [Esc]"},207,19);
+}
+
+void CheckStoryPanel(const ResumeDayRoom& run,const std::string& story,bool choice) {
+    CheckNoticeLines(run,{"Include this story on your card?"},48,0);
+    if(story.size()==128) {
+        const std::string_view full=story;
+        CheckNoticeLines(run,{full.substr(0,32),full.substr(32,32),full.substr(64,32),full.substr(96,32)},79,22);
+    } else CheckNoticeLines(run,{story},79,0);
+    CheckNoticeLines(run,{choice?"No     [Yes]":"[No]     Yes","Left/Right   Set [Enter]   Skip [Esc]"},178,27);
+}
+
+// All three rooms inspect the draft, hold Right and withdraw. On the second
+// review one peer declines and the isolated sender cancels during matching.
+unsigned StoryReviewKey(unsigned tick,unsigned side) {
+    switch(tick) {
+    case 5: case 6: return 0x2010; // Up takes priority over a simultaneous Send.
+    case 8: case 9: return 0x20;
+    case 11: return 0x4000;
+    case 13: return 0x10;
+    case 15: return side==2?0:0x20;
+    case 17: case 18: return 0x2000;
+    default: return 0;
+    }
+}
+
 
 void CheckCardChoice(const ResumeDayRoom& run,bool share) {
     CheckMeetingNotice(run,{"Include your phone number?",share ? "No     [Yes]" : "[No]     Yes",
@@ -610,7 +643,7 @@ int CheckFriendRemoval(const std::filesystem::path& install, unsigned side, bool
 #include "room_card_mail_test.inc"
 #include "room_card_view_test.inc"
 
-enum class CardVisit { first, repeat, invalid, cancel, after_forget, mail_answer, mail_report };
+enum class CardVisit { first, repeat, invalid, cancel, after_forget, mail_answer, mail_report, story };
 
 int CheckRecordExchange(const std::filesystem::path& install,const std::filesystem::path& source,
                         unsigned port,unsigned side,dokodemo::gameplay::MeetingMode mode,
@@ -625,9 +658,10 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     Require(!cancel_pair || (gifts && side && fs::is_directory(ready_gate)),"Invalid paired gift cancellation");
     const bool bad_reply=bad_move!=BadShiritoriMove::none;
     Require(!bad_reply || (words && side==1),"Invalid rejected reply case");
+    const bool story=visit==CardVisit::story;
     const bool retry=visit==CardVisit::repeat, damaged=visit==CardVisit::invalid;
     const bool abort_choice=visit==CardVisit::cancel, refuse=damaged || abort_choice;
-    Require(visit==CardVisit::first || (!linked && mode==MeetingMode::cards && side),
+    Require(visit==CardVisit::first || (!linked && mode==MeetingMode::cards && (side || story)),
             "Only a card meeting supports another consent decision");
     const bool exchanges=side && !cancel_pair && !bad_reply && !refuse;
     Require(!linked || (side && !bad_reply),"A linked visit requires both fixture participants");
@@ -714,6 +748,20 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
             rows.at(163+index)=std::move(row);
         }
     }
+    const auto story_bytes=[](const KscSaveValue& ref) {
+        return EncodeKscSaveGraph({0x90000001u,{},{ref}});
+    };
+    std::string draft=side?"RAIN":"CLOUD";
+    if(story) {
+        auto& notes=owners.contact_history.at(0).children.at(0).children;
+        Require(notes.size()==5 && std::all_of(notes.begin(),notes.end(),[](auto& n){return !n.word;}),
+                "Story fixture must start with five empty entries");
+        if(side==2) {
+            draft.clear();
+            for(unsigned k=0;k<64;++k) { draft+='\x82'; draft+=char(0x9f+k); }
+        }
+        notes[0]={0x60000000u,draft,{}};
+    }
     if (words && !linked) shiritori_cold_checks::Seed(owners);
     if (!reuse) {
         saved.actor=owners.ToActorGraph();
@@ -776,7 +824,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     unsigned own_rows=0;
     const auto expected_interviews=exchanges && mode==MeetingMode::cards ? 1u : 0u;
     card_mail::Dialogue mail{mail_stage,side};
-    const auto prompts=mail_stage ? mail.Prompts() : retry ? 1u : 3u;
+    bool spoke_story=false;
+    const auto prompts=mail_stage ? mail.Prompts() : retry ? 1u : story && side==2 ? 5u : 3u;
     for (unsigned i=0;i<5500 && !(closed && interviews==expected_interviews &&
                                 run.room.activity_snapshot().serial>activity &&
                                 run.room.activity_snapshot().started_command);++i) {
@@ -828,7 +877,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         const auto prompt_time=i-phone_frame;
         // Hold Right across two updates. The return visit reverses consent.
         const bool right=choosing_phone && willing && (prompt_time==2 || prompt_time==3);
-        const bool accept=choosing_phone && prompt_time==5;
+        const bool accept=choosing_phone && prompt_time==(story?20u:5u);
+        const auto story_key=story && choosing_phone?StoryReviewKey(prompt_time,side):0u;
         if(conversation.boundary_pc)
             throw std::runtime_error("Meeting stopped at "+std::to_string(conversation.boundary_pc));
         const bool interview=closed && received && mode==MeetingMode::cards;
@@ -836,10 +886,15 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         const bool gift_reply=gifts && closed && received && conversation.option_count && !gift_answered && i%5==1;
         if(gift_reply) Require(conversation.option_count==2,"Unexpected gift question");
         if(mail_stage && interview) mail.Observe(conversation,questions,reply);
+        if(story && interview && conversation.message_revealed && !conversation.displayed_lines.empty() &&
+           conversation.message.find("RAIN")!=std::string::npos) {
+            Require(side==2 && questions==4,"Story arrived in the wrong interview");
+            spoke_story=true;
+        }
         if (reply) {
             std::cout<<"Friend interview option count "<<conversation.option_count<<std::endl;
             if(!mail_stage)
-                Require(questions<prompts && conversation.option_count==std::array<unsigned,3>{2,5,7}[questions],
+                Require(questions<prompts && conversation.option_count==std::array<unsigned,5>{2,5,7,2,2}[questions],
                         "Unexpected card interview choice");
             ++questions;
         }
@@ -847,8 +902,14 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         // discard the card or skip the announcement and event-33 wait.
         const bool interrupt_card=(card_view.approved && i==card_view.approved) ||
                                   (card_view.closing && i==card_view.closing);
-        run.Step(gift_key ? gift_key : right ? 0x20 : accept && abort_choice ? 0x6000 :
+        run.Step(story_key ? story_key : gift_key ? gift_key : right ? 0x20 : accept && abort_choice ? 0x6000 :
                  accept || select || reply || gift_reply ? 0x2000 : cancel || interrupt_card ? 0x4000 : 0);
+        if(story && choosing_phone) {
+            if(prompt_time==5 || prompt_time==6 || prompt_time==8 || prompt_time==9 || prompt_time==13 || prompt_time==15)
+                CheckStoryPanel(run,draft,prompt_time==8 || prompt_time==9 || (prompt_time==15 && side!=2));
+            if(prompt_time==11 || prompt_time==17 || prompt_time==18)
+                CheckStoryChoice(run,willing,prompt_time>=17 && side!=2);
+        }
         if(gift_reply) gift_answered=run.room.conversation_snapshot().chosen_option==1;
         if(mail_stage && reply)
             Require(run.room.conversation_snapshot().chosen_option==1,"Lost the first mail interview choice");
@@ -880,12 +941,14 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                         !event.values.at(0).second,"Unexpected card decision or default");
                 phone_frame=i;
                 choosing_phone=true;
-                CheckCardChoice(run,false);
+                if(story) CheckStoryChoice(run,false,false);
+                else CheckCardChoice(run,false);
             } else if (name=="meeting-card-selection") {
                 Require(choosing_phone && !meeting && right && !share && event.values.at(0).second,
                         "Card consent changed without a fresh press");
                 share=true;
-                CheckCardChoice(run,true);
+                if(story) CheckStoryChoice(run,true,false);
+                else CheckCardChoice(run,true);
             } else if (name=="meeting-identity-unavailable") {
                 Require(damaged && !unavailable && !meeting && choosing_phone && accept,
                         "Card identity failed outside the expected decision");
@@ -1009,6 +1072,17 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         std::cout<<"MEISHI ASC 266 ready before GAME61 room restored exchange "<<unsigned(exchanges)<<std::endl;
     }
     if(mail_stage) mail.Verify();
+    if(story) {
+        Require(spoke_story==(side==2),"Story did not reach only the intended peer");
+        if(!side) {
+            run.Save();
+            const auto snapshot=DecodeTestSlot(ReadRetailSlot(slot));
+            const auto state=RoomSaveOwners::FromActorGraph(snapshot->actor);
+            Require(story_bytes(state.contact_history[0])==story_bytes(owners.contact_history[0]),
+                    "Cancelled card consumed the reviewed story");
+            std::cout<<"Reviewed story side 0 included 1 sent 0 received 0 retained 1 prompts 0\n";
+        }
+    }
     if (words) {
         if (bad_reply)
             Require(reply_delivered && played.size()==1 && played.front()==learned.front(),
@@ -1092,6 +1166,14 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     const auto replacement=DecodeTestSlot(ReadRetailSlot(slot));
     auto state=RoomSaveOwners::FromActorGraph(replacement->actor);
     if (linked) CheckMeetingCarry(owners,state,mode);
+    if(story) {
+        auto expected=owners.contact_history.at(0);
+        if(side==1) expected.children.at(0).children.at(0)={};
+        Require(story_bytes(state.contact_history[0])==story_bytes(expected),
+                "Card story release disagrees with final consent");
+        std::cout<<"Reviewed story side "<<side<<" included "<<(side==1)<<" sent "<<(side==1)
+                 <<" received "<<spoke_story<<" retained "<<(side==2)<<" prompts "<<questions<<'\n';
+    }
     CheckMeetingDiary(state);
     const auto& taken=state.dictionary.children.at(0).children.at(601).children.at(0).children;
     card_view.Verify(run,install,taken,side);
