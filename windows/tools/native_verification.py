@@ -1407,6 +1407,45 @@ def unpack_activity(code):
     return scene, offset + 1, ACTIVITY_SETUP[index]
 
 
+# Walking from a prepared position can change a turn into a straight path.
+# Keep the observed route for each model, even when all backgrounds agree.
+APPROACH_TRACES = {
+    "Toro": "3e2187248d32a41b9d8178a753681b4d2e5c531c49a36f630daea9e6ea8e94e6",
+    "Robo": "2f374e7f702fa1c2bc79d2f003f6e850bf7493369a551d027de167dc945dfa81",
+    "Usagi": "b0f1928f036bc0d721a2a4c20094a6e495e0ecdb4d8fb9fce98def97b517b260",
+    "Inu": "c987d4cd4ef6ecff79e35ae4a7515f8c08acbab9be1f021bec66b21fe284a9ed",
+    "Kaeru": "c6eff25fb7157b2e3633c7f80aa15fa56e21502e423fa7de6d60ec14ad583d20",
+}
+APPROACH_MODES = "TWD"  # Turn in place, walk directly, detour.
+
+
+def pack_approaches(routes):
+    # A base-three block of 32 observations fits in a JavaScript integer.
+    marks = "".join(routes)
+    require(set(marks) <= set(APPROACH_MODES), "Unknown conversation approach")
+    return {f"approach_cells_{i//32}": sum(APPROACH_MODES.index(s)*3**pos
+                                          for pos, s in enumerate(marks[i:i+32]))
+            for i in range(0, len(marks), 32)}
+
+
+def read_approaches(entries, fields):
+    lengths = [1 if not scene else 6 if setup > 306 else 3 for scene, _, setup in entries]
+    length = sum(lengths)
+    marks = []
+    for i in range(0, length, 32):
+        block = fields.get(f"approach_cells_{i//32}")
+        require(type(block) is int and block >= 0, "Invalid conversation path block")
+        for _ in range(min(32, length-i)):
+            block, code = divmod(block, 3)
+            marks.append(APPROACH_MODES[code])
+        require(not block, "Unexpected extra conversation paths")
+    offset, result = 0, []
+    for n in lengths:
+        result.append("".join(marks[offset:offset+n]))
+        offset += n
+    return result
+
+
 def activity_tables(tests, *, current=True):
     """Check all rows before showing any scene detail for the given companion."""
     from native_code_inventory import ACTORS
@@ -1444,10 +1483,13 @@ def activity_tables(tests, *, current=True):
                       isolated_commands_by_row=length-kinds[0]-kinds[306], separate_rows=kinds[-1],
                       walking_setups=length-kinds[0]-kinds[306]-kinds[-1],
                       filter_combinations=sum(r[1] for r in filters), nonempty_lists=sum(r[2] for r in filters))
+        paths = read_approaches(entries, found)
+        require(digest(paths) == APPROACH_TRACES[actor], f"Changed {actor} conversation paths")
+        fields.update(pack_approaches(paths))
         require(found.keys() == fields.keys() | totals.keys() and
                 all(found.get(k) == n and type(found[k]) is int for k, n in totals.items()),
                 f"Invalid {actor} activity totals")
-        result[actor] = dict(rows=entries, filters=[dict(zip(ACTIVITY_FILTERS, x)) for x in filters])
+        result[actor] = dict(rows=entries, paths=paths, filters=[dict(zip(ACTIVITY_FILTERS, x)) for x in filters])
     return result
 
 

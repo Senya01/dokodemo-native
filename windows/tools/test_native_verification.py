@@ -993,6 +993,21 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             activity_tables({"game-toro-scene-jobs": {"state": "passed", "observations": result}})
 
+    def test_conversation_paths_cross_block_and_model_boundaries(self):
+        from native_verification import pack_approaches, read_approaches
+
+        rows = [(0, 1, 0), (12, 791, 0)] * 8 + [(13, 844, 842)]
+        paths = ["D", "DWT"] * 8 + ["TTTWWW"]
+        fields = pack_approaches(paths)
+        self.assertEqual(len(fields), 2)
+        self.assertLess(max(fields.values()), 2**53)
+        self.assertEqual(read_approaches(rows, fields), paths)
+        for last in (3**6, -1, True):
+            with self.assertRaises(ValueError):
+                read_approaches(rows, dict(fields, approach_cells_1=last))
+        with self.assertRaises(ValueError):
+            pack_approaches(["W?T"])
+
     def test_activity_rows_keep_controlled_states_separate(self):
         events = []
         rows = (92, 74, 80, 67, 68, 78, 69, 64, 84, 85, 66, 93, 69, 81, 89, 67, 81, 76, 73, 67)

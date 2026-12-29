@@ -3351,3 +3351,7 @@ All 7,318 positions retain their source order. The report checks 7,124 links fro
 ## The conversation approach after the previous walk
 
 Every activity row now records the conversation approach on the home background or on all three versions of its destination. That is 12,113 turns in place, 8,009 straight walks and 924 detours. The 79 controlled walking setups add 237 comparisons. In 70 of those rows the previous walk leaves the companion outside talking range. All three backgrounds require a walk in those cases. The other nine rows still turn in place. Each moving step must clear obstacles and reach all its waypoints.
+
+## The approach paths in the saved test report
+
+The report keeps the full order of the home and destination backgrounds. It compares all 21,046 baseline approaches with the scene totals. The 237 further paths after an explicit walking setup stay separate, including the 210 that changed from turning in place to walking. Missing backgrounds, exchanged paths or invalid setup records prevent the report from crediting the scene.

@@ -16,7 +16,7 @@ from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
     NEW_YEAR_CONTACTS, new_year_counters, menu_counts, menu_repeat_count, menu_slots,
-    ACTIVITY_APPROACHES, activity_tables, pack_activities,
+    ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
     TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, CALENDAR_SELECTORS, calendar_words, selector_counters, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -1528,6 +1528,32 @@ def question_measurements(name, output):
             "saved_fields": 420, "system_saves": 3, "cold_restarts": 2}
 
 
+def activity_routes(entries, lines, actor):
+    """Check each background path in source order before packing the trace."""
+    from collections import Counter
+
+    batches = [s for s in lines if s.startswith("Activity routes ")]
+    require(len(batches) == 20, "Missing conversation approaches")
+    routes = [""] * len(entries)
+    for scene, batch in enumerate(batches):
+        group = [(i, s) for i, (n, _, s) in enumerate(entries) if n == scene]
+        tokens = batch.split()
+        require(tokens[:3] == ["Activity", "routes", str(scene)] and len(tokens) == len(group)+3,
+                "Incorrect conversation approach scene")
+        totals = Counter()
+        for token, (index, setup) in zip(tokens[3:], group, strict=True):
+            i, *pieces = token.split(".")
+            require(i == str(index) and len(pieces) == 1 + (setup > 306) and
+                    all(len(s) == (3 if scene else 1) and set(s) <= set("TWD") for s in pieces),
+                    "Missing a background or walking setup")
+            routes[index] = "".join(pieces)
+            totals.update(pieces[0])
+        expected = (f"Approach actor {actor} scene {scene} rows {len(group)} inside {totals['T']} "
+                    f"direct {totals['W']} detour {totals['D']}")
+        require(expected in lines, "Conversation path totals disagree")
+    return routes
+
+
 def activity_details(name, output, summary):
     """Match the actor walk to each row in the original activity table."""
     entries = []
@@ -1591,7 +1617,8 @@ def activity_details(name, output, summary):
                     f"commands {len({x[1] for x in grouped})} linked {reached} seated {seats} "
                     f"isolated {len(grouped)-reached-seats}")
         require(expected in lines, "Activity scene counts differ")
-    record = dict(summary, **pack_activities(entries, filters),
+    routes = activity_routes(entries, lines, actor)
+    record = dict(summary, **pack_activities(entries, filters), **pack_approaches(routes),
                   walking_setups=sum(x[2] in walks for x in entries),
                   separate_rows=sum(x[2] == -1 for x in entries),
                   filter_combinations=sum(x[1] for x in filters), nonempty_lists=sum(x[2] for x in filters))
