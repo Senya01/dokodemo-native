@@ -112,6 +112,31 @@ def check_absent_producer(blocks, value):
                     "A command writes the missing previous activity")
 
 
+def filter_summary(rows):
+    """Expand each source mask directly, independent of the native selector."""
+    from collections import Counter
+    from itertools import product
+
+    for scene in range(20):
+        counts = Counter()
+        previous = {0, None}  # None represents a value without any matching row.
+        for place, _, need, *masks in rows:
+            if place != scene:
+                continue
+            previous.add(need)
+            enabled = [[i for i in range(size) if mask & (1 << i)]
+                       for mask, size in zip(masks, (8, 6, 6, 2), strict=True)]
+            require(all(enabled), "Activity never matches its input domain")
+            counts.update((need, bits) for bits in product(*enabled))
+        # Lists keyed by different previous commands share no rows.
+        # Dropping the previous value changes the list if either has any row.
+        reset = {bits for prev, bits in counts if not prev}
+        changed = len(reset) * (len(previous) - 1) + sum(
+            1 for prev, bits in counts if prev and bits not in reset)
+        inputs = len(previous) * 8 * 6 * 6 * 2
+        yield scene, len(previous), inputs, len(counts), sum(counts.values()), max(counts.values()), changed
+
+
 def original(game, actor):
     species = ACTORS[actor]
     name = "toro" if actor == 0 else species.lower()
@@ -161,7 +186,7 @@ def original(game, actor):
             x, y = struct.unpack_from("<ii", coordinates, point * 8)
             setups.append(f"Activity setup {i} {scene} {code} {need} 1 {command} {x} {y}".encode())
     require(len(separate) == 4, "Changed activity rows without a producer")
-    return labels, len(blocks), len(packed), setups, separate
+    return labels, len(blocks), len(packed), setups, separate, list(filter_summary(rows))
 
 
 def main():
@@ -172,7 +197,7 @@ def main():
     args = parser.parse_args()
     require(os.name == "nt" and os.environ.get("DOKODEMO_TEST_AUDIO") == "null",
             "Windows and the null sound sink are required")
-    labels, commands, packed, setups, separate = original(args.game, args.actor)
+    labels, commands, packed, setups, separate, filters = original(args.game, args.actor)
     run = subprocess.run([args.executable.resolve(), args.game, "--scene-jobs", str(args.actor)],
                          creationflags=subprocess.CREATE_NO_WINDOW, timeout=600,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -182,6 +207,9 @@ def main():
             sys.stdout.buffer.write(line)
     sys.stdout.buffer.flush()
     require(run.returncode == 0, "Actor walk failed")
+    expected = [("Activity filters " + " ".join(map(str, row))).encode() for row in filters]
+    require([line for line in run.stdout.splitlines() if line.startswith(b"Activity filters ")] == expected,
+            "Incomplete activity filters or different candidate distribution")
     require([line for line in run.stdout.splitlines() if line.startswith(b"Activity setup ")] == setups,
             "Missing activity selection from a prepared actor")
     require([line for line in run.stdout.splitlines() if line.startswith(b"Activity separate ")] == separate,

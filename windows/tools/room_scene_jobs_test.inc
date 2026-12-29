@@ -72,6 +72,64 @@ void SelectRows(const Roster& roster,const RoomActivitySelector& selector,Engine
           draws.Snapshot().seed==empty.Snapshot().seed,"Empty activity selection consumed a choice");
 }
 
+// Compare every ordered candidate list over the scene's distinct prior values
+// and one representative of all other values. The empty list has no choice draw.
+void CheckFilters(const Roster& rows,const RoomActivitySelector& selector,Engine rng) {
+    Engine draws=rng;
+    using List=std::vector<std::uint16_t>;
+    for(int scene=0;scene<20;++scene) {
+        std::set<int> prior{0};
+        std::vector<unsigned> entries;
+        for(unsigned n=0;n<rows.size();++n) if(rows[n][0]==scene) {
+            prior.insert(rows[n][2]);
+            entries.push_back(n);
+        }
+        int other=0;
+        while(prior.count(other)) ++other;
+        prior.insert(other);
+        unsigned inputs=0,nonempty=0,hits=0,longest=0,changes=0;
+        for(int pose=0;pose<8;++pose) for(int period=0;period<6;++period)
+        for(int mood=0;mood<6;++mood) for(int flag=0;flag<2;++flag) {
+            List reset;
+            for(int prev:prior) {
+                List keep;
+                for(auto n:entries)
+                    if(Eligible(rows[n],scene,prev,pose,period,mood,flag!=0))
+                        keep.push_back(std::uint16_t(n));
+                if(prev==0) reset=keep;
+                RoomActivityInputs input{true,scene,prev,pose,period,mood,flag!=0};
+                unsigned outcomes=0;
+                for(int trial=0;outcomes!=3 && trial<256;++trial) {
+                    const bool clear=draws.NextC3234()%2==0;
+                    const bool drop=!input.first_after_cleanup && clear;
+                    const auto& expected=drop ? reset:keep;
+                    auto actual=selector.Select(input,rng);
+                    Check(actual.effective_field58==(drop ? 0:prev) && actual.rows==expected,
+                          "Activity mask or candidate order mismatch");
+                    if(expected.empty()) {
+                        Check(!actual.selected_row && !actual.command,"Choice from empty activity list");
+                    } else {
+                        const auto index=expected.at(draws.NextC3234()%expected.size());
+                        Check(actual.selected_row==index && actual.command==rows[index][1],
+                              "Activity weights or choice differed");
+                    }
+                    if(!input.first_after_cleanup) outcomes|=drop ? 1u:2u;
+                    input.first_after_cleanup=false;
+                }
+                Check(outcomes==3,"Missing activity reset or retain draw");
+                ++inputs;
+                nonempty+=!keep.empty();
+                changes+=keep!=reset;
+                hits+=unsigned(keep.size());
+                longest=std::max(longest,unsigned(keep.size()));
+            }
+        }
+        Check(draws.Snapshot().seed==rng.Snapshot().seed,"Activity draw state diverged");
+        std::cout<<"Activity filters "<<scene<<' '<<prior.size()<<' '<<inputs<<' '<<nonempty<<' '
+                 <<hits<<' '<<longest<<' '<<changes<<'\n';
+    }
+}
+
 struct Node {
     ColdRoomActor actor;
     bool tv;
@@ -318,6 +376,7 @@ void Verify(const std::filesystem::path& game,unsigned species) {
     rng.ImportCurrentState64(747,1,"Scene activity test");
     const auto rows=ReadRows(directory,species);
     SelectRows(rows,selector,rng);
+    CheckFilters(rows,selector,rng);
     Summary totals;
     totals.classes.assign(rows.size(),'?');
     Node initial{};

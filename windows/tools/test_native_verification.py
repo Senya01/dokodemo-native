@@ -961,6 +961,14 @@ class JournalTests(unittest.TestCase):
             with self.subTest(script=broken), self.assertRaises(ValueError):
                 effects({1: broken})
 
+    def test_activity_filter_counts_preserve_duplicate_candidates(self):
+        from test_room_activity_paths import filter_summary
+
+        rows = [(0, 7, 0, 2, 1, 1, 1), (0, 7, 0, 2, 1, 1, 1), (0, 6, 3, 2, 3, 1, 1)]
+        self.assertEqual(next(filter_summary(rows)), (0, 3, 1728, 3, 4, 2, 3))
+        with self.assertRaises(ValueError):
+            next(filter_summary([(0, 7, 0, 2, 64, 1, 1)]))
+
     def test_missing_previous_activity_checks_every_command(self):
         from test_room_activity_paths import check_absent_producer
 

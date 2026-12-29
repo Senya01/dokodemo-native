@@ -3339,3 +3339,7 @@ The actor runs the original walk, reaches the point and updates its previous act
 ## Four scene 7 choices per companion without a previous action
 
 The scene 7 rows for 327, 360, 361 and 336 require previous activity 62. A scan of all 6,470 ASC controls, including words after stop commands, found no assignment of that value in the five resident banks. The native selector excludes these rows for the idle actor both before and after the first choice. The test still checks matching inputs and runs each motion independently. The source check makes no claim about other producers outside those banks.
+
+## The activity selector across the scene filters
+
+The selector test crosses eight poses, six time periods, six moods and two television states with every distinct previous value in each scene plus one value outside that list. Of 522,432 input combinations, 38,688 produced a nonempty list before any reset. The largest list held 46 candidates. Clearing the previous value changed 101,168 lists. Each check covers the first call and both later random decisions. Ordered candidates, multiplicities and draws agree with an independent filter. Many combinations are artificial. These counts describe the input domain and do not predict how often a player sees an activity.
