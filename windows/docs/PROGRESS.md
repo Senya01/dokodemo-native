@@ -3295,3 +3295,7 @@ The five catalog tests compare each selection with the same draw after restoring
 ## One-time and repeatable topics
 
 Use One-time selections or Repeatable choices in the calendar to see the source row and the number of picks per test birthday. A multi-choice entry also shows its place within the row. A repeated procedure can occur in two different rows. Only the selection history determines whether a row can be picked again.
+
+## Reopen a test from the same link
+
+On narrow screens the test inspector now opens again when the same link is activated after closing the dialog. A second visit to the same fragment does not fire a browser hash change. The map handles that click locally and preserves modified links.

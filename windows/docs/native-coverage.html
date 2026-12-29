@@ -3092,6 +3092,18 @@ dialog #close {display:block}
   const target=location.hash.slice(1);
   select(entries.has(target)?target:checkId("room-frame-input"),false,true);
   if (entries.has(target) && narrow.matches) sheet.showModal();
+  // Following the same fragment twice does not trigger hashchange.
+  document.addEventListener("click",event=>{
+    if (!narrow.matches || !sheet.isConnected || sheet.open || event.defaultPrevented ||
+        event.button!==0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const link=event.target.closest('a[href^="#"]');
+    if (!link || link.target || link.getAttribute("href")!==location.hash) return;
+    const key=location.hash.slice(1);
+    if (!entries.has(key)) return;
+    event.preventDefault();
+    clearFilters();
+    select(key);
+  });
   window.addEventListener("hashchange",()=>{
     const tile=location.hash.slice(1);
     if (entries.has(tile)) {
