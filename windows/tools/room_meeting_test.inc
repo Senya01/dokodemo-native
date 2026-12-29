@@ -629,7 +629,10 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     const auto input=ReadRetailSlot(source);
     Require(reuse || !fs::exists(slot.parent_path()),"The LAN test needs a fresh private slot");
     const auto previous=reuse ? ReadRetailSlot(slot) : input;
-    auto saved=DecodeRetailUtilityRequest(previous,RetailSaveProfile{});
+    // The title and meeting work run while this profile is still live.
+    // Keep every decoded slot outside the caller's stack frame.
+    const auto saved_owner=DecodeTestSlot(previous);
+    auto& saved=*saved_owner;
     auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
     auto profile=saved.profile.ReadProfile();
     Require(profile.actor==0,"A Toro slot is required for the Toro meeting menu");
@@ -998,8 +1001,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
                     "An invalid reply was not delivered or was accepted");
         if (!side) Require(played.empty(),"A cancelled match without a partner played a word");
         run.Save();
-        const auto stored=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
-        const auto after=RoomSaveOwners::FromActorGraph(stored.actor);
+        const auto stored=DecodeTestSlot(ReadRetailSlot(slot));
+        const auto after=RoomSaveOwners::FromActorGraph(stored->actor);
         shiritori_cold_checks::Check(owners,after,side,exchanges,played.size(),calendar);
         const auto& dictionary=after.dictionary.children.front().children;
         for (unsigned index=0;index<learned.size();++index) {
@@ -1028,8 +1031,8 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         }
         CheckMeetingBag(run,exchanges?peer_id:local_id,other_id);
         run.Save();
-        const auto replacement=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
-        const auto after=RoomSaveOwners::FromActorGraph(replacement.actor);
+        const auto replacement=DecodeTestSlot(ReadRetailSlot(slot));
+        const auto after=RoomSaveOwners::FromActorGraph(replacement->actor);
         Require(EncodeKscSaveGraph(after.inventory.children.at(0))==
                 EncodeKscSaveGraph(expected_inventory.children.at(0)),
                 "Unexpected saved inventory row or gift ownership");
@@ -1072,14 +1075,14 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
     run.Key(0x4000);
     run.CloseSection();
     run.Save();
-    const auto replacement=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
-    auto state=RoomSaveOwners::FromActorGraph(replacement.actor);
+    const auto replacement=DecodeTestSlot(ReadRetailSlot(slot));
+    auto state=RoomSaveOwners::FromActorGraph(replacement->actor);
     if (linked) CheckMeetingCarry(owners,state,mode);
     CheckMeetingDiary(state);
     const auto& taken=state.dictionary.children.at(0).children.at(601).children.at(0).children;
     card_view.Verify(run,install,taken,side);
     Require(taken.size()==30 && taken.at(1).text==peer && !(taken.at(0).word&2) &&
-            replacement.profile.ReadProfile().player.text()==player,"Own identity or peer receipt did not persist");
+            replacement->profile.ReadProfile().player.text()==player,"Own identity or peer receipt did not persist");
     Require(taken.at(12).word==0x20000084u && taken.at(13).text==peer,
             "The local opinion or alias did not survive the visit");
     std::cout<<"Interview local "<<side<<" prompts "<<questions<<" completed "<<interviews
@@ -1089,7 +1092,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         card_mail::CheckInventory(owners,state);
         Require(original.at(20).word==0x20000000u+mail_stage-1 && taken.at(20).word==0x20000000u+mail_stage &&
                 original.at(19).word==taken.at(19).word,"Mail lost the peer ID or visit count");
-        card_mail::CheckRows(state,replacement.profile.SavedAt(),side,mail_stage);
+        card_mail::CheckRows(state,replacement->profile.SavedAt(),side,mail_stage);
         std::cout<<"Mail "<<(mail_stage==2?"answered":"reported")<<" side "<<side<<" row 601 prompts "
                  <<questions<<" lines "<<mail.lines<<" fields 140\n";
     }
@@ -1120,7 +1123,7 @@ int CheckRecordExchange(const std::filesystem::path& install,const std::filesyst
         Require(contact.topic==0x89a8a && lines.size()>=2 && spoken &&
                 run.saves==saves && key==ReadRetailSlot(slot),"Card partner was missing from the first free conversation");
     }
-    ResumeDayRoom reboot(install,replacement,calendar);
+    ResumeDayRoom reboot(install,*replacement,calendar);
     reboot.Start(previous_day,previous_day);
     reboot.OpenSection(0,9);
     Require(reboot.room.notebook_snapshot().row==601 && reboot.room.notebook_snapshot().written==peer &&

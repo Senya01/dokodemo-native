@@ -3447,3 +3447,7 @@ The input regressions report the first cursor, tab, slider or page change after 
 ## Button timing in the Release journal
 
 The journal pairs 32 screen setups with 37 incoming hold lengths. It checks which update first moves a cursor, tab, filter, slider or page. The menu opening consumes ten samples, while the reading editor returns directly to the list. Each packed counter fits in 52 bits. The archive test also exercises both Options controls after loading a copy. The report verifies those rows and counts each control once.
+
+## Windows meeting test profiles
+
+The local exchange test keeps the initial slot and the independent reads after a match, gift or card exchange in owned buffers. Each slot stays alive until its last check, including the cold return from the saved copy. Both Windows peers use isolated installations and loopback. A physical network or a second PC is outside this test.
