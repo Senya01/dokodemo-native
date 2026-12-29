@@ -3537,3 +3537,7 @@ Fallback rank 499 selects 15CF1. Its word editor sends rows 0 and 600 through th
 ## An unwelcome comparison in AAEC
 
 Fallback rank 302 selects 3119C. Its word editor sends rows 0 and 600 through the indirect call to AAEC. Two reaction lines lead to another question and a third line containing the player name. The player name skips it. The test checks the return to the story, the farewell and the next free dictionary row.
+
+## Flattery and a snack in A64C
+
+First-day catalog entry 78 selects 62494. Its word editor sends rows 0 and 600 through the indirect call to A64C. Check the snack lookup before the reaction. Both visits return to the same free word slot. The test checks the return to the story, the farewell and the next free dictionary row.

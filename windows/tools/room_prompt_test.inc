@@ -143,7 +143,8 @@ void CheckSecondWord(const gameplay::RoomTalkState& base,const gameplay::ColdRoo
 // The prompt stores a procedure in field 11 before requesting a word.
 // A match for the companion or player calls it with an existing dictionary
 // row. Follow the return to the editor or the continuation in the story.
-void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+void CheckProfileNames(const std::filesystem::path& dir,
+                       const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
                        const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
     using Outcome=gameplay::RoomScriptVisits::Outcome;
     struct Prompt {
@@ -162,6 +163,7 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
         {1,506,0x14d8a,0x14dd9,0xa998,0xa9a7,{0xa9b1,0xa9dd,0xaa12},0xa9dd,0x5bec3},
         {1,499,0x15cf1,0x15db0,0xaa35,0xaa51,{0xaa6b,0xaa95,0xaaaf,0xaad0},0xaa6b,0x5bea5},
         {1,302,0x3119c,0x311da,0xaaec,0xaaff,{0xab09,0xab21,0x99af},0},
+        {1,78,0x62494,0x624ee,0xa64c,0xa669,{0xa673,0xa69a,0xa6bb},0xa69a},
     };
     if(species>1) return;
     for(const auto& item:prompts) if(item.actor==species) for(unsigned row:{0u,600u}) {
@@ -175,11 +177,21 @@ void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdR
         }
         const unsigned free=extra?164:163;
         const auto trace=talk_sweep::Track(first->talk,true);
-        const auto count=first->talk.fallback_list().CandidateCount();
+        const bool catalog=species==1 && item.rank<100;
+        auto count=first->talk.fallback_list().CandidateCount();
+        if(catalog) {
+            gameplay::RoomTopicTable table;
+            std::string error;
+            if(!table.Load(dir,gameplay::RoomTopicTable::Actor::robo,0,error))
+                throw std::runtime_error(error);
+            const auto callbacks=table.Callbacks();
+            count=unsigned(callbacks.size());
+            Check(item.rank<count && callbacks[item.rank]==item.topic,"Wrong first-day profile prompt");
+        }
         const bool continues=item.topic==0x5090b && row==600;
         const bool another=item.topic==0x3119c && row==0;
         Counts totals;
-        Paths path{Draws::zero,false,false};
+        Paths path{Draws::zero,false,catalog};
         TopicProbe lesson;
         lesson.expected_reservation=free;
         const std::string typed(first->talk.vocabulary().FieldText(row,1));
