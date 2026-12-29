@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -667,6 +667,24 @@ def map_svg(data: dict) -> str:
             bottom += 19
         from native_verification import card_reports, guest_responses, partner_replies
         visits = guest_responses(verification["run"]["tests"], current=False)
+        if len(visits) == 5 and all(v.get("guest_phrase_cases") == 72 for v in visits.values()):
+            palette = {"A": ("#39b873", "Draw 24"), "B": ("#84bdc8", "Draw 25"),
+                       "C": ("#f2c66b", "Draw 25 with fewer choices")}
+            grid = {}
+            for actor, v in visits.items():
+                # Eight tiles per topic, two topics across. Each preference
+                # draw is exercised after four different answer pairs.
+                grid[actor] = "".join(
+                    "AAAA" + ("CCCC" if v[f"guest_phrase_{i}_25"] < v[f"guest_phrase_{i}_24"] else "BBBB")
+                    for i in range(9))
+            ranks = sum(v["guest_phrase_visits"] for v in visits.values())
+            cases = sum(map(len, grid.values()))
+            top = section(bottom+18, f"After a shared secret    {cases} cases    {ranks:,} word choices", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 10, "phrase")
+            caption = ("Each group of eight covers one guest phrase on visit three. "
+                       "The two colors show the same four answer pairs at each draw.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
         if len(visits) == 5 and all(v.get("guest_invite_alternatives") == 6 for v in visits.values()):
             palette = {"A": ("#39b873", "Yes"), "B": ("#f2c66b", "No"),
                        "C": ("#7abfff", "After yes"), "D": ("#ce99ec", "After no")}

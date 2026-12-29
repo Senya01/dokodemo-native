@@ -3501,3 +3501,7 @@ The log reader now checks the procedure, draw, option, answer pair, row limits a
 ## The third visit in the interactive map
 
 After a shared secret groups each resident's nine guest topics by earlier answer pair and preference draw. A dark center marks the 16 cases where the extra filter gives fewer choices. Select a tile for its address, the number of eligible ranks, and links to the resident's release test and its source. Missing and stale results leave the grid hidden.
+
+## Returning guest choices in the README
+
+Each panel has 72 tiles. Within each set of eight, four prior answer pairs use draw 24 and the same four use draw 25. Gold marks the cases where the extra preference left fewer dictionary choices. These tiles describe the controlled guest tests and add no points to the main badge.
