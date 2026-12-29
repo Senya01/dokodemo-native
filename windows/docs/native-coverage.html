@@ -640,10 +640,10 @@ dialog #close {display:block}
       <select id="calendar-picker" aria-controls="calendar-grid">
         <option value="all">Any outcome</option>
         <option value="labels">Dialogue choices</option>
-        <option value="expired">Timeouts</option>
+        <option value="quiet">No dialogue choices</option>
         <option value="edits">Text input</option>
         <option value="arrived">Scene changes</option>
-        <option value="draws">Random draws</option>
+        <option value="long">100 or more paths</option>
         <option value="lookups">Word lookups</option>
         <option value="repeat">Repeated procedures</option>
       </select>
@@ -1588,7 +1588,15 @@ dialog #close {display:block}
           occurrences.get(entry).push(i+1);
         });
         const cells=rows.map((row,i)=>({...row,position:i+1,same:occurrences.get(row.entry)}))
-          .filter(row=>picker.value==="repeat"?row.same.length>1:picker.value==="all" || row[picker.value]>0);
+          .filter(row=>{
+            switch(picker.value) {
+              case "all": return true;
+              case "quiet": return !row.labels;
+              case "repeat": return row.same.length>1;
+              case "long": return row.paths>=100;
+              default: return row[picker.value]>0;
+            }
+          });
         if(!cells.length) continue;
         const returns=cells.reduce((n,row)=>n+row.paths,0);
         paths+=returns;
@@ -2880,6 +2888,11 @@ dialog #close {display:block}
     scroller.scrollTop=0;
   }
   function moveInspector() {
+    // A media query can still fire after the report is replaced in the same tab.
+    if (!sheet.isConnected) {
+      narrow.removeEventListener("change",moveInspector);
+      return;
+    }
     if (!narrow.matches && sheet.open) sheet.close();
     (narrow.matches?sheet:$("aside")).append($("#inspector"));
   }

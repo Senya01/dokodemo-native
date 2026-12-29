@@ -3255,3 +3255,7 @@ Each row records its script entry, returned paths, decisions and transfers. The 
 ## The calendar entries on the code map
 
 Calendar conversations keeps separate squares for repeated entries. The detail panel shows the script address, decision sites, paths, reply buttons, timeouts, draws, word lookups, text input and scene changes. Use Tab to move between residents and the arrow keys to select a square. These records add detail to the existing script checks without adding to the implementation percentage.
+
+## The calendar inspector on narrow screens
+
+After a report is replaced in a tab, the old media query releases its listener instead of moving the new report’s inspector into a detached dialog. The calendar can isolate entries without dialogue choices and entries with at least 100 return paths. The detailed counts remain visible when following a test link.
