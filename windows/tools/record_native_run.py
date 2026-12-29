@@ -3884,10 +3884,32 @@ def attention_measurements(output):
     return fields
 
 
+def guest_profile_measurements(output):
+    """Check the concrete result of each completed card path before setting its bit."""
+    from native_verification import guest_profile_cases
+
+    log = iter(line for line in output.splitlines() if line.startswith("Card reply "))
+    fields = {}
+    for key, name, actor, group, rank, body, width, cases in guest_profile_cases():
+        mask = 0
+        for position, (case, expected) in enumerate(cases):
+            for path in range(width):
+                line = (f"Card reply {group} actor {actor} rank {rank} case {case} path {path + 1} "
+                        f"body {body} result {expected}")
+                require(next(log, "") == line, f"Wrong {name} guest profile at {rank}/{case}/{path + 1}")
+                mask |= 1 << (position * width + path)
+        fields[key] = mask
+    require(next(log, None) is None, "Extra guest profile result")
+    return fields
+
+
 def partner_measurements(output):
     """Verify all paths after test_room_text validates the source addresses."""
     from itertools import product
 
+    from native_verification import guest_profile_cases
+
+    linked = {(i, rank): str(body) for _, _, i, _, rank, body, _, _ in guest_profile_cases()}
     log = iter(line for line in output.splitlines() if line.startswith(("Partner path ", "Partner replies ")))
     result = {}
     for actor, (name, widths) in enumerate(PARTNER_WIDTHS.items()):
@@ -3908,6 +3930,8 @@ def partner_measurements(output):
                     require(expected[0] not in bodies and len(set(expected)) == size + 1,
                             f"Duplicate partner topic or question in {name}")
                     bodies.add(expected[0])
+                    require(linked.get((actor, rank), expected[0]) == expected[0],
+                            f"Guest profile and partner body differ for {name} rank {rank}")
                 require(row.groups() == expected, f"Partner prompt changed for {name} rank {rank}")
                 paths += 1
                 questions += size
@@ -4063,7 +4087,8 @@ def measurements(name, output):
                 "gift_views": len(viewers), "nonzero_receipts": 2, "view_events": 2 * len(viewers),
                 "gift_returns": len(wheel), "gift_actors": len(awards), "moved_slots": len(awards),
                 **receipt, **gift_reply_measurements(output), **attention_measurements(output),
-                **partner_measurements(output), "partner_topics": sum(count for count, _ in coverage),
+                **partner_measurements(output), **guest_profile_measurements(output),
+                "partner_topics": sum(count for count, _ in coverage),
                 "partner_refusals": sum(refused for _, refused in coverage),
                 "partner_reports": len(partners) * 4, "forgotten_cards": len(partners) * 4,
                 "sender_profiles": len(greetings), "memo_lessons": 3 * len(greetings),

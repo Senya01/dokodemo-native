@@ -794,13 +794,24 @@ class JournalTests(unittest.TestCase):
                         f"deferred=4 reports=4 forgotten=4 birthday-peer={(actor + 1) % 5}")
         from itertools import product
         from native_verification import PARTNER_WIDTHS, partner_replies
+        from native_verification import guest_profile_cases, guest_profile_replies
+        profiles, variants, addresses = {}, [], {}
+        for key, name, actor, group, rank, body, width, cases in guest_profile_cases():
+            addresses[actor, rank] = body
+            profiles[key] = (1 << (width * len(cases))) - 1
+            for case, result in cases:
+                for path in range(1, width + 1):
+                    variants.append(f"Card reply {group} actor {actor} rank {rank} case {case} path {path} "
+                                    f"body {body} result {result}")
+        self.assertEqual((len(variants), len(profiles)), (129, 20))
+        rows.extend(variants)
         masks = {}
         for actor, (name, widths) in enumerate(PARTNER_WIDTHS.items()):
             for width in (1, 2, 4):
                 masks[f"interview_{name.lower()}_{width}"] = sum(
                     1 << i for i, n in enumerate(widths) if n == str(width))
             for rank, width in enumerate(map(int, widths)):
-                entry = 5000 + 100 * rank
+                entry = addresses.get((actor, rank), 5000 + 100 * rank)
                 for path in product(range(2), repeat=width.bit_length()-1):
                     choices = "".join(f" {entry+5+i*10}/2/{pick}" for i, pick in enumerate(path))
                     rows.append(f"Partner path actor {actor} rank {rank} body {entry} choices{choices} done")
@@ -822,7 +833,7 @@ class JournalTests(unittest.TestCase):
                         attention[key+field] = n
         output = "\n".join(rows)
         self.assertEqual(measurements(test, output), {
-            **masks, "opening_gift_choices": 25,
+            **masks, **profiles, "opening_gift_choices": 25,
             **{name+"_opening_paths": 0xfffff for name in ("toro", "robo", "usagi", "inu", "kaeru")},
             **{name+"_opening_lines": 30 if name == "inu" else 20
                for name in ("toro", "robo", "usagi", "inu", "kaeru")},
@@ -855,6 +866,36 @@ class JournalTests(unittest.TestCase):
         def decoded(values, current=True):
             obs = {"partner_topics": 182, **values}
             return partner_replies({test: {"state": "passed", "observations": obs}}, current=current)
+
+        for fragment in (variants[0], variants[10], variants[-1]):
+            for replacement in ("", fragment + "\n" + fragment, fragment + "0"):
+                with self.assertRaises(ValueError):
+                    measurements(test, output.replace(fragment, replacement))
+        record = {"state": "passed", "programs": ["room-talk-state-tests.exe"],
+                  "scripts": ["test_room_text.py"]}
+
+        def read_profiles(fields, current=True):
+            obs = {"partner_topics": 182, **masks, **fields}
+            return guest_profile_replies({test: {**record, "observations": obs}}, current=current)
+
+        self.assertEqual(read_profiles({}, False), {})
+        self.assertEqual(read_profiles(profiles), profiles)
+        with self.assertRaises(ValueError):
+            read_profiles({})
+        for key, value in profiles.items():
+            for wrong in (True, float(value), value ^ 1, None):
+                values = {**profiles, key: wrong}
+                if wrong is None:
+                    del values[key]
+                with self.assertRaises(ValueError):
+                    read_profiles(values, current=False)
+        with self.assertRaises(ValueError):
+            read_profiles({**profiles, "guest_profile_toro_38": 1})
+        with self.assertRaises(ValueError):
+            read_profiles({**profiles, "interview_toro_2": 1})
+        with self.assertRaises(ValueError):
+            record["programs"] = ["post-profile-tests.exe"]
+            read_profiles(profiles)
 
         self.assertEqual(sum(sum(n) for n in decoded(masks).values()), 301)
         self.assertEqual(decoded({}, False), {})

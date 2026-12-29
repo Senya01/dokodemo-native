@@ -1271,6 +1271,62 @@ PARTNER_WIDTHS = {
 }
 
 
+# Additional inputs to the same partner topics. Preserve the native test
+# order. Results are reaction addresses, except for Toro's dictionary rows.
+# Zero means no group-specific reaction was due after a completed return.
+GUEST_PROFILE_CASES = (
+    (0, "birthday", 39, 0x78792, (0, 0, 0x78883, 0)),
+    (0, "description", 43, 0x7827A, (64, 152, 91) * 2),
+    (1, "birthday", 18, 0x59132, (0, 0x5930C, 0x59202, 0x5922C, 0x59202, 0x5922C)),
+    (1, "gender", 0, 0x5A3C8, (0x5A4E8, 0x5A4C4)),
+    (1, "gender", 1, 0x5A273, (0x5A397, 0x5A364)),
+    (1, "robot", 36, 0x582E1, (0x583D7,) * 3),
+    (1, "robot", 37, 0x581F0, (0x582BD,) * 4),
+    (2, "blood", 0, 0x5DC1F, (0x5DCE0, 0x5DD36, 0x5DD5C, 0x5DD0C, 0)),
+    (2, "birthday", 1, 0x5D9B3, (0, 0, 0x5DB6C, 0)),
+    (3, "blood", 27, 0x616DB, (0x61796, 0x617F8, 0x61828, 0x617C6, 0)),
+    (3, "birthday", 29, 0x612A1, (0, 0, 0x61388, 0)),
+    (3, "score", 28, 0x6141B, (0x615B7, 0x615B7, 0x6160F, 0x6160F, 0x6165A, 0x6165A)),
+    (3, "gender", 26, 0x61852, (0x618C3, 0x618D6)),
+    (4, "blood", 27, 0x5FD68, (0x5FE3A, 0x5FEF4, 0x5FF35, 0x5FE92, 0)),
+    (4, "birthday", 28, 0x5FB0D, (0, 0, 0x5FCB6, 0)),
+    (4, "gender", 3, 0x615A0, (0x6161B,) * 2),
+    (4, "gender", 9, 0x60ED0, (0x61006,) * 2),
+    (4, "gender", 11, 0x60D02, (0x60DA7,) * 2),
+    (4, "gender", 15, 0x609CD, (0x60A44,) * 2),
+    (4, "gender", 25, 0x60010, (0x600CB,) * 2),
+)
+
+
+def guest_profile_cases():
+    actors = list(PARTNER_WIDTHS)
+    for actor, group, rank, body, results in GUEST_PROFILE_CASES:
+        name = actors[actor]
+        width = int(PARTNER_WIDTHS[name][rank])
+        inputs = {"score": (20, 29, 30, 59, 60, 99), "gender": (1, 2)}.get(group, range(len(results)))
+        key = f"guest_profile_{name.lower()}_{rank}"
+        yield key, name, actor, group, rank, body, width, tuple(zip(inputs, results, strict=True))
+
+
+def guest_profile_replies(tests, *, current=True):
+    """Match additional card cases only to a complete local partner sweep."""
+    record = tests.get("game-room-talk-state")
+    if not record or record["state"] != "passed":
+        return {}
+    obs = record["observations"]
+    fields = {k: v for k, v in obs.items() if k.startswith("guest_profile_")}
+    if not fields and not current:
+        return {}
+    require(record["programs"] == ["room-talk-state-tests.exe"] and record["scripts"] == ["test_room_text.py"],
+            "Unexpected guest card test")
+    partner_replies(tests)
+    expected = {key: (1 << (width * len(cases))) - 1
+                for key, _, _, _, _, _, width, cases in guest_profile_cases()}
+    require(fields == expected and all(type(n) is int for n in fields.values()),
+            "Missing guest card replies")
+    return fields
+
+
 def partner_replies(tests, *, current=True):
     """Keep local partner conversations separate from unanswered requests."""
     record = tests.get("game-room-talk-state")
@@ -2418,6 +2474,7 @@ def validate_record(run):
     guest_responses(run["tests"], current=False)
     invitation_results(run["tests"], current=False)
     partner_replies(run["tests"], current=False)
+    guest_profile_replies(run["tests"], current=False)
     outing_lessons(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False, initial=True)
@@ -2476,6 +2533,7 @@ def verification(root, features, plan, run=None, local=None):
         guest_responses(results)
         invitation_results(results)
         partner_replies(results)
+        guest_profile_replies(results)
         outing_lessons(results)
         calendar_decisions(results)
         calendar_decisions(results, initial=True)

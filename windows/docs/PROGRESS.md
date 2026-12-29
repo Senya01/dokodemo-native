@@ -3733,3 +3733,7 @@ The guest profile determines the first dictionary filter. A separate three-way d
 ## The robot's invitation and appraisal
 
 Two conversations following a card exchange use different draws. The three descriptions each lead to a two-way question. The four plans for meeting again include the companion field on the card. The component matches the selected arm to a phrase in the expanded message, checks the guest operands and follows all ten paths through a return.
+
+## Additional partner inputs and outcomes
+
+The run reader checks each actor, rank, variant, answer, script address and result before setting an outcome bit. Twenty masks cover the 129 additional test paths, separate from the existing 301 partner answers. The base rank and the profile replay must agree on the script body. Older records without these fields retain their original scope. These tests use paired local controllers and make no claim about a second computer.
