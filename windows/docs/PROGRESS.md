@@ -3789,3 +3789,7 @@ The keyboard now covers an entered ending in either or both forms in addition to
 ## The second contact in the notebook
 
 Pick either contact in the sorted notebook, then verify the name in the question, both recipient fields and both complete records after a fresh load. Every pair of endings runs with both recipients. That covers 200 local paths for the five companions, including the case where the first highlighted card is the intended recipient.
+
+## Discard a question before starting over
+
+Both forms can discard an empty draft, leave the endings list and discard the form, or return to an edited preview before discarding it. The comparison selector subtracts one from its reply. Its sixth option reopens the prior panel. The fifth takes a distinct protected path. These six normal exits must release only the temporary row. Each run then commits two questions and checks both after restoration.

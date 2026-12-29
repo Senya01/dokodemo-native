@@ -2,7 +2,7 @@
 // owns the picker, both question editors and the final return to the room.
 void RunDirectedQuestions(const std::filesystem::path& media,const recovered::PackageView& font,
                           unsigned actor,unsigned contact,unsigned preset,unsigned pair,
-                          ObservedProgram& program) {
+                          ObservedProgram& program,bool retry=false) {
     using namespace gameplay;
     Check(actor<5,"Unknown directed question actor");
     const auto profile=[](unsigned species,const char* player) {
@@ -17,7 +17,7 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
     constexpr unsigned comparisons[]{0xb6dd,0xc1dc,0xb614,0xc34d,0xc003};
     constexpr unsigned replies[]{0xc9f3,0xd520,0xc8fd,0xd78d,0xd388};
     Check((contact==601 || contact==602) && preset<=4 && pair<=3,"Unexpected question presets");
-    const bool original=contact==601 && !preset && !pair;
+    const bool original=!retry && contact==601 && !preset && !pair;
     std::string ending="\x92\x6d\x82\xc1\x82\xc4\x82\xe9"; // First template preset.
     std::string comparison="\x8d\x44\x82\xab"; // First comparison preset.
 
@@ -170,7 +170,51 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
         Check(talk.TakeFriendsBanner()==true && menu.size()==6 &&
               visit.messages.at(addressed[actor]).find(words.DisplayName(contact))!=std::string::npos,
               "Missing addressed question prompt for the selected friend");
+        // Each draft is released by one of three different script exits.
+        // On the second form, the first committed row must survive all three.
+        const auto discards=[&](unsigned row) {
+            const unsigned size=3+row, endings=7-row;
+            for(unsigned stage=0;stage<3;++stage) {
+                choose(6,5+row);
+                visit.WaitForAsk();
+                check_rows(words,row,true);
+                if(!stage) {
+                    choose(size,1); // Empty draft.
+                } else if(stage==1) {
+                    choose(size,size);
+                    // The comparison picker subtracts one before D815.
+                    // Its sixth button reopens the form. The fifth belongs
+                    // to the protected-handler test, not to this return.
+                    choose(endings,6);
+                    visit.WaitForAsk();
+                    check_rows(words,row,true);
+                    if(row) choose(size,1);
+                    else { choose(size,size); choose(endings,endings); }
+                } else {
+                    choose(size,2); enter('A');
+                    if(row) { choose(size,3); enter('B'); }
+                    choose(size,size);
+                    choose(endings,1);
+                    choose(size+1,2);
+                    choose(3,2); // Back from the preview.
+                    visit.WaitForAsk();
+                    check_rows(words,row,true);
+                    const auto& panel=talk.answer_options();
+                    Check(panel.size()==size+1 && panel.at(2).find('A')!=std::string::npos &&
+                          (!row || panel.at(3).find('B')!=std::string::npos) &&
+                          panel.back().find(row?comparison:ending)!=std::string::npos,
+                          "Preview Back lost part of the addressed draft");
+                    choose(size+1,2);
+                    choose(3,3);
+                }
+                visit.WaitForAsk();
+                Check(talk.answer_options()==menu,"Discard returned to the wrong recipient menu");
+                check_rows(words,row);
+                std::cout<<"Directed discard "<<actor<<" "<<contact<<" "<<row<<" "<<stage<<std::endl;
+            }
+        };
         if(!restored) {
+            if(retry) discards(0);
             choose(6,5);
             visit.WaitForAsk();
             check_rows(words,0,true);
@@ -190,6 +234,7 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
                   "Template was not previewed, acknowledged and returned to the addressed menu");
             check_rows(words,1);
             talk.SetCalendarMinute(minute+1);
+            if(retry) discards(1);
             choose(6,6);
             visit.WaitForAsk();
             check_rows(words,1,true);
@@ -228,7 +273,13 @@ void RunDirectedQuestions(const std::filesystem::path& media,const recovered::Pa
                   EncodeKscSaveGraph(questions.children.at(0)),
                      "Cancelling the restored menu changed an outgoing question");
     }
-    Check(picks==2 && editors==3+unsigned(preset==4)+unsigned(pair==3) && asks==21,"Incomplete directed question input sequence");
+    if(retry) {
+        std::cout<<"Directed discards "<<actor<<" "<<contact<<" "<<picks<<" "<<editors<<" "<<asks<<std::endl;
+        Check(picks==2 && editors==6 && asks==51,"Incomplete cancellations before the new questions");
+        return;
+    }
+    Check(picks==2 && editors==3+unsigned(preset==4)+unsigned(pair==3) && asks==21,
+          "Incomplete directed question input sequence");
     const auto digest=[](const std::string& label) {
         return core::sha256_hex(reinterpret_cast<const std::uint8_t*>(label.data()),label.size());
     };
@@ -244,5 +295,7 @@ void CheckDirectedQuestions(const std::filesystem::path& media,const recovered::
         for(unsigned preset=0;preset<=4;++preset)
             for(unsigned pair=0;pair<=3;++pair)
                 RunDirectedQuestions(media,font,actor,recipient,preset,pair,program);
+    for(unsigned recipient:{601u,602u})
+        RunDirectedQuestions(media,font,actor,recipient,0,0,program,true);
     roster_sweep::WriteCommands(program,actor,roster_sweep::Profile::directed);
 }
