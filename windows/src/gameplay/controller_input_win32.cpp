@@ -17,6 +17,8 @@ std::uint32_t KeyButton(std::uintptr_t key) {
     case VK_SPACE: return 0x0008; // PSP Start
     case VK_TAB: return 0x8000; // PSP Square
     case 'T': return 0x1000; // PSP Triangle
+    case VK_F2: return 0x0001; // PSP Select
+    case 'L': return 0x0100; // PSP left shoulder
     case 'R': return 0x0200; // PSP right shoulder
     default: return 0;
     }

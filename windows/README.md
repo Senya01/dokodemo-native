@@ -4,6 +4,26 @@ This source tree builds the standalone native Windows game, `dokodemo-game.exe`.
 
 The room KSC component tests use the local-table projection generated from your own media. Regenerate older prepared packages to add the new projection.
 
+## Controls
+
+Use the arrow keys to move. In the room, press **Enter** to talk or **Right**
+to open the menu. Use **Esc** to go back when the current screen allows it.
+
+| Windows keyboard | Xbox controller | Game button |
+| --- | --- | --- |
+| Arrows | D-pad | Direction buttons |
+| Enter or keypad Enter | B | Circle |
+| Esc | A | Cross |
+| T | Y | Triangle |
+| Tab | X | Square |
+| L / R | Left / right bumper | L / R |
+| F2 | Back / View | Select |
+| Space | Start / Menu | Start |
+
+A button's effect depends on the active screen. When entering a nickname,
+you can also type supported characters or use Backspace. If you switch away
+from the game, release held keys and press them again after returning.
+
 ## Room camera
 
 After a previous resident has left a letter, press **R** or the right shoulder

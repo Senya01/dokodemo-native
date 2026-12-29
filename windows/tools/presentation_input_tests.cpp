@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <iterator>
+#include <iterator>
 #include <stdexcept>
 
 using namespace dokodemo::gameplay;
@@ -170,6 +171,57 @@ void CheckWindowsPad() {
     std::printf("Windows XInput API sampled once per index, attached devices %u/4. No device input was injected.\n",attached);
 }
 
+void CheckKeyChords() {
+    // Each index is a delivered game bit in BOOT 52DE4..52E70 order.
+    struct Binding { unsigned key, button; };
+    constexpr Binding bindings[]{
+        {VK_UP,0x10},{VK_DOWN,0x40},{VK_LEFT,0x80},{VK_RIGHT,0x20},
+        {VK_RETURN,0x2000},{VK_ESCAPE,0x4000},{'T',0x1000},{VK_TAB,0x8000},
+        {'L',0x0100},{'R',0x0200},{VK_F2,0x0001},{VK_SPACE,0x0008},
+    };
+    for (unsigned key=0; key<256; ++key) {
+        unsigned expected=0;
+        for (const auto& binding : bindings)
+            if (binding.key==key) expected=binding.button;
+        WindowsKeyboard keys;
+        Require(keys.Press(key,0)==(expected!=0) && keys.Read()==expected &&
+            keys.Release(key,0)==(expected!=0) && !keys.Read(), "Windows key mapping");
+    }
+    SampleSource source;
+    std::optional<ControllerSample> retained;
+    ControllerFields fields{};
+    std::array<unsigned, std::size(bindings)> counts{};
+    for (unsigned chord=0; chord<(1u<<std::size(bindings)); ++chord) {
+        WindowsKeyboard keys;
+        unsigned expected=0;
+        for (unsigned bit=0; bit<std::size(bindings); ++bit) {
+            if (!(chord&(1u<<bit))) continue;
+            const auto& binding = bindings[bit];
+            Require(keys.Press(binding.key,0),"Unmapped game button");
+            expected |= binding.button;
+            ++counts[bit];
+        }
+        const auto mask=keys.Read();
+        Require(mask==expected && keys.Read()==mask,"Held keyboard chord");
+        source.next=ControllerRead{1,ControllerSample{mask,128,128}};
+        Require(PollController(true,source,retained,fields)==chord && fields.buttons==chord,
+                "Keyboard chord changed on the way to the game");
+        for (auto it=std::rbegin(bindings); it!=std::rend(bindings); ++it) {
+            if (!(expected&it->button)) continue;
+            keys.Release(it->key,0);
+            expected &= ~it->button;
+            Require(keys.Read()==expected,"Chord lost another key on release");
+        }
+        Require(!keys.Read(),"Release did not clear the last key");
+    }
+    for (unsigned bit=0; bit<std::size(bindings); ++bit) {
+        Require(counts[bit]==2048,"Missing keyboard combinations");
+        std::printf("Keyboard button %u key %u raw %u delivered %u chords %u\n",bit,
+                    bindings[bit].key,bindings[bit].button,1u<<bit,counts[bit]);
+    }
+    std::printf("Keyboard keys 256 bindings %u chords %u\n",unsigned(counts.size()),source.calls);
+}
+
 void CheckKeyPairs() {
     constexpr auto extended = 1 << 24, repeat = 1 << 30;
     struct Key { std::uintptr_t key; std::uint32_t button; };
@@ -264,6 +316,7 @@ int main() {
         Run();
         CheckWindowsPad();
         CheckKeyPairs();
+        CheckKeyChords();
         std::puts("Controller poll passed: 65536 Windows and 65536 source button combinations, retention and reconnect.");
         return 0;
     } catch (const std::exception& error) {
