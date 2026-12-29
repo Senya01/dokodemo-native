@@ -4037,3 +4037,7 @@ For each reader, one cold visit uses the next sender in roster order and the fir
 ## Outings in the day-four letter grid
 
 A plus sign on the first reply marks a visit that continued outside the room. Open the tile for its scene number and the first activity in each place. The other 95 replies retain their original scope. Older reports without the five results omit the markers.
+
+## The five destinations in the README
+
+The day-four letter caption gives the five scene numbers in reader order. These trips extend five of the 100 visits and leave the reply totals unchanged.

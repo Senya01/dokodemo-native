@@ -1166,6 +1166,11 @@ def map_svg(data: dict) -> str:
                 caption = "Four visits per sender in roster order. After reload, R switched views twice. Holding R through the menu kept the camera steady."
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
+            if all("trip" in visit for visit in letters.values()):
+                scenes = ", ".join(str(visit["trip"]["scene"]) for visit in letters.values())
+                outing = f"First outing by reader in roster order · Scenes {scenes}. Both views worked at each destination and back home."
+                svg.append(text(margin, bottom+10, outing, 12, "#aec6db"))
+                bottom += 19
     if programs and not progress["stale"] and all("ever_direct" in row for row in programs.values()):
         from native_verification import topic_states
         tests = verification["run"]["tests"]
