@@ -1032,6 +1032,48 @@ void RoboLateHours(const gameplay::RoomTalkState& original,const gameplay::ColdR
     }
 }
 
+// The same phrase list is used in three night topics, at different
+// sites and around different dictionary lookups.
+void RoboLatePhrases(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                     const recovered::PackageView& font,const std::vector<unsigned>& entries,Counts& totals) {
+    Check(entries.at(70)==0x5ff1a && entries.at(72)==0x5fc3e,"Robo midnight topics moved");
+    auto talk=std::make_unique<gameplay::RoomTalkState>(original);
+    talk->SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+        {2026,1,1,0,45})));
+    const auto speech=talk_sweep::ReadSpeech(*talk);
+    constexpr unsigned lines[]{0x5ffcc,0x6001f,0x60054};
+    const auto returned=totals.direct,asked=totals.accepted;
+    for(unsigned phrase=0;phrase<9;++phrase) {
+        const auto description="\x16"+speech.pool.at(speech.phrases.at(0x24e6).at(phrase))+"\x16";
+        for(unsigned ending=0;ending<3;++ending) {
+            Paths paths{Draws::zero,false,true};
+            TopicProbe visit;
+            visit.draws[0x5ff4e]={9,phrase,0,talk_sweep::Kind::phrase};
+            visit.draws[0x5ffb5]={3,ending};
+            RunPath(*talk,actor,font,1,unsigned(entries.size()),70,entries[70],paths,{},totals,
+                    nullptr,nullptr,&visit);
+            Check(visit.draws.at(0x5ff4e).used==1 && visit.draws.at(0x5ffb5).used==1 &&
+                  visit.options.empty() && visit.messages.count(0x5ff59) &&
+                  visit.messages.count(0x60006)==(ending==1),"Wrong midnight remark");
+            for(unsigned i=0;i<3;++i)
+                Check(visit.messages.count(lines[i])==(i==ending),"Wrong reply about being alone");
+            visit.Expect(0x5ff8a,description);
+        }
+        Paths paths{Draws::zero,false,true};
+        TopicProbe visit;
+        visit.draws[0x5fc72]={9,phrase,0,talk_sweep::Kind::phrase};
+        RunPath(*talk,actor,font,1,unsigned(entries.size()),72,entries[72],paths,{},totals,
+                nullptr,nullptr,&visit);
+        Check(visit.draws.at(0x5fc72).used==1 && visit.options.empty() &&
+              visit.messages.count(0x5fc79) && visit.messages.count(0x5fcae) &&
+              visit.messages.count(0x5fce5) && visit.messages.count(0x5fd2a) &&
+              visit.messages.count(0x5fd57),"Truncated late-night advice");
+        visit.Expect(0x5fc87,description);
+    }
+    Check(totals.direct-returned==36 && totals.accepted==asked,"Wrong number of late-night comments");
+    std::cout<<"Robo midnight phrases 9 endings 3 advice 9 returned "<<totals.direct-returned<<'\n';
+}
+
 void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::PackageView& font,
                           unsigned species,const gameplay::RoomTalkState& original,
                           const gameplay::ColdRoomActor& actor,const std::vector<unsigned>& entries) {
@@ -1078,6 +1120,7 @@ void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::Pack
         RoboNightSky(talk,body,font,entries,totals);
         RoboLateDate(talk,body,font,entries,totals);
         RoboLateHours(talk,body,font,entries,totals);
+        RoboLatePhrases(talk,body,font,entries,totals);
     }
     WriteCalendar(totals,entries,species,roster_sweep::Profile::catalog_resident);
     Check(totals.direct==totals.runs && totals.alternate,"Unresolved resident calendar");

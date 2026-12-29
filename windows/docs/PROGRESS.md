@@ -3231,3 +3231,7 @@ Two answers in each month check the highlighted month in the menu and the season
 ## Robo's reasons for staying awake
 
 In one Monday-to-Sunday week per season, both replies lead to three possible reasons for staying awake. The test checks the actual word for the season, the weekday written in Japanese, or the highlighted hour in each ending. It covers 168 returns and keeps the separate star and date conversations intact.
+
+## The last two night topics
+
+Each of the nine adverbs appears in two more conversations. The first pairs each one with three ways to end the remark about being alone. The second keeps the same adverb in the advice before bed. All 36 callbacks finish without showing an unexpected answer menu.
