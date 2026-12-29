@@ -549,11 +549,14 @@ struct PostProfile::Data {
                 view_changed = true;
                 if (current_view == View::inventory) {
                     if (const auto slot=talk.gift_view_requested()) {
-                        inventory.OpenGift(*slot,buttons);
+                        inventory.OpenGift(*slot,buttons,directions.samples());
                         const auto* item=inventory.selected_item();
                         DepartureEvent("meeting-gift-view",{{"slot",*slot},{"filter",int(inventory.filter())},
                             {"count",int(inventory.count())},{"id",item?item->id:-1}});
-                    } else inventory.Open(input_gate.owns_inventory() ? -1 : gift_slot, buttons, scene!=0);
+                    } else {
+                        inventory.Open(input_gate.owns_inventory() ? -1 : gift_slot, buttons, scene!=0,
+                                       directions.samples());
+                    }
                     ReceiveSystemSounds(inventory.TakeEffects());
                 } else if (current_view == View::notebook) {
                     notebook.Open(talk.vocabulary(), buttons);

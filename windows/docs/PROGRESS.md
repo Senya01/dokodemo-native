@@ -3407,3 +3407,7 @@ NOTE supplies the row, selection and portrait positions. The notebook reads each
 ## Sorting contacts by last meeting
 
 The tabs now use player name, companion kind, nickname and last meeting in BOOT order. The kind sort also preserves the original two sorting passes and their tie rules. Six contacts exercise the four tabs, including a local visitor, two equal dates and two shared kinds. Receiving another card updates the meeting time in the original slot. An invitation after sorting still points to that slot. Navigation with distinct dates and the byte check after deletion and reconnection use separate copies.
+
+## Holding a filter button while opening the bag
+
+The room passes the four current button ages into the bag, including the gift offer and receipt lists. With Right held on the opening frame, the first repeat now moves the filter at sample 11. The tests cover 37 earlier hold lengths in each of four modes, the final filter, and a fresh press that wraps to the first filter.

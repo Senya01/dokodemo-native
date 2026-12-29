@@ -282,25 +282,28 @@ const RoomInventoryItem* RoomInventory::item_at(unsigned i) const {
     return i<count()? &slots_[visible_rows_[i]]:nullptr;
 }
 
-void RoomInventory::Open(int requested_slot,std::uint32_t held_buttons,bool away) {
+void RoomInventory::Open(int requested_slot,std::uint32_t held_buttons,bool away,
+                         const DirectionRepeats::Samples& samples) {
     if (visible()) return;
-    OpenList(Mode::bag,requested_slot,held_buttons,away);
+    OpenList(Mode::bag,requested_slot,held_buttons,away,samples);
 }
 
-void RoomInventory::OpenGift(int requested_slot,std::uint32_t held_buttons) {
+void RoomInventory::OpenGift(int requested_slot,std::uint32_t held_buttons,
+                             const DirectionRepeats::Samples& samples) {
     if (visible() || requested_slot < -1 ||
         (requested_slot==-1 ? ExchangeableGifts().empty() : !slot_item(requested_slot)))
         throw std::logic_error("Invalid GAME67 inventory request");
     // 1A544 passes mode 1 to 362C8. 36514 changes it to mode 2 only
     // when the script supplied the receiver's actual storage index.
-    OpenList(requested_slot<0?Mode::offer:Mode::received,requested_slot,held_buttons,false);
+    OpenList(requested_slot<0?Mode::offer:Mode::received,requested_slot,held_buttons,false,samples);
 }
 
 std::optional<RoomGiftEvent> RoomInventory::TakeGiftEvent() {
     return std::exchange(gift_event_,std::nullopt);
 }
 
-void RoomInventory::OpenList(Mode mode,int requested_slot,std::uint32_t held_buttons,bool away) {
+void RoomInventory::OpenList(Mode mode,int requested_slot,std::uint32_t held_buttons,bool away,
+                             const DirectionRepeats::Samples& samples) {
     if (gift_event_) throw std::logic_error("Missing delivery of inventory event 35");
     mode_=mode;
     filter_=offering()?4:1; // 3652C starts at marked items, with all tabs accessible.
@@ -309,7 +312,8 @@ void RoomInventory::OpenList(Mode mode,int requested_slot,std::uint32_t held_but
     first_action_=away?2:0;
     action_cursor_=action_frame_=0;
     effects_.push_back(12); // 364CC
-    previous_=held_buttons; held_.fill(0);
+    previous_=held_buttons;
+    directions_.Open(held_buttons,samples);
     Rebuild();
     const auto row=std::find(visible_rows_.begin(),visible_rows_.end(),unsigned(requested_slot));
     if (row!=visible_rows_.end()) selection_=unsigned(row-visible_rows_.begin());
@@ -375,14 +379,9 @@ void RoomInventory::Step(std::uint32_t buttons,bool fade_complete) {
     if (mode_!=Mode::bag) gift_scroll_+=(gift_target_-gift_scroll_)*.125f;
     const auto edges=buttons & ~previous_;
     previous_=buttons;
-    constexpr unsigned dirs[]={0x40,0x10,0x20,0x80};
-    std::array<bool,4> move{};
-    for (unsigned i=0;i<4;++i) {
-        if (!(buttons&dirs[i])) { held_[i]=0; continue; }
-        auto& t=held_[i];
-        move[i]=bool(edges&dirs[i]) || (t>=10 && !(t%2));
-        t=t<12?t+1:11;
-    }
+    // BOOT 3663C, 366FC, 367B8 and 367FC all use 94F90(held,10,2).
+    constexpr auto dirs=DirectionRepeats::masks;
+    const auto move=directions_.Tick(buttons);
     const bool ok=(edges&0x2000)!=0, back=(edges&0x4000)!=0;
     if (phase_==Phase::opening || phase_==Phase::closing) {
         if (fade_complete) phase_=phase_==Phase::opening?Phase::list:Phase::closed;

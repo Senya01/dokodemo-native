@@ -1,4 +1,5 @@
 #pragma once
+#include "controller_input.h"
 #include "profile_fields.h"
 #include "ksc_save_graph.h"
 #include <array>
@@ -38,9 +39,11 @@ public:
     void RestoreSaveTable(const KscSaveValue& table);
     std::uint32_t PlacementWord(int slot,unsigned field) const;
     void SetPlacementWord(int slot,unsigned field,std::uint32_t word);
-    void Open(int requested_slot,std::uint32_t held_buttons,bool away=false);
+    void Open(int requested_slot,std::uint32_t held_buttons,bool away=false,
+              const DirectionRepeats::Samples& samples={});
     // GAME67 uses the same MOCHIMONO screen with its own SELECT and event.
-    void OpenGift(int requested_slot,std::uint32_t held_buttons);
+    void OpenGift(int requested_slot,std::uint32_t held_buttons,
+                  const DirectionRepeats::Samples& samples={});
     bool offering() const { return mode_==Mode::offer; }
     bool viewing_gift() const { return mode_==Mode::received; }
     std::optional<RoomGiftEvent> TakeGiftEvent();
@@ -80,7 +83,8 @@ private:
     enum class Mode { bag,offer,received };
     Mode mode_=Mode::bag;
     std::optional<RoomGiftEvent> gift_event_;
-    void OpenList(Mode mode,int requested_slot,std::uint32_t held_buttons,bool away);
+    void OpenList(Mode mode,int requested_slot,std::uint32_t held_buttons,bool away,
+                  const DirectionRepeats::Samples& samples);
     struct Gift { unsigned id=0, property=0; std::string name,description; };
     std::array<std::array<Gift,5>,5> gifts_{};
     bool loaded_=false;
@@ -91,7 +95,7 @@ private:
     float gift_scroll_=0, gift_target_=0;
     int event_slot_=-1;
     std::uint32_t previous_=0;
-    std::array<unsigned,4> held_{};
+    DirectionRepeats directions_;
     ProfileConfirmation confirmation_;
     std::vector<unsigned> effects_;
     void OpenActions(unsigned cursor);

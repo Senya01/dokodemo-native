@@ -61,6 +61,38 @@ void round_trip(const RoomInventory& bag, const std::filesystem::path& assets, i
 }
 void CheckGiftScreens(const RoomInventory& source, const RoomInventoryRenderer& renderer,
                       const recovered::PackageView& font) {
+    // Start holding Right on the very frame the room changes to the bag.
+    // The tenth subsequent sample is the first repeat, in all four modes.
+    for(unsigned mode=0;mode<4;++mode) {
+        auto check_bag=source;
+        if(mode<2) check_bag.Open(0,right,mode==1);
+        else check_bag.OpenGift(mode==2 ? 0:-1,right);
+        for(unsigned n=1;n<10;++n) check_bag.Step(right,n==9);
+        const unsigned initial=mode==3 ? 4:1;
+        check(check_bag.list_ready() && check_bag.filter()==initial,
+              "Tab moved while the bag was opening");
+        check_bag.Step(right);
+        std::cout<<"Input bag mode "<<mode<<" first "<<check_bag.filter()<<'\n';
+        check(check_bag.filter()==initial+1,"The bag lost the opening press");
+        for(unsigned n=1;n<40;++n) check_bag.Step(right);
+        check(check_bag.filter()==5,"An inventory repeat wrapped the last filter");
+        check_bag.Step(0);
+        check_bag.Step(right);
+        check(check_bag.filter()==1,"A released filter button could not wrap");
+        for(unsigned count=1;count<=37;++count) {
+            DirectionRepeats room;
+            for(unsigned n=0;n<count;++n) room.Tick(right);
+            check_bag=source;
+            if(mode<2) check_bag.Open(0,right,mode==1,room.samples());
+            else check_bag.OpenGift(mode==2 ? 0:-1,right,room.samples());
+            for(unsigned n=0;n<10;++n) check_bag.Step(right,n==9);
+            check(check_bag.filter()==initial,"Premature filter change");
+            check_bag.Step(right);
+            check(check_bag.filter()==initial+unsigned(count%2==0),"First repeat lost the room phase");
+            check_bag.Step(right);
+            check(check_bag.filter()==initial+1,"Missing filter repeat after entry");
+        }
+    }
     auto bag=source;
     const auto draw=[&] {
         std::vector<std::uint8_t> pixels(512*272*4);
