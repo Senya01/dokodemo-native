@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "attention": "TWD", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "souvenir": "SRD", "attention": "TWD", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -861,7 +861,24 @@ def map_svg(data: dict) -> str:
                        "The last eight tiles track new answers.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
-        from native_verification import gift_exchanges, opening_presents
+        from native_verification import gift_capacity, gift_exchanges, opening_presents
+        actors = gift_capacity(card_tests, current=False)
+        grid = {}
+        for actor in actors:
+            gifts = card_tests[f"game-{actor.lower()}-outing-gifts"]["observations"]
+            if gifts.get("trip_lesson_declined") == 1:
+                grid[actor] = "S" + "".join(
+                    "R" if gifts[f"trip_lesson_{first}_{answer}_visits"] == 2 else "D"
+                    for first in (1, 2) for answer in (1, 2))
+        if len(grid) == 5:
+            colors = {"S": ("#efbe60", "Declined"), "R": ("#7abfff", "Another lesson"),
+                      "D": ("#39b873", "Ready for delivery")}
+            trials = sum(map(len, grid.values()))
+            top = section(bottom+18, f"Souvenir lessons    {trials} outcomes", colors.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, colors, 32, "souvenir")
+            caption = "First decline the lesson. Then try gifts A and B after teaching one word, followed by both choices after teaching two."
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
         seats = gift_exchanges(card_tests, current=False)
         if len(seats) == 5:
             colors = {"A": ("#39b873", "First seat"), "B": ("#7abfff", "Second seat")}

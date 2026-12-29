@@ -3613,3 +3613,7 @@ The run reader matches the order of the editors, question counts, scene, service
 ## The souvenir lesson panel
 
 Each companion has five cells. Skip the first lesson or start with one or two words and choose A or B. Select an item to see its dictionary row, whether the second lesson resumed and the relevant companion test. The panel requires a current run with every item, word and lesson count.
+
+## The five first gift paths in the README
+
+Each companion’s row starts with a declined editor. The next two tiles cover choices A and B after teaching one word. Blue tiles required a second visit to finish the lesson. The last two trials completed both editors immediately. Each delivery uses a real dictionary lookup.
