@@ -3481,3 +3481,7 @@ The Windows controller input panel shows the key for each of the twelve buttons.
 ## Windows controls with keyboard equivalents
 
 The README lists each key beside its controller button and the three numeric representations. Each green square represents one delivered combination shared by keyboard and controller. The map keeps the same 4,096 squares and the same two independent stick ranges. The hardware requirements remain open.
+
+## The nine replies after a visitor has used a note
+
+For each of the five companions, play a guest's visit after each of the four possible answer pairs has consumed the private note. Start nine separate returns from that same state. At the last draw below 25, all 180 visits use the selected phrase, insert the dictionary spelling at the expected text control and finish with four lines and three contacts. The checks use each companion's own procedure and the spelling of the row selected during the visit. They do not measure random selection frequencies.

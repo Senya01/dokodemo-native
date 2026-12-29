@@ -35,6 +35,7 @@ struct Speech {
 std::shared_ptr<const dokodemo::gameplay::RoomScriptVisits> Track(dokodemo::gameplay::RoomTalkState&,bool program=false);
 Pause Observe(const dokodemo::gameplay::RoomTalkState&);
 std::string Literal(const dokodemo::gameplay::RoomTalkState&,unsigned root,unsigned pc);
+std::string Remark(const dokodemo::gameplay::RoomTalkState&,unsigned entry,const std::string& word);
 Speech ReadSpeech(const dokodemo::gameplay::RoomTalkState&);
 unsigned RetryRow(const dokodemo::gameplay::RoomTalkState&);
 unsigned Procedure(const dokodemo::gameplay::RoomTalkState&,unsigned selection);

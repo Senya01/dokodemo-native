@@ -308,13 +308,78 @@ struct GuestBirthday {
     }
 };
 
+// With no note on the next visit, the guest can choose one of nine
+// expressions. The actor owns the table and supplies the actual wording.
+struct VisitorRemark {
+    unsigned index;
+    unsigned procedure{},pool{},row{};
+    bool preferenceDraw{};
+
+    static unsigned Selector(unsigned actor) {
+        constexpr unsigned sites[]{0xe95e,0xf4b0,0xe8a6,0xf723,0xf314};
+        return sites[actor];
+    }
+    unsigned Choose(const gameplay::RoomTalkState& talk,unsigned actor,unsigned bound,unsigned normal) {
+        using Kind=talk_sweep::Kind;
+        const auto pause=talk_sweep::Observe(talk);
+        const auto selector=Selector(actor);
+        if(pause.kind==Kind::procedure && pause.resume==selector+4) {
+            constexpr unsigned back[]{74,136,211,275,341,407,471,527,596};
+            Check(!procedure && pause.block+5==selector && bound==std::size(back) && index<bound,
+                  "Wrong guest reply list");
+            procedure=talk_sweep::Procedure(talk,index);
+            Check(procedure==selector-back[index],"Guest remark table changed order");
+            return index;
+        }
+        if(!procedure || pool) return normal;
+        if(!preferenceDraw) {
+            Check(pause.kind==Kind::draw && pause.resume==0x129b && pause.block==0x128c &&
+                  pause.caller==procedure+0x14 && bound==100,"Unexpected guest word preference");
+            preferenceDraw=true;
+            return 24; // Last draw below the threshold at 129E.
+        }
+        Check(pause.kind==Kind::lookup && pause.resume==0x124e && pause.block==0x123d &&
+              pause.caller==0x12bf && bound,"Missing vocabulary for the guest remark");
+        pool=bound;
+        return 0;
+    }
+    void Inspect(const gameplay::RoomTalkState& talk,unsigned pc) {
+        const auto& operands=talk.message_word_operands();
+        Check(pool && !row && operands.size()==1,"Expected a single word in the guest remark");
+        const auto& op=operands.front();
+        Check(op.row>0 && op.row<600 && op.field==1 && op.control_pc==pc+1 && op.local==1,
+              "Wrong dictionary field in guest remark");
+        row=unsigned(op.row);
+        const auto word=talk.vocabulary().FieldText(row,1);
+        Check(op.length && talk.text().substr(op.offset,op.length)==word &&
+              talk.text().find(talk_sweep::Remark(talk,procedure,std::string(word)))!=std::string::npos,
+              "Wrong phrase or word in guest remark");
+    }
+    void Verify(const gameplay::RoomScriptVisits& trace,std::size_t mark,unsigned actor) const {
+        using Outcome=gameplay::RoomScriptVisits::Outcome;
+        unsigned selectors=0,entries=0,branches=0,phrases=0;
+        for(auto i=mark;i<trace.program.size();++i) {
+            const auto& d=trace.program[i];
+            if(d.site==Selector(actor) && d.opcode==0x25) ++selectors;
+            if(d.site==procedure && d.opcode==0x30 && selectors) ++entries;
+            if(d.site==0x129f && entries && !phrases) {
+                Check(d.outcome==Outcome::fallthrough,"Lost guest threshold branch");
+                ++branches;
+            }
+            if(d.site==procedure+0x21 && d.opcode==0x8e && branches) ++phrases;
+        }
+        Check(selectors==1 && entries==1 && branches==1 && phrases==1 && row,
+              "Guest did not execute the selected remark");
+    }
+};
+
 // A returning visitor can repeat a private remark from an earlier room
 // conversation. The note is selected and consumed before the first line.
 struct GuestNote {
     std::string expected;
     unsigned reply{};
     std::vector<unsigned> seen;
-    bool fallback{};
+    VisitorRemark* fallback{};
 
     static auto Notes(const gameplay::RoomTalkState& talk) {
         const auto tables=talk.ContactHistoryTables();
@@ -343,6 +408,7 @@ struct GuestNote {
         const auto* at=fallback?standard[actor]:private_lines[actor];
         for(unsigned n=0;n<4;++n) if(pc==at[n]) {
             Check(n==seen.size() && Notes(talk).empty(),"Missing or unconsumed private remark");
+            if(n==2 && fallback) fallback->Inspect(talk,pc);
             if(n==2) Check((talk.text().find(expected)!=std::string::npos)==!fallback,
                            "Private remark was lost or repeated");
             seen.push_back(pc);
@@ -472,7 +538,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
     const bool knownPair=relationship && (talk.vocabulary().FieldInt(601,8)&0x20);
     Check(int(quiz!=nullptr)+int(blood!=nullptr)+int(delivery!=nullptr)+int(repeat)+int(invitation!=nullptr)<=1 &&
           (!birthday || blood || repeat) &&
-          (!note || (!invitation && !birthday && !delivery && !blood && (note->fallback==(quiz!=nullptr)))),
+          (!note || (!invitation && !birthday && !delivery && !blood && (bool(note->fallback)==(quiz!=nullptr)))),
           "Conflicting guest questions");
     constexpr unsigned entry[]{0xc7a8,0xd2c3,0xc688,0xd53d,0xd127};
     std::vector<std::pair<unsigned,unsigned>> menus{
@@ -511,6 +577,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
                 if(invitation) choice=2;
             } else if(quiz) choice=quiz->Choose(talk,actor,*bound);
             else if(invitation) choice=invitation->Choose(talk,actor,*bound);
+            if(note && note->fallback) choice=note->fallback->Choose(talk,actor,*bound,choice);
             talk.SupplyRandom(choice);
         }
         if(talk.TakeVisitorContact()) {
@@ -746,7 +813,7 @@ void CheckGuestInvitations(const gameplay::RoomTalkState& prior,const recovered:
 }
 
 void CheckGuestNotes(const gameplay::RoomTalkState& guest,const gameplay::ColdRoomActor& body,
-                     const recovered::PackageView& font,unsigned actor) {
+                     const recovered::PackageView& font,unsigned actor,const gameplay::RoomScriptVisits& trace) {
     constexpr unsigned size[]{1057,512,490,512,547};
     constexpr unsigned rank[]{239,437,156,120,439};
     constexpr unsigned topic[]{0x61f5e,0x1f007,0x3e502,0x46089,0x1f795};
@@ -785,16 +852,26 @@ void CheckGuestNotes(const gameplay::RoomTalkState& guest,const gameplay::ColdRo
         Check(GuestNote::Notes(visit)==notes,"Could not reload the earlier remark");
         visit.RestoreContactHistory(empty,after);
         Check(GuestNote::Notes(visit).empty(),"Consumed remark returned after restore");
-        // The name from the word lesson is now eligible for the third visit.
-        GuestQuiz quiz{false,0,0};
-        const auto& words=visit.vocabulary();
-        quiz.Plan(GuestPools(words),words,0);
-        GuestNote again{notes.front(),reply,{},true};
-        CheckGuestRevisit(visit,font,actor,&quiz,nullptr,nullptr,nullptr,&again);
-        Check(again.seen.size()==4 && GuestNote::Notes(visit).empty(),"Missing third-visit fallback");
-        std::cout<<"Private remark actor "<<actor<<" topic "<<topic[actor]<<" reply "<<reply+1
-                 <<" messages "<<note.seen.size()<<" remaining 0 third "<<again.seen.size()
-                 <<" repeats 0"<<std::endl;
+        // Replay the third visit independently from the consumed notebook.
+        for(unsigned option=0;option<9;++option) {
+            auto third=std::make_unique<gameplay::RoomTalkState>(visit);
+            GuestQuiz quiz{false,0,0};
+            const auto& words=third->vocabulary();
+            quiz.Plan(GuestPools(words),words,0);
+            VisitorRemark remark{option};
+            GuestNote again{notes.front(),reply,{},&remark};
+            const auto start=trace.program.size();
+            CheckGuestRevisit(*third,font,actor,&quiz,nullptr,nullptr,nullptr,&again);
+            Check(again.seen.size()==4 && GuestNote::Notes(*third).empty(),"Missing third-visit fallback");
+            remark.Verify(trace,start,actor);
+            std::cout<<"Guest phrase actor "<<actor<<" option "<<option<<" reply "<<reply+1
+                     <<" entry "<<remark.procedure<<" pool "<<remark.pool<<" word "<<remark.row
+                     <<" lines "<<again.seen.size()<<" contact "<<words.FieldInt(601,20)<<std::endl;
+            if(option==0)
+                std::cout<<"Private remark actor "<<actor<<" topic "<<topic[actor]<<" reply "<<reply+1
+                         <<" messages "<<note.seen.size()<<" remaining 0 third "<<again.seen.size()
+                         <<" repeats 0"<<std::endl;
+        }
     }
 }
 
@@ -1550,7 +1627,7 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
                 auto guest=CheckGuestPlay(original,font,{gender,greeting,topic,answer,trait,retry},totals);
                 if(topic==3 && !gender && !greeting) CheckRememberedReply(guest,font,actor,answer,trace);
                 if(!topic && !gender && !greeting && !answer && !retry) {
-                    CheckGuestNotes(guest,body,font,actor);
+                    CheckGuestNotes(guest,body,font,actor,trace);
                     CheckGuestRevisit(guest,font,actor);
                     CheckGuestInvitations(guest,font,actor,trace);
                     std::cout<<"Guest return actor "<<actor<<" row 601 visits 2 answers 9 flags 24 contacts 1"<<std::endl;

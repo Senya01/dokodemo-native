@@ -98,6 +98,27 @@ struct RoomTalkOpcodeTests {
            std::find(first,end,0x17)!=end) throw std::runtime_error("Expected plain script text");
         return std::string(first,end);
     }
+    // The returned remark is a string expression with exactly one local
+    // word, enclosed in emphasis controls. Reconstruct the text directly
+    // from the actor's table entry, independently of ReadText.
+    static std::string Remark(const RoomTalkState& talk,unsigned entry,const std::string& word) {
+        const auto& code=talk.code_.at(entry);
+        if(code.at(0x21)!=0x8e || word.empty()) throw std::runtime_error("Missing guest phrase");
+        std::string out;
+        bool replaced=false;
+        for(std::size_t i=0x22;;) {
+            const auto c=code.at(i++);
+            if(!c) break;
+            if(c==0x14) {
+                if(replaced || code.at(i) || code.at(i+1)) throw std::runtime_error("Wrong guest local");
+                replaced=true;
+                i+=2;
+                out+=word;
+            } else out+=static_cast<char>(c);
+        }
+        if(!replaced) throw std::runtime_error("Missing guest word");
+        return out;
+    }
     static talk_sweep::Speech ReadSpeech(const RoomTalkState& talk) {
         return {talk.suffix_,talk.suffix_nil_,talk.pool_,talk.phrase_lists_};
     }
@@ -1507,6 +1528,9 @@ unsigned talk_sweep::RetryRow(const gameplay::RoomTalkState& talk) {
 }
 std::string talk_sweep::Literal(const gameplay::RoomTalkState& talk,unsigned root,unsigned pc) {
     return gameplay::RoomTalkOpcodeTests::Literal(talk,root,pc);
+}
+std::string talk_sweep::Remark(const gameplay::RoomTalkState& talk,unsigned entry,const std::string& word) {
+    return gameplay::RoomTalkOpcodeTests::Remark(talk,entry,word);
 }
 talk_sweep::Speech talk_sweep::ReadSpeech(const gameplay::RoomTalkState& talk) {
     return gameplay::RoomTalkOpcodeTests::ReadSpeech(talk);
