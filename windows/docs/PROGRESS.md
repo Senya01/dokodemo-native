@@ -3621,3 +3621,7 @@ Each companion’s row starts with a declined editor. The next two tiles cover c
 ## The gift sender record
 
 The in-memory Windows channel tests send the public player name and an optional existing card ID in a separate record. All twelve receipts check the other seat. The reader distinguishes no ID, zero and the largest valid ID. It rejects a repeated sender, the local ID and malformed names before approval. The record carries no phone number, birthday or notebook. The room connection still uses the item alone in this revision.
+
+## The gift receipt dialogue
+
+The package builder follows the receipt in each companion script to find the announcement, both replies, the closing motions, and the sender and visit lookups. It checks all eight procedure entries per script. Regenerate the local media with the updated tools. Among 634 generated files, only the five companion dialogue files changed. The README and source export contain no generated game data.

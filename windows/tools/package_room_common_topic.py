@@ -1611,6 +1611,36 @@ def introduction_wait(data, h, root):
             f"{species} unexpected exchanged card lookup")
     builtin(locate+0x1a, 0x60, 3)
 
+    # After the receipt, the same swap frame owns the question. The
+    # inventory row, participant ID and displayed name are separate locals.
+    receipt = swap+0x2ae
+    sender = call(receipt-0x19, 2)
+    visits = call(receipt-4)
+    leave = call(receipt+0xe)
+    reply = call(receipt+0x1b, 3)
+    announcement, yes, no = call(reply+0x16, 2), call(reply+0x2e), call(reply+0x36)
+    require(reply == meeting-0x13a9 and leave == meeting-0x108d
+            and call(leave+5, 1) == call(leave+0x10, 1) == position_speaker
+            and variable(leave+2, 0x81) == 186 and variable(leave+0xd, 0x81) == 178
+            and code[leave+0x15:leave+0x19] == bytes((0x80, 60, 0x44, 0x31))
+            and code[receipt+0x12:receipt+0x1b] == bytes.fromhex("900400900300900800")
+            and code[receipt+0x20] == 0x31 and variable(reply+5, 0x95) == variable(vacancy+10, 0x95)
+            and code[reply+8:reply+0x16] == bytes.fromhex("900200f48001f451900100900300")
+            and jumps_to(reply+0x2a, reply+0x36)
+            and call(reply+0x40, 1) == locate and variable(reply+0x51, 0x99) == partner_cell
+            and code[reply+0x58] == 0x31, f"{species} unexpected gift report or partner selection")
+    builtin(leave+0xa, 0x23, 0)
+    builtin(reply+0x23, 0x21, 2)
+    require(locate == call(visits+0x31, 1) == call(sender+8, 1) and visits == locate+0x47 and sender == locate+0xd0
+            and variable(visits+0xa, 0x94) == state+2 and variable(visits+0x12, 0x95) == state+3
+            and variable(visits+0x1c, 0x94) == state+1 and variable(visits+0x27, 0x95) == state+3
+            and variable(receipt-0x3d, 0x95) == result and variable(receipt-0x33, 0x95) == state+3
+            and code[sender+0x36] == 0x8e, f"{species} unexpected lookup of gift sender")
+    for at in (0x64, 0x77):
+        builtin(visits+at, 9, 0)
+        builtin(visits+at+4, 4, 1)
+    first.update({locate, sender, visits, leave, reply, announcement, yes, no})
+
     # Both transfer orders run the same sender. Its third envelope slot
     # holds a separate message. The fourth aliases a saved question until
     # the native transport takes a snapshot, including the in-flight bit.
