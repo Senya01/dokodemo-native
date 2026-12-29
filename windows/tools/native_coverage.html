@@ -582,6 +582,17 @@ dialog #close {display:block}
 @media (max-width:600px) {
   #input-grid {grid-template-columns:repeat(8,1fr);max-width:256px}
 }
+#trip-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:10px;margin:12px 0}
+#trip-grid div {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+#trip-grid strong {grid-column:1/-1;font-size:13px;margin:0 0 3px}
+#trip-grid button {display:block;border:0;border-radius:0;background:var(--blue);color:#07141b;
+  min-height:29px;font-size:13px;font-weight:bold;padding:0;cursor:pointer}
+#trip-grid button[data-return=manual] {background:var(--green)}
+#trip-grid button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--bg)}
+#trip-grid button:is(:hover,:focus-visible,[aria-pressed=true]) {z-index:1;outline:2px solid white;outline-offset:0}
+#trip-grid button[data-return=both] {background-image:linear-gradient(135deg,transparent 83%,#15384b 84%)}
+#trip-info p {color:var(--muted);margin:5px 0}
+@media (forced-colors:active) {#trip-grid button {border:1px solid ButtonText}}
 #excursion-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,203px),1fr));gap:7px;margin:12px 0}
 #excursion-grid .questions-group {grid-column:auto}
 #excursion-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(25px,1fr));grid-auto-rows:25px}
@@ -819,6 +830,7 @@ dialog #close {display:block}
     <a id="cards-link" href="#cards" hidden>Cards</a>
     <a id="partners-link" href="#partners" hidden>Card topics</a>
     <a id="calendar-link" href="#calendar" hidden>Calendar</a>
+    <a id="trips-link" href="#trips" hidden>Outings</a>
     <a id="excursions-link" href="#excursions" hidden>Outing words</a>
     <a id="souvenirs-link" href="#souvenirs" hidden>Souvenir lessons</a>
     <a id="wheels-link" href="#wheels" hidden>Gift exchange</a>
@@ -1353,6 +1365,16 @@ dialog #close {display:block}
     </div>
   </div>
 </section>
+<section id="trips" aria-labelledby="trips-heading" hidden>
+  <div class="header-line"><h2 id="trips-heading">Outings and returns</h2><span id="trip-total" class="muted"></span></div>
+  <p class="description">Choose a scene number under a companion. Green shows a manual return. Blue with a folded corner adds a timed return on a second visit.</p>
+  <div id="trip-grid"></div>
+  <div id="trip-info">
+    <div role="status"><strong id="trip-title"></strong><p id="trip-manual"></p><p id="trip-timer"></p><p id="trip-note"></p></div>
+    <div class="question-actions"><a id="trip-test">Test details</a><a id="trip-code" target="_blank" rel="noreferrer">Test source</a></div>
+  </div>
+</section>
+
 <section id="excursions" aria-labelledby="excursion-heading" hidden>
   <div class="header-line"><h2 id="excursion-heading">Words for a repeat outing</h2><span id="excursion-total" class="muted"></span></div>
   <p class="description" id="excursion-help">Each number is a row on the first word prompt. Some invitations already specify the class. A blue arrow reopens the editor and cancels. Choose a square or use the arrow keys to see the result. For later questions the test picks the first reply.</p>
@@ -4012,6 +4034,76 @@ dialog #close {display:block}
   }
   calendarWords();
 
+  function trips() {
+    const groups=Object.entries(v.room_trips||{});
+    if(!fresh || !groups.length) return;
+    const field=$("#trip-grid"), total=groups.flatMap(([,items])=>items);
+    const cases=total.filter(r=>r.visits.length===2).length;
+    const places=new Set(total.map(r=>r.scene));
+    $("#trips").hidden=$("#trips-link").hidden=false;
+    $("#trip-total").textContent=places.size+" scenes · "+total.length+" manual returns · "+cases+" timed";
+    $("#trip-code").href=source+"tools/room_day_resume_test.inc";
+    let last;
+    function describe(entry) {
+      return "Activity "+entry.away+" at the destination, then "+entry.home+" at home on update "+
+        entry.updates.toLocaleString("en-US")+".";
+    }
+    for(const [actor,items] of groups) {
+      const row=el("div"), buttons=[];
+      row.setAttribute("role","group");
+      row.setAttribute("aria-label",actor+" destinations");
+      row.append(el("strong",actor));
+      for(const entry of items) {
+        const {scene,visits,test}=entry;
+        const [visit,again]=visits;
+        const button=el("button",String(scene));
+        const n=buttons.length;
+        buttons.push(button);
+        button.type="button";
+        button.tabIndex=n===0?0:-1;
+        button.dataset.return=again?"both":"manual";
+        const place=scene===12?"Rooftop (12)":"Scene "+scene;
+        const title=actor+" · "+place;
+        button.title=title+(again?" · Manual and timed returns":" · Manual return");
+        button.setAttribute("aria-label",button.title);
+        button.setAttribute("aria-pressed","false");
+        const choose=()=>{
+          last?.setAttribute("aria-pressed","false");
+          last=button;
+          for(const node of buttons) node.tabIndex=node===button?0:-1;
+          button.setAttribute("aria-pressed","true");
+          $("#trip-title").textContent=title+" · Model "+visit.model;
+          $("#trip-manual").textContent="Manual return. "+describe(visit);
+          $("#trip-timer").textContent=again?"Automatic return after the "+again.minutes+
+            "-minute deadline. "+describe(again):"This route checked a manual return only.";
+          let detail=actor==="Toro"?"The test enabled this destination on a copy of the input save.":
+            test==="game-named-outings"?"The new companion visited their starting destination.":
+            scene===12?"The test enabled the roof and checked the menu after restarting.":
+              "After a word lesson the test enabled this destination on a copy. The menu still offered it after saving and restarting.";
+          if(actor==="Toro" && scene===12) {
+            const obs=run.tests[test].observations;
+            detail+=" The wide camera reached −"+obs.travel_roof_west+" and +"+obs.travel_roof_east+
+              " across "+(obs.travel_roof_left+obs.travel_roof_right).toLocaleString("en-US")+
+              " updates beyond the room bounds.";
+          }
+          $("#trip-note").textContent=detail;
+          $("#trip-test").href="#"+testId(test);
+        };
+        button.onfocus=button.onclick=choose;
+        button.onkeydown=event=>{
+          const to={ArrowLeft:n-1,ArrowRight:n+1,ArrowUp:n-5,ArrowDown:n+5,Home:0,End:buttons.length-1};
+          if(!Object.hasOwn(to,event.key)) return;
+          event.preventDefault();
+          buttons[to[event.key]]?.focus();
+        };
+        row.append(button);
+        if(!last) choose();
+      }
+      field.append(row);
+    }
+  }
+  trips();
+
   function outingLessons() {
     const actors=Object.entries(v.outing_lessons||{});
     if(!fresh || !actors.length) return;
@@ -5669,6 +5761,7 @@ dialog #close {display:block}
     $("#cards").hidden=$("#cards-link").hidden || only.checked || !!query;
     $("#partners").hidden=$("#partners-link").hidden || only.checked || !!query;
     $("#calendar").hidden=$("#calendar-link").hidden || only.checked || !!query;
+    $("#trips").hidden=$("#trips-link").hidden || only.checked || !!query;
     $("#excursions").hidden=$("#excursions-link").hidden || only.checked || !!query;
     $("#souvenirs").hidden=$("#souvenirs-link").hidden || only.checked || !!query;
     $("#wheels").hidden=$("#wheels-link").hidden || only.checked || !!query;
@@ -5682,7 +5775,7 @@ dialog #close {display:block}
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#attention):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#phones):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#souvenirs):not(#wheels):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#attention):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#phones):not(#cards):not(#partners):not(#calendar):not(#trips):not(#excursions):not(#souvenirs):not(#wheels):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

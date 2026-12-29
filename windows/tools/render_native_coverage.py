@@ -301,6 +301,18 @@ def repeat_word_layout(run):
     return sorted(entries, key=lambda group: -len(group[2]))
 
 
+def trip_layout(run):
+    from native_verification import outing_routes, outing_returns
+
+    owner = {pair: name for name, pairs in outing_routes().items() for pair in pairs}
+    visits = outing_returns(run["tests"], current=False)
+    groups = {}
+    for pair, rows in sorted(visits.items()):
+        actor, scene = pair
+        groups.setdefault(ACTORS[actor], []).append(dict(scene=scene, visits=rows, test=owner[pair]))
+    return groups
+
+
 def selector_layout(run):
     """Match the direct category reports to the corresponding script masks."""
     from native_verification import lesson_selectors
@@ -359,6 +371,7 @@ def build(boot=None, record=RUN, local=None):
     status["initial_calendar"] = (calendar_decisions(run["tests"], initial=True)
                                   if status["calendar_decisions"] else {})
     status["outing_lessons"] = outing_lessons(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
+    status["room_trips"] = trip_layout(run) if run and not status["stale"] and status["verified_targets"] else {}
     status["guest_profiles"] = (guest_profile_layout(run["tests"]) if run and not status["stale"]
                                 and status["verified_targets"] else [])
     status["lesson_selectors"] = (selector_layout(run) if run and not status["stale"]

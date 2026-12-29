@@ -4065,3 +4065,7 @@ An outing now keeps its horizontal limits after the first camera sample and when
 ## Outing records across the five rosters
 
 Each actor can visit 15 of the 19 locations. The test log pairs every manual return with the new home activity. It also checks 61 separate timed returns, including continuity from the previous visit, and records the model, visible pixel count and deadline for each trip. The Toro cases use a private copy of a slot with destination eligibility set for the selected route. These visits test travel and the return to play. Unlocks have separate tests.
+
+## The outing grid
+
+Under Outings, each companion has fifteen scene buttons. Choose one to see the manual return, the separate timer where available and the activity on either side. Toro's rooftop entry includes the extreme horizontal positions. Each button links to the test for that visit.
