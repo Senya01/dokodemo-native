@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "stories": "NRAQ", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -873,6 +873,20 @@ def map_svg(data: dict) -> str:
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
         card_tests = verification["run"]["tests"]
+        from native_verification import card_story_results
+        stories = card_story_results(card_tests, current=False)
+        if stories:
+            palette = {"N": ("#39b873", "First visit"), "R": ("#84bdc8", "Return visit"),
+                       "A": ("#efbe60", "Award first"), "Q": ("#ce99ec", "Question first")}
+            grid = {actor: "N" * v["new"].bit_count() + "A" + "R" * v["repeat"].bit_count() + "Q"
+                    for actor, v in stories.items()}
+            paths = sum(map(len, grid.values()))
+            top = section(bottom+18, f"Stories on visiting cards    {paths} local visits", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, grid, palette, 32, "stories")
+            caption = ("Each row follows four pairs of answers. The last tile shows a story saved for later "
+                       "when an award or question came first.")
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
         from native_verification import calendar_decisions, calendar_inputs, calendar_selections, outing_lessons
         excursions = outing_lessons(card_tests, current=False)
         if excursions:

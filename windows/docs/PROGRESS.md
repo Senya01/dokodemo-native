@@ -3865,3 +3865,7 @@ Each friends menu test reports four answers from a new visitor, four from a retu
 ## Follow a visiting card story
 
 Cards now groups ten visits for each companion. Two digits show the actual answer order. A and Q point to stories deferred by an award or a pending question. Select a tile to find its receiving test and source. These are local interview checks. They do not measure transport between PCs.
+
+## The same card visits in the README
+
+The compact map and the interactive panel have the same ordering. Each group starts with four answers on a new card and the award delay. It continues with four repeat answers and a pending question. All ten returns come from that companion’s local test. These details leave the feature and Windows acceptance totals unchanged.
