@@ -3653,3 +3653,7 @@ The room posture helper used to issue ASC144 while GAME23 was still zero. In all
 ## The six GAME23 arms
 
 The packer follows the moving, standing, sitting, two side poses and sleeping entries. It checks where the moving and standing branches diverge and resolves all seven motion calls from each companion’s script. A change to a dispatch key, wait, jump or command can now stop packaging at the relevant posture instead of leaving an unexplained action in the room.
+
+## The first fresh posture sample
+
+For a pose without an explicit case, the room now compares the saved pose immediately and reads GAME23 on the following tick. It used to take an extra update. The test covers eight inputs, four targets and two moods, then repeats the selection with a pending interrupt. It checks all seven command sites and rejects completion before the requested command starts. The two default inputs are controlled samples. They do not establish which actor motions produce those values.

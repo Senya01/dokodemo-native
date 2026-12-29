@@ -49,8 +49,10 @@ bool RoomPosture::Advance(const RoomConversationFrame& f) {
         }
         break;
     default:
-        state_=State::compare;
-        return false;
+        // No interrupt helper or ASC ran. Compare now, then resample
+        // GAME23 after the single wait at 8D76E.
+        state_=State::read;
+        return target_==saved_;
     }
     if (saved_==7) {
         if (target_==7) return true;

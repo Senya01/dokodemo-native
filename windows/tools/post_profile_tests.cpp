@@ -428,10 +428,72 @@ void CheckPostureDuringTravel(const dokodemo::gameplay::ColdRoomActor& settled,
     }
 }
 
+// Columns are no requested pose, upright, sitting and asleep. A value
+// of zero is a return. A negative value waits for another GAME23 sample.
+void CheckPostureSelection() {
+    using namespace dokodemo::gameplay;
+    constexpr int expected[][4]{
+        {0,0,-1,-1}, {0,0,144,144}, {-1,-1,-1,-1}, {0,147,0,145},
+        {0,151,0,151}, {0,152,0,152}, {-1,-1,-1,-1}, {146,146,146,0}
+    };
+    constexpr unsigned target[]{0,1,3,7};
+    for (unsigned current=0;current<std::size(expected);++current) {
+        for (unsigned column=0;column<std::size(target);++column) {
+            for (int mood:{0,5}) {
+                const auto goal=column ? std::optional<unsigned>(target[column]) : std::nullopt;
+                const auto wanted=expected[current][column];
+                const int command=wanted==146 && mood==5 ? 150 : wanted;
+                RoomConversationFrame frame{false,true,current,0,2,mood,{},true};
+                RoomPosture state;
+                state.Begin(goal);
+                Require(!state.Advance(frame) && !state.command() && !state.interrupt(),
+                        "Posture skipped the initial GAME45 wait");
+                frame.locked=false;
+                const bool done=state.Advance(frame);
+                const auto found=state.command();
+                Require(!state.interrupt() && done==(command==0) &&
+                        found==(command>0 ? std::optional<unsigned>(command) : std::nullopt),
+                        "Wrong motion or early release for a posture");
+                if(command>0) {
+                    const unsigned sites[]{0x12b,0x178,0x229,0x16c,0,0,0x21d,0x1af,0x1e6};
+                    Require(state.site_offset()==sites[command-144],"Wrong posture command source");
+                    Require(!state.Advance(frame) && !state.command(),"A ready flag substituted for a motion start");
+                    frame.ready=false;
+                    frame.started=unsigned(command);
+                    Require(!state.Advance(frame) && !state.command(),"Pose advanced without a ready flag");
+                }
+                // GAME27 is inside each of the six explicit cases, never
+                // the default. Interrupting the actor wins over the pose.
+                state.Begin(goal);
+                frame.started.reset();
+                frame.interrupt=1;
+                frame.ready=true;
+                const bool handled=current!=2 && current!=6;
+                Require(!state.Advance(frame) && !state.command() && state.interrupt()==handled,
+                        "Posture used the wrong interrupt handler");
+                if(!handled) {
+                    // Default jumps directly to the saved-pose comparison.
+                    // After its single-tick wait it reads GAME23, not GAME45.
+                    frame.locked=true;
+                    frame.posture=1;
+                    frame.interrupt=0;
+                    const bool standing=state.Advance(frame);
+                    Require(standing==(column<2) && !state.interrupt() &&
+                            state.command()==(column<2 ? std::nullopt : std::optional<unsigned>(144)),
+                            "Default posture missed the next GAME23 reading");
+                }
+                std::cout<<"Posture choice current="<<current<<" target="<<target[column]<<" mood="<<mood
+                         <<" result="<<(found?int(*found):done?0:-1)<<" interrupt="<<state.interrupt()<<'\n';
+            }
+        }
+    }
+}
+
 void NaturalTimedControls(const std::filesystem::path& game) {
     using namespace dokodemo::gameplay;
     using State=RoomActivityPhase::State;
     constexpr unsigned entry=1440u*30+9*60, now=entry+241;
+    CheckPostureSelection();
     RoomMesh background;
     std::string load_error;
     if (!background.Load(game/"assets/game/post-profile/bg_room.bin",load_error,true))
