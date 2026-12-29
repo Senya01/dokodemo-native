@@ -3565,3 +3565,7 @@ The README separates the regular questions from the three first-day prompts. Eac
 ## The guest phone question on the command map
 
 A first-time guest can enter, withhold, revise, cancel or withdraw the number. The ten tests now record only those 25 conversations and still verify the restored card in separate processes. Every displayed draft needs its own script call, line and return. The map counts the union of commands for each test.
+
+## The five guest phone replies
+
+The grid distinguishes entering a number, refusing, revising a draft, canceling in the editor and withdrawing at confirmation. Each tile shows the number of read-backs and the saved outcome. The detail panel gives command counts for the whole test that contains the case.

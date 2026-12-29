@@ -229,8 +229,8 @@ dialog #close {display:block}
 @media (max-width:980px) {#rotation-grid {grid-template-columns:3fr 7fr}}
 @media (max-width:515px) {#rotation-grid {grid-template-columns:1fr}}
 @media (forced-colors:active) {#rotation-grid button {border:1px solid ButtonText}}
-:is(#visits,#cards,#presents,#letters,#invites,#recall) {container:visits / inline-size}
-:is(#visit-body,#card-body,#present-body,#letter-body,#invite-body,#recall-body) {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
+:is(#visits,#phones,#cards,#presents,#letters,#invites,#recall) {container:visits / inline-size}
+:is(#visit-body,#card-body,#phone-body,#present-body,#letter-body,#invite-body,#recall-body) {display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);gap:14px;align-items:start}
 .visit-table {table-layout:fixed;border-spacing:3px;border-collapse:separate;width:100%;margin:0}
 .visit-table td,.visit-table th {padding:0;text-align:center;border:0}
 .visit-table th {font-size:13px;font-weight:600;white-space:nowrap;color:var(--muted)}
@@ -254,9 +254,13 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#phrase-info,#name-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#phrase-info,#name-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#phrase-info,#name-info,#card-info,#phone-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#pad-info,#holds-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
+#phone-info {grid-column:auto}
+@container visits (max-width:544px) {
+  #phone-grid thead tr+tr th:not(:first-child) {height:63px}
+}
 #names {container-type:inline-size}
 #name-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 24px;margin:12px 0}
 #name-grid .name-series {display:grid;gap:3px 6px;grid-template-columns:1fr 72px 72px;grid-auto-rows:minmax(22px,auto);align-items:center}
@@ -304,7 +308,7 @@ dialog #close {display:block}
   #phrase-grid :is(strong,small) {font-size:11px}
 }
 @media (forced-colors:active) {#phrase-grid button {border:1px solid ButtonText}}
-:is(#visits,#cards,#presents,#letters,#invites,#recall) .description {margin:9px 0}
+:is(#visits,#phones,#cards,#presents,#letters,#invites,#recall) .description {margin:9px 0}
 :is(#present-body,#letter-body,#invite-body) {grid-template-columns:repeat(2,minmax(0,1fr))}
 :is(#present-body,#letter-body,#invite-body) caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
 :is(#present-body,#letter-body,#invite-body,#recall-body) .visit-table th[scope=row] {text-align:left;color:var(--muted);font-weight:500}
@@ -327,7 +331,7 @@ dialog #close {display:block}
   :is(#letter-body,#recall-body) .visit-table thead th:nth-child(n+3) {writing-mode:vertical-rl;transform:rotate(180deg);height:57px}
 }
 @container visits (max-width:868px) {
-  :is(#visit-body,#card-body,#present-body,#letter-body,#invite-body,#recall-body) {grid-template-columns:minmax(0,1fr);gap:14px}
+  :is(#visit-body,#card-body,#phone-body,#present-body,#letter-body,#invite-body,#recall-body) {grid-template-columns:minmax(0,1fr);gap:14px}
 }
 @container visits (max-width:544px) {
   .visit-table {border-spacing:2px}
@@ -618,6 +622,7 @@ dialog #close {display:block}
     <a id="visits-link" href="#visits" hidden>Guests</a>
     <a id="phrases-link" href="#phrases" hidden>Guest phrases</a>
     <a id="names-link" href="#names" hidden>Name prompts</a>
+    <a id="phones-link" href="#phones" hidden>Phone replies</a>
     <a id="invites-link" href="#invites" hidden>Invitations</a>
     <a id="recall-link" href="#recall" hidden>Reminders</a>
     <a id="cards-link" href="#cards" hidden>Cards</a>
@@ -855,6 +860,23 @@ dialog #close {display:block}
   </div>
 </section>
 
+<section id="phones" aria-labelledby="phone-heading" hidden>
+  <div class="header-line"><h2 id="phone-heading">Guest phone numbers</h2><span id="phone-total" class="muted"></span></div>
+  <p class="description" id="phone-help">Each cell follows one guest through a save and reload. The number inside the cell counts how many times the companion read the draft back. The tests use fictional numbers.</p>
+  <div id="phone-body">
+    <table class="visit-table" id="phone-grid" aria-labelledby="phone-heading" aria-describedby="phone-help">
+      <thead>
+        <tr><th></th><th colspan="2" scope="colgroup">First reply</th><th colspan="3" scope="colgroup">Change or cancel</th></tr>
+        <tr><th scope="col">Actor</th><th scope="col">Share</th><th scope="col">Refuse</th><th scope="col">Revise</th><th scope="col">Cancel</th><th scope="col">Withdraw</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div id="phone-info">
+      <div role="status"><strong id="phone-title"></strong><p id="phone-result"></p><p id="phone-note"></p></div>
+      <div class="question-actions"><a id="phone-test">Test details</a><a id="phone-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
+  </div>
+</section>
 <section id="names" aria-labelledby="name-heading" hidden>
   <div class="header-line"><h2 id="name-heading">Familiar names in lessons</h2><span id="name-total" class="muted"></span></div>
   <p class="description" id="name-help">What happens when you type a name the companion already knows? Each question has two tests. A dot marks the one answer that continues the story without reopening the editor.</p>
@@ -2329,6 +2351,73 @@ dialog #close {display:block}
     }
   }
   knownNames();
+
+  function phoneVisits() {
+    if(!fresh || !run) return;
+    const people=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const tests=people.map(name=>"game-"+name.toLowerCase()+"-visitor-phone");
+    const groups=tests.map(key=>[run.tests[key],run.tests[key+"-revise"]]);
+    let visits=0,loads=0;
+    for(const pair of groups) for(const [index,test] of pair.entries()) {
+      const o=test?.observations;
+      if(test?.state!=="passed" || o?.route_profile!==64+index || o.phone_visits!==2+index ||
+         o.phone_reloads!==o.phone_visits || !Number.isSafeInteger(o.route_commands) || o.route_commands<1 ||
+         (index?o.phone_corrections!==1 || o.phone_empty!==2:o.phone_shared!==1 || o.phone_withheld!==1)) return;
+      visits+=o.phone_visits;
+      loads+=o.phone_reloads;
+    }
+    $("#phones").hidden=$("#phones-link").hidden=false;
+    $("#phone-total").textContent=visits+" visits · "+loads+" reloads";
+    $("#phone-code").href=source+"tools/room_visitor_phone_test.inc";
+    const choices=[
+      ["Share",1,"The guest accepted the first number. The restored card kept it."],
+      ["Refuse",0,"The guest declined before opening the keypad. The card saved the refusal."],
+      ["Revise",2,"The guest changed the first entry. The restored card held the corrected number."],
+      ["Cancel",0,"The guest canceled on the keypad. The saved number was empty."],
+      ["Withdraw",1,"The guest canceled at confirmation. The saved number was empty."]
+    ];
+    const buttons=[];
+    let active;
+    people.forEach((name,i)=>{
+      const row=el("tr"),header=el("th",name);
+      header.scope="row";
+      row.append(header);
+      choices.forEach(([choice,reviews,result],j)=>{
+        const id=buttons.length,cell=el("td"),button=el("button",String(reviews));
+        const obs=groups[i][j<2?0:1].observations;
+        const key=tests[i]+(j<2?"":"-revise");
+        button.dataset.kind=j===0 || j===2?"saved":"kept";
+        button.type="button";
+        button.tabIndex=id?-1:0;
+        button.title=name+" · "+choice+" · "+reviews+" read-back"+(reviews===1?"":"s");
+        button.setAttribute("aria-label",button.title);
+        button.setAttribute("aria-pressed","false");
+        const choose=()=>{
+          if(active) {
+            active.setAttribute("aria-pressed","false");
+            active.tabIndex=-1;
+          }
+          active=button;
+          active.tabIndex=0;
+          active.setAttribute("aria-pressed","true");
+          $("#phone-title").textContent=button.title;
+          $("#phone-result").textContent=result;
+          $("#phone-note").textContent="Across the "+obs.phone_visits+" replies in this test, "+
+            name+" ran "+obs.route_commands.toLocaleString("en-US")+" distinct script commands.";
+          $("#phone-test").href="#"+testId(key);
+        };
+        button.addEventListener("focus",choose);
+        button.addEventListener("click",choose);
+        button.addEventListener("keydown",event=>visitCursor(event,buttons,id,choices.length));
+        buttons.push(button);
+        cell.append(button);
+        row.append(cell);
+        if(!id) choose();
+      });
+      $("#phone-grid tbody").append(row);
+    });
+  }
+  phoneVisits();
 
   function visitCursor(event,buttons,id,width) {
     const j=id%width;
@@ -3965,6 +4054,7 @@ dialog #close {display:block}
     $("#visits").hidden=$("#visits-link").hidden || only.checked || !!query;
     $("#phrases").hidden=$("#phrases-link").hidden || only.checked || !!query;
     $("#names").hidden=$("#names-link").hidden || only.checked || !!query;
+    $("#phones").hidden=$("#phones-link").hidden || only.checked || !!query;
     $("#cards").hidden=$("#cards-link").hidden || only.checked || !!query;
     $("#partners").hidden=$("#partners-link").hidden || only.checked || !!query;
     $("#calendar").hidden=$("#calendar-link").hidden || only.checked || !!query;
@@ -3979,7 +4069,7 @@ dialog #close {display:block}
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#phones):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
