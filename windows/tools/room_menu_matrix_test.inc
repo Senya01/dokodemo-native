@@ -94,6 +94,79 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
             ++dispatches[expected];
         };
 
+        // 94F90 counts held samples even while a menu clip has control.
+        // At ages 10, 12, ... the selection may repeat, but may not wrap.
+        auto hold=[&](unsigned button,int frames) {
+            for(int i=0;i<frames;++i)
+                check(!menu.Step(button) && menu.active() && menu.effects().empty(),
+                      "premature motion on held direction");
+        };
+        auto repeat=[&](unsigned button) {
+            check(!menu.Step(button) && menu.effects()==std::vector<unsigned>{6},
+                  "missing directional repeat");
+        };
+        menu.Open(0,away,archived,mounted,restricted);
+        hold(down,10);
+        position(0);
+        repeat(down);
+        position(rows[1].index);
+        hold(down,1);
+        repeat(down);
+        position(rows[2].index);
+        wait(1);
+        close(cross,-1);
+
+        // A press on the opening sample itself has age 11 on the first input frame.
+        menu.Open(right|down,away,archived,mounted,restricted);
+        hold(down,11);
+        position(0);
+        repeat(down);
+        position(rows[1].index);
+        wait(1);
+        close(cross,-1);
+
+        menu.Open(0,away,archived,mounted,restricted);
+        hold(up,13);
+        position(0);
+        wait(1);
+        tap(up,6);
+        position(rows.back().index);
+        close(cross,-1);
+
+        // Every submenu takes 21 frames. Accept an age-20 repeat as it becomes
+        // ready. Releasing during the clip must discard all earlier samples.
+        open();
+        for (const auto& row:rows) {
+            position(row.index);
+            if (row.choices.size()>1) {
+                tap(circle,4,0);
+                hold(down,20);
+                repeat(down);
+                position(row.index,row.choices[1].column,true);
+                hold(down,1);
+                if (row.choices.size()==2) {
+                    hold(down,7);
+                    position(row.index,row.choices.back().column,true);
+                } else {
+                    repeat(down);
+                    position(row.index,row.choices[2].column,true);
+                }
+                wait(1);
+                tap(left,5);
+                tap(right,4,0);
+                hold(down,16);
+                wait(1);
+                hold(down,10);
+                position(row.index,0,true);
+                repeat(down);
+                position(row.index,row.choices[1].column,true);
+                wait(1);
+                tap(cross,5);
+            }
+            tap(down,6);
+        }
+        close(cross,-1);
+
         // Check both wrap directions and both ways to leave a popup before committing anything.
         open();
         for (auto it=rows.rbegin();it!=rows.rend();++it) {

@@ -18,7 +18,8 @@ void RoomMenu::Open(std::uint32_t buttons,bool away,bool other_profiles,bool med
     if(active()) return;
     away_=away; others_=other_profiles; mounted_=media_mounted; row_=column_=sub_=0; result_=-1;
     restricted_=restricted;
-    frame_=boundary_=0; clip_=restricted_?19:0; idle_=1800; holds_={}; previous_=buttons;
+    frame_=boundary_=0; clip_=restricted_?19:0; idle_=1800; previous_=buttons;
+    holds_={buttons&0x40 ? 1u:0u, buttons&0x10 ? 1u:0u};
     highlights_.fill(1); highlights_[0]=9;
     phase_=Phase::opening; effects_={13};
 }
@@ -30,6 +31,17 @@ std::optional<int> RoomMenu::Step(std::uint32_t buttons) {
     const unsigned edge=buttons & ~previous_;
     previous_=buttons;
     if(!active()) return {};
+    // BOOT 128D4 and 12C80 read the same input counters through 94F90.
+    // The clips delay cursor movement, but the hold starts with the key press.
+    int direction=0;
+    bool first=false;
+    for(unsigned i=0;i<2;++i) {
+        const unsigned mask=i?0x10:0x40;
+        if(!(buttons&mask)) { holds_[i]=0; continue; }
+        const bool repeated=holds_[i]>=10 && !(holds_[i]%2);
+        holds_[i]=holds_[i]<12 ? holds_[i]+1 : 11;
+        if(!direction && ((edge&mask)||repeated)) { direction=i?-1:1; first=bool(edge&mask); }
+    }
     const unsigned length=phase_==Phase::closing || !sub_ ? 10:21;
     if(frame_<length) ++frame_;
     if(phase_==Phase::opening) {
@@ -44,15 +56,6 @@ std::optional<int> RoomMenu::Step(std::uint32_t buttons) {
     if(--idle_==0) { Close(-1); return {}; }
     for(auto& h:highlights_) if(h>1 && h<9) ++h;
     if(frame_<length) return {};
-    int direction=0;
-    bool first=false;
-    for(unsigned i=0;i<2;++i) {
-        const unsigned mask=i?0x10:0x40;
-        if(!(buttons&mask)) { holds_[i]=0; continue; }
-        const bool repeated=holds_[i]>=10 && !(holds_[i]%2);
-        ++holds_[i];
-        if(!direction && ((edge&mask)||repeated)) { direction=i?-1:1; first=bool(edge&mask); }
-    }
     if(direction) {
         int& sel=sub_?column_:row_;
         // 12E4C/12F20: the ordinary local friends menu has no GAME49 session.

@@ -3311,3 +3311,7 @@ Five headless room tests start on January 1 with a birthday on the same day. Eac
 ## January and midnight on the companion map
 
 The Windows companion matrix has separate Jan 1 and 00:00 columns. Choose Played in the room on Jan 1 on the calendar. Each of the ten entries shows the contact order, a message site, answer count and next activity. The entry points to its own headless room test. The catalog checks remain separate. The midnight tests cross the day boundary and exercise a save and reload.
+
+## Directional repeat during menu animations
+
+A held direction now moves the selection as soon as the menu is ready and the repeat is due. BOOT 128D4 and 12C80 read the controller counters through 94F90. The initial press can wrap the selection, then repeats start at age ten and recur every two samples without wrapping. The 16-context input test holds a direction from the opening sample or one sample later. It also covers early release, a new press while a submenu unfolds, and the disabled save row. This check starts with the input seen by the menu owner. It does not measure a direction held before entering the menu.
