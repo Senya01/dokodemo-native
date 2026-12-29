@@ -8,7 +8,7 @@ import re
 
 from native_code_inventory import ACTORS, CPP_TEXT, collect_code
 from native_verification import (ROOT, activity_tables, actor_command_summary, calendar_decisions, calendar_inputs, calendar_selections,
-                                 CONTROLLER_BUTTONS, controller_input, cue_summary, load_json, menu_dispatch, new_year_contacts,
+                                 CONTROLLER_BUTTONS, controller_input, cue_summary, first_moves, load_json, menu_dispatch, new_year_contacts,
                                  outing_lessons, program_summary, verification)
 from render_native_status_images import (
     acceptance_counts, badge_svg, code_badge_svg, format_progress_percent, map_badge_svg, map_svg,
@@ -254,6 +254,33 @@ def script_totals(programs):
     }
 
 
+def first_move_layout(tests):
+    """Describe each distinct receiver of a held direction."""
+    entries = first_moves(tests)
+    labels = {
+        "options": ("Options row", "Text speed"),
+        "diary": tuple(f"{actor} diary" for actor in ACTORS),
+        "bag": ("Bag at home", "Bag away", "Gift received", "Gift offered"),
+        "archive": ("Read archive", "Write archive"),
+        "memo": ("Word list", "Cancel edit", "Accept edit"),
+    }
+    for entry in entries:
+        group, i = entry["screen"], entry["slot"]
+        if group == "menu":
+            kind = "Short" if i & 8 else "Full"
+            where = "away" if i & 1 else "home"
+            entry["label"] = f"{kind} {i%8+1} · {where}"
+            entry["context"] = " · ".join((f"{kind} menu {where}",
+                "previous profile" if i & 2 else "no previous profile",
+                "storage mounted" if i & 4 else "no storage"))
+        else:
+            entry["label"] = entry["context"] = labels[group][i]
+        entry["direction"] = ("Left" if group == "diary" or (group == "memo" and i) else
+                              "Right" if group in ("memo", "bag") or (group == "options" and i) else "Down")
+        entry["opening"] = 0 if group == "memo" and i else 10
+    return entries
+
+
 def build(boot=None, record=RUN, local=None):
     data = load_json(ROOT / "docs/native-coverage.json")
     counts = Counter()
@@ -286,6 +313,8 @@ def build(boot=None, record=RUN, local=None):
     status["menu_dispatch"] = menu_dispatch(run["tests"]) if run and not status["stale"] and status["verified_targets"] else []
     checked_pad = run and not status["stale"] and status["verified_targets"] and controller_input(run["tests"])
     status["controller"] = {"buttons": [label for label, _, _ in CONTROLLER_BUTTONS]} if checked_pad else {}
+    status["holds"] = (first_move_layout(run["tests"]) if run and not status["stale"]
+                       and status["verified_targets"] else [])
     status["activities"] = activity_tables(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
     status["initial_calendar"] = (calendar_decisions(run["tests"], initial=True)
                                   if status["calendar_decisions"] else {})

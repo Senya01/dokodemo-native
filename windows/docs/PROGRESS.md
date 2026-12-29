@@ -3455,3 +3455,7 @@ The local exchange test keeps the initial slot and the independent reads after a
 ## Diary pages in two independent buffers
 
 The diary page test uses two independent profile buffers. It still compares the normal and early reveal, checks a sparse archive, fills all 28 pages and rejects four malformed rows without replacing the open bank. The saved byte snapshots live outside the thread stack. The Release check keeps the same stack reserve.
+
+## Arrow timing on the native map
+
+Each Arrow timing column adds one held update before entering a menu, bag, list or settings screen. The selected square shows the incoming arrow, the duration, the opening delay and the first visible response. A release to the reading list can take up to ten updates because that transition has no opening clip. The two Options controls also run in the archive test and still have just one row each.
