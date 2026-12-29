@@ -1730,6 +1730,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             known_word::InuPartner(base,base_actor,font,seen);
             known_word::InuThread(base,base_actor,font,seen);
         }
+        CheckProfileNames(base,base_actor,font,species,seen);
         CheckSingleUse(base,base_actor,font,species,seen);
         CheckSecondWord(base,base_actor,font,species,seen);
         CheckWordAfterTraits(base,base_actor,font,species,seen);

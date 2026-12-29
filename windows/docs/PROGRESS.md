@@ -3505,3 +3505,7 @@ After a shared secret groups each resident's nine guest topics by earlier answer
 ## Returning guest choices in the README
 
 Each panel has 72 tiles. Within each set of eight, four prior answer pairs use draw 24 and the same four use draw 25. Gold marks the cases where the extra preference left fewer dictionary choices. These tiles describe the controlled guest tests and add no points to the main badge.
+
+## Toro recognizes both names at three prompts
+
+Start three conversations through the normal roster selector. One needs a previous lesson about a person. The six cases submit the nickname or the player's name at the word prompt, follow the callback at 9CB4, then check the next editor or the continuation. In the earthquake story the player name can be used as the known word. No case leaves a new word, a pending story or a gap in the dictionary.

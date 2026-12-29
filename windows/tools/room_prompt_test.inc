@@ -140,6 +140,89 @@ void CheckSecondWord(const gameplay::RoomTalkState& base,const gameplay::ColdRoo
     Check(selected.size()==expected[species],"Missing second word cases");
 }
 
+// The prompt stores a procedure in field 11 before requesting a word.
+// A match for the companion or player calls it with an existing dictionary
+// row. Follow the return to the editor or the continuation in the story.
+void CheckProfileNames(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                       const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
+    using Outcome=gameplay::RoomScriptVisits::Outcome;
+    struct Prompt {
+        unsigned actor,rank,topic,assign,callback,branch;
+        std::vector<unsigned> lines;
+    };
+    static const Prompt prompts[]{
+        {0,818,0x2e929,0x2e969,0x9cb4,0x9cc7,{0x9cd9,0x9d00,0x9d11}},
+        {0,436,0x5090b,0x5094c,0x9cb4,0x9cc7,{0x9cd9,0x9d00,0x9d11}},
+        {0,99,0x6e801,0x6e8aa,0x9cb4,0x9cc7,{0x9cd9,0x9d00,0x9d11}},
+    };
+    if(species!=0) return;
+    for(const auto& item:prompts) if(item.actor==species) for(unsigned row:{0u,600u}) {
+        auto first=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+        const bool extra=item.topic==0x6e801;
+        if(extra) {
+            // The first question must find a person before the second
+            // question can install its callback for a prized possession.
+            const Answers path{0,0,6,0,0,0};
+            capacity_test::Lesson(first->talk,first->body,font,0,163,false,1,&path);
+        }
+        const unsigned free=extra?164:163;
+        const auto trace=talk_sweep::Track(first->talk,true);
+        const auto count=first->talk.fallback_list().CandidateCount();
+        const bool continues=item.topic==0x5090b && row==600;
+        Counts totals;
+        Paths path{Draws::zero,false,false};
+        TopicProbe lesson;
+        lesson.expected_reservation=free;
+        const std::string typed(first->talk.vocabulary().FieldText(row,1));
+        Check(!typed.empty(),"Profile name is empty");
+        lesson.entries.push_back(typed);
+        if(!continues) lesson.entries.emplace_back(); // Cancel the next editor.
+        auto after=std::make_unique<ReturnedVisit>();
+        RunPath(std::move(first->talk),first->body,font,species,count,item.rank,item.topic,
+                path,{},totals,nullptr,after.get(),&lesson);
+        auto& room=after->talk;
+        const auto& words=room.vocabulary();
+        Check(totals.direct==1 && totals.accepted==1u+continues &&
+              lesson.observed_reservations==lesson.entries.size() && room.ordinary_source_return(),
+              "Incomplete word request for an existing profile name");
+        Check(!words.HasField(free,0) && !words.HasField(free,1) && !words.HasField(free,2) &&
+              room.learned_word_serial()==unsigned(extra) && words.FieldText(row,1)==typed &&
+              room.TakeTopicEnqueues().empty(),"Existing name leaked a reservation or queued the lesson");
+        auto copy=words;
+        Check(copy.ReserveWord()==int(free),"Existing name left a gap in the dictionary");
+        if(extra) Check(words.FieldInt(163,4)==1,"The earlier person was not used");
+
+        const auto& program=trace->program;
+        const auto call=0x897du;
+        const auto point=[&](unsigned site, unsigned opcode) {
+            return std::find_if(program.begin(),program.end(),[&](const auto& step) {
+                return step.site==site && step.opcode==opcode;
+            });
+        };
+        const auto load=point(item.assign,0x8a),enter=point(call,0x22);
+        const auto test=point(item.branch,0x11),resume=point(call+2,0x89);
+        Check(load<enter && enter<test && test<resume && resume!=program.end() &&
+              enter->outcome==Outcome::target_frame && (enter+1)->site==item.callback &&
+              (enter+1)->opcode==0x30 && test->outcome==(row?Outcome::jump:Outcome::fallthrough) &&
+              (resume-1)->opcode==0x31,"Wrong profile name callback or return");
+        std::vector<unsigned> messages;
+        for(auto cur=enter;cur<resume;++cur) if(cur->opcode==0x48) {
+            Check(lesson.messages.count(cur->site),"Missing spoken name response");
+            messages.push_back(cur->site);
+        }
+        Check(row?messages.empty():messages==item.lines,"Unexpected profile name response");
+        if(continues) lesson.Expect(0x50a89,typed);
+        else if(row) Check(lesson.messages.count(0x443e),"Missing correction after the player's name");
+        else lesson.Expect(0x9cd9,typed);
+        Check(lesson.messages.count(0x7d5fa),"Profile name prompt missed the farewell");
+        RecordProgram(seen,*trace);
+        std::cout<<"Name callback actor "<<species<<" rank "<<item.rank<<" topic "<<item.topic
+                 <<" target "<<item.callback<<" row "<<row<<" lines "<<messages.size()
+                 <<" editors "<<lesson.observed_reservations<<" answers "<<totals.accepted
+                 <<" free "<<free<<" return 1"<<std::endl;
+    }
+}
+
 // The first lookup in these six topics also requires an opinion about
 // the taught word. Obtain every trait through the repeat lesson prompts.
 void CheckWordAfterTraits(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
