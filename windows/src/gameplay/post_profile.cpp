@@ -575,7 +575,8 @@ struct PostProfile::Data {
                         diary.FinishPageTurn(buttons);
                     } else {
                         save_profile.BindDiaryOwner();
-                        diary.Open(buttons, clock[6], clock[5], clock[4], clock[3],actor_departed);
+                        diary.Open(buttons, clock[6], clock[5], clock[4], clock[3],
+                                   actor_departed,directions.samples());
                         StageDiaryRows();
                         DepartureEvent("diary-page", {{"year",int(clock[6])},{"month",int(clock[5])},
                             {"day",int(clock[4])},{"hour",int(clock[3])},{"pages",int(diary.page_count())},

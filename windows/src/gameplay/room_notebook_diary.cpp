@@ -163,7 +163,8 @@ void RoomNotebookDiary::RestoreFirstDay(std::string text,const std::array<unsign
     if(!ValidText(text) || !ValidDate(saved_date)) throw std::invalid_argument("Invalid first-day diary entry");
     rows_[0]={12,std::move(text),saved_date,revealed};
 }
-void RoomNotebookDiary::Open(std::uint32_t buttons,unsigned year,unsigned month,unsigned day,unsigned hour,bool restricted) {
+void RoomNotebookDiary::Open(std::uint32_t buttons,unsigned year,unsigned month,unsigned day,unsigned hour,
+                             bool restricted,const DirectionRepeats::Samples& samples) {
     if(visible()) return;
     // 39824 reveals every row passed during the search, even on a clock rollback.
     // A full bank opens on row 27. A blank selection never creates a record.
@@ -178,21 +179,16 @@ void RoomNotebookDiary::Open(std::uint32_t buttons,unsigned year,unsigned month,
         else if(!rows_[i].revealed) continue;
         visible_rows_[pages_++]=i;
     }
-    direction_ticks_={unsigned((buttons&0x20)!=0),unsigned((buttons&0x80)!=0)};
+    directions_.Open(buttons,samples);
     previous_=buttons; phase_=Phase::opening; effects_.push_back(12);
 }
 void RoomNotebookDiary::Step(std::uint32_t buttons,bool fade_complete) {
     const unsigned edges=buttons&~previous_;
     previous_=buttons;
-    int direction=0;
-    for(unsigned i=0;i<direction_ticks_.size();++i) {
-        const unsigned mask=i?0x80:0x20;
-        unsigned& ticks=direction_ticks_[i];
-        if(!(buttons&mask)) { ticks=0; continue; }
-        // 390B0/39184 consult 94F90(held,10,2) before checking Back.
-        if(!direction && (!ticks || (ticks>=10 && ticks%2==0))) direction=i?-1:1;
-        ticks=ticks>=12?11:ticks+1;
-    }
+    // 390B0/39184 consult 94F90(held,10,2) before Back. The paper
+    // remains an input owner during the cover between two leaves.
+    const auto move=directions_.Tick(buttons);
+    const int direction=move[2]?1:move[3]?-1:0;
     if(phase_==Phase::opening && fade_complete) phase_=Phase::reading;
     else if(phase_==Phase::closing && fade_complete) phase_=Phase::closed;
     else if(ready() && direction) {

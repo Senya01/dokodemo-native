@@ -1,5 +1,6 @@
 #pragma once
 #include "cb2a_scene.h"
+#include "controller_input.h"
 #include "room_memories.h"
 #include <array>
 #include <cstddef>
@@ -17,7 +18,8 @@ public:
     bool RecordFirstDay(RoomMessages& staging,recovered::RngNativeOwner& rng,std::string_view player,unsigned year,unsigned month,unsigned day);
     void RestoreFirstDay(std::string text, const std::array<unsigned,3>& date, bool revealed);
     bool RecordToday(unsigned descriptor,std::string_view text,unsigned year,unsigned month,unsigned day);
-    void Open(std::uint32_t buttons,unsigned year,unsigned month,unsigned day,unsigned hour,bool restricted=false);
+    void Open(std::uint32_t buttons,unsigned year,unsigned month,unsigned day,unsigned hour,
+              bool restricted=false,const DirectionRepeats::Samples& samples={});
     void Step(std::uint32_t buttons,bool fade_complete=true);
     void FinishPageTurn(std::uint32_t buttons);
     bool visible() const { return phase_!=Phase::closed; }
@@ -49,7 +51,7 @@ private:
     std::vector<std::uint8_t> photo_;
     std::vector<unsigned> effects_;
     std::uint32_t previous_=0;
-    std::array<unsigned,2> direction_ticks_{};
+    DirectionRepeats directions_;
     static constexpr unsigned row_count=28;
     std::array<RoomMemoryPage,row_count> rows_{};
     std::array<unsigned,row_count> visible_rows_{};

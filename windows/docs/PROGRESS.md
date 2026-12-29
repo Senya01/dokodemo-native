@@ -3415,3 +3415,7 @@ The room passes the four current button ages into the bag, including the gift of
 ## Returning to the word memo with a held arrow
 
 The list now receives the room button ages when it opens and again when the reading keyboard closes. An actual wearable lesson supplies the word. The test covers 37 incoming hold lengths on the opening tab and after each of accepting and cancelling a reading edit. It checks the word, the first move and the following frame before continuing through deletion and a new lesson.
+
+## Turning diary pages with a held arrow
+
+Left now retains its earlier samples when the diary opens. For each of five companions the test fills all 28 pages, opens on the last one and follows two turns for each of 37 hold lengths. The visible page changes only under the closed cover. Existing checks also exercise a sparse bank, hidden entries and the page boundary.
