@@ -190,6 +190,24 @@ def vm_situation_measurements(name, output):
             "prior_contacts": 4, "postures": 2, "unsupported": 0}
 
 
+def restored_contact_measurements(actor, output):
+    """Check imported flags independently of ordinary conversation traces."""
+    rows = [line for line in output.splitlines() if line.startswith("Restored contact")]
+    expected = []
+    counts = {}
+    if actor == 3:
+        routes = ((253, "3379b"), (249, "34042"), (374, "22584"), (371, "22c13"),
+                  (368, "23303"), (367, "2361d"), (366, "23a1f"), (354, "25b9b"))
+        for bit, (rank, site) in enumerate(routes):
+            for mode in range(3):
+                early = int(mode == 1)
+                expected.append(f"Restored contact actor 3 bit {bit} mode {mode} rank {rank} site {site} "
+                                f"early {early} direct {1-early} retry {early}")
+        counts.update(restored_guards=8, restored_cases=24, restored_direct=16, restored_retry=8)
+    require(rows == expected, "Incomplete imported contact records")
+    return counts
+
+
 def vm_branch_measurements(name, output):
     # Source rank, entry, selector and expected message sites. A shared
     # message site may consume a different string in each branch.
@@ -217,7 +235,8 @@ def vm_branch_measurements(name, output):
     require([line for line in output.splitlines() if line.startswith("VM branch")] == expected,
             f"Missing or redirected conversation branch for {name}")
     return {"rng_switches": 1 + int(bool(second)), "switch_arms": len(first) + len(second),
-            "direct_returns": trials, "answers": answers, "retries": 0, "unsupported": 0}
+            "direct_returns": trials, "answers": answers, "retries": 0, "unsupported": 0,
+            **restored_contact_measurements(actor, output)}
 
 
 def reading_measurements(name, output):

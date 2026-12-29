@@ -3897,3 +3897,7 @@ Usagi reuses one local choice in two conversations. The language question checks
 ## Distinguish a stored draw from an unseen choice
 
 The source index now checks the assignment, case links, writes, jump targets, question and second read before excluding either default of a pair. It rejects another way into that sequence, including an entry from a table. Only four of 1,618 switch records changed. Ordinary conversations have 2,449 observed arms and 208 defaults excluded by the draw bounds across 2,657 arms. The excluded arms have no execution credit.
+
+## Inu checks the right history table
+
+Each test round-trips the three contact tables in memory before drawing the ordinary entry. An imported mark in the first flag bank makes Inu decline and select a replacement. A clear flag or the same mark in the other bank keeps the original story. The 24 checks follow the initial return and the eventual outcome. They use constructed input fields. They add no ordinary-play coverage or claim about the original writer.

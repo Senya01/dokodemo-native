@@ -35,6 +35,72 @@ std::unique_ptr<ReturnedVisit> FirstDayRobo(const std::filesystem::path& dir,
     return state;
 }
 
+// The imported history tests deliberately build save fields. Keep their VM
+// traces local. They do not establish how the original game set each bit.
+namespace restored_contact {
+using Outcome=gameplay::RoomScriptVisits::Outcome;
+using Visit=gameplay::RoomScriptVisits;
+
+void Import(gameplay::RoomTalkState& talk,unsigned bank,unsigned bit,bool marked) {
+    auto tables=talk.ContactHistoryTables();
+    auto& word=tables.at(bank).children.at(0).children.at(bit/28);
+    const auto flag=1u<<(bit%28);
+    Check((word.word==0 || word.word>>28==2) && !(word.word&flag),"History bit was already set");
+    word.word|=0x20000000u|(marked?flag:0u);
+    const auto pack=[](const auto& t) {
+        return gameplay::EncodeKscSaveGraph({0x90000003u,{}, {t.begin(),t.end()}});
+    };
+    const auto saved=pack(tables);
+    std::size_t used=0;
+    const auto decoded=gameplay::DecodeKscSaveGraph(saved.data(),saved.size(),used);
+    Check(used==saved.size() && decoded.children.size()==tables.size(),"Incomplete contact graph");
+    std::copy(decoded.children.begin(),decoded.children.end(),tables.begin());
+    talk.RestoreContactHistory(tables,talk.ProgressFlagWords());
+    Check(pack(talk.ContactHistoryTables())==saved,"Different contact graph after load");
+}
+
+void Edge(const Visit& trace,unsigned pc,Outcome outcome) {
+    unsigned count=0;
+    for(const auto& step:trace.program) if(step.site==pc) {
+        Check(step.opcode==0x11 && step.outcome==outcome,"Wrong restored condition");
+        ++count;
+    }
+    Check(count==1,"Missing or repeated restored condition");
+}
+
+unsigned Hits(const Visit& trace,unsigned site) {
+    return unsigned(std::count_if(trace.program.begin(),trace.program.end(),
+        [=](const auto& step) {return step.site==site;}));
+}
+
+void Inu(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+         const recovered::PackageView& font) {
+    struct Guard { unsigned rank,entry,site; };
+    constexpr Guard guards[]{
+        {253,0x33788,0x3379b}, {249,0x3402e,0x34042}, {374,0x22570,0x22584}, {371,0x22bff,0x22c13},
+        {368,0x232ef,0x23303}, {367,0x23609,0x2361d}, {366,0x23a0b,0x23a1f}, {354,0x25b87,0x25b9b}
+    };
+    for(unsigned bit=0;bit<8;++bit) for(unsigned mode=0;mode<3;++mode) {
+        const auto [rank,entry,site]=guards[bit];
+        auto talk=base;
+        const bool blocked=mode==1;
+        Import(talk,mode==2?2:1,bit,mode!=0);
+        const auto trace=talk_sweep::Track(talk,true);
+        const auto count=talk.fallback_list().CandidateCount();
+        Paths paths{Draws::zero,false,false};
+        Counts totals;
+        RunPath(std::move(talk),actor,font,3,count,rank,entry,paths,{},totals);
+        Edge(*trace,site,blocked?Outcome::fallthrough:Outcome::jump);
+        Check(Hits(*trace,entry)==1 && Hits(*trace,site+6)==unsigned(blocked) &&
+              Hits(*trace,site+7)==unsigned(!blocked) && totals.retried==unsigned(blocked) &&
+              totals.direct==unsigned(!blocked),"Inu did not respect saved contact flags");
+        std::cout<<"Restored contact actor 3 bit "<<bit<<" mode "<<mode<<" rank "<<rank
+                 <<" site "<<std::hex<<site<<std::dec<<" early "<<unsigned(blocked)
+                 <<" direct "<<totals.direct<<" retry "<<totals.retried<<std::endl;
+    }
+}
+} // namespace restored_contact
+
 // Follow group-one callbacks into the same resident's ordinary list.
 // The two questions write different bits of the player row. A refusal
 // in the catalog must not be interpreted as a selected ordinary root.

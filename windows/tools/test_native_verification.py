@@ -4120,6 +4120,23 @@ Invitation held controls 6 music 9 menu 0 preload 0"""
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_imported_contact_words_are_not_gameplay_transcripts(self):
+        from record_native_run import restored_contact_measurements
+
+        routes = ((253, "3379b"), (249, "34042"), (374, "22584"), (371, "22c13"),
+                  (368, "23303"), (367, "2361d"), (366, "23a1f"), (354, "25b9b"))
+        cases = [f"Restored contact actor 3 bit {bit} mode {mode} rank {rank} site {site} {result}"
+                 for bit, (rank, site) in enumerate(routes) for mode, result in enumerate((
+                     "early 0 direct 1 retry 0", "early 1 direct 0 retry 1", "early 0 direct 1 retry 0"))]
+        log = "\n".join(cases)
+        self.assertEqual(restored_contact_measurements(3, log), {
+            "restored_guards": 8, "restored_cases": 24, "restored_direct": 16, "restored_retry": 8})
+        for actor, bad in ((2, log), (3, ""), (3, log+"\n"+cases[-1]),
+                           (3, log.replace(cases[3], cases[4])), (3, log.replace("3379b", "3379c")),
+                           (3, log.replace("early 1", "early 0")), (3, log.replace("retry 1", "retry 0"))):
+            with self.assertRaises(ValueError):
+                restored_contact_measurements(actor, bad)
+
     def test_selected_script_switches_require_all_direct_returns(self):
         name = "game-usagi-vm-branches"
         rows = [f"VM branch actor 2 rank 108 topic 428d0 site 4296a draw {index}/3 second 0/0 "
