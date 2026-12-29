@@ -320,6 +320,66 @@ class JournalTests(unittest.TestCase):
                 with self.subTest(actor=key, field=before), self.assertRaises(ValueError):
                     measurements(name, log.replace(before, after, 1))
 
+    @staticmethod
+    def report_rows(actor):
+        from native_verification import INVITATION_CASES, invitation_case
+        return [f"Visitor report actor {actor} case {i} " +
+                " ".join(f"{key} {value}" for key, value in invitation_case(i).items())
+                for i in range(len(INVITATION_CASES))]
+
+    def test_guest_report_needs_the_first_guest_and_both_totals(self):
+        from native_verification import invitation_results
+        from record_native_run import invitation_measurements
+
+        rows = self.report_rows(2)
+        self.assertEqual(len(rows), 23)
+        self.assertEqual(rows[22], "Visitor report actor 2 case 22 friends 10 row 609 people 2 words 2 name 0 "
+                                  "answers 8 previous 0 marker 4096 alias 5 inventory 2 return 1")
+        self.assertIn("row 601 people 0 words 1", rows[17])
+        self.assertIn("previous 32768 marker 32768 alias 1 inventory 1", rows[14])
+        fields = invitation_measurements(2, "\n".join(rows))
+        self.assertEqual(sum(fields[f"recap_{n}_answers"] for n in range(23)), 154)
+        for i, line in enumerate(rows):
+            for bad in ("", line + "\n" + line, rows[i-1], line.replace("actor 2", "actor 1"),
+                        line.replace("return 1", "return 0")):
+                with self.assertRaises(ValueError):
+                    invitation_measurements(2, "\n".join(rows[:i] + [bad] + rows[i+1:]))
+        for old, new in (("row 609", "row 610"), ("people 2", "people 1"), ("words 2", "words 1"),
+                         ("alias 5", "alias 1"), ("inventory 2", "inventory 1"), ("answers 8", "answers 08")):
+            with self.assertRaises(ValueError):
+                invitation_measurements(2, "\n".join(rows[:-1] + [rows[-1].replace(old, new)]))
+
+        room = dict(recap_guest=601, recap_choices=7, recap_contacts=2, recap_word=164, recap_mask=3,
+                    recap_after=373, recap_readback=373)
+        for route, data, programs, script in (
+                ("topics", fields, ["room-talk-state-tests.exe"], "test_room_text.py"),
+                ("lessons", room, ["post-profile-tests.exe"], "test_room_friends_menu.py")):
+            case = dict(state="passed", observations={}, scripts=[script], programs=programs)
+            tests = {f"game-usagi-guest-{route}": case}
+            self.assertEqual(invitation_results(tests, current=False), {})
+            with self.assertRaises(ValueError):
+                invitation_results(tests)
+            case["observations"] = data
+            self.assertEqual(invitation_results(tests)["Usagi"][route], data)
+            for field in list(data):
+                value = data.pop(field)
+                with self.assertRaises(ValueError):
+                    invitation_results(tests, current=False)
+                data[field] = bool(value)
+                with self.assertRaises(ValueError):
+                    invitation_results(tests)
+                data[field] = value
+            if route == "lessons":
+                case["programs"] = programs + ["room-contact-tests.exe"]
+                with self.assertRaises(ValueError):
+                    invitation_results(tests)
+                toro = {"game-toro-guest-lessons": dict(case, observations=dict(data, recap_word=163, recap_mask=1))}
+                self.assertIn("lessons", invitation_results(toro)["Toro"])
+                case["programs"] = programs
+            case["scripts"] = []
+            with self.assertRaises(ValueError):
+                invitation_results(tests, current=False)
+
     def test_guest_topics_require_every_case_and_an_ordered_return(self):
         test = "game-usagi-guest-topics"
         lines = [f"Guest topic actor 2 topic {i} visits {n} answers {a} messages {n*20} "
@@ -382,7 +442,7 @@ class JournalTests(unittest.TestCase):
         usagi_lines = guest_lines(2, (0xE85C, 0xE81E, 0xE7D3, 0xE793, 0xE751, 0xE70F, 0xE6CF, 0xE697, 0xE652),
                                   ((14, 147, 162), (32, 78, 127), (8, 54, 61), (120, 2, 162)))
         phrases = usagi_lines.splitlines()
-        log = "\n".join([card, birthday, *capacity, *duplicates, teacher, *reports, lesson, *phrases,
+        log = "\n".join([*self.report_rows(2), card, birthday, *capacity, *duplicates, teacher, *reports, lesson, *phrases,
                          *invitations, revisit,
                          quiz, groups, names, *lines[:3], *remembered, *lines[3:]])
         actual = measurements(test, log)

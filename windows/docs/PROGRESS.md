@@ -3685,3 +3685,7 @@ The second answer list in a guest report embeds an index with inline control 1B.
 ## A guest and the player in one invitation
 
 One more independent branch starts from the same first-day slot. A guest enters a name, teaches a word and leaves. The player takes over while the banner is open and answers seven prompts, including both totals. The room starts a new activity and saves two contacts. A second process receives the six slot files, checks the guest and the new word on tab 5, closes the notebook and starts another activity. Route 45 now requires seven script traces per resident. The three reads on the earlier branch keep their own count.
+
+## Guest totals and rewards
+
+The recorder requires all 23 component cases for each resident in order, from the first visitor to paired invitations. It checks which guest the room thanked, the lesson count and any new gift. Only a separate room test can supply the player and guest contacts and the activity commands on either side of the save. The verifier takes the runner list from the route for each resident. Only Toro needs the additional contact test executable. Older reports without these observations stay blank.

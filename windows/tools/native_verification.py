@@ -1950,6 +1950,63 @@ GUEST_INVITATION_WORDS = {
 }
 
 
+# (Other people in the notebook, guests and lessons in this invitation,
+# player typed their own name, choices, earlier reward, current reward).
+# A paired invitation keeps the first guest as the subject of the reward.
+INVITATION_CASES = (
+    (1, 1, 0, 0, 6, 0, 0), (1, 1, 0, 0, 6, 0, 0), (1, 1, 1, 0, 8, 0, 0),
+    (9, 1, 0, 0, 6, 0, 0), (10, 1, 1, 0, 9, 0, 4096), (29, 1, 0, 0, 7, 0, 4096),
+    (30, 1, 0, 0, 7, 0, 8192), (49, 1, 0, 0, 7, 0, 8192),
+    (50, 1, 1, 0, 9, 0, 16384), (98, 1, 0, 0, 7, 0, 16384), (99, 1, 0, 0, 7, 0, 32768),
+    (10, 1, 0, 0, 6, 4096, 4096), (30, 1, 0, 0, 6, 8192, 8192),
+    (50, 1, 0, 0, 6, 16384, 16384), (99, 1, 0, 0, 6, 32768, 32768),
+    (1, 0, 0, 0, 5, 0, 0), (1, 0, 0, 0, 6, 0, 0), (1, 0, 1, 0, 6, 0, 0),
+    (1, 1, 0, 1, 6, 0, 0), (2, 2, 0, 0, 6, 0, 0), (10, 2, 0, 0, 7, 0, 4096),
+    (2, 2, 2, 0, 7, 0, 0), (10, 2, 2, 0, 8, 0, 4096),
+)
+
+
+def invitation_case(number):
+    friends, people, words, typed, answers, previous, marker = INVITATION_CASES[number]
+    return dict(friends=friends, row=600+friends-int(people == 2), people=people, words=words,
+                name=typed, answers=answers, previous=previous, marker=marker,
+                alias=5 if people == 2 and marker else 1, inventory=1+int(marker != previous),
+                **{"return": 1})
+
+
+def invitation_results(tests, *, current=True):
+    """Check independent component and room routes without backfilling old runs."""
+    from native_code_inventory import ACTORS
+    active = {}
+    for actor in ACTORS:
+        routes = {f"game-{actor.lower()}-guest-{kind}": kind for kind in ("topics", "lessons")}
+        for _, name, _, programs, script in route_tests(actor.lower()):
+            test = tests.get(name)
+            if name in routes and test and test["state"] == "passed":
+                active[actor, routes[name]] = (test, programs, script)
+    if not current and not any(k.startswith("recap_") for test, _, _ in active.values() for k in test["observations"]):
+        return {}
+    cases = {f"recap_{n}_{key}": value for n in range(len(INVITATION_CASES))
+             for key, value in invitation_case(n).items()}
+    output = {}
+    for (actor, route), (test, programs, script) in active.items():
+        require(test["programs"] == programs and test["scripts"] == [script],
+                f"Unexpected invitation runner for {actor} {route}")
+        values = {k: v for k, v in test["observations"].items() if k.startswith("recap_")}
+        expected = cases
+        if route == "lessons":
+            expected = dict(recap_guest=601, recap_choices=7, recap_contacts=2,
+                            recap_word=163 if actor == "Toro" else 164, recap_mask=1 if actor == "Toro" else 3)
+            for key in ("recap_after", "recap_readback"):
+                command = values.get(key)
+                require(type(command) is int and command > 0, f"Missing activity after {key} for {actor}")
+                expected[key] = command
+        require(values == expected and all(type(value) is int for value in values.values()),
+                f"Invalid invitation report for {actor} {route}")
+        output.setdefault(actor, {})[route] = values
+    return output
+
+
 def guest_responses(tests, *, current=True):
     """Count local reports independently of visiting sessions and peer connections."""
     from native_code_inventory import ACTORS
@@ -2332,6 +2389,7 @@ def validate_record(run):
     repeated_destination(run["tests"], current=False)
     gift_capacity(run["tests"], current=False)
     guest_responses(run["tests"], current=False)
+    invitation_results(run["tests"], current=False)
     partner_replies(run["tests"], current=False)
     outing_lessons(run["tests"], current=False)
     calendar_decisions(run["tests"], current=False)
@@ -2388,6 +2446,7 @@ def verification(root, features, plan, run=None, local=None):
         repeated_destination(results)
         gift_capacity(results)
         guest_responses(results)
+        invitation_results(results)
         partner_replies(results)
         outing_lessons(results)
         calendar_decisions(results)

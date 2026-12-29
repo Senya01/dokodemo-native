@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 from native_code_inventory import ACTORS, read_script_index
 from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, guest_phrases, guest_phrase_summary,
+    INVITATION_CASES, invitation_case,
     NAME_PROMPTS, profile_name_counts, profile_farewell,
     PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
     FIRST_MOVES, first_move_ticks, pack_moves,
@@ -1194,6 +1195,22 @@ def guest_lesson_measurements(name, output):
             "repeat_lessons": 1, "teacher_mentions": 2, "repeat_word_count": 2}
 
 
+def invitation_measurements(actor, output):
+    rows = [line for line in output.splitlines() if line.startswith("Visitor report ")]
+    require(len(rows) == len(INVITATION_CASES), "Wrong visitor report count")
+    result = {}
+    for number, line in enumerate(rows):
+        expected = invitation_case(number)
+        prefix = f"Visitor report actor {actor} case {number} "
+        pattern = prefix + " ".join(rf"{k} (0|[1-9]\d*)" for k in expected)
+        match = re.fullmatch(pattern, line)
+        require(match and tuple(map(int, match.groups())) == tuple(expected.values()),
+                f"Unexpected visitor report for actor {actor} case {number}")
+        for key, value in zip(expected, match.groups(), strict=True):
+            result[f"recap_{number}_{key}"] = int(value)
+    return result
+
+
 def guest_topic_measurements(name, output):
     actors = ("toro", "robo", "usagi", "inu", "kaeru")
     require(name in {f"game-{a}-guest-topics" for a in actors}, f"Unknown guest topic actor in {name}")
@@ -1328,7 +1345,7 @@ def guest_topic_measurements(name, output):
             "guest_birthday_adjacent": 2, "guest_birthday_greetings": 2, "guest_birthday_lines": birthday_lines,
             "guest_birthday_exits": 5, "guest_birthday_repeats": 1, "guest_birthday_duplicates": 0,
             "guest_birthday_restores": 5,
-            **guest_phrase_summary(resident),
+            **guest_phrase_summary(resident), **invitation_measurements(actor, output),
             "guest_note_topic": remark_source, "guest_note_pairs": 4, "guest_note_first_lines": 16,
             "guest_note_next_lines": 16, "guest_note_remaining": 0, "guest_note_repeats": 0,
             "guest_invite_activity": activity, "guest_invite_place": place, "guest_invite_meal": meal,
