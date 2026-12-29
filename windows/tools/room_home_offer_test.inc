@@ -105,6 +105,12 @@ struct InvitationChoice {
     std::string menu;
     bool fixed=false;
     std::string suffix;
+    bool edit_again=false,leave_blank=false;
+    unsigned confirmations=0;
+
+    bool uses_editor() const { return fixed && count==8 && answer==6; }
+    unsigned typed_words() const { return retry?2u:1u; }
+    unsigned expected_confirmations() const { return unsigned(edit_again)+!leave_blank; }
 };
 
 struct LearnVisit {
@@ -135,6 +141,10 @@ LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
                       talk.vocabulary().FindWritten(replies.front())<0 &&
                       talk.vocabulary().FindWritten(replies.at(1))<0,
                       "Back kept the abandoned word before re-entry");
+            if(choice && choice->confirmed && choice->answer+1<choice->count)
+                Check(choice->uses_editor() && editors==choice->typed_words()+choice->confirmations &&
+                      answers==editors+1 && !talk.keyboard_initial_reading() && !talk.visitor_phone_requested(),
+                      "Invitation reopened the wrong editor");
             const auto& kana=replies[editors++];
             talk.FinishWordEntry(kana,kana);
         }
@@ -144,6 +154,18 @@ LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
             unsigned option=!answers && replies.empty()?2:1;
             const bool back=choice && choice->retry && answers==1;
             const bool selecting=choice && answers==(choice->retry?2u:1u);
+            const bool confirming=choice && choice->confirmed && choice->uses_editor() &&
+                choice->confirmations<choice->expected_confirmations();
+            if(confirming) {
+                const auto& labels=talk.answer_options();
+                Check(editors==choice->typed_words()+1+choice->confirmations && answers==editors &&
+                      labels.size()==2 && labels[0]=="\x82\xbb\x82\xa4" &&
+                      labels[1]=="\x82\xdc\x82\xbf\x82\xaa\x82\xa2" &&
+                      !replies.at(editors-1).empty(),"Incorrect custom address confirmation");
+                Check(talk.text().find(replies.at(choice->typed_words()-1)+replies.at(editors-1))!=
+                      std::string_view::npos,"Wrong custom name in the confirmation");
+                if(choice->edit_again && !choice->confirmations) option=2;
+            }
             if(selecting || back) {
                 Check(editors==(back || !choice->retry?1u:2u) && talk.answer_options().size()==choice->count &&
                       choice->answer<choice->count && !choice->confirmed,"Wrong invitation menu");
@@ -169,6 +191,7 @@ LearnVisit PlayInvitation(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
             }
             if(talk.answer_cursor()+1!=option) keys=0x40;
             else {
+                if(confirming) ++choice->confirmations;
                 if(back) choice->back_site=last;
                 if(selecting) {
                     choice->site=last;

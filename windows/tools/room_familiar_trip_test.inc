@@ -156,9 +156,12 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                 auto& words=room.vocabulary();
                 ReserveTourWords(room.vocabulary(),unsigned(tour.words.size()));
                 const bool names=choice && choice->fixed && choice->count==8;
-                const bool custom=names && choice->answer==6;
+                const bool custom=choice && choice->uses_editor();
                 auto typed=input;
-                if(custom) typed.push_back(std::string("\x82\xbd\x82\xf1"));
+                if(custom) {
+                    if(choice->edit_again) typed.emplace_back("\x82\xbd\x82\xf1");
+                    typed.emplace_back(choice->leave_blank?"":choice->edit_again?"\x82\xdb\x82\xf1":"\x82\xbd\x82\xf1");
+                }
                 const auto result=PlayInvitation(room,body,font,rng,id,actor,typed,false,choice);
                 const bool reuse=expected==OfferResult::reuse;
                 const bool cancel=expected==OfferResult::cancel;
@@ -199,12 +202,19 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                     Check(result.editors==2 && !copy.HasField(177,1) && copy.ReserveWord()==177,
                           "Back and cancel kept a word or lost its slot");
                 } else {
-                    Check(result.editors==(choice->retry?2u:1u)+custom && copy.FindWritten(input.back())==177 &&
+                    Check(result.editors==choice->typed_words()+custom+choice->edit_again &&
+                          copy.FindWritten(input.back())==177 &&
                           copy.FieldText(177,2)==input.back() && !(copy.FieldInt(177,11)&4),
                           "The word is missing or still marked away after restoring the home state");
                 }
                 if(names && !cancel) {
-                    const auto& suffix=custom?typed.back():choice->suffix;
+                    if(custom)
+                        Check(choice->confirmations==choice->expected_confirmations(),
+                              "Wrong number of custom address confirmations");
+                    // All five scripts append the default honorific if the
+                    // custom editor returns an empty ending.
+                    const std::string suffix=!custom?choice->suffix:
+                        choice->leave_blank?"\x82\xb3\x82\xf1":typed.back();
                     Check(copy.FieldText(177,13)==input.back()+suffix,
                           "Stored form of address differs from the invitation menu");
                 } else if(choice->fixed) Check(copy.FieldText(177,13).empty(),"Unexpected name from the previous draft");
@@ -216,6 +226,14 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                 if(choice->retry) {
                     Check(!cancel && choice->back_site==choice->site && copy.FindWritten(input.front())<0 &&
                           copy.ReserveWord()==178,"Replacing a word after Back changed its menu or used another slot");
+                }
+                if(custom && (choice->edit_again || choice->leave_blank)) {
+                    std::cout<<"Address actor "<<actor<<" descriptor "<<id<<" retry "<<choice->retry
+                             <<" change "<<choice->edit_again<<" clear "<<choice->leave_blank
+                             <<" editors "<<result.editors<<" confirm "<<choice->confirmations
+                             <<" answers "<<result.answers<<" away "<<result.arrived
+                             <<" row "<<result.row<<" restored 1"<<std::endl;
+                    return;
                 }
                 std::cout<<(choice->fixed?"Follow ":"Lesson ")<<(choice->retry?"retry actor ":"route actor ")<<actor
                          <<" descriptor "<<id<<" filter "<<filter
@@ -246,6 +264,19 @@ void CheckKnownTrips(gameplay::RoomTalkState& owner,gameplay::ColdRoomActor& act
                     retry.retry=true;
                     retry.fixed=fixed;
                     attempt({short_word,sample.substr(6,4)},OfferResult::learn,&retry);
+                    if(choice.uses_editor()) {
+                        for(bool after_back:{false,true}) for(bool change:{false,true}) for(bool blank:{false,true}) {
+                            if(!change && !blank) continue;  // Already covered by the two paths above.
+                            InvitationChoice form{answer,choice.count,type,detail};
+                            form.fixed=true;
+                            form.retry=after_back;
+                            form.edit_again=change;
+                            form.leave_blank=blank;
+                            std::vector<std::string> input{short_word};
+                            if(after_back) input.push_back(sample.substr(6,4));
+                            attempt(input,OfferResult::learn,&form);
+                        }
+                    }
                 }
                 const auto* bytes=reinterpret_cast<const std::uint8_t*>(labels.data());
                 std::cout<<(fixed?"Follow labels actor ":"Lesson labels actor ")<<actor<<" descriptor "<<id<<" count "<<classes.size()+1
