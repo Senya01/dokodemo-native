@@ -310,7 +310,7 @@ PREVIOUS_DRAW_LAYOUTS = {
 SELECTION_LAYOUTS = {
     "Toro": "7f1b599824189f5517a74e853892e4323084d699acc1d2f4714470d2d539b50a",
     "Robo": "b4650f6e8cfe2f4881a4bad9204caf0151dcc9d56583cac1da4ea45adc0cd06b",
-    "Usagi": "8df8d2f8c3573ffc705e5002825c9376f46659a3803dc58eceb5a16ade63e849",
+    "Usagi": "a0b7bbfc58e7412a34516061b258ac35c3c032808c63ba67146ae536657813a3",
     "Inu": "577c4bbc6c81bb60edcc1c8552f521d78e075ad6273ec8af3c9f9912c023644d",
     "Kaeru": "9dc51511d503c29f1aa133c1e0fc1302d965a6c8fadc7145ad52a23355133529",
 }
@@ -523,9 +523,9 @@ def program_summary(tests, maps, *, archived=False):
                                     for k, n in required.items()), "Incomplete archived topic controls")
     elif has_selections:
         require(all(type(scenarios.get(k)) is int and scenarios[k] == n for k,n in {
-            "direct": 705, "controls": 1644, "second_choices": 1644, "third_choices": 3,
-            "backup_returns": 3, "retry_draws": 1656, "declined_topics": 1659,
-            "returned_contacts": 2355}.items()), "Incomplete topic return controls")
+            "direct": 705, "controls": 1644, "second_choices": 1645, "third_choices": 4,
+            "backup_returns": 4, "retry_draws": 1661, "declined_topics": 1665,
+            "returned_contacts": 2358}.items()), "Incomplete topic return controls")
     has_decisions = any(key.endswith("_conditionals") for key in index)
     has_switches = any(key.endswith("_switches") for key in index)
     has_calls = any(key.endswith("_call_sites") for key in index)

@@ -3567,13 +3567,17 @@ def topic_conditions(output):
             for rank, paths in counts.items():
                 direct = paths if month in months[1:3] else 0
                 expected.append((4, rank, month, direct or 85, direct))
-    lines = [s for s in output.splitlines() if s.startswith(("topic_condition", "robo_catalog", "topic_retry"))]
+    lines = [s for s in output.splitlines() if s.startswith(("topic_condition", "robo_catalog", "topic_retry", "topic_repeat"))]
     # Each pair is interleaved with the same companion's condition controls.
     # Check order and both declined ranks before extracting the per-topic rows.
     pairs = ((0, 0, "day=1", 847, 846, 26),
              (2, 1, "day=1", 268, 267, 266),
+             (5, 2, "history=490", 236, 235, 234),
              (10, 4, "month=6", 417, 412, 409))
-    require(len(lines) == len(expected)+1+2*len(pairs), "Unexpected number of gated topics")
+    require(len(lines) == len(expected)+2+2*len(pairs), "Unexpected number of gated topics")
+    require(lines.pop(9) == "topic_repeat actor=2 history=490 flags=448 first=236 second=0 "
+                            "declines=1 accepted=1 returned=1", "Missing second choice after Usagi history")
+    second_return = 1  # Additional return outside the 41 calendar and dictionary cases.
     for start, who, context, first, second, last in pairs:
         prefix = f"topic_retry actor={who} {context} first={first} second={second} last="
         require(lines[start:start+2] == [
@@ -3590,9 +3594,10 @@ def topic_conditions(output):
     direct = sum(row[4] for row in expected)
     return dict(cases=len(expected), paths=paths, direct=direct, controls=paths-direct,
                 entries=len({row[:2] for row in expected}), catalog_visits=17,
-                second_choices=paths-direct, third_choices=len(pairs), backup_returns=len(pairs),
-                retry_draws=paths-direct+4*len(pairs), declined_topics=paths-direct+5*len(pairs),
-                returned_contacts=paths+2*len(pairs))
+                second_choices=paths-direct+second_return, third_choices=len(pairs), backup_returns=len(pairs),
+                retry_draws=paths-direct+second_return+4*len(pairs),
+                declined_topics=paths-direct+second_return+5*len(pairs),
+                returned_contacts=paths+second_return+2*len(pairs))
 
 
 def pack_cues(role, actor, states, alphabet):
@@ -5467,7 +5472,7 @@ def add_room_visits(counters, rows, actor, number, size, prior, masks, decisions
         masks[0] |= bits
 
 
-CONTROL_PROFILES = ((21, 46, 47, 48), (21, 46, 47, 48), (21,), (21, 46), (21, 46, 47, 48))
+CONTROL_PROFILES = ((21, 46, 47, 48), (21, 46, 47, 48), (21, 46, 47, 48), (21, 46), (21, 46, 47, 48))
 
 
 def selection_masks(actor, layout, traces):

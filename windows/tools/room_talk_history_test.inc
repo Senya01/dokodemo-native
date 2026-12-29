@@ -327,10 +327,11 @@ struct SeenBeforeQuestion {
 };
 
 void Verify(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor,
-            gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,const List& roster,Revisit* revisit=nullptr) {
+            gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,const List& roster,Revisit* revisit=nullptr,
+            bool first_pass=false) {
     History history{roster,Entries(dir,actor,roster.CandidateCount())};
     history.CheckState(talk.fallback_list());
-    if(!revisit) {
+    if(!revisit && !first_pass) {
         for(auto source:{WordSource::standard,WordSource::taught,WordSource::player})
             ThirdAttempt(talk,body,font,actor,history,source);
     }
@@ -343,7 +344,7 @@ void Verify(const std::filesystem::path& dir,const recovered::PackageView& font,
     SeenBeforeQuestion flags;
     const bool check_flags=revisit && revisit->returning==Profile::alternate;
     try {
-        while (history.draws<count*2) {
+        while (history.draws<(first_pass ? count : count*2)) {
             const auto start=history.draws;
             if(revisit) revisit->Probe(font,actor,history,talk,body,rng);
             Check(actor>=2 ? talk.BeginNamedContact() : talk.BeginOrdinaryTopic(talk.named_contact_entry()),
@@ -426,6 +427,11 @@ void Verify(const std::filesystem::path& dir,const recovered::PackageView& font,
     if(revisit) revisit->Finish(actor);
     Check(history.draws==conversations+retries && history.expired+100==history.draws &&
           answers && messages && history.restores,"Insufficient ordinary history evidence");
+    if(first_pass) {
+        Check(actor==2 && !revisit && count==490 && conversations==count && !retries && !after_limit,
+              "Usagi must complete all 490 first choices without an earlier replacement");
+        return;
+    }
     std::cout<<"room_history actor="<<actor<<" entries="<<count<<" draws="<<history.draws
              <<" returns="<<conversations<<" retries="<<retries<<" messages="<<messages
              <<" answers="<<answers<<" editors="<<editors<<" expired="<<history.expired

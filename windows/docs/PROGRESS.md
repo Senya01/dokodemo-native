@@ -3929,3 +3929,7 @@ The condition test starts twice with a new first-day selector. Ranks 847 and 846
 ## The third draw with Robo
 
 Starting on day one, two separate Robo contacts decline ranks 268 and 267. The next draw either accepts rank 0 or declines rank 266 and returns through the backup question. Command coverage for these two contacts and the previous condition cases is counted once per instruction. The selector checks 640 distinct instructions for Robo, including 277 in the contact that takes its third choice and 345 in the contact that falls back. The two sets overlap.
+
+## The first repeat after 490 visits with Usagi
+
+The same resident and actor finish all 490 first choices without a replacement. Three topics at ranks 234 to 236 set flags 8, 7 and 6. The test checks the live marks and the original entries after they leave the last 100 selections. Three copies of this state try a second choice, a third choice and the backup conversation. Only the three new contacts contribute to the condition traces. The preceding 490 returns are setup, and the separate fresh-profile roster tests still have no replacement for Usagi.

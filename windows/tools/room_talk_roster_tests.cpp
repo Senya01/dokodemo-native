@@ -1376,23 +1376,24 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
         Check(paths && !calls.errors && (accept ? direct==paths : !direct),"Unexpected ordinary topic outcome");
         ++tested;
     };
-    // Each run starts with an untouched selector. Descending ranks stay
+    // Each run starts with the resident's current selector. Descending ranks stay
     // stable when a declined entry is removed from the candidate list.
     const auto three_draws=[&](const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& model,
                                std::array<unsigned,3> ranks,const char* context) {
+        const auto& available=talk.fallback_list();
         for(bool exhaust:{false,true}) {
-            auto cold=roster;
+            auto cold=available;
             const auto first=cold.Consume(ranks[0]);
-            auto fresh=roster;
+            auto fresh=available;
             Check(cold.Consume(ranks[1])==fresh.Consume(ranks[1]),"Second condition gate moved");
-            fresh=roster;
+            fresh=available;
             const unsigned last=exhaust ? ranks[2] : 0;
             Check(cold.Consume(last)==fresh.Consume(last),"Third condition gate moved");
             roster_sweep::Counts checks;
             checks.dispatch.enabled=true;
             checks.after_decline=exhaust?&backup:&third;
             roster_sweep::Plan plan{first};
-            roster_sweep::Trial(font,actor,ranks[0],talk,model,roster,plan,{},checks,
+            roster_sweep::Trial(font,actor,ranks[0],talk,model,available,plan,{},checks,
                                 nullptr,0,{ranks[1],last});
             const auto& d=checks.dispatch;
             Check(checks.trials==1 && !checks.errors && !checks.direct && checks.retried==1 &&
@@ -1407,6 +1408,34 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
     // Two day-three entries and one friend question before the first interview.
     if(actor==0) three_draws(base,body,{847,846,26},"day=1");
     if(actor==1) three_draws(base,body,{268,267,266},"day=1");
+    if(actor==2) {
+        // Usagi writes these three marks on the first pass. Return to the
+        // same resident after those topics leave the 100-entry history.
+        auto talk=base;
+        auto model=body;
+        auto marks=[&]() {
+            return talk.ContactHistoryTables().at(1).children.at(0).children.at(0).word & 0x1c0u;
+        };
+        Check(!marks(),"Usagi already knew the three topics before the first visit");
+        roster_history::Verify(dir,font,actor,talk,model,roster,nullptr,true);
+        const auto& current=talk.fallback_list();
+        Check(marks()==0x1c0 && current.CandidateCount()==390,"Expected three ordinary repeat flags");
+        auto copy=current;
+        Check(copy.Consume(236)==0x33f8d && copy.Consume(235)==0x34061 && copy.Consume(234)==0x341ba,
+              "Wrong eligible topics after the last hundred conversations");
+        roster_sweep::Counts checks;
+        checks.dispatch.enabled=true;
+        checks.after_decline=&second;
+        roster_sweep::Plan plan{0x33f8d};
+        roster_sweep::Trial(font,actor,236,talk,model,current,plan,{},checks);
+        const auto& d=checks.dispatch;
+        Check(checks.trials==1 && !checks.errors && !checks.direct && checks.retried==1 &&
+              checks.retry_steps==1 && d.accepted==1 && d.reselected==1 && d.declined==1 &&
+              !d.last_resort && !checks.messages.empty(),"Expected an ordinary second choice for Usagi");
+        std::cout<<"topic_repeat actor=2 history=490 flags="<<marks()<<" first=236 second=0 declines="
+                 <<d.declined<<" accepted="<<d.accepted<<" returned=1"<<std::endl;
+        three_draws(talk,model,{236,235,234},"history=490");
+    }
     if(actor==0 || actor==2 || actor==4) {
         const auto rank=actor==0 ? 26u : 4u;
         const auto filter=actor==0 ? 0xc563u : actor==2 ? 0x8217u : 0x86a9u;
@@ -1487,12 +1516,12 @@ void CheckTopicConditions(const std::filesystem::path& dir, const recovered::Pac
     constexpr unsigned replacements[]{131,37,0,31,1445};
     Check(calls.retried==replacements[actor] && calls.retry_steps==calls.retried &&
           calls.dispatch.accepted==calls.direct+calls.retried && !calls.dispatch.last_resort &&
-          second.sites.empty()==!calls.retried && third.sites.empty()==(actor!=0 && actor!=1 && actor!=4) &&
-          backup.sites.empty()==(actor!=0 && actor!=1 && actor!=4),"Unexpected replacement conversation trace");
+          !second.sites.empty() && third.sites.empty()==(actor==3) &&
+          backup.sites.empty()==(actor==3),"Unexpected replacement conversation trace");
     using roster_sweep::Profile;
     roster_sweep::WriteCommands(calls.commands_seen,actor,Profile::conditions);
-    if(calls.retried) roster_sweep::WriteCommands(second,actor,Profile::second_choice);
-    if(actor==0 || actor==1 || actor==4) {
+    roster_sweep::WriteCommands(second,actor,Profile::second_choice);
+    if(actor!=3) {
         roster_sweep::WriteCommands(third,actor,Profile::third_choice);
         roster_sweep::WriteCommands(backup,actor,Profile::backup);
     }
