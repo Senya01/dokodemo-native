@@ -92,28 +92,48 @@ constexpr OutingGiftCase outing_gift_cases[]{
     {70,1,false,false,GiftSetup::usual,2},{70,2,false,false,GiftSetup::usual,2},
 };
 
-// At the roof the two souvenir groups can both lack a matching word.
-// Complete the two editors together, or cancel the second and resume
-// with just the first word on a later controlled contact.
+// The first two filters select the first item in each group at the
+// companion's initial destination. A third filter can also accept the first
+// learned word when the second lesson is cancelled.
+struct SouvenirVocabulary {
+    unsigned first,second,alternate;
+    unsigned prompt,again,farewell;
+    int first_type,first_detail;
+    std::array<int,2> items;
+    int alternate_item;
+};
+constexpr SouvenirVocabulary souvenir_words[]{
+    {0x16f1,0x1733,0,     0x9389,0x122b5,0x7d5fa,64,32,{112,115},0},
+    {0x1b02,0x1b14,0,     0x93d4,0x12cd5,0x5beec,32,18,{155,156},0},
+    {0x0bff,0x0bb2,0xbe6, 0x93d1,0x128ac,0x09695, 1,18,{50,48},49},
+    {0x14ab,0x147b,0,     0x9373,0x13307,0x0a60c,32,18,{133,130},0},
+    {0x12cc,0x12de,0x1305,0x92fc,0x12e12,0x095a4, 1,18,{107,108},110}
+};
+static_assert(std::size(souvenir_words)==deliveries.size());
+
 void TeachSouvenirWords(gameplay::RoomTalkState& talk,const recovered::PackageView& font,
                         gameplay::RoomInventory& bag,unsigned initial,
-                        delivery_program::ObservedProgram& delivered) {
+                        delivery_program::ObservedProgram& delivered,unsigned actor) {
+    const auto& lesson=souvenir_words[actor];
+    const auto scene=deliveries[actor].scene;
     auto& words=talk.vocabulary();
-    const std::string place="\x82\xdc\x82\xbf",person="\x82\xcd\x82\xc8";
+    const std::string first_word="\x82\xdc\x82\xbf",second_word="\x82\xcd\x82\xc8";
     const auto* old=bag.slot_item(0);
     Check((initial==1 || initial==2) && old && bag.count()==1 && !bag.slot_item(1) &&
-          words.FirstOutingMatch(0x16f1)<0 && words.FirstOutingMatch(0x1733)<0,
+          words.FirstOutingMatch(lesson.first)<0 && words.FirstOutingMatch(lesson.second)<0,
           "Expected an untouched roof vocabulary and opening gift");
     const auto before=*old;
     const auto serial=talk.learned_word_serial();
     const auto check_words=[&](unsigned total) {
-        Check(words.FirstOutingMatch(0x16f1)==163 && words.FirstOutingMatch(0x1733)==(total==2?164:-1) &&
-              words.FieldText(163,1)==place && words.FieldText(163,2)==place &&
-              words.FieldInt(163,7)==64 && words.FieldInt(163,8)==32 && !words.HasField(165,1) &&
-              (total==1 ? !words.HasField(164,1) : words.FieldText(164,1)==person && words.FieldText(164,2)==person),
+        Check(words.FirstOutingMatch(lesson.first)==163 && words.FirstOutingMatch(lesson.second)==(total==2?164:-1) &&
+              words.FieldText(163,1)==first_word && words.FieldText(163,2)==first_word &&
+              words.FieldInt(163,7)==lesson.first_type && words.FieldInt(163,8)==lesson.first_detail && !words.HasField(165,1) &&
+              (total==1 ? !words.HasField(164,1) : words.FieldText(164,1)==second_word && words.FieldText(164,2)==second_word),
               "Wrong souvenir vocabulary or duplicate registration");
+        if(total==1 && lesson.alternate)
+            Check(words.FirstOutingMatch(lesson.alternate)==163,"Other souvenir cannot use the first word");
     };
-    for(unsigned previous=0;previous<2;previous+=initial) {
+    for(unsigned previous=0;previous<(lesson.alternate?1u:2u);previous+=initial) {
         const auto total=previous?2u:initial;
         const auto trace=talk_sweep::Track(talk,true);
         unsigned returned=0,editors=0,prompt=0,bridge=0,last=0;
@@ -130,7 +150,7 @@ void TeachSouvenirWords(gameplay::RoomTalkState& talk,const recovered::PackageVi
             if(talk.word_entry_requested()) {
                 const auto ordinal=previous+(++editors);
                 Check(ordinal<=2 && editors==prompt,"Editor opened without a matching prompt");
-                const std::string word=ordinal==1?place:total==2?person:"";
+                const std::string word=ordinal==1?first_word:total==2?second_word:"";
                 talk.FinishWordEntry(word,word);
             }
             if(!talk.answer_visible()) answered=false;
@@ -146,8 +166,8 @@ void TeachSouvenirWords(gameplay::RoomTalkState& talk,const recovered::PackageVi
                   "A lesson must finish before the souvenir transfer");
             if(talk.message_pc() && last!=talk.message_pc()) {
                 last=talk.message_pc();
-                if(last==0x9389) ++prompt;
-                if(last==0x122b5) {
+                if(last==lesson.prompt) ++prompt;
+                if(last==lesson.again) {
                     Check(!previous && editors==1 && !bridge,"Wrong prompt between the two lessons");
                     check_words(1);
                     ++bridge;
@@ -156,11 +176,18 @@ void TeachSouvenirWords(gameplay::RoomTalkState& talk,const recovered::PackageVi
         }
         talk.BindOutingGiftReturn({});
         const auto* kept=bag.slot_item(0);
-        const std::vector<unsigned> menus=previous?std::vector<unsigned>{3,8,5,3,5}:
-            initial==1?std::vector<unsigned>{3,2,5,3}:std::vector<unsigned>{3,2,5,3,8,5,3,5};
+        const std::vector<unsigned> first[]{ {2,5},{3,4,6,2,5},{8,8,5},{3,4,6,2,5},{8,8,5} };
+        const std::vector<unsigned> second[]{ {8,5,3,5},{2,5},{2,5},{8,8,2,5,5},{2,5} };
+        std::vector<unsigned> menus;
+        if(!previous) {
+            menus.push_back(3);
+            menus.insert(menus.end(),first[actor].begin(),first[actor].end());
+        }
+        menus.push_back(3);
+        if(total==2) menus.insert(menus.end(),second[actor].begin(),second[actor].end());
         Check(talk.finished() && talk.ordinary_source_return() && returned==1 && questions==menus &&
-              last==0x7d5fa && editors==2-previous && prompt==editors && bridge==1-previous &&
-              talk.contact_location().scene==12 && talk.learned_word_serial()==serial+total &&
+              last==lesson.farewell && editors==2-previous && prompt==editors && bridge==1-previous &&
+              talk.contact_location().scene==scene && talk.learned_word_serial()==serial+total &&
               kept && before.id==kept->id && before.fields==kept->fields && before.name==kept->name &&
               before.description==kept->description && bag.count()==1 && !bag.slot_item(1),
               "Incomplete souvenir lesson or early transfer");
@@ -170,7 +197,7 @@ void TeachSouvenirWords(gameplay::RoomTalkState& talk,const recovered::PackageVi
         check_words(total);
         std::cout<<"Souvenir lesson first "<<initial<<" previous "<<previous<<" editors "<<editors
                  <<" prompts "<<prompt<<" bridge "<<bridge<<" choices "<<questions.size()
-                 <<" words "<<total<<" restored 1 scene 12 services "<<talk_sweep::DispatchIds(trace->services)<<std::endl;
+                 <<" words "<<total<<" restored 1 scene "<<scene<<" services "<<talk_sweep::DispatchIds(trace->services)<<std::endl;
     }
 }
 
@@ -203,9 +230,11 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         Check(source==163,"Expected the learned location");
         PrepareOutingGift(talk,font,true,true);
     }
-    if(route.first_lessons) TeachSouvenirWords(talk,font,*inventory,route.first_lessons,delivered);
-    const auto expected_item=route.first_lessons && route.answer==2 ? 115 :
-        int(expected.first_eligible.at(route.answer-1));
+    if(route.first_lessons) TeachSouvenirWords(talk,font,*inventory,route.first_lessons,delivered,actor);
+    const auto& lesson=souvenir_words[actor];
+    const bool alternate=route.first_lessons==1 && lesson.alternate && route.answer==2;
+    const auto expected_item=alternate ? lesson.alternate_item : route.first_lessons ?
+        lesson.items.at(route.answer-1) : int(expected.first_eligible.at(route.answer-1));
     const auto serial=talk.learned_word_serial();
     unsigned returns=0;
     // Exclude the setup lessons and the trip to the destination.
@@ -334,13 +363,15 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
                  <<" received "<<(inventory_visits?occupied:-1)<<" home "<<scenes
                  <<" refused "<<count(refused[actor])<<" warning "<<count(warnings[actor][3])<<std::endl;
     if(route.first_lessons) {
-        const auto label=talk.vocabulary().FieldText(162+route.answer,1);
+        const auto row=alternate?163u:162u+route.answer;
+        const auto label=talk.vocabulary().FieldText(row,1);
         Check(item && !label.empty() && item->description.find(label)!=std::string::npos &&
-              (route.answer!=1 || item->name.find(label)!=std::string::npos) &&
+              (actor==1 || (route.answer!=1 && actor!=2 && actor!=3) ||
+               item->name.find(label)!=std::string::npos) &&
               !editors && answers==2 && talk.learned_word_serial()==serial,
-              "Souvenir lost the newly learned place or person");
+              "Souvenir lost the newly learned word");
         std::cout<<"Souvenir follow-up first "<<route.first_lessons<<" answer "<<route.answer
-                 <<" item "<<item->id<<" word "<<162+route.answer<<" editors 0 returns "<<returns
+                 <<" item "<<item->id<<" word "<<row<<" editors 0 returns "<<returns
                  <<" services "<<talk_sweep::DispatchIds(visits->services)<<std::endl;
     } else std::cout<<(discard?"Discard gift draw ":repeat_place?"Repeated place gift draw ":
                 last_slot?"Last slot gift draw ":"Gift draw ")
@@ -360,7 +391,7 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
     if(actor) {
         const auto delta=route.answer-1;
         Check(scenes==1 && gift_choices==1 && inventory_visits==1 &&
-              (discard || (item && item->id==int(expected.first_eligible.at(delta)))) &&
+              (discard || (item && item->id==expected_item)) &&
               count(expected.home)==1 &&
               selections==std::vector<unsigned>{1,0,1,0,1,0} &&
               commands==std::vector<unsigned>{212+expected.scene,232+expected.scene,39,41,255,256,
@@ -399,7 +430,10 @@ void CheckNamedDelivery(const std::filesystem::path& dir,const recovered::Packag
     constexpr OutingGiftCase routes[]{
         {0,1},{0,2},{35,1},{35,2},{70,1},{70,2},
         {70,1,true,false,GiftSetup::full},{70,1,true,false,GiftSetup::last_slot},
-        {70,2,true,false,GiftSetup::discard}
+        {70,2,true,false,GiftSetup::discard},
+        {0,1,false},
+        {70,1,false,false,GiftSetup::usual,1},{70,2,false,false,GiftSetup::usual,1},
+        {70,1,false,false,GiftSetup::usual,2},{70,2,false,false,GiftSetup::usual,2}
     };
     for(const auto route:routes) {
         gameplay::RoomTalkState talk;
@@ -411,7 +445,7 @@ void CheckNamedDelivery(const std::filesystem::path& dir,const recovered::Packag
         talk.EnterWithoutIntroduction();
         talk.SetRoomDay(1);
         talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0})));
-        for(unsigned i:{0u,1u}) {
+        if(route.prepared) for(unsigned i:{0u,1u}) {
             std::vector<unsigned> messages,answers;
             const std::string word=i?"\x82\xdc":"\x82\xc8";
             Check(talk.BeginTeaching(),"Prepare a gift word");

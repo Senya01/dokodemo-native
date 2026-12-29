@@ -3601,3 +3601,7 @@ The tables show how the command changes when a companion crosses the edge of the
 ## The call and movement request in the README
 
 Each row covers 15 combinations. A direct turn needs no balloon, a turn after a call ends inside the area, and a walk ends outside it at the time of the request. The map uses the recorded command in each case. The separate conversation approach tests cover the movement itself.
+
+## The first souvenir lesson for every companion
+
+Start with no matching words and cancel the first editor. In separate trials accept one or both lessons and select either item on a later visit. After cancelling the second editor, Toro, Robo and Inu ask for the remaining word on another visit. Usagi and Kaeru can give a different item using the first word. Check the word actually used, the occupied bag slot and the return to play. These are controlled script decisions.
