@@ -607,6 +607,19 @@ dialog #close {display:block}
 }
 #questions {--early:var(--green);--lessons:#67b8f5;--later:#ce99ec}
 #question-grid {display:grid;grid-template-columns:2.45fr 1.15fr 1.12fr .88fr 1.03fr;gap:7px}
+.case-panel {margin-top:24px}
+.case-panel .header-line h3 {margin:0;font:600 16px/1.3 system-ui}
+.case-panel .case-groups .questions-group {grid-column:auto}
+.case-groups {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:7px;margin:12px 0}
+.case-groups .questions-field {grid-template-columns:repeat(auto-fill,minmax(28px,1fr));grid-auto-rows:28px}
+.case-groups .questions-field span {display:grid;place-items:center;color:var(--bg);font:700 12px/1 var(--mono)}
+.case-groups .questions-field span:hover {outline:1px solid white;z-index:1}
+.case-panel [data-case=main] {--shade:var(--green)}
+.case-panel [data-case=other] {--shade:#84bdc8}
+.case-panel [data-case=prompt] {--shade:var(--amber)}
+.case-panel [data-case=pair] {--shade:#ce99ec}
+.case-panel .case-info {border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+.case-panel .case-info p {color:var(--muted);margin:7px 0}
 .questions-group {padding:8px;min-width:0;background:var(--panel)}
 .questions-group h3 {display:flex;justify-content:space-between;align-items:baseline;line-height:1.2;
   flex-wrap:wrap;font-size:13px;font-weight:600;gap:2px 6px}
@@ -1158,6 +1171,20 @@ dialog #close {display:block}
       <p id="input-result" role="status"></p>
     </div>
     <div class="question-actions"><a id="calendar-test">Test details</a><a id="calendar-room-test" hidden>Jan 1 room test</a><a id="calendar-code" target="_blank" rel="noreferrer">Test source</a></div>
+  </div>
+  <div id="word-cases" class="case-panel" hidden>
+    <div class="header-line"><h3>Words in calendar conversations</h3><span class="muted" id="word-cases-total"></span></div>
+    <p class="description" id="word-cases-help">Select a tile to see which words Toro used. The number gives the answer. A question mark means the player was asked to teach a word. These are separate tests with a controlled calendar.</p>
+    <div class="legend">
+      <span data-case="prompt"><i class="swatch" aria-hidden="true"></i>Word requested</span>
+      <span data-case="other"><i class="swatch" aria-hidden="true"></i>Learned and built-in words</span>
+      <span data-case="main"><i class="swatch" aria-hidden="true"></i>All words learned</span>
+    </div>
+    <div id="word-cases-rows" class="case-groups"></div>
+    <div class="case-info">
+      <div role="status"><strong id="word-cases-title"></strong><p id="word-cases-detail"></p><p id="word-cases-note"></p></div>
+      <div class="question-actions"><a id="word-cases-test">Test details</a><a id="word-cases-code" target="_blank" rel="noreferrer">Test source</a></div>
+    </div>
   </div>
 </section>
 <section id="excursions" aria-labelledby="excursion-heading" hidden>
@@ -3403,6 +3430,86 @@ dialog #close {display:block}
     draw();
   }
   calendarMap();
+
+  function casePanel(id,groups,total,test,file) {
+    const part=suffix=>$("#"+id+"-"+suffix);
+    part("total").textContent=total;
+    part("test").href="#"+testId(test);
+    part("code").href=source+"tools/"+file;
+    let active;
+    for(const {label,note,paths} of groups) {
+      const group=el("div",undefined,"questions-group");
+      const heading=el("h3",label);
+      heading.append(el("span",paths.length+" paths","count"));
+      const field=el("div",undefined,"questions-field");
+      field.tabIndex=0;
+      field.setAttribute("role","slider");
+      field.setAttribute("aria-label",label+" · "+note);
+      field.setAttribute("aria-valuemin","1");
+      field.setAttribute("aria-valuemax",paths.length);
+      field.setAttribute("aria-describedby",id+"-help");
+      group.append(heading,el("p",note),field);
+      part("rows").append(group);
+      paths.forEach((path,index)=>{
+        const node=el("span",path.mark);
+        node.dataset.case=path.kind;
+        node.dataset.index=index;
+        node.title=label+" · "+path.title;
+        field.append(node);
+        path.node=node;
+      });
+      const choose=(index,mark=true)=>{
+        const path=paths[index],node=path.node;
+        field.setAttribute("aria-valuenow",index+1);
+        field.setAttribute("aria-valuetext",node.title);
+        if(!mark) return;
+        active?.classList.remove("chosen");
+        active=node;
+        active.classList.add("chosen");
+        part("title").textContent=node.title;
+        part("detail").textContent=path.detail;
+        part("note").textContent=path.note;
+      };
+      linkGrid(field,paths,choose);
+      choose(0,!active);
+    }
+    $("#"+id).hidden=false;
+  }
+
+  function calendarWords() {
+    const key="game-toro-catalog",test=run?.tests?.[key],obs=test?.observations;
+    if(!fresh || test?.state!=="passed" || !obs || $("#calendar-link").hidden) return;
+    if(Object.keys(obs).filter(k=>k.startsWith("layers_") || k.startsWith("song_")).length!==34) return;
+    const address=n=>"0x"+n.toString(16).toUpperCase(),groups=[];
+    for(const song of [false,true]) {
+      const row=song?112:54, entry=song?0x8601F:0x812E3;
+      if(v.calendar_decisions?.Toro?.[row-1]?.entry!==entry) return;
+      const label=song?"Day 13 of 14 · Favorite song":"December · Cold weather";
+      const names=song?["No song","Disliked song","Positive rating 1","Positive rating 2","Two new actions"]:
+        ["No clothing word","New clothing word","New body part"];
+      const paths=[];
+      names.forEach((name,n)=>{
+        const missing=n<(song?2:1),learned=n===names.length-1;
+        for(const answer of (missing?[1]:[1,2])) {
+          const prefix=(song?"song_":"layers_")+n+"_"+answer+"_";
+          const read=k=>obs[prefix+k];
+          const topic=read(song?"song":"garment"),first=read(song?"first":"body"),second=song?read("second"):0;
+          if(topic!==(missing?0:163) || first!==(missing?0:learned?164:song?77:60) ||
+             second!==(!song || missing?0:learned?165:107)) continue;
+          const detail=missing?"Toro asked for a word. The test took the first of three options.":
+            song?"Song in row "+topic+" with actions from rows "+first+" and "+second+".":
+            "Clothing in row "+topic+" with the body part from row "+first+".";
+          paths.push({mark:missing?"?":answer,kind:missing?"prompt":learned?"main":"other",
+            title:name+(missing?" · Word requested":" · Answer "+answer),detail,
+            note:"Toro · Calendar entry "+row+" · "+address(entry)+" · Returned to the room script"});
+        }
+      });
+      if(paths.length!==(song?8:5)) return;
+      groups.push({label,note:"Calendar entry "+row+" · "+address(entry),paths});
+    }
+    casePanel("word-cases",groups,"2 conversations · 13 paths",key,"room_talk_roster_tests.cpp");
+  }
+  calendarWords();
 
   function outingLessons() {
     const actors=Object.entries(v.outing_lessons||{});

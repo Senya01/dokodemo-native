@@ -3737,3 +3737,7 @@ Two conversations following a card exchange use different draws. The three descr
 ## Additional partner inputs and outcomes
 
 The run reader checks each actor, rank, variant, answer, script address and result before setting an outcome bit. Twenty masks cover the 129 additional test paths, separate from the existing 301 partner answers. The base rank and the profile replay must agree on the script body. Older records without these fields retain their original scope. These tests use paired local controllers and make no claim about a second computer.
+
+## Words in calendar conversations
+
+The calendar section separates a request for a word from a reply that uses the player's words. Two keyboard-accessible groups link the December and day 13 conversations to the tested script entries and dictionary rows. The panel requires a current catalog run and all 34 related fields. These samples do not increase the count of calendar entries.
