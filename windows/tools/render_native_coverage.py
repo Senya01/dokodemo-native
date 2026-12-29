@@ -281,6 +281,15 @@ def first_move_layout(tests):
     return entries
 
 
+def guest_profile_layout(tests):
+    """Keep the map's topic numbers, addresses and results tied to the recorder."""
+    from native_verification import guest_profile_cases, guest_profile_replies
+    if not guest_profile_replies(tests, current=False):
+        return []
+    return [dict(actor=name, field=key, group=group, rank=rank, entry=body, width=width, cases=cases)
+            for key, name, _, group, rank, body, width, cases in guest_profile_cases()]
+
+
 def build(boot=None, record=RUN, local=None):
     data = load_json(ROOT / "docs/native-coverage.json")
     counts = Counter()
@@ -322,6 +331,8 @@ def build(boot=None, record=RUN, local=None):
     status["initial_calendar"] = (calendar_decisions(run["tests"], initial=True)
                                   if status["calendar_decisions"] else {})
     status["outing_lessons"] = outing_lessons(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
+    status["guest_profiles"] = (guest_profile_layout(run["tests"]) if run and not status["stale"]
+                                and status["verified_targets"] else [])
     data["verification"] = status
     passed, checks_total = acceptance_counts(status)
     owners = load_json(ROOT / "docs/native-owners.json")

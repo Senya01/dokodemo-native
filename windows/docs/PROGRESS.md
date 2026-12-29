@@ -3741,3 +3741,7 @@ The run reader checks each actor, rank, variant, answer, script address and resu
 ## Words in calendar conversations
 
 The calendar section separates a request for a word from a reply that uses the player's words. Two keyboard-accessible groups link the December and day 13 conversations to the tested script entries and dictionary rows. The panel requires a current catalog run and all 34 related fields. These samples do not increase the count of calendar entries.
+
+## The same topic with different guests
+
+The map now shows additional runs next to the 301 partner answers. The tile detail identifies the guest input, answer path, topic and measured message or dictionary row. The run data determines all 129 cells across the five companions. Missing fields or an outdated run hide the grid. The underlying topic count stays at 182.
